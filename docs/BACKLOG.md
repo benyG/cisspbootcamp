@@ -10,7 +10,7 @@ Idées et demandes notées pour plus tard (CLAUDE.md : « Si une idée V2 surgit
 
 Chantiers à enchaîner après le moteur d'animation, dans cet ordre :
 
-1. **Parité MCP de l'existant.** Faire l'inventaire des actions de l'admin sans outil MCP et les combler. Déjà repéré : les visuels et les clips MiniMax du Studio (générer une image de marque, lancer un clip, suivre son statut) n'ont pas d'outil.
+1. ~~**Parité MCP de l'existant.**~~ Livrée le 28/11 : 83 outils, voir docs/MCP.md, lot 4.
 2. **Zone « Délégation »** (Admin › Réglages) : pour chaque action aujourd'hui validée par Ben (demandes `request_*` du lot 3 : confirmation de paiement, inscription directe, envoi d'e-mail, publication LinkedIn, changement de prix, suppression, envoi aux cohortes…), un niveau choisi par Ben :
    - **Moi seul** : l'agent propose, Ben valide (comportement actuel) ;
    - **Agent avec contrôle** : l'agent agit, après le feu vert de l'agent validateur ;

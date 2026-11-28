@@ -19,7 +19,11 @@ vi.mock("next/cache", () => ({ revalidateTag: vi.fn(), revalidatePath: vi.fn(), 
 
 import { ALL_TOOLS, REQUEST_TOOLS } from "@/lib/mcp/catalog";
 import { handleMessage, toolListing } from "@/lib/mcp/protocol";
-import { decideRequest } from "@/lib/mcp/requests";
+import { REQUEST_REGISTRY, decideRequest } from "@/lib/mcp/requests";
+import { COHORTS_KINDS } from "@/lib/mcp/request-kinds/cohorts";
+import { CONTENT_KINDS } from "@/lib/mcp/request-kinds/content";
+import { OFFERS_KINDS } from "@/lib/mcp/request-kinds/offers";
+import { OPS_KINDS } from "@/lib/mcp/request-kinds/ops";
 
 const now = new Date("2026-11-09T10:00:00Z");
 const ctx = { clientId: "mcp_x", clientName: "Claude", now };
@@ -33,10 +37,21 @@ const registration = { id: 7, leadId: 3, reference: "CB-7", status: "pending_man
 describe("MCP requests (lot 3)", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("the catalogue has 39 tools with unique names and object schemas", () => {
-    expect(ALL_TOOLS.length).toBe(39);
-    expect(new Set(ALL_TOOLS.map((t) => t.name)).size).toBe(39);
-    for (const t of toolListing(REQUEST_TOOLS)) expect(t.inputSchema.type).toBe("object");
+  it("the catalogue has 83 tools with unique names and object schemas", () => {
+    expect(ALL_TOOLS.length).toBe(83);
+    expect(new Set(ALL_TOOLS.map((t) => t.name)).size).toBe(ALL_TOOLS.length);
+    for (const t of toolListing(ALL_TOOLS)) {
+      expect(t.inputSchema.type).toBe("object");
+      expect(t.inputSchema).not.toHaveProperty("oneOf");
+    }
+  });
+
+  it("a request tool is named request_* (or lists requests) and every request kind is unique", () => {
+    for (const t of REQUEST_TOOLS) expect(t.name === "list_requests" || t.name.startsWith("request_")).toBe(true);
+    const domainKinds = [COHORTS_KINDS, OFFERS_KINDS, CONTENT_KINDS, OPS_KINDS].flatMap((k) => Object.keys(k));
+    expect(new Set(domainKinds).size).toBe(domainKinds.length);
+    for (const k of domainKinds) expect(REQUEST_REGISTRY[k]).toBeDefined();
+    expect(REQUEST_REGISTRY.payment).toBeDefined();
   });
 
   it("a payment request is only prepared: summary stored, nothing paid", async () => {
