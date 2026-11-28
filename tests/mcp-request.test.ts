@@ -13,6 +13,8 @@ const db = vi.hoisted(() => ({
   actionLog: { create: vi.fn(async () => ({})) },
 }));
 vi.mock("@/lib/db", () => ({ prisma: db }));
+// Delegation is tested in tests/mcp-delegation.test.ts: here every request waits for Ben.
+vi.mock("@/lib/mcp/delegation-server", () => ({ applyDelegation: vi.fn(async () => ({ by: "ben", note: null })) }));
 const reg = vi.hoisted(() => ({ markRegistrationPaid: vi.fn(async () => ({ ok: true })), markBalancePaid: vi.fn(), registerByAdmin: vi.fn() }));
 vi.mock("@/lib/registration", () => reg);
 vi.mock("next/cache", () => ({ revalidateTag: vi.fn(), revalidatePath: vi.fn(), unstable_cache: (fn: unknown) => fn }));
@@ -37,8 +39,8 @@ const registration = { id: 7, leadId: 3, reference: "CB-7", status: "pending_man
 describe("MCP requests (lot 3)", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("the catalogue has 85 tools with unique names and object schemas", () => {
-    expect(ALL_TOOLS.length).toBe(85);
+  it("the catalogue has 86 tools with unique names and object schemas", () => {
+    expect(ALL_TOOLS.length).toBe(86);
     expect(new Set(ALL_TOOLS.map((t) => t.name)).size).toBe(ALL_TOOLS.length);
     for (const t of toolListing(ALL_TOOLS)) {
       expect(t.inputSchema.type).toBe("object");
@@ -47,7 +49,7 @@ describe("MCP requests (lot 3)", () => {
   });
 
   it("a request tool is named request_* (or lists requests) and every request kind is unique", () => {
-    for (const t of REQUEST_TOOLS) expect(t.name === "list_requests" || t.name.startsWith("request_")).toBe(true);
+    for (const t of REQUEST_TOOLS) expect(t.name.startsWith("request_")).toBe(true);
     const domainKinds = [COHORTS_KINDS, OFFERS_KINDS, CONTENT_KINDS, OPS_KINDS].flatMap((k) => Object.keys(k));
     expect(new Set(domainKinds).size).toBe(domainKinds.length);
     for (const k of domainKinds) expect(REQUEST_REGISTRY[k]).toBeDefined();
@@ -84,7 +86,7 @@ describe("MCP requests (lot 3)", () => {
     db.registration.findUnique.mockResolvedValueOnce(registration);
     const out = await decideRequest(12, true, now);
     expect(out).toEqual({ ok: true, message: "Paiement confirmé (CB-7)." });
-    expect(db.mcpRequest.updateMany).toHaveBeenCalledWith({ where: { id: 12, status: "pending", expiresAt: { gt: now } }, data: { status: "running", decidedAt: now } });
+    expect(db.mcpRequest.updateMany).toHaveBeenCalledWith({ where: { id: 12, status: "pending", expiresAt: { gt: now } }, data: { status: "running", decidedAt: now, decidedBy: "ben" } });
     expect(reg.markRegistrationPaid).toHaveBeenCalledTimes(1);
     expect(db.mcpRequest.update).toHaveBeenCalledWith({ where: { id: 12 }, data: { status: "done", result: "Paiement confirmé (CB-7)." } });
   });

@@ -131,8 +131,10 @@ export async function createRequest(kind: RequestKind, payload: unknown, summary
  * Ben's click. The request is claimed atomically (pending and not lapsed),
  * so a double click or a second tab cannot run it twice.
  */
-export async function decideRequest(requestId: number, approve: boolean, now = new Date()): Promise<OpResult> {
-  const claimed = await prisma.mcpRequest.updateMany({ where: { id: requestId, status: "pending", expiresAt: { gt: now } }, data: { status: approve ? "running" : "rejected", decidedAt: now } });
+export type Decider = "ben" | "validator" | "agent";
+
+export async function decideRequest(requestId: number, approve: boolean, now = new Date(), by: Decider = "ben"): Promise<OpResult> {
+  const claimed = await prisma.mcpRequest.updateMany({ where: { id: requestId, status: "pending", expiresAt: { gt: now } }, data: { status: approve ? "running" : "rejected", decidedAt: now, decidedBy: by } });
   if (claimed.count === 0) return { ok: false, error: "Demande déjà traitée ou expirée." };
   if (!approve) return { ok: true, message: "Demande refusée : rien n’a été fait." };
   const row = await prisma.mcpRequest.findUnique({ where: { id: requestId }, select: { kind: true, payload: true } });
@@ -144,7 +146,7 @@ export async function decideRequest(requestId: number, approve: boolean, now = n
     result = { ok: false, error: "L’action a échoué côté serveur." };
   }
   await prisma.mcpRequest.update({ where: { id: requestId }, data: { status: result.ok ? "done" : "failed", result: result.ok ? result.message : result.error } });
-  await prisma.actionLog.create({ data: { type: "mcp_request_decided", payload: { requestId, kind: row?.kind ?? null, ok: result.ok } } });
+  await prisma.actionLog.create({ data: { type: "mcp_request_decided", payload: { requestId, kind: row?.kind ?? null, ok: result.ok, by } } });
   return result;
 }
 

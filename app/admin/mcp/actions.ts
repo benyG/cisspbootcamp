@@ -6,7 +6,10 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { authorizeSchema, redirectWith } from "@/lib/mcp/oauth";
 import { findClient, issueCode, revokeClient } from "@/lib/mcp/oauth-server";
-import { decideRequest } from "@/lib/mcp/requests";
+import { prisma } from "@/lib/db";
+import { DEFAULT_DAILY_CAP, LEVELS, type Level, MAX_DAILY_CAP, chosenLevel } from "@/lib/mcp/delegation";
+import { loadDelegation, saveDelegation } from "@/lib/mcp/delegation-server";
+import { REQUEST_KINDS, decideRequest } from "@/lib/mcp/requests";
 
 async function requireAdmin() {
   const session = await auth();
@@ -55,4 +58,22 @@ export async function decideMcpRequestAction(formData: FormData) {
   revalidatePath("/admin");
   revalidatePath("/admin/mcp/demandes");
   redirect(`/admin/mcp/demandes?${result.ok ? "ok" : "erreur"}=${encodeURIComponent(`Demande n°${requestId} : ${result.ok ? result.message : result.error}`)}`);
+}
+
+/** « Enregistrer » on the delegation page: one level per kind (capped by its ceiling) and the daily quota. */
+export async function saveDelegationAction(formData: FormData) {
+  await requireAdmin();
+  const levels: Record<string, Level> = {};
+  for (const kind of REQUEST_KINDS) {
+    const value = String(formData.get(`level:${kind}`) ?? "ben");
+    if ((LEVELS as readonly string[]).includes(value) && value !== "ben") levels[kind] = chosenLevel(kind, { levels: { [kind]: value as Level }, dailyCap: 0 });
+  }
+  const cap = Number(formData.get("dailyCap"));
+  const dailyCap = Number.isInteger(cap) ? Math.min(Math.max(cap, 0), MAX_DAILY_CAP) : DEFAULT_DAILY_CAP;
+  const before = await loadDelegation();
+  const saved = await saveDelegation({ levels: Object.fromEntries(Object.entries(levels).filter(([, l]) => l !== "ben")), dailyCap });
+  await prisma.actionLog.create({ data: { type: "mcp_delegation_saved", payload: { before, after: saved } } });
+  revalidatePath("/admin/mcp/delegation");
+  const delegated = Object.keys(saved.levels).length;
+  redirect("/admin/mcp/delegation?ok=" + encodeURIComponent(delegated ? `Délégation enregistrée : ${delegated} type${delegated > 1 ? "s" : ""} de demande délégué${delegated > 1 ? "s" : ""}, ${saved.dailyCap} par jour au plus.` : "Délégation enregistrée : tout passe par vous."));
 }

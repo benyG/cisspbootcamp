@@ -35,6 +35,7 @@ export default async function McpPage({ searchParams }: { searchParams: Promise<
       <h1 className="mt-3 flex items-center gap-2 text-2xl font-bold"><Plug className="size-6 shrink-0 text-accent" aria-hidden />Prise MCP</h1>
       <p className="mt-1 text-sm text-muted">Pilotez l’application depuis Claude (ou un autre outil MCP) : « Où en est la cohorte de janvier ? », « Qui dois-je rappeler aujourd’hui ? ». « Ajoute une note sur ce prospect », « Crée un code promo de 10 % ». Pour encaisser, envoyer, publier tout de suite, changer un prix ou supprimer, Claude prépare une demande : rien ne se fait sans votre clic.</p>
       <Link href="/admin/mcp/demandes" className={"mt-4 flex items-center justify-between rounded-xl border px-4 py-3 text-sm " + (pending ? "border-amber-300 bg-amber-50" : "border-line bg-white")}><b>Demandes de Claude à valider</b><span className="rounded-full bg-white px-2.5 py-0.5 font-semibold">{pending}</span></Link>
+      <Link href="/admin/mcp/delegation" className="mt-2 flex items-center justify-between rounded-xl border border-line bg-white px-4 py-3 text-sm"><b>Délégation : ce que l’agent peut décider seul</b><span className="text-muted">Régler →</span></Link>
       {ok && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{ok}</p>}
 
       <section className="mt-5 rounded-xl border border-line bg-white p-4 text-sm">

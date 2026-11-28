@@ -67,6 +67,7 @@ export const JOURNAL_LABELS: Record<string, string> = {
   market_watch: "Veille du marché faite",
   mcp_call: "Appel de Claude (MCP)",
   mcp_request_decided: "Demande de Claude validée ou refusée",
+  mcp_delegation_saved: "Délégation de l’agent modifiée",
   admin_reminder: "Rappel administratif envoyé",
   morning_digest: "E-mail du matin envoyé",
 };

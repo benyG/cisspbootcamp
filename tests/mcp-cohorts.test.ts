@@ -22,6 +22,8 @@ const db = vi.hoisted(() => {
   return db;
 });
 vi.mock("@/lib/db", () => ({ prisma: db }));
+// Delegation is tested in tests/mcp-delegation.test.ts: here every request waits for Ben.
+vi.mock("@/lib/mcp/delegation-server", () => ({ applyDelegation: vi.fn(async () => ({ by: "ben", note: null })) }));
 vi.mock("next/cache", () => ({ revalidateTag: vi.fn(), revalidatePath: vi.fn(), unstable_cache: (fn: unknown) => fn }));
 const mail = vi.hoisted(() => ({ sendEmail: vi.fn(async () => ({ sent: true, id: "m1" })) }));
 vi.mock("@/lib/messaging/email", () => mail);

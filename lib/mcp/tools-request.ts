@@ -3,12 +3,15 @@ import { z } from "zod/v4";
 import { PAYMENT_MODES } from "@/lib/admin-ops/sensitive";
 import { usdCents } from "@/lib/ads";
 import { prisma } from "@/lib/db";
+import { loadGuardrails } from "@/lib/guardrails-server";
 import { sha256 } from "@/lib/mcp/oauth";
 import { PROGRAMS } from "@/lib/programs";
 
 import { type ToolDef, ToolError, defineTool } from "./protocol";
 import { REVIEW_URL, cohortName, fullName, prepare } from "./prepare";
-import { KIND_LABEL } from "./requests";
+import { chosenLevel, policyOf } from "./delegation";
+import { autoDecidedToday, loadDelegation } from "./delegation-server";
+import { KIND_LABEL, REQUEST_KINDS } from "./requests";
 
 /**
  * Lot 3 of the MCP plug (docs/MCP.md): each tool only *prepares* a sensitive
@@ -188,9 +191,26 @@ export const listRequests = defineTool({
   level: "read",
   input: z.object({ limit: z.number().int().min(1).max(50).default(20) }),
   run: async ({ limit }) => {
-    const rows = await prisma.mcpRequest.findMany({ orderBy: { createdAt: "desc" }, take: limit, select: { id: true, kind: true, summary: true, status: true, result: true, createdAt: true, decidedAt: true, expiresAt: true } });
-    return { aValider: REVIEW_URL(), demandes: rows.map((r) => ({ demande: r.id, type: KIND_LABEL[r.kind] ?? r.kind, statut: r.status, resume: r.summary.split("\n").slice(1, 3).join(" · "), resultat: r.result, creee: r.createdAt, decidee: r.decidedAt, expire: r.expiresAt })) };
+    const rows = await prisma.mcpRequest.findMany({ orderBy: { createdAt: "desc" }, take: limit, select: { id: true, kind: true, summary: true, status: true, result: true, createdAt: true, decidedAt: true, decidedBy: true, reviewNote: true, expiresAt: true } });
+    return { aValider: REVIEW_URL(), demandes: rows.map((r) => ({ demande: r.id, type: KIND_LABEL[r.kind] ?? r.kind, statut: r.status, resume: r.summary.split("\n").slice(1, 3).join(" · "), resultat: r.result, decidePar: r.decidedBy, note: r.reviewNote, creee: r.createdAt, decidee: r.decidedAt, expire: r.expiresAt })) };
   },
 });
 
-export const REQUEST_TOOLS: readonly ToolDef[] = [requestPayment, requestRegistration, requestDiagnosis, requestEmail, requestCatchUp, requestLinkedin, requestCohortSend, requestPrice, requestDeletion, listRequests];
+export const delegationSettings = defineTool({
+  name: "delegation_settings",
+  title: "Délégation (lecture)",
+  description: "Ce que Ben vous a délégué : pour chaque type de demande, qui décide (ben = Ben valide ; checked = l'agent validateur relit et, s'il approuve, c'est fait ; agent = fait dès la demande), le plafond de demandes décidées sans Ben par jour et combien sont déjà passées aujourd'hui. Lecture seule : seul Ben change la délégation, dans Admin › Prise MCP › Délégation. L'arrêt général des garde-fous la suspend.",
+  level: "read",
+  input: z.object({}),
+  run: async (_args, { now }) => {
+    const [settings, guardrails, today] = await Promise.all([loadDelegation(), loadGuardrails(), autoDecidedToday(now)]);
+    return {
+      suspendue: guardrails.stopped,
+      plafondParJour: settings.dailyCap,
+      decideesSansBenAujourdhui: today,
+      types: REQUEST_KINDS.map((k) => ({ type: k, libelle: KIND_LABEL[k] ?? k, niveau: chosenLevel(k, settings), maximum: policyOf(k).max })),
+    };
+  },
+});
+
+export const REQUEST_TOOLS: readonly ToolDef[] = [requestPayment, requestRegistration, requestDiagnosis, requestEmail, requestCatchUp, requestLinkedin, requestCohortSend, requestPrice, requestDeletion, listRequests, delegationSettings];

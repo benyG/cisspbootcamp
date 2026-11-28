@@ -23,6 +23,8 @@ const db = vi.hoisted(() => ({
   $transaction: vi.fn(async (ops: unknown) => ops),
 }));
 vi.mock("@/lib/db", () => ({ prisma: db }));
+// Delegation is tested in tests/mcp-delegation.test.ts: here every request waits for Ben.
+vi.mock("@/lib/mcp/delegation-server", () => ({ applyDelegation: vi.fn(async () => ({ by: "ben", note: null })) }));
 vi.mock("next/cache", () => ({ revalidateTag: vi.fn(), revalidatePath: vi.fn(), unstable_cache: (fn: unknown) => fn }));
 const rhythm = vi.hoisted(() => ({ generateRhythmDrafts: vi.fn(async () => ({ ok: true, count: 3, topic: "Les 8 domaines" }) as unknown) }));
 vi.mock("@/lib/marketing/rhythm", () => rhythm);

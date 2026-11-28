@@ -157,8 +157,18 @@ Règle de Ben : tout ce que l'admin fait, un agent peut le demander. Chaque outi
 | `request_admin_records` | Identité des reçus, suppression d'une échéance, purge de conservation | Administratif |
 | `request_price_settings` | Réglage complet d'un palier (pays, montant, Netticket, deux fois) ou d'un prix CC/IA | Paramètres › Prix |
 
+### Délégation (28/11)
+
+Admin › Prise MCP › Délégation : pour chaque type de demande, Ben choisit qui décide.
+
+- **Moi seul** (par défaut) : la demande attend son clic.
+- **Agent avec contrôle** : l'agent validateur (`lib/mcp/validator.ts`, un second appel à Claude) relit le résumé et les données exactes ; s'il approuve, la demande s'exécute ; dans le doute, elle attend Ben avec la remarque du validateur.
+- **Agent seul** : la demande s'exécute dès qu'elle est préparée.
+
+Toute exécution passe par le même chemin que le clic de Ben (`decideRequest`, une seule fois, journalisée avec `decidedBy`). Plafonds fixés par type dans `lib/mcp/delegation.ts` : l'argent (paiements, inscriptions directes, acomptes) et le desserrage des garde-fous restent toujours à Ben, ainsi que la purge de conservation ; ce qui est irréversible ou public va au plus jusqu'à « avec contrôle ». L'arrêt général des garde-fous suspend la délégation, et un plafond quotidien (20 par défaut) renvoie les suivantes à Ben. L'agent lit sa délégation (`delegation_settings`) mais ne peut pas la changer.
+
 ### Restent dans l'admin seulement
 
 - **Connexions Google et LinkedIn** : elles demandent un navigateur (OAuth).
 - **Téléversements depuis l'ordinateur de Ben** : vidéos, labs, documents. L'import d'une vidéo depuis Google Drive, lui, passe par `replay_library`.
-- **Accès des clients MCP et validation des demandes** : un agent ne gère jamais ses propres accès et ne valide jamais ses propres demandes. La délégation de certaines validations est le prochain chantier (docs/BACKLOG.md).
+- **Accès des clients MCP et validation des demandes** : un agent ne gère jamais ses propres accès et ne valide jamais ses propres demandes. La délégation, réglée par Ben, décide qui valide (voir ci-dessus).
