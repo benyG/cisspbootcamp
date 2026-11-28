@@ -76,5 +76,6 @@ export const AI_FEATURES = {
   invoice: "Lecture de factures",
   motion: "Scénarios d’animation",
   validator: "Agent validateur (délégation)",
+  pilot: "Pilote automatique",
 } as const;
 export type AiFeature = keyof typeof AI_FEATURES;

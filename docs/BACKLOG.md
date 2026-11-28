@@ -17,7 +17,7 @@ Chantiers à enchaîner après le moteur d'animation, dans cet ordre :
    - **Agent seul** : l'agent agit directement, journalisé.
    Garde-fous à conserver quel que soit le niveau : montants plafonnés, journal de chaque action, retour arrière quand il existe, aucune action hors des règles de CLAUDE.md (consentement, pas d'envoi non sollicité, `paid` seulement depuis un webhook vérifié ou une confirmation de Ben).
 3. ~~**Agent validateur (assurance qualité)**~~ (livré le 28/11 avec la délégation, `lib/mcp/validator.ts`) : un second agent relit ce que le premier s'apprête à faire (texte d'un e-mail ou d'un post, montant, destinataire, conformité à la charte et aux règles d'honnêteté) et approuve, corrige ou renvoie à Ben. Utilisé par le niveau « Agent avec contrôle ».
-4. **Campagnes automatiques** pilotées par l'agent, dans les limites de la délégation.
+4. ~~**Campagnes automatiques**~~ pilotées par l'agent : livré le 28/11 (Admin › Pilote automatique, docs/MCP.md).
 
 ## Moteur vidéo animée (étapes suivantes)
 

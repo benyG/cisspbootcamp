@@ -167,6 +167,14 @@ Admin › Prise MCP › Délégation : pour chaque type de demande, Ben choisit 
 
 Toute exécution passe par le même chemin que le clic de Ben (`decideRequest`, une seule fois, journalisée avec `decidedBy`). Plafonds fixés par type dans `lib/mcp/delegation.ts` : l'argent (paiements, inscriptions directes, acomptes) et le desserrage des garde-fous restent toujours à Ben, ainsi que la purge de conservation ; ce qui est irréversible ou public va au plus jusqu'à « avec contrôle ». L'arrêt général des garde-fous suspend la délégation, et un plafond quotidien (20 par défaut) renvoie les suivantes à Ben. L'agent lit sa délégation (`delegation_settings`) mais ne peut pas la changer.
 
+### Pilote automatique (28/11)
+
+Admin › Piloter la journée › Pilote automatique. Une fois par jour (après 7 h UTC, au premier passage de la tâche planifiée), un agent Claude (`lib/pilot/agent.ts`) appelle les outils de la prise MCP en interne, exactement comme l'agent de Ben : même validation, même code, même journal (client « Pilote automatique »). Il situe la journée, choisit 3 à 5 actions qui rapportent des places, les fait, puis envoie son rapport à Ben (« Fait », « En attente de vous », « Pour demain »).
+
+- **Arrêté** (par défaut), **Essai** (outils de lecture seulement : il écrit ce qu'il ferait), **Actif** (lecture, actions réversibles, et demandes, que la Délégation décide).
+- 16 actions d'outil au plus par passage ; budget IA, arrêt général et interrupteur « Pilote automatique » des garde-fous s'appliquent ; la pression par prospect et le consentement sont vérifiés par les outils eux-mêmes.
+- Les consignes de Ben (priorités du mois) sont lues à chaque passage. Les passages et leurs rapports se lisent dans l'admin et par l'outil `pilot_runs`. Seul Ben règle le pilote.
+
 ### Restent dans l'admin seulement
 
 - **Connexions Google et LinkedIn** : elles demandent un navigateur (OAuth).

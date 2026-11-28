@@ -297,4 +297,16 @@ export const healthCheck = defineTool({
 });
 
 /** In the order Claude reads them. */
-export const MCP_TOOLS: readonly ToolDef[] = [pilotOverview, actionQueue, searchLeads, getLead, listCohorts, upcomingCalls, freeSlots, paymentsOverview, funnelReport, marketingOverview, adsAndPromos, analystReportTool, healthCheck];
+export const pilotRuns = defineTool({
+  name: "pilot_runs",
+  title: "Passages du pilote automatique",
+  description: "Les derniers passages du pilote automatique (Admin › Pilote) : mode (essai ou actif), statut, rapport à Ben (Fait / En attente de vous / Pour demain) et actions d'outil. Utile pour reprendre où le dernier passage s'est arrêté. Lecture seule : seul Ben règle le pilote.",
+  level: "read",
+  input: z.object({ limit: z.number().int().min(1).max(10).default(3) }),
+  run: async ({ limit }) => {
+    const runs = await prisma.pilotRun.findMany({ orderBy: { startedAt: "desc" }, take: limit });
+    return runs.map((r) => ({ passage: r.id, debut: r.startedAt, fin: r.finishedAt, mode: r.mode, declenchement: r.trigger, statut: r.status, rapport: r.report, erreur: r.error, actions: r.actions }));
+  },
+});
+
+export const MCP_TOOLS: readonly ToolDef[] = [pilotOverview, actionQueue, searchLeads, getLead, listCohorts, upcomingCalls, freeSlots, paymentsOverview, funnelReport, marketingOverview, adsAndPromos, analystReportTool, healthCheck, pilotRuns];

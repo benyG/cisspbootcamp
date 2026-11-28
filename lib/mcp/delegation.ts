@@ -8,7 +8,7 @@ import { z } from "zod";
  *   anything doubtful stays for Ben, with the validator's note;
  * - agent: it runs as soon as the agent prepares it, journaled.
  * Some kinds have a ceiling Ben cannot lift: money and the guardrails stay
- * his (CLAUDE.md: `paid` only from a verified webhook or Ben's own
+ * Ben's (CLAUDE.md: `paid` only from a verified webhook or Ben's own
  * confirmation), irreversible or public actions are at most « checked ».
  * Pure, so the rules are tested.
  */
@@ -142,7 +142,7 @@ export const allowedLevels = (kind: string): Level[] => LEVELS.filter((l) => RAN
 
 /**
  * Who decides this request, now. Back to Ben when the general stop of the
- * guardrails is on, or when today's quota of requests decided without him
+ * guardrails is on, or when today's quota of requests decided without Ben
  * is used up.
  */
 export function decider(kind: string, d: Delegation, state: { stopped: boolean; autoToday: number }): { level: Level; reason: string | null } {

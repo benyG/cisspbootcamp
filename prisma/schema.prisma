@@ -1410,3 +1410,25 @@ model EnterpriseRequest {
   @@index([status, createdAt])
   @@map("enterprise_requests")
 }
+
+/// One run of the automatic pilot (Ben, 28/11): an AI agent that moves the
+/// campaigns forward with the MCP plug's tools, within the delegation.
+model PilotRun {
+  id         Int       @id @default(autoincrement())
+  /// trial (read tools only: what it would do) | on (acts within the delegation)
+  mode       String    @db.VarChar(8)
+  /// cron | admin (Ben's « Lancer maintenant »)
+  trigger    String    @default("cron") @db.VarChar(8)
+  /// running | done | failed | stopped (step or budget limit)
+  status     String    @default("running") @db.VarChar(12)
+  /// The pilot's report to Ben, in French.
+  report     String?   @db.Text
+  /// [{ tool, ok, args }]: every tool call, in order.
+  actions    Json?
+  error      String?   @db.VarChar(500)
+  startedAt  DateTime  @default(now()) @map("started_at")
+  finishedAt DateTime? @map("finished_at")
+
+  @@index([startedAt])
+  @@map("pilot_runs")
+}

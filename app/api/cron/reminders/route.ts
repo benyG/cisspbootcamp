@@ -22,6 +22,7 @@ import { guarded, loadGuardrails } from "@/lib/guardrails-server";
 import { issueMissingReceipts, sendAdminReminders } from "@/lib/admin-records-server";
 import { purgeConversations } from "@/lib/assistant-server";
 import { sendMorningDigest } from "@/lib/morning-server";
+import { PILOT_HOUR_UTC } from "@/lib/pilot/rules";
 
 /** Drive copies of the replays use up to 45 s of each run. */
 export const maxDuration = 60;
@@ -67,6 +68,8 @@ export async function GET(request: NextRequest) {
   // On Sundays, the analyst of the week (AI) for the Monday report, in its own function too.
   // On Sundays too, the market watch (AI, web search) for the same report.
   if (new Date().getUTCDay() === 0 && automationRuns(g, "watch")) after(() => fetch(`${base}/api/cron/watch`, { headers: { authorization: `Bearer ${env.CRON_SECRET}` } }).then(() => undefined, () => undefined));
+  // The automatic pilot (AI agent, several minutes) in its own function; it decides itself whether today's run is due.
+  if (automationRuns(g, "pilot") && new Date().getUTCHours() >= PILOT_HOUR_UTC) after(() => fetch(`${base}/api/cron/pilot`, { headers: { authorization: `Bearer ${env.CRON_SECRET}` } }).then(() => undefined, () => undefined));
   if (new Date().getUTCDay() === 0 && automationRuns(g, "analyst")) after(() => fetch(`${base}/api/cron/analyst`, { headers: { authorization: `Bearer ${env.CRON_SECRET}` } }).then(() => undefined, () => undefined));
   return NextResponse.json({ stopped: g.stopped, bookingReminders: reminders, holds, tests, resultReminders, sessionReminders, videos, cohorts, personalReminders, replays, evaluations, iaInvites, iaReminders, balanceReminders, mondayReport, playbooks, scheduledPosts, receipts, adminReminders, conversations, morningDigest });
 }
