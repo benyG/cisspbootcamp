@@ -5,9 +5,9 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { auth } from "@/auth";
-import { prisma } from "@/lib/db";
-import { PACKAGE_CODES, SOVEREIGN_CODES, STATUSES, type Status, offerSchema } from "@/lib/enterprise";
-import { loadOffer, markDepositPaid, prepareDeposit, saveOffer, saveProposal } from "@/lib/enterprise-server";
+import { confirmEnterpriseDeposit, deleteEnterpriseRequest, saveEnterpriseCatalog, updateEnterpriseRequest } from "@/lib/admin-ops/offers";
+import { PACKAGE_CODES, SOVEREIGN_CODES, STATUSES, type Status } from "@/lib/enterprise";
+import { loadOffer, prepareDeposit, saveProposal } from "@/lib/enterprise-server";
 
 async function requireAdmin() {
   const session = await auth();
@@ -38,8 +38,9 @@ export async function updateRequestAction(formData: FormData): Promise<void> {
   const requestId = id.parse(formData.get("id"));
   const status = z.enum(Object.keys(STATUSES) as [Status, ...Status[]]).parse(formData.get("status"));
   const note = z.string().trim().max(4000).parse(formData.get("note") ?? "");
-  await prisma.enterpriseRequest.update({ where: { id: requestId }, data: { status, note: note || null } });
+  const result = await updateEnterpriseRequest(requestId, status, note || null);
   revalidatePath("/admin/entreprises");
+  if (!result.ok) back(requestId, "erreur", result.error);
   back(requestId, "ok", "Demande mise à jour.");
 }
 
@@ -47,11 +48,7 @@ export async function updateRequestAction(formData: FormData): Promise<void> {
 export async function confirmDepositAction(formData: FormData): Promise<void> {
   await requireAdmin();
   const requestId = id.parse(formData.get("id"));
-  const note = z.string().trim().min(3).max(300).safeParse(formData.get("note"));
-  if (!note.success) back(requestId, "erreur", "Précisez la preuve du paiement (ex. : virement reçu le 24/11, réf. banque).");
-  const r = await prisma.enterpriseRequest.findUnique({ where: { id: requestId }, select: { depositReference: true, depositUsd: true } });
-  if (!r?.depositReference || !r.depositUsd) back(requestId, "erreur", "Créez d’abord le lien d’acompte : il fixe le montant.");
-  const result = await markDepositPaid({ reference: r!.depositReference!, amountPaidUsdCents: r!.depositUsd!, paidAt: new Date(), manualNote: note.data! });
+  const result = await confirmEnterpriseDeposit(requestId, String(formData.get("note") ?? ""), new Date());
   revalidatePath("/admin/entreprises");
   if (!result.ok) back(requestId, "erreur", result.error);
   back(requestId, "ok", "Acompte confirmé : la demande est signée et le reçu est émis.");
@@ -62,9 +59,8 @@ export async function deleteRequestAction(formData: FormData): Promise<void> {
   await requireAdmin();
   const requestId = id.parse(formData.get("id"));
   if (formData.get("confirm") !== "on") back(requestId, "erreur", "Cochez la case pour confirmer la suppression.");
-  const r = await prisma.enterpriseRequest.findUnique({ where: { id: requestId }, select: { depositPaidAt: true } });
-  if (r?.depositPaidAt) back(requestId, "erreur", "Acompte payé : la demande reste liée à son reçu (obligation comptable).");
-  await prisma.enterpriseRequest.delete({ where: { id: requestId } });
+  const result = await deleteEnterpriseRequest(requestId);
+  if (!result.ok) back(requestId, "erreur", result.error);
   revalidatePath("/admin/entreprises");
   redirect(`/admin/entreprises?ok=${encodeURIComponent("Demande supprimée.")}`);
 }
@@ -95,12 +91,8 @@ export async function saveOfferAction(formData: FormData): Promise<void> {
     showSovereign: formData.get("showSovereign") === "on",
     options: [0, 1, 2, 3].map((i) => ({ name: String(formData.get(`opt${i}.name`) ?? "").trim(), text: String(formData.get(`opt${i}.text`) ?? "").trim() })).filter((o) => o.name && o.text),
   };
-  const parsed = offerSchema.safeParse(raw);
-  if (!parsed.success) {
-    const issue = parsed.error.issues[0];
-    redirect(`/admin/entreprises/offre?erreur=${encodeURIComponent(`${issue?.path.join(" › ")} : ${issue?.message}`)}`);
-  }
-  await saveOffer(parsed.data);
+  const result = await saveEnterpriseCatalog(raw);
+  if (!result.ok) redirect(`/admin/entreprises/offre?erreur=${encodeURIComponent(result.error)}`);
   revalidatePath("/admin/entreprises/offre");
   revalidatePath("/ia/entreprises");
   redirect(`/admin/entreprises/offre?ok=${encodeURIComponent("Catalogue enregistré : la page publique affiche ces prix.")}`);
