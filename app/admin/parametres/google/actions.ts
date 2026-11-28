@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { auth } from "@/auth";
+import { CALENDAR_INPUT, RULE_INPUT, addAvailabilityRuleCore, removeAvailabilityRuleCore, updateCalendarSettingsCore } from "@/lib/admin-ops/ops";
 import { STATE_COOKIE, consentUrl } from "@/lib/calendar/google";
 import { prisma } from "@/lib/db";
 import { createToken } from "@/lib/tokens";
@@ -39,36 +40,18 @@ export async function disconnectGoogle(): Promise<void> {
   revalidatePath("/admin/parametres/google");
 }
 
-const timeZoneSchema = z.string().refine((zone) => {
-  try {
-    new Intl.DateTimeFormat("fr-FR", { timeZone: zone });
-    return true;
-  } catch {
-    return false;
-  }
-}, "Fuseau horaire inconnu");
-
 export async function updateCalendarSettings(formData: FormData): Promise<void> {
   await requireAdmin();
-  const parsed = z
-    .object({ timeZone: timeZoneSchema, calendarId: z.string().trim().min(1).max(255) })
-    .safeParse({ timeZone: formData.get("timeZone"), calendarId: formData.get("calendarId") });
+  const parsed = CALENDAR_INPUT.safeParse({ timeZone: formData.get("timeZone"), calendarId: formData.get("calendarId") });
   if (!parsed.success) return;
 
-  await prisma.googleCredential.update({ where: { id: 1 }, data: parsed.data });
+  await updateCalendarSettingsCore(parsed.data);
   revalidatePath("/admin/parametres/google");
 }
 
-const ruleSchema = z.object({
-  kind: z.enum(["discovery", "consulting"]).default("discovery"),
-  weekday: z.coerce.number().int().min(0).max(6),
-  start: z.string().regex(/^\d{2}:\d{2}$/),
-  end: z.string().regex(/^\d{2}:\d{2}$/),
-}).refine((rule) => rule.start < rule.end, "L'heure de fin doit suivre l'heure de début");
-
 export async function addAvailabilityRule(formData: FormData): Promise<void> {
   await requireAdmin();
-  const parsed = ruleSchema.safeParse({
+  const parsed = RULE_INPUT.safeParse({
     kind: formData.get("kind") ?? "discovery",
     weekday: formData.get("weekday"),
     start: formData.get("start"),
@@ -76,7 +59,7 @@ export async function addAvailabilityRule(formData: FormData): Promise<void> {
   });
   if (!parsed.success) return;
 
-  await prisma.availabilityRule.create({ data: parsed.data });
+  await addAvailabilityRuleCore(parsed.data);
   revalidatePath("/admin/parametres/google");
 }
 
@@ -85,6 +68,6 @@ export async function removeAvailabilityRule(formData: FormData): Promise<void> 
   const id = z.coerce.number().int().positive().safeParse(formData.get("id"));
   if (!id.success) return;
 
-  await prisma.availabilityRule.delete({ where: { id: id.data } });
+  await removeAvailabilityRuleCore(id.data);
   revalidatePath("/admin/parametres/google");
 }
