@@ -1243,9 +1243,14 @@ model McpRequest {
   clientName String    @map("client_name") @db.VarChar(120)
   expiresAt  DateTime  @map("expires_at")
   decidedAt  DateTime? @map("decided_at")
+  /// ben | validator | agent (delegation, Ben 28/11)
+  decidedBy  String?   @map("decided_by") @db.VarChar(16)
+  /// What the validator agent found, or why the delegation did not apply.
+  reviewNote String?   @map("review_note") @db.Text
   createdAt  DateTime  @default(now()) @map("created_at")
 
   @@index([status, createdAt])
+  @@index([decidedBy, decidedAt])
   @@map("mcp_requests")
 }
 

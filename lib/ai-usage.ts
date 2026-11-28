@@ -75,5 +75,6 @@ export const AI_FEATURES = {
   watch: "Veille concurrents",
   invoice: "Lecture de factures",
   motion: "Scénarios d’animation",
+  validator: "Agent validateur (délégation)",
 } as const;
 export type AiFeature = keyof typeof AI_FEATURES;

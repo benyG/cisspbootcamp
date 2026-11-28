@@ -16,6 +16,8 @@ const db = vi.hoisted(() => ({
   actionLog: { create: vi.fn(async () => ({})) },
 }));
 vi.mock("@/lib/db", () => ({ prisma: db }));
+// Delegation is tested in tests/mcp-delegation.test.ts: here every request waits for Ben.
+vi.mock("@/lib/mcp/delegation-server", () => ({ applyDelegation: vi.fn(async () => ({ by: "ben", note: null })) }));
 vi.mock("next/cache", () => ({ revalidateTag: vi.fn(), revalidatePath: vi.fn(), unstable_cache: (fn: unknown) => fn }));
 const blob = vi.hoisted(() => ({ put: vi.fn(async (path: string) => ({ pathname: path })), del: vi.fn(async () => undefined), get: vi.fn(), head: vi.fn() }));
 vi.mock("@vercel/blob", () => blob);
