@@ -1231,8 +1231,8 @@ model McpToken {
 /// it runs only when Ben clicks "Valider" in the admin.
 model McpRequest {
   id         Int       @id @default(autoincrement())
-  /// payment | registration | diagnosis | email | catch_up | linkedin | cohort_send | price | deletion
-  kind       String    @db.VarChar(24)
+  /// A key of lib/mcp/requests.ts REQUEST_REGISTRY (core kinds and lib/mcp/request-kinds/*).
+  kind       String    @db.VarChar(48)
   /// The validated arguments, re-checked when it runs.
   payload    Json
   /// What Ben reads before clicking, in French.
