@@ -74,5 +74,6 @@ export const AI_FEATURES = {
   assistant: "Assistant du site",
   watch: "Veille concurrents",
   invoice: "Lecture de factures",
+  motion: "Scénarios d’animation",
 } as const;
 export type AiFeature = keyof typeof AI_FEATURES;
