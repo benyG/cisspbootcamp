@@ -71,11 +71,11 @@ export function mapStatus(status: string | undefined): "queued" | "processing" |
 }
 
 /**
- * Starts one clip for a post. The brand's film rules are added to Ben's
+ * Starts one clip for a post, or for an animation's scene (« Les deux »). The brand's film rules are added to Ben's
  * prompt (lib/marketing/brand.ts); a first frame, when given, is one of the
  * post's generated photographs, so the clip opens on the brand's image.
  */
-export async function startVideo(postId: number, prompt: string, firstFrame?: { bytes: Uint8Array; type: string } | null, kind: MarketingKind = "cert"): Promise<{ ok: true; id: number } | { ok: false; error: string }> {
+export async function startVideo(owner: { postId?: number | null; animationId?: number | null }, prompt: string, firstFrame?: { bytes: Uint8Array; type: string } | null, kind: MarketingKind = "cert"): Promise<{ ok: true; id: number } | { ok: false; error: string }> {
   if (!minimaxEnabled()) return { ok: false, error: "La clé MINIMAX_API_KEY n'est pas configurée sur Vercel." };
   const { model, resolution } = config();
   try {
@@ -89,7 +89,7 @@ export async function startVideo(postId: number, prompt: string, firstFrame?: { 
         ...(firstFrame ? { first_frame_image: `data:${firstFrame.type};base64,${Buffer.from(firstFrame.bytes).toString("base64")}` } : {}),
       }),
     });
-    const row = await prisma.marketingVideo.create({ data: { postId, prompt, model, duration: CLIP_SECONDS, taskId: task.task_id } });
+    const row = await prisma.marketingVideo.create({ data: { postId: owner.postId ?? null, animationId: owner.animationId ?? null, prompt, model, duration: CLIP_SECONDS, taskId: task.task_id } });
     return { ok: true, id: row.id };
   } catch (error) {
     console.error("[minimax] création", error);
@@ -121,7 +121,7 @@ export async function syncVideo(id: number, now = new Date()): Promise<void> {
     if (!file.file?.download_url) throw new MinimaxError("MiniMax n'a pas donné de lien de téléchargement.");
     const download = await fetch(file.file.download_url, { signal: AbortSignal.timeout(60_000) });
     if (!download.ok) throw new MinimaxError(`Téléchargement de la vidéo refusé (${download.status}).`);
-    const blob = await put(`marketing-videos/post-${row.postId}-video-${row.id}.mp4`, Buffer.from(await download.arrayBuffer()), { access: "private", contentType: "video/mp4", addRandomSuffix: true });
+    const blob = await put(`marketing-videos/${row.postId ? `post-${row.postId}` : `animation-${row.animationId}`}-video-${row.id}.mp4`, Buffer.from(await download.arrayBuffer()), { access: "private", contentType: "video/mp4", addRandomSuffix: true });
     await prisma.marketingVideo.update({ where: { id }, data: { status: "done", blobPathname: blob.pathname, error: null } });
   } catch (error) {
     console.error("[minimax] suivi", row.id, error);

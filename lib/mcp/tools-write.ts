@@ -13,7 +13,7 @@ import { prisma } from "@/lib/db";
 import { sendAdminTestEmail } from "@/lib/health/test-email";
 import { ALL_DESTINATIONS, ALL_PILLARS, CHANNELS, FORMATS } from "@/lib/marketing/plan";
 import { MOTION_FORMAT_KEYS, SCENE_TYPES } from "@/lib/marketing/motion/storyboard";
-import { type AnimationView, createAnimation, expireStaleRenders, getAnimation, headlessRenderEnabled, listAnimations, requestRender, updateAnimation } from "@/lib/marketing/motion/server";
+import { type AnimationView, createAnimation, expireStaleRenders, generateShots, getAnimation, headlessRenderEnabled, listAnimations, requestRender, updateAnimation } from "@/lib/marketing/motion/server";
 import { planPost, scheduleDay } from "@/lib/marketing/schedule";
 import { env } from "@/lib/env";
 import { draftLeadFollowup, generateStudioPosts, topicIdeas } from "@/lib/marketing/studio";
@@ -350,14 +350,15 @@ export const animations = defineTool({
   title: "Vidéos animées (motion design)",
   description: [
     "Vidéos animées aux couleurs de la marque (CISSP Bootcamp ou Bâtisseur IA, selon la cohorte) : textes et éléments du produit en mouvement, sans personnes ni voix, MP4 muet.",
-    "create : Claude écrit le scénario à partir d'un post (postId) ou d'une consigne (brief + cohortId, destination facultative) ; format vertical (TikTok, statuts), square (groupes) ou portrait (LinkedIn) ; render: true lance aussi le rendu MP4.",
+    "create : Claude écrit le scénario à partir d'un post (postId) ou d'une consigne (brief + cohortId, destination facultative) ; format vertical (TikTok, statuts), square (groupes) ou portrait (LinkedIn) ; footage: true = « Les deux » : Claude décrit aussi un plan MiniMax (personnes au travail) derrière 1 à 3 scènes et les clips sont lancés aussitôt (chacun facturé par MiniMax) ; render: true lance aussi le rendu MP4 (refusé tant que les clips ne sont pas prêts, 2 à 5 minutes).",
+    "shots : lance les clips MiniMax des scènes qui décrivent un plan (champ shot) et n'ont pas de clip, ou des scènes sceneIndexes ; 3 au plus par appel. Dans edit, sceneFields peut changer shot (anglais) ou clip (n° d'un clip prêt, voir get › available ; null = fond de la marque).",
     `edit : remplace le titre, le format ou toutes les scènes (scenes, 3 à 8, la dernière de type cta, 2 à 6 s chacune, 40 s en tout) ; ou change une scène (sceneIndex + sceneFields). Types : ${Object.entries(SCENE_TYPES).map(([k, v]) => `${k} (${v})`).join(" ; ")}. Champs : hook et statement {text, keyword} ; figure {value, label} ; list {title, items[]} ; product {title, caption, heading, rows[], button} ; cta {text, button, url} ; tous {type, seconds}. Un rendu existant redevient brouillon.`,
     "render : fabrique le MP4 sans personne (navigateur sans écran, 2 à 5 minutes) ; suivre avec get. get / list (postId facultatif) : scénario, statut (draft, rendering, ready, failed), lien de l'éditeur et du MP4 (session admin).",
     "Rien n'est publié : Ben publie la vidéo lui-même.",
   ].join(" "),
   level: "write",
   input: z.object({
-    action: z.enum(["create", "edit", "render", "get", "list"]),
+    action: z.enum(["create", "edit", "render", "get", "list", "shots"]),
     id: z.number().int().positive().optional().describe("Animation (edit, render, get)"),
     postId: z.number().int().positive().optional(),
     cohortId: z.number().int().positive().optional(),
@@ -365,26 +366,33 @@ export const animations = defineTool({
     destination: z.enum(keys(ALL_DESTINATIONS)).optional(),
     format: z.enum(MOTION_FORMAT_KEYS).optional(),
     render: z.boolean().optional().describe("create : lancer aussi le rendu MP4"),
+    footage: z.boolean().optional().describe("create : « Les deux », clips MiniMax en fond"),
+    sceneIndexes: z.array(z.number().int().min(0).max(7)).max(3).optional().describe("shots : scènes dont lancer le clip, à partir de 0"),
     title: z.string().trim().min(1).max(120).optional(),
     scenes: z.array(z.record(z.string(), z.unknown())).max(8).optional().describe("edit : toutes les scènes, dans l'ordre"),
     sceneIndex: z.number().int().min(0).max(7).optional().describe("edit : numéro de la scène à changer, à partir de 0"),
     sceneFields: z.record(z.string(), z.unknown()).optional().describe("edit : champs de la scène sceneIndex à remplacer"),
   }),
-  run: async ({ action, id, postId, cohortId, brief, destination, format, render, title, scenes, sceneIndex, sceneFields }, { clientName, now }) => {
+  run: async ({ action, id, postId, cohortId, brief, destination, format, render, footage, sceneIndexes, title, scenes, sceneIndex, sceneFields }, { clientName, now }) => {
     if (action === "list") {
       await expireStaleRenders(now);
       return { animations: (await listAnimations({ postId })).map((a) => ({ id: a.id, postId: a.postId, titre: a.title, format: a.format, statut: a.status, scenes: a.storyboard.scenes.length })), renduAutomatique: headlessRenderEnabled() };
     }
     if (action === "create") {
-      const r = await createAnimation({ postId, cohortId, brief, destination, format, createdBy: `mcp:${clientName}` });
+      const r = await createAnimation({ postId, cohortId, brief, destination, format, footage, createdBy: `mcp:${clientName}` });
       if (!r.ok) throw new ToolError(r.error);
       const rendered = render ? await requestRender(r.animation.id, now) : null;
-      return { animation: animationLinks(r.animation), rendu: rendered ? (rendered.ok ? rendered.message : rendered.error) : "Pas encore rendue : action render quand le scénario convient." };
+      return { animation: animationLinks(r.animation), ...(r.warning ? { clips: r.warning } : {}), rendu: rendered ? (rendered.ok ? rendered.message : rendered.error) : "Pas encore rendue : action render quand le scénario convient." };
     }
     if (!id) throw new ToolError("id requis.");
+    if (action === "shots") {
+      const r = await generateShots(id, sceneIndexes);
+      if (!r.ok) throw new ToolError(r.error);
+      return r;
+    }
     if (action === "get") {
       await expireStaleRenders(now);
-      const a = await getAnimation(id);
+      const a = await getAnimation(id, { sync: true });
       if (!a) throw new ToolError(`Aucune animation n°${id}.`);
       return animationLinks(a);
     }

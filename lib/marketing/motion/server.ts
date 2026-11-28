@@ -7,12 +7,13 @@ import { iaDomain, iaUrl } from "@/lib/ia-domain";
 import { cohortFacts, factsForModel } from "@/lib/marketing/data";
 import { editorialForModel, loadEditorial } from "@/lib/marketing/editorial";
 import { ALL_DESTINATIONS, type Destination, type MarketingKind, destinationsFor, marketingKind } from "@/lib/marketing/plan";
+import { minimaxEnabled, startVideo, syncVideo } from "@/lib/minimax";
 import { safeEquals } from "@/lib/tokens";
 
 import { PROGRESS_DOTS, SIGNATURE } from "../brand";
 import { writeStoryboard } from "./ai";
 import type { MotionKit } from "./draw";
-import { MOTION_FORMATS, type MotionFormat, type Storyboard, displayUrl, formatForChannel, storyboardSchema } from "./storyboard";
+import { MAX_SHOTS, MOTION_FORMATS, type MotionFormat, type Storyboard, clipIds, displayUrl, formatForChannel, storyboardSchema } from "./storyboard";
 
 /**
  * The motion engine's server side (Ben, 28/11), shared by the admin and the
@@ -47,7 +48,12 @@ export type AnimationView = {
   createdBy: string;
   createdAt: string;
   renderedAt: string | null;
+  /** « Les deux »: the MiniMax clips the scenes play, and those ready to pick (the post's and the animation's). */
+  clips: ClipView[];
+  available: ClipView[];
 };
+
+export type ClipView = { id: number; status: string; error: string | null; ready: boolean; prompt: string };
 
 type Row = Awaited<ReturnType<typeof prisma.marketingAnimation.findFirstOrThrow>>;
 
@@ -65,12 +71,29 @@ export function toView(row: Row): AnimationView {
     createdBy: row.createdBy,
     createdAt: row.createdAt.toISOString(),
     renderedAt: row.renderedAt?.toISOString() ?? null,
+    clips: [],
+    available: [],
   };
 }
 
-export async function getAnimation(id: number): Promise<AnimationView | null> {
+const clipView = (v: { id: number; status: string; error: string | null; blobPathname: string | null; prompt: string }): ClipView => ({ id: v.id, status: v.status, error: v.error, ready: v.status === "done" && Boolean(v.blobPathname), prompt: v.prompt });
+
+/** The view with its clips; pending clips are checked with MiniMax first (`sync`). */
+async function withClips(row: Row, sync = false): Promise<AnimationView> {
+  const view = toView(row);
+  const where = { OR: [{ animationId: row.id }, ...(row.postId ? [{ postId: row.postId }] : [])] };
+  if (sync && minimaxEnabled()) {
+    const pending = await prisma.marketingVideo.findMany({ where: { ...where, status: { in: ["queued", "processing"] } }, select: { id: true }, take: 10 });
+    for (const p of pending) await syncVideo(p.id);
+  }
+  const videos = await prisma.marketingVideo.findMany({ where, orderBy: { createdAt: "desc" }, take: 30, select: { id: true, status: true, error: true, blobPathname: true, prompt: true } });
+  const used = new Set(clipIds(view.storyboard));
+  return { ...view, clips: videos.filter((v) => used.has(v.id)).map(clipView), available: videos.filter((v) => v.status === "done" && v.blobPathname).map(clipView) };
+}
+
+export async function getAnimation(id: number, opts: { sync?: boolean } = {}): Promise<AnimationView | null> {
   const row = await prisma.marketingAnimation.findUnique({ where: { id } });
-  return row ? toView(row) : null;
+  return row ? withClips(row, opts.sync) : null;
 }
 
 export async function listAnimations(filter: { postId?: number; take?: number } = {}): Promise<AnimationView[]> {
@@ -86,13 +109,15 @@ export type CreateInput = {
   brief?: string;
   destination?: Destination;
   format?: MotionFormat;
+  /** « Les deux »: Claude also describes a MiniMax shot for 1 to 3 scenes, and the clips are launched. */
+  footage?: boolean;
   createdBy: string;
 };
 
 type Result<T> = ({ ok: true } & T) | { ok: false; error: string };
 
 /** Writes the storyboard with Claude and keeps it as a draft. Nothing is published. */
-export async function createAnimation(input: CreateInput): Promise<Result<{ animation: AnimationView }>> {
+export async function createAnimation(input: CreateInput): Promise<Result<{ animation: AnimationView; warning?: string }>> {
   let cohortId = input.cohortId ?? null;
   let post: { id: number; text: string; topic: string | null; destination: string; channel: string } | null = null;
   if (input.postId) {
@@ -118,6 +143,7 @@ export async function createAnimation(input: CreateInput): Promise<Result<{ anim
     topic: post?.topic ?? undefined,
     brief: input.brief?.trim() || undefined,
     destination: { forModel: ALL_DESTINATIONS[destination].forModel, url: displayUrl(destinationUrl(destination)) },
+    footage: Boolean(input.footage),
   });
   if (!written.ok) return written;
   const row = await prisma.marketingAnimation.create({
@@ -130,7 +156,45 @@ export async function createAnimation(input: CreateInput): Promise<Result<{ anim
       createdBy: input.createdBy.slice(0, 80),
     },
   });
-  return { ok: true, animation: toView(row) };
+  if (input.footage) {
+    const shots = await generateShots(row.id);
+    const animation = await getAnimation(row.id);
+    return { ok: true, animation: animation!, ...(shots.ok ? {} : { warning: shots.error }) };
+  }
+  return { ok: true, animation: await withClips(row) };
+}
+
+/**
+ * « Les deux »: launches a MiniMax clip for each scene that describes a
+ * shot and has no clip yet (or for the scenes given), and puts the clip
+ * on the scene at once; it shows once MiniMax is done (2 to 5 minutes).
+ * Each clip is billed by MiniMax: MAX_SHOTS at most per call.
+ */
+export async function generateShots(id: number, sceneIndexes?: number[]): Promise<Result<{ started: number[]; message: string }>> {
+  if (!minimaxEnabled()) return { ok: false, error: "MiniMax n'est pas configuré (MINIMAX_API_KEY) : les scènes restent sur le fond de la marque." };
+  const row = await prisma.marketingAnimation.findUnique({ where: { id } });
+  if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
+  const view = toView(row);
+  const scenes = view.storyboard.scenes.map((sc) => ({ ...sc }));
+  const wanted = scenes
+    .map((sc, i) => ({ sc, i }))
+    .filter(({ sc, i }) => (sceneIndexes ? sceneIndexes.includes(i) : !sc.clip) && sc.shot?.trim())
+    .slice(0, MAX_SHOTS);
+  if (!wanted.length) return { ok: false, error: sceneIndexes ? "Ces scènes n'ont pas de plan décrit (shot) : décrivez-le d'abord." : "Aucune scène sans clip n'a de plan décrit (shot)." };
+  const started: number[] = [];
+  const errors: string[] = [];
+  for (const { sc, i } of wanted) {
+    const r = await startVideo({ postId: row.postId, animationId: row.id }, sc.shot!, null, view.kind);
+    if (r.ok) {
+      scenes[i]!.clip = r.id;
+      started.push(r.id);
+    } else errors.push(`scène ${i + 1} : ${r.error}`);
+  }
+  if (started.length) {
+    await prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify({ scenes }), status: "draft", error: null, blobPathname: null, renderedAt: null } });
+  }
+  if (!started.length) return { ok: false, error: errors.join(" · ") };
+  return { ok: true, started, message: `${started.length} plan${started.length > 1 ? "s" : ""} MiniMax lancé${started.length > 1 ? "s" : ""} (2 à 5 minutes)${errors.length ? ` ; échec : ${errors.join(" · ")}` : ""}.` };
 }
 
 /** Replaces the storyboard (and optionally the title or format). A rendered MP4 goes stale: back to draft. */
@@ -158,7 +222,7 @@ export async function updateAnimation(id: number, patch: { storyboard?: unknown;
       renderedAt: null,
     },
   });
-  return { ok: true, animation: toView(updated) };
+  return { ok: true, animation: await withClips(updated) };
 }
 
 export async function deleteAnimation(id: number): Promise<void> {
@@ -216,6 +280,8 @@ export async function requestRender(id: number, now = new Date()): Promise<Resul
   if (row.status === "rendering" && row.renderRequestedAt && now.getTime() - row.renderRequestedAt.getTime() < RENDER_GIVE_UP_MINUTES * 60_000) {
     return { ok: true, message: "Rendu déjà en cours : la vidéo sera prête dans quelques minutes." };
   }
+  const clipsNotReady = await pendingClips(id);
+  if (clipsNotReady) return { ok: false, error: clipsNotReady };
   const c = renderConfig();
   if (!c.token || !c.repo) {
     return { ok: false, error: `Rendu automatique non configuré (GITHUB_RENDER_TOKEN manquant sur Vercel). En attendant, ouvrez ${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/admin/marketing/animations/${id} et cliquez « Exporter en MP4 ».` };
@@ -233,6 +299,16 @@ export async function requestRender(id: number, now = new Date()): Promise<Resul
   }
   await prisma.marketingAnimation.update({ where: { id }, data: { status: "rendering", error: null, renderRequestedAt: now } });
   return { ok: true, message: "Rendu lancé : la vidéo MP4 sera prête dans 2 à 5 minutes (get_animation pour suivre)." };
+}
+
+/** Why the MP4 cannot be made yet: a scene's clip still being generated, or failed. Null when all are ready. */
+export async function pendingClips(id: number): Promise<string | null> {
+  const view = await getAnimation(id, { sync: true });
+  if (!view) return `Aucune animation n°${id}.`;
+  const failed = view.clips.filter((c) => c.status === "failed");
+  if (failed.length) return `Plan MiniMax en échec (n° ${failed.map((c) => c.id).join(", ")}) : relancez-le ou retirez-le de sa scène.`;
+  const waiting = clipIds(view.storyboard).filter((cid) => !view.clips.some((c) => c.id === cid && c.ready));
+  return waiting.length ? `Plans MiniMax pas encore prêts (n° ${waiting.join(", ")}) : réessayez dans quelques minutes.` : null;
 }
 
 /** Records the uploaded MP4 (from the admin export or the headless render). */

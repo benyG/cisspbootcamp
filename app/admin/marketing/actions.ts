@@ -138,7 +138,7 @@ export async function generateVideo(input: { postId: number; prompt: string; ima
     if (!bytes) return { ok: false, error: "Image de départ introuvable." };
     firstFrame = { bytes, type: bytes[0] === 0x89 ? "image/png" : "image/jpeg" };
   }
-  const started = await startVideo(post.id, parsed.data.prompt, firstFrame, marketingKind(post.cohort?.program ?? "cissp"));
+  const started = await startVideo({ postId: post.id }, parsed.data.prompt, firstFrame, marketingKind(post.cohort?.program ?? "cissp"));
   if (!started.ok) return started;
   return { ok: true, videos: await videosOf(post.id) };
 }

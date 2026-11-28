@@ -163,7 +163,7 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
                   <form action={deletePost}><input type="hidden" name="postId" value={p.id} /><button className={ghost} aria-label="Supprimer"><Trash2 className="size-4" aria-hidden /></button></form>
                 </div>
                 {minimaxEnabled() && <ImagePanel postId={p.id} size={canvasLabel(p.channel)} defaults={imageDefaults(p.visualBrief)} initial={p.images.map((i) => ({ id: i.id, headline: i.headline, createdAt: i.createdAt.toISOString() }))} />}
-                <AnimationPanel postId={p.id} defaultFormat={formatForChannel(p.channel)} initial={p.animations.map((a) => ({ id: a.id, title: a.title, status: a.status, ready: Boolean(a.blobPathname) }))} />
+                <AnimationPanel postId={p.id} footageAvailable={minimaxEnabled()} defaultFormat={formatForChannel(p.channel)} initial={p.animations.map((a) => ({ id: a.id, title: a.title, status: a.status, ready: Boolean(a.blobPathname) }))} />
                 {p.channel === "tiktok" && minimaxEnabled() && <VideoPanel postId={p.id} defaultPrompt={openingPrompt(p.video)} images={p.images.map((i) => ({ id: i.id, headline: i.headline }))} initial={p.videos.map((v) => ({ id: v.id, status: v.status, error: v.error, prompt: v.prompt, ready: Boolean(v.blobPathname), createdAt: v.createdAt.toISOString() }))} />}
               </li>
             ))}

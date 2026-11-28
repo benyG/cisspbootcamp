@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { AnimationEditor } from "@/components/admin/marketing/AnimationEditor";
+import { minimaxEnabled } from "@/lib/minimax";
 import { expireStaleRenders, getAnimation, headlessRenderEnabled, motionKit } from "@/lib/marketing/motion/server";
 
 import { removeAnimation } from "../actions";
@@ -16,7 +17,7 @@ export default async function AnimationPage({ params }: { params: Promise<{ id: 
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) notFound();
   await expireStaleRenders();
-  const animation = await getAnimation(id);
+  const animation = await getAnimation(id, { sync: true });
   if (!animation) notFound();
 
   return (
@@ -28,7 +29,7 @@ export default async function AnimationPage({ params }: { params: Promise<{ id: 
         {animation.postId ? ` · post n° ${animation.postId}` : ""}
         {animation.createdBy !== "admin" ? ` · commandée par ${animation.createdBy.replace(/^mcp:/, "l'agent ")}` : ""}
       </p>
-      <AnimationEditor initial={animation} kit={motionKit(animation.kind)} headless={headlessRenderEnabled()} />
+      <AnimationEditor initial={animation} kit={motionKit(animation.kind)} headless={headlessRenderEnabled()} footage={minimaxEnabled() || animation.clips.length > 0} />
       <form action={removeAnimation} className="mt-8"><input type="hidden" name="id" value={animation.id} /><button className="text-sm text-red-800 underline">Supprimer cette animation</button></form>
     </main>
   );

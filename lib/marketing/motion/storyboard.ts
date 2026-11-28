@@ -44,15 +44,29 @@ export const SCENE_TYPES = {
 export type SceneType = keyof typeof SCENE_TYPES;
 
 const text = (max: number) => z.string().trim().min(1, "Texte vide.").max(max, `${max} caractères au plus.`);
-const seconds = z.number().min(SCENE_MIN_SECONDS).max(SCENE_MAX_SECONDS);
+
+/** Longest MiniMax shot description of a scene (the brand's film rules are added to it). */
+export const SHOT_MAX = 600;
+
+/**
+ * Every scene: its length, and its background. « Les deux » (Ben, 28/11):
+ * a scene may play a MiniMax clip behind its text (clip: the clip's id),
+ * and carry the English description of the shot to generate (shot).
+ * Without a clip, the scene stands on the brand's night-blue background.
+ */
+const base = {
+  seconds: z.number().min(SCENE_MIN_SECONDS).max(SCENE_MAX_SECONDS),
+  clip: z.number().int().positive().nullable().optional(),
+  shot: z.string().trim().max(SHOT_MAX).optional(),
+};
 
 export const sceneSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("hook"), seconds, text: text(70), keyword: z.string().trim().max(40).default("") }),
-  z.object({ type: z.literal("figure"), seconds, value: text(12), label: text(70) }),
-  z.object({ type: z.literal("list"), seconds, title: text(45), items: z.array(text(42)).min(2).max(4) }),
-  z.object({ type: z.literal("product"), seconds, title: text(45), caption: text(80), heading: text(32), rows: z.array(text(34)).min(2).max(4), button: text(22) }),
-  z.object({ type: z.literal("statement"), seconds, text: text(110), keyword: z.string().trim().max(40).default("") }),
-  z.object({ type: z.literal("cta"), seconds, text: text(70), button: text(26), url: text(48) }),
+  z.object({ type: z.literal("hook"), ...base, text: text(70), keyword: z.string().trim().max(40).default("") }),
+  z.object({ type: z.literal("figure"), ...base, value: text(12), label: text(70) }),
+  z.object({ type: z.literal("list"), ...base, title: text(45), items: z.array(text(42)).min(2).max(4) }),
+  z.object({ type: z.literal("product"), ...base, title: text(45), caption: text(80), heading: text(32), rows: z.array(text(34)).min(2).max(4), button: text(22) }),
+  z.object({ type: z.literal("statement"), ...base, text: text(110), keyword: z.string().trim().max(40).default("") }),
+  z.object({ type: z.literal("cta"), ...base, text: text(70), button: text(26), url: text(48) }),
 ]);
 export type Scene = z.infer<typeof sceneSchema>;
 
@@ -83,7 +97,7 @@ export function displayUrl(url: string): string {
  * every field), turned here into the typed scene. Lengths are clipped and
  * the CTA forced last, so a slightly long answer still makes a valid video.
  */
-export type RawScene = { type: string; seconds: number; text: string; keyword: string; value: string; label: string; title: string; items: string[]; caption: string; heading: string; rows: string[]; button: string; url: string };
+export type RawScene = { type: string; seconds: number; text: string; keyword: string; value: string; label: string; title: string; items: string[]; caption: string; heading: string; rows: string[]; button: string; url: string; shot?: string };
 
 const cut = (value: string | undefined, max: number) => {
   const v = (value ?? "").trim().replace(/\s+/g, " ");
@@ -93,6 +107,12 @@ const clampSeconds = (n: number) => Math.min(SCENE_MAX_SECONDS, Math.max(SCENE_M
 const list = (items: string[] | undefined, max: number) => (items ?? []).map((i) => cut(i, max)).filter(Boolean).slice(0, 4);
 
 export function normalizeScene(raw: RawScene, fallbackUrl: string): Scene | null {
+  const scene = typedScene(raw, fallbackUrl);
+  const shot = cut(raw.shot, SHOT_MAX);
+  return scene && shot ? { ...scene, shot } : scene;
+}
+
+function typedScene(raw: RawScene, fallbackUrl: string): Scene | null {
   const seconds = clampSeconds(raw.seconds);
   switch (raw.type) {
     case "hook":
@@ -129,3 +149,11 @@ export function normalizeStoryboard(raw: RawScene[], fallbackUrl: string, cta?: 
   const parsed = storyboardSchema.safeParse({ scenes: out });
   return parsed.success ? parsed.data : null;
 }
+
+/** The clips a storyboard plays, once each, in order. */
+export function clipIds(storyboard: { scenes: Array<{ clip?: number | null }> }): number[] {
+  return [...new Set(storyboard.scenes.map((s) => s.clip).filter((c): c is number => typeof c === "number"))];
+}
+
+/** How many MiniMax shots a storyboard may ask for at once (each one is a paid 6-second clip). */
+export const MAX_SHOTS = 3;

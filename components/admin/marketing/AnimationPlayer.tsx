@@ -3,19 +3,24 @@
 import { Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import type { ClipLibrary } from "@/lib/marketing/motion/clips";
 import { type MotionKit, drawFrame } from "@/lib/marketing/motion/draw";
 import { loadMotionFonts } from "@/lib/marketing/motion/export";
 import { MOTION_FORMATS, type MotionFormat, type Storyboard, totalSeconds } from "@/lib/marketing/motion/storyboard";
+import { sceneAt } from "@/lib/marketing/motion/timeline";
 
 /**
  * The animation as it will be exported (Ben, 28/11): the same drawing code,
  * at a lower resolution for the screen, with play, pause and a time bar.
+ * With « Les deux », the scene's MiniMax clip plays behind the text.
  */
-export function AnimationPlayer({ storyboard, kit, format }: { storyboard: Storyboard; kit: MotionKit; format: MotionFormat }) {
+export function AnimationPlayer({ storyboard, kit, format, clips }: { storyboard: Storyboard; kit: MotionKit; format: MotionFormat; clips?: ClipLibrary }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [playing, setPlaying] = useState(true);
   const [time, setTime] = useState(0);
   const [ready, setReady] = useState(false);
+  const state = useRef({ time: 0, playing: true, storyboard, kit, clips });
+  state.current = { ...state.current, playing, storyboard, kit, clips };
   const total = totalSeconds(storyboard);
   const { width, height } = MOTION_FORMATS[format];
   const scale = 0.5;
@@ -24,29 +29,32 @@ export function AnimationPlayer({ storyboard, kit, format }: { storyboard: Story
     loadMotionFonts().catch(() => undefined).finally(() => setReady(true));
   }, []);
 
-  // Advance the clock while playing; loop at the end.
+  // One loop draws every frame (clips keep moving); time advances only while playing.
   useEffect(() => {
-    if (!playing) return;
+    if (!ready) return;
     let frame = 0;
     let last = performance.now();
     const tick = (now: number) => {
-      setTime((t) => {
-        const next = t + (now - last) / 1000;
-        return next >= total ? 0 : next;
-      });
+      const s = state.current;
+      const length = totalSeconds(s.storyboard);
+      if (s.playing) {
+        s.time = s.time + (now - last) / 1000;
+        if (s.time >= length) s.time = 0;
+        setTime(s.time);
+      }
       last = now;
+      const ctx = canvas.current?.getContext("2d");
+      if (ctx) {
+        const clock = sceneAt(s.storyboard.scenes.map((x) => x.seconds), s.time);
+        s.clips?.follow(s.storyboard.scenes[clock.index]?.clip, clock.local, s.playing);
+        ctx.setTransform(scale, 0, 0, scale, 0, 0);
+        drawFrame(ctx, s.storyboard, s.kit, width, height, Math.min(s.time, length), s.clips ? (i) => s.clips!.frame(s.storyboard.scenes[i]?.clip) : undefined);
+      }
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [playing, total]);
-
-  useEffect(() => {
-    const ctx = canvas.current?.getContext("2d");
-    if (!ctx || !ready) return;
-    ctx.setTransform(scale, 0, 0, scale, 0, 0);
-    drawFrame(ctx, storyboard, kit, width, height, Math.min(time, total));
-  }, [time, storyboard, kit, width, height, total, ready]);
+  }, [ready, width, height]);
 
   return (
     <div className="flex w-full max-w-xs flex-col gap-2">
@@ -55,7 +63,7 @@ export function AnimationPlayer({ storyboard, kit, format }: { storyboard: Story
         <button type="button" onClick={() => setPlaying((p) => !p)} className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-white" aria-label={playing ? "Pause" : "Lecture"}>
           {playing ? <Pause className="size-4" aria-hidden /> : <Play className="size-4" aria-hidden />}
         </button>
-        <input type="range" min={0} max={total} step={0.05} value={Math.min(time, total)} onChange={(e) => { setPlaying(false); setTime(Number(e.target.value)); }} className="w-full accent-[#17B890]" aria-label="Position dans la vidéo" />
+        <input type="range" min={0} max={total} step={0.05} value={Math.min(time, total)} onChange={(e) => { setPlaying(false); state.current.time = Number(e.target.value); setTime(state.current.time); }} className="w-full accent-[#17B890]" aria-label="Position dans la vidéo" />
         <span className="w-14 shrink-0 text-right text-xs tabular-nums text-muted">{time.toFixed(1)} / {total} s</span>
       </div>
     </div>

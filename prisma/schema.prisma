@@ -831,9 +831,12 @@ model Document {
 /// Generation is asynchronous: the task is polled by the page and the cron,
 /// then the file is copied to private Blob storage (MiniMax links expire).
 model MarketingVideo {
-  id     Int           @id @default(autoincrement())
-  postId Int           @map("post_id")
-  post   MarketingPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  id          Int                 @id @default(autoincrement())
+  postId      Int?                @map("post_id")
+  post        MarketingPost?      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  /// A background clip made for an animation's scene (« Les deux », Ben 28/11).
+  animationId Int?                @map("animation_id")
+  animation   MarketingAnimation? @relation(fields: [animationId], references: [id], onDelete: Cascade)
 
   prompt       String  @db.Text
   model        String  @db.VarChar(60)
@@ -851,6 +854,7 @@ model MarketingVideo {
 
   @@index([status, createdAt])
   @@index([postId])
+  @@index([animationId])
   @@map("marketing_videos")
 }
 
@@ -864,21 +868,22 @@ model MarketingAnimation {
   post   MarketingPost? @relation(fields: [postId], references: [id], onDelete: Cascade)
 
   /// cert | ia: the brand kit (signature, address, dots).
-  kind              String    @db.VarChar(8)
+  kind              String           @db.VarChar(8)
   /// vertical | square | portrait (lib/marketing/motion/storyboard.ts)
-  format            String    @db.VarChar(12)
-  title             String    @db.VarChar(120)
+  format            String           @db.VarChar(12)
+  title             String           @db.VarChar(120)
   /// JSON, lib/marketing/motion/storyboard.ts storyboardSchema.
-  storyboard        String    @db.Text
+  storyboard        String           @db.Text
   /// draft | rendering | ready | failed
-  status            String    @default("draft") @db.VarChar(16)
-  error             String?   @db.VarChar(300)
+  status            String           @default("draft") @db.VarChar(16)
+  error             String?          @db.VarChar(300)
   /// Private Blob pathname of the MP4 once rendered.
-  blobPathname      String?   @map("blob_pathname") @db.VarChar(255)
-  renderRequestedAt DateTime? @map("render_requested_at")
-  renderedAt        DateTime? @map("rendered_at")
+  blobPathname      String?          @map("blob_pathname") @db.VarChar(255)
+  renderRequestedAt DateTime?        @map("render_requested_at")
+  renderedAt        DateTime?        @map("rendered_at")
   /// admin, or mcp:<client name> when an agent ordered it.
-  createdBy         String    @default("admin") @map("created_by") @db.VarChar(80)
+  createdBy         String           @default("admin") @map("created_by") @db.VarChar(80)
+  clips             MarketingVideo[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")

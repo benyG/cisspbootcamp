@@ -64,7 +64,7 @@ Les outils appellent les mêmes fonctions que l'admin, avec la même validation 
 | `set_playbook_mode` | Actif, essai ou arrêté | Playbooks |
 | `analyst` | Retenir, écarter, effacer, marquer fait, relancer l'analyse | Analyste |
 | `send_test_email` | E-mail de test à Ben uniquement | Santé des intégrations |
-| `animations` | Vidéos animées : scénario (IA) depuis un post ou une consigne, modification des scènes, rendu MP4 sans personne, statut et liens. Rien n'est publié | Marketing › Animation |
+| `animations` | Vidéos animées : scénario (IA) depuis un post ou une consigne, option « Les deux » (clips MiniMax en fond de 1 à 3 scènes), modification des scènes, rendu MP4 sans personne, statut et liens. Rien n'est publié | Marketing › Animation |
 
 Les outils et les boutons de l'admin appellent le même code (`lib/admin-ops/`, `lib/marketing/studio.ts`, `lib/marketing/schedule.ts`).
 

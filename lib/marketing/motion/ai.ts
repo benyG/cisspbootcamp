@@ -4,7 +4,7 @@ import { aiBudgetGate, recordAiUsage } from "@/lib/ai-usage-server";
 import { MARKETING_MODEL } from "@/lib/marketing/ai";
 import type { MarketingKind } from "@/lib/marketing/plan";
 
-import { MAX_SCENES, MAX_TOTAL_SECONDS, MIN_SCENES, type RawScene, SCENE_MAX_SECONDS, SCENE_MIN_SECONDS, SCENE_TYPES, type Storyboard, normalizeStoryboard } from "./storyboard";
+import { MAX_SHOTS, MAX_SCENES, MAX_TOTAL_SECONDS, MIN_SCENES, type RawScene, SCENE_MAX_SECONDS, SCENE_MIN_SECONDS, SCENE_TYPES, type Storyboard, normalizeStoryboard } from "./storyboard";
 
 /**
  * The storyboard of a motion-design video, written by Claude (Ben, 28/11).
@@ -37,7 +37,7 @@ const SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["type", "seconds", "text", "keyword", "value", "label", "title", "items", "caption", "heading", "rows", "button", "url"],
+        required: ["type", "seconds", "text", "keyword", "value", "label", "title", "items", "caption", "heading", "rows", "button", "url", "shot"],
         properties: {
           type: { type: "string", enum: Object.keys(SCENE_TYPES) },
           seconds: { type: "number" },
@@ -52,6 +52,7 @@ const SCHEMA = {
           rows: { type: "array", items: { type: "string" } },
           button: { type: "string" },
           url: { type: "string" },
+          shot: { type: "string", description: "Fond vidéo de la scène (anglais), seulement si demandé ; sinon vide." },
         },
       },
     },
@@ -69,7 +70,11 @@ export type StoryboardInput = {
   brief?: string;
   /** Where the call to action leads: what the page offers, and its display address. */
   destination: { forModel: string; url: string };
+  /** « Les deux »: describe a MiniMax shot behind 1 to 3 scenes. */
+  footage?: boolean;
 };
+
+const FOOTAGE = `FOND VIDÉO : pour 1 à ${MAX_SHOTS} scènes (toujours l'accroche, puis les scènes hook ou statement qui gagnent à montrer des personnes ; jamais product ni cta), écris dans shot, en anglais, un plan de 6 secondes pour le générateur vidéo : qui (personnes fictives), ce qu'elles font, où, le mouvement de caméra entre crochets ([Push in], [Tracking shot], [Static shot]). Le texte de la scène s'affiche par-dessus : un plan calme, sujet décentré, sans texte, sans écran lisible, sans logo. Laisse shot vide pour les autres scènes.`;
 
 export async function writeStoryboard(input: StoryboardInput): Promise<{ ok: true; title: string; storyboard: Storyboard } | { ok: false; error: string }> {
   if (!process.env.ANTHROPIC_API_KEY) return { ok: false, error: "La clé ANTHROPIC_API_KEY n'est pas configurée sur le serveur." };
@@ -82,6 +87,7 @@ export async function writeStoryboard(input: StoryboardInput): Promise<{ ok: tru
     input.topic ? `Sujet : ${input.topic}` : null,
     input.brief ? `Consigne de Ben : ${input.brief}` : null,
     `L'appel à l'action mène à : ${input.destination.forModel}. Adresse à afficher dans la scène cta : ${input.destination.url}`,
+    input.footage ? FOOTAGE : "Pas de fond vidéo : shot vide partout.",
     "",
     "Écris le scénario.",
   ].filter((l): l is string => l !== null).join("\n");
@@ -104,7 +110,13 @@ export async function writeStoryboard(input: StoryboardInput): Promise<{ ok: tru
     if (response.stop_reason === "max_tokens") return { ok: false, error: "Réponse coupée. Réessayez." };
     const text = response.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text").map((b) => b.text).join("");
     const parsed = JSON.parse(text) as { title: string; scenes: RawScene[] };
-    const storyboard = normalizeStoryboard(parsed.scenes ?? [], input.destination.url);
+    let shots = 0;
+    const raw = (parsed.scenes ?? []).map((sc) => {
+      const keep = input.footage && sc.type !== "cta" && sc.type !== "product" && Boolean(sc.shot?.trim()) && shots < MAX_SHOTS;
+      if (keep) shots++;
+      return { ...sc, shot: keep ? sc.shot : "" };
+    });
+    const storyboard = normalizeStoryboard(raw, input.destination.url);
     if (!storyboard) return { ok: false, error: "Scénario inexploitable. Réessayez." };
     return { ok: true, title: (parsed.title || "Animation").trim().slice(0, 120), storyboard };
   } catch (error) {

@@ -1,14 +1,15 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Cloud, Download, Film, Plus, Save, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Clapperboard, Cloud, Download, Film, Plus, Save, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState, useTransition } from "react";
 
-import { refreshAnimation, renderAnimation, saveAnimation } from "@/app/admin/marketing/animations/actions";
+import { generateSceneShots, refreshAnimation, renderAnimation, saveAnimation } from "@/app/admin/marketing/animations/actions";
 import { AnimationPlayer } from "@/components/admin/marketing/AnimationPlayer";
+import { ClipLibrary, clipUrl } from "@/lib/marketing/motion/clips";
 import type { MotionKit } from "@/lib/marketing/motion/draw";
 import { canExportMp4, exportMp4, uploadMp4 } from "@/lib/marketing/motion/export";
-import type { AnimationView } from "@/lib/marketing/motion/server";
-import { MOTION_FORMATS, type MotionFormat, SCENE_TYPES, type Scene, type SceneType, type Storyboard, storyboardSchema, totalSeconds } from "@/lib/marketing/motion/storyboard";
+import type { AnimationView, ClipView } from "@/lib/marketing/motion/server";
+import { MOTION_FORMATS, type MotionFormat, SCENE_TYPES, SHOT_MAX, clipIds, type Scene, type SceneType, type Storyboard, storyboardSchema, totalSeconds } from "@/lib/marketing/motion/storyboard";
 
 const SCENE_LABEL: Record<SceneType, string> = { hook: "Accroche", figure: "Chiffre", list: "Liste", product: "Écran du produit", statement: "Affirmation", cta: "Appel à l'action" };
 const input = "rounded-lg border border-line px-3 py-2 text-base";
@@ -33,7 +34,7 @@ const lines = (v: string) => v.split("\n").map((l) => l.trim()).filter(Boolean);
  * order of the scenes, then the MP4. Every action here is also open to an
  * agent through the MCP plug (tool « animations »).
  */
-export function AnimationEditor({ initial, kit, headless }: { initial: AnimationView; kit: MotionKit; headless: boolean }) {
+export function AnimationEditor({ initial, kit, headless, footage }: { initial: AnimationView; kit: MotionKit; headless: boolean; footage: boolean }) {
   const [animation, setAnimation] = useState(initial);
   const [title, setTitle] = useState(initial.title);
   const [format, setFormat] = useState<MotionFormat>(initial.format);
@@ -50,12 +51,24 @@ export function AnimationEditor({ initial, kit, headless }: { initial: Animation
   useEffect(() => { canExportMp4(format).then(setExportable).catch(() => setExportable(false)); }, [format]);
   const dirty = JSON.stringify({ title, format, scenes }) !== JSON.stringify({ title: animation.title, format: animation.format, scenes: animation.storyboard.scenes });
 
-  // While the headless render runs, check every 15 seconds.
+  // « Les deux »: the scenes' MiniMax clips, loaded as they become ready.
+  const clips = useMemo(() => new ClipLibrary(clipUrl(initial.id)), [initial.id]);
+  useEffect(() => () => clips.dispose(), [clips]);
+  const known = useMemo(() => new Map<number, ClipView>([...animation.available, ...animation.clips].map((c) => [c.id, c])), [animation]);
+  const [, setLoaded] = useState(0);
   useEffect(() => {
-    if (animation.status !== "rendering") return;
+    const ids = clipIds({ scenes }).filter((cid) => known.get(cid)?.ready && !clips.has(cid));
+    if (ids.length) clips.load(ids).then(() => setLoaded((n) => n + 1)).catch(() => undefined);
+  }, [scenes, known, clips]);
+  const waitingClips = clipIds({ scenes }).filter((cid) => !known.get(cid)?.ready || !clips.has(cid));
+  const clipsPending = clipIds({ scenes }).some((cid) => { const c = known.get(cid); return !c || c.status === "queued" || c.status === "processing"; });
+
+  // While the headless render runs, or MiniMax clips are being made, check every 15 seconds.
+  useEffect(() => {
+    if (animation.status !== "rendering" && !clipsPending) return;
     const timer = window.setInterval(() => { refreshAnimation({ id: animation.id }).then((a) => a && setAnimation(a)).catch(() => undefined); }, 15_000);
     return () => window.clearInterval(timer);
-  }, [animation.status, animation.id]);
+  }, [animation.status, animation.id, clipsPending]);
 
   const patch = (i: number, change: Partial<Scene>) => setScenes((all) => all.map((s, j) => (j === i ? ({ ...s, ...change } as Scene) : s)));
   const move = (i: number, by: number) => setScenes((all) => {
@@ -77,16 +90,16 @@ export function AnimationEditor({ initial, kit, headless }: { initial: Animation
   return (
     <div className="mt-4 grid gap-6 md:grid-cols-[minmax(0,20rem)_1fr]">
       <div className="flex flex-col items-center gap-3 md:sticky md:top-4 md:self-start">
-        <AnimationPlayer storyboard={preview} kit={kit} format={format} />
+        <AnimationPlayer storyboard={preview} kit={kit} format={format} clips={clips} />
         {!check.success && <p className="w-full rounded bg-amber-50 px-2 py-1 text-xs text-amber-900">Aperçu figé : {check.error.issues[0]?.message}</p>}
         <div className="flex w-full flex-col gap-2">
-          <button type="button" disabled={pending || !check.success || exportable === false} className={primary} onClick={() => run(async () => {
+          <button type="button" disabled={pending || !check.success || exportable === false || waitingClips.length > 0} className={primary} onClick={() => run(async () => {
             setMessage(null);
             const saved = dirty ? await save() : animation;
             if (!saved) return;
             try {
               setProgress(0);
-              const file = await exportMp4(saved.storyboard, kit, saved.format, setProgress);
+              const file = await exportMp4(saved.storyboard, kit, saved.format, setProgress, clips);
               setLocal(URL.createObjectURL(file));
               await uploadMp4(saved.id, file);
               const fresh = await refreshAnimation({ id: saved.id });
@@ -100,9 +113,10 @@ export function AnimationEditor({ initial, kit, headless }: { initial: Animation
           })}>
             <Film className="size-4" aria-hidden />{progress !== null ? `Export… ${Math.round(progress * 100)} %` : "Exporter en MP4 (ce navigateur)"}
           </button>
+          {waitingClips.length > 0 && <p className="text-xs text-muted">Plans MiniMax en préparation (n° {waitingClips.join(", ")}) : l&apos;export s&apos;ouvre quand ils sont prêts, en 2 à 5 minutes. Vous pouvez quitter la page.</p>}
           {exportable === false && <p className="text-xs text-muted">Ce navigateur ne sait pas encoder la vidéo : ouvrez cette page dans Chrome ou Edge{headless ? ", ou lancez le rendu automatique" : ""}.</p>}
           {headless && (
-            <button type="button" disabled={pending || !check.success || animation.status === "rendering"} className={ghost} onClick={() => run(async () => {
+            <button type="button" disabled={pending || !check.success || animation.status === "rendering" || clipsPending} className={ghost} onClick={() => run(async () => {
               setMessage(null);
               if (dirty && !(await save())) return;
               const r = await renderAnimation({ id: animation.id });
@@ -134,7 +148,7 @@ export function AnimationEditor({ initial, kit, headless }: { initial: Animation
         <p className="text-sm text-muted">{scenes.length} scènes · {totalSeconds({ scenes })} s</p>
         <ol className="flex flex-col gap-3">
           {scenes.map((scene, i) => (
-            <li key={i} className="rounded-xl border border-line bg-white p-3 text-sm">
+            <li key={i} className="min-w-0 rounded-xl border border-line bg-white p-3 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold">{i + 1}. {SCENE_LABEL[scene.type]}</span>
                 <div className="flex items-center gap-1">
@@ -150,6 +164,16 @@ export function AnimationEditor({ initial, kit, headless }: { initial: Animation
                 </div>
               </div>
               <SceneFields scene={scene} onChange={(c) => patch(i, c)} />
+              {footage && scene.type !== "cta" && (
+                <SceneBackground scene={scene} known={known} available={animation.available} busy={pending} onChange={(c) => patch(i, c)} onGenerate={() => run(async () => {
+                  setMessage(null);
+                  if (dirty && !(await save())) return;
+                  const r = await generateSceneShots({ id: animation.id, scenes: [i] });
+                  if (!r.ok) { setMessage({ ok: false, text: r.error }); return; }
+                  if (r.animation) { setAnimation(r.animation); setScenes(r.animation.storyboard.scenes); }
+                  setMessage({ ok: true, text: r.message });
+                })} />
+              )}
             </li>
           ))}
         </ol>
@@ -165,6 +189,27 @@ export function AnimationEditor({ initial, kit, headless }: { initial: Animation
         </div>
         {!check.success && <p className="rounded bg-amber-50 px-2 py-1 text-sm text-amber-900">À corriger avant d&apos;enregistrer : {check.error.issues.map((x) => `${x.path.length ? `scène ${Number(x.path[1]) + 1}, ` : ""}${x.message}`).slice(0, 3).join(" · ")}</p>}
       </div>
+    </div>
+  );
+}
+
+const CLIP_STATUS: Record<string, string> = { queued: "en file d'attente", processing: "en cours", done: "prêt", failed: "échec" };
+
+/** « Les deux »: the scene's background, a MiniMax clip or the brand colour, and the shot to generate. */
+function SceneBackground({ scene, known, available, busy, onChange, onGenerate }: { scene: Scene; known: Map<number, ClipView>; available: ClipView[]; busy: boolean; onChange: (c: Partial<Scene>) => void; onGenerate: () => void }) {
+  const current = scene.clip ? known.get(scene.clip) : undefined;
+  return (
+    <div className="mt-3 grid min-w-0 gap-2 rounded-lg bg-slate-50 p-2.5">
+      <label className="flex min-w-0 flex-col gap-1"><span className="flex items-center gap-1.5 font-semibold"><Clapperboard className="size-4" aria-hidden />Fond de la scène</span>
+        <select value={scene.clip ?? ""} onChange={(e) => onChange({ clip: e.target.value ? Number(e.target.value) : null })} className={`${input} w-full min-w-0 bg-white`}>
+          <option value="">Fond de la marque (bleu nuit)</option>
+          {scene.clip && !available.some((c) => c.id === scene.clip) && <option value={scene.clip}>Plan n° {scene.clip} ({CLIP_STATUS[current?.status ?? "queued"] ?? current?.status})</option>}
+          {available.map((c) => <option key={c.id} value={c.id}>Plan MiniMax n° {c.id} · {c.prompt.slice(0, 50)}</option>)}
+        </select></label>
+      {current?.status === "failed" && <p className="text-xs text-red-800">{current.error ?? "MiniMax n'a pas pu générer ce plan."}</p>}
+      <label className="flex min-w-0 flex-col gap-1">Plan à générer (anglais : qui, quoi, où, mouvement de caméra entre crochets)
+        <textarea rows={2} maxLength={SHOT_MAX} value={scene.shot ?? ""} onChange={(e) => onChange({ shot: e.target.value })} className={`${input} font-mono text-xs`} /></label>
+      <button type="button" disabled={busy || !scene.shot?.trim()} onClick={onGenerate} className={`${ghost} justify-center text-left`}><Clapperboard className="size-4" aria-hidden />Générer ce plan (6 s, facturé par MiniMax)</button>
     </div>
   );
 }
