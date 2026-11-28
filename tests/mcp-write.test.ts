@@ -11,6 +11,7 @@ const db = vi.hoisted(() => ({
   cohort: { findUnique: vi.fn(async () => null as unknown), update: vi.fn(async () => ({})), create: vi.fn(async () => ({ id: 5 })) },
   analystReport: { findUnique: vi.fn(async () => null as unknown), update: vi.fn(async () => ({})) },
   seatHold: { findUnique: vi.fn(async () => null as unknown) },
+  marketingVideo: { findMany: vi.fn(async () => [] as unknown[]) },
   marketingAnimation: { findUnique: vi.fn(async () => null as unknown), update: vi.fn(async (a: { data: object }) => ({ ...ANIM, ...a.data })), findMany: vi.fn(async () => []), updateMany: vi.fn(async () => ({ count: 0 })) },
   $transaction: vi.fn(async (ops: unknown) => ops),
 }));
@@ -137,7 +138,7 @@ describe("MCP write tools", () => {
   });
 
   it("animations render explains what to set up when the headless render is not configured", async () => {
-    db.marketingAnimation.findUnique.mockResolvedValue({ id: 4, status: "draft", renderRequestedAt: null });
+    db.marketingAnimation.findUnique.mockResolvedValue({ ...ANIM, status: "draft" });
     const r = await call("animations", { action: "render", id: 4 });
     expect(r.error).toBe(true);
     expect(r.text).toContain("GITHUB_RENDER_TOKEN");
@@ -150,5 +151,22 @@ describe("MCP write tools", () => {
     expect(verifyRenderToken(4, token, new Date(now.getTime() + 46 * 60_000))).toBe(false);
     expect(verifyRenderToken(4, "123.abc", now)).toBe(false);
     expect(verifyRenderToken(4, null, now)).toBe(false);
+  });
+
+  it("animations shots needs MiniMax, and a render waits for the scenes' clips", async () => {
+    const withClip = { ...ANIM, status: "draft", storyboard: JSON.stringify({ scenes: [
+      { type: "hook", seconds: 3, text: "Une accroche", keyword: "", clip: 31, shot: "Slow push in on a security manager" },
+      { type: "figure", seconds: 3, value: "8 domaines", label: "à relier" },
+      { type: "cta", seconds: 3, text: "Faites l'analyse", button: "Je commence", url: "cisspbootcamp.online/scanner" },
+    ] }) };
+    db.marketingAnimation.findUnique.mockResolvedValue(withClip);
+    const shots = await call("animations", { action: "shots", id: 4 });
+    expect(shots.error).toBe(true);
+    expect(shots.text).toContain("MINIMAX_API_KEY");
+    db.marketingVideo.findMany.mockResolvedValue([{ id: 31, status: "processing", error: null, blobPathname: null, prompt: "x" }]);
+    const render = await call("animations", { action: "render", id: 4 });
+    expect(render.error).toBe(true);
+    expect(render.text).toContain("pas encore prêts");
+    db.marketingVideo.findMany.mockResolvedValue([]);
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { keywordWords } from "@/lib/marketing/motion/draw";
-import { MAX_TOTAL_SECONDS, type RawScene, displayUrl, formatForChannel, normalizeStoryboard, storyboardSchema, totalSeconds } from "@/lib/marketing/motion/storyboard";
+import { MAX_TOTAL_SECONDS, type RawScene, clipIds, displayUrl, formatForChannel, normalizeStoryboard, storyboardSchema, totalSeconds } from "@/lib/marketing/motion/storyboard";
 import { countUp, frameCount, sceneAt, wrapWords } from "@/lib/marketing/motion/timeline";
 
 const raw = (over: Partial<RawScene>): RawScene => ({ type: "hook", seconds: 3, text: "", keyword: "", value: "", label: "", title: "", items: [], caption: "", heading: "", rows: [], button: "", url: "", ...over });
@@ -64,6 +64,14 @@ describe("storyboard", () => {
     expect(story).not.toBeNull();
     const hook = story!.scenes[0]!;
     expect(hook.type === "hook" && hook.text.length).toBeLessThanOrEqual(70);
+  });
+
+  it("keeps a scene's background clip and the shot to generate (« Les deux »)", () => {
+    const story = normalizeStoryboard([raw({ type: "hook", text: "Accroche", shot: "  Slow push in on a manager  " }), raw({ type: "statement", text: "Phrase" }), raw({ type: "cta" })], "a.b");
+    expect(story!.scenes[0]!.shot).toBe("Slow push in on a manager");
+    expect(story!.scenes[1]!.shot).toBeUndefined();
+    const withClips = storyboardSchema.parse({ scenes: [{ ...story!.scenes[0]!, clip: 7 }, { ...story!.scenes[1]!, clip: 7 }, { ...story!.scenes[2]!, clip: null }] });
+    expect(clipIds(withClips)).toEqual([7]);
   });
 
   it("shows the address without tracking parameters", () => {

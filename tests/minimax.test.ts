@@ -35,7 +35,7 @@ describe("MiniMax (Ben, 03/10)", () => {
   it("crée un plan de 6 s avec le modèle et la résolution réglables", async () => {
     fetchMock.mockResolvedValueOnce(json({ task_id: "t1", ...ok }));
     db.marketingVideo.create.mockResolvedValueOnce({ id: 9 });
-    expect(await startVideo(3, "Slow push in on a security manager")).toEqual({ ok: true, id: 9 });
+    expect(await startVideo({ postId: 3 }, "Slow push in on a security manager")).toEqual({ ok: true, id: 9 });
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("https://api.minimax.io/v1/video_generation");
     expect(init.headers.Authorization).toBe("Bearer test-key");
@@ -51,10 +51,10 @@ describe("MiniMax (Ben, 03/10)", () => {
 
   it("une clé refusée donne un message clair, sans rien enregistrer", async () => {
     fetchMock.mockResolvedValueOnce(json({ base_resp: { status_code: 1004, status_msg: "authorized failed" } }));
-    expect(await startVideo(3, "prompt long enough here")).toMatchObject({ ok: false, error: expect.stringMatching(/MINIMAX_API_KEY/) });
+    expect(await startVideo({ postId: 3 }, "prompt long enough here")).toMatchObject({ ok: false, error: expect.stringMatching(/MINIMAX_API_KEY/) });
     expect(db.marketingVideo.create).not.toHaveBeenCalled();
     delete process.env.MINIMAX_API_KEY;
-    expect(await startVideo(3, "prompt long enough here")).toMatchObject({ ok: false });
+    expect(await startVideo({ postId: 3 }, "prompt long enough here")).toMatchObject({ ok: false });
   });
 
   it("une fois prête, copie la vidéo dans le stockage privé", async () => {
@@ -80,7 +80,7 @@ describe("MiniMax (Ben, 03/10)", () => {
   it("une image de départ ouvre le plan sur la photo du visuel", async () => {
     fetchMock.mockResolvedValueOnce(json({ task_id: "t2", ...ok }));
     db.marketingVideo.create.mockResolvedValueOnce({ id: 10 });
-    await startVideo(3, "Slow push in on a security manager", { bytes: new Uint8Array([0xff, 0xd8, 1]), type: "image/jpeg" });
+    await startVideo({ postId: 3 }, "Slow push in on a security manager", { bytes: new Uint8Array([0xff, 0xd8, 1]), type: "image/jpeg" });
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).first_frame_image).toBe("data:image/jpeg;base64,/9gB");
   });
 

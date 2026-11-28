@@ -1,8 +1,9 @@
 "use client";
 
+import type { ClipLibrary } from "./clips";
 import { type MotionKit, DISPLAY_FONT, TEXT_FONT, drawFrame } from "./draw";
-import { FPS, MOTION_FORMATS, type MotionFormat, type Storyboard, totalSeconds } from "./storyboard";
-import { frameCount } from "./timeline";
+import { FPS, MOTION_FORMATS, type MotionFormat, type Storyboard, clipIds, totalSeconds } from "./storyboard";
+import { frameCount, sceneAt } from "./timeline";
 
 /**
  * The MP4 of an animation, made in the browser (Ben, 28/11): every frame is
@@ -34,8 +35,13 @@ export async function canExportMp4(format: MotionFormat): Promise<boolean> {
   return Boolean(support?.supported);
 }
 
-export async function exportMp4(storyboard: Storyboard, kit: MotionKit, format: MotionFormat, onProgress?: (share: number) => void): Promise<Blob> {
+/** `clips`: the background clips (« Les deux »); every clip the storyboard plays must load. */
+export async function exportMp4(storyboard: Storyboard, kit: MotionKit, format: MotionFormat, onProgress?: (share: number) => void, clips?: ClipLibrary): Promise<Blob> {
   await loadMotionFonts();
+  const ids = clipIds(storyboard);
+  if (ids.length && !clips) throw new Error("Plans vidéo indisponibles.");
+  if (clips) await clips.load(ids, true);
+  const durations = storyboard.scenes.map((s) => s.seconds);
   const { Muxer, ArrayBufferTarget } = await import("mp4-muxer");
   const { width, height } = MOTION_FORMATS[format];
   const canvas = document.createElement("canvas");
@@ -53,7 +59,13 @@ export async function exportMp4(storyboard: Storyboard, kit: MotionKit, format: 
   const frames = frameCount(totalSeconds(storyboard), FPS);
   for (let i = 0; i < frames; i++) {
     if (failure) throw failure;
-    drawFrame(ctx, storyboard, kit, width, height, i / FPS);
+    const t = i / FPS;
+    if (clips) {
+      const clock = sceneAt(durations, t);
+      const clip = storyboard.scenes[clock.index]?.clip;
+      if (clip) await clips.seek(clip, clock.local);
+    }
+    drawFrame(ctx, storyboard, kit, width, height, t, clips ? (index) => clips.frame(storyboard.scenes[index]?.clip) : undefined);
     const frame = new VideoFrame(canvas, { timestamp: Math.round((i * 1_000_000) / FPS), duration: Math.round(1_000_000 / FPS) });
     encoder.encode(frame, { keyFrame: i % (FPS * 2) === 0 });
     frame.close();

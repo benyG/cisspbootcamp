@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { auth } from "@/auth";
 import { MOTION_FORMAT_KEYS } from "@/lib/marketing/motion/storyboard";
-import { type AnimationView, createAnimation, deleteAnimation, getAnimation, listAnimations, requestRender, updateAnimation } from "@/lib/marketing/motion/server";
+import { type AnimationView, createAnimation, deleteAnimation, generateShots, getAnimation, listAnimations, requestRender, updateAnimation } from "@/lib/marketing/motion/server";
 
 async function requireAdmin() {
   const session = await auth();
@@ -17,9 +17,9 @@ const id = z.coerce.number().int().positive();
 const format = z.enum(MOTION_FORMAT_KEYS);
 
 /** Claude writes the storyboard of a post's animation; it opens as a draft. */
-export async function createPostAnimation(input: { postId: number; format?: string; brief?: string }): Promise<{ ok: true; id: number } | { ok: false; error: string }> {
+export async function createPostAnimation(input: { postId: number; format?: string; brief?: string; footage?: boolean }): Promise<{ ok: true; id: number } | { ok: false; error: string }> {
   await requireAdmin();
-  const parsed = z.object({ postId: id, format: format.optional(), brief: z.string().trim().max(1200).optional() }).safeParse(input);
+  const parsed = z.object({ postId: id, format: format.optional(), brief: z.string().trim().max(1200).optional(), footage: z.boolean().optional() }).safeParse(input);
   if (!parsed.success) return { ok: false, error: "Demande invalide." };
   const r = await createAnimation({ ...parsed.data, createdBy: "admin" });
   if (!r.ok) return r;
@@ -42,7 +42,17 @@ export async function renderAnimation(input: { id: number }): Promise<{ ok: true
 
 export async function refreshAnimation(input: { id: number }): Promise<AnimationView | null> {
   await requireAdmin();
-  return getAnimation(id.parse(input.id));
+  return getAnimation(id.parse(input.id), { sync: true });
+}
+
+/** « Les deux »: MiniMax clips for the scenes given (their described shot), put on the scenes at once. */
+export async function generateSceneShots(input: { id: number; scenes: number[] }): Promise<{ ok: true; message: string; animation: AnimationView | null } | { ok: false; error: string }> {
+  await requireAdmin();
+  const parsed = z.object({ id, scenes: z.array(z.number().int().min(0).max(7)).min(1).max(3) }).safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Demande invalide." };
+  const r = await generateShots(parsed.data.id, parsed.data.scenes);
+  if (!r.ok) return r;
+  return { ok: true, message: r.message, animation: await getAnimation(parsed.data.id) };
 }
 
 export async function removeAnimation(formData: FormData): Promise<void> {

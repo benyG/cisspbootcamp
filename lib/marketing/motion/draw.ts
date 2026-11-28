@@ -321,13 +321,45 @@ function drawScene(ctx: Ctx, scene: Scene, box: Box, u: number, local: number, w
   }
 }
 
-/** One frame of the animation at time t (seconds). */
-export function drawFrame(ctx: Ctx, storyboard: Storyboard, kit: MotionKit, width: number, height: number, t: number) {
+/** A frame of a background clip, ready to draw. */
+export type ClipFrame = { source: CanvasImageSource; width: number; height: number };
+
+/**
+ * « Les deux » (Ben, 28/11): a MiniMax clip behind the scene, cropped to
+ * fill the frame, under a night-blue veil so the text keeps the contrast of
+ * the brand background; darker at the bottom for the signature line.
+ */
+function drawClip(ctx: Ctx, frame: ClipFrame, w: number, h: number, alpha: number) {
+  const scale = Math.max(w / frame.width, h / frame.height);
+  const dw = frame.width * scale;
+  const dh = frame.height * scale;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(frame.source, (w - dw) / 2, (h - dh) / 2, dw, dh);
+  ctx.fillStyle = "rgba(7,26,51,0.58)";
+  ctx.fillRect(0, 0, w, h);
+  const veil = ctx.createLinearGradient(0, 0, 0, h);
+  veil.addColorStop(0, "rgba(7,26,51,0.35)");
+  veil.addColorStop(0.3, "rgba(7,26,51,0)");
+  veil.addColorStop(0.62, "rgba(7,26,51,0.1)");
+  veil.addColorStop(1, "rgba(7,26,51,0.92)");
+  ctx.fillStyle = veil;
+  ctx.fillRect(0, 0, w, h);
+  ctx.restore();
+}
+
+/**
+ * One frame of the animation at time t (seconds). `clipFrame` gives the
+ * frame of the scene's background clip, when it has one and it is loaded.
+ */
+export function drawFrame(ctx: Ctx, storyboard: Storyboard, kit: MotionKit, width: number, height: number, t: number, clipFrame?: (sceneIndex: number) => ClipFrame | null) {
   const u = width / 1080;
   const clock = sceneAt(storyboard.scenes.map((s) => s.seconds), t);
   ctx.save();
   ctx.textAlign = "left";
   drawBackground(ctx, width, height, clock.progress);
+  const clip = storyboard.scenes[clock.index]?.clip ? clipFrame?.(clock.index) : null;
+  if (clip) drawClip(ctx, clip, width, height, Math.min(clamp01(clock.local / 0.35), easeOut(clock.exit) * 0.6 + 0.4));
   drawFooter(ctx, kit, width, height, u, clock.progress);
   const scene = storyboard.scenes[clock.index];
   if (scene) {

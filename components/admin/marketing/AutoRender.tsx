@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { ClipLibrary, clipUrl } from "@/lib/marketing/motion/clips";
 import type { MotionKit } from "@/lib/marketing/motion/draw";
 import { exportMp4, reportFailure, uploadMp4 } from "@/lib/marketing/motion/export";
-import type { MotionFormat, Storyboard } from "@/lib/marketing/motion/storyboard";
+import { type MotionFormat, type Storyboard, clipIds } from "@/lib/marketing/motion/storyboard";
 
 /** Renders and uploads on load; the workflow waits for data-state="done" or "failed". */
 export function AutoRender({ id, token, storyboard, kit, format }: { id: number; token: string; storyboard: Storyboard; kit: MotionKit; format: MotionFormat }) {
@@ -18,7 +19,7 @@ export function AutoRender({ id, token, storyboard, kit, format }: { id: number;
     started.current = true;
     (async () => {
       try {
-        const file = await exportMp4(storyboard, kit, format, (p) => setState({ phase: "running", detail: `Encodage ${Math.round(p * 100)} %` }));
+        const file = await exportMp4(storyboard, kit, format, (p) => setState({ phase: "running", detail: `Encodage ${Math.round(p * 100)} %` }), clipIds(storyboard).length ? new ClipLibrary(clipUrl(id, token)) : undefined);
         setState({ phase: "running", detail: "Envoi…" });
         await uploadMp4(id, file, token);
         setState({ phase: "done", detail: `MP4 enregistré (${Math.round(file.size / 1024)} Ko).` });

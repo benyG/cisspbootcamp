@@ -17,10 +17,11 @@ const STATUS: Record<string, string> = { draft: "Brouillon", rendering: "Rendu e
  * from the post, the editor opens. Text and product elements in motion, at
  * the brand's colours; MiniMax stays for realistic footage.
  */
-export function AnimationPanel({ postId, defaultFormat, initial }: { postId: number; defaultFormat: MotionFormat; initial: AnimationRow[] }) {
+export function AnimationPanel({ postId, defaultFormat, initial, footageAvailable = false }: { postId: number; defaultFormat: MotionFormat; initial: AnimationRow[]; footageAvailable?: boolean }) {
   const router = useRouter();
   const [format, setFormat] = useState<MotionFormat>(defaultFormat);
   const [brief, setBrief] = useState("");
+  const [footage, setFootage] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, run] = useTransition();
 
@@ -34,13 +35,20 @@ export function AnimationPanel({ postId, defaultFormat, initial }: { postId: num
           {(Object.keys(MOTION_FORMATS) as MotionFormat[]).map((f) => <option key={f} value={f}>{MOTION_FORMATS[f].label}</option>)}
         </select>
       </div>
+      {footageAvailable && (
+        <fieldset className="mt-2 flex flex-col gap-1">
+          <legend className="font-semibold">Moteur</legend>
+          <label className="flex items-start gap-2"><input type="radio" name={`engine-${postId}`} checked={!footage} onChange={() => setFootage(false)} className="mt-1" />Animation : textes et éléments du produit sur le fond de la marque</label>
+          <label className="flex items-start gap-2"><input type="radio" name={`engine-${postId}`} checked={footage} onChange={() => setFootage(true)} className="mt-1" />Les deux : un clip MiniMax derrière 1 à 3 scènes (personnes au travail), les textes animés par-dessus. Chaque plan de 6 s est facturé par MiniMax.</label>
+        </fieldset>
+      )}
       <button type="button" disabled={pending} onClick={() => run(async () => {
         setError(null);
-        const r = await createPostAnimation({ postId, format, brief: brief || undefined });
+        const r = await createPostAnimation({ postId, format, brief: brief || undefined, footage });
         if (r.ok) router.push(`/admin/marketing/animations/${r.id}`);
         else setError(r.error);
       })} className="mt-2 inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 font-semibold text-white disabled:opacity-60">
-        <Sparkles className="size-4" aria-hidden />{pending ? "Claude écrit le scénario…" : "Créer une animation"}
+        <Sparkles className="size-4" aria-hidden />{pending ? (footage ? "Scénario et plans MiniMax…" : "Claude écrit le scénario…") : "Créer une animation"}
       </button>
       {error && <p className="mt-2 rounded bg-red-50 px-2 py-1 text-red-800">{error}</p>}
       {initial.length > 0 && (
