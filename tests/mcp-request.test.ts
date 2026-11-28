@@ -51,6 +51,8 @@ describe("MCP requests (lot 3)", () => {
     const domainKinds = [COHORTS_KINDS, OFFERS_KINDS, CONTENT_KINDS, OPS_KINDS].flatMap((k) => Object.keys(k));
     expect(new Set(domainKinds).size).toBe(domainKinds.length);
     for (const k of domainKinds) expect(REQUEST_REGISTRY[k]).toBeDefined();
+    // mcp_requests.kind is VARCHAR(48).
+    for (const k of Object.keys(REQUEST_REGISTRY)) expect(k.length).toBeLessThanOrEqual(48);
     expect(REQUEST_REGISTRY.payment).toBeDefined();
   });
 
