@@ -1,6 +1,11 @@
 // Headless render of one animation (Ben, 28/11), run by .github/workflows/render-animation.yml:
 // opens the signed render page in Chrome, which encodes the MP4 and uploads it itself,
 // then waits for the page to say it is done or failed.
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import { chromium } from "playwright-core";
 
 const url = process.env.RENDER_URL;
@@ -13,6 +18,13 @@ const browser = await chromium.launch({ channel: process.env.RENDER_CHANNEL || "
 try {
   const page = await browser.newPage();
   page.on("console", (m) => console.log(`[page] ${m.text()}`));
+  // Chrome on Linux encodes the music in Opus only: ffmpeg turns it into AAC, which every phone plays.
+  await page.exposeFunction("transcodeAudio", async (b64) => {
+    const dir = mkdtempSync(join(tmpdir(), "anim-"));
+    writeFileSync(join(dir, "in.mp4"), Buffer.from(b64, "base64"));
+    execFileSync("ffmpeg", ["-v", "error", "-y", "-i", join(dir, "in.mp4"), "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", join(dir, "out.mp4")]);
+    return readFileSync(join(dir, "out.mp4")).toString("base64");
+  });
   const response = await page.goto(url, { waitUntil: "load", timeout: 60_000 });
   if (!response || !response.ok()) throw new Error(`Page de rendu : HTTP ${response?.status() ?? "?"}`);
   await page.waitForSelector('main[data-state="done"], main[data-state="failed"]', { timeout: 8 * 60_000 });

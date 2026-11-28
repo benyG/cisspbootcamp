@@ -169,4 +169,15 @@ describe("MCP write tools", () => {
     expect(render.text).toContain("pas encore prêts");
     db.marketingVideo.findMany.mockResolvedValue([]);
   });
+
+  it("animations sets the music without touching the scenes", async () => {
+    db.marketingAnimation.findUnique.mockResolvedValue(ANIM);
+    const r = await call("animations", { action: "edit", id: 4, music: "dynamique" });
+    expect(r.error).toBe(false);
+    const data = (db.marketingAnimation.update.mock.calls.at(-1) as unknown as [{ data: { storyboard: string } }])[0].data;
+    const story = JSON.parse(data.storyboard);
+    expect(story.music).toBe("dynamique");
+    expect(story.scenes).toHaveLength(3);
+    expect((await call("animations", { action: "edit", id: 4, music: "rock" })).error).toBe(true);
+  });
 });

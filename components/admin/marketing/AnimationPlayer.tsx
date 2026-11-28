@@ -1,11 +1,12 @@
 "use client";
 
-import { Pause, Play } from "lucide-react";
+import { Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import type { ClipLibrary } from "@/lib/marketing/motion/clips";
 import { type MotionKit, drawFrame } from "@/lib/marketing/motion/draw";
 import { loadMotionFonts } from "@/lib/marketing/motion/export";
+import { renderMusic } from "@/lib/marketing/motion/music";
 import { MOTION_FORMATS, type MotionFormat, type Storyboard, totalSeconds } from "@/lib/marketing/motion/storyboard";
 import { sceneAt } from "@/lib/marketing/motion/timeline";
 
@@ -22,6 +23,38 @@ export function AnimationPlayer({ storyboard, kit, format, clips }: { storyboard
   const state = useRef({ time: 0, playing: true, storyboard, kit, clips });
   state.current = { ...state.current, playing, storyboard, kit, clips };
   const total = totalSeconds(storyboard);
+  const music = storyboard.music ?? "none";
+  // Sound only after a click (browsers block autoplaying audio): the music loops with the picture.
+  const [sound, setSound] = useState(false);
+  const audio = useRef<{ ctx: AudioContext | null; source: AudioBufferSourceNode | null; buffers: Map<string, AudioBuffer> }>({ ctx: null, source: null, buffers: new Map() });
+
+  useEffect(() => {
+    const a = audio.current;
+    const stop = () => { try { a.source?.stop(); } catch { /* already stopped */ } a.source = null; };
+    if (!sound || !playing || music === "none") { stop(); return; }
+    let cancelled = false;
+    (async () => {
+      const key = `${music}:${total}`;
+      let buffer = a.buffers.get(key);
+      if (!buffer) {
+        const rendered = await renderMusic(music, total);
+        if (!rendered) return;
+        buffer = rendered as AudioBuffer;
+        a.buffers.set(key, buffer);
+      }
+      if (cancelled) return;
+      a.ctx ??= new AudioContext();
+      await a.ctx.resume();
+      stop();
+      const source = a.ctx.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+      source.connect(a.ctx.destination);
+      source.start(0, Math.min(state.current.time, total - 0.01));
+      a.source = source;
+    })();
+    return () => { cancelled = true; stop(); };
+  }, [sound, playing, music, total]);
   const { width, height } = MOTION_FORMATS[format];
   const scale = 0.5;
 
@@ -65,6 +98,11 @@ export function AnimationPlayer({ storyboard, kit, format, clips }: { storyboard
         </button>
         <input type="range" min={0} max={total} step={0.05} value={Math.min(time, total)} onChange={(e) => { setPlaying(false); state.current.time = Number(e.target.value); setTime(state.current.time); }} className="w-full accent-[#17B890]" aria-label="Position dans la vidéo" />
         <span className="w-14 shrink-0 text-right text-xs tabular-nums text-muted">{time.toFixed(1)} / {total} s</span>
+        {music !== "none" && (
+          <button type="button" onClick={() => { setSound((v) => !v); setPlaying(true); }} className="inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-line bg-white" aria-label={sound ? "Couper le son" : "Écouter la musique"}>
+            {sound ? <Volume2 className="size-4" aria-hidden /> : <VolumeX className="size-4" aria-hidden />}
+          </button>
+        )}
       </div>
     </div>
   );

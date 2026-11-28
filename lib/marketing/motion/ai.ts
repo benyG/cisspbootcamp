@@ -4,6 +4,7 @@ import { aiBudgetGate, recordAiUsage } from "@/lib/ai-usage-server";
 import { MARKETING_MODEL } from "@/lib/marketing/ai";
 import type { MarketingKind } from "@/lib/marketing/plan";
 
+import { MUSIC_KEYS, type MusicKey } from "./music";
 import { MAX_SHOTS, MAX_SCENES, MAX_TOTAL_SECONDS, MIN_SCENES, type RawScene, SCENE_MAX_SECONDS, SCENE_MIN_SECONDS, SCENE_TYPES, type Storyboard, normalizeStoryboard } from "./storyboard";
 
 /**
@@ -29,9 +30,10 @@ const IA_RULES = "Bâtisseur IA : parle au nom de l'équipe et d'ExamBoot, ne no
 const SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["title", "scenes"],
+  required: ["title", "music", "scenes"],
   properties: {
     title: { type: "string", description: "Nom court de la vidéo, pour Ben (3 à 7 mots)." },
+    music: { type: "string", enum: MUSIC_KEYS, description: "Ambiance musicale : calme (nappes douces, sujets de fond), dynamique (rythmé, accroches et listes), inspirant (piano qui monte, carrière et réussite), none (sans musique)." },
     scenes: {
       type: "array",
       items: {
@@ -109,7 +111,7 @@ export async function writeStoryboard(input: StoryboardInput): Promise<{ ok: tru
     if (response.stop_reason === "refusal") return { ok: false, error: "Le modèle a refusé cette demande. Reformulez la consigne." };
     if (response.stop_reason === "max_tokens") return { ok: false, error: "Réponse coupée. Réessayez." };
     const text = response.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text").map((b) => b.text).join("");
-    const parsed = JSON.parse(text) as { title: string; scenes: RawScene[] };
+    const parsed = JSON.parse(text) as { title: string; music?: string; scenes: RawScene[] };
     let shots = 0;
     const raw = (parsed.scenes ?? []).map((sc) => {
       const keep = input.footage && sc.type !== "cta" && sc.type !== "product" && Boolean(sc.shot?.trim()) && shots < MAX_SHOTS;
@@ -118,6 +120,8 @@ export async function writeStoryboard(input: StoryboardInput): Promise<{ ok: tru
     });
     const storyboard = normalizeStoryboard(raw, input.destination.url);
     if (!storyboard) return { ok: false, error: "Scénario inexploitable. Réessayez." };
+    const music = (MUSIC_KEYS as readonly string[]).includes(parsed.music ?? "") ? (parsed.music as MusicKey) : "calme";
+    if (music !== "none") storyboard.music = music;
     return { ok: true, title: (parsed.title || "Animation").trim().slice(0, 120), storyboard };
   } catch (error) {
     if (error instanceof Anthropic.APIError) {

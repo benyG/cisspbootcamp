@@ -127,3 +127,36 @@ describe("keyword", () => {
     expect(keywordWords("Sans mot vert", "").some((w) => w.green)).toBe(false);
   });
 });
+
+describe("music", () => {
+  it("writes notes for the whole length only, with percussion where the mood has it", async () => {
+    const { score } = await import("@/lib/marketing/motion/music");
+    const calm = score("calme", 20);
+    expect(calm.length).toBeGreaterThan(0);
+    expect(calm.every((n) => n.at < 20)).toBe(true);
+    expect(calm.some((n) => n.voice === "kick" || n.voice === "hat")).toBe(false);
+    const dyn = score("dynamique", 20);
+    expect(dyn.some((n) => n.voice === "kick")).toBe(true);
+    expect(dyn.some((n) => n.voice === "hat")).toBe(true);
+  });
+
+  it("fades in and out and stays under its level", async () => {
+    const { masterGain } = await import("@/lib/marketing/motion/music");
+    expect(masterGain(0, 20, false)).toBe(0);
+    expect(masterGain(20, 20, false)).toBe(0);
+    expect(masterGain(10, 20, false)).toBeGreaterThan(0);
+    expect(masterGain(10, 20, true)).toBeLessThan(masterGain(17, 20, true));
+    for (let t = 0; t <= 20; t += 0.5) expect(masterGain(t, 20, true)).toBeLessThanOrEqual(0.6);
+  });
+
+  it("keeps the chosen music in the storyboard and refuses an unknown one", () => {
+    const scenes = [
+      { type: "hook", seconds: 3, text: "Accroche", keyword: "" },
+      { type: "statement", seconds: 3, text: "Phrase", keyword: "" },
+      { type: "cta", seconds: 3, text: "A", button: "B", url: "c" },
+    ];
+    expect(storyboardSchema.parse({ scenes, music: "inspirant" }).music).toBe("inspirant");
+    expect(storyboardSchema.parse({ scenes }).music).toBeUndefined();
+    expect(storyboardSchema.safeParse({ scenes, music: "rock" }).success).toBe(false);
+  });
+});
