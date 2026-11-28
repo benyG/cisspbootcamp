@@ -3,12 +3,12 @@ import { z } from "zod/v4";
 import { PAYMENT_MODES } from "@/lib/admin-ops/sensitive";
 import { usdCents } from "@/lib/ads";
 import { prisma } from "@/lib/db";
-import { env } from "@/lib/env";
 import { sha256 } from "@/lib/mcp/oauth";
-import { PROGRAMS, type ProgramCode } from "@/lib/programs";
+import { PROGRAMS } from "@/lib/programs";
 
-import { type ToolContext, type ToolDef, ToolError, defineTool } from "./protocol";
-import { KIND_LABEL, type RequestKind, createRequest } from "./requests";
+import { type ToolDef, ToolError, defineTool } from "./protocol";
+import { REVIEW_URL, cohortName, fullName, prepare } from "./prepare";
+import { KIND_LABEL } from "./requests";
 
 /**
  * Lot 3 of the MCP plug (docs/MCP.md): each tool only *prepares* a sensitive
@@ -16,23 +16,6 @@ import { KIND_LABEL, type RequestKind, createRequest } from "./requests";
  * and leaves it waiting in Admin › Prise MCP › Demandes; nothing happens
  * until Ben clicks "Valider".
  */
-
-const fullName = (l: { firstName: string; lastName: string }) => `${l.firstName} ${l.lastName}`.trim();
-const cohortName = (c: { program: string; name: string }) => `${PROGRAMS[c.program as ProgramCode]?.name ?? c.program} — ${c.name}`;
-const REVIEW_URL = () => `${env.NEXT_PUBLIC_APP_URL.replace(/\/+$/, "")}/admin/mcp/demandes`;
-
-async function prepare(kind: RequestKind, payload: unknown, lines: string[], ctx: ToolContext) {
-  const summary = [KIND_LABEL[kind], ...lines].join("\n");
-  const row = await createRequest(kind, payload, summary, ctx.clientName, ctx.now);
-  return {
-    demande: row.id,
-    statut: "en attente de validation par Ben",
-    resume: summary,
-    aValider: REVIEW_URL(),
-    expire: row.expiresAt,
-    rappel: "Rien n'est fait tant que Ben n'a pas cliqué « Valider ». Suivez-la avec list_requests.",
-  };
-}
 
 export const requestPayment = defineTool({
   name: "request_payment_confirmation",
@@ -206,7 +189,7 @@ export const listRequests = defineTool({
   input: z.object({ limit: z.number().int().min(1).max(50).default(20) }),
   run: async ({ limit }) => {
     const rows = await prisma.mcpRequest.findMany({ orderBy: { createdAt: "desc" }, take: limit, select: { id: true, kind: true, summary: true, status: true, result: true, createdAt: true, decidedAt: true, expiresAt: true } });
-    return { aValider: REVIEW_URL(), demandes: rows.map((r) => ({ demande: r.id, type: KIND_LABEL[r.kind as RequestKind] ?? r.kind, statut: r.status, resume: r.summary.split("\n").slice(1, 3).join(" · "), resultat: r.result, creee: r.createdAt, decidee: r.decidedAt, expire: r.expiresAt })) };
+    return { aValider: REVIEW_URL(), demandes: rows.map((r) => ({ demande: r.id, type: KIND_LABEL[r.kind] ?? r.kind, statut: r.status, resume: r.summary.split("\n").slice(1, 3).join(" · "), resultat: r.result, creee: r.createdAt, decidee: r.decidedAt, expire: r.expiresAt })) };
   },
 });
 
