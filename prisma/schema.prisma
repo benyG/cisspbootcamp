@@ -854,6 +854,40 @@ model MarketingVideo {
   @@map("marketing_videos")
 }
 
+/// A motion-design video (Ben, 28/11): Claude writes the storyboard, the
+/// app animates it with templates locked to the brand and encodes the MP4
+/// in a browser (Ben's, or the headless one of the render workflow).
+/// Made from a post, or from a brief alone (MCP plug).
+model MarketingAnimation {
+  id     Int            @id @default(autoincrement())
+  postId Int?           @map("post_id")
+  post   MarketingPost? @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  /// cert | ia: the brand kit (signature, address, dots).
+  kind              String    @db.VarChar(8)
+  /// vertical | square | portrait (lib/marketing/motion/storyboard.ts)
+  format            String    @db.VarChar(12)
+  title             String    @db.VarChar(120)
+  /// JSON, lib/marketing/motion/storyboard.ts storyboardSchema.
+  storyboard        String    @db.Text
+  /// draft | rendering | ready | failed
+  status            String    @default("draft") @db.VarChar(16)
+  error             String?   @db.VarChar(300)
+  /// Private Blob pathname of the MP4 once rendered.
+  blobPathname      String?   @map("blob_pathname") @db.VarChar(255)
+  renderRequestedAt DateTime? @map("render_requested_at")
+  renderedAt        DateTime? @map("rendered_at")
+  /// admin, or mcp:<client name> when an agent ordered it.
+  createdBy         String    @default("admin") @map("created_by") @db.VarChar(80)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([postId])
+  @@index([createdAt])
+  @@map("marketing_animations")
+}
+
 /// One generated visual of a post (Ben, 03/10): a MiniMax photograph (no
 /// text) and the brand layout composed on it by the app. Both files sit in
 /// private Blob storage; the photo can open a TikTok clip.
@@ -883,21 +917,22 @@ model MarketingPost {
   cohort   Cohort? @relation(fields: [cohortId], references: [id], onDelete: SetNull)
 
   /// linkedin | whatsapp_status | whatsapp_group | tiktok
-  channel     String           @db.VarChar(32)
-  angle       String           @db.VarChar(48)
+  channel     String               @db.VarChar(32)
+  angle       String               @db.VarChar(48)
   /// utm_content of the tracked link: leads that came through it carry it.
-  code        String           @unique @db.VarChar(24)
+  code        String               @unique @db.VarChar(24)
   /// Where the link leads: scanner (profile analysis) | test (practice test page).
-  destination String           @default("scanner") @db.VarChar(20)
+  destination String               @default("scanner") @db.VarChar(20)
   /// Editorial pillar (lib/marketing/plan.ts PILLARS) and post format, for the editorial balance.
-  pillar      String?          @db.VarChar(32)
-  format      String?          @db.VarChar(32)
+  pillar      String?              @db.VarChar(32)
+  format      String?              @db.VarChar(32)
   /// The subject the post was written on.
-  topic       String?          @db.VarChar(240)
+  topic       String?              @db.VarChar(240)
   /// urn:li:share:… once published on LinkedIn from the admin.
-  linkedinUrn String?          @map("linkedin_urn") @db.VarChar(120)
+  linkedinUrn String?              @map("linkedin_urn") @db.VarChar(120)
   videos      MarketingVideo[]
   images      MarketingImage[]
+  animations  MarketingAnimation[]
 
   text        String  @db.Text
   /// JSON: format, scene, on-screen text, art direction notes.
@@ -1326,31 +1361,31 @@ model SiteQuestion {
 /// A company asking Bâtisseur IA for support (Entreprises, Ben 22/11): the
 /// scoping request, its call, the numbered proposal and its deposit.
 model EnterpriseRequest {
-  id           Int      @id @default(autoincrement())
+  id                     Int            @id @default(autoincrement())
   /// Opaque link to the request's own pages (call booking, deposit payment).
-  token        String   @unique @db.VarChar(64)
-  leadId       Int?     @map("lead_id")
-  lead         Lead?    @relation(fields: [leadId], references: [id], onDelete: SetNull)
-  organization String   @db.VarChar(160)
-  country      String   @db.VarChar(2)
-  contactName  String   @map("contact_name") @db.VarChar(120)
-  jobTitle     String?  @map("job_title") @db.VarChar(120)
-  email        String   @db.VarChar(180)
+  token                  String         @unique @db.VarChar(64)
+  leadId                 Int?           @map("lead_id")
+  lead                   Lead?          @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  organization           String         @db.VarChar(160)
+  country                String         @db.VarChar(2)
+  contactName            String         @map("contact_name") @db.VarChar(120)
+  jobTitle               String?        @map("job_title") @db.VarChar(120)
+  email                  String         @db.VarChar(180)
   /// lt10 | 10-50 | 50-200 | 200+
-  size         String   @db.VarChar(8)
+  size                   String         @db.VarChar(8)
   /// The functions ticked in the form (lib/enterprise.ts FUNCTIONS).
-  functions    Json
-  need         String?  @db.Text
+  functions              Json
+  need                   String?        @db.Text
   /// « Nos données doivent rester chez nous » ticked: IA privée et souveraine (Ben, 24/11).
-  dataOnSite   Boolean  @default(false) @map("data_on_site")
-  consentAt    DateTime @map("consent_at")
+  dataOnSite             Boolean        @default(false) @map("data_on_site")
+  consentAt              DateTime       @map("consent_at")
   /// new | call | proposal | won | lost
-  status       String   @default("new") @db.VarChar(10)
-  note         String?  @db.Text
+  status                 String         @default("new") @db.VarChar(10)
+  note                   String?        @db.Text
   /// The proposal Ben prepared (lib/enterprise.ts proposalSchema), kept to print it again.
-  proposal     Json?
+  proposal               Json?
   /// DEV-000001, from the same continuous sequence as the training quotes.
-  quoteNumber  String?  @unique @map("quote_number") @db.VarChar(20)
+  quoteNumber            String?        @unique @map("quote_number") @db.VarChar(20)
   /// The deposit asked with the proposal, USD cents, and how it was paid.
   depositUsd             Int?           @map("deposit_usd")
   /// CE-XXXX-XXXX: carried through Stripe, routes the webhook here.
@@ -1359,8 +1394,8 @@ model EnterpriseRequest {
   depositMethod          PaymentMethod? @map("deposit_method")
   depositNote            String?        @map("deposit_note") @db.VarChar(200)
   depositPaidAt          DateTime?      @map("deposit_paid_at")
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
+  createdAt              DateTime       @default(now()) @map("created_at")
+  updatedAt              DateTime       @updatedAt @map("updated_at")
 
   @@index([status, createdAt])
   @@map("enterprise_requests")

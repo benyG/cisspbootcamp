@@ -209,6 +209,24 @@ export const CHECKS: Check[] = [
     },
   },
   {
+    id: "motion_render",
+    name: "Rendu automatique des animations",
+    role: "MP4 des vidéos animées, commandées par l’admin ou un agent",
+    run: async () => {
+      const repo = process.env.GITHUB_RENDER_REPO || (process.env.VERCEL_GIT_REPO_OWNER && process.env.VERCEL_GIT_REPO_SLUG ? `${process.env.VERCEL_GIT_REPO_OWNER}/${process.env.VERCEL_GIT_REPO_SLUG}` : "");
+      const steps = [
+        "github.com › Settings › Developer settings › Fine-grained tokens › Generate new token : dépôt « cisspbootcamp » seulement, permission Actions : Read and write, expiration 1 an.",
+        vercelEnv(["GITHUB_RENDER_TOKEN"]),
+      ];
+      if (!set("GITHUB_RENDER_TOKEN")) return { status: "off", detail: "Non configuré : les MP4 s’exportent depuis l’éditeur, dans Chrome ; un agent ne peut pas les fabriquer seul.", fix: steps };
+      if (!repo) return { status: "warn", detail: "Dépôt GitHub inconnu.", fix: [vercelEnv(["GITHUB_RENDER_REPO"]) + " Valeur : benyG/cisspbootcamp."] };
+      const res = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/render-animation.yml`, { headers: { Authorization: `Bearer ${process.env.GITHUB_RENDER_TOKEN}`, Accept: "application/vnd.github+json" }, signal: AbortSignal.timeout(8000) });
+      if (res.status === 401) return { status: "fail", detail: "GitHub refuse le jeton (expiré ou révoqué).", fix: steps };
+      if (!res.ok) return { status: "fail", detail: `GitHub ne trouve pas le workflow de rendu (HTTP ${res.status}) : jeton sans accès au dépôt ${repo}, ou workflow absent de main.`, fix: steps };
+      return { status: "ok", detail: `Workflow de rendu accessible sur ${repo}.` };
+    },
+  },
+  {
     id: "ia_domain",
     name: "Domaine du Bâtisseur IA",
     role: "batisseur-ia.com",

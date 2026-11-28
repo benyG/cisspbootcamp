@@ -12,7 +12,10 @@ import { MANUAL_COHORT_STATUSES } from "@/lib/cohorts";
 import { prisma } from "@/lib/db";
 import { sendAdminTestEmail } from "@/lib/health/test-email";
 import { ALL_DESTINATIONS, ALL_PILLARS, CHANNELS, FORMATS } from "@/lib/marketing/plan";
+import { MOTION_FORMAT_KEYS, SCENE_TYPES } from "@/lib/marketing/motion/storyboard";
+import { type AnimationView, createAnimation, expireStaleRenders, getAnimation, headlessRenderEnabled, listAnimations, requestRender, updateAnimation } from "@/lib/marketing/motion/server";
 import { planPost, scheduleDay } from "@/lib/marketing/schedule";
+import { env } from "@/lib/env";
 import { draftLeadFollowup, generateStudioPosts, topicIdeas } from "@/lib/marketing/studio";
 import { PLAYBOOK_IDS, PLAYBOOKS, MODES } from "@/lib/playbooks/rules";
 import { saveMode } from "@/lib/playbooks/server";
@@ -337,4 +340,74 @@ export const sendTestEmail = defineTool({
   },
 });
 
-export const WRITE_TOOLS: readonly ToolDef[] = [updateLead, recordCallOutcomeTool, markFollowupDone, seatHold, draftFollowupTool, suggestPostTopics, generatePosts, editPost, schedulePost, promoCodes, adCampaigns, cohorts, setPlaybookMode, analystDecision, sendTestEmail];
+const animationLinks = (a: AnimationView) => {
+  const base = `${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/admin/marketing/animations/${a.id}`;
+  return { ...a, editeur: base, mp4: a.ready ? `${base}/mp4` : null };
+};
+
+export const animations = defineTool({
+  name: "animations",
+  title: "Vidéos animées (motion design)",
+  description: [
+    "Vidéos animées aux couleurs de la marque (CISSP Bootcamp ou Bâtisseur IA, selon la cohorte) : textes et éléments du produit en mouvement, sans personnes ni voix, MP4 muet.",
+    "create : Claude écrit le scénario à partir d'un post (postId) ou d'une consigne (brief + cohortId, destination facultative) ; format vertical (TikTok, statuts), square (groupes) ou portrait (LinkedIn) ; render: true lance aussi le rendu MP4.",
+    `edit : remplace le titre, le format ou toutes les scènes (scenes, 3 à 8, la dernière de type cta, 2 à 6 s chacune, 40 s en tout) ; ou change une scène (sceneIndex + sceneFields). Types : ${Object.entries(SCENE_TYPES).map(([k, v]) => `${k} (${v})`).join(" ; ")}. Champs : hook et statement {text, keyword} ; figure {value, label} ; list {title, items[]} ; product {title, caption, heading, rows[], button} ; cta {text, button, url} ; tous {type, seconds}. Un rendu existant redevient brouillon.`,
+    "render : fabrique le MP4 sans personne (navigateur sans écran, 2 à 5 minutes) ; suivre avec get. get / list (postId facultatif) : scénario, statut (draft, rendering, ready, failed), lien de l'éditeur et du MP4 (session admin).",
+    "Rien n'est publié : Ben publie la vidéo lui-même.",
+  ].join(" "),
+  level: "write",
+  input: z.object({
+    action: z.enum(["create", "edit", "render", "get", "list"]),
+    id: z.number().int().positive().optional().describe("Animation (edit, render, get)"),
+    postId: z.number().int().positive().optional(),
+    cohortId: z.number().int().positive().optional(),
+    brief: z.string().trim().max(1200).optional(),
+    destination: z.enum(keys(ALL_DESTINATIONS)).optional(),
+    format: z.enum(MOTION_FORMAT_KEYS).optional(),
+    render: z.boolean().optional().describe("create : lancer aussi le rendu MP4"),
+    title: z.string().trim().min(1).max(120).optional(),
+    scenes: z.array(z.record(z.string(), z.unknown())).max(8).optional().describe("edit : toutes les scènes, dans l'ordre"),
+    sceneIndex: z.number().int().min(0).max(7).optional().describe("edit : numéro de la scène à changer, à partir de 0"),
+    sceneFields: z.record(z.string(), z.unknown()).optional().describe("edit : champs de la scène sceneIndex à remplacer"),
+  }),
+  run: async ({ action, id, postId, cohortId, brief, destination, format, render, title, scenes, sceneIndex, sceneFields }, { clientName, now }) => {
+    if (action === "list") {
+      await expireStaleRenders(now);
+      return { animations: (await listAnimations({ postId })).map((a) => ({ id: a.id, postId: a.postId, titre: a.title, format: a.format, statut: a.status, scenes: a.storyboard.scenes.length })), renduAutomatique: headlessRenderEnabled() };
+    }
+    if (action === "create") {
+      const r = await createAnimation({ postId, cohortId, brief, destination, format, createdBy: `mcp:${clientName}` });
+      if (!r.ok) throw new ToolError(r.error);
+      const rendered = render ? await requestRender(r.animation.id, now) : null;
+      return { animation: animationLinks(r.animation), rendu: rendered ? (rendered.ok ? rendered.message : rendered.error) : "Pas encore rendue : action render quand le scénario convient." };
+    }
+    if (!id) throw new ToolError("id requis.");
+    if (action === "get") {
+      await expireStaleRenders(now);
+      const a = await getAnimation(id);
+      if (!a) throw new ToolError(`Aucune animation n°${id}.`);
+      return animationLinks(a);
+    }
+    if (action === "render") {
+      const r = await requestRender(id, now);
+      if (!r.ok) throw new ToolError(r.error);
+      return r;
+    }
+    const current = await getAnimation(id);
+    if (!current) throw new ToolError(`Aucune animation n°${id}.`);
+    let next: unknown = undefined;
+    if (scenes) next = { scenes };
+    else if (sceneIndex !== undefined && sceneFields) {
+      const all: Array<Record<string, unknown>> = current.storyboard.scenes.map((x) => ({ ...x }));
+      if (!all[sceneIndex]) throw new ToolError(`Pas de scène ${sceneIndex} (0 à ${all.length - 1}).`);
+      all[sceneIndex] = { ...all[sceneIndex], ...sceneFields };
+      next = { scenes: all };
+    }
+    if (next === undefined && !title && !format) throw new ToolError("Rien à changer : scenes, sceneIndex + sceneFields, title ou format.");
+    const r = await updateAnimation(id, { storyboard: next, title, format });
+    if (!r.ok) throw new ToolError(r.error);
+    return { ok: true, animation: animationLinks(r.animation) };
+  },
+});
+
+export const WRITE_TOOLS: readonly ToolDef[] = [updateLead, recordCallOutcomeTool, markFollowupDone, seatHold, draftFollowupTool, suggestPostTopics, generatePosts, editPost, schedulePost, promoCodes, adCampaigns, cohorts, setPlaybookMode, analystDecision, sendTestEmail, animations];

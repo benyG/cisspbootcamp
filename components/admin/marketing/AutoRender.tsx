@@ -1,0 +1,38 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
+import type { MotionKit } from "@/lib/marketing/motion/draw";
+import { exportMp4, reportFailure, uploadMp4 } from "@/lib/marketing/motion/export";
+import type { MotionFormat, Storyboard } from "@/lib/marketing/motion/storyboard";
+
+/** Renders and uploads on load; the workflow waits for data-state="done" or "failed". */
+export function AutoRender({ id, token, storyboard, kit, format }: { id: number; token: string; storyboard: Storyboard; kit: MotionKit; format: MotionFormat }) {
+  const [state, setState] = useState<{ phase: "running" | "done" | "failed"; detail: string }>({ phase: "running", detail: "Encodage…" });
+
+  const started = useRef(false);
+
+  useEffect(() => {
+    // Once per page load (React may run effects twice in development).
+    if (started.current) return;
+    started.current = true;
+    (async () => {
+      try {
+        const file = await exportMp4(storyboard, kit, format, (p) => setState({ phase: "running", detail: `Encodage ${Math.round(p * 100)} %` }));
+        setState({ phase: "running", detail: "Envoi…" });
+        await uploadMp4(id, file, token);
+        setState({ phase: "done", detail: `MP4 enregistré (${Math.round(file.size / 1024)} Ko).` });
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : "erreur inconnue";
+        await reportFailure(id, `Rendu automatique : ${detail}`, token);
+        setState({ phase: "failed", detail });
+      }
+    })();
+  }, [id, token, storyboard, kit, format]);
+
+  return (
+    <main data-state={state.phase} className="mx-auto max-w-md p-8 text-sm">
+      <p id="render-state">{state.phase === "done" ? "Terminé" : state.phase === "failed" ? "Échec" : "En cours"} · {state.detail}</p>
+    </main>
+  );
+}
