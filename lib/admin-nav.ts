@@ -1,0 +1,113 @@
+import {
+  BadgeDollarSign,
+  Bot,
+  Building2,
+  CalendarCheck,
+  Clapperboard,
+  ClipboardCheck,
+  Compass,
+  FileText,
+  Filter,
+  Gauge,
+  GraduationCap,
+  Landmark,
+  Library,
+  LineChart,
+  type LucideIcon,
+  Mail,
+  Megaphone,
+  MessageSquareQuote,
+  Plug,
+  ScrollText,
+  Settings2,
+  Share2,
+  ShieldAlert,
+  Stethoscope,
+  Tag,
+  TicketPercent,
+  Users,
+  Wallet,
+  Workflow,
+} from "lucide-react";
+
+export type AdminNavItem = { href: string; label: string; icon: LucideIcon };
+
+export type AdminNavCategory = {
+  title: string;
+  /** One line: what Ben comes here to do. */
+  hint: string;
+  icon: LucideIcon;
+  items: AdminNavItem[];
+};
+
+/**
+ * The admin menu, grouped by first intention (Ben, 28/11): "I want to do X,
+ * I know which category it is in, and there I find the page". The single
+ * source of truth: a new admin page is added here, in its category, and
+ * nowhere else.
+ */
+export const ADMIN_NAV: AdminNavCategory[] = [
+  {
+    title: "Piloter la journée",
+    hint: "Savoir où on en est et quoi faire en priorité.",
+    icon: Gauge,
+    items: [
+      { href: "/admin/pilotage", label: "Pilotage", icon: Gauge },
+      { href: "/admin/analyste", label: "Analyste", icon: LineChart },
+      { href: "/admin/tunnel", label: "Tunnel", icon: Filter },
+      { href: "/admin/journal", label: "Journal", icon: ScrollText },
+    ],
+  },
+  {
+    title: "Prospects et ventes",
+    hint: "Suivre les prospects, les demandes et les ventes.",
+    icon: Wallet,
+    items: [
+      { href: "/admin/leads", label: "Tous les leads", icon: Users },
+      { href: "/admin/conseil", label: "Conseil", icon: Compass },
+      { href: "/admin/devis", label: "Devis entreprises", icon: Building2 },
+      { href: "/admin/entreprises", label: "Entreprises IA", icon: Bot },
+      { href: "/admin/promos", label: "Codes promo", icon: TicketPercent },
+    ],
+  },
+  {
+    title: "Formations",
+    hint: "Préparer et animer les cohortes et leurs contenus.",
+    icon: GraduationCap,
+    items: [
+      { href: "/admin/cohortes", label: "Cohortes", icon: GraduationCap },
+      { href: "/admin/evaluations", label: "Évaluations", icon: ClipboardCheck },
+      { href: "/admin/replays", label: "Vidéothèque", icon: Clapperboard },
+      { href: "/admin/ia", label: "Bâtisseur IA", icon: Bot },
+      { href: "/admin/bibliotheque", label: "Bibliothèque", icon: Library },
+      { href: "/admin/documents", label: "Documents", icon: FileText },
+    ],
+  },
+  {
+    title: "Marketing",
+    hint: "Faire venir des prospects : posts, pub, page d'accueil.",
+    icon: Megaphone,
+    items: [
+      { href: "/admin/marketing", label: "Marketing", icon: Megaphone },
+      { href: "/admin/publicite", label: "Pub payante", icon: BadgeDollarSign },
+      { href: "/admin/parametres/linkedin", label: "LinkedIn", icon: Share2 },
+      { href: "/admin/temoignages", label: "Témoignages", icon: MessageSquareQuote },
+      { href: "/admin/parametres/site", label: "Page d'accueil", icon: Settings2 },
+    ],
+  },
+  {
+    title: "Réglages et automatisation",
+    hint: "Automatismes, connexions, prix, gabarits et administratif.",
+    icon: Settings2,
+    items: [
+      { href: "/admin/playbooks", label: "Playbooks", icon: Workflow },
+      { href: "/admin/garde-fous", label: "Garde-fous", icon: ShieldAlert },
+      { href: "/admin/mcp", label: "Prise MCP (Claude)", icon: Plug },
+      { href: "/admin/sante", label: "Santé des intégrations", icon: Stethoscope },
+      { href: "/admin/parametres/google", label: "Agenda Google", icon: CalendarCheck },
+      { href: "/admin/parametres/prix", label: "Tarifs", icon: Tag },
+      { href: "/admin/parametres/gabarits", label: "Gabarits", icon: Mail },
+      { href: "/admin/administratif", label: "Administratif", icon: Landmark },
+    ],
+  },
+];

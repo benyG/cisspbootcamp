@@ -1,7 +1,8 @@
-import { Library, ScrollText, MessageCircleQuestion, Landmark, ShieldAlert, BadgeDollarSign, Plug, ShieldCheck, BellRing, Lightbulb, LineChart, Stethoscope, Bot, Building2, Gauge, Rocket, TicketPercent, Workflow, CalendarCheck, Clapperboard, ClipboardCheck, CalendarPlus, Compass, FileText, Filter, Flame, GraduationCap, LayoutDashboard, type LucideIcon, Mail, Megaphone, MessageSquareQuote, MessageSquareText, PhoneCall, Settings2, Share2, Tag, Timer, Users, Wallet } from "lucide-react";
+import { MessageCircleQuestion, ShieldCheck, BellRing, Lightbulb, Bot, Building2, Rocket, CalendarCheck, Clapperboard, CalendarPlus, Flame, GraduationCap, LayoutDashboard, type LucideIcon, Megaphone, MessageSquareText, PhoneCall, Timer, Users, Wallet } from "lucide-react";
 import Link from "next/link";
 
 import { auth } from "@/auth";
+import { AdminNav } from "@/components/admin/AdminNav";
 import { loadQueue } from "@/lib/action-queue";
 import { calendarHealth } from "@/lib/calendar/google";
 import { prisma } from "@/lib/db";
@@ -294,46 +295,10 @@ export default async function AdminHomePage() {
         ))}
       </Group>
 
-      <nav className="mt-10 grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
-        {NAV.map(({ href, label, icon: Icon }) => (
-          <Link key={href} href={href} className="flex items-center gap-2 rounded-xl border border-line bg-white px-3 py-2.5 font-semibold hover:border-ink"><Icon className="size-4 shrink-0 text-accent" aria-hidden />{label}</Link>
-        ))}
-      </nav>
+      <AdminNav />
     </main>
   );
 }
-
-/** The admin sections, each with its icon (Ben, 25/09). */
-const NAV: Array<{ href: string; label: string; icon: LucideIcon }> = [
-  { href: "/admin/pilotage", label: "Pilotage", icon: Gauge },
-  { href: "/admin/analyste", label: "Analyste", icon: LineChart },
-  { href: "/admin/playbooks", label: "Playbooks", icon: Workflow },
-  { href: "/admin/garde-fous", label: "Garde-fous", icon: ShieldAlert },
-  { href: "/admin/administratif", label: "Administratif", icon: Landmark },
-  { href: "/admin/journal", label: "Journal", icon: ScrollText },
-  { href: "/admin/sante", label: "Santé des intégrations", icon: Stethoscope },
-  { href: "/admin/mcp", label: "Prise MCP (Claude)", icon: Plug },
-  { href: "/admin/promos", label: "Codes promo", icon: TicketPercent },
-  { href: "/admin/publicite", label: "Pub payante", icon: BadgeDollarSign },
-  { href: "/admin/leads", label: "Tous les leads", icon: Users },
-  { href: "/admin/tunnel", label: "Tunnel", icon: Filter },
-  { href: "/admin/cohortes", label: "Cohortes", icon: GraduationCap },
-  { href: "/admin/replays", label: "Vidéothèque", icon: Clapperboard },
-  { href: "/admin/evaluations", label: "Évaluations", icon: ClipboardCheck },
-  { href: "/admin/ia", label: "Bâtisseur IA", icon: Bot },
-  { href: "/admin/entreprises", label: "Entreprises IA", icon: Bot },
-  { href: "/admin/devis", label: "Devis entreprises", icon: Building2 },
-  { href: "/admin/marketing", label: "Marketing", icon: Megaphone },
-  { href: "/admin/conseil", label: "Conseil", icon: Compass },
-  { href: "/admin/temoignages", label: "Témoignages", icon: MessageSquareQuote },
-  { href: "/admin/parametres/site", label: "Page d'accueil", icon: Settings2 },
-  { href: "/admin/parametres/prix", label: "Tarifs", icon: Tag },
-  { href: "/admin/parametres/gabarits", label: "Gabarits", icon: Mail },
-  { href: "/admin/bibliotheque", label: "Bibliothèque", icon: Library },
-  { href: "/admin/documents", label: "Documents", icon: FileText },
-  { href: "/admin/parametres/google", label: "Agenda", icon: CalendarCheck },
-  { href: "/admin/parametres/linkedin", label: "LinkedIn", icon: Share2 },
-];
 
 function Kpi({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {
   return <div className="rounded-xl border border-line bg-white px-3 py-2.5"><div className="flex items-center justify-between gap-2"><div className="display text-2xl font-black">{value}</div><Icon className="size-5 shrink-0 text-accent" aria-hidden /></div><div className="truncate text-xs text-muted">{label}</div></div>;
