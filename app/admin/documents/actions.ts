@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { auth } from "@/auth";
+import { deleteDocumentCore, setDocumentActive } from "@/lib/admin-ops/content";
 import { prisma } from "@/lib/db";
 import { ALLOWED_MIME_TYPES, safeFilename, validateUpload } from "@/lib/documents";
 import { PROGRAM_CODES } from "@/lib/programs";
@@ -55,19 +56,15 @@ export async function registerDocument(input: z.input<typeof registerSchema>): P
 
 export async function toggleDocument(formData: FormData): Promise<void> {
   await requireAdmin();
-  const documentId = id.parse(formData.get("documentId"));
-  const current = await prisma.document.findUnique({ where: { id: documentId }, select: { active: true } });
-  if (current) await prisma.document.update({ where: { id: documentId }, data: { active: !current.active } });
+  await setDocumentActive(id.parse(formData.get("documentId")));
   revalidatePath("/admin/documents");
 }
 
 /** Deletes the record and the stored file. */
 export async function deleteDocument(formData: FormData): Promise<void> {
   await requireAdmin();
-  const documentId = id.parse(formData.get("documentId"));
-  const document = await prisma.document.findUnique({ where: { id: documentId }, select: { blobPathname: true } });
-  if (document?.blobPathname) await del(document.blobPathname).catch((error) => console.error("[documents] suppression du fichier", error));
-  await prisma.document.delete({ where: { id: documentId } });
+  const result = await deleteDocumentCore(id.parse(formData.get("documentId")));
+  if (!result.ok) throw new Error(result.error);
   revalidatePath("/admin/documents");
   revalidatePath("/admin/bibliotheque");
 }
