@@ -7,10 +7,10 @@ import { z } from "zod";
 import { auth } from "@/auth";
 import { deleteCohortCore, sendCohortDocuments } from "@/lib/admin-ops/sensitive";
 import { createCohort as createCohortCore, markCampaignDone as markCampaignDoneCore, updateCohort as updateCohortCore } from "@/lib/admin-ops/cohorts";
+import { saveCohortCampaign } from "@/lib/admin-ops/training";
 import { campaignFromForm } from "@/lib/campaign";
 import { isClock } from "@/lib/cohort-sessions";
 import { openIaEntry } from "@/lib/ia-days-server";
-import { prisma } from "@/lib/db";
 
 async function requireAdmin() {
   const session = await auth();
@@ -97,7 +97,8 @@ export async function saveCampaign(formData: FormData): Promise<void> {
   const id = z.coerce.number().int().positive().safeParse(formData.get("id"));
   if (!id.success) redirect("/admin/cohortes");
   const campaign = campaignFromForm((name) => formData.get(name) as string | null);
-  await prisma.cohort.update({ where: { id: id.data }, data: { campaign } });
+  const result = await saveCohortCampaign(id.data, campaign);
+  if (!result.ok) redirect("/admin/cohortes");
   revalidatePath(`/admin/cohortes/${id.data}`);
   revalidatePath("/admin");
   redirect(`/admin/cohortes/${id.data}?ok=1#campagne`);
