@@ -1,8 +1,20 @@
 import type { ToolDef } from "./protocol";
 import { MCP_TOOLS } from "./tools";
-import { REQUEST_TOOLS } from "./tools-request";
-import { WRITE_TOOLS } from "./tools-write";
+import { COHORTS_TOOLS } from "./tools-cohorts";
+import { CONTENT_TOOLS } from "./tools-content";
+import { OFFERS_TOOLS } from "./tools-offers";
+import { OPS_TOOLS } from "./tools-ops";
+import { REQUEST_TOOLS as CORE_REQUEST_TOOLS } from "./tools-request";
+import { WRITE_TOOLS as CORE_WRITE_TOOLS } from "./tools-write";
 
-/** Every tool of the MCP plug: lot 1 (reading), lot 2 (reversible actions), lot 3 (requests Ben validates). */
-export const ALL_TOOLS: readonly ToolDef[] = [...MCP_TOOLS, ...WRITE_TOOLS, ...REQUEST_TOOLS];
-export { MCP_TOOLS as READ_TOOLS, REQUEST_TOOLS, WRITE_TOOLS };
+/**
+ * Every tool of the MCP plug: lot 1 (reading), lot 2 (reversible actions),
+ * lot 3 (requests Ben validates), then the domains added for MCP parity
+ * (Ben, 28/11: everything the admin does, an agent can ask for).
+ */
+export const ALL_TOOLS: readonly ToolDef[] = [...MCP_TOOLS, ...CORE_WRITE_TOOLS, ...CORE_REQUEST_TOOLS, ...COHORTS_TOOLS, ...OFFERS_TOOLS, ...CONTENT_TOOLS, ...OPS_TOOLS];
+
+/** The same tools by level, for the admin page. */
+export const READ_TOOLS = ALL_TOOLS.filter((t) => t.level === "read");
+export const WRITE_TOOLS = ALL_TOOLS.filter((t) => t.level === "write");
+export const REQUEST_TOOLS = ALL_TOOLS.filter((t) => t.level === "request");

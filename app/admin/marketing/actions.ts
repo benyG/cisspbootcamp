@@ -5,17 +5,11 @@ import { z } from "zod";
 
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
-import { marketingKind } from "@/lib/marketing/plan";
-import { saveMarketingSettings } from "@/lib/marketing/settings";
+import { type ImageRow, type VideoRow, deletePostCore, generatePostVisual, refreshPostVideos, setPostPublished, setTestThreshold, startPostVideo } from "@/lib/admin-ops/content";
 import { MAX_IMAGE_BYTES } from "@/lib/linkedin";
 import { publishPostNow, sendLeadEmail } from "@/lib/admin-ops/sensitive";
 import { planPost, scheduleDay } from "@/lib/marketing/schedule";
 import { draftLeadFollowup, generateStudioPosts, saveStudioPost, topicIdeas } from "@/lib/marketing/studio";
-import { put } from "@vercel/blob";
-
-import { CANVAS, HEADLINE_MAX } from "@/lib/marketing/brand";
-import { composeVisual } from "@/lib/marketing/compose";
-import { generatePhoto, readBytes, startVideo, syncVideo } from "@/lib/minimax";
 
 async function requireAdmin() {
   const session = await auth();
@@ -54,23 +48,20 @@ export async function draftFollowupFor(input: Parameters<typeof draftLeadFollowu
 
 export async function togglePublished(formData: FormData): Promise<void> {
   await requireAdmin();
-  const postId = id.parse(formData.get("postId"));
-  const post = await prisma.marketingPost.findUnique({ where: { id: postId }, select: { publishedAt: true } });
-  if (post) await prisma.marketingPost.update({ where: { id: postId }, data: { publishedAt: post.publishedAt ? null : new Date() } });
+  await setPostPublished(id.parse(formData.get("postId")));
   revalidatePath("/admin/marketing");
 }
 
 export async function deletePost(formData: FormData): Promise<void> {
   await requireAdmin();
-  await prisma.marketingPost.delete({ where: { id: id.parse(formData.get("postId")) } }).catch(() => undefined);
+  await deletePostCore(id.parse(formData.get("postId"))).catch(() => undefined);
   revalidatePath("/admin/marketing");
 }
 
 /** Ben's score threshold for the "test réussi" and "test à consolider" segments. */
 export async function saveTestThreshold(formData: FormData): Promise<void> {
   await requireAdmin();
-  const parsed = z.coerce.number().int().min(20).max(100).safeParse(formData.get("testThreshold"));
-  if (parsed.success) await saveMarketingSettings({ testThreshold: parsed.data });
+  await setTestThreshold(formData.get("testThreshold"));
   revalidatePath("/admin/marketing");
 }
 
@@ -114,12 +105,7 @@ export async function publishPostOnLinkedin(formData: FormData): Promise<{ ok: t
   return result.ok ? { ok: true, url: result.url } : result;
 }
 
-export type VideoRow = { id: number; status: string; error: string | null; prompt: string; ready: boolean; createdAt: string };
-
-async function videosOf(postId: number): Promise<VideoRow[]> {
-  const rows = await prisma.marketingVideo.findMany({ where: { postId }, orderBy: { createdAt: "desc" }, take: 12 });
-  return rows.map((v) => ({ id: v.id, status: v.status, error: v.error, prompt: v.prompt, ready: Boolean(v.blobPathname), createdAt: v.createdAt.toISOString() }));
-}
+export type { ImageRow, VideoRow } from "@/lib/admin-ops/content";
 
 /**
  * Starts one 6-second MiniMax clip for a TikTok post (Ben, 03/10),
@@ -127,77 +113,21 @@ async function videosOf(postId: number): Promise<VideoRow[]> {
  */
 export async function generateVideo(input: { postId: number; prompt: string; imageId?: number | null }): Promise<{ ok: true; videos: VideoRow[] } | { ok: false; error: string }> {
   await requireAdmin();
-  const parsed = z.object({ postId: id, prompt: z.string().trim().min(20, "Prompt trop court.").max(1200), imageId: id.nullish() }).safeParse(input);
-  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Prompt invalide." };
-  const post = await prisma.marketingPost.findUnique({ where: { id: parsed.data.postId }, select: { id: true, cohort: { select: { program: true } } } });
-  if (!post) return { ok: false, error: "Post introuvable." };
-  let firstFrame: { bytes: Uint8Array; type: string } | null = null;
-  if (parsed.data.imageId) {
-    const image = await prisma.marketingImage.findFirst({ where: { id: parsed.data.imageId, postId: post.id } });
-    const bytes = image ? await readBytes(image.photoPathname) : null;
-    if (!bytes) return { ok: false, error: "Image de départ introuvable." };
-    firstFrame = { bytes, type: bytes[0] === 0x89 ? "image/png" : "image/jpeg" };
-  }
-  const started = await startVideo({ postId: post.id }, parsed.data.prompt, firstFrame, marketingKind(post.cohort?.program ?? "cissp"));
-  if (!started.ok) return started;
-  return { ok: true, videos: await videosOf(post.id) };
+  return startPostVideo(input);
 }
 
 /** Checks the pending clips of a post; the page calls it while a clip is being made. */
 export async function refreshVideos(input: { postId: number }): Promise<VideoRow[]> {
   await requireAdmin();
-  const postId = id.parse(input.postId);
-  const pending = await prisma.marketingVideo.findMany({ where: { postId, status: { in: ["queued", "processing"] } }, select: { id: true } });
-  for (const v of pending) await syncVideo(v.id);
-  return videosOf(postId);
+  return refreshPostVideos(id.parse(input.postId));
 }
 
-export type ImageRow = { id: number; headline: string; createdAt: string };
-
-/**
- * One brand visual for a post (Ben, 03/10): MiniMax draws the photograph
- * from the scene, inside the brand's photography rules; the app adds the
- * headline, the green keyword and the signature with the site's fonts and
- * colours, at the channel's size. Both files go to private storage.
- */
+/** One brand visual for a post (Ben, 03/10): see generatePostVisual. */
 export async function generateVisual(input: { postId: number; scene: string; headline: string; keyword: string }): Promise<{ ok: true; images: ImageRow[] } | { ok: false; error: string }> {
   await requireAdmin();
-  const parsed = z
-    .object({
-      postId: id,
-      scene: z.string().trim().min(15, "Décrivez la scène en une ou deux phrases.").max(650, "Scène trop longue : 650 caractères au plus."),
-      headline: z.string().trim().max(HEADLINE_MAX, `Titre trop long : ${HEADLINE_MAX} caractères au plus.`),
-      keyword: z.string().trim().max(60),
-    })
-    .safeParse(input);
-  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Demande invalide." };
-  const post = await prisma.marketingPost.findUnique({ where: { id: parsed.data.postId }, select: { id: true, channel: true, cohort: { select: { program: true } } } });
-  if (!post) return { ok: false, error: "Post introuvable." };
-  const channel = (post.channel in CANVAS ? post.channel : "linkedin") as keyof typeof CANVAS;
-  const kind = marketingKind(post.cohort?.program ?? "cissp");
-  const photo = await generatePhoto(parsed.data.scene, CANVAS[channel].aspectRatio, kind);
-  if (!photo.ok) return photo;
-  try {
-    const visual = await composeVisual({ photo: photo.bytes, photoType: photo.type, channel, headline: parsed.data.headline, keyword: parsed.data.keyword, kind });
-    const ext = photo.type === "image/png" ? "png" : "jpg";
-    const [raw, final] = await Promise.all([
-      put(`marketing-images/post-${post.id}-photo.${ext}`, Buffer.from(photo.bytes), { access: "private", contentType: photo.type, addRandomSuffix: true }),
-      put(`marketing-images/post-${post.id}-visuel.png`, Buffer.from(visual), { access: "private", contentType: "image/png", addRandomSuffix: true }),
-    ]);
-    await prisma.marketingImage.create({
-      data: { postId: post.id, scene: parsed.data.scene, headline: parsed.data.headline, keyword: parsed.data.keyword, model: photo.model, photoPathname: raw.pathname, imagePathname: final.pathname },
-    });
-  } catch (error) {
-    console.error("[marketing] visuel", error);
-    return { ok: false, error: "La photo est faite, mais la mise en page ou l'enregistrement a échoué : réessayez." };
-  }
-  revalidatePath("/admin/marketing");
-  return { ok: true, images: await imagesOf(post.id) };
-}
-
-async function imagesOf(postId: number): Promise<ImageRow[]> {
-  const rows = await prisma.marketingImage.findMany({ where: { postId }, orderBy: { createdAt: "desc" }, take: 12 });
-  return rows.map((i) => ({ id: i.id, headline: i.headline, createdAt: i.createdAt.toISOString() }));
+  const result = await generatePostVisual(input);
+  if (result.ok) revalidatePath("/admin/marketing");
+  return result;
 }
 
 /**

@@ -2,7 +2,7 @@ import { ShieldCheck } from "lucide-react";
 import Link from "next/link";
 
 import { prisma } from "@/lib/db";
-import { KIND_LABEL, type RequestKind, expireRequests } from "@/lib/mcp/requests";
+import { KIND_LABEL, expireRequests } from "@/lib/mcp/requests";
 
 import { decideMcpRequestAction } from "../actions";
 
@@ -70,7 +70,7 @@ export default async function McpRequestsPage({ searchParams }: { searchParams: 
               return (
                 <li key={r.id} className="flex items-start gap-2.5">
                   <span className={"mt-0.5 shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold uppercase " + s.style}>{s.label}</span>
-                  <span className="min-w-0">N°{r.id} · {KIND_LABEL[r.kind as RequestKind] ?? r.kind} · {r.summary.split("\n")[1] ?? ""}{r.result && <span className="block text-xs text-muted">{r.result}</span>}</span>
+                  <span className="min-w-0">N°{r.id} · {KIND_LABEL[r.kind] ?? r.kind} · {r.summary.split("\n")[1] ?? ""}{r.result && <span className="block text-xs text-muted">{r.result}</span>}</span>
                 </li>
               );
             })}

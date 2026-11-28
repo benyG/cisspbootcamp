@@ -1,17 +1,14 @@
 import { Mail } from "lucide-react";
 import Link from "next/link";
 
+import { TEMPLATE_LABELS } from "@/lib/admin-ops/content";
 import { prisma } from "@/lib/db";
 
 import { updateTemplate } from "./actions";
 
 export const dynamic = "force-dynamic";
 
-const LABELS: Record<string, string> = {
-  scanner_result: "Résultat du scanner (e-mail)", booking_confirmation: "Confirmation d'appel", booking_reminder_24h: "Rappel 24 h", booking_reminder_1h: "Rappel 1 h",
-  payment_confirmation: "Paiement confirmé", followup_scanner_j2: "Relance J+2 après le scanner", followup_scanner_j7: "Relance J+7 après le scanner",
-  followup_after_call_j3: "Relance J+3 après l'appel", unpaid_reminder_j1: "Place non payée, J+1", unpaid_reminder_j3: "Place non payée, J+3", invite_to_book: "Invitation à réserver", onboarding_documents: "Onboarding : documents de préparation (e-mail, pièces jointes)",
-};
+const LABELS = TEMPLATE_LABELS;
 
 export default async function TemplatesPage() {
   const templates = await prisma.messageTemplate.findMany({ orderBy: { key: "asc" } });

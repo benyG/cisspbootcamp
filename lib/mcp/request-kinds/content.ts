@@ -1,0 +1,57 @@
+import { z } from "zod";
+
+import { SITE_SECTIONS, setDocumentActive, currentSiteSection, deleteDocumentCore, deletePostCore, fingerprint, resetAllCopyCore, resetSiteSectionCore, saveSiteSectionCore, updateTemplateCore } from "@/lib/admin-ops/content";
+import { prisma } from "@/lib/db";
+
+import { type RequestKindDef, defineKind } from "../request-kind";
+
+/**
+ * Content requests (MCP parity, Ben 28/11): what goes public at once or
+ * reaches people (landing copy, message templates) and deletions. Each
+ * re-checks, when Ben validates, that what he read is still what is there.
+ */
+
+const id = z.number().int().positive();
+const sha = z.string().length(64);
+const CHANGED = "a changé depuis la demande : rien n’a été fait. Demandez à Claude de la refaire.";
+
+export const CONTENT_KINDS: Record<string, RequestKindDef> = {
+  content_post_delete: defineKind({
+    label: "Suppression d’un post",
+    payload: z.object({ postId: id }),
+    execute: async (p) => deletePostCore(p.postId),
+  }),
+  content_site_section: defineKind({
+    label: "Texte du site (en ligne aussitôt)",
+    payload: z.object({ section: z.enum(SITE_SECTIONS), value: z.unknown(), baseSha: sha }),
+    execute: async (p) => {
+      if (fingerprint(await currentSiteSection(p.section)) !== p.baseSha) return { ok: false, error: `La section « ${p.section} » ${CHANGED}` };
+      return saveSiteSectionCore(p.section, p.value);
+    },
+  }),
+  content_site_reset: defineKind({
+    label: "Textes du site remis par défaut",
+    payload: z.object({ target: z.enum([...SITE_SECTIONS, "all_copy"]) }),
+    execute: async (p) => (p.target === "all_copy" ? resetAllCopyCore() : resetSiteSectionCore(p.target as (typeof SITE_SECTIONS)[number])),
+  }),
+  content_template_update: defineKind({
+    label: "Gabarit de message",
+    payload: z.object({ key: z.string().min(1).max(64), subject: z.string().max(255).optional(), body: z.string().min(1).max(5000), baseSha: sha }),
+    execute: async (p) => {
+      const current = await prisma.messageTemplate.findUnique({ where: { key: p.key }, select: { subject: true, body: true } });
+      if (!current) return { ok: false, error: `Aucun gabarit « ${p.key} ».` };
+      if (fingerprint(current) !== p.baseSha) return { ok: false, error: `Le gabarit « ${p.key} » ${CHANGED}` };
+      return updateTemplateCore({ key: p.key, subject: p.subject, body: p.body });
+    },
+  }),
+  content_document_delete: defineKind({
+    label: "Suppression d’un document",
+    payload: z.object({ documentId: id }),
+    execute: async (p) => deleteDocumentCore(p.documentId),
+  }),
+  content_document_activate: defineKind({
+    label: "Activation d’un document de préparation",
+    payload: z.object({ documentId: id }),
+    execute: async (p) => setDocumentActive(p.documentId, true),
+  }),
+};

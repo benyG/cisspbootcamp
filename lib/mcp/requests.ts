@@ -7,6 +7,9 @@ import { prisma } from "@/lib/db";
 import { sha256 } from "@/lib/mcp/oauth";
 import { sendCatchUp } from "@/lib/playbooks/catchup";
 
+import { type RequestKindDef } from "./request-kind";
+import { DOMAIN_KINDS } from "./request-kinds";
+
 /**
  * Lot 3 of the MCP plug (docs/MCP.md): Claude prepares a sensitive action,
  * Ben reads it in the admin and clicks "Valider"; only then does it run,
@@ -17,7 +20,7 @@ import { sendCatchUp } from "@/lib/playbooks/catchup";
 export const REQUEST_TTL_DAYS = 7;
 const id = z.number().int().positive();
 
-export const PAYLOADS = {
+const PAYLOADS = {
   payment: z.object({ target: z.enum(["registration", "balance", "consulting"]), id, note: z.string().trim().max(200).optional() }),
   registration: z.object({ leadId: id, cohortId: id, amountUsd: z.number().min(0).max(100_000), paymentMode: z.enum(PAYMENT_MODES), paymentDetail: z.string().trim().max(150).optional(), notify: z.boolean(), onboard: z.boolean() }),
   diagnosis: z.object({ scannerResponseId: id, decision: z.enum(["send", "set_aside"]), message: z.string().trim().min(20).max(5000).optional() }),
@@ -30,10 +33,9 @@ export const PAYLOADS = {
   deletion: z.object({ target: z.enum(["lead", "cohort"]), id, moveToCohortId: id.optional() }),
 } as const;
 
-export type RequestKind = keyof typeof PAYLOADS;
-export const REQUEST_KINDS = Object.keys(PAYLOADS) as RequestKind[];
+type CoreKind = keyof typeof PAYLOADS;
 
-export const KIND_LABEL: Record<RequestKind, string> = {
+const CORE_LABEL: Record<CoreKind, string> = {
   payment: "Confirmer un paiement",
   registration: "Inscription directe",
   diagnosis: "Analyse à envoyer",
@@ -46,7 +48,7 @@ export const KIND_LABEL: Record<RequestKind, string> = {
 };
 
 /** Runs a validated request through the shared code. */
-async function execute(kind: RequestKind, raw: unknown, now: Date): Promise<OpResult> {
+async function executeCore(kind: CoreKind, raw: unknown, now: Date): Promise<OpResult> {
   switch (kind) {
     case "payment": {
       const p = PAYLOADS.payment.parse(raw);
@@ -97,8 +99,27 @@ async function execute(kind: RequestKind, raw: unknown, now: Date): Promise<OpRe
   }
 }
 
+
+/** Every kind: the core ones above, then those of the domains (lib/mcp/request-kinds). */
+export const REQUEST_REGISTRY: Record<string, RequestKindDef> = {
+  ...Object.fromEntries((Object.keys(PAYLOADS) as CoreKind[]).map((k) => [k, { label: CORE_LABEL[k], payload: PAYLOADS[k], execute: (raw: never, now: Date) => executeCore(k, raw, now) } satisfies RequestKindDef])),
+  ...DOMAIN_KINDS,
+};
+
+export type RequestKind = string;
+export const REQUEST_KINDS = Object.keys(REQUEST_REGISTRY);
+export const KIND_LABEL: Record<string, string> = Object.fromEntries(Object.entries(REQUEST_REGISTRY).map(([k, d]) => [k, d.label]));
+
+async function execute(kind: string, raw: unknown, now: Date): Promise<OpResult> {
+  const def = REQUEST_REGISTRY[kind];
+  if (!def) return { ok: false, error: "Type de demande inconnu." };
+  return def.execute(def.payload.parse(raw) as never, now);
+}
+
 export async function createRequest(kind: RequestKind, payload: unknown, summary: string, clientName: string, now = new Date()) {
-  const data = PAYLOADS[kind].parse(payload);
+  const def = REQUEST_REGISTRY[kind];
+  if (!def) throw new Error(`Type de demande inconnu : ${kind}`);
+  const data = def.payload.parse(payload);
   const row = await prisma.mcpRequest.create({
     data: { kind, payload: data as object, summary, clientName, expiresAt: new Date(now.getTime() + REQUEST_TTL_DAYS * 86_400_000) },
     select: { id: true, expiresAt: true },
@@ -117,7 +138,7 @@ export async function decideRequest(requestId: number, approve: boolean, now = n
   const row = await prisma.mcpRequest.findUnique({ where: { id: requestId }, select: { kind: true, payload: true } });
   let result: OpResult;
   try {
-    result = row && (REQUEST_KINDS as string[]).includes(row.kind) ? await execute(row.kind as RequestKind, row.payload, now) : { ok: false, error: "Type de demande inconnu." };
+    result = row ? await execute(row.kind, row.payload, now) : { ok: false, error: "Demande introuvable." };
   } catch (error) {
     console.error("[mcp] request", requestId, error);
     result = { ok: false, error: "L’action a échoué côté serveur." };

@@ -5,9 +5,9 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { auth } from "@/auth";
+import { inviteIaDay } from "@/lib/admin-ops/training";
 import { isClock } from "@/lib/cohort-sessions";
 import { type IaResult, deleteIaDay, openIaDates, updateIaDay } from "@/lib/ia-days-server";
-import { syncDayInvites } from "@/lib/ia-plan-server";
 import { IA_JOURNEES } from "@/lib/ia-days";
 
 async function requireAdmin() {
@@ -59,11 +59,5 @@ export async function inviteDayAction(formData: FormData): Promise<void> {
   await requireAdmin();
   const id = z.coerce.number().int().positive().safeParse(formData.get("id"));
   if (!id.success) invalid(id.error);
-  try {
-    const invited = await syncDayInvites(id.data);
-    done({ ok: true, message: invited ? `Invitation envoyée à ${invited} personne${invited > 1 ? "s" : ""}.` : "Invitations à jour." });
-  } catch (error) {
-    if (error && typeof error === "object" && "digest" in error) throw error;
-    done({ ok: false, error: `Google Agenda a refusé l’invitation : ${error instanceof Error ? error.message : "erreur inconnue"}. Vérifiez la connexion dans Paramètres › Agenda.` });
-  }
+  done(await inviteIaDay(id.data));
 }

@@ -87,6 +87,78 @@ Chaque outil vérifie ce qu'il peut, écrit en clair ce qui va se passer et cré
 
 Le statut `paid` ne vient donc jamais de Claude : il vient du clic de Ben sur la demande, qui est sa confirmation manuelle (CLAUDE.md, Paiement).
 
+### Lot 4 — Parité avec l'admin (28/11)
+
+Règle de Ben : tout ce que l'admin fait, un agent peut le demander. Chaque outil appelle le même code que le bouton (`lib/admin-ops/`). Mêmes niveaux qu'aux lots 1 à 3 : lecture ; action directe si elle est interne et réversible ; sinon demande préparée, que Ben valide (`request_*`, types déclarés dans `lib/mcp/request-kinds/`). Ce qui resserre agit directement (fermer, réduire, éteindre, baisser) ; ce qui ouvre ou desserre passe par une demande. Une demande qui remplace un réglage entier garde ce que Ben a lu : si le réglage a changé avant sa validation, elle est refusée au lieu d'annuler ce changement.
+
+**Cohortes et formation** (`lib/mcp/tools-cohorts.ts`)
+
+| Outil | Ce qu'il fait | Action de l'admin |
+|---|---|---|
+| `training_delivery` | (lecture) Séances d'une cohorte, calendriers personnels, évaluations ExamBoot et domaines, dates Bâtisseur IA, vidéothèque, demandes de réouverture, vidéos du Drive | Sessions, Calendriers, Évaluations, Bâtisseur IA, Replays |
+| `ia_dates` | Fermer une date Bâtisseur IA ou réduire ses places, tout de suite | Bâtisseur IA › Enregistrer |
+| `replay_library` | Créer ou modifier un enregistrement, importer sa vidéo depuis Google Drive, suivre la copie, vérifier si la vidéo est prête | Replays |
+| `personal_calendar_limits` | Heure de fin au plus tard des calendriers personnels (semaine, week-end) | Cohorte › Calendriers personnels |
+| `cohort_campaign` | Lire ou régler la campagne d'une cohorte (canaux, budget pub, codes partenaires, parrainage), sans toucher au prix | Cohorte › Campagne |
+| `request_session_invitation` | Envoi, déplacement, renvoi ou réémission de l'invitation Meet d'une séance | Cohorte › Sessions |
+| `request_personal_calendar` | Lien de calendrier personnel, confirmation (invitations Google) ou refus avec message | Cohorte › Calendriers personnels |
+| `request_evaluation` | Évaluation ExamBoot (liens par e-mail) ou renvoi d'un lien | Évaluations |
+| `request_ia_day` | Ouvrir des dates IA (mises en vente), rouvrir, déplacer, plus de places, changer de journée, inviter (Google), supprimer | Bâtisseur IA |
+| `request_replay` | Publication d'un replay (e-mails), suppression d'un enregistrement, d'une vidéo ou d'un lab, réouverture ou refus d'un accès | Replays |
+| `request_cohort_launch_price` | Tarif de lancement d'une cohorte (remise par carte) ou son retrait | Cohorte › Campagne |
+
+**Offres, devis et prospects** (`lib/mcp/tools-offers.ts`)
+
+| Outil | Ce qu'il fait | Action de l'admin |
+|---|---|---|
+| `consulting_services` | (lecture) Services de conseil (actif, prix et code Netticket par palier) et commandes | Conseil |
+| `company_requests` | (lecture) Demandes de devis formation et Bâtisseur IA Entreprises, détail, offre ou proposition, acompte ; catalogue entreprises | Devis, Entreprises IA |
+| `site_questions` | (lecture) Questions des visiteurs à l'assistant | File d'actions › Questions |
+| `list_testimonials` | (lecture) Témoignages publiés et brouillons | Témoignages |
+| `quotes` | Statut et note d'une demande de devis ; enregistrer l'offre (numéro DEV) sans rien envoyer | Devis |
+| `enterprise_requests` | Statut et note, proposition (numéro DEV), acompte et lien de paiement, sans rien envoyer ; une fois l'acompte demandé, seul Ben change la proposition | Entreprises IA |
+| `consulting_session_outcome` | Séance de conseil faite ou client absent | Fiche prospect, file d'actions |
+| `mark_question_answered` | Retire une question de visiteur de la file | File d'actions › Répondu |
+| `record_invite_to_book` | Invitation à réserver envoyée par Ben : prospect « contacté », relances relancées | File d'actions › Fait |
+| `testimonial_draft` | Témoignage non publié, avec les mots réels d'un participant fournis par Ben | Témoignages |
+| `request_service_update` | Activer ou désactiver un service de conseil, ses prix par palier | Conseil › Enregistrer |
+| `request_offers_deletion` | Supprimer une demande de devis, une demande entreprise (pas si acompte payé) ou un témoignage | Devis, Entreprises IA, Témoignages |
+| `request_enterprise_deposit_confirmation` | Confirmer un acompte entreprise (demande signée, reçu, e-mail au client) | Entreprises IA › Confirmer l'acompte |
+| `request_enterprise_catalog_update` | Catalogue public Bâtisseur IA Entreprises (prix, contenus, options) | Entreprises IA › Offre |
+| `request_onboarding_send` | E-mail des documents de préparation à un inscrit payé | Fiche prospect › Envoyer les documents |
+| `request_testimonial_publish` | Publier un témoignage, modifier ou retirer un témoignage publié | Témoignages |
+
+**Contenu** (`lib/mcp/tools-content.ts`)
+
+| Outil | Ce qu'il fait | Action de l'admin |
+|---|---|---|
+| `site_content` | (lecture) Visuels et clips d'un post, ligne éditoriale, seuil du test, textes de la page d'accueil, gabarits, documents | Marketing, Ligne éditoriale, Site, Gabarits, Documents |
+| `marketing_posts` | Marquer un post publié ou non, seuil du « test réussi », visuel ou clip MiniMax (facturé), suivi des clips | Marketing |
+| `editorial_line` | Modifier ou remettre par défaut la ligne éditoriale, avec retour à la version précédente | Ligne éditoriale |
+| `participant_documents` | Désactiver un document de préparation | Documents |
+| `request_document_activation` | Activer un document : il part avec chaque envoi aux participants | Documents |
+| `request_post_deletion` | Supprimer un post (avec visuels et clips) | Marketing › Supprimer |
+| `request_site_copy_change` | Textes de la page d'accueil (section, remise par défaut, tout remettre) | Paramètres › Site |
+| `request_template_update` | Modifier un gabarit de message | Paramètres › Gabarits |
+| `request_document_deletion` | Supprimer un document et son fichier | Documents |
+
+**Opérations et réglages** (`lib/mcp/tools-ops.ts`)
+
+| Outil | Ce qu'il fait | Action de l'admin |
+|---|---|---|
+| `settings_overview` | (lecture) Garde-fous et budget IA, plages de l'agenda, paliers et prix, administratif (identité, échéances, demandes RGPD, prospects à purger) | Garde-fous, Google, Prix, Administratif |
+| `journal` | (lecture) Journal des actions, par catégorie, prospect ou type | Journal |
+| `guardrails_safer` | Arrêt général, éteindre une automatisation, baisser le budget IA ou les messages par semaine ; refuse toute hausse | Garde-fous |
+| `availability` | Fermer une plage de disponibilité | Paramètres › Google |
+| `request_availability` | Ouvrir une plage réservable, changer l'agenda lu ou le fuseau | Paramètres › Google |
+| `admin_records` | Ajouter ou terminer une échéance, noter ou terminer une demande sur les données | Administratif |
+| `catch_up_drafts` | L'IA écrit les publications LinkedIn de rattrapage, en brouillon | Pilotage › Rattrapage |
+| `request_guardrails_change` | Lever l'arrêt général, rallumer une automatisation, relever une limite | Garde-fous |
+| `request_admin_records` | Identité des reçus, suppression d'une échéance, purge de conservation | Administratif |
+| `request_price_settings` | Réglage complet d'un palier (pays, montant, Netticket, deux fois) ou d'un prix CC/IA | Paramètres › Prix |
+
 ### Restent dans l'admin seulement
 
-Connexions Google et LinkedIn, téléversement de vidéos, replays et documents, textes du site, gabarits, témoignages, devis, évaluations, dates du Bâtisseur IA. Ils demandent un navigateur, des fichiers, ou une relecture à l'écran. À ajouter plus tard si le besoin se présente.
+- **Connexions Google et LinkedIn** : elles demandent un navigateur (OAuth).
+- **Téléversements depuis l'ordinateur de Ben** : vidéos, labs, documents. L'import d'une vidéo depuis Google Drive, lui, passe par `replay_library`.
+- **Accès des clients MCP et validation des demandes** : un agent ne gère jamais ses propres accès et ne valide jamais ses propres demandes. La délégation de certaines validations est le prochain chantier (docs/BACKLOG.md).
