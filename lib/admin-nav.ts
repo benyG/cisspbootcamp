@@ -53,6 +53,7 @@ export const ADMIN_NAV: AdminNavCategory[] = [
     icon: Gauge,
     items: [
       { href: "/admin/pilotage", label: "Pilotage", icon: Gauge },
+      { href: "/admin/pilote", label: "Pilote automatique", icon: Bot },
       { href: "/admin/analyste", label: "Analyste", icon: LineChart },
       { href: "/admin/tunnel", label: "Tunnel", icon: Filter },
       { href: "/admin/journal", label: "Journal", icon: ScrollText },

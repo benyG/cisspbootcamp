@@ -68,6 +68,8 @@ export const JOURNAL_LABELS: Record<string, string> = {
   mcp_call: "Appel de Claude (MCP)",
   mcp_request_decided: "Demande de Claude validée ou refusée",
   mcp_delegation_saved: "Délégation de l’agent modifiée",
+  pilot_run: "Passage du pilote automatique",
+  pilot_settings_saved: "Pilote automatique réglé",
   admin_reminder: "Rappel administratif envoyé",
   morning_digest: "E-mail du matin envoyé",
 };
@@ -77,7 +79,7 @@ export const JOURNAL_CATEGORIES = {
   sales: { label: "Ventes", match: (t: string) => /^(registration|registered|payment|balance|seat|service|moved|call_|scanner)/.test(t) },
   playbooks: { label: "Playbooks", match: (t: string) => t.startsWith("playbook_") || t === "campaign_done" },
   ai: { label: "IA", match: (t: string) => t.startsWith("ai_") || t === "market_watch" || t === "analyst_done" },
-  mcp: { label: "Claude (MCP)", match: (t: string) => t.startsWith("mcp_") },
+  mcp: { label: "Claude (MCP)", match: (t: string) => t.startsWith("mcp_") || t.startsWith("pilot_") },
   admin: { label: "Administratif", match: (t: string) => t.startsWith("admin_") || t === "morning_digest" },
 } as const;
 export type JournalCategory = keyof typeof JOURNAL_CATEGORIES;

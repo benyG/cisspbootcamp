@@ -1,0 +1,43 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+
+import { auth } from "@/auth";
+import { prisma } from "@/lib/db";
+import { PILOT_MODES, type PilotMode, pilotSettingsSchema } from "@/lib/pilot/rules";
+import { loadPilot, runPilot, savePilot } from "@/lib/pilot/server";
+
+async function requireAdmin() {
+  const session = await auth();
+  if (!session?.user?.email) throw new Error("Non autorisé");
+}
+
+/** Mode and standing instructions of the automatic pilot. */
+export async function savePilotAction(formData: FormData) {
+  await requireAdmin();
+  const mode = String(formData.get("mode") ?? "off");
+  const parsed = pilotSettingsSchema.safeParse({ mode: (PILOT_MODES as readonly string[]).includes(mode) ? (mode as PilotMode) : "off", brief: String(formData.get("brief") ?? "") });
+  if (!parsed.success) redirect("/admin/pilote?erreur=" + encodeURIComponent("Consignes trop longues : 2 000 caractères au plus."));
+  const before = await loadPilot();
+  const saved = await savePilot(parsed.data);
+  await prisma.actionLog.create({ data: { type: "pilot_settings_saved", payload: { before, after: saved } } });
+  revalidatePath("/admin/pilote");
+  redirect("/admin/pilote?ok=" + encodeURIComponent("Pilote enregistré."));
+}
+
+/** « Lancer maintenant »: a run outside the daily schedule (it still respects the mode and the guardrails). */
+export async function runPilotNowAction() {
+  await requireAdmin();
+  const { outcome, runId } = await runPilot({ trigger: "admin", force: true });
+  revalidatePath("/admin/pilote");
+  const message: Record<string, string> = {
+    off: "Le pilote est arrêté : choisissez Essai ou Actif d’abord.",
+    stopped: "Garde-fous : l’arrêt général est en place ou le pilote y est éteint.",
+    running: "Un passage est déjà en cours.",
+    not_due: "Rien à faire.",
+    done: `Passage n°${runId} terminé : le rapport est ci-dessous et dans votre boîte mail.`,
+    failed: `Passage n°${runId} en échec : voir ci-dessous.`,
+  };
+  redirect(`/admin/pilote?${outcome === "done" ? "ok" : "erreur"}=${encodeURIComponent(message[outcome] ?? outcome)}`);
+}
