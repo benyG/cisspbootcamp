@@ -24,4 +24,4 @@ Chantiers à enchaîner après le moteur d'animation, dans cet ordre :
 - ~~Étape 2 : option « Les deux »~~ : livrée le 28/11 (clips MiniMax en fond de 1 à 3 scènes).
 - Clips MiniMax au format de la vidéo : les plans sont recadrés au centre pour remplir l'image ; si le cadrage gêne en vertical, partir d'une image verticale (first frame) pour un cadrage natif.
 - Étape 3 : si Anthropic ouvre une API pour Claude Design, l'ajouter comme troisième moteur.
-- Musique libre de droits en option (aujourd'hui : vidéo muette, musique ajoutée dans TikTok ou CapCut).
+- ~~Musique libre de droits en option~~ : livrée le 28/11 (trois ambiances composées par l'application, AAC). Piste suivante possible : une bibliothèque de morceaux choisis par Ben (téléversés).

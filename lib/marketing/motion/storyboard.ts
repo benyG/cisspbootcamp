@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { MUSIC_KEYS } from "./music";
+
 /**
  * The motion-design engine's storyboard (Ben, 28/11): Claude writes the
  * content of 3 to 8 scenes, the app animates them with templates locked to
@@ -71,7 +73,11 @@ export const sceneSchema = z.discriminatedUnion("type", [
 export type Scene = z.infer<typeof sceneSchema>;
 
 export const storyboardSchema = z
-  .object({ scenes: z.array(sceneSchema).min(MIN_SCENES, `${MIN_SCENES} scènes au moins.`).max(MAX_SCENES, `${MAX_SCENES} scènes au plus.`) })
+  .object({
+    scenes: z.array(sceneSchema).min(MIN_SCENES, `${MIN_SCENES} scènes au moins.`).max(MAX_SCENES, `${MAX_SCENES} scènes au plus.`),
+    /** Royalty-free music composed by the app (lib/marketing/motion/music.ts); absent = none. */
+    music: z.enum(MUSIC_KEYS).optional(),
+  })
   .refine((s) => s.scenes[s.scenes.length - 1]?.type === "cta", { message: "La dernière scène est toujours l'appel à l'action." })
   .refine((s) => s.scenes.filter((x) => x.type === "cta").length === 1, { message: "Un seul appel à l'action, à la fin." })
   .refine((s) => totalSeconds(s) <= MAX_TOTAL_SECONDS, { message: `${MAX_TOTAL_SECONDS} secondes au plus en tout.` });

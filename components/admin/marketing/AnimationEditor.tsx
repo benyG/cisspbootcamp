@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import { generateSceneShots, refreshAnimation, renderAnimation, saveAnimation } from "@/app/admin/marketing/animations/actions";
 import { AnimationPlayer } from "@/components/admin/marketing/AnimationPlayer";
 import { ClipLibrary, clipUrl } from "@/lib/marketing/motion/clips";
+import { MUSIC, MUSIC_KEYS, type MusicKey } from "@/lib/marketing/motion/music";
 import type { MotionKit } from "@/lib/marketing/motion/draw";
 import { canExportMp4, exportMp4, uploadMp4 } from "@/lib/marketing/motion/export";
 import type { AnimationView, ClipView } from "@/lib/marketing/motion/server";
@@ -38,6 +39,7 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
   const [animation, setAnimation] = useState(initial);
   const [title, setTitle] = useState(initial.title);
   const [format, setFormat] = useState<MotionFormat>(initial.format);
+  const [music, setMusic] = useState<MusicKey>(initial.storyboard.music ?? "none");
   const [scenes, setScenes] = useState<Scene[]>(initial.storyboard.scenes);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
@@ -45,11 +47,11 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
   const [exportable, setExportable] = useState<boolean | null>(null);
   const [pending, run] = useTransition();
 
-  const check = useMemo(() => storyboardSchema.safeParse({ scenes }), [scenes]);
+  const check = useMemo(() => storyboardSchema.safeParse({ scenes, ...(music !== "none" ? { music } : {}) }), [scenes, music]);
   const [preview, setPreview] = useState<Storyboard>(initial.storyboard);
   useEffect(() => { if (check.success) setPreview(check.data); }, [check]);
   useEffect(() => { canExportMp4(format).then(setExportable).catch(() => setExportable(false)); }, [format]);
-  const dirty = JSON.stringify({ title, format, scenes }) !== JSON.stringify({ title: animation.title, format: animation.format, scenes: animation.storyboard.scenes });
+  const dirty = JSON.stringify({ title, format, music, scenes }) !== JSON.stringify({ title: animation.title, format: animation.format, music: animation.storyboard.music ?? "none", scenes: animation.storyboard.scenes });
 
   // « Les deux »: the scenes' MiniMax clips, loaded as they become ready.
   const clips = useMemo(() => new ClipLibrary(clipUrl(initial.id)), [initial.id]);
@@ -79,7 +81,7 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
   });
 
   async function save(): Promise<AnimationView | null> {
-    const r = await saveAnimation({ id: animation.id, title, format, storyboard: { scenes } });
+    const r = await saveAnimation({ id: animation.id, title, format, storyboard: { scenes, ...(music !== "none" ? { music } : {}) } });
     if (!r.ok) { setMessage({ ok: false, text: r.error }); return null; }
     setAnimation(r.animation);
     setScenes(r.animation.storyboard.scenes);
@@ -99,12 +101,12 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
             if (!saved) return;
             try {
               setProgress(0);
-              const file = await exportMp4(saved.storyboard, kit, saved.format, setProgress, clips);
+              const { file, audio } = await exportMp4(saved.storyboard, kit, saved.format, setProgress, clips);
               setLocal(URL.createObjectURL(file));
               await uploadMp4(saved.id, file);
               const fresh = await refreshAnimation({ id: saved.id });
               if (fresh) setAnimation(fresh);
-              setMessage({ ok: true, text: "MP4 prêt et rangé avec l'animation." });
+              setMessage({ ok: true, text: audio === "opus" ? "MP4 prêt et rangé. Le son est au format Opus (ce navigateur ne sait pas faire l’AAC) : certains iPhone ne le liront pas ; le rendu automatique, lui, produit de l’AAC." : "MP4 prêt et rangé avec l'animation." });
             } catch (error) {
               setMessage({ ok: false, text: `Export interrompu : ${error instanceof Error ? error.message : "erreur inconnue"}` });
             } finally {
@@ -133,13 +135,17 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
           {local && !animation.ready && <a href={local} download={`animation-${animation.id}.mp4`} className={ghost}><Download className="size-4" aria-hidden />Télécharger ce MP4</a>}
           {animation.status === "failed" && animation.error && <p className="rounded bg-red-50 px-2 py-1 text-xs text-red-800">{animation.error}</p>}
           {message && <p className={`rounded px-2 py-1 text-xs ${message.ok ? "bg-accent-soft text-accent-ink" : "bg-red-50 text-red-800"}`}>{message.text}</p>}
-          <p className="text-xs text-muted">Vidéo muette : ajoutez la musique dans TikTok ou CapCut. Les couleurs, les polices, la ligne de {kit.dots} points et la signature sont fixées par la charte ; seuls les textes changent.</p>
+          <p className="text-xs text-muted">{music === "none" ? "Vidéo muette : choisissez une musique, ou ajoutez-la dans TikTok ou CapCut." : "Musique composée par l’application : libre de droits, à la durée exacte de la vidéo. Appuyez sur lecture pour l’entendre."} Les couleurs, les polices, la ligne de {kit.dots} points et la signature sont fixées par la charte ; seuls les textes changent.</p>
         </div>
       </div>
 
       <div className="flex min-w-0 flex-col gap-3">
         <div className="grid gap-2 sm:grid-cols-[1fr_17rem]">
-          <label className="flex flex-col gap-1 text-sm font-semibold">Titre (pour vous)<input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} className={input} /></label>
+          <label className="flex flex-col gap-1 text-sm font-semibold sm:col-span-2">Titre (pour vous)<input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} className={input} /></label>
+          <label className="flex flex-col gap-1 text-sm font-semibold">Musique (libre de droits, composée par l’application)
+            <select value={music} onChange={(e) => setMusic(e.target.value as MusicKey)} className={`${input} bg-white`}>
+              {MUSIC_KEYS.map((m) => <option key={m} value={m}>{MUSIC[m].label}</option>)}
+            </select></label>
           <label className="flex flex-col gap-1 text-sm font-semibold">Format
             <select value={format} onChange={(e) => setFormat(e.target.value as MotionFormat)} className={`${input} bg-white`}>
               {(Object.keys(MOTION_FORMATS) as MotionFormat[]).map((f) => <option key={f} value={f}>{MOTION_FORMATS[f].label}</option>)}

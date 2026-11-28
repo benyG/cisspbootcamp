@@ -12,6 +12,7 @@ import { MANUAL_COHORT_STATUSES } from "@/lib/cohorts";
 import { prisma } from "@/lib/db";
 import { sendAdminTestEmail } from "@/lib/health/test-email";
 import { ALL_DESTINATIONS, ALL_PILLARS, CHANNELS, FORMATS } from "@/lib/marketing/plan";
+import { MUSIC_KEYS } from "@/lib/marketing/motion/music";
 import { MOTION_FORMAT_KEYS, SCENE_TYPES } from "@/lib/marketing/motion/storyboard";
 import { type AnimationView, createAnimation, expireStaleRenders, generateShots, getAnimation, headlessRenderEnabled, listAnimations, requestRender, updateAnimation } from "@/lib/marketing/motion/server";
 import { planPost, scheduleDay } from "@/lib/marketing/schedule";
@@ -352,7 +353,7 @@ export const animations = defineTool({
     "Vidéos animées aux couleurs de la marque (CISSP Bootcamp ou Bâtisseur IA, selon la cohorte) : textes et éléments du produit en mouvement, sans personnes ni voix, MP4 muet.",
     "create : Claude écrit le scénario à partir d'un post (postId) ou d'une consigne (brief + cohortId, destination facultative) ; format vertical (TikTok, statuts), square (groupes) ou portrait (LinkedIn) ; footage: true = « Les deux » : Claude décrit aussi un plan MiniMax (personnes au travail) derrière 1 à 3 scènes et les clips sont lancés aussitôt (chacun facturé par MiniMax) ; render: true lance aussi le rendu MP4 (refusé tant que les clips ne sont pas prêts, 2 à 5 minutes).",
     "shots : lance les clips MiniMax des scènes qui décrivent un plan (champ shot) et n'ont pas de clip, ou des scènes sceneIndexes ; 3 au plus par appel. Dans edit, sceneFields peut changer shot (anglais) ou clip (n° d'un clip prêt, voir get › available ; null = fond de la marque).",
-    `edit : remplace le titre, le format ou toutes les scènes (scenes, 3 à 8, la dernière de type cta, 2 à 6 s chacune, 40 s en tout) ; ou change une scène (sceneIndex + sceneFields). Types : ${Object.entries(SCENE_TYPES).map(([k, v]) => `${k} (${v})`).join(" ; ")}. Champs : hook et statement {text, keyword} ; figure {value, label} ; list {title, items[]} ; product {title, caption, heading, rows[], button} ; cta {text, button, url} ; tous {type, seconds}. Un rendu existant redevient brouillon.`,
+    `edit : remplace le titre, le format, la musique (music : calme, dynamique, inspirant ou none ; libre de droits, composée par l'application) ou toutes les scènes (scenes, 3 à 8, la dernière de type cta, 2 à 6 s chacune, 40 s en tout) ; ou change une scène (sceneIndex + sceneFields). Types : ${Object.entries(SCENE_TYPES).map(([k, v]) => `${k} (${v})`).join(" ; ")}. Champs : hook et statement {text, keyword} ; figure {value, label} ; list {title, items[]} ; product {title, caption, heading, rows[], button} ; cta {text, button, url} ; tous {type, seconds}. Un rendu existant redevient brouillon.`,
     "render : fabrique le MP4 sans personne (navigateur sans écran, 2 à 5 minutes) ; suivre avec get. get / list (postId facultatif) : scénario, statut (draft, rendering, ready, failed), lien de l'éditeur et du MP4 (session admin).",
     "Rien n'est publié : Ben publie la vidéo lui-même.",
   ].join(" "),
@@ -372,8 +373,9 @@ export const animations = defineTool({
     scenes: z.array(z.record(z.string(), z.unknown())).max(8).optional().describe("edit : toutes les scènes, dans l'ordre"),
     sceneIndex: z.number().int().min(0).max(7).optional().describe("edit : numéro de la scène à changer, à partir de 0"),
     sceneFields: z.record(z.string(), z.unknown()).optional().describe("edit : champs de la scène sceneIndex à remplacer"),
+    music: z.enum(MUSIC_KEYS).optional().describe("edit : musique libre de droits composée par l'application (calme, dynamique, inspirant) ou none"),
   }),
-  run: async ({ action, id, postId, cohortId, brief, destination, format, render, footage, sceneIndexes, title, scenes, sceneIndex, sceneFields }, { clientName, now }) => {
+  run: async ({ action, id, postId, cohortId, brief, destination, format, render, footage, sceneIndexes, title, scenes, sceneIndex, sceneFields, music }, { clientName, now }) => {
     if (action === "list") {
       await expireStaleRenders(now);
       return { animations: (await listAnimations({ postId })).map((a) => ({ id: a.id, postId: a.postId, titre: a.title, format: a.format, statut: a.status, scenes: a.storyboard.scenes.length })), renduAutomatique: headlessRenderEnabled() };
@@ -403,15 +405,17 @@ export const animations = defineTool({
     }
     const current = await getAnimation(id);
     if (!current) throw new ToolError(`Aucune animation n°${id}.`);
-    let next: unknown = undefined;
-    if (scenes) next = { scenes };
+    let nextScenes: unknown[] | undefined = undefined;
+    if (scenes) nextScenes = scenes;
     else if (sceneIndex !== undefined && sceneFields) {
       const all: Array<Record<string, unknown>> = current.storyboard.scenes.map((x) => ({ ...x }));
       if (!all[sceneIndex]) throw new ToolError(`Pas de scène ${sceneIndex} (0 à ${all.length - 1}).`);
       all[sceneIndex] = { ...all[sceneIndex], ...sceneFields };
-      next = { scenes: all };
+      nextScenes = all;
     }
-    if (next === undefined && !title && !format) throw new ToolError("Rien à changer : scenes, sceneIndex + sceneFields, title ou format.");
+    const nextMusic = music ?? current.storyboard.music ?? "none";
+    const next = nextScenes || music ? { scenes: nextScenes ?? current.storyboard.scenes, ...(nextMusic !== "none" ? { music: nextMusic } : {}) } : undefined;
+    if (next === undefined && !title && !format) throw new ToolError("Rien à changer : scenes, sceneIndex + sceneFields, music, title ou format.");
     const r = await updateAnimation(id, { storyboard: next, title, format });
     if (!r.ok) throw new ToolError(r.error);
     return { ok: true, animation: animationLinks(r.animation) };

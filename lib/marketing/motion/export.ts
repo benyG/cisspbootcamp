@@ -2,6 +2,7 @@
 
 import type { ClipLibrary } from "./clips";
 import { type MotionKit, DISPLAY_FONT, TEXT_FONT, drawFrame } from "./draw";
+import { MUSIC_SAMPLE_RATE, renderMusic } from "./music";
 import { FPS, MOTION_FORMATS, type MotionFormat, type Storyboard, clipIds, totalSeconds } from "./storyboard";
 import { frameCount, sceneAt } from "./timeline";
 
@@ -35,8 +36,45 @@ export async function canExportMp4(format: MotionFormat): Promise<boolean> {
   return Boolean(support?.supported);
 }
 
+export type AudioCodec = "aac" | "opus";
+
+/** AAC when the browser can encode it (Chrome on Windows and macOS), Opus otherwise (Linux). */
+export async function audioCodec(): Promise<AudioCodec | null> {
+  if (typeof AudioEncoder === "undefined") return null;
+  for (const [codec, name] of [["mp4a.40.2", "aac"], ["opus", "opus"]] as const) {
+    const s = await AudioEncoder.isConfigSupported({ codec, sampleRate: MUSIC_SAMPLE_RATE, numberOfChannels: 2, bitrate: 128_000 }).catch(() => null);
+    if (s?.supported) return name;
+  }
+  return null;
+}
+
+export type Mp4 = { file: Blob; audio: AudioCodec | null };
+
+/** Encodes the music into the muxer's audio track, in 1024-frame chunks. */
+async function encodeMusic(buffer: AudioBuffer, codec: AudioCodec, addChunk: (chunk: EncodedAudioChunk, meta?: EncodedAudioChunkMetadata) => void): Promise<void> {
+  let failure: unknown = null;
+  const encoder = new AudioEncoder({ output: addChunk, error: (e) => { failure = e; } });
+  encoder.configure({ codec: codec === "aac" ? "mp4a.40.2" : "opus", sampleRate: buffer.sampleRate, numberOfChannels: 2, bitrate: 128_000 });
+  const left = buffer.getChannelData(0);
+  const right = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : left;
+  const FRAME = 1024;
+  for (let start = 0; start < buffer.length; start += FRAME) {
+    if (failure) throw failure;
+    const n = Math.min(FRAME, buffer.length - start);
+    const planar = new Float32Array(n * 2);
+    planar.set(left.subarray(start, start + n), 0);
+    planar.set(right.subarray(start, start + n), n);
+    const data = new AudioData({ format: "f32-planar", sampleRate: buffer.sampleRate, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round((start * 1_000_000) / buffer.sampleRate), data: planar });
+    encoder.encode(data);
+    data.close();
+  }
+  await encoder.flush();
+  if (failure) throw failure;
+  encoder.close();
+}
+
 /** `clips`: the background clips (« Les deux »); every clip the storyboard plays must load. */
-export async function exportMp4(storyboard: Storyboard, kit: MotionKit, format: MotionFormat, onProgress?: (share: number) => void, clips?: ClipLibrary): Promise<Blob> {
+export async function exportMp4(storyboard: Storyboard, kit: MotionKit, format: MotionFormat, onProgress?: (share: number) => void, clips?: ClipLibrary): Promise<Mp4> {
   await loadMotionFonts();
   const ids = clipIds(storyboard);
   if (ids.length && !clips) throw new Error("Plans vidéo indisponibles.");
@@ -50,7 +88,15 @@ export async function exportMp4(storyboard: Storyboard, kit: MotionKit, format: 
   const ctx = canvas.getContext("2d", { alpha: false });
   if (!ctx) throw new Error("Canvas indisponible.");
 
-  const muxer = new Muxer({ target: new ArrayBufferTarget(), video: { codec: "avc", width, height, frameRate: FPS }, fastStart: "in-memory" });
+  const music = storyboard.music && storyboard.music !== "none" ? await renderMusic(storyboard.music, totalSeconds(storyboard)) : null;
+  const codec = music ? await audioCodec() : null;
+  if (music && !codec) throw new Error("Ce navigateur ne sait pas encoder le son : choisissez « Sans musique » ou utilisez Chrome.");
+  const muxer = new Muxer({
+    target: new ArrayBufferTarget(),
+    video: { codec: "avc", width, height, frameRate: FPS },
+    ...(music && codec ? { audio: { codec, numberOfChannels: 2, sampleRate: music.sampleRate } } : {}),
+    fastStart: "in-memory",
+  });
   let failure: unknown = null;
   const encoder = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, meta), error: (e) => { failure = e; } });
   // Flat colours compress well: 6 Mb/s keeps text sharp at 1080 px wide.
@@ -76,9 +122,10 @@ export async function exportMp4(storyboard: Storyboard, kit: MotionKit, format: 
   await encoder.flush();
   if (failure) throw failure;
   encoder.close();
+  if (music && codec) await encodeMusic(music, codec, (chunk, meta) => muxer.addAudioChunk(chunk, meta));
   muxer.finalize();
   onProgress?.(1);
-  return new Blob([muxer.target.buffer], { type: "video/mp4" });
+  return { file: new Blob([muxer.target.buffer], { type: "video/mp4" }), audio: codec };
 }
 
 /**

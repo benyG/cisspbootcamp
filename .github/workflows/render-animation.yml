@@ -37,6 +37,7 @@ jobs:
           RENDER_URL: ${{ inputs.render_url }}
         run: |
           echo "::add-mask::$RENDER_URL"
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
           mkdir -p "$RUNNER_TEMP/render" && cp scripts/render-animation.mjs "$RUNNER_TEMP/render/"
           cd "$RUNNER_TEMP/render"
           npm init -y >/dev/null
