@@ -3,12 +3,14 @@ import Link from "next/link";
 
 import { CopyButton, Studio } from "@/components/admin/marketing/Studio";
 import { FollowupRow } from "@/components/admin/marketing/FollowupRow";
+import { AnimationPanel } from "@/components/admin/marketing/AnimationPanel";
 import { ImagePanel } from "@/components/admin/marketing/ImagePanel";
 import { LinkedinPublish } from "@/components/admin/marketing/LinkedinPublish";
 import { VideoPanel } from "@/components/admin/marketing/VideoPanel";
 import { examBootEnabled } from "@/lib/examboot/client";
 import { cockpit, cohortFacts, followupSegments, libraryWithResults, marketingCohorts, recentPosts } from "@/lib/marketing/data";
 import { CANVAS, defaultKeyword } from "@/lib/marketing/brand";
+import { formatForChannel } from "@/lib/marketing/motion/storyboard";
 import { ALL_DESTINATIONS, ALL_PILLARS, CHANNELS, FORMATS, MIN_SAMPLE_FOR_STATS, destinationsFor, editorialBalance, marketingKind, pillarOf } from "@/lib/marketing/plan";
 import { linkedinStatus } from "@/lib/linkedin";
 import { minimaxEnabled } from "@/lib/minimax";
@@ -161,6 +163,7 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
                   <form action={deletePost}><input type="hidden" name="postId" value={p.id} /><button className={ghost} aria-label="Supprimer"><Trash2 className="size-4" aria-hidden /></button></form>
                 </div>
                 {minimaxEnabled() && <ImagePanel postId={p.id} size={canvasLabel(p.channel)} defaults={imageDefaults(p.visualBrief)} initial={p.images.map((i) => ({ id: i.id, headline: i.headline, createdAt: i.createdAt.toISOString() }))} />}
+                <AnimationPanel postId={p.id} defaultFormat={formatForChannel(p.channel)} initial={p.animations.map((a) => ({ id: a.id, title: a.title, status: a.status, ready: Boolean(a.blobPathname) }))} />
                 {p.channel === "tiktok" && minimaxEnabled() && <VideoPanel postId={p.id} defaultPrompt={openingPrompt(p.video)} images={p.images.map((i) => ({ id: i.id, headline: i.headline }))} initial={p.videos.map((v) => ({ id: v.id, status: v.status, error: v.error, prompt: v.prompt, ready: Boolean(v.blobPathname), createdAt: v.createdAt.toISOString() }))} />}
               </li>
             ))}
