@@ -201,11 +201,11 @@ export const editorialLine = defineTool({
 
 export const participantDocuments = defineTool({
   name: "participant_documents",
-  title: "Activer un document",
-  description: "Active (active true) ou désactive (false) un document de préparation : actif, il part avec les prochains envois aux participants (onboarding, envoi de cohorte) ; rien n'est envoyé par cet outil. Liste : site_content (what documents). Ajouter un fichier se fait dans l'admin (téléversement) ; supprimer : request_document_deletion.",
+  title: "Désactiver un document",
+  description: "Désactive un document de préparation (active false) : il ne part plus avec les prochains envois aux participants ; rien n'est envoyé. L'activer (il partirait alors avec chaque envoi, y compris automatique après un paiement) : request_document_activation. Liste : site_content (what documents). Supprimer : request_document_deletion.",
   level: "write",
-  input: z.object({ documentId: z.number().int().positive(), active: z.boolean() }),
-  run: async ({ documentId, active }) => done(await setDocumentActive(documentId, active)),
+  input: z.object({ documentId: z.number().int().positive(), active: z.literal(false) }),
+  run: async ({ documentId }) => done(await setDocumentActive(documentId, false)),
 });
 
 // --- Requests ----------------------------------------------------------------------
@@ -301,4 +301,19 @@ export const requestDocumentDeletion = defineTool({
   },
 });
 
-export const CONTENT_TOOLS: readonly ToolDef[] = [siteContent, marketingPosts, editorialLine, participantDocuments, requestPostDeletion, requestSiteCopyChange, requestTemplateUpdate, requestDocumentDeletion];
+export const requestDocumentActivation = defineTool({
+  name: "request_document_activation",
+  title: "Préparer l'activation d'un document",
+  description: "Prépare l'activation d'un document de préparation : une fois validé par Ben, il part avec chaque envoi aux participants de son programme (onboarding automatique après paiement, envoi de cohorte). Rien n'est envoyé à la validation elle-même.",
+  level: "request",
+  input: z.object({ documentId: z.number().int().positive() }),
+  run: async ({ documentId }, ctx) => {
+    const d = await prisma.document.findUnique({ where: { id: documentId }, select: { name: true, program: true, filename: true, audience: true, active: true } });
+    if (!d) throw new ToolError(`Aucun document n°${documentId}.`);
+    if (d.audience === "internal") throw new ToolError("Fichier interne : il n'est jamais envoyé aux participants.");
+    if (d.active) throw new ToolError("Ce document est déjà actif.");
+    return prepare("content_document_activate", { documentId }, [`Activer « ${d.name} » (${d.filename}, ${programName(d.program)}) : il partira avec les prochains envois aux participants, y compris les envois automatiques après paiement.`], ctx);
+  },
+});
+
+export const CONTENT_TOOLS: readonly ToolDef[] = [siteContent, marketingPosts, editorialLine, participantDocuments, requestPostDeletion, requestSiteCopyChange, requestTemplateUpdate, requestDocumentDeletion, requestDocumentActivation];

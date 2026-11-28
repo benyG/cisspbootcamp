@@ -216,4 +216,12 @@ describe("MCP offers, quotes and leads", () => {
     expect(await approve()).toMatchObject({ ok: true });
     expect(db.testimonial.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ published: true, country: "CI" }) }));
   });
+
+  it("enterprise_requests leaves a proposal alone once a deposit is asked", async () => {
+    db.enterpriseRequest.findUnique.mockResolvedValue({ ...ENTERPRISE, depositUsd: 150000, status: "proposal" });
+    const r = await call("enterprise_requests", { action: "save_proposal", requestId: ENTERPRISE.id, proposal: { validDays: 30 } });
+    expect(r.error).toBe(true);
+    expect(r.text).toContain("acompte est déjà demandé");
+    expect(db.enterpriseRequest.update).not.toHaveBeenCalled();
+  });
 });

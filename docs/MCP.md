@@ -89,21 +89,21 @@ Le statut `paid` ne vient donc jamais de Claude : il vient du clic de Ben sur la
 
 ### Lot 4 — Parité avec l'admin (28/11)
 
-Règle de Ben : tout ce que l'admin fait, un agent peut le demander. Chaque outil appelle le même code que le bouton (`lib/admin-ops/`). Mêmes niveaux qu'aux lots 1 à 3 : lecture ; action directe si elle est interne et réversible ; sinon demande préparée, que Ben valide (`request_*`, types déclarés dans `lib/mcp/request-kinds/`). Les garde-fous se resserrent directement et ne se desserrent que sur demande.
+Règle de Ben : tout ce que l'admin fait, un agent peut le demander. Chaque outil appelle le même code que le bouton (`lib/admin-ops/`). Mêmes niveaux qu'aux lots 1 à 3 : lecture ; action directe si elle est interne et réversible ; sinon demande préparée, que Ben valide (`request_*`, types déclarés dans `lib/mcp/request-kinds/`). Ce qui resserre agit directement (fermer, réduire, éteindre, baisser) ; ce qui ouvre ou desserre passe par une demande. Une demande qui remplace un réglage entier garde ce que Ben a lu : si le réglage a changé avant sa validation, elle est refusée au lieu d'annuler ce changement.
 
 **Cohortes et formation** (`lib/mcp/tools-cohorts.ts`)
 
 | Outil | Ce qu'il fait | Action de l'admin |
 |---|---|---|
 | `training_delivery` | (lecture) Séances d'une cohorte, calendriers personnels, évaluations ExamBoot et domaines, dates Bâtisseur IA, vidéothèque, demandes de réouverture, vidéos du Drive | Sessions, Calendriers, Évaluations, Bâtisseur IA, Replays |
-| `ia_dates` | Ouvrir des dates Bâtisseur IA, changer heure, places, journée, fermer | Bâtisseur IA › Ouvrir, Enregistrer |
+| `ia_dates` | Fermer une date Bâtisseur IA ou réduire ses places, tout de suite | Bâtisseur IA › Enregistrer |
 | `replay_library` | Créer ou modifier un enregistrement, importer sa vidéo depuis Google Drive, suivre la copie, vérifier si la vidéo est prête | Replays |
 | `personal_calendar_limits` | Heure de fin au plus tard des calendriers personnels (semaine, week-end) | Cohorte › Calendriers personnels |
 | `cohort_campaign` | Lire ou régler la campagne d'une cohorte (canaux, budget pub, codes partenaires, parrainage), sans toucher au prix | Cohorte › Campagne |
 | `request_session_invitation` | Envoi, déplacement, renvoi ou réémission de l'invitation Meet d'une séance | Cohorte › Sessions |
 | `request_personal_calendar` | Lien de calendrier personnel, confirmation (invitations Google) ou refus avec message | Cohorte › Calendriers personnels |
 | `request_evaluation` | Évaluation ExamBoot (liens par e-mail) ou renvoi d'un lien | Évaluations |
-| `request_ia_day` | Invitation Google d'une date IA, sa suppression, ou le changement d'une entrée J1 | Bâtisseur IA |
+| `request_ia_day` | Ouvrir des dates IA (mises en vente), rouvrir, déplacer, plus de places, changer de journée, inviter (Google), supprimer | Bâtisseur IA |
 | `request_replay` | Publication d'un replay (e-mails), suppression d'un enregistrement, d'une vidéo ou d'un lab, réouverture ou refus d'un accès | Replays |
 | `request_cohort_launch_price` | Tarif de lancement d'une cohorte (remise par carte) ou son retrait | Cohorte › Campagne |
 
@@ -116,7 +116,7 @@ Règle de Ben : tout ce que l'admin fait, un agent peut le demander. Chaque outi
 | `site_questions` | (lecture) Questions des visiteurs à l'assistant | File d'actions › Questions |
 | `list_testimonials` | (lecture) Témoignages publiés et brouillons | Témoignages |
 | `quotes` | Statut et note d'une demande de devis ; enregistrer l'offre (numéro DEV) sans rien envoyer | Devis |
-| `enterprise_requests` | Statut et note, proposition (numéro DEV), acompte et lien de paiement, sans rien envoyer | Entreprises IA |
+| `enterprise_requests` | Statut et note, proposition (numéro DEV), acompte et lien de paiement, sans rien envoyer ; une fois l'acompte demandé, seul Ben change la proposition | Entreprises IA |
 | `consulting_session_outcome` | Séance de conseil faite ou client absent | Fiche prospect, file d'actions |
 | `mark_question_answered` | Retire une question de visiteur de la file | File d'actions › Répondu |
 | `record_invite_to_book` | Invitation à réserver envoyée par Ben : prospect « contacté », relances relancées | File d'actions › Fait |
@@ -135,7 +135,8 @@ Règle de Ben : tout ce que l'admin fait, un agent peut le demander. Chaque outi
 | `site_content` | (lecture) Visuels et clips d'un post, ligne éditoriale, seuil du test, textes de la page d'accueil, gabarits, documents | Marketing, Ligne éditoriale, Site, Gabarits, Documents |
 | `marketing_posts` | Marquer un post publié ou non, seuil du « test réussi », visuel ou clip MiniMax (facturé), suivi des clips | Marketing |
 | `editorial_line` | Modifier ou remettre par défaut la ligne éditoriale, avec retour à la version précédente | Ligne éditoriale |
-| `participant_documents` | Activer ou désactiver un document de préparation | Documents |
+| `participant_documents` | Désactiver un document de préparation | Documents |
+| `request_document_activation` | Activer un document : il part avec chaque envoi aux participants | Documents |
 | `request_post_deletion` | Supprimer un post (avec visuels et clips) | Marketing › Supprimer |
 | `request_site_copy_change` | Textes de la page d'accueil (section, remise par défaut, tout remettre) | Paramètres › Site |
 | `request_template_update` | Modifier un gabarit de message | Paramètres › Gabarits |
@@ -148,7 +149,8 @@ Règle de Ben : tout ce que l'admin fait, un agent peut le demander. Chaque outi
 | `settings_overview` | (lecture) Garde-fous et budget IA, plages de l'agenda, paliers et prix, administratif (identité, échéances, demandes RGPD, prospects à purger) | Garde-fous, Google, Prix, Administratif |
 | `journal` | (lecture) Journal des actions, par catégorie, prospect ou type | Journal |
 | `guardrails_safer` | Arrêt général, éteindre une automatisation, baisser le budget IA ou les messages par semaine ; refuse toute hausse | Garde-fous |
-| `availability` | Ajouter ou retirer une plage de disponibilité, changer l'agenda ou le fuseau | Paramètres › Google |
+| `availability` | Fermer une plage de disponibilité | Paramètres › Google |
+| `request_availability` | Ouvrir une plage réservable, changer l'agenda lu ou le fuseau | Paramètres › Google |
 | `admin_records` | Ajouter ou terminer une échéance, noter ou terminer une demande sur les données | Administratif |
 | `catch_up_drafts` | L'IA écrit les publications LinkedIn de rattrapage, en brouillon | Pilotage › Rattrapage |
 | `request_guardrails_change` | Lever l'arrêt général, rallumer une automatisation, relever une limite | Garde-fous |

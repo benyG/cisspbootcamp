@@ -5,9 +5,10 @@ import { DEFAULT_CAMPAIGN, readCampaign } from "@/lib/campaign";
 import { SESSION_TIMEZONE, isClock, isSessionZone } from "@/lib/cohort-sessions";
 import { moveCohortSession, reissueCohortSession, resendCohortSession, sendCohortSession } from "@/lib/cohort-sessions-send";
 import { prisma } from "@/lib/db";
+import { sha256 } from "@/lib/mcp/oauth";
 import { MAX_QUESTIONS, MAX_TIMER_MINUTES } from "@/lib/evaluations";
 import { sendInvite } from "@/lib/evaluations-server";
-import { deleteIaDay, updateIaDay } from "@/lib/ia-days-server";
+import { deleteIaDay, openIaDates, updateIaDay } from "@/lib/ia-days-server";
 import { IA_JOURNEES } from "@/lib/ia-days";
 import { confirmPersonalSchedule, invitePersonalSchedule, refusePersonalSchedule } from "@/lib/personal-schedule-send";
 import { REOPEN_MONTHS } from "@/lib/replays";
@@ -23,6 +24,18 @@ import { type RequestKindDef, defineKind } from "../request-kind";
  */
 
 const id = z.number().int().positive();
+
+/** The replay as Ben read it in the request: title, video and lab. */
+export function replayItemSha(item: { title: string; streamUid: string | null; videoStatus: string; labPathname: string | null }): string {
+  return sha256(JSON.stringify([item.title, item.streamUid, item.videoStatus, item.labPathname]));
+}
+
+/** The personal calendar proposal Ben read: a new proposal since needs a new request. */
+async function sameProposal(scheduleId: number, proposedAt: string | null): Promise<boolean> {
+  const s = await prisma.personalSchedule.findUnique({ where: { id: scheduleId }, select: { proposedAt: true } });
+  return Boolean(s) && (s!.proposedAt?.toISOString() ?? null) === proposedAt;
+}
+const NEW_PROPOSAL = { ok: false as const, error: "La proposition a changé depuis la demande : rien n’a été fait. Demandez à l’agent de la refaire." };
 const clock = z.string().refine(isClock, "Heure invalide (HH:MM)");
 const pause = z.number().int().min(0).max(120);
 const timezone = z.string().refine(isSessionZone, "Fuseau invalide").default(SESSION_TIMEZONE);
@@ -59,13 +72,13 @@ export const COHORTS_KINDS: Record<string, RequestKindDef> = {
   }),
   cohorts_personal_confirm: defineKind({
     label: "Confirmer un calendrier personnel",
-    payload: z.object({ scheduleId: id }),
-    execute: async (p, now) => confirmPersonalSchedule(p.scheduleId, now),
+    payload: z.object({ scheduleId: id, proposedAt: z.string().nullable() }),
+    execute: async (p, now) => ((await sameProposal(p.scheduleId, p.proposedAt)) ? confirmPersonalSchedule(p.scheduleId, now) : NEW_PROPOSAL),
   }),
   cohorts_personal_refuse: defineKind({
     label: "Refuser un calendrier personnel",
-    payload: z.object({ scheduleId: id, note: z.string().trim().min(5).max(1000) }),
-    execute: async (p, now) => refusePersonalSchedule(p.scheduleId, p.note, now),
+    payload: z.object({ scheduleId: id, note: z.string().trim().min(5).max(1000), proposedAt: z.string().nullable() }),
+    execute: async (p, now) => ((await sameProposal(p.scheduleId, p.proposedAt)) ? refusePersonalSchedule(p.scheduleId, p.note, now) : NEW_PROPOSAL),
   }),
 
   cohorts_evaluation_create: defineKind({
@@ -102,16 +115,31 @@ export const COHORTS_KINDS: Record<string, RequestKindDef> = {
     payload: z.object({ dayId: id }),
     execute: async (p) => deleteIaDay(p.dayId),
   }),
+  cohorts_ia_dates_open: defineKind({
+    label: "Ouvrir des dates Bâtisseur IA",
+    payload: z.object({ from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), which: z.enum(["both", "saturday", "sunday"]), start: clock, capacity: z.number().int().min(1).max(50) }),
+    execute: async (p, now) => openIaDates(p, now),
+  }),
   cohorts_ia_day_update: defineKind({
-    label: "Changer une entrée Bâtisseur IA (J1) en autre journée",
-    payload: z.object({ id, journee: z.number().int().min(1).max(IA_JOURNEES), start: clock, capacity: z.number().int().min(1).max(50), closed: z.boolean() }),
-    execute: async (p, now) => updateIaDay(p, now),
+    label: "Changer une date Bâtisseur IA",
+    payload: z.object({ id, journee: z.number().int().min(1).max(IA_JOURNEES), start: clock, capacity: z.number().int().min(1).max(50), closed: z.boolean(), before: z.object({ journee: z.number(), start: z.string(), capacity: z.number(), closed: z.boolean() }) }),
+    execute: async ({ before, ...p }, now) => {
+      // The date as Ben read it: changed since, the request would undo that change.
+      const d = await prisma.iaDay.findUnique({ where: { id: p.id }, select: { journee: true, start: true, capacity: true, closed: true } });
+      if (!d) return { ok: false, error: "Date introuvable." };
+      if (d.journee !== before.journee || d.start !== before.start || d.capacity !== before.capacity || d.closed !== before.closed) return { ok: false, error: "La date a changé depuis la demande : rien n’a été fait." };
+      return updateIaDay(p, now);
+    },
   }),
 
   cohorts_replay_publish: defineKind({
     label: "Publier un replay aux participants",
-    payload: z.object({ itemId: id, cohortId: id, leadIds: z.union([z.literal("all"), z.array(id).min(1).max(200)]) }),
-    execute: async (p) => publishItem(p.itemId, p.cohortId, p.leadIds),
+    payload: z.object({ itemId: id, cohortId: id, leadIds: z.union([z.literal("all"), z.array(id).min(1).max(200)]), itemSha: z.string().length(64) }),
+    execute: async (p) => {
+      const item = await prisma.replayItem.findUnique({ where: { id: p.itemId } });
+      if (!item || replayItemSha(item) !== p.itemSha) return { ok: false, error: "L’enregistrement a changé depuis la demande (titre, vidéo ou lab) : rien n’a été publié." };
+      return publishItem(p.itemId, p.cohortId, p.leadIds);
+    },
   }),
   cohorts_replay_delete: defineKind({
     label: "Supprimer un enregistrement de la vidéothèque",
@@ -120,8 +148,12 @@ export const COHORTS_KINDS: Record<string, RequestKindDef> = {
   }),
   cohorts_replay_remove_video: defineKind({
     label: "Retirer la vidéo d’un enregistrement",
-    payload: z.object({ itemId: id }),
-    execute: async (p) => removeReplayVideo(p.itemId),
+    payload: z.object({ itemId: id, streamUid: z.string().nullable() }),
+    execute: async (p) => {
+      const item = await prisma.replayItem.findUnique({ where: { id: p.itemId }, select: { streamUid: true } });
+      if (!item || item.streamUid !== p.streamUid) return { ok: false, error: "La vidéo a changé depuis la demande : rien n’a été supprimé." };
+      return removeReplayVideo(p.itemId);
+    },
   }),
   cohorts_replay_remove_lab: defineKind({
     label: "Retirer le lab d’un enregistrement",

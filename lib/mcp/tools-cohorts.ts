@@ -10,13 +10,14 @@ import { listDriveVideos } from "@/lib/drive";
 import { KINDS, MAX_QUESTIONS, MAX_TIMER_MINUTES } from "@/lib/evaluations";
 import { loadDomains, questionPlan } from "@/lib/evaluations-server";
 import { IA_JOURNEES, JOURNEES, longDate } from "@/lib/ia-days";
-import { loadIaDays, openIaDates, updateIaDay } from "@/lib/ia-days-server";
+import { loadIaDays, updateIaDay } from "@/lib/ia-days-server";
 import { clockLabel, personalSessions } from "@/lib/personal-schedule";
 import { loadLimits, storedDays } from "@/lib/personal-schedule-send";
 import { REOPEN_MONTHS, formatBytes } from "@/lib/replays";
 import { cohortParticipants, driveCopyStep, startDriveCopy } from "@/lib/replays-server";
 
 import { cohortName, fullName, prepare } from "./prepare";
+import { replayItemSha } from "./request-kinds/cohorts";
 import { type ToolDef, ToolError, defineTool } from "./protocol";
 
 /**
@@ -192,32 +193,23 @@ export const trainingDelivery = defineTool({
 
 export const iaDates = defineTool({
   name: "ia_dates",
-  title: "Dates Bâtisseur IA",
+  title: "Dates Bâtisseur IA (resserrer)",
   description:
-    "Ouvre des dates de week-end Bâtisseur IA (open : from, to, which both/saturday/sunday, start HH:MM heure de Montréal, capacity ; les journées J1 à J6 tournent, chaque J1 ouvre une cohorte d'entrée), ou change une date (update : dayId, et journee, start, capacity, closed à changer). Comme Admin › Bâtisseur IA. N'envoie rien ; une date fermée reste visible. Supprimer une date, envoyer son invitation Google ou transformer une entrée J1 en autre journée : request_ia_day.",
+    "Rend une date Bâtisseur IA plus restreinte, tout de suite (comme Admin › Bâtisseur IA) : update (dayId) avec closed: true pour la fermer à la vente, et/ou capacity plus basse (jamais sous les places prises). N'envoie rien. Tout ce qui ouvre ou déplace une date est public ou touche des inscrits : ouvrir des dates, rouvrir, changer l'heure ou la journée, augmenter les places, supprimer, inviter → request_ia_day.",
   level: "write",
   input: z.object({
-    action: z.enum(["open", "update"]),
-    from: day.optional(),
-    to: day.optional(),
-    which: z.enum(["both", "saturday", "sunday"]).optional(),
-    start: clock.optional().describe("Heure de début, heure de Montréal"),
+    action: z.enum(["update"]),
+    dayId: id,
     capacity: z.number().int().min(1).max(50).optional(),
-    dayId: id.optional(),
-    journee: z.number().int().min(1).max(IA_JOURNEES).optional(),
-    closed: z.boolean().optional(),
+    closed: z.literal(true).optional(),
   }),
   run: async (a, { now }) => {
-    if (a.action === "open") {
-      if (!a.from || !a.to || !a.start || !a.capacity) throw new ToolError("from, to, start et capacity requis.");
-      return done(await openIaDates({ from: a.from, to: a.to, which: a.which ?? "both", start: a.start, capacity: a.capacity }, now));
-    }
-    if (!a.dayId) throw new ToolError("dayId requis.");
-    const current = await prisma.iaDay.findUnique({ where: { id: a.dayId } });
+    const current = await prisma.iaDay.findUnique({ where: { id: a.dayId }, include: { _count: { select: { seats: true } } } });
     if (!current) throw new ToolError("Date introuvable.");
-    const journee = a.journee ?? current.journee;
-    if (current.journee === 1 && current.cohortId && journee !== 1) throw new ToolError("Cette date est une entrée (J1) avec sa cohorte : la changer en autre journée supprime la cohorte. Préparez-le avec request_ia_day (action update).");
-    return done(await updateIaDay({ id: current.id, journee, start: a.start ?? current.start, capacity: a.capacity ?? current.capacity, closed: a.closed ?? current.closed }, now));
+    if (a.capacity === undefined && !a.closed) throw new ToolError("Donnez closed: true et/ou une capacity plus basse.");
+    if (a.capacity !== undefined && a.capacity > current.capacity) throw new ToolError("Plus de places : préparez-le avec request_ia_day (action update).");
+    if (a.capacity !== undefined && a.capacity < current._count.seats) throw new ToolError(`${current._count.seats} place(s) déjà prise(s) : la capacité ne descend pas en dessous.`);
+    return done(await updateIaDay({ id: current.id, journee: current.journee, start: current.start, capacity: a.capacity ?? current.capacity, closed: a.closed ?? current.closed }, now));
   },
 });
 
@@ -425,13 +417,13 @@ export const requestPersonalCalendar = defineTool({
     if (s.status !== "proposed") throw new ToolError(`Rien à ${a.action === "confirm" ? "confirmer" : "refuser"} : la proposition n'est pas en attente (statut ${s.status}).`);
     const sessions = personalSessions(storedDays(s.days));
     if (a.action === "confirm") {
-      return prepare("cohorts_personal_confirm", { scheduleId: s.id }, [
+      return prepare("cohorts_personal_confirm", { scheduleId: s.id, proposedAt: s.proposedAt?.toISOString() ?? null }, [
         `${cohortName(s.cohort)} : calendrier de ${fullName(s.lead)} <${s.lead.email}>, ${plural(sessions.length, "séance")} du ${sessions[0]?.date ?? "?"} au ${sessions.at(-1)?.date ?? "?"}.`,
         `${plural(sessions.length, "invitation")} Google Agenda avec Meet, l'e-mail récapitulatif et son plan de lecture ; retiré(e) des séances de groupe à venir (sa place payée reste).`,
       ], ctx);
     }
     if (!a.note) throw new ToolError("note requise : le message qui explique ce qui ne va pas.");
-    return prepare("cohorts_personal_refuse", { scheduleId: s.id, note: a.note }, [
+    return prepare("cohorts_personal_refuse", { scheduleId: s.id, note: a.note, proposedAt: s.proposedAt?.toISOString() ?? null }, [
       `${cohortName(s.cohort)} : refuser la proposition de ${fullName(s.lead)} <${s.lead.email}> (${plural(sessions.length, "séance")}).`,
       `E-mail avec ce message et le lien pour refaire une proposition : « ${a.note} »`,
     ], ctx);
@@ -503,10 +495,27 @@ export const requestIaDay = defineTool({
   name: "request_ia_day",
   title: "Préparer une action sur une date Bâtisseur IA",
   description:
-    "Prépare, pour une date Bâtisseur IA (dayId, training_delivery view ia_days) : invite — l'invitation Google Agenda avec Meet à chaque personne qui a une place sur cette date (seulement celles pas encore invitées) ; delete — supprimer la date (et sa cohorte d'entrée si c'est une J1 vide), refusé si une place est prise ; update — changer une entrée J1 en autre journée (journee, start, capacity, closed), ce qui supprime sa cohorte d'entrée vide.",
+    "Prépare, pour validation par Ben : open — ouvrir des dates de week-end (from, to, which both/saturday/sunday, start HH:MM heure de Montréal, capacity ; les journées J1 à J6 tournent, chaque J1 ouvre une cohorte d'entrée mise en vente aussitôt sur la page publique) ; et pour une date (dayId, training_delivery view ia_days) : invite — l'invitation Google Agenda avec Meet à chaque personne qui a une place (seulement celles pas encore invitées) ; delete — supprimer la date (et sa cohorte d'entrée si c'est une J1 vide), refusé si une place est prise ; update — journee, start, capacity, closed (rouvrir, déplacer l'heure, plus de places ; une entrée J1 vide changée en autre journée perd sa cohorte). Fermer ou réduire les places : ia_dates, tout de suite.",
   level: "request",
-  input: z.object({ action: z.enum(["invite", "delete", "update"]), dayId: id, journee: z.number().int().min(1).max(IA_JOURNEES).optional(), start: clock.optional(), capacity: z.number().int().min(1).max(50).optional(), closed: z.boolean().optional() }),
+  input: z.object({
+    action: z.enum(["open", "invite", "delete", "update"]),
+    dayId: id.optional(),
+    from: day.optional(),
+    to: day.optional(),
+    which: z.enum(["both", "saturday", "sunday"]).optional(),
+    journee: z.number().int().min(1).max(IA_JOURNEES).optional(),
+    start: clock.optional(),
+    capacity: z.number().int().min(1).max(50).optional(),
+    closed: z.boolean().optional(),
+  }),
   run: async (a, ctx) => {
+    if (a.action === "open") {
+      if (!a.from || !a.to || !a.start || !a.capacity) throw new ToolError("from, to, start et capacity requis.");
+      const which = a.which ?? "both";
+      const days = { both: "samedis et dimanches", saturday: "samedis", sunday: "dimanches" }[which];
+      return prepare("cohorts_ia_dates_open", { from: a.from, to: a.to, which, start: a.start, capacity: a.capacity }, [`Ouvrir les ${days} du ${a.from} au ${a.to}, à ${a.start} heure de Montréal, ${a.capacity} places par date.`, "Chaque J1 crée une cohorte d'entrée mise en vente aussitôt sur la page publique du Bâtisseur IA."], ctx);
+    }
+    if (!a.dayId) throw new ToolError("dayId requis.");
     const d = await prisma.iaDay.findUnique({ where: { id: a.dayId }, include: { seats: { include: { lead: { select: { firstName: true, lastName: true } } } }, cohort: { select: { name: true, _count: { select: { registrations: true, seatHolds: true } } } } } });
     if (!d) throw new ToolError("Date introuvable.");
     const label = `${longDate(d.date)} (J${d.journee}, ${d.start} heure de Montréal)`;
@@ -516,12 +525,22 @@ export const requestIaDay = defineTool({
       return prepare("cohorts_ia_day_invite", { dayId: d.id }, [`${label} : invitation Google Agenda avec lien Meet à ${plural(pending.length, "personne")} : ${pending.map((s) => fullName(s.lead)).join(", ")}.`], ctx);
     }
     const emptyCohort = !d.cohort || (d.cohort._count.registrations === 0 && d.cohort._count.seatHolds === 0);
-    if (d.seats.length > 0 || !emptyCohort) throw new ToolError(a.action === "delete" ? "Des places sont prises ou des personnes inscrites sur cette date : fermez-la plutôt (ia_dates, closed)." : "Des personnes sont inscrites sur cette entrée : la journée ne change plus.");
-    if (a.action === "delete") return prepare("cohorts_ia_day_delete", { dayId: d.id }, [`Supprimer la date ${label}${d.cohort ? ` et sa cohorte d'entrée vide « ${d.cohort.name} »` : ""}. Personne n'a de place dessus.`], ctx);
-    const journee = a.journee ?? d.journee;
-    if (journee === d.journee) throw new ToolError("Même journée : changez les heures ou les places avec ia_dates (update).");
-    if (d.journee !== 1 || !d.cohortId) throw new ToolError("Cette date n'est pas une entrée J1 : changez-la avec ia_dates (update).");
-    return prepare("cohorts_ia_day_update", { id: d.id, journee, start: a.start ?? d.start, capacity: a.capacity ?? d.capacity, closed: a.closed ?? d.closed }, [`${label} devient J${journee} ; sa cohorte d'entrée vide « ${d.cohort?.name ?? ""} » est supprimée.`], ctx);
+    if (a.action === "delete") {
+      if (d.seats.length > 0 || !emptyCohort) throw new ToolError("Des places sont prises ou des personnes inscrites sur cette date : fermez-la plutôt (ia_dates, closed).");
+      return prepare("cohorts_ia_day_delete", { dayId: d.id }, [`Supprimer la date ${label}${d.cohort ? ` et sa cohorte d'entrée vide « ${d.cohort.name} »` : ""}. Personne n'a de place dessus.`], ctx);
+    }
+    const next = { journee: a.journee ?? d.journee, start: a.start ?? d.start, capacity: a.capacity ?? d.capacity, closed: a.closed ?? d.closed };
+    const before = { journee: d.journee, start: d.start, capacity: d.capacity, closed: d.closed };
+    if (JSON.stringify(next) === JSON.stringify(before)) throw new ToolError("Rien ne change pour cette date.");
+    if (next.journee !== d.journee && (d.seats.length > 0 || !emptyCohort)) throw new ToolError("Des personnes sont inscrites sur cette date : la journée ne change plus.");
+    if (next.capacity < d.seats.length) throw new ToolError(`${d.seats.length} place(s) déjà prise(s) : la capacité ne descend pas en dessous.`);
+    const lines = [
+      next.journee !== d.journee ? `Journée : J${d.journee} → J${next.journee}${d.journee === 1 && d.cohort ? ` (sa cohorte d'entrée vide « ${d.cohort.name} » est supprimée)` : ""}` : null,
+      next.start !== d.start ? `Heure : ${d.start} → ${next.start} heure de Montréal${d.seats.length ? ` (${d.seats.length} personne(s) ont une place : les invitations Google déjà envoyées ne bougent pas, prévenez-les)` : ""}` : null,
+      next.capacity !== d.capacity ? `Places : ${d.capacity} → ${next.capacity}` : null,
+      next.closed !== d.closed ? (next.closed ? "Fermée à la vente" : "Rouverte à la vente sur la page publique") : null,
+    ].filter((l): l is string => l !== null);
+    return prepare("cohorts_ia_day_update", { id: d.id, ...next, before }, [`${label} :`, ...lines], ctx);
   },
 });
 
@@ -558,7 +577,7 @@ export const requestReplay = defineTool({
     if (a.action === "delete_item") return prepare("cohorts_replay_delete", { itemId: item.id }, [`Supprimer « ${item.title} » de la vidéothèque, avec sa vidéo${item.labName ? ` et son lab ${item.labName}` : ""} ; ${plural(item.grants.length, "accès")} retiré(s). Irréversible.`], ctx);
     if (a.action === "remove_video") {
       if (!item.streamUid) throw new ToolError("Cet enregistrement n'a pas de vidéo.");
-      return prepare("cohorts_replay_remove_video", { itemId: item.id }, [`Supprimer la vidéo${item.videoName ? ` ${item.videoName}` : ""} de « ${item.title} » (chez Cloudflare). Irréversible ; ${item.grants.length ? `${plural(item.grants.length, "personne")} ne la verra plus.` : "pas encore publiée."}`], ctx);
+      return prepare("cohorts_replay_remove_video", { itemId: item.id, streamUid: item.streamUid }, [`Supprimer la vidéo${item.videoName ? ` ${item.videoName}` : ""} de « ${item.title} » (chez Cloudflare). Irréversible ; ${item.grants.length ? `${plural(item.grants.length, "personne")} ne la verra plus.` : "pas encore publiée."}`], ctx);
     }
     if (a.action === "remove_lab") {
       if (!item.labPathname) throw new ToolError("Cet enregistrement n'a pas de lab.");
@@ -575,7 +594,7 @@ export const requestReplay = defineTool({
     const already = new Set(item.grants.filter((g) => g.cohortId === cohort.id).map((g) => g.leadId));
     const fresh = chosen.filter((p) => !already.has(p.id));
     if (fresh.length === 0) throw new ToolError(chosen.length ? "Ces personnes y ont déjà accès." : "Choisissez au moins une personne inscrite et payée.");
-    return prepare("cohorts_replay_publish", { itemId: item.id, cohortId: cohort.id, leadIds: a.leadIds?.length ? fresh.map((p) => p.id) : "all" }, [
+    return prepare("cohorts_replay_publish", { itemId: item.id, cohortId: cohort.id, leadIds: a.leadIds?.length ? fresh.map((p) => p.id) : "all", itemSha: replayItemSha(item) }, [
       `${cohortName(cohort)} : publier « ${item.title} » (${[item.videoStatus === "ready" ? "vidéo" : null, item.labPathname ? "lab" : null].filter(Boolean).join(" et ")}).`,
       `Accès et e-mail avec le lien de leur espace à ${plural(fresh.length, "personne")} : ${fresh.map(fullName).join(", ")}${a.leadIds?.length ? "" : " (et aux payés arrivés d'ici la validation)"}.`,
     ], ctx);

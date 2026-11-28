@@ -6,7 +6,6 @@ import type { OpResult } from "@/lib/admin-ops/leads";
 import {
   BUSINESS_FIELDS,
   WEEKDAY_NAMES,
-  addAvailabilityRuleCore,
   addDeadlineCore,
   addPrivacyRequestCore,
   completeDeadlineCore,
@@ -16,7 +15,6 @@ import {
   setAutomationOn,
   setGuardrailLimits,
   setGuardrailsStopped,
-  updateCalendarSettingsCore,
 } from "@/lib/admin-ops/ops";
 import { usdCents } from "@/lib/ads";
 import { AI_FEATURES, type AiFeature } from "@/lib/ai-usage";
@@ -29,6 +27,7 @@ import { generateRhythmDrafts } from "@/lib/marketing/rhythm";
 import { PRICED_PROGRAMS, PROGRAMS, type PricedProgram } from "@/lib/programs";
 
 import { fullName, prepare } from "./prepare";
+import { businessSha, programPriceSha, tierSha } from "./request-kinds/ops";
 import { type ToolDef, ToolError, defineTool } from "./protocol";
 
 /**
@@ -180,33 +179,45 @@ export const guardrailsSafer = defineTool({
 
 export const availability = defineTool({
   name: "availability",
-  title: "Disponibilités de l'agenda",
+  title: "Disponibilités de l'agenda (fermer)",
   description:
-    "Change ce que les prospects peuvent réserver, tout de suite (comme Admin › Paramètres › Google). add_rule : ouvre une plage hebdomadaire (kind discovery = appels découverte sur /rdv, consulting = séances de conseil ; weekday 0 = dimanche … 6 = samedi ; start/end HH:MM dans le fuseau de l'agenda, voir settings_overview) : les créneaux apparaissent aussitôt, hors événements déjà dans l'agenda Google. remove_rule (ruleId) : ferme la plage ; les rendez-vous déjà pris restent et personne n'est prévenu. update_calendar : change l'agenda Google lu et écrit (calendarId) et le fuseau des plages (timeZone, ex. Africa/Douala) : toutes les plages sont alors lues dans ce fuseau. Réversible ; n'envoie rien.",
+    "Ferme une plage de disponibilité, tout de suite (comme Admin › Paramètres › Google) : remove_rule (ruleId, voir settings_overview section agenda) ; les rendez-vous déjà pris restent et personne n'est prévenu. Ouvrir une plage ou changer l'agenda lu (calendarId, fuseau) ouvre des créneaux aux prospects : request_availability.",
   level: "write",
+  input: z.object({ action: z.enum(["remove_rule"]), ruleId: z.number().int().positive() }),
+  run: async (a) => done(await removeAvailabilityRuleCore(a.ruleId)),
+});
+
+export const requestAvailability = defineTool({
+  name: "request_availability",
+  title: "Préparer une ouverture de créneaux",
+  description:
+    "Prépare, pour validation par Ben (Admin › Paramètres › Google), ce qui ouvre des créneaux réservables par les prospects : add_rule — une plage hebdomadaire (kind discovery = appels découverte sur /rdv, consulting = séances de conseil ; weekday 0 = dimanche … 6 = samedi ; start/end HH:MM dans le fuseau de l'agenda) ; update_calendar — l'agenda Google lu et écrit (calendarId) et/ou le fuseau des plages (timeZone, ex. Africa/Douala). Les créneaux tiennent compte des événements de l'agenda lu : un mauvais agenda laisse réserver par-dessus les engagements de Ben.",
+  level: "request",
   input: z.object({
-    action: z.enum(["add_rule", "remove_rule", "update_calendar"]),
+    action: z.enum(["add_rule", "update_calendar"]),
     kind: z.enum(["discovery", "consulting"]).default("discovery"),
     weekday: z.number().int().min(0).max(6).optional(),
     start: z.string().regex(/^\d{2}:\d{2}$/, "Heure au format HH:MM").optional(),
     end: z.string().regex(/^\d{2}:\d{2}$/, "Heure au format HH:MM").optional(),
-    ruleId: z.number().int().positive().optional(),
     calendarId: z.string().trim().min(1).max(255).optional(),
     timeZone: z.string().trim().min(1).max(64).optional(),
   }),
-  run: async (a) => {
+  run: async (a, ctx) => {
     if (a.action === "add_rule") {
       if (a.weekday === undefined || !a.start || !a.end) throw new ToolError("Donnez weekday, start et end.");
-      return done(await addAvailabilityRuleCore({ kind: a.kind, weekday: a.weekday, start: a.start, end: a.end }));
-    }
-    if (a.action === "remove_rule") {
-      if (!a.ruleId) throw new ToolError("Donnez ruleId (voir settings_overview, section agenda).");
-      return done(await removeAvailabilityRuleCore(a.ruleId));
+      if (a.start >= a.end) throw new ToolError("L'heure de fin doit suivre l'heure de début.");
+      const days = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+      return prepare("ops_availability_add", { kind: a.kind, weekday: a.weekday, start: a.start, end: a.end }, [`Ouvrir chaque ${days[a.weekday]} de ${a.start} à ${a.end} aux ${a.kind === "discovery" ? "appels découverte (/rdv)" : "séances de conseil"} : les créneaux apparaissent aussitôt aux prospects.`], ctx);
     }
     const current = await prisma.googleCredential.findUnique({ where: { id: 1 }, select: { calendarId: true, timeZone: true } });
     if (!current) throw new ToolError("Agenda Google non connecté : Ben le connecte dans Admin › Paramètres › Google.");
     if (!a.calendarId && !a.timeZone) throw new ToolError("Donnez calendarId et/ou timeZone.");
-    return done(await updateCalendarSettingsCore({ calendarId: a.calendarId ?? current.calendarId, timeZone: a.timeZone ?? current.timeZone }));
+    const next = { calendarId: a.calendarId ?? current.calendarId, timeZone: a.timeZone ?? current.timeZone };
+    if (next.calendarId === current.calendarId && next.timeZone === current.timeZone) throw new ToolError("Rien ne change.");
+    return prepare("ops_calendar_update", { ...next, before: current }, [
+      next.calendarId !== current.calendarId ? `Agenda lu et écrit : « ${current.calendarId} » → « ${next.calendarId} » (les disponibilités se calculent sur ce nouvel agenda).` : "",
+      next.timeZone !== current.timeZone ? `Fuseau des plages : ${current.timeZone} → ${next.timeZone} (toutes les plages sont relues dans ce fuseau).` : "",
+    ].filter(Boolean), ctx);
   },
 });
 
@@ -288,7 +299,7 @@ export const requestGuardrailsChange = defineTool({
     if (a.aiBudgetUsd === undefined && a.pressurePerWeek === undefined) throw new ToolError("Donnez aiBudgetUsd et/ou pressurePerWeek.");
     const next = { aiBudgetUsd: a.aiBudgetUsd ?? g.aiBudgetUsd, pressurePerWeek: a.pressurePerWeek ?? g.pressurePerWeek };
     if (next.aiBudgetUsd <= g.aiBudgetUsd && next.pressurePerWeek <= g.pressurePerWeek) throw new ToolError("Rien ne monte : utilisez guardrails_safer, qui agit tout de suite.");
-    return prepare("ops_guardrails", { change: "set_limits", ...next }, [`Budget IA : ${g.aiBudgetUsd} → ${next.aiBudgetUsd} USD par mois.`, `Messages automatiques par personne et par semaine : ${g.pressurePerWeek} → ${next.pressurePerWeek}.`], ctx);
+    return prepare("ops_guardrails", { change: "set_limits", ...next, before: { aiBudgetUsd: g.aiBudgetUsd, pressurePerWeek: g.pressurePerWeek } }, [`Budget IA : ${g.aiBudgetUsd} → ${next.aiBudgetUsd} USD par mois.`, `Messages automatiques par personne et par semaine : ${g.pressurePerWeek} → ${next.pressurePerWeek}.`], ctx);
   },
 });
 
@@ -327,7 +338,7 @@ export const requestAdminRecords = defineTool({
     for (const k of BUSINESS_FIELDS) if (a[k] !== undefined) next[k] = a[k]!;
     const changed = BUSINESS_FIELDS.filter((k) => next[k] !== current[k]);
     if (!changed.length) throw new ToolError("Rien ne change dans l'identité.");
-    return prepare("ops_business", next, [`Identité imprimée sur les prochains reçus :`, ...changed.map((k) => `${k} : « ${current[k]} » → « ${next[k]} »`)], ctx);
+    return prepare("ops_business", { ...next, baseSha: await businessSha() }, [`Identité imprimée sur les prochains reçus :`, ...changed.map((k) => `${k} : « ${current[k]} » → « ${next[k]} »`)], ctx);
   },
 });
 
@@ -372,7 +383,7 @@ export const requestPriceSettings = defineTool({
       if (!after.countries) throw new ToolError("Un palier sans aucun pays : donnez au moins un code ISO à deux lettres.");
       const lines = diff(before, after, { label: "Nom", countries: "Pays (CISSP et paiement)", ...NAMES });
       if (!lines.length) throw new ToolError("Rien ne change pour ce palier.");
-      return prepare("ops_tier_update", after, [`Palier ${t.label} (${t.code}) :`, ...lines], ctx);
+      return prepare("ops_tier_update", { ...after, baseSha: await tierSha(t.code) }, [`Palier ${t.label} (${t.code}) :`, ...lines], ctx);
     }
     if (!a.program) throw new ToolError("Donnez program (cc ou ia).");
     const cur = await prisma.programPrice.findUnique({ where: { program_tier: { program: a.program, tier: tierCode } } });
@@ -382,8 +393,8 @@ export const requestPriceSettings = defineTool({
     const after = { program: a.program, tier: tierCode, ...common(base) };
     const lines = diff(before, after, NAMES);
     if (!lines.length) throw new ToolError("Rien ne change pour ce prix.");
-    return prepare("ops_program_price_update", after, [`${PROGRAMS[a.program].name}, palier ${t.label} (${t.code}) :`, ...lines], ctx);
+    return prepare("ops_program_price_update", { ...after, baseSha: await programPriceSha(a.program, tierCode) }, [`${PROGRAMS[a.program].name}, palier ${t.label} (${t.code}) :`, ...lines], ctx);
   },
 });
 
-export const OPS_TOOLS: readonly ToolDef[] = [settingsOverview, journal, guardrailsSafer, availability, adminRecords, catchUpDrafts, requestGuardrailsChange, requestAdminRecords, requestPriceSettings];
+export const OPS_TOOLS: readonly ToolDef[] = [settingsOverview, journal, guardrailsSafer, availability, adminRecords, catchUpDrafts, requestGuardrailsChange, requestAvailability, requestAdminRecords, requestPriceSettings];

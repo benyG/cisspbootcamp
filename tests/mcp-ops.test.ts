@@ -55,7 +55,7 @@ describe("MCP ops tools", () => {
     expect(levels).toEqual({
       settings_overview: "read", journal: "read",
       guardrails_safer: "write", availability: "write", admin_records: "write", catch_up_drafts: "write",
-      request_guardrails_change: "request", request_admin_records: "request", request_price_settings: "request",
+      request_guardrails_change: "request", request_availability: "request", request_admin_records: "request", request_price_settings: "request",
     });
     for (const t of OPS_TOOLS) if (t.level === "request") expect(t.name.startsWith("request_")).toBe(true);
     for (const t of toolListing(OPS_TOOLS)) {
@@ -99,16 +99,16 @@ describe("MCP ops tools", () => {
     expect((await call("guardrails_safer", { action: "automation_off", key: "replays" })).error).toBe(true);
   });
 
-  it("availability adds and removes rules through the shared code", async () => {
-    const r = await call("availability", { action: "add_rule", weekday: 2, start: "18:00", end: "20:00" });
-    expect(r.error).toBe(false);
-    expect(db.availabilityRule.create).toHaveBeenCalledWith({ data: { kind: "discovery", weekday: 2, start: "18:00", end: "20:00" } });
-    expect(r.text).toContain("mardi");
-    const bad = await call("availability", { action: "add_rule", weekday: 2, start: "20:00", end: "18:00" });
-    expect(bad.text).toContain("L'heure de fin doit suivre");
+  it("availability only closes; opening slots or changing the calendar is a request", async () => {
+    expect((await call("availability", { action: "add_rule", ruleId: 1 })).error).toBe(true);
     expect((await call("availability", { action: "remove_rule", ruleId: 99 })).text).toBe("Aucune plage n°99.");
     expect(db.availabilityRule.delete).not.toHaveBeenCalled();
-    expect((await call("availability", { action: "update_calendar", timeZone: "Africa/Douala" })).text).toContain("non connecté");
+    const r = await call("request_availability", { action: "add_rule", weekday: 2, start: "18:00", end: "20:00" });
+    expect(r.error).toBe(false);
+    expect(r.text).toContain("mardi");
+    expect(db.availabilityRule.create).not.toHaveBeenCalled();
+    expect((await call("request_availability", { action: "add_rule", weekday: 2, start: "20:00", end: "18:00" })).text).toContain("L'heure de fin doit suivre");
+    expect((await call("request_availability", { action: "update_calendar", timeZone: "Africa/Douala" })).text).toContain("non connecté");
   });
 
   it("admin_records adds a deadline, and will not close a deletion request while the data is still there", async () => {
@@ -177,5 +177,13 @@ describe("MCP ops tools", () => {
     db.mcpRequest.findUnique.mockResolvedValueOnce({ kind: "ops_tier_update", payload: request().payload });
     expect((await decideRequest(21, true, now)).ok).toBe(true);
     expect(db.pricingTier.update).toHaveBeenCalledWith({ where: { code: "africa" }, data: { label: "Afrique", netticketTicketCode: null, installmentUsd: null, netticketInstallmentCode: null, amountUsd: 45_000, countries: ["CM", "CI", "SN"] } });
+  });
+
+  it("a validated limit raise is refused when the limits changed meanwhile", async () => {
+    db.mcpRequest.findUnique.mockResolvedValueOnce({ kind: "ops_guardrails", payload: { change: "set_limits", aiBudgetUsd: 60, pressurePerWeek: 2, before: { aiBudgetUsd: 30, pressurePerWeek: 2 } } });
+    guardrails({ pressurePerWeek: 1 });
+    const r = await decideRequest(31, true, now);
+    expect(r.ok).toBe(false);
+    expect(db.siteSetting.upsert).not.toHaveBeenCalled();
   });
 });

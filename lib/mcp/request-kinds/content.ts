@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { SITE_SECTIONS, currentSiteSection, deleteDocumentCore, deletePostCore, fingerprint, resetAllCopyCore, resetSiteSectionCore, saveSiteSectionCore, updateTemplateCore } from "@/lib/admin-ops/content";
+import { SITE_SECTIONS, setDocumentActive, currentSiteSection, deleteDocumentCore, deletePostCore, fingerprint, resetAllCopyCore, resetSiteSectionCore, saveSiteSectionCore, updateTemplateCore } from "@/lib/admin-ops/content";
 import { prisma } from "@/lib/db";
 
 import { type RequestKindDef, defineKind } from "../request-kind";
@@ -48,5 +48,10 @@ export const CONTENT_KINDS: Record<string, RequestKindDef> = {
     label: "Suppression d’un document",
     payload: z.object({ documentId: id }),
     execute: async (p) => deleteDocumentCore(p.documentId),
+  }),
+  content_document_activate: defineKind({
+    label: "Activation d’un document de préparation",
+    payload: z.object({ documentId: id }),
+    execute: async (p) => setDocumentActive(p.documentId, true),
   }),
 };

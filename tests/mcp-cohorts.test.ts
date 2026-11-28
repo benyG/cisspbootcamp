@@ -99,13 +99,25 @@ describe("MCP cohorts and training delivery", () => {
     expect((await call("training_delivery", { view: "personal_calendars" })).text).toBe("cohortId requis pour cette vue.");
   });
 
-  it("ia_dates opens weekend dates and keeps a J1 with its cohort for a request", async () => {
-    const r = await call("ia_dates", { action: "open", from: "2026-12-01", to: "2026-12-07", which: "saturday", start: "10:00", capacity: 12 });
-    expect(r.error).toBe(false);
-    expect(db.iaDay.createMany).toHaveBeenCalledWith({ data: [{ date: "2026-12-05", journee: 1, start: "10:00", capacity: 12, cohortId: 40 }] });
-    db.iaDay.findUnique.mockResolvedValueOnce({ id: 5, date: "2026-12-05", journee: 1, cohortId: 40, start: "10:00", capacity: 12, closed: false });
-    const refused = await call("ia_dates", { action: "update", dayId: 5, journee: 2 });
-    expect(refused.text).toContain("request_ia_day");
+  it("ia_dates only tightens; opening or moving a date is a request Ben validates", async () => {
+    db.iaDay.findUnique.mockResolvedValue({ id: 5, date: "2026-12-05", journee: 1, cohortId: 40, start: "10:00", capacity: 12, closed: false, _count: { seats: 3 } });
+    expect((await call("ia_dates", { action: "update", dayId: 5, capacity: 20 })).text).toContain("request_ia_day");
+    expect((await call("ia_dates", { action: "update", dayId: 5, capacity: 2 })).text).toContain("déjà prise");
+    const closed = await call("ia_dates", { action: "update", dayId: 5, closed: true });
+    expect(closed.error).toBe(false);
+    expect(db.iaDay.update).toHaveBeenCalled();
+    const open = await call("request_ia_day", { action: "open", from: "2026-12-01", to: "2026-12-07", which: "saturday", start: "10:00", capacity: 12 });
+    expect(open.error).toBe(false);
+    expect(saved()).toMatchObject({ kind: "cohorts_ia_dates_open", payload: { from: "2026-12-01", which: "saturday", capacity: 12 } });
+    expect(db.iaDay.createMany).not.toHaveBeenCalled();
+  });
+
+  it("a validated IA date change is refused when the date changed meanwhile", async () => {
+    db.mcpRequest.findUnique.mockResolvedValueOnce({ kind: "cohorts_ia_day_update", payload: { id: 5, journee: 1, start: "11:00", capacity: 12, closed: false, before: { journee: 1, start: "10:00", capacity: 12, closed: false } } });
+    db.iaDay.findUnique.mockResolvedValueOnce({ journee: 1, start: "10:00", capacity: 8, closed: false });
+    const r = await decideRequest(22, true, now);
+    expect(r.ok).toBe(false);
+    expect(db.iaDay.update).not.toHaveBeenCalled();
   });
 
   it("replay_library creates an item and never replaces a video by itself", async () => {

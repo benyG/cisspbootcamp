@@ -59,7 +59,7 @@ describe("MCP content tools", () => {
     const level = Object.fromEntries(CONTENT_TOOLS.map((t) => [t.name, t.level]));
     expect(level).toEqual({
       site_content: "read", marketing_posts: "write", editorial_line: "write", participant_documents: "write",
-      request_post_deletion: "request", request_site_copy_change: "request", request_template_update: "request", request_document_deletion: "request",
+      request_post_deletion: "request", request_site_copy_change: "request", request_template_update: "request", request_document_deletion: "request", request_document_activation: "request",
     });
     for (const t of CONTENT_TOOLS) if (t.level === "request") expect(t.name.startsWith("request_")).toBe(true);
     expect(Object.keys(CONTENT_KINDS).every((k) => k.startsWith("content_"))).toBe(true);
@@ -155,7 +155,9 @@ describe("MCP content tools", () => {
     db.document.findUnique.mockResolvedValueOnce({ active: true });
     expect((await call("participant_documents", { documentId: 2, active: false })).error).toBe(false);
     expect(db.document.update).toHaveBeenCalledWith({ where: { id: 2 }, data: { active: false } });
-    expect((await call("participant_documents", { documentId: 9, active: true })).text).toBe("Aucun document n°9.");
+    expect((await call("participant_documents", { documentId: 9, active: true })).error).toBe(true);
+    db.document.findUnique.mockResolvedValueOnce(null);
+    expect((await call("participant_documents", { documentId: 9, active: false })).text).toBe("Aucun document n°9.");
   });
 
   it("request_post_deletion only prepares; Ben's validation deletes through the shared code", async () => {

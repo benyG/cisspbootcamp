@@ -7,7 +7,7 @@ import { usdCents } from "@/lib/ads";
 import { prisma } from "@/lib/db";
 import { PARTICIPANTS } from "@/lib/documents";
 import { ALL_CODES, type EnterpriseOffer, FUNCTIONS, type FunctionKey, LEVELS, SIZES, type SizeKey, STATUSES as ENTERPRISE_STATUSES, type Status as EnterpriseStatus, ZONE_LABEL, draftProposal, findPackage, formatUsd, priceLabel, proposalTotals } from "@/lib/enterprise";
-import { depositUrl, loadOffer, prepareDeposit, readProposal, saveProposal, zoneOf } from "@/lib/enterprise-server";
+import { loadOffer, prepareDeposit, readProposal, saveProposal, zoneOf } from "@/lib/enterprise-server";
 import { draftOffer, offerLines, offerSchema } from "@/lib/offer";
 import { PROGRAMS, type ProgramCode } from "@/lib/programs";
 import { CERTIFICATIONS, FORMATS, HEADCOUNTS, type QuoteStatus, STATUSES as QUOTE_STATUSES, TIMINGS, countryLabel, quoteSummary } from "@/lib/quotes";
@@ -146,7 +146,8 @@ export const companyRequests = defineTool({
           materielIndicatif: formatUsd(proposal.hardwareUsd),
           totaux: { unique: formatUsd(totals.onceUsd), mensuel: formatUsd(totals.monthlyUsd), acompte: formatUsd(totals.depositUsd), solde: formatUsd(totals.balanceUsd) },
         },
-        acompte: r.depositUsd ? { montant: formatUsd(r.depositUsd), reference: r.depositReference, lien: depositUrl(r.token), regleLe: r.depositPaidAt, moyen: r.depositMethod, note: r.depositNote } : null,
+        // The deposit link is the client's own access (it also books their call): only prepare_deposit returns it.
+        acompte: r.depositUsd ? { montant: formatUsd(r.depositUsd), reference: r.depositReference, regleLe: r.depositPaidAt, moyen: r.depositMethod, note: r.depositNote } : null,
       };
     }
     const rows = await prisma.enterpriseRequest.findMany({ where: status ? { status } : {}, orderBy: { createdAt: "desc" }, take: limit });
@@ -248,7 +249,7 @@ const proposalPatch = z.object({
 export const enterpriseRequests = defineTool({
   name: "enterprise_requests",
   title: "Demandes Bâtisseur IA Entreprises",
-  description: "Les demandes Bâtisseur IA Entreprises. update : statut (new, call, proposal, won, lost) et/ou note interne (note vide = effacée ; absente = gardée) ; « won » n'encaisse rien. save_proposal : enregistre la proposition — les champs de proposal donnés remplacent ceux de la proposition enregistrée ou du brouillon de l'admin (prix en USD) ; le premier enregistrement lui donne son numéro DEV et la demande passe « proposition envoyée ». prepare_deposit : fixe l'acompte d'après la proposition enregistrée et renvoie le lien de paiement par carte. Rien n'est envoyé au client : Ben envoie la proposition (PDF) et le lien lui-même. Ne confirme aucun paiement (voir request_enterprise_deposit_confirmation) et ne supprime rien.",
+  description: "Les demandes Bâtisseur IA Entreprises. update : statut (new, call, proposal, won, lost) et/ou note interne (note vide = effacée ; absente = gardée) ; « won » n'encaisse rien. save_proposal : enregistre la proposition — les champs de proposal donnés remplacent ceux de la proposition enregistrée ou du brouillon de l'admin (prix en USD) ; le premier enregistrement lui donne son numéro DEV et la demande passe « proposition envoyée ». prepare_deposit : fixe l'acompte d'après la proposition enregistrée et renvoie le lien de paiement par carte. Une fois l'acompte demandé (ou la demande gagnée ou perdue), save_proposal et prepare_deposit sont refusés : seul Ben change alors la proposition. Rien n'est envoyé au client : Ben envoie la proposition (PDF) et le lien lui-même. Ne confirme aucun paiement (voir request_enterprise_deposit_confirmation) et ne supprime rien.",
   level: "write",
   input: z.object({
     action: z.enum(["update", "save_proposal", "prepare_deposit"]),
@@ -263,6 +264,13 @@ export const enterpriseRequests = defineTool({
       const r = await prisma.enterpriseRequest.findUnique({ where: { id: requestId }, select: { status: true, note: true } });
       if (!r) throw new ToolError(`Aucune demande entreprise n°${requestId}.`);
       return done(await updateEnterpriseRequest(requestId, status ?? (r.status as EnterpriseStatus), note === undefined ? r.note : note || null));
+    }
+    // Once a deposit is asked, the client may hold its link and the page reads the proposal live:
+    // the prices and the amount charged only change through Ben, in the admin.
+    const current = await prisma.enterpriseRequest.findUnique({ where: { id: requestId }, select: { depositUsd: true, status: true } });
+    if (!current) throw new ToolError(`Aucune demande entreprise n°${requestId}.`);
+    if (current.depositUsd || current.status === "won" || current.status === "lost") {
+      throw new ToolError("Un acompte est déjà demandé (ou la demande est close) : le client peut avoir le lien, qui affiche la proposition. Changer la proposition ou l'acompte se fait par Ben, dans Admin › Entreprises IA.");
     }
     if (action === "prepare_deposit") {
       const out = await prepareDeposit(requestId, await loadOffer());
