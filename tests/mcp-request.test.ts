@@ -33,9 +33,9 @@ const registration = { id: 7, leadId: 3, reference: "CB-7", status: "pending_man
 describe("MCP requests (lot 3)", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("the catalogue has 38 tools with unique names and object schemas", () => {
-    expect(ALL_TOOLS.length).toBe(38);
-    expect(new Set(ALL_TOOLS.map((t) => t.name)).size).toBe(38);
+  it("the catalogue has 39 tools with unique names and object schemas", () => {
+    expect(ALL_TOOLS.length).toBe(39);
+    expect(new Set(ALL_TOOLS.map((t) => t.name)).size).toBe(39);
     for (const t of toolListing(REQUEST_TOOLS)) expect(t.inputSchema.type).toBe("object");
   });
 

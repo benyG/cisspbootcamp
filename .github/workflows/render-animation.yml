@@ -1,0 +1,44 @@
+# Headless render of a motion-design video (Ben, 28/11). Started by the app
+# (lib/marketing/motion/server.ts requestRender), from the admin or an agent
+# over MCP. The render URL carries a token valid 45 minutes for one animation.
+name: Render animation
+
+on:
+  workflow_dispatch:
+    inputs:
+      animation_id:
+        description: "Animation id"
+        required: true
+      render_url:
+        description: "Signed render page (set by the app)"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: render-animation-${{ inputs.animation_id }}
+  cancel-in-progress: true
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/render-animation.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Render and upload
+        env:
+          RENDER_URL: ${{ inputs.render_url }}
+        run: |
+          echo "::add-mask::$RENDER_URL"
+          mkdir -p "$RUNNER_TEMP/render" && cp scripts/render-animation.mjs "$RUNNER_TEMP/render/"
+          cd "$RUNNER_TEMP/render"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund playwright-core@1.63.0 >/dev/null
+          node render-animation.mjs

@@ -11,6 +11,7 @@ const db = vi.hoisted(() => ({
   cohort: { findUnique: vi.fn(async () => null as unknown), update: vi.fn(async () => ({})), create: vi.fn(async () => ({ id: 5 })) },
   analystReport: { findUnique: vi.fn(async () => null as unknown), update: vi.fn(async () => ({})) },
   seatHold: { findUnique: vi.fn(async () => null as unknown) },
+  marketingAnimation: { findUnique: vi.fn(async () => null as unknown), update: vi.fn(async (a: { data: object }) => ({ ...ANIM, ...a.data })), findMany: vi.fn(async () => []), updateMany: vi.fn(async () => ({ count: 0 })) },
   $transaction: vi.fn(async (ops: unknown) => ops),
 }));
 vi.mock("@/lib/db", () => ({ prisma: db }));
@@ -18,7 +19,17 @@ const mail = vi.hoisted(() => ({ sendAfterCallEmail: vi.fn(async () => true) }))
 vi.mock("@/lib/followups-auto", () => mail);
 vi.mock("next/cache", () => ({ revalidateTag: vi.fn(), revalidatePath: vi.fn(), unstable_cache: (fn: unknown) => fn }));
 
+const ANIM = vi.hoisted(() => ({
+  id: 4, postId: null, kind: "cert", format: "vertical", title: "Test", status: "ready", error: null, blobPathname: "marketing/animations/4-1.mp4", renderRequestedAt: null, renderedAt: new Date(), createdBy: "admin", createdAt: new Date(), updatedAt: new Date(),
+  storyboard: JSON.stringify({ scenes: [
+    { type: "hook", seconds: 3, text: "Une accroche", keyword: "" },
+    { type: "figure", seconds: 3, value: "8 domaines", label: "à relier" },
+    { type: "cta", seconds: 3, text: "Faites l'analyse", button: "Je commence", url: "cisspbootcamp.online/scanner" },
+  ] }),
+}));
+
 import { WRITE_TOOLS } from "@/lib/mcp/tools-write";
+import { renderToken, verifyRenderToken } from "@/lib/marketing/motion/server";
 import { handleMessage, toolListing } from "@/lib/mcp/protocol";
 
 const now = new Date("2026-11-09T10:00:00Z");
@@ -33,7 +44,7 @@ describe("MCP write tools", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("is lot 2: write level, object schemas without top-level unions", () => {
-    expect(WRITE_TOOLS.length).toBe(15);
+    expect(WRITE_TOOLS.length).toBe(16);
     expect(WRITE_TOOLS.every((t) => t.level === "write")).toBe(true);
     for (const t of toolListing(WRITE_TOOLS)) {
       expect(t.inputSchema.type).toBe("object");
@@ -110,5 +121,34 @@ describe("MCP write tools", () => {
 
   it("mark_followup_done asks for what it needs", async () => {
     expect((await call("mark_followup_done", { leadId: 3 })).error).toBe(true);
+  });
+
+  it("animations edits one scene, checks the storyboard and sends the video back to draft", async () => {
+    db.marketingAnimation.findUnique.mockResolvedValue(ANIM);
+    const r = await call("animations", { action: "edit", id: 4, sceneIndex: 1, sceneFields: { value: "15 jours" } });
+    expect(r.error).toBe(false);
+    const data = (db.marketingAnimation.update.mock.calls.at(-1) as unknown as [{ data: { storyboard: string; status: string; blobPathname: null } }])[0].data;
+    expect(JSON.parse(data.storyboard).scenes[1].value).toBe("15 jours");
+    expect(data.status).toBe("draft");
+    expect(data.blobPathname).toBeNull();
+    const bad = await call("animations", { action: "edit", id: 4, sceneIndex: 2, sceneFields: { type: "hook", text: "plus de cta" } });
+    expect(bad.error).toBe(true);
+    expect(bad.text).toContain("appel à l'action");
+  });
+
+  it("animations render explains what to set up when the headless render is not configured", async () => {
+    db.marketingAnimation.findUnique.mockResolvedValue({ id: 4, status: "draft", renderRequestedAt: null });
+    const r = await call("animations", { action: "render", id: 4 });
+    expect(r.error).toBe(true);
+    expect(r.text).toContain("GITHUB_RENDER_TOKEN");
+  });
+
+  it("a render token opens one animation, for a limited time", () => {
+    const token = renderToken(4, now);
+    expect(verifyRenderToken(4, token, now)).toBe(true);
+    expect(verifyRenderToken(5, token, now)).toBe(false);
+    expect(verifyRenderToken(4, token, new Date(now.getTime() + 46 * 60_000))).toBe(false);
+    expect(verifyRenderToken(4, "123.abc", now)).toBe(false);
+    expect(verifyRenderToken(4, null, now)).toBe(false);
   });
 });
