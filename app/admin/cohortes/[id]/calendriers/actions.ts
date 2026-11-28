@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { auth } from "@/auth";
-import { confirmPersonalSchedule, invitePersonalSchedule, refusePersonalSchedule, saveLimits } from "@/lib/personal-schedule-send";
+import { savePersonalLimits } from "@/lib/admin-ops/training";
+import { confirmPersonalSchedule, invitePersonalSchedule, refusePersonalSchedule } from "@/lib/personal-schedule-send";
 
 async function requireAdmin() {
   const session = await auth();
@@ -30,12 +31,7 @@ export async function invitePersonalAction(formData: FormData): Promise<void> {
 export async function saveLimitsAction(formData: FormData): Promise<void> {
   await requireAdmin();
   const cohortId = id.parse(formData.get("cohortId"));
-  try {
-    await saveLimits({ latestEndWeekday: formData.get("latestEndWeekday"), latestEndWeekend: formData.get("latestEndWeekend") });
-  } catch {
-    back(`/admin/cohortes/${cohortId}`, { ok: false, error: "Heures de fin invalides." });
-  }
-  back(`/admin/cohortes/${cohortId}`, { ok: true, message: "Heures de fin enregistrées pour les calendriers personnels." });
+  back(`/admin/cohortes/${cohortId}`, await savePersonalLimits({ latestEndWeekday: formData.get("latestEndWeekday"), latestEndWeekend: formData.get("latestEndWeekend") }));
 }
 
 export async function confirmPersonalAction(formData: FormData): Promise<void> {
