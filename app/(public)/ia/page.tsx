@@ -6,7 +6,7 @@ import { IaFooter, IaTopbar } from "@/components/ia/shell";
 import { BuildScrubber } from "@/components/ia/landing/BuildScrubber";
 import { Dock } from "@/components/ia/landing/Dock";
 import { IaQuote } from "@/components/ia/landing/IaQuote";
-import { AutopilotConsole } from "@/components/ia/landing/AutopilotConsole";
+import { IaHero } from "@/components/ia/landing/IaHero";
 import { TrackView } from "@/components/tracking/TrackView";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
@@ -17,7 +17,6 @@ import { AUTONOMY_LEVELS, DAY_DEMO, DAY_PLAN, GARTNER, IA_FAQ, SITE_RUNS } from 
 import { PROGRAMS } from "@/lib/programs";
 import { loadRates } from "@/lib/registration";
 
-import { IA_COMPANY } from "@/lib/ia-brand";
 import "./landing.css";
 
 const TITLE = "Bâtisseur IA : bâtissez votre entreprise autonome avec l’IA";
@@ -66,27 +65,7 @@ export default async function IaPage() {
       <TrackView name="ia_view" />
       <IaTopbar />
       <main>
-        <div className="hero">
-          <div className="wrap hero-grid">
-            <div>
-              <div className="kicker"><span>Formation bootcamp</span><span>en direct</span><span>en français</span></div>
-              <h1>Bâtissez votre entreprise <em>autonome</em> avec l’IA.</h1>
-              <p className="lede">Une formation {IA_COMPANY}. En {program.days} journées, <b>vous construisez vous-même le système qui fait tourner votre entreprise</b> : il vend, encaisse, communique et vous alerte. Vous gardez les commandes. <b>Sans savoir coder.</b></p>
-              <ul className="facts">
-                <li><b>{program.days}</b> journées de 5 h</li>
-                <li><b>{IA_DEFAULT_CAPACITY}</b> places par groupe</li>
-                <li>Le week-end, <b>à vos dates</b></li>
-                <li><b>30 jours</b> de suivi</li>
-              </ul>
-              <div className="hero-cta" id="reserver">
-                <Link className="btn btn-go btn-big" href={book}>{bookLabel} →</Link>
-                {first && <span className="next-group">Prochain groupe : {firstDay} · <b>{first.left} place{first.left > 1 ? "s" : ""} sur {first.capacity}</b></span>}
-                <p className="soft">Vous hésitez encore ? <Link href={diagnostic}>Mesurez l’autonomie de votre entreprise</Link> en 3 minutes.</p>
-              </div>
-            </div>
-            <AutopilotConsole />
-          </div>
-        </div>
+        <IaHero days={program.days} capacity={IA_DEFAULT_CAPACITY} book={book} bookLabel={bookLabel} next={first ? { day: firstDay, left: first.left, capacity: first.capacity } : null} diagnostic={diagnostic} />
 
         <div className="audiences" aria-label="Pour qui">
           <div className="wrap">
