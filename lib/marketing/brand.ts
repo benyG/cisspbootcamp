@@ -79,10 +79,20 @@ export function brandedImagePrompt(scene: string, kind: MarketingKind = "cert"):
   return `${clip(scene.trim(), IMAGE_PROMPT_MAX - fixed.length - 2)}\n\n${fixed}`;
 }
 
-/** A clip prompt (camera moves in brackets kept as Ben wrote them) with the brand's film rules. */
+/**
+ * Whether a shot description shows people (or their hands). The brand's
+ * description of the people (who they are, where) is only added then: a shot
+ * of a street, a room or an object is left as written (Ben, 30/11: not every
+ * clip has to be a person at work).
+ */
+export function showsPeople(shot: string): boolean {
+  return /\b(person|people|man|men|woman|women|girl|boy|professional|professionals|entrepreneur|entrepreneurs|freelancer|owner|founder|engineer|analyst|manager|colleague|colleagues|team|student|worker|developer|trader|seller|shopkeeper|expert|consultant|speaker|hands?|fingers?|face|silhouette)\b/i.test(shot);
+}
+
+/** A clip prompt (camera moves in brackets kept as Ben wrote them) with the brand's film rules; the people's description only when the shot shows people. */
 export function brandedVideoPrompt(prompt: string, kind: MarketingKind = "cert"): string {
   const kit = brandKit(kind);
-  const fixed = `${VIDEO_STYLE} ${kit.videoPeople} ${kit.avoid}`;
+  const fixed = [VIDEO_STYLE, showsPeople(prompt) ? kit.videoPeople : null, kit.avoid].filter(Boolean).join(" ");
   const room = VIDEO_PROMPT_MAX - fixed.length - 2;
   return `${clip(prompt.trim(), room)}\n\n${fixed}`;
 }
