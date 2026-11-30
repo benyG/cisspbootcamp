@@ -149,7 +149,7 @@ describe("MCP tool catalogue", () => {
   it("lot 1 is read-only and every tool has a schema", async () => {
     const { MCP_TOOLS } = await import("@/lib/mcp/tools");
     const { toolListing } = await import("@/lib/mcp/protocol");
-    expect(MCP_TOOLS.length).toBe(14);
+    expect(MCP_TOOLS.length).toBe(15);
     expect(MCP_TOOLS.every((t) => t.level === "read")).toBe(true);
     expect(new Set(MCP_TOOLS.map((t) => t.name)).size).toBe(MCP_TOOLS.length);
     for (const t of toolListing(MCP_TOOLS)) expect(t.inputSchema.type).toBe("object");
