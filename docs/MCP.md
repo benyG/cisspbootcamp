@@ -31,6 +31,7 @@ Les outils appellent les mêmes fonctions que l'admin, avec la même validation 
 
 | Outil | Ce qu'il donne |
 |---|---|
+| `communication_calendar` | Ce que la campagne planifie, jour par jour (jour, semaine ou mois) : posts programmés, publiés ou refusés, étapes du plan de campagne | Marketing › Calendrier de communication |
 | `pilot_overview` | Cohortes en campagne : places payées / objectif, état sur la courbe, prévision, inscriptions en cours, origine des payés |
 | `action_queue` | La file d'actions du jour (analyses à valider, appels, relances, paiements à confirmer, soldes…) et les indicateurs de la semaine |
 | `search_leads` | Chercher des prospects : nom, e-mail, statut, programme, chaleur minimale |

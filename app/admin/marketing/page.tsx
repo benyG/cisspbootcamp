@@ -1,4 +1,4 @@
-import { BarChart3, BookMarked, Lightbulb, Megaphone, Sparkles, Trash2, Users } from "lucide-react";
+import { BarChart3, BookMarked, CalendarDays, Lightbulb, Megaphone, Sparkles, Trash2, Users } from "lucide-react";
 import Link from "next/link";
 
 import { CopyButton, Studio } from "@/components/admin/marketing/Studio";
@@ -61,6 +61,7 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
     <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-8">
       <Link href="/admin" className="text-sm text-muted">← Aujourd&apos;hui</Link>
       <h1 className="mt-3 flex items-center gap-2 text-2xl font-bold"><Megaphone className="size-6 text-accent" aria-hidden />{ia ? "Marketing du Bâtisseur IA" : "Marketing de la cohorte"}</h1>
+      <Link href={`/admin/marketing/calendrier?cohorte=${selected.id}`} className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-1.5 text-sm font-semibold"><CalendarDays className="size-4 text-accent" aria-hidden />Calendrier de communication</Link>
 
       {cohorts.length > 1 && (
         <nav className="mt-3 flex flex-wrap gap-2 text-sm">

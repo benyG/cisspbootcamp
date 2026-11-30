@@ -3,6 +3,7 @@ import {
   Bot,
   Building2,
   CalendarCheck,
+  CalendarDays,
   Clapperboard,
   ClipboardCheck,
   Compass,
@@ -90,6 +91,7 @@ export const ADMIN_NAV: AdminNavCategory[] = [
     icon: Megaphone,
     items: [
       { href: "/admin/marketing", label: "Marketing", icon: Megaphone },
+      { href: "/admin/marketing/calendrier", label: "Calendrier de communication", icon: CalendarDays },
       { href: "/admin/publicite", label: "Pub payante", icon: BadgeDollarSign },
       { href: "/admin/parametres/linkedin", label: "LinkedIn", icon: Share2 },
       { href: "/admin/temoignages", label: "Témoignages", icon: MessageSquareQuote },

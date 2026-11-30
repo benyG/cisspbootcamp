@@ -9,6 +9,8 @@ import { listSlots } from "@/lib/booking";
 import { admissionClosesAt } from "@/lib/cohorts";
 import { listCohortsWithGauge } from "@/lib/cohorts-admin";
 import { prisma } from "@/lib/db";
+import { loadCohortCalendar } from "@/lib/marketing/calendar-server";
+import { EVENT_LABEL, VIEWS, parseDay, periodTitle } from "@/lib/marketing/calendar";
 import { runAllChecks, summary } from "@/lib/health/checks";
 import { forecastSentence, stateLabel } from "@/lib/pilotage";
 import { cohortTitle, loadPilotCohorts, topPosts } from "@/lib/pilotage-server";
@@ -309,4 +311,29 @@ export const pilotRuns = defineTool({
   },
 });
 
-export const MCP_TOOLS: readonly ToolDef[] = [pilotOverview, actionQueue, searchLeads, getLead, listCohorts, upcomingCalls, freeSlots, paymentsOverview, funnelReport, marketingOverview, adsAndPromos, analystReportTool, healthCheck, pilotRuns];
+export const communicationCalendar = defineTool({
+  name: "communication_calendar",
+  title: "Calendrier de communication",
+  description: "Ce que la campagne d'une cohorte planifie, jour par jour : posts programmés, publiés ou refusés, et les étapes datées du plan de campagne (automatiques, à valider par Ben, points de mesure, jalons). view : jour, semaine (lundi à dimanche) ou mois ; date : un jour de la période (AAAA-MM-JJ, défaut aujourd'hui). Aussi le nombre de brouillons sans jour. Lecture seule ; pour programmer un post, schedule_post.",
+  level: "read",
+  input: z.object({
+    cohortId: z.number().int().positive(),
+    view: z.enum(VIEWS).default("semaine"),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ").optional(),
+  }),
+  run: async ({ cohortId, view, date }, { now }) => {
+    const anchor = parseDay(date, now);
+    const cal = await loadCohortCalendar(cohortId, view, anchor);
+    if (!cal) throw new ToolError(`Aucune cohorte n°${cohortId}.`);
+    return {
+      cohorte: cal.cohort,
+      vue: view,
+      periode: { du: cal.range.from, au: cal.range.to, titre: periodTitle(view, anchor) },
+      jours: [...cal.byDay.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([jour, list]) => ({ jour, evenements: list.map((e) => ({ type: EVENT_LABEL[e.kind], titre: e.title, par: e.by ?? null, detail: e.detail ?? null, fait: e.done ?? null })) })),
+      brouillonsSansJour: cal.undated,
+      planDeCampagne: cal.hasPlan ? "oui" : "aucun : seuls les posts apparaissent (Cohortes › Lancer la campagne)",
+    };
+  },
+});
+
+export const MCP_TOOLS: readonly ToolDef[] = [pilotOverview, actionQueue, searchLeads, getLead, listCohorts, upcomingCalls, freeSlots, paymentsOverview, funnelReport, marketingOverview, adsAndPromos, analystReportTool, healthCheck, pilotRuns, communicationCalendar];
