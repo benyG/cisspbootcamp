@@ -6,11 +6,11 @@
 
 export const IA_COMPANY = "ExamBoot";
 /**
- * The hero photo of the landing page: a public file (public/ia/hero.webp)
- * of a fictional person, no text in it. null = the hero shows the autopilot
- * card alone. Set the path once the file is committed.
+ * The hero photo of the landing page: a picture of a fictional person, no
+ * text in it (public/ia/hero.webp, 1200 px, and hero-720.webp for phones).
+ * null = the hero shows the autopilot card alone.
  */
-export const IA_HERO_PHOTO: string | null = null;
+export const IA_HERO_PHOTO: { src: string; small: string; width: number; height: number } | null = { src: "/ia/hero.webp", small: "/ia/hero-720.webp", width: 1200, height: 900 };
 export const IA_TEAM = "L’équipe Bâtisseur IA";
 /** Closing lines of every Bâtisseur IA e-mail. */
 export const IA_SIGNATURE = `${IA_TEAM}\n${IA_COMPANY}`;
