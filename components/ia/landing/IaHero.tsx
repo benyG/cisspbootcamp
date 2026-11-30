@@ -21,7 +21,7 @@ export function IaHero({ days, capacity, book, bookLabel, next, diagnostic }: { 
   ];
   return (
     <div className="hero">
-      <div className="wrap hero-grid">
+      <div className={"wrap hero-grid" + (IA_HERO_PHOTO ? " with-photo" : "")}>
         <div>
           <div className="kicker"><span>Formation bootcamp</span><span>en direct</span><span>en français</span></div>
           <h1>Bâtissez votre entreprise <em>autonome</em> avec l’IA.</h1>
@@ -39,10 +39,9 @@ export function IaHero({ days, capacity, book, bookLabel, next, diagnostic }: { 
           {IA_HERO_PHOTO && (
             // A decorative picture of a fictional person: never presented as a participant or a testimonial.
             // eslint-disable-next-line @next/next/no-img-element
-            <img className="hero-photo" src={IA_HERO_PHOTO} alt="" width={900} height={1000} fetchPriority="high" />
+            <img className="hero-photo" src={IA_HERO_PHOTO.src} srcSet={`${IA_HERO_PHOTO.small} 720w, ${IA_HERO_PHOTO.src} 1200w`} sizes="(min-width: 980px) 50vw, 100vw" alt="" width={IA_HERO_PHOTO.width} height={IA_HERO_PHOTO.height} fetchPriority="high" />
           )}
           <AutopilotConsole />
-          {IA_HERO_PHOTO && <p className="note photo-note">Illustrations : une personne fictive, et ce que chacun construit à la J6.</p>}
         </div>
       </div>
     </div>
