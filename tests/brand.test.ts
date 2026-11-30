@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { BRAND_COLORS, CANVAS, IMAGE_PROMPT_MAX, VIDEO_PROMPT_MAX, brandedImagePrompt, brandedVideoPrompt, defaultKeyword, headlineParts, headlineSize } from "@/lib/marketing/brand";
+import { BRAND_COLORS, CANVAS, IMAGE_PROMPT_MAX, VIDEO_PROMPT_MAX, brandedImagePrompt, brandedVideoPrompt, showsPeople, defaultKeyword, headlineParts, headlineSize } from "@/lib/marketing/brand";
 import { composeVisual } from "@/lib/marketing/compose";
 
 describe("charte des visuels générés (Ben, 03/10)", () => {
@@ -62,4 +62,17 @@ describe("charte des visuels générés (Ben, 03/10)", () => {
     const view = new DataView(png.buffer, png.byteOffset);
     expect([view.getUint32(16), view.getUint32(20)]).toEqual([1080, 1350]);
   }, 30_000);
+
+  it("la description des personnes de la marque n'est ajoutée que si le plan montre des personnes", () => {
+    expect(brandedVideoPrompt("[Push in] A security analyst reading a report", "cert")).toContain("cybersecurity professionals");
+    expect(brandedVideoPrompt("[Tracking shot] A shop owner closing up", "ia")).toContain("entrepreneurs");
+    expect(brandedVideoPrompt("[Static shot] Hands on a keyboard at dusk", "cert")).toContain("cybersecurity professionals");
+    const street = brandedVideoPrompt("[Tracking shot] An empty street in Dakar at dusk, warm shop lights", "cert");
+    expect(street).not.toContain("cybersecurity professionals");
+    expect(street).toContain("Cinematic documentary look");
+    expect(street).toContain("no text");
+    expect(brandedVideoPrompt("[Push in] An empty meeting room, chairs pushed in", "ia")).not.toContain("entrepreneurs");
+    expect(showsPeople("a notebook open on a wooden desk")).toBe(false);
+    expect(showsPeople("Two colleagues talking")).toBe(true);
+  });
 });

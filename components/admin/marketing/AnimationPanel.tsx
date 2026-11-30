@@ -39,7 +39,7 @@ export function AnimationPanel({ postId, defaultFormat, initial, footageAvailabl
         <fieldset className="mt-2 flex flex-col gap-1">
           <legend className="font-semibold">Moteur</legend>
           <label className="flex items-start gap-2"><input type="radio" name={`engine-${postId}`} checked={!footage} onChange={() => setFootage(false)} className="mt-1" />Animation : textes et éléments du produit sur le fond de la marque</label>
-          <label className="flex items-start gap-2"><input type="radio" name={`engine-${postId}`} checked={footage} onChange={() => setFootage(true)} className="mt-1" />Les deux : un clip MiniMax derrière 1 à 3 scènes (personnes au travail), les textes animés par-dessus. Chaque plan de 6 s est facturé par MiniMax.</label>
+          <label className="flex items-start gap-2"><input type="radio" name={`engine-${postId}`} checked={footage} onChange={() => setFootage(true)} className="mt-1" />Les deux : un clip MiniMax derrière 1 à 3 scènes, les textes animés par-dessus. Claude choisit chaque plan d’après le sujet : une personne, un lieu, un détail ou un objet. Chaque plan de 6 s est facturé par MiniMax.</label>
         </fieldset>
       )}
       <button type="button" disabled={pending} onClick={() => run(async () => {
