@@ -77,9 +77,22 @@
 .ial .tile.coach { border-color: var(--green); }
 .ial .tile.coach .av { background: var(--on-night); }
 .ial .live-note { margin-top: 10px; font: 500 .8rem/1.4 var(--mono); color: var(--muted); }
-.ial .facts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; padding: 0; list-style: none; }
-.ial .facts li { font: 600 .9rem/1.2 var(--body); padding: 8px 12px; border-radius: 8px; background: var(--sheet); border: 1.5px solid var(--line); }
-.ial .facts li b { color: var(--green-ink); }
+.ial .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; max-width: 30rem; margin-top: 22px; padding: 0; list-style: none; }
+.ial .facts li { display: flex; align-items: center; gap: 10px; min-width: 0; font: 600 .92rem/1.2 var(--body); padding: 11px 12px; border-radius: 12px; background: var(--sheet); border: 1.5px solid var(--line); box-shadow: 0 6px 16px -12px rgba(7,26,51,.35); }
+.ial .facts li b { color: var(--ink); }
+.ial .facts .fact-icon { flex: none; width: 20px; height: 20px; color: var(--green-ink); }
+/* The hero's right side: the autopilot card, over a photo when there is one (Ben, 30/11). */
+.ial .hero-visual { position: relative; }
+.ial .hero-visual.has-photo { display: grid; }
+.ial .hero-photo { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; object-position: 50% 30%; border-radius: 22px; background: var(--night-2); }
+.ial .hero-visual.has-photo .live-zone { margin: -64px 12px 0; }
+.ial .hero-visual.has-photo .live-zone .note { display: none; }
+.ial .hero-visual .photo-note { margin-top: 12px; }
+@media (min-width: 980px) {
+  .ial .hero-visual.has-photo { display: block; }
+  .ial .hero-photo { aspect-ratio: 4 / 5; }
+  .ial .hero-visual.has-photo .live-zone { position: absolute; top: 28px; right: -18px; width: min(92%, 400px); margin: 0; }
+}
 .ial .dayplan { display: grid; gap: 0; grid-template-columns: minmax(0, 1fr); border: 2px solid var(--ink); border-radius: 12px; overflow: hidden; background: var(--sheet); }
 @media (min-width: 820px) {
   .ial .dayplan { grid-template-columns: 1fr 1.6fr 1fr 1.6fr 1fr; }

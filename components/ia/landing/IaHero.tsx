@@ -1,0 +1,50 @@
+import { CalendarDays, Code2, TrendingUp, Users } from "lucide-react";
+import Link from "next/link";
+
+import { AutopilotConsole } from "@/components/ia/landing/AutopilotConsole";
+import { IA_COMPANY, IA_HERO_PHOTO } from "@/lib/ia-brand";
+
+/**
+ * The Bâtisseur IA hero (Ben, 30/11: as close as possible to his visual):
+ * the headline, one sentence, four facts with their icons, the booking
+ * button; on the right the autopilot card over a photo. Every figure comes
+ * from the program (days, capacity) or from what the offer already says
+ * (5 h days, 30 days of follow-up); no « most requested » badge, which
+ * nothing could back up.
+ */
+export function IaHero({ days, capacity, book, bookLabel, next, diagnostic }: { days: number; capacity: number; book: string; bookLabel: string; next: { day: string; left: number; capacity: number } | null; diagnostic: string }) {
+  const facts = [
+    { Icon: CalendarDays, text: <span><b>{days}</b> journées de 5 h</span> },
+    { Icon: Users, text: <span><b>{capacity}</b> places par groupe</span> },
+    { Icon: TrendingUp, text: <span><b>30 jours</b> de suivi</span> },
+    { Icon: Code2, text: <span>Sans <b>savoir coder</b></span> },
+  ];
+  return (
+    <div className="hero">
+      <div className="wrap hero-grid">
+        <div>
+          <div className="kicker"><span>Formation bootcamp</span><span>en direct</span><span>en français</span></div>
+          <h1>Bâtissez votre entreprise <em>autonome</em> avec l’IA.</h1>
+          <p className="lede">Une formation pratique, le week-end, pour apprendre à <b>automatiser</b>, <b>structurer</b> et <b>faire évoluer</b> votre activité avec l’intelligence artificielle : en {days} journées, vous construisez vous-même le système qui fait tourner votre entreprise. Une formation {IA_COMPANY}.</p>
+          <ul className="facts">
+            {facts.map(({ Icon, text }, i) => <li key={i}><Icon className="fact-icon" aria-hidden />{text}</li>)}
+          </ul>
+          <div className="hero-cta" id="reserver">
+            <Link className="btn btn-go btn-big" href={book}>{bookLabel} →</Link>
+            {next && <span className="next-group">Prochain groupe : {next.day} · <b>{next.left} place{next.left > 1 ? "s" : ""} sur {next.capacity}</b></span>}
+            <p className="soft">Vous hésitez encore ? <Link href={diagnostic}>Mesurez l’autonomie de votre entreprise</Link> en 3 minutes.</p>
+          </div>
+        </div>
+        <div className={"hero-visual" + (IA_HERO_PHOTO ? " has-photo" : "")}>
+          {IA_HERO_PHOTO && (
+            // A decorative picture of a fictional person: never presented as a participant or a testimonial.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img className="hero-photo" src={IA_HERO_PHOTO} alt="" width={900} height={1000} fetchPriority="high" />
+          )}
+          <AutopilotConsole />
+          {IA_HERO_PHOTO && <p className="note photo-note">Illustrations : une personne fictive, et ce que chacun construit à la J6.</p>}
+        </div>
+      </div>
+    </div>
+  );
+}

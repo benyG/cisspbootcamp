@@ -5,6 +5,12 @@
  */
 
 export const IA_COMPANY = "ExamBoot";
+/**
+ * The hero photo of the landing page: a public file (public/ia/hero.webp)
+ * of a fictional person, no text in it. null = the hero shows the autopilot
+ * card alone. Set the path once the file is committed.
+ */
+export const IA_HERO_PHOTO: string | null = null;
 export const IA_TEAM = "L’équipe Bâtisseur IA";
 /** Closing lines of every Bâtisseur IA e-mail. */
 export const IA_SIGNATURE = `${IA_TEAM}\n${IA_COMPANY}`;
