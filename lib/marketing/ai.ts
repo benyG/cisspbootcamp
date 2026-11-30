@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 
+import { writeText } from "@/lib/ai/writer";
 import { aiBudgetGate, recordAiUsage } from "@/lib/ai-usage-server";
 
 import { ALL_DESTINATIONS, ALL_PILLARS, ANGLES, ART_DIRECTION, type Angle, CHANNELS, type Channel, type Destination, FORMATS, type Format, IA_ART_DIRECTION, type MarketingKind, type Pillar, destinationsFor, formatRule, pillarsFor } from "./plan";
@@ -148,7 +149,6 @@ export type GenerateInput = {
 };
 
 export async function generateVariants(input: GenerateInput): Promise<StudioResult> {
-  if (!process.env.ANTHROPIC_API_KEY) return { ok: false, error: "La clé ANTHROPIC_API_KEY n'est pas configurée sur le serveur." };
   const kind = input.kind ?? "cert";
   const destination = input.destination ?? (kind === "ia" ? "ia_diagnostic" : "scanner");
   const pillarLabel = input.pillar ? (input.pillarLine?.label ?? ALL_PILLARS[input.pillar].label) : "";
@@ -169,33 +169,26 @@ export async function generateVariants(input: GenerateInput): Promise<StudioResu
     "Écris trois variantes.",
   ].filter((l): l is string => l !== null).join("\n");
 
+  const out = await writeText({
+    feature: "studio",
+    system: kind === "ia" ? IA_STUDIO_SYSTEM : STUDIO_SYSTEM,
+    prompt,
+    maxTokens: 12000,
+    effort: "medium",
+    json: { name: "studio_variants", schema: VARIANTS_SCHEMA as unknown as Record<string, unknown> },
+    failure: "La génération a échoué. Réessayez.",
+  });
+  if (!out.ok) {
+    if (out.kind === "refusal") return { ok: false, error: "Le modèle a refusé cette demande. Reformulez la consigne." };
+    if (out.kind === "max_tokens") return { ok: false, error: "Réponse trop longue, coupée. Réessayez avec une consigne plus courte." };
+    return { ok: false, error: out.error };
+  }
   try {
-    const gate = await aiBudgetGate("studio");
-    if (!gate.ok) return { ok: false, error: gate.error };
-    const client = new Anthropic();
-    const response = await client.beta.messages.create({
-      model: MARKETING_MODEL,
-      max_tokens: 12000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      system: [{ type: "text", text: kind === "ia" ? IA_STUDIO_SYSTEM : STUDIO_SYSTEM, cache_control: { type: "ephemeral" } }],
-      output_config: { effort: "medium", format: { type: "json_schema", schema: VARIANTS_SCHEMA } },
-      messages: [{ role: "user", content: prompt }],
-    });
-    await recordAiUsage("studio", response);
-    if (response.stop_reason === "refusal") return { ok: false, error: "Le modèle a refusé cette demande. Reformulez la consigne." };
-    if (response.stop_reason === "max_tokens") return { ok: false, error: "Réponse trop longue, coupée. Réessayez avec une consigne plus courte." };
-    const text = response.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text").map((b) => b.text).join("");
-    const parsed = JSON.parse(text) as { variants: Variant[] };
+    const parsed = JSON.parse(out.text) as { variants: Variant[] };
     const variants = parsed.variants.filter((v) => v.text?.trim()).slice(0, 3);
     return variants.length ? { ok: true, variants } : { ok: false, error: "Aucune variante exploitable. Réessayez." };
-  } catch (error) {
-    if (error instanceof Anthropic.APIError) {
-      console.error(`[marketing] Claude API ${error.status}: ${error.message}`);
-      return { ok: false, error: `Le service d'IA a répondu ${error.status}. Réessayez dans un instant.` };
-    }
-    console.error("[marketing]", error);
-    return { ok: false, error: "La génération a échoué. Réessayez." };
+  } catch {
+    return { ok: false, error: "La réponse n'est pas lisible. Réessayez." };
   }
 }
 
@@ -214,32 +207,17 @@ Message personnel, pas une publicité : prénom, un détail de son diagnostic (s
 export type FollowupInput = { facts: string; channel: "whatsapp" | "email"; person: string; segment: string; offer: string; link: string; kind?: MarketingKind };
 
 export async function draftFollowup(input: FollowupInput): Promise<{ ok: true; text: string } | { ok: false; error: string }> {
-  if (!process.env.ANTHROPIC_API_KEY) return { ok: false, error: "La clé ANTHROPIC_API_KEY n'est pas configurée sur le serveur." };
-  try {
-    const gate = await aiBudgetGate("followup");
-    if (!gate.ok) return { ok: false, error: gate.error };
-    const client = new Anthropic();
-    const response = await client.beta.messages.create({
-      model: MARKETING_MODEL,
-      max_tokens: 2000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      system: [{ type: "text", text: input.kind === "ia" ? IA_FOLLOWUP_SYSTEM : FOLLOWUP_SYSTEM, cache_control: { type: "ephemeral" } }],
-      output_config: { effort: "low" },
-      messages: [{ role: "user", content: `FAITS SUR ${input.kind === "ia" ? "L'ENTRÉE" : "LA COHORTE"} :\n${input.facts}\n\nLA PERSONNE :\n${input.person}\n\nPourquoi on la relance : ${input.segment}\nCe qu'on lui propose : ${input.offer}\nLe lien [LIEN] mène à : ${input.link}\nCanal : ${input.channel === "whatsapp" ? "WhatsApp (pas d'objet, ton oral)" : "e-mail (commence par une ligne « Objet : … »)"}.\n\nÉcris le message. Le lien s'écrit [LIEN].` }],
-    });
-    await recordAiUsage("followup", response);
-    if (response.stop_reason === "refusal") return { ok: false, error: "Le modèle a refusé cette demande." };
-    const text = response.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text").map((b) => b.text).join("").trim();
-    return text.length > 30 ? { ok: true, text } : { ok: false, error: "Message vide. Réessayez." };
-  } catch (error) {
-    if (error instanceof Anthropic.APIError) {
-      console.error(`[marketing] Claude API ${error.status}: ${error.message}`);
-      return { ok: false, error: `Le service d'IA a répondu ${error.status}. Réessayez dans un instant.` };
-    }
-    console.error("[marketing]", error);
-    return { ok: false, error: "La rédaction a échoué. Réessayez." };
-  }
+  const out = await writeText({
+    feature: "followup",
+    system: input.kind === "ia" ? IA_FOLLOWUP_SYSTEM : FOLLOWUP_SYSTEM,
+    prompt: `FAITS SUR ${input.kind === "ia" ? "L'ENTRÉE" : "LA COHORTE"} :\n${input.facts}\n\nLA PERSONNE :\n${input.person}\n\nPourquoi on la relance : ${input.segment}\nCe qu'on lui propose : ${input.offer}\nLe lien [LIEN] mène à : ${input.link}\nCanal : ${input.channel === "whatsapp" ? "WhatsApp (pas d'objet, ton oral)" : "e-mail (commence par une ligne « Objet : … »)"}.\n\nÉcris le message. Le lien s'écrit [LIEN].` ,
+    maxTokens: 2000,
+    effort: "low",
+    failure: "La rédaction a échoué. Réessayez.",
+  });
+  if (!out.ok) return { ok: false, error: out.error };
+  const text = out.text.trim();
+  return text.length > 30 ? { ok: true, text } : { ok: false, error: "Message vide. Réessayez." };
 }
 
 // --- Topic ideas (Ben, 29/09) ---------------------------------------------
@@ -299,7 +277,6 @@ Règles des idées :
 const FORMAT_CHANNELS = Object.entries(FORMATS).map(([k, f]) => `${k} (${f.label}) : ${f.channels.join(", ")}`).join("\n");
 
 export async function suggestTopics(input: { facts: string; insights: string; recent: string; news: string; kind?: MarketingKind; editorial?: string; pillarKeys?: string[] }): Promise<{ ok: true; ideas: TopicIdea[] } | { ok: false; error: string }> {
-  if (!process.env.ANTHROPIC_API_KEY) return { ok: false, error: "La clé ANTHROPIC_API_KEY n'est pas configurée sur le serveur." };
   const prompt = [
     input.editorial ?? `Piliers : ${Object.entries(pillarsFor(input.kind ?? "cert")).map(([k, p]) => `${k} (${p.label})`).join(", ")}.`,
     "",
@@ -319,32 +296,21 @@ export async function suggestTopics(input: { facts: string; insights: string; re
     "",
     "Propose 10 sujets.",
   ].join("\n");
+  const out = await writeText({
+    feature: "ideas",
+    system: input.kind === "ia" ? IA_IDEAS_SYSTEM : IDEAS_SYSTEM,
+    prompt,
+    maxTokens: 8000,
+    effort: "medium",
+    json: { name: "topic_ideas", schema: ideasSchema(input.kind ?? "cert", input.pillarKeys) as unknown as Record<string, unknown> },
+    failure: "La recherche d'idées a échoué. Réessayez.",
+  });
+  if (!out.ok) return { ok: false, error: out.error };
   try {
-    const gate = await aiBudgetGate("ideas");
-    if (!gate.ok) return { ok: false, error: gate.error };
-    const client = new Anthropic();
-    const response = await client.beta.messages.create({
-      model: MARKETING_MODEL,
-      max_tokens: 8000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      system: [{ type: "text", text: input.kind === "ia" ? IA_IDEAS_SYSTEM : IDEAS_SYSTEM, cache_control: { type: "ephemeral" } }],
-      output_config: { effort: "medium", format: { type: "json_schema", schema: ideasSchema(input.kind ?? "cert", input.pillarKeys) } },
-      messages: [{ role: "user", content: prompt }],
-    });
-    await recordAiUsage("ideas", response);
-    if (response.stop_reason === "refusal") return { ok: false, error: "Le modèle a refusé cette demande." };
-    if (response.stop_reason === "max_tokens") return { ok: false, error: "Réponse coupée. Réessayez." };
-    const text = response.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text").map((b) => b.text).join("");
-    const ideas = (JSON.parse(text) as { ideas: TopicIdea[] }).ideas.filter((i) => i.title && (FORMATS[i.format]?.channels as readonly string[] | undefined)?.includes(i.channel) && (!input.pillarKeys?.length || input.pillarKeys.includes(i.pillar)));
+    const ideas = (JSON.parse(out.text) as { ideas: TopicIdea[] }).ideas.filter((i) => i.title && (FORMATS[i.format]?.channels as readonly string[] | undefined)?.includes(i.channel) && (!input.pillarKeys?.length || input.pillarKeys.includes(i.pillar)));
     return ideas.length ? { ok: true, ideas: ideas.slice(0, 10) } : { ok: false, error: "Aucune idée exploitable. Réessayez." };
-  } catch (error) {
-    if (error instanceof Anthropic.APIError) {
-      console.error(`[marketing] Claude API ${error.status}: ${error.message}`);
-      return { ok: false, error: `Le service d'IA a répondu ${error.status}. Réessayez dans un instant.` };
-    }
-    console.error("[marketing]", error);
-    return { ok: false, error: "La recherche d'idées a échoué. Réessayez." };
+  } catch {
+    return { ok: false, error: "La réponse n'est pas lisible. Réessayez." };
   }
 }
 

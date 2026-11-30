@@ -143,6 +143,19 @@ export const CHECKS: Check[] = [
     },
   },
   {
+    id: "openai",
+    name: "IA de rédaction ChatGPT (OpenAI)",
+    role: "Posts, idées et relances écrits par ChatGPT quand vous le choisissez dans le Studio",
+    run: async () => {
+      if (!set("OPENAI_API_KEY")) return { status: "off", detail: "Non configuré : le Studio écrit avec Claude. Pour proposer ChatGPT, ajoutez OPENAI_API_KEY.", fix: ["platform.openai.com › API keys : créez une clé.", vercelEnv(["OPENAI_API_KEY", "OPENAI_MODEL"])] };
+      const base = (process.env.OPENAI_BASE_URL ?? "https://api.openai.com").replace(/\/$/, "");
+      const res = await timed(`${base}/v1/models`, { headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}` } });
+      if (res.status === 401) return { status: "fail", detail: "OpenAI refuse la clé.", fix: ["platform.openai.com › API keys : créez une nouvelle clé.", vercelEnv(["OPENAI_API_KEY"])] };
+      if (!res.ok) return { status: "warn", detail: `OpenAI a répondu ${res.status}.` };
+      return { status: "ok", detail: "Clé acceptée. Le modèle se choisit dans le Studio (ou OPENAI_MODEL)." };
+    },
+  },
+  {
     id: "meta",
     name: "Facebook / Instagram (Meta)",
     role: "Publication sur Facebook",

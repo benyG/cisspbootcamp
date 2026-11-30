@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { auth } from "@/auth";
+import { loadWriterSettings, saveWriterSettings } from "@/lib/ai/writer";
+import { writerSettingsSchema } from "@/lib/ai/writer-settings";
 import { prisma } from "@/lib/db";
 import { type ImageRow, type VideoRow, deletePostCore, generatePostVisual, refreshPostVideos, setPostPublished, setTestThreshold, startPostVideo } from "@/lib/admin-ops/content";
 import { MAX_IMAGE_BYTES } from "@/lib/linkedin";
@@ -19,6 +21,18 @@ async function requireAdmin() {
 const id = z.coerce.number().int().positive();
 
 export type { StudioVariant } from "@/lib/marketing/studio";
+
+/** Claude or ChatGPT writes the Studio's texts (Ben, 30/11). */
+export async function saveWriter(input: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
+  await requireAdmin();
+  const parsed = writerSettingsSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Choix invalide : vérifiez le nom du modèle." };
+  const before = await loadWriterSettings();
+  await saveWriterSettings(parsed.data);
+  await prisma.actionLog.create({ data: { type: "ai_writer_changed", payload: { from: before.provider, to: parsed.data.provider, model: parsed.data.provider === "openai" ? parsed.data.openaiModel : parsed.data.claudeModel } } }).catch(() => undefined);
+  revalidatePath("/admin/marketing");
+  return { ok: true };
+}
 
 /** Ten subject ideas (Ben, 29/09). */
 export async function suggestTopicIdeas(input: { cohortId: number; withNews: boolean }) {

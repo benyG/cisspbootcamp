@@ -54,6 +54,7 @@ Les outils appellent les mêmes fonctions que l'admin, avec la même validation 
 | `mark_followup_done` | Relance envoyée à la main, inscription inachevée traitée | « Envoyé », « Traité » |
 | `seat_hold` | Garder une place 48 h, la libérer | Fiche prospect |
 | `draft_followup` | Rédiger une relance personnelle (IA), sans l'envoyer | Studio › Relances |
+| `writer_settings` | Lit ou change l’IA qui écrit les posts, idées et relances : Claude ou ChatGPT, et le modèle | Studio › Rédiger avec |
 | `suggest_post_topics` | Dix idées de sujets (IA), actualité en option | Studio |
 | `generate_posts` | Trois variantes (IA), rangées en brouillons à valider | Studio |
 | `edit_post` | Modifier un post non publié (le lien suivi reste) | Studio |
