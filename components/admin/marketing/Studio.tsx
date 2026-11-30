@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 
 import { generatePosts, savePost, type StudioVariant, suggestTopicIdeas } from "@/app/admin/marketing/actions";
 import type { NewsItem, TopicIdea } from "@/lib/marketing/ai";
+import { EMPTY_SHEET, SHEET_FIELDS, type TopicSheet, sheetIsEmpty } from "@/lib/marketing/instructions";
 
 type Option = { value: string; label: string };
 type PillarOption = Option & { destination: string; examples: readonly string[] };
@@ -26,6 +27,7 @@ export function Studio({ cohortId, channels, pillars, formats, destinations, ia 
   const [destination, setDestination] = useState(destFor(pillars[0].value));
   const [topic, setTopic] = useState("");
   const [brief, setBrief] = useState("");
+  const [sheet, setSheet] = useState<TopicSheet>(EMPTY_SHEET);
   const [variants, setVariants] = useState<StudioVariant[]>([]);
   const [meta, setMeta] = useState<Meta | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -65,14 +67,15 @@ export function Studio({ cohortId, channels, pillars, formats, destinations, ia 
     setPillar(i.pillar);
     setFormat(formats.find((f) => f.value === i.format)?.channels.includes(i.channel) ? i.format : "standard");
     setDestination(has(i.destination) ? i.destination : destFor(i.pillar));
-    setTopic(`${i.title}\nAccroche proposée : ${i.hook}${i.source ? `\nSource à citer : ${i.source}` : ""}`);
+    setTopic(`${i.title}${i.source ? `\nSource à citer : ${i.source}` : ""}`);
+    setSheet({ audience: i.audience, opening: i.opening, mainIdea: i.mainIdea, offer: i.offer, cta: i.cta });
     document.getElementById("studio-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   const generate = () =>
     start(async () => {
       setError(null);
-      const result = await generatePosts({ cohortId, channel, pillar, format, topic, destination, brief });
+      const result = await generatePosts({ cohortId, channel, pillar, format, topic, destination, brief, sheet: sheetIsEmpty(sheet) ? undefined : sheet });
       if (result.ok) {
         setVariants(result.variants);
         setMeta({ channel, pillar, format, topic: topic.split("\n")[0].slice(0, 240) });
@@ -105,9 +108,11 @@ export function Studio({ cohortId, channels, pillars, formats, destinations, ia 
               <li key={k} className="rounded-lg border border-line bg-white p-3 text-sm">
                 <p className="text-xs text-muted">{pillars.find((p) => p.value === i.pillar)?.label} · {formats.find((f) => f.value === i.format)?.label} · {channels.find((c) => c.value === i.channel)?.label} · lien vers {destinations.find((d) => d.value === i.destination)?.label.toLowerCase() ?? i.destination}</p>
                 <p className="mt-1 font-semibold">{i.title}</p>
-                <p className="mt-0.5 italic">« {i.hook} »</p>
-                <p className="mt-0.5 text-muted">{i.why}{i.source && <> · <a href={i.source} target="_blank" rel="noopener" className="underline">source</a></>}</p>
-                <button type="button" onClick={() => pickIdea(i)} className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-1 font-semibold">Utiliser ce sujet</button>
+                <dl className="mt-2 grid gap-1.5">
+                  {SHEET_FIELDS.map((f) => <div key={f.key}><dt className="text-xs font-extrabold tracking-[.04em] text-muted uppercase">{f.label}</dt><dd className="mt-0.5">{i[f.key]}</dd></div>)}
+                </dl>
+                {i.source && <p className="mt-1 text-muted"><a href={i.source} target="_blank" rel="noopener" className="underline">Source de l’actualité</a></p>}
+                <button type="button" onClick={() => pickIdea(i)} className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-1 font-semibold">Utiliser cette fiche</button>
               </li>
             ))}
           </ul>
@@ -126,8 +131,20 @@ export function Studio({ cohortId, channels, pillars, formats, destinations, ia 
       </div>
       <label className="flex flex-col gap-1 text-sm"><span className="font-medium">Sujet</span>
         <textarea value={topic} onChange={(e) => setTopic(e.target.value)} rows={2} maxLength={600} placeholder="Choisissez une idée ci-dessus, un exemple ci-dessous, ou écrivez le vôtre" className={input} /></label>
+      {!sheetIsEmpty(sheet) && (
+        <details open className="rounded-lg border border-line bg-slate-50 p-3">
+          <summary className="cursor-pointer text-sm font-semibold">Fiche du sujet <span className="font-normal text-muted">· les posts s’écrivent d’après elle ; modifiez-la si besoin</span></summary>
+          <div className="mt-2 grid gap-2">
+            {SHEET_FIELDS.map((f) => (
+              <label key={f.key} className="flex flex-col gap-1 text-sm"><span className="font-medium">{f.label}</span>
+                <textarea value={sheet[f.key]} onChange={(e) => setSheet({ ...sheet, [f.key]: e.target.value })} rows={2} maxLength={600} placeholder={f.hint} className={input} /></label>
+            ))}
+            <button type="button" onClick={() => setSheet(EMPTY_SHEET)} className="justify-self-start text-sm text-muted underline">Retirer la fiche</button>
+          </div>
+        </details>
+      )}
       <div className="flex flex-wrap gap-1.5">
-        {examples.map((x) => <button key={x} type="button" onClick={() => setTopic(x)} className="rounded-full border border-line bg-white px-2.5 py-0.5 text-xs">{x}</button>)}
+        {examples.map((x) => <button key={x} type="button" onClick={() => { setTopic(x); setSheet(EMPTY_SHEET); }} className="rounded-full border border-line bg-white px-2.5 py-0.5 text-xs">{x}</button>)}
       </div>
       <label className="flex flex-col gap-1 text-sm"><span className="font-medium">Ce que je veux dire, facultatif</span>
         <textarea value={brief} onChange={(e) => setBrief(e.target.value)} rows={2} maxLength={1200} placeholder={ia ? "Une anecdote de construction, votre avis, une question reçue… ou une consigne (« viser les commerçants à Abidjan »)" : "Une anecdote d'appel, votre avis, une question reçue… ou une consigne (« viser les RSSI au Sénégal »)"} className={input} /></label>

@@ -3,6 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { writeText } from "@/lib/ai/writer";
 import { aiBudgetGate, recordAiUsage } from "@/lib/ai-usage-server";
 
+import { CISSP_WRITING_RULES, IA_WRITING_RULES, POST_WRITING_RULES, type TopicSheet, TOPIC_SHEET_RULES, sheetForModel } from "./instructions";
 import { ALL_DESTINATIONS, ALL_PILLARS, ANGLES, ART_DIRECTION, type Angle, CHANNELS, type Channel, type Destination, FORMATS, type Format, IA_ART_DIRECTION, type MarketingKind, type Pillar, destinationsFor, formatRule, pillarsFor } from "./plan";
 
 /**
@@ -30,6 +31,10 @@ ${HONESTY}
 
 Le lien s'écrit exactement [LIEN] dans le texte ; il sera remplacé par un lien suivi. Chaque post se termine toujours par l'appel à l'action : une phrase qui dit ce que la personne trouvera en cliquant, puis [LIEN] (seuls les hashtags peuvent venir après). Sa destination est donnée avec chaque demande : la formation, ou la demande de devis pour un sujet qui parle aux entreprises.
 
+${POST_WRITING_RULES}
+
+${CISSP_WRITING_RULES}
+
 ${ART_DIRECTION}
 
 Pour chaque variante, donne un brief visuel court et concret qui respecte strictement cette direction artistique : ce qu'on voit, le texte à l'écran (5 à 8 mots, un mot ou un chiffre fort à mettre en vert), le cadrage, et la description en anglais de la photographie seule pour le générateur d'images (personnes fictives : jamais Ben, jamais un élève présenté comme réel).
@@ -52,6 +57,10 @@ ${IA_HONESTY}
 - Dates, places, prix ne viennent que des FAITS. Pour les posts de valeur, tu peux t'appuyer sur des connaissances établies (ce que fait un formulaire, une base de données, un paiement en ligne, un e-mail automatique), sans aucun chiffre de marché qui ne soit pas fourni. Une actualité ne se cite que si elle est fournie avec sa source, et la source se mentionne.
 
 Le lien s'écrit exactement [LIEN] dans le texte ; il sera remplacé par un lien suivi. Chaque post se termine toujours par l'appel à l'action : une phrase qui dit ce que la personne trouvera en cliquant, puis [LIEN] (seuls les hashtags peuvent venir après). Sa destination est donnée avec chaque demande : la formation, ou la demande de devis pour un sujet qui parle aux entreprises.
+
+${POST_WRITING_RULES}
+
+${IA_WRITING_RULES}
 
 ${IA_ART_DIRECTION}
 
@@ -146,6 +155,8 @@ export type GenerateInput = {
   editorial?: string;
   /** The pillar's name and intent as Ben set them. */
   pillarLine?: { label: string; intent: string };
+  /** The subject sheet (audience, opening scene, main idea, offer, call to action); absent for a subject typed by hand. */
+  sheet?: Partial<TopicSheet>;
 };
 
 export async function generateVariants(input: GenerateInput): Promise<StudioResult> {
@@ -160,8 +171,9 @@ export async function generateVariants(input: GenerateInput): Promise<StudioResu
     "",
     `Canal : ${CHANNELS[input.channel].label}. ${CHANNEL_RULES[input.channel]}`,
     `Format visuel : ${CHANNELS[input.channel].format}.`,
-    input.pillar ? `Pilier éditorial : ${pillarLabel}.${input.pillarLine?.intent ? ` ${input.pillarLine.intent}` : ""}${input.pillar === "offre" ? "" : " C'est un post de valeur : il intéresse d'abord, l'offre n'arrive qu'avec l'action finale, en une phrase."}` : null,
+    input.pillar ? `Pilier éditorial : ${pillarLabel}.${input.pillarLine?.intent ? ` ${input.pillarLine.intent}` : ""}${input.pillar === "offre" ? "" : " C'est un post de valeur : l'idée utile passe d'abord ; l'offre est nommée dans le corps du post, sans prendre le dessus, puis revient avec l'action finale."}` : null,
     input.topic ? `Sujet : ${input.topic}` : input.angle ? `Angle : ${ANGLES[input.angle]}.` : null,
+    sheetForModel(input.sheet),
     `Format : ${FORMATS[input.format ?? "standard"].label}. ${formatRule(input.format ?? "standard", kind)}`,
     `Le lien [LIEN] mène à : ${ALL_DESTINATIONS[destination].forModel}.`,
     input.brief ? `Ce que Ben veut dire, ou sa consigne (sa parole : tu peux la reprendre, sans rien y ajouter de factuel) : ${input.brief}` : null,
@@ -222,7 +234,8 @@ export async function draftFollowup(input: FollowupInput): Promise<{ ok: true; t
 
 // --- Topic ideas (Ben, 29/09) ---------------------------------------------
 
-export type TopicIdea = { pillar: Pillar; format: Format; channel: Channel; destination: Destination; title: string; hook: string; why: string; source: string };
+/** A subject sheet (Ben, 30/11): the subject, its sheet, and the channel, format and link it was built for. It replaces the title / hook / why idea. */
+export type TopicIdea = TopicSheet & { pillar: Pillar; format: Format; channel: Channel; destination: Destination; title: string; source: string };
 
 const ideasSchema = (kind: MarketingKind, pillarKeys?: string[]) => ({
   type: "object",
@@ -234,15 +247,18 @@ const ideasSchema = (kind: MarketingKind, pillarKeys?: string[]) => ({
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["pillar", "format", "channel", "destination", "title", "hook", "why", "source"],
+        required: ["pillar", "format", "channel", "destination", "title", "audience", "opening", "mainIdea", "offer", "cta", "source"],
         properties: {
           pillar: { type: "string", enum: pillarKeys?.length ? pillarKeys : Object.keys(pillarsFor(kind)) },
           format: { type: "string", enum: Object.keys(FORMATS) },
           channel: { type: "string", enum: Object.keys(CHANNELS) },
           destination: { type: "string", enum: Object.keys(destinationsFor(kind)) },
           title: { type: "string", description: "Le sujet en une phrase, 12 mots au plus." },
-          hook: { type: "string", description: "La première ligne du post, telle qu'elle serait écrite." },
-          why: { type: "string", description: "Pourquoi ce sujet maintenant, en une phrase, pour Ben : quelle donnée ou quelle actualité l'inspire." },
+          audience: { type: "string", description: "Le public visé et la situation dans laquelle il peut se reconnaître (une à deux phrases)." },
+          opening: { type: "string", description: "La scène d'ouverture, concrète, et la question, la difficulté ou la décision qu'elle fait apparaître (deux phrases)." },
+          mainIdea: { type: "string", description: "L'idée principale que le lecteur doit retenir (une phrase)." },
+          offer: { type: "string", description: "L'offre qui correspond au sujet et la raison pour laquelle elle intéresserait ce public (une à deux phrases, faits fournis seulement)." },
+          cta: { type: "string", description: "L'appel à l'action commercial principal : ce que le lecteur pourra faire ou trouver après le clic (une phrase)." },
           source: { type: "string", description: "L'URL de l'actualité utilisée, sinon une chaîne vide." },
         },
       },
@@ -254,25 +270,29 @@ const IDEAS_SYSTEM = `Tu es le responsable éditorial de Ben, coach CISSP certif
 
 ${HONESTY}
 
-Règles des idées :
+${TOPIC_SHEET_RULES}
+
+Règles de choix :
 - La LIGNE ÉDITORIALE fournie fixe les piliers, leur part des posts, la destination de leur lien, le public, le ton, les convictions et ce qu'il faut éviter : elle prime sur tout le reste, sauf les règles d'honnêteté. Répartis les 10 sujets selon les parts indiquées ; n'utilise que les piliers listés, avec la destination indiquée pour chacun.
-- Chaque sujet doit donner envie à quelqu'un qui n'est pas encore en formation de s'arrêter et de se dire « tiens, c'est intéressant ». Préfère une notion précise et concrète à un thème vague.
-- Varie les formats et les canaux. Respecte les formats possibles par canal.
+- Respecte les formats possibles par canal.
 - Ce que les prospects disent et font (leurs objectifs, leurs questions, leurs verdicts) aide à choisir parmi les sujets possibles. Ne cite jamais leurs phrases, ne les reconnais jamais : reformule le besoin.
 - Évite les sujets déjà traités ce mois-ci.
-- Une actualité ne sert que si elle est fournie avec sa source ; ne rapporte que ce qu'elle dit.`;
+- Une actualité ne sert que si elle est fournie avec sa source ; ne rapporte que ce qu'elle dit.
+${CISSP_WRITING_RULES.split("\n").slice(1).join("\n")}`;
 
 const IA_IDEAS_SYSTEM = `Tu es le responsable éditorial du Bâtisseur IA, la formation d'ExamBoot, francophone. Ne nomme jamais Ben : on parle au nom d'ExamBoot et de son équipe. Tu proposes des sujets de posts pour LinkedIn, WhatsApp et TikTok, destinés à des chefs d'entreprise, des indépendants et des porteurs de projet d'Afrique francophone et de la diaspora, qui ont une activité ou la lancent, ne savent pas coder et veulent bâtir leur entreprise autonome avec l'IA : le système qui vend, encaisse, communique et se pilote, construit par eux avec Claude Code, sous leur contrôle.
 
 ${IA_HONESTY}
 
-Règles des idées :
+${TOPIC_SHEET_RULES}
+
+Règles de choix :
 - La LIGNE ÉDITORIALE fournie fixe les piliers, leur part des posts, la destination de leur lien, le public, le ton, les convictions et ce qu'il faut éviter : elle prime sur tout le reste, sauf les règles d'honnêteté. Répartis les 10 sujets selon les parts indiquées ; n'utilise que les piliers listés, avec la destination indiquée pour chacun.
-- Chaque sujet doit donner envie à quelqu'un qui n'est pas encore en formation de s'arrêter et de se dire « tiens, c'est intéressant ». Préfère une notion précise et concrète à un thème vague.
-- Varie les formats et les canaux. Respecte les formats possibles par canal.
+- Respecte les formats possibles par canal.
 - Ce que les entrepreneurs ont répondu au diagnostic (leur activité, les tâches qui leur coûtent du temps, leurs outils) aide à choisir parmi les sujets possibles. Agrégats seulement, jamais une personne.
 - Évite les sujets déjà traités ce mois-ci.
-- Une actualité ne sert que si elle est fournie avec sa source ; ne rapporte que ce qu'elle dit.`;
+- Une actualité ne sert que si elle est fournie avec sa source ; ne rapporte que ce qu'elle dit.
+${IA_WRITING_RULES.split("\n").slice(1).join("\n")}`;
 
 const FORMAT_CHANNELS = Object.entries(FORMATS).map(([k, f]) => `${k} (${f.label}) : ${f.channels.join(", ")}`).join("\n");
 
