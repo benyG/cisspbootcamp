@@ -1,5 +1,7 @@
 import { z } from "zod/v4";
 
+import { loadWriterSettings, saveWriterSettings } from "@/lib/ai/writer";
+import { CLAUDE_WRITER_MODELS, OPENAI_MODEL_PATTERN, WRITER_PROVIDERS, chooseWriter } from "@/lib/ai/writer-settings";
 import { createAdCampaign, setAdActive, setAdSpend } from "@/lib/admin-ops/ads";
 import { markBetDone, setBetDecision } from "@/lib/admin-ops/analyst";
 import { createCohort, markCampaignDone, updateCohort } from "@/lib/admin-ops/cohorts";
@@ -422,4 +424,30 @@ export const animations = defineTool({
   },
 });
 
-export const WRITE_TOOLS: readonly ToolDef[] = [updateLead, recordCallOutcomeTool, markFollowupDone, seatHold, draftFollowupTool, suggestPostTopics, generatePosts, editPost, schedulePost, promoCodes, adCampaigns, cohorts, setPlaybookMode, analystDecision, sendTestEmail, animations];
+export const writerSettings = defineTool({
+  name: "writer_settings",
+  title: "IA de rédaction : Claude ou ChatGPT",
+  description: "Lit, ou change, l'IA qui écrit les posts, les idées de sujets, les relances et les brouillons automatiques : Claude (modèle au choix) ou ChatGPT (modèle OpenAI au choix). Sans argument : l'état actuel, et si la clé ChatGPT est ajoutée sur Vercel. Change seulement ce qui est donné. Réversible ; la clé OPENAI_API_KEY ne s'ajoute que sur Vercel, jamais ici.",
+  level: "write",
+  input: z.object({
+    provider: z.enum(WRITER_PROVIDERS).optional(),
+    claudeModel: z.enum(CLAUDE_WRITER_MODELS).optional(),
+    openaiModel: z.string().trim().max(64).regex(OPENAI_MODEL_PATTERN).or(z.literal("")).optional().describe("Nom exact du modèle OpenAI ; vide = la variable OPENAI_MODEL"),
+  }),
+  run: async (args) => {
+    const before = await loadWriterSettings();
+    const changed = args.provider !== undefined || args.claudeModel !== undefined || args.openaiModel !== undefined;
+    const next = changed ? await saveWriterSettings({ ...before, ...Object.fromEntries(Object.entries(args).filter(([, v]) => v !== undefined)) }) : before;
+    const choice = chooseWriter(next, process.env);
+    return {
+      ok: true,
+      message: changed ? "Réglage enregistré." : "Réglage actuel.",
+      reglage: next,
+      cleChatGptAjoutee: Boolean(process.env.OPENAI_API_KEY),
+      pret: choice.ok,
+      probleme: choice.ok ? null : choice.error,
+    };
+  },
+});
+
+export const WRITE_TOOLS: readonly ToolDef[] = [updateLead, recordCallOutcomeTool, markFollowupDone, seatHold, draftFollowupTool, suggestPostTopics, writerSettings, generatePosts, editPost, schedulePost, promoCodes, adCampaigns, cohorts, setPlaybookMode, analystDecision, sendTestEmail, animations];

@@ -40,7 +40,7 @@ describe("MCP requests (lot 3)", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("the catalogue has 87 tools with unique names and object schemas", () => {
-    expect(ALL_TOOLS.length).toBe(87);
+    expect(ALL_TOOLS.length).toBe(88);
     expect(new Set(ALL_TOOLS.map((t) => t.name)).size).toBe(ALL_TOOLS.length);
     for (const t of toolListing(ALL_TOOLS)) {
       expect(t.inputSchema.type).toBe("object");

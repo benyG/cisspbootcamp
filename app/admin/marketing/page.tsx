@@ -7,6 +7,8 @@ import { AnimationPanel } from "@/components/admin/marketing/AnimationPanel";
 import { ImagePanel } from "@/components/admin/marketing/ImagePanel";
 import { LinkedinPublish } from "@/components/admin/marketing/LinkedinPublish";
 import { VideoPanel } from "@/components/admin/marketing/VideoPanel";
+import { WriterPicker } from "@/components/admin/marketing/WriterPicker";
+import { loadWriterSettings } from "@/lib/ai/writer";
 import { examBootEnabled } from "@/lib/examboot/client";
 import { cockpit, cohortFacts, followupSegments, libraryWithResults, marketingCohorts, recentPosts } from "@/lib/marketing/data";
 import { CANVAS, defaultKeyword } from "@/lib/marketing/brand";
@@ -40,7 +42,7 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
     );
   }
 
-  const [facts, settings] = await Promise.all([cohortFacts(selected.id), loadMarketingSettings()]);
+  const [facts, settings, writer] = await Promise.all([cohortFacts(selected.id), loadMarketingSettings(), loadWriterSettings()]);
   if (!facts) return null;
   const threshold = settings.testThreshold;
   const kind = marketingKind(facts.program);
@@ -107,6 +109,7 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
         <p className="mt-1 mb-3 text-sm text-muted">
           Les idées et les posts suivent votre ligne éditoriale : {pillars.map((p) => `${p.label} ${p.share} %`).join(" · ")}. <Link href={`/admin/marketing/ligne-editoriale?public=${kind}`} className="font-semibold underline">Modifier la ligne éditoriale</Link>
         </p>
+        <WriterPicker initial={{ provider: writer.provider, claudeModel: writer.claudeModel, openaiModel: writer.openaiModel }} openaiKey={Boolean(process.env.OPENAI_API_KEY)} openaiEnvModel={process.env.OPENAI_MODEL ?? ""} />
         <Studio
           key={facts.id}
           ia={ia}
