@@ -6,6 +6,7 @@ import { examBootEnabled } from "@/lib/examboot/client";
 import { ACTIVITIES, HOURS, type IaDiagnosis, TASKS, TOOLS } from "@/lib/ia-diagnostic";
 import { iaUrl } from "@/lib/ia-domain";
 import { type NewsItem, type TopicIdea, type Variant, draftFollowup, generateVariants, searchNews, suggestTopics } from "@/lib/marketing/ai";
+import { SHEET_FIELDS, type TopicSheet } from "@/lib/marketing/instructions";
 import { activePillars, editorialForModel, loadEditorial } from "@/lib/marketing/editorial";
 import { audienceInsights, cohortFacts, factsForModel, recentPosts, recentTestStats } from "@/lib/marketing/data";
 import { ALL_DESTINATIONS, ALL_PILLARS, CHANNELS, FORMATS, IA_SEGMENTS, type MarketingKind, POST_CODE_PATTERN, type SegmentKey, destinationsFor, marketingKind, newPostCode, pillarOf, pillarsFor, trackedLink, withLink } from "@/lib/marketing/plan";
@@ -23,6 +24,8 @@ const pillar = z.enum(Object.keys(ALL_PILLARS) as [keyof typeof ALL_PILLARS, ...
 const format = z.enum(Object.keys(FORMATS) as [keyof typeof FORMATS, ...Array<keyof typeof FORMATS>]);
 const destination = z.enum(Object.keys(ALL_DESTINATIONS) as [keyof typeof ALL_DESTINATIONS, ...Array<keyof typeof ALL_DESTINATIONS>]);
 const id = z.coerce.number().int().positive();
+/** The subject sheet, field by field (lib/marketing/instructions.ts). */
+const sheetSchema = z.object(Object.fromEntries(SHEET_FIELDS.map((f) => [f.key, z.string().trim().max(600).default("")])) as Record<keyof TopicSheet, z.ZodDefault<z.ZodString>>);
 
 export type StudioVariant = Variant & { code: string; link: string; destination: keyof typeof ALL_DESTINATIONS };
 
@@ -71,13 +74,13 @@ export async function topicIdeas(input: { cohortId: number; withNews: boolean })
 }
 
 /** Three variants for a channel, a pillar, a format and a subject, each with its own tracked link. */
-export async function generateStudioPosts(input: { cohortId: number; channel: string; pillar: string; format: string; topic: string; destination: string; brief: string }): Promise<{ ok: true; variants: StudioVariant[] } | { ok: false; error: string }> {
-  const parsed = z.object({ cohortId: id, channel, pillar, format, topic: z.string().trim().max(600), destination, brief: z.string().trim().max(1200) }).safeParse(input);
+export async function generateStudioPosts(input: { cohortId: number; channel: string; pillar: string; format: string; topic: string; destination: string; brief: string; sheet?: Partial<TopicSheet> }): Promise<{ ok: true; variants: StudioVariant[] } | { ok: false; error: string }> {
+  const parsed = z.object({ cohortId: id, channel, pillar, format, topic: z.string().trim().max(600), destination, brief: z.string().trim().max(1200), sheet: sheetSchema.optional() }).safeParse(input);
   if (!parsed.success) return { ok: false, error: "Choisissez un canal, un pilier, un format et une destination." };
   const d = parsed.data;
   if (!(FORMATS[d.format].channels as readonly string[]).includes(d.channel)) return { ok: false, error: `Le format « ${FORMATS[d.format].label} » ne convient pas à ${CHANNELS[d.channel].label}.` };
   if (d.destination === "test" && !examBootEnabled()) return { ok: false, error: "Le test d'entraînement n'est pas activé sur le site : choisissez une autre destination." };
-  if (!d.topic && !d.brief) return { ok: false, error: "Donnez un sujet (ou choisissez une idée), ou écrivez ce que vous voulez dire." };
+  if (!d.topic && !d.brief && !d.sheet) return { ok: false, error: "Donnez un sujet (ou choisissez une idée), ou écrivez ce que vous voulez dire." };
   const settings = await loadMarketingSettings();
   const [facts, tests] = await Promise.all([cohortFacts(d.cohortId), recentTestStats(settings.testThreshold)]);
   if (!facts) return { ok: false, error: "Cohorte introuvable." };
@@ -85,7 +88,7 @@ export async function generateStudioPosts(input: { cohortId: number; channel: st
   const mismatch = audienceError(kind, d.pillar, d.destination);
   if (mismatch) return { ok: false, error: mismatch };
   const line = await loadEditorial(kind);
-  const result = await generateVariants({ kind, editorial: editorialForModel(line), pillarLine: line.pillars[d.pillar], facts: factsForModel(facts, kind === "ia" ? null : tests.stats), channel: d.channel, pillar: d.pillar, format: d.format, topic: d.topic, destination: d.destination, brief: d.brief });
+  const result = await generateVariants({ kind, editorial: editorialForModel(line), pillarLine: line.pillars[d.pillar], facts: factsForModel(facts, kind === "ia" ? null : tests.stats), channel: d.channel, pillar: d.pillar, format: d.format, topic: d.topic, sheet: d.sheet, destination: d.destination, brief: d.brief });
   if (!result.ok) return result;
   return {
     ok: true,

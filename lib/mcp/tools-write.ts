@@ -138,7 +138,7 @@ export const draftFollowupTool = defineTool({
 export const suggestPostTopics = defineTool({
   name: "suggest_post_topics",
   title: "Idées de sujets",
-  description: "Dix idées de sujets de posts pour une cohorte (IA), tirées de ce que disent et font les prospects et de ce qui a déjà été publié ; avec l'actualité du web si withNews. Rien n'est enregistré.",
+  description: "Dix fiches de sujet pour une cohorte (IA) : titre, public et situation, scène d'ouverture, idée à retenir, offre, appel à l'action, canal, format, pilier et destination du lien. Tirées de ce que disent et font les prospects et de ce qui a déjà été publié ; avec l'actualité du web si withNews. Rien n'est enregistré. Passez la fiche choisie à generate_posts (champ sheet).",
   level: "write",
   input: z.object({ cohortId: z.number().int().positive(), withNews: z.boolean().default(false) }),
   run: async (args) => {
@@ -163,6 +163,7 @@ export const generatePosts = defineTool({
     destination: z.enum(keys(ALL_DESTINATIONS)),
     topic: z.string().trim().max(600).default(""),
     brief: z.string().trim().max(1200).default("").describe("Ce que Ben veut dire, en quelques phrases"),
+    sheet: z.object({ audience: z.string().max(600).default(""), opening: z.string().max(600).default(""), mainIdea: z.string().max(600).default(""), offer: z.string().max(600).default(""), cta: z.string().max(600).default("") }).optional().describe("La fiche du sujet, telle que suggest_post_topics la renvoie (audience, opening, mainIdea, offer, cta) : le post s'écrit d'après elle"),
   }),
   run: async (args) => {
     const r = await generateStudioPosts(args);

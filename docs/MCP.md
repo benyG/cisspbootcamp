@@ -55,8 +55,8 @@ Les outils appellent les mêmes fonctions que l'admin, avec la même validation 
 | `seat_hold` | Garder une place 48 h, la libérer | Fiche prospect |
 | `draft_followup` | Rédiger une relance personnelle (IA), sans l'envoyer | Studio › Relances |
 | `writer_settings` | Lit ou change l’IA qui écrit les posts, idées et relances : Claude ou ChatGPT, et le modèle | Studio › Rédiger avec |
-| `suggest_post_topics` | Dix idées de sujets (IA), actualité en option | Studio |
-| `generate_posts` | Trois variantes (IA), rangées en brouillons à valider | Studio |
+| `suggest_post_topics` | Dix fiches de sujet (IA) : public, scène d’ouverture, idée à retenir, offre, appel à l’action, canal, format, lien ; actualité en option | Studio |
+| `generate_posts` | Trois variantes (IA) écrites d’après la fiche du sujet (champ `sheet`), rangées en brouillons à valider | Studio |
 | `edit_post` | Modifier un post non publié (le lien suivi reste) | Studio |
 | `schedule_post` | Programmer ou déprogrammer un post LinkedIn | Studio › Programmer |
 | `promo_codes` | Code partenaire, codes de parrainage, activer / désactiver | Codes promo |

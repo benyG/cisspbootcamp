@@ -79,8 +79,25 @@ describe("studio : appel au modèle", () => {
     expect(create.mock.calls[0][0].system[0].text).toContain("sans aucun chiffre de marché");
   });
 
+  it("la fiche du sujet est la matière du post, et les consignes du programme s'appliquent", async () => {
+    create.mockResolvedValue({ stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify({ variants: [variant] }) }] });
+    await generateVariants({ facts: "Cohorte : test", channel: "linkedin", pillar: "carriere", topic: "Le réflexe du manager", sheet: { audience: "Un chef d'équipe", opening: "2 h du matin", mainIdea: "Décider avant", offer: "Le bootcamp", cta: "Analyser son profil" }, brief: "" });
+    const request = create.mock.calls[0][0];
+    expect(request.messages[0].content).toContain("FICHE DU SUJET");
+    expect(request.messages[0].content).toContain("Scène d’ouverture : 2 h du matin");
+    expect(request.messages[0].content).toContain("l'offre est nommée dans le corps du post");
+    expect(request.system[0].text).toContain("Nomme l'offre dans le corps du post");
+    expect(request.system[0].text).toContain("Pour le CISSP Bootcamp");
+    expect(request.system[0].text).not.toContain("Pour le Bâtisseur IA");
+    await generateVariants({ kind: "ia", facts: "Entrée : test", channel: "linkedin", pillar: "offre", topic: "x", brief: "" });
+    const ia = create.mock.calls[1][0];
+    expect(ia.system[0].text).toContain("Une seule offre par post");
+    expect(ia.system[0].text).not.toContain("Pour le CISSP Bootcamp");
+    expect(ia.system[0].text).toContain("ne nomme jamais Ben");
+  });
+
   it("idées : JSON structuré, et une idée au format impossible pour son canal est écartée", async () => {
-    const idea = { pillar: "methode", format: "cas", channel: "linkedin", destination: "test", title: "Le réflexe du manager", hook: "Un incident à 2 h du matin…", why: "Beaucoup d'objectifs parlent de méthode.", source: "" };
+    const idea = { pillar: "methode", format: "cas", channel: "linkedin", destination: "test", title: "Le réflexe du manager", audience: "Un ingénieur sécurité promu chef d'équipe.", opening: "2 h du matin : une alerte, et personne ne sait qui décide.", mainIdea: "Décider qui tranche avant l'incident.", offer: "Le bootcamp travaille ce réflexe de décision.", cta: "Analyser son profil gratuitement.", source: "" };
     create.mockResolvedValue({ stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify({ ideas: [idea, { ...idea, format: "carrousel", channel: "tiktok" }] }) }] });
     const result = await suggestTopics({ facts: "Cohorte : test", insights: "- réussir malgré le travail", recent: "", news: "" });
     expect(result).toMatchObject({ ok: true, ideas: [idea] });
@@ -89,6 +106,9 @@ describe("studio : appel au modèle", () => {
     expect(request.messages[0].content).toContain("réussir malgré le travail");
     expect(request.messages[0].content).toContain("Aucune : n'en invente pas.");
     expect(request.system[0].text).toContain("Ne cite jamais leurs phrases");
+    expect(request.system[0].text).toContain("le public visé et la situation dans laquelle il peut se reconnaître");
+    expect(request.output_config.format.schema.properties.ideas.items.required).toEqual(expect.arrayContaining(["audience", "opening", "mainIdea", "offer", "cta"]));
+    expect(request.output_config.format.schema.properties.ideas.items.properties).not.toHaveProperty("hook");
   });
 
   it("actualité : recherche web, reprise d'un tour en pause, sources obligatoires", async () => {
