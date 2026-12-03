@@ -46,7 +46,7 @@ export const IA_ART_DIRECTION = [
   "Direction artistique « Nuit et vert », version Bâtisseur IA :",
   "- Fond bleu nuit #071A33, un seul accent vert #17B890, blanc cassé #F7F8F6 ; rien d'autre.",
   "- Typographie Inter Tight très grasse pour le titre (un seul mot ou chiffre en vert), Inter pour le reste. Beaucoup d'espace vide.",
-  "- Photographie réelle, jamais d'illustration générique : entrepreneurs et indépendants africains francophones, 28 à 50 ans, dans leur activité (boutique, atelier, cabinet, bureau partagé, comptoir), un ordinateur portable ou un téléphone en main, lumière naturelle chaude, attitude concentrée et fière.",
+  "- Photographie réelle, jamais d'illustration générique : la scène suit le contexte réel du public du post (porteur de projet qui prépare un lancement, cabinet de conseil, commerce structuré, équipe de service, site de distribution), avec une action ou un objet visible qui soutient l'idée d'ouverture ; pas toujours un écran en main. Les personnes, quand il y en a, sont africaines francophones, fictives, 25 à 55 ans, au travail, lumière naturelle chaude ; enseignes, textes d'interface et logos hors de l'image.",
   "- Interdits : robot, humanoïde, cerveau lumineux, visage en circuits, code vert façon Matrix, hologramme, main robotique, stock photo souriant face caméra.",
   "- Signature graphique : une fine ligne verte de progression en 6 points (les 6 journées), et « Bâtisseur IA » en bas à gauche.",
   "- Vidéo : plans lents et stables, caméra à l'épaule discrète, étalonnage froid dans les ombres et chaud sur la peau, texte à l'écran court en Inter Tight blanche, vert pour le mot clé. Un écran peut apparaître flou, jamais lisible.",
@@ -140,29 +140,30 @@ export function destinationsFor(kind: MarketingKind): Record<string, { label: st
 
 /** Post formats, with what the model must produce and where they fit. */
 export const FORMATS = {
-  standard: { label: "Post classique", channels: ["linkedin", "whatsapp_status", "whatsapp_group", "tiktok"], rule: "Accroche, développement court, une seule action." },
-  notion: { label: "« C'est quoi… ? »", channels: ["linkedin", "whatsapp_status", "whatsapp_group", "tiktok"], rule: "Une seule notion du domaine (un sigle, un concept, un métier), expliquée simplement avec un exemple concret de la vie d'une entreprise, en quelques phrases. L'accroche est la question « C'est quoi, au juste, … ? ». Se termine par une invitation à en apprendre plus." },
+  standard: { label: "Post classique", channels: ["linkedin", "whatsapp_status", "whatsapp_group", "tiktok"], rule: "Choisis l’ouverture adaptée au sujet : annonce claire, observation, récit bref ou comparaison. Donne la valeur du sujet et termine par le CTA lié." },
+  notion: { label: "« C'est quoi… ? »", channels: ["linkedin", "whatsapp_status", "whatsapp_group", "tiktok"], rule: "Ouvre sur une situation où connaître la notion change une décision. Donne ensuite le terme, une explication accessible et un exemple. Le CTA correspond à la destination." },
   le_saviez_vous: { label: "Le saviez-vous ?", channels: ["linkedin", "whatsapp_status", "whatsapp_group", "tiktok"], rule: "Un fait surprenant mais vrai et vérifiable du domaine (une origine, une règle méconnue, une idée reçue corrigée), puis pourquoi il compte, en quelques phrases. Aucun chiffre qui ne soit pas fourni ou établi." },
-  cas: { label: "Mini-cas « Que feriez-vous ? »", channels: ["linkedin", "whatsapp_group", "tiktok"], rule: "Une situation de manager sécurité en 3 à 5 phrases, une question à choix (A, B, C, D), invitation à répondre en commentaire ; la réponse commentée sera donnée plus tard. Pas de réponse dans le post." },
+  cas: { label: "Mini-cas : une décision", channels: ["linkedin", "whatsapp_group", "tiktok"], rule: "Présente une décision de cybersécurité et son enjeu. Donne au moins un critère pour décider, ou montre un arbitrage et sa conséquence. Une question ouverte peut enrichir le cas. Termine par le CTA lié." },
   mythe: { label: "Mythe ou réalité", channels: ["linkedin", "whatsapp_status", "whatsapp_group", "tiktok"], rule: "Une idée reçue répandue, puis la réalité, expliquée simplement." },
   erreur: { label: "Erreur fréquente", channels: ["linkedin", "whatsapp_group", "tiktok"], rule: "Une erreur fréquente des candidats ou des professionnels, pourquoi elle coûte, comment l'éviter." },
   comparatif: { label: "Comparatif", channels: ["linkedin", "whatsapp_group"], rule: "Deux options côte à côte (certifications, parcours, méthodes) : pour qui, ce que ça demande, ce que ça apporte. Honnête, sans dénigrer." },
   checklist: { label: "Checklist en 5 points", channels: ["linkedin", "whatsapp_status", "whatsapp_group"], rule: "Cinq points courts et concrets, numérotés." },
   carrousel: { label: "Carrousel LinkedIn", channels: ["linkedin"], rule: "Le texte du post, puis le contenu de 6 à 8 diapositives dans le brief visuel (une idée par diapositive, titre de 6 mots au plus)." },
-  sondage: { label: "Sondage LinkedIn", channels: ["linkedin"], rule: "Une question et 4 réponses de 30 caractères au plus, écrites à la fin du texte sous « Options du sondage : », puis une phrase qui annonce le lien." },
-  coulisses: { label: "Coulisses du métier", channels: ["linkedin", "whatsapp_status", "tiktok"], rule: "Un moment vrai de la vie de coach ou du métier de la sécurité (une question souvent posée, une observation, une idée qui surprend), sans détailler la méthode de la formation, sans inventer d'élève, de chiffre ni de témoignage." },
-  face_camera: { label: "Face caméra « 3 conseils en 30 s »", channels: ["tiktok"], rule: "Script parlé par Ben face caméra : une accroche, trois conseils, une action. Le storyboard suit le script." },
+  sondage: { label: "Sondage LinkedIn", channels: ["linkedin"], rule: "Pose une question précise et donne le contexte. Ajoute quatre options de 30 caractères au plus sous « Options du sondage », avant le CTA et [LIEN]. N’annonce une suite que si elle est prévue." },
+  coulisses: { label: "Coulisses du métier", channels: ["linkedin", "whatsapp_status", "tiktok"], rule: "Montre un aspect vérifié du travail ou de la préparation. Explique en quoi il aide le lecteur. Si les faits ne décrivent aucune scène réelle, propose une illustration clairement signalée." },
+  face_camera: { label: "Face caméra « 3 conseils en 30 s »", channels: ["tiktok"], rule: "Script pour le porte-parole autorisé. Commence par une situation reconnaissable, développe les conseils demandés et termine par l’action liée. Aligne le storyboard sur ce script." },
   pov: { label: "« POV » TikTok", channels: ["tiktok"], rule: "Format « POV : vous … » mis en scène, situation reconnaissable par un candidat ou un professionnel de la cyber." },
 } as const satisfies Record<string, { label: string; channels: readonly Channel[]; rule: string }>;
 export type Format = keyof typeof FORMATS;
 
 /** Formats whose rule speaks to certification candidates get an IA version. */
 const IA_FORMAT_RULES: Partial<Record<Format, string>> = {
-  cas: "Une situation d'entrepreneur en 3 à 5 phrases (une tâche répétitive qui coûte du temps), une question à choix (A, B, C, D) sur la façon de l'automatiser, invitation à répondre en commentaire ; la réponse commentée sera donnée plus tard. Pas de réponse dans le post.",
+  cas: "Présente une situation de lancement, de gestion ou de travail en équipe. Montre où ça coince, une façon de l’organiser avec l’IA et ce que les personnes gardent sous leur contrôle. Termine par le CTA de l’offre.",
   erreur: "Une erreur fréquente quand on veut automatiser son entreprise ou utiliser l'IA (tout faire d'un coup, ne pas relire, confier ses secrets), pourquoi elle coûte, comment l'éviter.",
-  comparatif: "Deux options côte à côte (logiciel du marché, agence, application sur mesure construite avec Claude Code, ne rien changer) : pour qui, ce que ça demande, ce que ça coûte. Honnête, sans dénigrer.",
-  coulisses: "Ce qui se passe réellement dans le Bâtisseur IA, ou dans la construction de ce site avec Claude Code, sans inventer de participant, de chiffre ni de témoignage.",
-  pov: "Format « POV : vous … » mis en scène, situation reconnaissable par un entrepreneur ou un indépendant (relances oubliées, devis à refaire, WhatsApp débordé).",
+  comparatif: "Compare deux manières de traiter un besoin concret selon leur usage, leur mise en place et le contrôle que l’équipe garde. Utilise un coût uniquement s’il figure dans les faits.",
+  coulisses: "Pars d’un élément vérifié de Bâtisseur IA ou d’un exemple signalé comme tel. Montre ce que le public peut en apprendre pour son projet ou son activité.",
+  face_camera: "Script pour l’équipe Bâtisseur IA. Montre une situation métier dès la première phrase, donne les conseils demandés et termine par l’action liée. Le storyboard suit le script.",
+  pov: "Montre une scène reconnaissable du public visé : lancement, activité existante ou coordination d’équipe. Fais voir le problème puis la différence concrète qu’apporte la nouvelle façon de travailler.",
 };
 
 export function formatRule(format: Format, kind: MarketingKind): string {

@@ -42,7 +42,14 @@ describe("ligne éditoriale (Ben, 27/11)", () => {
     expect(text).toContain("decouverte « Le saviez-vous ? »");
     expect(text).not.toContain("bootcamp « Pourquoi un bootcamp »");
     expect(text).toContain("À éviter absolument");
-    expect(text).toContain("chaque post se termine toujours par une phrase d'action, puis [LIEN]");
+    expect(text).toContain("chaque post nomme l'offre et se termine par une seule action, puis [LIEN]");
+    expect(text).toContain("à l'intérieur des règles du système");
+    expect(text).not.toContain("La vente en dehors du pilier");
+  });
+
+  it("une ligne enregistrée avant le 03/12 perd l'interdiction de vendre hors du pilier Offre", () => {
+    const saved = { ...DEFAULT_EDITORIAL.cert, avoid: "- Le jargon non expliqué.\n- La vente en dehors du pilier « Offre et cohorte ».\n- Les chiffres sans source." };
+    expect(readEditorial("cert", saved).avoid).toBe("- Le jargon non expliqué.\n- Les chiffres sans source.");
   });
 
   it("refuse une ligne invalide et retombe sur les valeurs proposées", () => {

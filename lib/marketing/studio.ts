@@ -60,6 +60,7 @@ export async function topicIdeas(input: { cohortId: number; withNews: boolean })
   const active = activePillars(line);
   const result = await suggestTopics({
     kind,
+    program: cohort.program,
     editorial: editorialForModel(line),
     pillarKeys: active.map((p) => p.key),
     facts: factsForModel(facts, tests.stats),
@@ -88,7 +89,7 @@ export async function generateStudioPosts(input: { cohortId: number; channel: st
   const mismatch = audienceError(kind, d.pillar, d.destination);
   if (mismatch) return { ok: false, error: mismatch };
   const line = await loadEditorial(kind);
-  const result = await generateVariants({ kind, editorial: editorialForModel(line), pillarLine: line.pillars[d.pillar], facts: factsForModel(facts, kind === "ia" ? null : tests.stats), channel: d.channel, pillar: d.pillar, format: d.format, topic: d.topic, sheet: d.sheet, destination: d.destination, brief: d.brief });
+  const result = await generateVariants({ kind, program: facts.program, editorial: editorialForModel(line), pillarLine: line.pillars[d.pillar], facts: factsForModel(facts, kind === "ia" ? null : tests.stats), channel: d.channel, pillar: d.pillar, format: d.format, topic: d.topic, sheet: d.sheet, destination: d.destination, brief: d.brief });
   if (!result.ok) return result;
   return {
     ok: true,

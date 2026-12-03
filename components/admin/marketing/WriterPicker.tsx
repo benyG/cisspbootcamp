@@ -46,7 +46,7 @@ export function WriterPicker({ initial, openaiKey, openaiEnvModel }: { initial: 
       )}
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <button type="button" onClick={save} disabled={pending} className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-1.5 text-sm font-semibold">{pending ? "Enregistrement…" : "Enregistrer"}</button>
-        <p className="text-xs text-muted">Vaut pour les posts, les idées de sujets, les relances et les brouillons automatiques de la semaine. La veille d’actualité reste sur Claude (recherche web).</p>
+        <p className="text-xs text-muted">Vaut pour les posts, les fiches de sujet, les relances, les animations et les brouillons automatiques de la semaine. ChatGPT par défaut. La veille d’actualité reste sur Claude (recherche web).</p>
       </div>
       {note && <p className={"mt-2 rounded-lg px-2.5 py-1.5 text-sm " + (note.ok ? "bg-accent-soft text-accent-ink" : "bg-red-50 text-red-800")}>{note.text}</p>}
     </div>

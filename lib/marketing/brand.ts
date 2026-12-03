@@ -1,5 +1,6 @@
 import type { Channel, MarketingKind } from "./plan";
 import { IA_JOURNEES } from "@/lib/ia-days";
+import { MEDIA_IA_SCENE } from "@/lib/marketing/instructions";
 
 /**
  * The brand kit for generated media (Ben, 03/10): every MiniMax image and
@@ -41,11 +42,15 @@ const PHOTO_STYLE = [
 
 const AVOID = "Strictly no text, letters, numbers, logos or watermarks. Avoid: hooded hacker, Matrix code, padlocks, glowing shields, digital globes, handshakes, stock smiles at camera, neon, holograms.";
 
-/** Bâtisseur IA (Ben, 04/11): business owners at work, and no robot clichés. Kept in step with IA_ART_DIRECTION. */
+/**
+ * Bâtisseur IA (Ben, 04/11; 03/12: the scene follows the audience's real
+ * context, not always a freelancer on a laptop). No robot clichés. Kept in
+ * step with IA_ART_DIRECTION.
+ */
 const IA_PHOTO_STYLE = [
   "Style: realistic editorial documentary photo, 35mm lens, natural depth of field, real skin texture; not an illustration or 3D render.",
-  "People: Black African francophone entrepreneurs and freelancers, aged 28 to 50, women and men, smart casual clothes, working on a laptop or a phone, focused, not posing.",
-  "Place: their own credible, tidy business (shop counter, workshop, consulting office, co-working space) in a West or Central African city.",
+  MEDIA_IA_SCENE,
+  "People, when they appear: Black African francophone women and men, aged 25 to 55, fictional, smart casual clothes, focused, not posing, in a West or Central African city.",
   "Colour: warm light on skin, deep night-blue shadows (#071A33), off-white, one small touch of emerald green (#17B890); no other strong colour.",
   "Composition: calm, negative space, subject off-centre, lower third dark and quiet for a headline.",
 ].join(" ");
@@ -57,7 +62,7 @@ export type BrandKit = { photoStyle: string; avoid: string; videoPeople: string;
 
 export function brandKit(kind: MarketingKind = "cert"): BrandKit {
   return kind === "ia"
-    ? { photoStyle: IA_PHOTO_STYLE, avoid: IA_AVOID, videoPeople: "People: Black African francophone entrepreneurs aged 28 to 50 at work in their own business, on a laptop or a phone.", dots: IA_JOURNEES, signature: "Bâtisseur IA" }
+    ? { photoStyle: IA_PHOTO_STYLE, avoid: IA_AVOID, videoPeople: "People: Black African francophone women and men aged 25 to 55, fictional, naturally working in the context of the scene.", dots: IA_JOURNEES, signature: "Bâtisseur IA" }
     : { photoStyle: PHOTO_STYLE, avoid: AVOID, videoPeople: "People: Black African francophone cybersecurity professionals aged 30 to 45 in a credible workplace.", dots: PROGRESS_DOTS, signature: SIGNATURE };
 }
 
@@ -92,7 +97,7 @@ export function showsPeople(shot: string): boolean {
 /** A clip prompt (camera moves in brackets kept as Ben wrote them) with the brand's film rules; the people's description only when the shot shows people. */
 export function brandedVideoPrompt(prompt: string, kind: MarketingKind = "cert"): string {
   const kit = brandKit(kind);
-  const fixed = [VIDEO_STYLE, showsPeople(prompt) ? kit.videoPeople : null, kit.avoid].filter(Boolean).join(" ");
+  const fixed = [VIDEO_STYLE, kind === "ia" ? MEDIA_IA_SCENE : null, showsPeople(prompt) ? kit.videoPeople : null, kit.avoid].filter(Boolean).join(" ");
   const room = VIDEO_PROMPT_MAX - fixed.length - 2;
   return `${clip(prompt.trim(), room)}\n\n${fixed}`;
 }

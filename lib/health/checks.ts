@@ -145,9 +145,9 @@ export const CHECKS: Check[] = [
   {
     id: "openai",
     name: "IA de rédaction ChatGPT (OpenAI)",
-    role: "Posts, idées et relances écrits par ChatGPT quand vous le choisissez dans le Studio",
+    role: "Rédaction du Studio : posts, fiches, relances, animations (ChatGPT par défaut)",
     run: async () => {
-      if (!set("OPENAI_API_KEY")) return { status: "off", detail: "Non configuré : le Studio écrit avec Claude. Pour proposer ChatGPT, ajoutez OPENAI_API_KEY.", fix: ["platform.openai.com › API keys : créez une clé.", vercelEnv(["OPENAI_API_KEY", "OPENAI_MODEL"])] };
+      if (!set("OPENAI_API_KEY")) return { status: "fail", detail: "OPENAI_API_KEY manquant : le Studio écrit avec ChatGPT par défaut et ne peut rien rédiger. Ajoutez la clé, ou choisissez Claude dans le Studio.", fix: ["platform.openai.com › API keys : créez une clé.", vercelEnv(["OPENAI_API_KEY", "OPENAI_MODEL"])] };
       const base = (process.env.OPENAI_BASE_URL ?? "https://api.openai.com").replace(/\/$/, "");
       const res = await timed(`${base}/v1/models`, { headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}` } });
       if (res.status === 401) return { status: "fail", detail: "OpenAI refuse la clé.", fix: ["platform.openai.com › API keys : créez une nouvelle clé.", vercelEnv(["OPENAI_API_KEY"])] };

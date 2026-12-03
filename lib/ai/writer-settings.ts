@@ -1,9 +1,10 @@
 import { z } from "zod";
 
 /**
- * Which AI writes the posts, the subject ideas and the follow-ups (Ben,
- * 30/11: « je veux pouvoir choisir le modèle avec lequel les messages sont
- * produits »). Pure: the choice, the models offered, how a stored value and
+ * Which AI writes the posts, the subject ideas, the follow-ups and the
+ * animations (Ben, 30/11: « je veux pouvoir choisir le modèle avec lequel les
+ * messages sont produits »). ChatGPT by default (Ben, 03/12: it writes this
+ * kind of content better; Claude stays one click away). Pure: the choice, the models offered, how a stored value and
  * the environment resolve into what a call uses. Tested.
  */
 
@@ -20,7 +21,7 @@ export const DEFAULT_CLAUDE_MODEL = CLAUDE_WRITER_MODELS[0];
 export const OPENAI_MODEL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{1,63}$/;
 
 export const writerSettingsSchema = z.object({
-  provider: z.enum(WRITER_PROVIDERS).default("claude"),
+  provider: z.enum(WRITER_PROVIDERS).default("openai"),
   claudeModel: z.enum(CLAUDE_WRITER_MODELS).default(DEFAULT_CLAUDE_MODEL),
   /** Empty: the OPENAI_MODEL variable decides. */
   openaiModel: z.string().trim().max(64).refine((v) => v === "" || OPENAI_MODEL_PATTERN.test(v), "Nom de modèle invalide").default(""),
@@ -29,7 +30,7 @@ export type WriterSettings = z.infer<typeof writerSettingsSchema>;
 
 export const WRITER_KEY = "ai-writer";
 
-/** A stored value (or nothing, or something unreadable) → settings: Claude, the default model. */
+/** A stored value (or nothing, or something unreadable) → settings: ChatGPT, the model of OPENAI_MODEL. */
 export function resolveWriterSettings(raw: unknown): WriterSettings {
   const parsed = writerSettingsSchema.safeParse(raw ?? {});
   return parsed.success ? parsed.data : writerSettingsSchema.parse({});
