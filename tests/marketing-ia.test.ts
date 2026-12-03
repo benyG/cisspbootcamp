@@ -30,8 +30,9 @@ describe("marketing Bâtisseur IA, deux publics (Ben, 04/11)", () => {
   });
 
   it("adapte les formats qui parlent aux candidats", () => {
-    expect(formatRule("cas", "ia")).toContain("entrepreneur");
-    expect(formatRule("cas", "cert")).not.toContain("entrepreneur");
+    expect(formatRule("cas", "ia")).toContain("lancement");
+    expect(formatRule("cas", "cert")).toContain("cybersécurité");
+    expect(formatRule("cas", "cert")).not.toContain("A, B, C, D");
     expect(formatRule("standard", "ia")).toBe(formatRule("standard", "cert"));
   });
 
@@ -57,14 +58,18 @@ describe("marketing Bâtisseur IA, deux publics (Ben, 04/11)", () => {
     expect(iaRecommendations({ pace: paceFor(0, NOW, NOW), diagnosticsLast7Days: 3, diagnosedUnpaid: 0, daysSinceLastPost: 1 })[0]).toContain("complète");
   });
 
-  it("habille les visuels IA : entrepreneurs, pas de robot, un point par journée", () => {
+  it("habille les visuels IA : le contexte réel du public, pas de robot, un point par journée", () => {
     expect(brandKit("ia")).toMatchObject({ dots: 6, signature: "Bâtisseur IA" });
     expect(brandKit()).toMatchObject({ dots: 15, signature: "CISSP Bootcamp" });
     const image = brandedImagePrompt("A tailor checks orders on her phone", "ia");
-    expect(image).toContain("entrepreneurs");
+    expect(image).toContain("audience's actual working context");
+    expect(image).toContain("Black African francophone");
+    expect(image).not.toContain("on a laptop or a phone");
     expect(image).toContain("robots");
     expect(image).not.toContain("cybersecurity");
-    expect(brandedVideoPrompt("[Push in] A shop owner", "ia")).toContain("entrepreneurs");
+    expect(brandedVideoPrompt("[Push in] A shop owner", "ia")).toContain("Black African francophone women and men");
+    expect(brandedVideoPrompt("[Push in] An empty warehouse aisle", "ia")).toContain("audience's actual working context");
+    expect(brandedVideoPrompt("[Push in] An empty warehouse aisle", "ia")).not.toContain("Black African");
     expect(brandedImagePrompt("A CISO")).toContain("cybersecurity");
   });
 });

@@ -43,7 +43,7 @@ const CERT_TEXT = {
   audience: "Des professionnels de l'informatique et de la cybersécurité, en Afrique francophone et dans la diaspora, qui ne sont pas encore en formation. Ils font défiler leur fil : un post doit leur faire dire « tiens, c'est intéressant » et leur donner envie d'en apprendre plus. On attire par la curiosité et l'intérêt pour le métier, pas par la mécanique de la formation.",
   convictions: "- La sécurité est d'abord une affaire de décisions et de risques, pas seulement d'outils.\n- Comprendre une notion vaut mieux que réciter une définition.\n- Une certification compte quand elle s'appuie sur une vraie compréhension du métier.\n- Se former avec un cadre et un groupe aide à aller au bout.",
   tone: "Un professionnel qui partage ce qu'il trouve intéressant dans son métier, avec curiosité et simplicité. Une seule idée par post, un exemple concret. L'accroche pique la curiosité (une question, un fait surprenant mais vrai). La fin invite doucement à en apprendre plus.",
-  avoid: "- La méthodologie de la formation (déroulé des séances, rythme, outils de préparation, techniques de révision) : c'est pour ceux qui sont déjà inscrits.\n- Les posts qui supposent qu'on prépare déjà l'examen.\n- Le jargon non expliqué.\n- La vente en dehors du pilier « Offre et cohorte ».\n- Les chiffres de marché (salaires, nombre de postes) sans source.",
+  avoid: "- La méthodologie de la formation (déroulé des séances, rythme, outils de préparation, techniques de révision) : c'est pour ceux qui sont déjà inscrits.\n- Les posts qui supposent qu'on prépare déjà l'examen.\n- Le jargon non expliqué.\n- Les chiffres de marché (salaires, nombre de postes) sans source.",
   models: "C'est quoi, au juste, la GIA ?\n\nGestion des identités et des accès. Derrière le sigle, une question simple : qui a le droit de faire quoi, et comment le vérifie-t-on ?\n\nQuand un collaborateur quitte l'entreprise, son compte doit disparaître le jour même. Quand un stagiaire arrive, il ne doit voir que ce dont il a besoin. La GIA, c'est donner le bon accès, à la bonne personne, au bon moment, et pouvoir le prouver.\n\nC'est l'un des huit domaines du CISSP. Pour aller plus loin sur celui-ci et les sept autres, la formation en 15 jours : [LIEN]",
 };
 
@@ -51,7 +51,7 @@ const IA_TEXT = {
   audience: "Des chefs d'entreprise, des indépendants et des porteurs de projet d'Afrique francophone et de la diaspora, qui ne savent pas coder et ne sont pas encore en formation. Un post doit leur faire dire « tiens, c'est intéressant » et leur donner envie d'en apprendre plus.",
   convictions: "- L'IA sert l'entrepreneur, elle ne le remplace pas : il garde les décisions, les prix et ce qui est public.\n- Ne pas savoir coder n'empêche plus de construire ses propres outils.\n- Commencer petit, une tâche à la fois, et garder la main.",
   tone: "Une équipe qui explique simplement, avec des exemples tirés de la vie d'une petite entreprise (boutique, atelier, cabinet). Pas de jargon sans explication. Une seule idée par post. On parle au nom d'ExamBoot et de son équipe, jamais d'une personne.",
-  avoid: "- La méthode de la formation (déroulé des journées, Claude Code étape par étape, fiches réflexes) : c'est pour les participants.\n- Les gains chiffrés (heures, chiffre d'affaires) et les promesses.\n- Les robots, le futurisme, le vocabulaire de science-fiction.\n- La vente en dehors du pilier « Offre et dates ».",
+  avoid: "- La méthode de la formation (déroulé des journées, Claude Code étape par étape, fiches réflexes) : c'est pour les participants.\n- Les gains chiffrés (heures, chiffre d'affaires) et les promesses.\n- Les robots, le futurisme, le vocabulaire de science-fiction.",
   models: "C'est quoi, au juste, un agent IA ?\n\nUn assistant qui ne se contente pas de répondre : il agit. Il lit une demande de devis, prépare le devis, l'envoie pour validation, et relance si le client ne répond pas.\n\nLa différence avec un simple chatbot ? Il a des outils (votre catalogue, votre agenda, votre paiement) et des règles : ce qu'il fait seul, ce qu'il vous laisse décider.\n\nConstruire vos propres agents, pour votre activité, sans savoir coder : c'est le Bâtisseur IA. [LIEN]",
 };
 
@@ -84,7 +84,11 @@ export function editorialSchema(kind: MarketingKind) {
 /** A saved line, completed with the defaults for any missing or invalid part. Pure. */
 export function readEditorial(kind: MarketingKind, raw: unknown): EditorialLine {
   const parsed = editorialSchema(kind).safeParse(raw);
-  return parsed.success ? (parsed.data as EditorialLine) : DEFAULT_EDITORIAL[kind];
+  if (!parsed.success) return DEFAULT_EDITORIAL[kind];
+  const line = parsed.data as EditorialLine;
+  // Ben, 03/12: every post names the offer now; a line saved before still
+  // carrying the old « no selling outside the offer pillar » rule loses it.
+  return { ...line, avoid: line.avoid.split("\n").filter((l) => !/^-?\s*La vente en dehors du pilier/i.test(l.trim())).join("\n") };
 }
 
 /** The pillars that are on (weight above 0), largest share first, with their share in percent. */
@@ -98,14 +102,14 @@ export function activePillars(line: EditorialLine): Array<PillarLine & { key: st
 export function editorialForModel(line: EditorialLine): string {
   const pillars = activePillars(line).map((p) => `- ${p.key} « ${p.label} », ${p.share} % des posts : ${p.intent}${p.examples.length ? ` Exemples : ${p.examples.join(" ; ")}.` : ""} Lien vers : ${ALL_DESTINATIONS[p.destination as keyof typeof ALL_DESTINATIONS]?.label ?? p.destination}.`);
   return [
-    "LIGNE ÉDITORIALE (décidée par la direction : elle prime sur tout le reste, sauf les règles d'honnêteté)",
+    "LIGNE ÉDITORIALE (elle précise les publics, les piliers, les angles et le ton, à l'intérieur des règles du système : honnêteté, programme, format de sortie et destination)",
     `Public visé : ${line.audience}`,
     `Piliers et part des posts (seuls ces piliers existent) :\n${pillars.join("\n")}`,
     line.convictions && `Convictions à refléter :\n${line.convictions}`,
     line.tone && `Ton : ${line.tone}`,
     line.avoid && `À éviter absolument :\n${line.avoid}`,
-    "Appel à l'action : chaque post se termine toujours par une phrase d'action, puis [LIEN] (les hashtags peuvent suivre). Le lien mène à la formation, ou à la demande de devis pour un sujet qui parle aux entreprises, selon la destination du pilier.",
-    line.models && `Posts modèles (s'en inspirer pour le ton, le niveau et la longueur ; ne jamais les recopier) :\n${line.models}`,
+    "Appel à l'action : chaque post nomme l'offre et se termine par une seule action, puis [LIEN] (les hashtags peuvent suivre). L'action dépend de la DESTINATION donnée avec la demande.",
+    line.models && `Posts modèles (un traitement possible parmi d'autres, pour le ton et le niveau ; l'offre et le lien donnés avec la demande font foi ; ne jamais les recopier) :\n${line.models}`,
   ].filter(Boolean).join("\n\n");
 }
 

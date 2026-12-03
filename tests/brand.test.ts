@@ -65,13 +65,13 @@ describe("charte des visuels générés (Ben, 03/10)", () => {
 
   it("la description des personnes de la marque n'est ajoutée que si le plan montre des personnes", () => {
     expect(brandedVideoPrompt("[Push in] A security analyst reading a report", "cert")).toContain("cybersecurity professionals");
-    expect(brandedVideoPrompt("[Tracking shot] A shop owner closing up", "ia")).toContain("entrepreneurs");
+    expect(brandedVideoPrompt("[Tracking shot] A shop owner closing up", "ia")).toContain("naturally working in the context of the scene");
     expect(brandedVideoPrompt("[Static shot] Hands on a keyboard at dusk", "cert")).toContain("cybersecurity professionals");
     const street = brandedVideoPrompt("[Tracking shot] An empty street in Dakar at dusk, warm shop lights", "cert");
     expect(street).not.toContain("cybersecurity professionals");
     expect(street).toContain("Cinematic documentary look");
     expect(street).toContain("no text");
-    expect(brandedVideoPrompt("[Push in] An empty meeting room, chairs pushed in", "ia")).not.toContain("entrepreneurs");
+    expect(brandedVideoPrompt("[Push in] An empty meeting room, chairs pushed in", "ia")).not.toContain("naturally working in the context of the scene");
     expect(showsPeople("a notebook open on a wooden desk")).toBe(false);
     expect(showsPeople("Two colleagues talking")).toBe(true);
   });

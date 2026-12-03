@@ -19,9 +19,9 @@ import { openaiErrorMessage, openaiUsage, writeText } from "@/lib/ai/writer";
 import { chooseWriter, resolveWriterSettings } from "@/lib/ai/writer-settings";
 
 describe("choix de l'IA de rédaction", () => {
-  it("par défaut : Claude, le premier modèle ; une valeur illisible revient là", () => {
-    expect(resolveWriterSettings(undefined)).toEqual({ provider: "claude", claudeModel: "claude-opus-5-5", openaiModel: "" });
-    expect(resolveWriterSettings({ provider: "gemini" }).provider).toBe("claude");
+  it("par défaut : ChatGPT (Ben, 03/12) ; une valeur illisible revient là", () => {
+    expect(resolveWriterSettings(undefined)).toEqual({ provider: "openai", claudeModel: "claude-opus-5-5", openaiModel: "" });
+    expect(resolveWriterSettings({ provider: "gemini" }).provider).toBe("openai");
   });
 
   it("Claude exige sa clé ; ChatGPT exige sa clé puis un modèle (réglage, sinon variable)", () => {
@@ -36,7 +36,7 @@ describe("choix de l'IA de rédaction", () => {
   });
 
   it("refuse un nom de modèle qui n'en est pas un", () => {
-    expect(resolveWriterSettings({ provider: "openai", openaiModel: "gpt 5; rm -rf" })).toEqual({ provider: "claude", claudeModel: "claude-opus-5-5", openaiModel: "" });
+    expect(resolveWriterSettings({ provider: "openai", openaiModel: "gpt 5; rm -rf" })).toEqual({ provider: "openai", claudeModel: "claude-opus-5-5", openaiModel: "" });
   });
 
   it("compte l'entrée en cache à part et traduit les refus d'OpenAI sans rien révéler", () => {

@@ -44,7 +44,7 @@ export async function generateRhythmDrafts(cohortId: number, now = new Date()): 
   const [tests, recent] = await Promise.all([recentTestStats(settings.testThreshold, now), recentPosts(now, kind)]);
   const line = await loadEditorial(kind);
   const subject = chooseSubject(kind, recent, Math.floor(now.getTime() / (7 * 86_400_000)), line);
-  const result = await generateVariants({ kind, editorial: editorialForModel(line), pillarLine: line.pillars[subject.pillar], facts: factsForModel(facts, kind === "ia" ? null : tests.stats), channel: "linkedin", pillar: subject.pillar, format: "standard", topic: subject.topic, destination: subject.destination as never, brief: "" });
+  const result = await generateVariants({ kind, program: facts.program, editorial: editorialForModel(line), pillarLine: line.pillars[subject.pillar], facts: factsForModel(facts, kind === "ia" ? null : tests.stats), channel: "linkedin", pillar: subject.pillar, format: "standard", topic: subject.topic, destination: subject.destination as never, brief: "" });
   if (!result.ok) return result;
   for (const v of result.variants) {
     const code = newPostCode("linkedin");
