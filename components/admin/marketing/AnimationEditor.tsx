@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Clapperboard, Cloud, Download, Film, Plus, Save, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Clapperboard, Cloud, Download, Film, Plus, Save, Shuffle, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState, useTransition } from "react";
 
 import { generateSceneShots, refreshAnimation, renderAnimation, saveAnimation } from "@/app/admin/marketing/animations/actions";
@@ -8,11 +8,12 @@ import { AnimationPlayer } from "@/components/admin/marketing/AnimationPlayer";
 import { ClipLibrary, clipUrl } from "@/lib/marketing/motion/clips";
 import { MUSIC, MUSIC_KEYS, type MusicKey } from "@/lib/marketing/motion/music";
 import type { MotionKit } from "@/lib/marketing/motion/draw";
+import { newSeed } from "@/lib/marketing/motion/style";
 import { canExportMp4, exportMp4, uploadMp4 } from "@/lib/marketing/motion/export";
 import type { AnimationView, ClipView } from "@/lib/marketing/motion/server";
-import { MOTION_FORMATS, type MotionFormat, SCENE_TYPES, SHOT_MAX, clipIds, type Scene, type SceneType, type Storyboard, storyboardSchema, totalSeconds } from "@/lib/marketing/motion/storyboard";
+import { MOTION_FORMATS, type MotionFormat, type Risk, SCENE_TYPES, SHOT_MAX, clipIds, type Scene, type SceneType, type Storyboard, storyboardSchema, totalSeconds } from "@/lib/marketing/motion/storyboard";
 
-const SCENE_LABEL: Record<SceneType, string> = { hook: "Accroche", figure: "Chiffre", list: "Liste", product: "Écran du produit", statement: "Affirmation", cta: "Appel à l'action" };
+const SCENE_LABEL: Record<SceneType, string> = { hook: "Accroche", figure: "Chiffre", list: "Liste", product: "Écran du produit", statement: "Affirmation", steps: "Parcours en étapes", messages: "Messages / notifications", beforeafter: "Avant / après", riskmatrix: "Matrice des risques", cta: "Appel à l'action" };
 const input = "rounded-lg border border-line px-3 py-2 text-base";
 const ghost = "inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold hover:border-ink disabled:opacity-50";
 const primary = "inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-50";
@@ -24,6 +25,10 @@ function blank(type: SceneType): Scene {
     case "figure": return { type, seconds: 3, value: "15 jours", label: "La légende du chiffre" };
     case "list": return { type, seconds: 4, title: "Le titre", items: ["Premier point", "Deuxième point"] };
     case "product": return { type, seconds: 4, title: "Le titre", caption: "Ce que la personne y trouve", heading: "Titre de l'écran", rows: ["Première ligne", "Deuxième ligne"], button: "Commencer" };
+    case "steps": return { type, seconds: 4, title: "Le parcours", items: ["Première étape", "Deuxième étape", "Troisième étape"] };
+    case "messages": return { type, seconds: 4, title: "Messages", items: ["Premier message", "Deuxième message"] };
+    case "beforeafter": return { type, seconds: 4, title: "Le titre", items: ["Avant, point 1", "Avant, point 2"], rows: ["Après, point 1", "Après, point 2"] };
+    case "riskmatrix": return { type, seconds: 5, title: "Quel risque traiter d'abord ?", cells: [{ label: "Premier risque", likelihood: 3, impact: 3 }, { label: "Deuxième risque", likelihood: 1, impact: 2 }], caption: "La décision, en une phrase" };
     case "cta": return { type, seconds: 3, text: "Faites le premier pas", button: "Je commence", url: "" };
   }
 }
@@ -41,17 +46,18 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
   const [format, setFormat] = useState<MotionFormat>(initial.format);
   const [music, setMusic] = useState<MusicKey>(initial.storyboard.music ?? "none");
   const [scenes, setScenes] = useState<Scene[]>(initial.storyboard.scenes);
+  const [seed, setSeed] = useState<number | undefined>(initial.storyboard.seed);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [local, setLocal] = useState<string | null>(null);
   const [exportable, setExportable] = useState<boolean | null>(null);
   const [pending, run] = useTransition();
 
-  const check = useMemo(() => storyboardSchema.safeParse({ scenes, ...(music !== "none" ? { music } : {}) }), [scenes, music]);
+  const check = useMemo(() => storyboardSchema.safeParse({ scenes, ...(music !== "none" ? { music } : {}), ...(seed !== undefined ? { seed } : {}) }), [scenes, music, seed]);
   const [preview, setPreview] = useState<Storyboard>(initial.storyboard);
   useEffect(() => { if (check.success) setPreview(check.data); }, [check]);
   useEffect(() => { canExportMp4(format).then(setExportable).catch(() => setExportable(false)); }, [format]);
-  const dirty = JSON.stringify({ title, format, music, scenes }) !== JSON.stringify({ title: animation.title, format: animation.format, music: animation.storyboard.music ?? "none", scenes: animation.storyboard.scenes });
+  const dirty = JSON.stringify({ title, format, music, seed, scenes }) !== JSON.stringify({ title: animation.title, format: animation.format, music: animation.storyboard.music ?? "none", seed: animation.storyboard.seed, scenes: animation.storyboard.scenes });
 
   // « Les deux »: the scenes' MiniMax clips, loaded as they become ready.
   const clips = useMemo(() => new ClipLibrary(clipUrl(initial.id)), [initial.id]);
@@ -81,10 +87,11 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
   });
 
   async function save(): Promise<AnimationView | null> {
-    const r = await saveAnimation({ id: animation.id, title, format, storyboard: { scenes, ...(music !== "none" ? { music } : {}) } });
+    const r = await saveAnimation({ id: animation.id, title, format, storyboard: { scenes, ...(music !== "none" ? { music } : {}), ...(seed !== undefined ? { seed } : {}) } });
     if (!r.ok) { setMessage({ ok: false, text: r.error }); return null; }
     setAnimation(r.animation);
     setScenes(r.animation.storyboard.scenes);
+    setSeed(r.animation.storyboard.seed);
     setMessage({ ok: true, text: "Enregistré." });
     return r.animation;
   }
@@ -93,6 +100,7 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
     <div className="mt-4 grid gap-6 md:grid-cols-[minmax(0,20rem)_1fr]">
       <div className="flex flex-col items-center gap-3 md:sticky md:top-4 md:self-start">
         <AnimationPlayer storyboard={preview} kit={kit} format={format} clips={clips} />
+        <button type="button" className={`${ghost} w-full justify-center`} onClick={() => setSeed(newSeed())}><Shuffle className="size-4" aria-hidden />Changer de style (mêmes textes)</button>
         {!check.success && <p className="w-full rounded bg-amber-50 px-2 py-1 text-xs text-amber-900">Aperçu figé : {check.error.issues[0]?.message}</p>}
         <div className="flex w-full flex-col gap-2">
           <button type="button" disabled={pending || !check.success || exportable === false || waitingClips.length > 0} className={primary} onClick={() => run(async () => {
@@ -135,7 +143,7 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
           {local && !animation.ready && <a href={local} download={`animation-${animation.id}.mp4`} className={ghost}><Download className="size-4" aria-hidden />Télécharger ce MP4</a>}
           {animation.status === "failed" && animation.error && <p className="rounded bg-red-50 px-2 py-1 text-xs text-red-800">{animation.error}</p>}
           {message && <p className={`rounded px-2 py-1 text-xs ${message.ok ? "bg-accent-soft text-accent-ink" : "bg-red-50 text-red-800"}`}>{message.text}</p>}
-          <p className="text-xs text-muted">{music === "none" ? "Vidéo muette : choisissez une musique, ou ajoutez-la dans TikTok ou CapCut." : "Musique composée par l’application : libre de droits, à la durée exacte de la vidéo. Appuyez sur lecture pour l’entendre."} Les couleurs, les polices, la ligne de {kit.dots} points et la signature sont fixées par la charte ; seuls les textes changent.</p>
+          <p className="text-xs text-muted">{music === "none" ? "Vidéo muette : choisissez une musique, ou ajoutez-la dans TikTok ou CapCut." : "Musique composée par l’application : libre de droits, à la durée exacte de la vidéo. Appuyez sur lecture pour l’entendre."} Les couleurs, les polices, la ligne de {kit.dots} points et la signature sont fixées par la charte ; le fond, les transitions et la mise en scène changent d’une vidéo à l’autre.</p>
         </div>
       </div>
 
@@ -224,8 +232,8 @@ function SceneFields({ scene, onChange }: { scene: Scene; onChange: (c: Partial<
   const field = (label: string, value: string, key: string, max: number) => (
     <label className="flex flex-col gap-1">{label}<input value={value} maxLength={max} onChange={(e) => onChange({ [key]: e.target.value } as Partial<Scene>)} className={input} /></label>
   );
-  const area = (label: string, value: string[], key: string) => (
-    <label className="flex flex-col gap-1">{label} (une par ligne, 2 à 4)<textarea rows={4} value={value.join("\n")} onChange={(e) => onChange({ [key]: lines(e.target.value) } as Partial<Scene>)} className={`${input} text-sm`} /></label>
+  const area = (label: string, value: string[], key: string, range = "2 à 4") => (
+    <label className="flex flex-col gap-1">{label} (une par ligne, {range})<textarea rows={4} value={value.join("\n")} onChange={(e) => onChange({ [key]: lines(e.target.value) } as Partial<Scene>)} className={`${input} text-sm`} /></label>
   );
   return (
     <div className="mt-2 grid gap-2">
@@ -233,7 +241,38 @@ function SceneFields({ scene, onChange }: { scene: Scene; onChange: (c: Partial<
       {scene.type === "figure" && <>{field("Chiffre (des faits uniquement)", scene.value, "value", 12)}{field("Légende", scene.label, "label", 70)}</>}
       {scene.type === "list" && <>{field("Titre", scene.title, "title", 45)}{area("Points", scene.items, "items")}</>}
       {scene.type === "product" && <>{field("Titre", scene.title, "title", 45)}{field("Titre de l'écran", scene.heading, "heading", 32)}{area("Lignes de l'écran", scene.rows, "rows")}{field("Bouton de l'écran", scene.button, "button", 22)}{field("Légende sous l'écran", scene.caption, "caption", 80)}</>}
+      {scene.type === "steps" && <>{field("Titre", scene.title, "title", 45)}{area("Étapes", scene.items, "items", "3 à 5")}</>}
+      {scene.type === "messages" && <>{field("En-tête (qui écrit, ou l'application)", scene.title, "title", 32)}{area("Messages", scene.items, "items")}</>}
+      {scene.type === "beforeafter" && <>{field("Titre", scene.title, "title", 45)}{area("Avant", scene.items, "items", "2 ou 3")}{area("Après", scene.rows, "rows", "2 ou 3")}</>}
+      {scene.type === "riskmatrix" && <>{field("Titre", scene.title, "title", 45)}<RiskFields cells={scene.cells} onChange={(cells) => onChange({ cells } as Partial<Scene>)} />{field("Décision (légende)", scene.caption, "caption", 80)}</>}
       {scene.type === "cta" && <>{field("Phrase", scene.text, "text", 70)}{field("Bouton", scene.button, "button", 26)}{field("Adresse affichée", scene.url, "url", 48)}</>}
     </div>
+  );
+}
+
+const LEVELS = ["", "Faible", "Moyen", "Élevé"];
+
+/** The risks on the matrix: a name, a likelihood and an impact, 1 to 3 risks. */
+function RiskFields({ cells, onChange }: { cells: Risk[]; onChange: (cells: Risk[]) => void }) {
+  const set = (i: number, change: Partial<Risk>) => onChange(cells.map((c, j) => (j === i ? { ...c, ...change } : c)));
+  const level = (label: string, value: number, onPick: (v: number) => void) => (
+    <label className="flex flex-col gap-0.5 text-xs">{label}
+      <select value={value} onChange={(e) => onPick(Number(e.target.value))} className="rounded border border-line bg-white px-2 py-1.5 text-sm">
+        {[1, 2, 3].map((v) => <option key={v} value={v}>{LEVELS[v]}</option>)}
+      </select></label>
+  );
+  return (
+    <fieldset className="grid gap-2">
+      <legend className="mb-1">Risques (1 à 3 ; le plus élevé est mis en avant)</legend>
+      {cells.map((c, i) => (
+        <div key={i} className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] items-end gap-1.5">
+          <label className="flex min-w-0 flex-col gap-0.5 text-xs">Risque {i + 1}<input value={c.label} maxLength={24} onChange={(e) => set(i, { label: e.target.value })} className="min-w-0 rounded border border-line px-2 py-1.5 text-sm" /></label>
+          {level("Probabilité", c.likelihood, (v) => set(i, { likelihood: v }))}
+          {level("Impact", c.impact, (v) => set(i, { impact: v }))}
+          <button type="button" disabled={cells.length <= 1} onClick={() => onChange(cells.filter((_, j) => j !== i))} className="rounded p-1.5 hover:bg-slate-100 disabled:opacity-30" aria-label="Retirer ce risque"><Trash2 className="size-4" aria-hidden /></button>
+        </div>
+      ))}
+      {cells.length < 3 && <button type="button" onClick={() => onChange([...cells, { label: "Nouveau risque", likelihood: 2, impact: 2 }])} className="justify-self-start text-xs font-semibold text-accent-ink underline">Ajouter un risque</button>}
+    </fieldset>
   );
 }
