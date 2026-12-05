@@ -2,6 +2,8 @@ import type { Channel, MarketingKind } from "./plan";
 import { IA_JOURNEES } from "@/lib/ia-days";
 import { MEDIA_IA_SCENE } from "@/lib/marketing/instructions";
 
+import { type ImageLook, lookForPrompt } from "./image-look";
+
 /**
  * The brand kit for generated media (Ben, 03/10): every MiniMax image and
  * clip must read as cisspbootcamp.online. Two locks, so the brand does not
@@ -37,7 +39,6 @@ const PHOTO_STYLE = [
   "People: Black African francophone cybersecurity professionals, aged 30 to 45, women and men, smart business attire, focused on their work, not posing.",
   "Place: a credible, tidy modern African workplace (office, meeting room, security operations room, server room).",
   "Colour: warm light on skin, deep night-blue shadows (#071A33), off-white, one small touch of emerald green (#17B890); no other strong colour.",
-  "Composition: calm, negative space, subject off-centre, lower third dark and quiet for a headline.",
 ].join(" ");
 
 const AVOID = "Strictly no text, letters, numbers, logos or watermarks. Avoid: hooded hacker, Matrix code, padlocks, glowing shields, digital globes, handshakes, stock smiles at camera, neon, holograms.";
@@ -52,7 +53,6 @@ const IA_PHOTO_STYLE = [
   MEDIA_IA_SCENE,
   "People, when they appear: Black African francophone women and men, aged 25 to 55, fictional, smart casual clothes, focused, not posing, in a West or Central African city.",
   "Colour: warm light on skin, deep night-blue shadows (#071A33), off-white, one small touch of emerald green (#17B890); no other strong colour.",
-  "Composition: calm, negative space, subject off-centre, lower third dark and quiet for a headline.",
 ].join(" ");
 
 const IA_AVOID = "Strictly no text, letters, numbers, logos or watermarks; screens blurred and unreadable. Avoid: robots, humanoids, glowing brains, circuit faces, robotic hands, Matrix code, holograms, neon, stock smiles at camera.";
@@ -78,9 +78,10 @@ function clip(text: string, max: number): string {
 }
 
 /** The scene Ben asked for, wrapped in the brand's photography rules. */
-export function brandedImagePrompt(scene: string, kind: MarketingKind = "cert"): string {
+export function brandedImagePrompt(scene: string, kind: MarketingKind = "cert", look?: Pick<ImageLook, "layout" | "framing" | "light">): string {
   const kit = brandKit(kind);
-  const fixed = `${kit.photoStyle} ${kit.avoid}`;
+  // The framing, the light and the quiet zone change with the visual's look (image-look.ts).
+  const fixed = `${kit.photoStyle} ${lookForPrompt(look)} ${kit.avoid}`;
   return `${clip(scene.trim(), IMAGE_PROMPT_MAX - fixed.length - 2)}\n\n${fixed}`;
 }
 

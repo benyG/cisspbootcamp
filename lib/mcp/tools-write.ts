@@ -16,7 +16,7 @@ import { sendAdminTestEmail } from "@/lib/health/test-email";
 import { ALL_DESTINATIONS, ALL_PILLARS, CHANNELS, FORMATS } from "@/lib/marketing/plan";
 import { MUSIC_KEYS } from "@/lib/marketing/motion/music";
 import { MOTION_FORMAT_KEYS, SCENE_TYPES } from "@/lib/marketing/motion/storyboard";
-import { type AnimationView, createAnimation, expireStaleRenders, generateShots, getAnimation, headlessRenderEnabled, listAnimations, requestRender, updateAnimation } from "@/lib/marketing/motion/server";
+import { type AnimationView, createAnimation, expireStaleRenders, generateShots, getAnimation, headlessRenderEnabled, listAnimations, requestRender, restyleAnimation, updateAnimation } from "@/lib/marketing/motion/server";
 import { planPost, scheduleDay } from "@/lib/marketing/schedule";
 import { env } from "@/lib/env";
 import { draftLeadFollowup, generateStudioPosts, topicIdeas } from "@/lib/marketing/studio";
@@ -353,17 +353,18 @@ export const animations = defineTool({
   name: "animations",
   title: "Vidéos animées (motion design)",
   description: [
-    "Vidéos animées aux couleurs de la marque (CISSP Bootcamp ou Bâtisseur IA, selon la cohorte) : textes et éléments du produit en mouvement, sans personnes ni voix, MP4 muet.",
-    "create : Claude écrit le scénario à partir d'un post (postId) ou d'une consigne (brief + cohortId, destination facultative) ; format vertical (TikTok, statuts), square (groupes) ou portrait (LinkedIn) ; footage: true = « Les deux » : Claude décrit aussi un plan MiniMax (une personne, un lieu, un détail ou un objet, selon le sujet) derrière 1 à 3 scènes et les clips sont lancés aussitôt (chacun facturé par MiniMax) ; render: true lance aussi le rendu MP4 (refusé tant que les clips ne sont pas prêts, 2 à 5 minutes).",
+    "Vidéos animées aux couleurs de la marque (CISSP Bootcamp ou Bâtisseur IA, selon la cohorte) : textes, schémas et éléments du produit en mouvement, sans personnes ni voix. Chaque vidéo a son propre style (fond animé, transitions, apparition des textes, mise en page) tiré de sa graine : deux vidéos ne se ressemblent pas.",
+    "create : l'IA de rédaction écrit le scénario à partir d'un post (postId) ou d'une consigne (brief + cohortId, destination facultative) ; format vertical (TikTok, statuts), square (groupes) ou portrait (LinkedIn) ; footage: true = « Les deux » : Claude décrit aussi un plan MiniMax (une personne, un lieu, un détail ou un objet, selon le sujet) derrière 1 à 3 scènes et les clips sont lancés aussitôt (chacun facturé par MiniMax) ; render: true lance aussi le rendu MP4 (refusé tant que les clips ne sont pas prêts, 2 à 5 minutes).",
     "shots : lance les clips MiniMax des scènes qui décrivent un plan (champ shot) et n'ont pas de clip, ou des scènes sceneIndexes ; 3 au plus par appel. Dans edit, sceneFields peut changer shot (anglais) ou clip (n° d'un clip prêt, voir get › available ; null = fond de la marque).",
-    `edit : remplace le titre, le format, la musique (music : calme, dynamique, inspirant ou none ; libre de droits, composée par l'application) ou toutes les scènes (scenes, 3 à 8, la dernière de type cta, 2 à 6 s chacune, 40 s en tout) ; ou change une scène (sceneIndex + sceneFields). Types : ${Object.entries(SCENE_TYPES).map(([k, v]) => `${k} (${v})`).join(" ; ")}. Champs : hook et statement {text, keyword} ; figure {value, label} ; list {title, items[]} ; product {title, caption, heading, rows[], button} ; cta {text, button, url} ; tous {type, seconds}. Un rendu existant redevient brouillon.`,
+    `edit : remplace le titre, le format, la musique (music : calme, dynamique, inspirant ou none ; libre de droits, composée par l'application) ou toutes les scènes (scenes, 3 à 8, la dernière de type cta, 2 à 6 s chacune, 40 s en tout) ; ou change une scène (sceneIndex + sceneFields). Types : ${Object.entries(SCENE_TYPES).map(([k, v]) => `${k} (${v})`).join(" ; ")}. Champs : hook et statement {text, keyword} ; figure {value, label} ; list {title, items[]} ; product {title, caption, heading, rows[], button} ; steps {title, items[] (3 à 5)} ; messages {title, items[] (2 à 4)} ; beforeafter {title, items[] (avant), rows[] (après)} ; riskmatrix {title, cells[] ({label, likelihood 1-3, impact 1-3}, 1 à 3), caption} ; cta {text, button, url} ; tous {type, seconds}. Un rendu existant redevient brouillon.`,
+    "restyle : même texte, nouveau style (nouvelle graine) ; un rendu existant redevient brouillon.",
     "render : fabrique le MP4 sans personne (navigateur sans écran, 2 à 5 minutes) ; suivre avec get. get / list (postId facultatif) : scénario, statut (draft, rendering, ready, failed), lien de l'éditeur et du MP4 (session admin).",
     "Rien n'est publié : Ben publie la vidéo lui-même.",
   ].join(" "),
   level: "write",
   input: z.object({
-    action: z.enum(["create", "edit", "render", "get", "list", "shots"]),
-    id: z.number().int().positive().optional().describe("Animation (edit, render, get)"),
+    action: z.enum(["create", "edit", "render", "get", "list", "shots", "restyle"]),
+    id: z.number().int().positive().optional().describe("Animation (edit, restyle, render, get)"),
     postId: z.number().int().positive().optional(),
     cohortId: z.number().int().positive().optional(),
     brief: z.string().trim().max(1200).optional(),
@@ -401,6 +402,11 @@ export const animations = defineTool({
       if (!a) throw new ToolError(`Aucune animation n°${id}.`);
       return animationLinks(a);
     }
+    if (action === "restyle") {
+      const r = await restyleAnimation(id);
+      if (!r.ok) throw new ToolError(r.error);
+      return { ok: true, animation: animationLinks(r.animation) };
+    }
     if (action === "render") {
       const r = await requestRender(id, now);
       if (!r.ok) throw new ToolError(r.error);
@@ -417,7 +423,7 @@ export const animations = defineTool({
       nextScenes = all;
     }
     const nextMusic = music ?? current.storyboard.music ?? "none";
-    const next = nextScenes || music ? { scenes: nextScenes ?? current.storyboard.scenes, ...(nextMusic !== "none" ? { music: nextMusic } : {}) } : undefined;
+    const next = nextScenes || music ? { scenes: nextScenes ?? current.storyboard.scenes, ...(nextMusic !== "none" ? { music: nextMusic } : {}), ...(current.storyboard.seed !== undefined ? { seed: current.storyboard.seed } : {}) } : undefined;
     if (next === undefined && !title && !format) throw new ToolError("Rien à changer : scenes, sceneIndex + sceneFields, music, title ou format.");
     const r = await updateAnimation(id, { storyboard: next, title, format });
     if (!r.ok) throw new ToolError(r.error);

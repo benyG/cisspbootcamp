@@ -1,13 +1,16 @@
 import { BRAND_COLORS as C } from "../brand";
-import type { Scene, Storyboard } from "./storyboard";
+import type { Risk, Scene, Storyboard } from "./storyboard";
+import { type Accent, type Entrance, type SceneStyle, type Transition, type VideoStyle, hashSeed, planStyle, rng } from "./style";
 import { clamp01, countUp, easeOut, sceneAt, stagger, wrapWords } from "./timeline";
 
 /**
- * The scene templates (Ben, 28/11), drawn on a 2D canvas: the same code
- * draws the preview in the admin and every frame of the MP4. Colours and
- * fonts are the site's (app/globals.css, lib/marketing/fonts); the layout,
- * the motion and the signature line are fixed here, per brand, so a video
- * cannot leave the charter whatever the model wrote.
+ * The scene templates (Ben, 28/11; 05/12: a look drawn from each video's
+ * seed, so no two videos share a pattern), drawn on a 2D canvas: the same
+ * code draws the preview in the admin and every frame of the MP4. Colours and
+ * fonts are the site's; the moving background, the transitions, the text
+ * entrances, the keyword marks, the camera moves and the variant of each
+ * scene come from style.ts. Whatever the model wrote, a video cannot leave
+ * the charter: night blue, one green, off-white, the signature line.
  */
 
 /** What changes from one brand to the other. */
@@ -18,9 +21,20 @@ export const TEXT_FONT = "Inter";
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 type Word = { text: string; green: boolean };
+type Box = { x: number; y: number; w: number; h: number };
+/** What every scene template receives. */
+type Frame = { box: Box; u: number; local: number; duration: number; w: number; h: number; k: number; st: SceneStyle; t: number };
+
+const GREEN_SOFT = "rgba(23,184,144,";
+const PAPER_SOFT = "rgba(247,248,246,";
 
 const font = (ctx: Ctx, weight: number, size: number, family: string) => {
   ctx.font = `${weight} ${Math.round(size)}px "${family}", system-ui, sans-serif`;
+};
+const lerp = (a: number, b: number, x: number) => a + (b - a) * x;
+const easeInOut = (x: number) => {
+  const v = clamp01(x);
+  return v < 0.5 ? 4 * v * v * v : 1 - Math.pow(-2 * v + 2, 3) / 2;
 };
 
 const coreWord = (w: string) => w.toLocaleLowerCase("fr").replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
@@ -33,66 +47,314 @@ export function keywordWords(text: string, keyword: string): Word[] {
   return words.map((t, i) => ({ text: t, green: at >= 0 && i >= at && i < at + key.length }));
 }
 
+const plain = (text: string): Word[] => text.trim().split(/\s+/).filter(Boolean).map((t) => ({ text: t, green: false }));
+
 /** The largest size (down to 45 % of the start) at which the words fit the box. */
 function fit(ctx: Ctx, words: Word[], start: number, maxWidth: number, maxHeight: number, weight: number, family: string, lineHeight: number) {
   let size = start;
   for (;;) {
     font(ctx, weight, size, family);
     const lines = wrapWords(words, maxWidth, (s) => ctx.measureText(s).width, size * 0.26);
-    const fits = lines.length * size * lineHeight <= maxHeight && lines.every((l) => l.length > 1 || ctx.measureText(l[0]!.text).width <= maxWidth);
-    if (fits || size <= start * 0.45) return { size, lines };
+    if (lines.length * size * lineHeight <= maxHeight || size <= start * 0.45) return { size, lines };
     size *= 0.92;
   }
 }
 
-/** Draws words line by line, each word rising into place one after the other. */
-function drawWords(ctx: Ctx, lines: Word[][], size: number, x: number, top: number, lineHeight: number, local: number, opts: { weight: number; family: string; align: "left" | "center"; width: number; delay?: number; step?: number }) {
-  font(ctx, opts.weight, size, opts.family);
-  const gap = size * 0.26;
-  const base = ctx.globalAlpha;
-  ctx.textBaseline = "alphabetic";
-  let n = 0;
-  lines.forEach((line, li) => {
-    const lineWidth = line.reduce((w, word, i) => w + ctx.measureText(word.text).width + (i ? gap : 0), 0);
-    let cx = opts.align === "center" ? x + (opts.width - lineWidth) / 2 : x;
-    const baseline = top + size * lineHeight * li + size * 0.9;
-    for (const word of line) {
-      const p = stagger(local, (opts.delay ?? 0.05) + n * (opts.step ?? 0.07), 0.5);
-      ctx.globalAlpha = base * p;
-      ctx.fillStyle = word.green ? C.green : C.paper;
-      ctx.fillText(word.text, cx, baseline + (1 - p) * size * 0.45);
-      cx += ctx.measureText(word.text).width + gap;
-      n++;
-    }
-  });
-  ctx.globalAlpha = base;
-}
-
 function roundRect(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
+  const rr = Math.min(r, w / 2, h / 2);
   ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
   ctx.closePath();
 }
 
-function drawBackground(ctx: Ctx, w: number, h: number, progress: number) {
-  const bg = ctx.createLinearGradient(0, 0, w * 0.4, h);
+// --- Text ------------------------------------------------------------------
+
+type TextOpts = { weight: number; family: string; align: "left" | "center"; width: number; delay?: number; step?: number; entrance: Entrance; accent: Accent; color?: string };
+
+/**
+ * Words appearing by the scene's entrance: rising, sliding, popping,
+ * revealed line by line behind a mask, typed with a cursor, falling letter
+ * by letter, or stretching into place. The keyword is then marked: in green,
+ * by a green band sweeping behind it, or by a green underline drawing itself.
+ * Returns the time (local seconds) at which the text is complete.
+ */
+function drawText(ctx: Ctx, lines: Word[][], size: number, x: number, top: number, lh: number, local: number, o: TextOpts): number {
+  font(ctx, o.weight, size, o.family);
+  const gap = size * 0.26;
+  const base = ctx.globalAlpha;
+  const delay = o.delay ?? 0.05;
+  const step = o.step ?? 0.07;
+  const total = lines.reduce((n, l) => n + l.length, 0);
+  const chars = lines.reduce((n, l) => n + l.reduce((m, wd) => m + wd.text.length + 1, 0), 0);
+  const cps = Math.max(28, chars / 1.3);
+  const done = o.entrance === "type" ? delay + chars / cps : o.entrance === "mask" ? delay + lines.length * 0.12 + 0.55 : o.entrance === "cascade" ? delay + chars * 0.016 + 0.35 : delay + total * step + 0.5;
+  const ap = o.accent === "color" ? 1 : stagger(local, done + 0.05, 0.45);
+  ctx.textBaseline = "alphabetic";
+  let n = 0;
+  let c = 0;
+  let cursor: { x: number; y: number } | null = null;
+  lines.forEach((line, li) => {
+    const widths = line.map((wd) => ctx.measureText(wd.text).width);
+    const lineWidth = widths.reduce((a, b, i) => a + b + (i ? gap : 0), 0);
+    let cx = o.align === "center" ? x + (o.width - lineWidth) / 2 : x;
+    const baseline = top + size * lh * li + size * 0.9;
+    const pl = stagger(local, delay + li * 0.12, 0.55);
+    if (o.entrance === "mask") {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x - size, baseline - size * 1.02, o.width + 2 * size, size * lh + size * 0.15);
+      ctx.clip();
+    }
+    line.forEach((word, wi) => {
+      const ww = widths[wi]!;
+      const colour = word.green && o.accent === "color" ? C.green : (o.color ?? C.paper);
+      const p = stagger(local, delay + n * step, 0.5);
+      ctx.fillStyle = colour;
+      switch (o.entrance) {
+        case "mask":
+          ctx.globalAlpha = base;
+          ctx.fillText(word.text, cx, baseline + (1 - pl) * size * lh);
+          break;
+        case "slide":
+          ctx.globalAlpha = base * p;
+          ctx.fillText(word.text, cx - (1 - p) * size * 0.9, baseline);
+          break;
+        case "scale":
+          ctx.save();
+          ctx.globalAlpha = base * p;
+          ctx.translate(cx + ww / 2, baseline - size * 0.35);
+          ctx.scale(0.45 + 0.55 * p, 0.45 + 0.55 * p);
+          ctx.fillText(word.text, -ww / 2, size * 0.35);
+          ctx.restore();
+          break;
+        case "stretch":
+          // Wide and faint, tightening into place around its own centre.
+          ctx.save();
+          ctx.globalAlpha = base * p * p;
+          ctx.translate(cx + ww / 2, baseline);
+          ctx.scale(1 + (1 - p) * 0.3, 1 - (1 - p) * 0.15);
+          ctx.fillText(word.text, -ww / 2, 0);
+          ctx.restore();
+          break;
+        case "type": {
+          const shown = Math.max(0, Math.min(word.text.length, Math.floor((local - delay) * cps) - c));
+          if (shown > 0) {
+            ctx.globalAlpha = base;
+            const part = word.text.slice(0, shown);
+            ctx.fillText(part, cx, baseline);
+            cursor = { x: cx + ctx.measureText(part).width + size * 0.06, y: baseline };
+          }
+          break;
+        }
+        case "cascade": {
+          let lx = cx;
+          for (let i = 0; i < word.text.length; i++) {
+            const ch = word.text[i]!;
+            const pc = stagger(local, delay + (c + i) * 0.016, 0.35);
+            ctx.globalAlpha = base * pc;
+            ctx.fillText(ch, lx, baseline - (1 - pc) * size * 0.55);
+            lx += ctx.measureText(ch).width;
+          }
+          break;
+        }
+        default:
+          ctx.globalAlpha = base * p;
+          ctx.fillText(word.text, cx, baseline + (1 - p) * size * 0.45);
+      }
+      // The keyword's mark, once the text is in.
+      if (word.green && o.accent !== "color" && ap > 0) {
+        const span = ww + (line[wi + 1]?.green ? gap : 0);
+        ctx.globalAlpha = base;
+        if (o.accent === "sweep") {
+          ctx.save();
+          ctx.fillStyle = C.green;
+          ctx.fillRect(cx - size * 0.08, baseline - size * 0.82, (span + size * 0.16) * ap, size * 1.0);
+          ctx.beginPath();
+          ctx.rect(cx - size * 0.08, baseline - size * 0.82, (span + size * 0.16) * ap, size * 1.0);
+          ctx.clip();
+          ctx.fillStyle = C.night;
+          ctx.fillText(word.text, cx, baseline);
+          ctx.restore();
+        } else {
+          ctx.fillStyle = C.green;
+          ctx.fillRect(cx, baseline + size * 0.12, span * ap, Math.max(3, size * 0.075));
+        }
+      }
+      cx += ww + gap;
+      n++;
+      c += word.text.length + 1;
+    });
+    if (o.entrance === "mask") ctx.restore();
+  });
+  if (o.entrance === "type" && cursor && (local < done + 0.8 || Math.floor(local * 2.2) % 2 === 0) && local < done + 1.6) {
+    const { x: kx, y: ky } = cursor as { x: number; y: number };
+    ctx.globalAlpha = base;
+    ctx.fillStyle = C.green;
+    ctx.fillRect(kx, ky - size * 0.8, Math.max(3, size * 0.08), size * 0.9);
+  }
+  ctx.globalAlpha = base;
+  return done;
+}
+
+/** Where a block of a given height sits in the box, by the scene's vertical position. */
+const place = (box: Box, height: number, valign: SceneStyle["valign"]) =>
+  box.y + Math.max(0, (box.h - height) * (valign === "top" ? 0.1 : valign === "bottom" ? 0.88 : 0.5));
+
+/** The small graphic framing a headline: a bar that grows, corner brackets, three dots, or nothing. */
+function drawDecor(ctx: Ctx, f: Frame, left: number, top: number, width: number, height: number) {
+  const { u, local, st } = f;
+  const p = easeOut(local / 0.6);
+  ctx.save();
+  ctx.fillStyle = C.green;
+  ctx.strokeStyle = C.green;
+  ctx.lineWidth = 8 * u;
+  if (st.decor === "bar") {
+    const bx = st.align === "center" ? left + width / 2 - 70 * u * p : left;
+    ctx.fillRect(bx, top - 56 * u, 140 * u * p, 10 * u);
+  } else if (st.decor === "bracket") {
+    const s = 46 * u * p;
+    const m = 26 * u;
+    ctx.beginPath();
+    ctx.moveTo(left - m, top - m + s);
+    ctx.lineTo(left - m, top - m);
+    ctx.lineTo(left - m + s, top - m);
+    ctx.moveTo(left + width + m, top + height + m - s);
+    ctx.lineTo(left + width + m, top + height + m);
+    ctx.lineTo(left + width + m - s, top + height + m);
+    ctx.stroke();
+  } else if (st.decor === "dots") {
+    for (let i = 0; i < 3; i++) {
+      const q = stagger(local, i * 0.12, 0.4);
+      ctx.globalAlpha = q;
+      ctx.beginPath();
+      const dx = st.align === "center" ? left + width / 2 + (i - 1) * 34 * u : left + 12 * u + i * 34 * u;
+      ctx.arc(dx, top - 50 * u, 10 * u * q, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+// --- Backgrounds -----------------------------------------------------------
+
+const dotCache = new Map<number, Array<{ x: number; y: number; r: number; s: number; ph: number }>>();
+function dotsFor(seed: number) {
+  let dots = dotCache.get(seed);
+  if (!dots) {
+    const r = rng(seed ^ 0x5bd1e995);
+    dots = Array.from({ length: 46 }, () => ({ x: r(), y: r(), r: 1.5 + r() * 4, s: 0.2 + r() * 0.8, ph: r() * Math.PI * 2 }));
+    if (dotCache.size > 50) dotCache.clear();
+    dotCache.set(seed, dots);
+  }
+  return dots;
+}
+
+/** The night-blue ground, with one of seven slow movements in green. */
+function drawBackground(ctx: Ctx, w: number, h: number, t: number, progress: number, vs: VideoStyle) {
+  const cx = w / 2 + Math.cos(vs.angle) * w * 0.6;
+  const cy = h / 2 + Math.sin(vs.angle) * h * 0.6;
+  const bg = ctx.createLinearGradient(cx, cy, w - cx, h - cy);
   bg.addColorStop(0, C.night2);
   bg.addColorStop(0.55, C.night);
   bg.addColorStop(1, C.night);
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
-  // A slow emerald glow drifting across the frame: the only touch of colour in the background.
-  const gx = w * (0.85 - 0.5 * progress);
-  const gy = h * (0.18 + 0.12 * Math.sin(progress * Math.PI));
-  const glow = ctx.createRadialGradient(gx, gy, 0, gx, gy, w * 0.75);
-  glow.addColorStop(0, "rgba(23,184,144,0.16)");
-  glow.addColorStop(1, "rgba(23,184,144,0)");
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, w, h);
+  const T = t * vs.tempo;
+  const glow = (gx: number, gy: number, radius: number, alpha: number) => {
+    const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, radius);
+    g.addColorStop(0, `${GREEN_SOFT}${alpha})`);
+    g.addColorStop(1, `${GREEN_SOFT}0)`);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  };
+  ctx.save();
+  switch (vs.background) {
+    case "glow":
+      glow(w * (0.85 - 0.5 * progress), h * (0.18 + 0.12 * Math.sin(progress * Math.PI)), w * 0.75, 0.16);
+      break;
+    case "orbs":
+      glow(w * (0.2 + 0.25 * Math.sin(T * 0.35)), h * (0.25 + 0.1 * Math.cos(T * 0.3)), w * 0.55, 0.13);
+      glow(w * (0.8 - 0.25 * Math.sin(T * 0.28)), h * (0.75 - 0.12 * Math.cos(T * 0.33)), w * 0.6, 0.1);
+      break;
+    case "grid": {
+      const cell = w / 9;
+      const off = (T * 18) % cell;
+      ctx.strokeStyle = `${GREEN_SOFT}0.1)`;
+      ctx.lineWidth = Math.max(1, w / 1080);
+      ctx.beginPath();
+      for (let gx = -cell + off; gx < w + cell; gx += cell) { ctx.moveTo(gx, 0); ctx.lineTo(gx, h); }
+      for (let gy = -cell + off; gy < h + cell; gy += cell) { ctx.moveTo(0, gy); ctx.lineTo(w, gy); }
+      ctx.stroke();
+      glow(w * 0.2, h * 0.15, w * 0.6, 0.1);
+      break;
+    }
+    case "rays": {
+      ctx.translate(w / 2, h / 2);
+      ctx.rotate(vs.angle);
+      const span = Math.hypot(w, h);
+      const off = (T * 40) % (span / 14);
+      ctx.strokeStyle = `${GREEN_SOFT}0.085)`;
+      ctx.lineWidth = w / 260;
+      ctx.beginPath();
+      for (let i = -span; i < span; i += span / 14) { ctx.moveTo(i + off, -span); ctx.lineTo(i + off, span); }
+      ctx.stroke();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      glow(w * 0.75, h * 0.8, w * 0.7, 0.12);
+      break;
+    }
+    case "rings": {
+      const rx = w * (0.95 - 0.1 * Math.sin(T * 0.2));
+      const ry = h * 0.12;
+      ctx.lineWidth = w / 300;
+      for (let i = 1; i <= 5; i++) {
+        ctx.strokeStyle = `${GREEN_SOFT}${0.12 - i * 0.018})`;
+        ctx.setLineDash([w / 40, w / 60]);
+        ctx.lineDashOffset = -T * 20 * i;
+        ctx.beginPath();
+        ctx.arc(rx, ry, (w * 0.18) * i, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      glow(rx, ry, w * 0.5, 0.12);
+      break;
+    }
+    case "dots": {
+      for (const d of dotsFor(vs.seed)) {
+        const y = ((d.y - T * 0.012 * d.s) % 1 + 1) % 1;
+        ctx.globalAlpha = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(T * 1.3 + d.ph));
+        ctx.fillStyle = C.green;
+        ctx.beginPath();
+        ctx.arc(d.x * w, y * h, d.r * (w / 1080) * 1.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      glow(w * 0.5, h * 1.05, w * 0.8, 0.12);
+      break;
+    }
+    case "split": {
+      const sx = w * (0.62 + 0.06 * Math.sin(T * 0.25));
+      ctx.fillStyle = "rgba(20,50,79,0.55)";
+      ctx.beginPath();
+      ctx.moveTo(sx, 0);
+      ctx.lineTo(w, 0);
+      ctx.lineTo(w, h);
+      ctx.lineTo(sx - w * 0.35, h);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = `${GREEN_SOFT}0.35)`;
+      ctx.lineWidth = w / 360;
+      ctx.beginPath();
+      ctx.moveTo(sx, 0);
+      ctx.lineTo(sx - w * 0.35, h);
+      ctx.stroke();
+      break;
+    }
+  }
+  ctx.restore();
 }
 
 /** The signature line: one dot per day, filled as the video moves on; brand name and address. */
@@ -115,7 +377,7 @@ function drawFooter(ctx: Ctx, kit: MotionKit, w: number, h: number, u: number, p
     ctx.fill();
     if (!lit) {
       ctx.lineWidth = 2 * u;
-      ctx.strokeStyle = "rgba(23,184,144,0.55)";
+      ctx.strokeStyle = `${GREEN_SOFT}0.55)`;
       ctx.stroke();
     }
   }
@@ -130,195 +392,854 @@ function drawFooter(ctx: Ctx, kit: MotionKit, w: number, h: number, u: number, p
   ctx.globalAlpha = 1;
 }
 
-type Box = { x: number; y: number; w: number; h: number };
+// --- Scenes ----------------------------------------------------------------
 
-function drawScene(ctx: Ctx, scene: Scene, box: Box, u: number, local: number, w: number, k: number) {
-  const { x, y, w: bw, h: bh } = box;
+function sceneHeadline(ctx: Ctx, scene: Extract<Scene, { type: "hook" | "statement" }>, f: Frame) {
+  const { box, u, local, w, k, st } = f;
+  const hook = scene.type === "hook";
+  const words = keywordWords(scene.text, scene.keyword);
+  const len = scene.text.length;
+  const start = hook ? (len <= 24 ? 0.125 : len <= 45 ? 0.098 : 0.08) * w * k : (len <= 60 ? 0.07 : 0.06) * w * k;
+  const lh = hook ? 1.06 : 1.16;
+  const quote = !hook && st.variant === 1;
+  const panel = !hook && st.variant === 2;
+  const inset = (scene.type === "statement" && st.variant === 0) || quote ? 40 * u : panel ? 56 * u : 0;
+  const { size, lines } = fit(ctx, words, start, box.w - inset * (panel ? 2 : 1), box.h * 0.75, 800, DISPLAY_FONT, lh);
+  const height = lines.length * size * lh;
+  const top = place(box, height + (panel ? 112 * u : 0), st.valign) + (panel ? 56 * u : 0);
+  const left = box.x + (panel ? inset : 0);
+  if (hook && st.variant === 1 && scene.keyword.trim()) {
+    // The keyword, huge and faint, drifting behind the line.
+    const key = scene.keyword.trim();
+    ctx.save();
+    font(ctx, 800, w * 0.34, DISPLAY_FONT);
+    ctx.globalAlpha = 0.07 * easeOut(local / 0.8);
+    ctx.strokeStyle = C.green;
+    ctx.lineWidth = 3 * u;
+    ctx.strokeText(key.toUpperCase(), box.x - local * 18 * u, top + height / 2 + w * 0.12);
+    ctx.restore();
+  }
+  if (hook && st.variant === 2) {
+    // A frame that draws itself around the line.
+    const m = 34 * u;
+    const per = 2 * (box.w + 2 * m) + 2 * (height + 2 * m);
+    ctx.save();
+    ctx.strokeStyle = C.green;
+    ctx.lineWidth = 4 * u;
+    ctx.setLineDash([per * easeInOut(local / 1.1), per]);
+    ctx.strokeRect(box.x - m, top - m, box.w + 2 * m, height + 2 * m);
+    ctx.restore();
+  } else if (panel) {
+    const p = easeOut(local / 0.5);
+    ctx.save();
+    ctx.globalAlpha *= p;
+    roundRect(ctx, box.x, top - 56 * u, box.w * (0.9 + 0.1 * p), height + 112 * u, 32 * u);
+    ctx.fillStyle = "rgba(20,50,79,0.85)";
+    ctx.fill();
+    ctx.restore();
+  } else if (quote) {
+    ctx.save();
+    font(ctx, 800, size * 2.2, DISPLAY_FONT);
+    ctx.globalAlpha *= easeOut(local / 0.5);
+    ctx.fillStyle = C.green;
+    ctx.fillText("«", box.x - 10 * u, top + size * 1.1);
+    ctx.restore();
+  } else if (!hook) {
+    ctx.fillStyle = C.green;
+    ctx.fillRect(box.x, top, 10 * u, height * easeOut(local / 0.6));
+  } else {
+    drawDecor(ctx, f, box.x, top, box.w, height);
+  }
+  drawText(ctx, lines, size, left + (panel ? 0 : inset), top, lh, local, { weight: 800, family: DISPLAY_FONT, align: panel || quote || !hook ? "left" : st.align, width: box.w - inset * (panel ? 2 : 1), entrance: st.entrance, accent: st.accent });
+}
+
+function sceneFigure(ctx: Ctx, scene: Extract<Scene, { type: "figure" }>, f: Frame) {
+  const { box, u, local, w, k, st } = f;
+  const ring = st.variant === 1;
+  const center = ring || st.align === "center";
+  const shown = countUp(scene.value, clamp01(local / 1.1));
+  let size = (ring ? 0.17 : 0.3) * w;
+  font(ctx, 800, size, DISPLAY_FONT);
+  const full = ctx.measureText(scene.value).width;
+  const room = ring ? box.w * 0.5 : box.w;
+  if (full > room) size *= room / full;
+  const label = fit(ctx, plain(scene.label), 0.058 * w * k, box.w, box.h * 0.3, 600, TEXT_FONT, 1.2);
+  const disc = ring ? Math.min(box.w * 0.72, box.h * 0.5) : 0;
+  const height = (ring ? disc : size) + 40 * u + label.lines.length * label.size * 1.2;
+  const top = place(box, height, st.valign);
+  const p = stagger(local, 0, 0.5);
+  ctx.save();
+  if (ring) {
+    const rx = box.x + box.w / 2;
+    const ry = top + disc / 2;
+    const r = disc / 2 - 12 * u;
+    ctx.lineWidth = 16 * u;
+    ctx.strokeStyle = `${GREEN_SOFT}0.18)`;
+    ctx.beginPath();
+    ctx.arc(rx, ry, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = C.green;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.arc(rx, ry, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * easeInOut(local / 1.2));
+    ctx.stroke();
+    font(ctx, 800, size, DISPLAY_FONT);
+    ctx.globalAlpha *= p;
+    ctx.fillStyle = C.paper;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(shown, rx, ry + (1 - p) * 30 * u);
+  } else {
+    font(ctx, 800, size, DISPLAY_FONT);
+    ctx.globalAlpha *= p;
+    ctx.fillStyle = C.green;
+    ctx.textAlign = center ? "center" : "left";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillText(shown, center ? box.x + box.w / 2 : box.x, top + size * 0.86 + (1 - p) * 40 * u);
+  }
+  ctx.restore();
+  drawText(ctx, label.lines, label.size, box.x, top + (ring ? disc : size) + 40 * u, 1.2, local, { weight: 600, family: TEXT_FONT, align: center ? "center" : "left", width: box.w, delay: 0.5, step: 0.04, entrance: st.entrance === "type" ? "rise" : st.entrance, accent: "color" });
+}
+
+function sceneList(ctx: Ctx, scene: Extract<Scene, { type: "list" }>, f: Frame) {
+  const { box, u, local, w, k, st } = f;
   const A = ctx.globalAlpha;
-  switch (scene.type) {
-    case "hook":
-    case "statement": {
-      const hook = scene.type === "hook";
-      const words = keywordWords(scene.text, scene.keyword);
-      const start = hook ? (scene.text.length <= 24 ? 0.125 : scene.text.length <= 45 ? 0.098 : 0.08) * w * k : (scene.text.length <= 60 ? 0.07 : 0.06) * w * k;
-      const lh = hook ? 1.06 : 1.16;
-      const { size, lines } = fit(ctx, words, start, bw - (hook ? 0 : 40 * u), bh * 0.8, 800, DISPLAY_FONT, lh);
-      const height = lines.length * size * lh;
-      const top = y + (bh - height) / 2;
+  const title = fit(ctx, plain(scene.title), 0.075 * w * k, box.w, box.h * 0.28, 800, DISPLAY_FONT, 1.08);
+  const itemSize = 0.05 * w * k;
+  const cards = st.variant === 2;
+  font(ctx, 600, itemSize, TEXT_FONT);
+  const indent = cards ? 60 * u : 92 * u;
+  const itemLines = scene.items.map((item) => wrapWords(plain(item), box.w - indent - (cards ? 40 * u : 0), (s) => ctx.measureText(s).width, itemSize * 0.26));
+  const rowGap = cards ? 30 * u : 44 * u;
+  const itemsHeight = itemLines.reduce((sum, l) => sum + l.length * itemSize * 1.2 + rowGap + (cards ? 44 * u : 0), 0);
+  const titleH = title.lines.length * title.size * 1.08;
+  const height = titleH + 60 * u + itemsHeight;
+  let top = place(box, height, st.valign);
+  drawText(ctx, title.lines, title.size, box.x, top, 1.08, local, { weight: 800, family: DISPLAY_FONT, align: st.align, width: box.w, entrance: st.entrance, accent: "color" });
+  top += titleH + 60 * u;
+  itemLines.forEach((lines, i) => {
+    const p = stagger(local, 0.45 + i * 0.32, 0.45);
+    const blockH = lines.length * itemSize * 1.2 + (cards ? 44 * u : 0);
+    ctx.save();
+    ctx.globalAlpha = A * p;
+    if (cards) {
+      const from = i % 2 === 0 ? -1 : 1;
+      ctx.translate(from * (1 - p) * box.w * 0.25, 0);
+      roundRect(ctx, box.x, top, box.w, blockH, 22 * u);
+      ctx.fillStyle = "rgba(20,50,79,0.9)";
+      ctx.fill();
       ctx.fillStyle = C.green;
-      if (hook) ctx.fillRect(x, top - 56 * u, 140 * u * easeOut(local / 0.5), 10 * u);
-      else ctx.fillRect(x, top, 10 * u, height * easeOut(local / 0.6));
-      drawWords(ctx, lines, size, x + (hook ? 0 : 40 * u), top, lh, local, { weight: 800, family: DISPLAY_FONT, align: "left", width: bw });
-      return;
-    }
-    case "figure": {
-      const shown = countUp(scene.value, clamp01(local / 1.1));
-      let size = 0.3 * w;
-      font(ctx, 800, size, DISPLAY_FONT);
-      const full = ctx.measureText(scene.value).width;
-      if (full > bw) size *= bw / full;
-      font(ctx, 800, size, DISPLAY_FONT);
-      const labelWords = scene.label.split(/\s+/).map((t) => ({ text: t, green: false }));
-      const label = fit(ctx, labelWords, 0.058 * w * k, bw, bh * 0.35, 600, TEXT_FONT, 1.2);
-      const height = size + 30 * u + label.lines.length * label.size * 1.2;
-      const top = y + (bh - height) / 2;
-      font(ctx, 800, size, DISPLAY_FONT);
-      const p = stagger(local, 0, 0.5);
-      ctx.globalAlpha = A * (p);
+      ctx.fillRect(box.x, top + 18 * u, 8 * u, blockH - 36 * u);
+    } else if (st.variant === 1) {
+      font(ctx, 800, itemSize * 1.25, DISPLAY_FONT);
       ctx.fillStyle = C.green;
-      ctx.textBaseline = "alphabetic";
-      ctx.fillText(shown, x, top + size * 0.86 + (1 - p) * 40 * u);
-      ctx.globalAlpha = A * (1);
-      drawWords(ctx, label.lines, label.size, x, top + size + 30 * u, 1.2, local, { weight: 600, family: TEXT_FONT, align: "left", width: bw, delay: 0.5, step: 0.04 });
-      return;
+      ctx.fillText(String(i + 1).padStart(2, "0"), box.x, top + itemSize * 1.0 + (1 - p) * 24 * u);
+    } else {
+      const shift = (1 - p) * -30 * u;
+      ctx.beginPath();
+      ctx.arc(box.x + 24 * u + shift, top + itemSize * 0.55, 22 * u, 0, Math.PI * 2);
+      ctx.fillStyle = C.green;
+      ctx.fill();
+      ctx.strokeStyle = C.night;
+      ctx.lineWidth = 6 * u;
+      const ck = stagger(local, 0.6 + i * 0.32, 0.3);
+      ctx.beginPath();
+      ctx.moveTo(box.x + 13 * u + shift, top + itemSize * 0.56);
+      ctx.lineTo(box.x + 21 * u + shift, top + itemSize * 0.56 + 9 * u * ck);
+      if (ck > 0.5) ctx.lineTo(box.x + 21 * u + 15 * u * (ck - 0.5) * 2 + shift, top + itemSize * 0.56 + 9 * u - 18 * u * (ck - 0.5) * 2);
+      ctx.stroke();
     }
-    case "list": {
-      const titleWords = scene.title.split(/\s+/).map((t) => ({ text: t, green: false }));
-      const title = fit(ctx, titleWords, 0.075 * w * k, bw, bh * 0.3, 800, DISPLAY_FONT, 1.08);
-      const itemSize = 0.05 * w * k;
-      font(ctx, 600, itemSize, TEXT_FONT);
-      const itemLines = scene.items.map((item) => wrapWords(item.split(/\s+/).map((t) => ({ text: t, green: false })), bw - 90 * u, (s) => ctx.measureText(s).width, itemSize * 0.26));
-      const itemsHeight = itemLines.reduce((sum, l) => sum + l.length * itemSize * 1.2 + 44 * u, 0);
-      const height = title.lines.length * title.size * 1.08 + 60 * u + itemsHeight;
-      let top = y + Math.max(0, (bh - height) / 2);
-      drawWords(ctx, title.lines, title.size, x, top, 1.08, local, { weight: 800, family: DISPLAY_FONT, align: "left", width: bw });
-      top += title.lines.length * title.size * 1.08 + 60 * u;
-      itemLines.forEach((lines, i) => {
-        const p = stagger(local, 0.45 + i * 0.35, 0.45);
-        ctx.globalAlpha = A * (p);
-        const shift = (1 - p) * -30 * u;
-        ctx.beginPath();
-        ctx.arc(x + 24 * u + shift, top + itemSize * 0.55, 22 * u, 0, Math.PI * 2);
-        ctx.fillStyle = C.green;
-        ctx.fill();
-        ctx.strokeStyle = C.night;
-        ctx.lineWidth = 6 * u;
-        ctx.beginPath();
-        ctx.moveTo(x + 13 * u + shift, top + itemSize * 0.56);
-        ctx.lineTo(x + 21 * u + shift, top + itemSize * 0.56 + 9 * u);
-        ctx.lineTo(x + 36 * u + shift, top + itemSize * 0.56 - 9 * u);
-        ctx.stroke();
-        font(ctx, 600, itemSize, TEXT_FONT);
-        ctx.fillStyle = C.paper;
-        lines.forEach((line, li) => ctx.fillText(line.map((wd) => wd.text).join(" "), x + 80 * u + shift, top + itemSize * 0.92 + li * itemSize * 1.2));
-        ctx.globalAlpha = A * (1);
-        top += lines.length * itemSize * 1.2 + 44 * u;
-      });
-      return;
-    }
-    case "product": {
-      const titleWords = scene.title.split(/\s+/).map((t) => ({ text: t, green: false }));
-      const title = fit(ctx, titleWords, 0.068 * w * k, bw, bh * 0.2, 800, DISPLAY_FONT, 1.08);
-      const titleH = title.lines.length * title.size * 1.08;
-      const captionWords = scene.caption.split(/\s+/).map((t) => ({ text: t, green: false }));
-      const caption = fit(ctx, captionWords, 0.042 * w * k, bw, bh * 0.16, 600, TEXT_FONT, 1.25);
-      const captionH = caption.lines.length * caption.size * 1.25;
-      // The card's inside, at scale 1: top bar, heading, rows, button. Shrunk as a whole when space is short.
-      const want = (r: number) => 120 * u + r * 1.37 + scene.rows.length * r * 2.1 + 30 * u + r * 2 + 48 * u;
-      const room = bh - titleH - captionH - 180 * u;
-      const s = Math.min(k, room / want(0.038 * w));
-      const rowSize = 0.038 * w * s;
-      const cardH = want(rowSize);
-      let top = y + Math.max(0, (bh - (titleH + 50 * u + cardH + 50 * u + captionH)) / 2);
-      drawWords(ctx, title.lines, title.size, x, top, 1.08, local, { weight: 800, family: DISPLAY_FONT, align: "left", width: bw });
-      top += titleH + 50 * u;
-      // The card: a stylised screen of the product, coming forward.
-      const p = stagger(local, 0.3, 0.6);
-      const scale = 0.92 + 0.08 * p;
+    font(ctx, 600, itemSize, TEXT_FONT);
+    ctx.fillStyle = C.paper;
+    const tx = box.x + (cards ? 40 * u : indent) + (cards ? 0 : (1 - p) * 20 * u);
+    const ty = top + (cards ? 22 * u : 0);
+    lines.forEach((line, li) => ctx.fillText(line.map((wd) => wd.text).join(" "), tx, ty + itemSize * 0.92 + li * itemSize * 1.2));
+    ctx.restore();
+    top += blockH + rowGap;
+  });
+}
+
+function sceneProduct(ctx: Ctx, scene: Extract<Scene, { type: "product" }>, f: Frame) {
+  const { box, u, local, w, k, st } = f;
+  const A = ctx.globalAlpha;
+  const { x, w: bw, h: bh } = box;
+  const title = fit(ctx, plain(scene.title), 0.068 * w * k, bw, bh * 0.2, 800, DISPLAY_FONT, 1.08);
+  const titleH = title.lines.length * title.size * 1.08;
+  const caption = fit(ctx, plain(scene.caption), 0.042 * w * k, bw, bh * 0.16, 600, TEXT_FONT, 1.25);
+  const captionH = caption.lines.length * caption.size * 1.25;
+  const want = (r: number) => 120 * u + r * 1.37 + scene.rows.length * r * 2.1 + 30 * u + r * 2 + 48 * u;
+  const room = bh - titleH - captionH - 180 * u;
+  const s = Math.min(k, room / want(0.038 * w));
+  const rowSize = 0.038 * w * s;
+  const cardH = want(rowSize);
+  let top = place(box, titleH + 50 * u + cardH + 50 * u + captionH, st.valign);
+  drawText(ctx, title.lines, title.size, x, top, 1.08, local, { weight: 800, family: DISPLAY_FONT, align: "left", width: bw, entrance: st.entrance, accent: "color" });
+  top += titleH + 50 * u;
+  const p = stagger(local, 0.3, 0.7);
+  ctx.save();
+  ctx.globalAlpha = A * p;
+  ctx.translate(x + bw / 2, top + cardH / 2);
+  if (st.variant === 1) {
+    ctx.translate((1 - p) * bw * 0.6, 0);
+    ctx.rotate((1 - p) * 0.12);
+  } else if (st.variant === 2) {
+    ctx.scale(Math.max(0.02, p), 1);
+  } else {
+    ctx.translate(0, (1 - p) * 120 * u);
+    ctx.scale(0.9 + 0.1 * p, 0.9 + 0.1 * p);
+  }
+  ctx.translate(-(x + bw / 2), -(top + cardH / 2));
+  ctx.shadowColor = "rgba(0,0,0,0.35)";
+  ctx.shadowBlur = 40 * u;
+  ctx.shadowOffsetY = 18 * u;
+  roundRect(ctx, x, top, bw, cardH, 36 * u);
+  ctx.fillStyle = C.paper;
+  ctx.fill();
+  ctx.shadowColor = "transparent";
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    ctx.arc(x + 44 * u + i * 30 * u, top + 42 * u, 8 * u, 0, Math.PI * 2);
+    ctx.fillStyle = i === 0 ? C.green : "rgba(20,50,79,0.25)";
+    ctx.fill();
+  }
+  const inner = x + 48 * u;
+  const headSize = rowSize * 1.37;
+  font(ctx, 800, headSize, DISPLAY_FONT);
+  ctx.fillStyle = C.night;
+  ctx.fillText(scene.heading, inner, top + 80 * u + headSize);
+  let ry = top + 120 * u + headSize;
+  scene.rows.forEach((row, i) => {
+    const rp = stagger(local, 0.75 + i * 0.25, 0.4);
+    ctx.globalAlpha = A * p * rp;
+    roundRect(ctx, inner - 12 * u + (1 - rp) * 30 * u, ry, bw - 72 * u, rowSize * 1.75, 16 * u);
+    ctx.fillStyle = "rgba(20,50,79,0.06)";
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(inner + 12 * u, ry + rowSize * 0.875, 9 * u * Math.max(s, 0.5), 0, Math.PI * 2);
+    ctx.fillStyle = C.green;
+    ctx.fill();
+    font(ctx, 600, rowSize, TEXT_FONT);
+    ctx.fillStyle = C.night2;
+    ctx.fillText(row, inner + 40 * u, ry + rowSize * 1.22);
+    ry += rowSize * 2.1;
+  });
+  ctx.globalAlpha = A * p * stagger(local, 0.85 + scene.rows.length * 0.25, 0.4);
+  const bSize = rowSize * 1.05;
+  font(ctx, 800, bSize, TEXT_FONT);
+  const bwidth = ctx.measureText(scene.button).width + 80 * u;
+  const by = ry + 30 * u;
+  roundRect(ctx, inner - 12 * u, by, bwidth, bSize * 1.9, bSize * 0.95);
+  ctx.fillStyle = C.green;
+  ctx.fill();
+  ctx.fillStyle = C.paper;
+  ctx.fillText(scene.button, inner - 12 * u + 40 * u, by + bSize * 1.3);
+  ctx.restore();
+  top += cardH + 50 * u;
+  ctx.save();
+  ctx.globalAlpha = A * 0.85;
+  drawText(ctx, caption.lines, caption.size, x, top, 1.25, local, { weight: 600, family: TEXT_FONT, align: "left", width: bw, delay: 1.0, step: 0.03, entrance: "rise", accent: "color" });
+  ctx.restore();
+}
+
+/** A path of steps: a line that draws itself from node to node, each label arriving with its node. */
+function sceneSteps(ctx: Ctx, scene: Extract<Scene, { type: "steps" }>, f: Frame) {
+  const { box, u, local, w, k, st } = f;
+  const A = ctx.globalAlpha;
+  const title = fit(ctx, plain(scene.title), 0.07 * w * k, box.w, box.h * 0.24, 800, DISPLAY_FONT, 1.08);
+  const titleH = title.lines.length * title.size * 1.08;
+  const n = scene.items.length;
+  const labelSize = 0.046 * w * k;
+  const rowH = Math.min(150 * u * k, (box.h - titleH - 80 * u) / n);
+  const height = titleH + 70 * u + rowH * n;
+  const top = place(box, height, st.valign);
+  drawText(ctx, title.lines, title.size, box.x, top, 1.08, local, { weight: 800, family: DISPLAY_FONT, align: st.align, width: box.w, entrance: st.entrance, accent: "color" });
+  const y0 = top + titleH + 70 * u;
+  if (st.variant === 2) {
+    // A staircase of cards, each one a step further right, sliding in one after the other.
+    const shift = Math.min(36 * u, (box.w * 0.3) / Math.max(n - 1, 1));
+    const cardW = box.w - shift * (n - 1);
+    scene.items.forEach((item, i) => {
+      const p = stagger(local, 0.45 + i * 0.4, 0.45);
+      if (p <= 0) return;
+      const cx = box.x + shift * i;
+      const cy = y0 + rowH * i;
       ctx.save();
       ctx.globalAlpha = A * p;
-      ctx.translate(x + bw / 2, top + cardH / 2);
-      ctx.scale(scale, scale);
-      ctx.translate(-(x + bw / 2), -(top + cardH / 2));
-      ctx.shadowColor = "rgba(0,0,0,0.35)";
-      ctx.shadowBlur = 40 * u;
-      ctx.shadowOffsetY = 18 * u;
-      roundRect(ctx, x, top, bw, cardH, 36 * u);
-      ctx.fillStyle = C.paper;
+      ctx.translate((1 - p) * -box.w * 0.2, 0);
+      roundRect(ctx, cx, cy, cardW, rowH - 16 * u, 22 * u);
+      ctx.fillStyle = i === n - 1 ? C.green : "rgba(20,50,79,0.92)";
       ctx.fill();
-      ctx.shadowColor = "transparent";
-      for (let i = 0; i < 3; i++) {
+      font(ctx, 800, (rowH - 16 * u) * 0.5, DISPLAY_FONT);
+      ctx.fillStyle = i === n - 1 ? C.night : C.green;
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(i + 1).padStart(2, "0"), cx + 28 * u, cy + (rowH - 16 * u) / 2);
+      font(ctx, 700, labelSize, TEXT_FONT);
+      ctx.fillStyle = i === n - 1 ? C.night : C.paper;
+      const lx = cx + 28 * u + (rowH - 16 * u) * 0.75;
+      const lines = wrapWords(plain(item), cx + cardW - lx - 24 * u, (q) => ctx.measureText(q).width, labelSize * 0.26);
+      lines.forEach((line, li) => ctx.fillText(line.map((wd) => wd.text).join(" "), lx, cy + (rowH - 16 * u) / 2 + (li - (lines.length - 1) / 2) * labelSize * 1.12));
+      ctx.restore();
+    });
+    return;
+  }
+  const zig = st.variant === 1;
+  const nodeX = (i: number) => box.x + 34 * u + (zig ? (box.w * 0.42 * i) / Math.max(n - 1, 1) : 0);
+  const nodeY = (i: number) => y0 + rowH * i + rowH * 0.35;
+  const draw = clamp01((local - 0.4) / (0.45 * n));
+  // The connecting line, drawn up to the current node.
+  ctx.save();
+  ctx.strokeStyle = C.green;
+  ctx.lineWidth = 6 * u;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(nodeX(0), nodeY(0));
+  const reach = draw * (n - 1);
+  for (let i = 1; i < n; i++) {
+    const seg = clamp01(reach - (i - 1));
+    if (seg <= 0) break;
+    ctx.lineTo(lerp(nodeX(i - 1), nodeX(i), seg), lerp(nodeY(i - 1), nodeY(i), seg));
+  }
+  ctx.stroke();
+  ctx.restore();
+  scene.items.forEach((item, i) => {
+    const arrive = clamp01((reach - (i - 1)) * 1.4);
+    const p = i === 0 ? stagger(local, 0.35, 0.4) : easeOut(arrive);
+    ctx.save();
+    ctx.globalAlpha = A * p;
+    ctx.beginPath();
+    ctx.arc(nodeX(i), nodeY(i), 30 * u * (0.6 + 0.4 * p), 0, Math.PI * 2);
+    ctx.fillStyle = C.night;
+    ctx.fill();
+    ctx.lineWidth = 6 * u;
+    ctx.strokeStyle = C.green;
+    ctx.stroke();
+    font(ctx, 800, 30 * u, DISPLAY_FONT);
+    ctx.fillStyle = C.green;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(String(i + 1), nodeX(i), nodeY(i) + 1 * u);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    font(ctx, 600, labelSize, TEXT_FONT);
+    ctx.fillStyle = C.paper;
+    const lx = nodeX(i) + 60 * u + (1 - p) * 24 * u;
+    const lines = wrapWords(plain(item), box.x + box.w - lx, (s) => ctx.measureText(s).width, labelSize * 0.26);
+    lines.forEach((line, li) => ctx.fillText(line.map((wd) => wd.text).join(" "), lx, nodeY(i) + labelSize * 0.36 + (li - (lines.length - 1) / 2) * labelSize * 1.15));
+    ctx.restore();
+  });
+}
+
+/** Messages or notifications arriving, as on a phone. */
+function sceneMessages(ctx: Ctx, scene: Extract<Scene, { type: "messages" }>, f: Frame) {
+  const { box, u, local, w, k, st } = f;
+  const A = ctx.globalAlpha;
+  const size = 0.04 * w * k;
+  const toasts = st.variant === 1;
+  const frameW = toasts ? box.w : Math.min(box.w, 760 * u);
+  const fx = toasts ? box.x : st.align === "center" ? box.x + (box.w - frameW) / 2 : box.x;
+  const inner = frameW - (toasts ? 120 * u : 120 * u);
+  font(ctx, 600, size, TEXT_FONT);
+  const bubbles = scene.items.map((m) => wrapWords(plain(m), inner, (s) => ctx.measureText(s).width, size * 0.26));
+  const bubbleH = (l: Word[][]) => l.length * size * 1.25 + (toasts ? 96 * u : 48 * u);
+  const contentH = bubbles.reduce((a, l) => a + bubbleH(l) + 24 * u, 0);
+  const headH = 110 * u;
+  const height = headH + contentH + 40 * u;
+  const top = place(box, Math.min(height, box.h), st.valign);
+  const appear = (i: number) => 0.5 + i * 0.7;
+  // Too tall for a square or landscape frame: the whole block shrinks to fit.
+  const shrink = Math.min(1, box.h / height);
+  ctx.save();
+  if (shrink < 1) {
+    ctx.translate(fx + frameW / 2, top);
+    ctx.scale(shrink, shrink);
+    ctx.translate(-(fx + frameW / 2), -top);
+  }
+  if (!toasts) {
+    // The phone: a dark panel with its header.
+    const p = easeOut(local / 0.5);
+    ctx.save();
+    ctx.globalAlpha = A * p;
+    ctx.translate(0, (1 - p) * 60 * u);
+    roundRect(ctx, fx, top, frameW, height, 48 * u);
+    ctx.fillStyle = "rgba(20,50,79,0.92)";
+    ctx.fill();
+    ctx.strokeStyle = `${GREEN_SOFT}0.35)`;
+    ctx.lineWidth = 3 * u;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(fx + 64 * u, top + 56 * u, 24 * u, 0, Math.PI * 2);
+    ctx.fillStyle = C.green;
+    ctx.fill();
+    font(ctx, 800, 34 * u, TEXT_FONT);
+    ctx.fillStyle = C.paper;
+    ctx.fillText(scene.title, fx + 104 * u, top + 68 * u);
+    ctx.restore();
+  } else {
+    ctx.save();
+    ctx.globalAlpha = A * stagger(local, 0, 0.4);
+    font(ctx, 800, 30 * u, TEXT_FONT);
+    ctx.fillStyle = C.green;
+    ctx.fillText(scene.title.toUpperCase(), fx, top + 50 * u);
+    ctx.restore();
+  }
+  let y = top + headH;
+  bubbles.forEach((lines, i) => {
+    const at = appear(i);
+    const p = stagger(local, at, 0.45);
+    const bh = bubbleH(lines);
+    // Typing dots just before a message lands.
+    if (!toasts && local > at - 0.45 && local < at + 0.05) {
+      ctx.save();
+      ctx.globalAlpha = A;
+      roundRect(ctx, fx + 36 * u, y, 140 * u, 64 * u, 32 * u);
+      ctx.fillStyle = PAPER_SOFT + "0.12)";
+      ctx.fill();
+      for (let d = 0; d < 3; d++) {
         ctx.beginPath();
-        ctx.arc(x + 44 * u + i * 30 * u, top + 42 * u, 8 * u, 0, Math.PI * 2);
-        ctx.fillStyle = i === 0 ? C.green : "rgba(20,50,79,0.25)";
+        ctx.arc(fx + 76 * u + d * 30 * u, y + 32 * u - Math.max(0, Math.sin((local * 9) - d)) * 8 * u, 8 * u, 0, Math.PI * 2);
+        ctx.fillStyle = C.paper;
         ctx.fill();
       }
-      const inner = x + 48 * u;
-      const headSize = rowSize * 1.37;
-      font(ctx, 800, headSize, DISPLAY_FONT);
-      ctx.fillStyle = C.night;
-      ctx.fillText(scene.heading, inner, top + 80 * u + headSize);
-      let ry = top + 120 * u + headSize;
-      scene.rows.forEach((row, i) => {
-        const rp = stagger(local, 0.7 + i * 0.25, 0.4);
-        ctx.globalAlpha = A * p * rp;
-        roundRect(ctx, inner - 12 * u, ry, bw - 72 * u, rowSize * 1.75, 16 * u);
-        ctx.fillStyle = "rgba(20,50,79,0.06)";
+      ctx.restore();
+    }
+    if (p > 0) {
+      ctx.save();
+      ctx.globalAlpha = A * p;
+      if (toasts) {
+        ctx.translate(0, -(1 - p) * 80 * u);
+        roundRect(ctx, fx, y, frameW, bh, 28 * u);
+        ctx.fillStyle = C.paper;
         ctx.fill();
-        ctx.beginPath();
-        ctx.arc(inner + 12 * u, ry + rowSize * 0.875, 9 * u * s, 0, Math.PI * 2);
+        roundRect(ctx, fx + 28 * u, y + 26 * u, 44 * u, 44 * u, 12 * u);
         ctx.fillStyle = C.green;
         ctx.fill();
-        font(ctx, 600, rowSize, TEXT_FONT);
+        font(ctx, 600, 28 * u, TEXT_FONT);
         ctx.fillStyle = C.night2;
-        ctx.fillText(row, inner + 40 * u, ry + rowSize * 1.22);
-        ry += rowSize * 2.1;
-      });
-      ctx.globalAlpha = A * p * stagger(local, 0.8 + scene.rows.length * 0.25, 0.4);
-      const bSize = rowSize * 1.05;
-      font(ctx, 800, bSize, TEXT_FONT);
-      const bwidth = ctx.measureText(scene.button).width + 80 * u;
-      const by = ry + 30 * u;
-      roundRect(ctx, inner - 12 * u, by, bwidth, bSize * 1.9, bSize * 0.95);
-      ctx.fillStyle = C.green;
-      ctx.fill();
-      ctx.fillStyle = C.paper;
-      ctx.fillText(scene.button, inner - 12 * u + 40 * u, by + bSize * 1.3);
+        ctx.fillText(scene.title, fx + 90 * u, y + 58 * u);
+        const tw = ctx.measureText("maintenant").width;
+        ctx.globalAlpha = A * p * 0.6;
+        ctx.fillText("maintenant", fx + frameW - 28 * u - tw, y + 56 * u);
+        ctx.globalAlpha = A * p;
+        font(ctx, 600, size, TEXT_FONT);
+        ctx.fillStyle = C.night;
+        lines.forEach((line, li) => ctx.fillText(line.map((wd) => wd.text).join(" "), fx + 28 * u, y + 96 * u + size * 0.9 + li * size * 1.25));
+      } else {
+        const widest = Math.max(...lines.map((line) => ctx.measureText(line.map((wd) => wd.text).join(" ")).width));
+        ctx.translate(fx + 36 * u, y + bh);
+        ctx.scale(0.7 + 0.3 * p, 0.7 + 0.3 * p);
+        roundRect(ctx, 0, -bh, widest + 48 * u, bh, 30 * u);
+        ctx.fillStyle = i % 2 === 0 ? C.paper : C.green;
+        ctx.fill();
+        font(ctx, 600, size, TEXT_FONT);
+        ctx.fillStyle = C.night;
+        lines.forEach((line, li) => ctx.fillText(line.map((wd) => wd.text).join(" "), 24 * u, -bh + 24 * u + size * 0.92 + li * size * 1.25));
+      }
       ctx.restore();
-      top += cardH + 50 * u;
-      ctx.save();
-      ctx.globalAlpha = A * 0.85;
-      drawWords(ctx, caption.lines, caption.size, x, top, 1.25, local, { weight: 600, family: TEXT_FONT, align: "left", width: bw, delay: 0.9, step: 0.03 });
-      ctx.restore();
-      return;
     }
-    case "cta": {
-      const words = scene.text.split(/\s+/).map((t) => ({ text: t, green: false }));
-      const head = fit(ctx, words, 0.085 * w * k, bw, bh * 0.4, 800, DISPLAY_FONT, 1.08);
-      const headH = head.lines.length * head.size * 1.08;
-      const bSize = 0.052 * w * k;
-      const pillH = bSize * 2.1;
-      const height = headH + 70 * u + pillH + 60 * u + 0.045 * w * k;
-      let top = y + (bh - height) / 2;
-      drawWords(ctx, head.lines, head.size, x, top, 1.08, local, { weight: 800, family: DISPLAY_FONT, align: "center", width: bw });
-      top += headH + 70 * u;
-      const p = stagger(local, 0.45, 0.5);
-      const pulse = 1 + 0.035 * Math.sin(Math.max(0, local - 1) * Math.PI * 1.6) * clamp01(local - 1);
-      font(ctx, 800, bSize, TEXT_FONT);
-      const pw = Math.min(bw, ctx.measureText(scene.button).width + 120 * u);
+    y += bh + 24 * u;
+  });
+  ctx.restore();
+}
+
+/** Before and after, revealed by a wipe, or by a card turning over. */
+function sceneBeforeAfter(ctx: Ctx, scene: Extract<Scene, { type: "beforeafter" }>, f: Frame) {
+  const { box, u, local, w, k, st, duration } = f;
+  const A = ctx.globalAlpha;
+  const title = fit(ctx, plain(scene.title), 0.068 * w * k, box.w, box.h * 0.22, 800, DISPLAY_FONT, 1.08);
+  const titleH = title.lines.length * title.size * 1.08;
+  const size = 0.04 * w * k;
+  const colW = st.variant === 0 ? (box.w - 30 * u) / 2 : box.w;
+  font(ctx, 600, size, TEXT_FONT);
+  const wrapAll = (items: string[]) => items.map((t) => wrapWords(plain(t), colW - 90 * u, (s) => ctx.measureText(s).width, size * 0.26));
+  const before = wrapAll(scene.items);
+  const after = wrapAll(scene.rows);
+  const listH = (ls: Word[][][]) => ls.reduce((a, l) => a + l.length * size * 1.25 + 34 * u, 0);
+  const cardH = 120 * u + Math.max(listH(before), listH(after)) + 30 * u;
+  const top = place(box, titleH + 60 * u + cardH, st.valign);
+  drawText(ctx, title.lines, title.size, box.x, top, 1.08, local, { weight: 800, family: DISPLAY_FONT, align: st.align, width: box.w, entrance: st.entrance, accent: "color" });
+  const cy = top + titleH + 60 * u;
+  const card = (x: number, label: string, lines: Word[][][], good: boolean, alpha: number) => {
+    ctx.save();
+    ctx.globalAlpha = A * alpha;
+    roundRect(ctx, x, cy, colW, cardH, 30 * u);
+    ctx.fillStyle = good ? "rgba(23,184,144,0.16)" : "rgba(20,50,79,0.9)";
+    ctx.fill();
+    ctx.strokeStyle = good ? C.green : `${PAPER_SOFT}0.18)`;
+    ctx.lineWidth = 3 * u;
+    ctx.stroke();
+    font(ctx, 800, 30 * u, TEXT_FONT);
+    ctx.fillStyle = good ? C.green : `${PAPER_SOFT}0.6)`;
+    ctx.fillText(label.toUpperCase(), x + 36 * u, cy + 66 * u);
+    let ly = cy + 120 * u;
+    font(ctx, 600, size, TEXT_FONT);
+    lines.forEach((l) => {
+      ctx.fillStyle = good ? C.green : `${PAPER_SOFT}0.45)`;
+      ctx.fillText(good ? "✓" : "–", x + 36 * u, ly + size * 0.9);
+      ctx.fillStyle = good ? C.paper : `${PAPER_SOFT}0.7)`;
+      l.forEach((line, li) => ctx.fillText(line.map((wd) => wd.text).join(" "), x + 80 * u, ly + size * 0.9 + li * size * 1.25));
+      ly += l.length * size * 1.25 + 34 * u;
+    });
+    ctx.restore();
+  };
+  const turn = Math.min(duration * 0.5, 1.6);
+  if (st.variant === 0) {
+    card(box.x, "Avant", before, false, stagger(local, 0.25, 0.5));
+    const wipe = easeInOut((local - turn) / 0.8);
+    if (wipe > 0) {
       ctx.save();
-      ctx.globalAlpha = A * (p);
-      ctx.translate(x + bw / 2, top + pillH / 2);
-      ctx.scale(pulse * (0.9 + 0.1 * p), pulse * (0.9 + 0.1 * p));
-      roundRect(ctx, -pw / 2, -pillH / 2, pw, pillH, pillH / 2);
+      ctx.beginPath();
+      ctx.rect(box.x + colW + 30 * u, cy - 10 * u, colW * wipe + 10 * u, cardH + 20 * u);
+      ctx.clip();
+      card(box.x + colW + 30 * u, "Après", after, true, 1);
+      ctx.restore();
       ctx.fillStyle = C.green;
+      ctx.fillRect(box.x + colW + 30 * u + colW * wipe - 4 * u, cy - 20 * u, 8 * u, cardH + 40 * u);
+    }
+  } else {
+    // One card that turns over from « before » to « after ».
+    const flip = clamp01((local - turn) / 0.7);
+    const showAfter = flip >= 0.5;
+    const sy = Math.abs(Math.cos(flip * Math.PI));
+    ctx.save();
+    ctx.translate(0, cy + cardH / 2);
+    ctx.scale(1, Math.max(0.02, sy));
+    ctx.translate(0, -(cy + cardH / 2));
+    card(box.x, showAfter ? "Après" : "Avant", showAfter ? after : before, showAfter, stagger(local, 0.25, 0.5));
+    ctx.restore();
+  }
+}
+
+/**
+ * The risk matrix (Ben, 05/12): likelihood across, impact up, the cells
+ * shaded by level in the brand's green, the risks dropping into their cells,
+ * the highest one pulsing, the decision underneath.
+ */
+function sceneRiskMatrix(ctx: Ctx, scene: Extract<Scene, { type: "riskmatrix" }>, f: Frame) {
+  const { box, u, local, w, k, st } = f;
+  const A = ctx.globalAlpha;
+  const title = fit(ctx, plain(scene.title), 0.064 * w * k, box.w, box.h * 0.18, 800, DISPLAY_FONT, 1.08);
+  const titleH = title.lines.length * title.size * 1.08;
+  const caption = fit(ctx, plain(scene.caption), 0.04 * w * k, box.w, box.h * 0.14, 600, TEXT_FONT, 1.25);
+  const captionH = caption.lines.length * caption.size * 1.25;
+  // Square or landscape: the legend goes beside the grid, not under it.
+  const side = box.w > box.h * 0.9;
+  const legendSize = (side ? 0.03 : 0.036) * w * k;
+  const legendH = scene.cells.length * legendSize * 1.5;
+  const axis = 56 * u;
+  const grid = side
+    ? Math.min(box.w * 0.5, box.h - titleH - captionH - axis - 130 * u)
+    : Math.min(box.w - axis - 20 * u, box.h - titleH - captionH - legendH - 200 * u);
+  const height = titleH + 50 * u + grid + axis + (side ? 0 : 30 * u + legendH) + 30 * u + captionH;
+  const top = place(box, height, st.valign);
+  drawText(ctx, title.lines, title.size, box.x, top, 1.08, local, { weight: 800, family: DISPLAY_FONT, align: st.align, width: box.w, entrance: st.entrance, accent: "color" });
+  const gx = side ? box.x + axis : box.x + axis + (box.w - axis - grid) / 2;
+  const gy = top + titleH + 50 * u;
+  const cell = grid / 3;
+  const scan = st.variant === 1;
+  ctx.save();
+  if (scan) {
+    // One continuous heat field, low risk bottom-left to high risk top-right, revealed top-down by a scan line.
+    const sl = clamp01((local - 0.3) / 1.1);
+    const heat = ctx.createLinearGradient(gx, gy + grid, gx + grid, gy);
+    heat.addColorStop(0, `${GREEN_SOFT}0.04)`);
+    heat.addColorStop(0.55, `${GREEN_SOFT}0.28)`);
+    heat.addColorStop(1, `${GREEN_SOFT}0.8)`);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(gx, gy, grid, grid * easeInOut(sl));
+    ctx.clip();
+    ctx.globalAlpha = A;
+    ctx.fillStyle = heat;
+    ctx.fillRect(gx, gy, grid, grid);
+    ctx.strokeStyle = `${PAPER_SOFT}0.16)`;
+    ctx.lineWidth = 2 * u;
+    ctx.setLineDash([8 * u, 8 * u]);
+    ctx.beginPath();
+    for (let i = 1; i < 3; i++) {
+      ctx.moveTo(gx + cell * i, gy);
+      ctx.lineTo(gx + cell * i, gy + grid);
+      ctx.moveTo(gx, gy + cell * i);
+      ctx.lineTo(gx + grid, gy + cell * i);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+  for (let li = 0; li < 3 && !scan; li++) {
+    for (let im = 0; im < 3; im++) {
+      // li: likelihood 1..3 left to right; im: impact 1..3 bottom to top.
+      const level = (li + 1) * (im + 1);
+      const order = li + (2 - im);
+      const p = stagger(local, 0.3 + order * 0.1, 0.4);
+      ctx.globalAlpha = A * p;
+      roundRect(ctx, gx + li * cell + 5 * u, gy + (2 - im) * cell + 5 * u, cell - 10 * u, cell - 10 * u, 14 * u);
+      ctx.fillStyle = `${GREEN_SOFT}${0.05 + Math.pow(level / 9, 1.3) * 0.72})`;
       ctx.fill();
-      ctx.fillStyle = C.paper;
-      ctx.textAlign = "center";
-      ctx.fillText(scene.button, 0, bSize * 0.36);
-      ctx.restore();
-      top += pillH + 60 * u;
-      const q = stagger(local, 0.8, 0.5);
-      ctx.save();
-      ctx.globalAlpha = A * (q);
-      font(ctx, 600, 0.045 * w * k, TEXT_FONT);
-      ctx.fillStyle = C.paper;
-      ctx.textAlign = "center";
-      ctx.fillText(scene.url, x + bw / 2, top + 0.045 * w * k);
-      ctx.restore();
-      return;
     }
   }
+  if (scan) {
+    const sl = clamp01((local - 0.3) / 1.1);
+    if (sl > 0 && sl < 1) {
+      ctx.globalAlpha = A * 0.8;
+      ctx.fillStyle = C.green;
+      ctx.fillRect(gx, gy + grid * easeInOut(sl) - 3 * u, grid, 6 * u);
+    }
+  }
+  // Axes.
+  ctx.globalAlpha = A * stagger(local, 0.2, 0.4);
+  ctx.strokeStyle = `${PAPER_SOFT}0.5)`;
+  ctx.lineWidth = 3 * u;
+  ctx.beginPath();
+  ctx.moveTo(gx, gy);
+  ctx.lineTo(gx, gy + grid);
+  ctx.lineTo(gx + grid, gy + grid);
+  ctx.stroke();
+  font(ctx, 600, 30 * u, TEXT_FONT);
+  ctx.fillStyle = `${PAPER_SOFT}0.75)`;
+  ctx.fillText("Probabilité →", gx, gy + grid + 44 * u);
+  ctx.save();
+  ctx.translate(gx - 22 * u, gy + grid);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillText("Impact →", 0, 0);
+  ctx.restore();
+  // The risks, dropping into their cells.
+  const worst = scene.cells.reduce((best, c, i) => (c.likelihood * c.impact > scene.cells[best]!.likelihood * scene.cells[best]!.impact ? i : best), 0);
+  const centre = (r: Risk, i: number) => {
+    const same = scene.cells.slice(0, i).filter((o) => o.likelihood === r.likelihood && o.impact === r.impact).length;
+    return { x: gx + (r.likelihood - 0.5) * cell + (same ? (same % 2 ? 1 : -1) * cell * 0.22 : 0), y: gy + (3 - r.impact + 0.5) * cell };
+  };
+  scene.cells.forEach((r, i) => {
+    const at = 1.2 + i * 0.35;
+    const p = stagger(local, at, 0.45);
+    if (p <= 0) return;
+    const { x, y } = centre(r, i);
+    ctx.globalAlpha = A * p;
+    if (i === worst && local > at + 0.5) {
+      const pulse = ((local - at - 0.5) % 1.2) / 1.2;
+      ctx.beginPath();
+      ctx.arc(x, y, 34 * u + pulse * 46 * u, 0, Math.PI * 2);
+      ctx.strokeStyle = `${GREEN_SOFT}${0.7 * (1 - pulse)})`;
+      ctx.lineWidth = 5 * u;
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    if (scan) roundRect(ctx, x - 32 * u, y - (1 - p) * 120 * u - 32 * u, 64 * u, 64 * u, 14 * u);
+    else ctx.arc(x, y - (1 - p) * 120 * u, 34 * u, 0, Math.PI * 2);
+    ctx.fillStyle = i === worst ? C.green : C.paper;
+    ctx.fill();
+    font(ctx, 800, 30 * u, DISPLAY_FONT);
+    ctx.fillStyle = C.night;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(String(i + 1), x, y - (1 - p) * 120 * u + 2 * u);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+  });
+  // The legend: number and name of each risk.
+  const lx = side ? gx + grid + 50 * u : box.x;
+  let ly = side ? gy + grid / 2 - legendH / 2 - legendSize * 0.5 : gy + grid + axis + 30 * u;
+  scene.cells.forEach((r, i) => {
+    const p = stagger(local, 1.3 + i * 0.35, 0.4);
+    ctx.globalAlpha = A * p;
+    font(ctx, 800, legendSize, TEXT_FONT);
+    ctx.fillStyle = i === worst ? C.green : C.paper;
+    ctx.fillText(`${i + 1}.`, lx + (1 - p) * 20 * u, ly + legendSize);
+    font(ctx, 600, legendSize, TEXT_FONT);
+    ctx.fillStyle = C.paper;
+    ctx.fillText(r.label, lx + legendSize * 1.8 + (1 - p) * 20 * u, ly + legendSize);
+    ly += legendSize * 1.5;
+  });
+  ctx.restore();
+  drawText(ctx, caption.lines, caption.size, box.x, side ? gy + grid + axis + 20 * u : ly + 30 * u, 1.25, local, { weight: 600, family: TEXT_FONT, align: "left", width: box.w, delay: 1.5 + scene.cells.length * 0.35, step: 0.03, entrance: "rise", accent: "color" });
+}
+
+function sceneCta(ctx: Ctx, scene: Extract<Scene, { type: "cta" }>, f: Frame) {
+  const { box, u, local, w, k, st } = f;
+  const A = ctx.globalAlpha;
+  const { x, w: bw } = box;
+  const center = st.align === "center";
+  const head = fit(ctx, plain(scene.text), 0.085 * w * k, bw, box.h * 0.4, 800, DISPLAY_FONT, 1.08);
+  const headH = head.lines.length * head.size * 1.08;
+  const bSize = 0.052 * w * k;
+  const pillH = bSize * 2.1;
+  const height = headH + 70 * u + pillH + 60 * u + 0.045 * w * k;
+  let top = place(box, height, st.valign);
+  drawText(ctx, head.lines, head.size, x, top, 1.08, local, { weight: 800, family: DISPLAY_FONT, align: center ? "center" : "left", width: bw, entrance: st.entrance, accent: "color" });
+  top += headH + 70 * u;
+  const p = stagger(local, 0.45, 0.5);
+  font(ctx, 800, bSize, TEXT_FONT);
+  const arrow = st.variant === 1;
+  const outline = st.variant === 2;
+  const label = arrow ? `${scene.button}  →` : scene.button;
+  const pw = Math.min(bw, ctx.measureText(label).width + 120 * u);
+  const px = center ? x + bw / 2 : x + pw / 2;
+  ctx.save();
+  ctx.globalAlpha = A * p;
+  const pulse = st.variant === 0 ? 1 + 0.035 * Math.sin(Math.max(0, local - 1) * Math.PI * 1.6) * clamp01(local - 1) : 1;
+  ctx.translate(px, top + pillH / 2);
+  ctx.scale(pulse * (0.9 + 0.1 * p), pulse * (0.9 + 0.1 * p));
+  roundRect(ctx, -pw / 2, -pillH / 2, pw, pillH, outline ? 18 * u : pillH / 2);
+  if (outline) {
+    ctx.lineWidth = 5 * u;
+    ctx.strokeStyle = C.green;
+    ctx.stroke();
+    const fill = easeInOut((local - 0.9) / 0.6);
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = C.green;
+    ctx.fillRect(-pw / 2, -pillH / 2, pw * fill, pillH);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = C.green;
+    ctx.fill();
+  }
+  ctx.fillStyle = C.paper;
+  ctx.textAlign = "center";
+  if (arrow) {
+    const nudge = Math.max(0, Math.sin(Math.max(0, local - 1) * Math.PI * 2)) * 10 * u;
+    ctx.fillText(scene.button, -bSize * 0.6, bSize * 0.36);
+    ctx.fillText("→", pw / 2 - 70 * u + nudge, bSize * 0.36);
+  } else {
+    ctx.fillText(scene.button, 0, bSize * 0.36);
+  }
+  ctx.restore();
+  top += pillH + 60 * u;
+  const q = stagger(local, 0.8, 0.5);
+  ctx.save();
+  ctx.globalAlpha = A * q;
+  font(ctx, 600, 0.045 * w * k, TEXT_FONT);
+  ctx.fillStyle = C.paper;
+  ctx.textAlign = center ? "center" : "left";
+  const ux = center ? x + bw / 2 : x;
+  ctx.fillText(scene.url, ux, top + 0.045 * w * k);
+  if (outline) {
+    const uw = ctx.measureText(scene.url).width;
+    ctx.fillStyle = C.green;
+    ctx.fillRect(center ? ux - uw / 2 : ux, top + 0.045 * w * k + 14 * u, uw * easeInOut((local - 1.1) / 0.6), 4 * u);
+  }
+  ctx.restore();
+}
+
+function drawScene(ctx: Ctx, scene: Scene, f: Frame) {
+  switch (scene.type) {
+    case "hook":
+    case "statement":
+      return sceneHeadline(ctx, scene, f);
+    case "figure":
+      return sceneFigure(ctx, scene, f);
+    case "list":
+      return sceneList(ctx, scene, f);
+    case "product":
+      return sceneProduct(ctx, scene, f);
+    case "steps":
+      return sceneSteps(ctx, scene, f);
+    case "messages":
+      return sceneMessages(ctx, scene, f);
+    case "beforeafter":
+      return sceneBeforeAfter(ctx, scene, f);
+    case "riskmatrix":
+      return sceneRiskMatrix(ctx, scene, f);
+    case "cta":
+      return sceneCta(ctx, scene, f);
+  }
+}
+
+// --- Camera and transitions -----------------------------------------------
+
+function applyCamera(ctx: Ctx, camera: SceneStyle["camera"], x: number, w: number, h: number, u: number) {
+  const e = easeInOut(x);
+  const zoom = (s: number) => {
+    ctx.translate(w / 2, h * 0.45);
+    ctx.scale(s, s);
+    ctx.translate(-w / 2, -h * 0.45);
+  };
+  if (camera === "pushIn") zoom(1 + 0.05 * e);
+  else if (camera === "pullOut") zoom(1.06 - 0.06 * e);
+  else if (camera === "driftLeft") ctx.translate((0.5 - e) * 36 * u, 0);
+  else if (camera === "driftRight") ctx.translate((e - 0.5) * 36 * u, 0);
+  else if (camera === "rise") ctx.translate(0, (1 - e) * 40 * u);
+}
+
+/** How a scene comes in (p: 0 → 1). Returns an overlay to draw once the scene is drawn. */
+function applyIn(ctx: Ctx, kind: Transition, p: number, w: number, h: number, u: number): (() => void) | null {
+  if (p >= 1) return null;
+  switch (kind) {
+    case "pushLeft":
+      ctx.translate((1 - p) * w * 0.4, 0);
+      ctx.globalAlpha *= Math.sqrt(p);
+      return null;
+    case "pushUp":
+      ctx.translate(0, (1 - p) * h * 0.22);
+      ctx.globalAlpha *= p;
+      return null;
+    case "zoom":
+      ctx.translate(w / 2, h / 2);
+      ctx.scale(0.82 + 0.18 * p, 0.82 + 0.18 * p);
+      ctx.translate(-w / 2, -h / 2);
+      ctx.globalAlpha *= p;
+      return null;
+    case "wipe":
+      ctx.beginPath();
+      ctx.rect(0, 0, w * p, h);
+      ctx.clip();
+      return () => {
+        ctx.fillStyle = C.green;
+        ctx.fillRect(w * p - 7 * u, 0, 14 * u, h);
+      };
+    case "iris":
+      ctx.beginPath();
+      ctx.arc(w / 2, h * 0.45, Math.hypot(w, h) * 0.55 * p, 0, Math.PI * 2);
+      ctx.clip();
+      return null;
+    case "slices": {
+      const bands = 6;
+      ctx.beginPath();
+      for (let i = 0; i < bands; i++) {
+        const q = clamp01(p * 1.6 - i * 0.12);
+        const bw = w * q;
+        ctx.rect(i % 2 ? w - bw : 0, (h / bands) * i, bw, h / bands + 1);
+      }
+      ctx.clip();
+      return null;
+    }
+    case "flash":
+      ctx.globalAlpha *= p;
+      return () => {
+        ctx.globalAlpha = (1 - p) * 0.22;
+        ctx.fillStyle = C.green;
+        ctx.fillRect(0, 0, w, h);
+        ctx.globalAlpha = 1;
+      };
+    default:
+      ctx.translate(0, (1 - p) * 40 * u);
+      ctx.globalAlpha *= p;
+      return null;
+  }
+}
+
+/** How a scene goes out (p: 1 → 0), in the direction the next scene comes in. */
+function applyOut(ctx: Ctx, kind: Transition | undefined, p: number, w: number, h: number, u: number) {
+  if (p >= 1) return;
+  const q = 1 - p;
+  if (kind === "pushLeft") ctx.translate(-q * w * 0.4, 0);
+  else if (kind === "pushUp") ctx.translate(0, -q * h * 0.22);
+  else if (kind === "zoom") {
+    ctx.translate(w / 2, h / 2);
+    ctx.scale(1 + 0.15 * q, 1 + 0.15 * q);
+    ctx.translate(-w / 2, -h / 2);
+  } else ctx.translate(0, -q * 30 * u);
+  ctx.globalAlpha *= p;
+}
+
+/** The look of a storyboard, worked out once per storyboard object. */
+const styles = new WeakMap<Storyboard, VideoStyle>();
+export function videoStyle(storyboard: Storyboard): VideoStyle {
+  let vs = styles.get(storyboard);
+  if (!vs) {
+    const seed = storyboard.seed ?? hashSeed(JSON.stringify(storyboard.scenes.map((s) => [s.type, "text" in s ? s.text : "title" in s ? s.title : ""])));
+    vs = planStyle(storyboard.scenes.map((s) => s.type), seed);
+    styles.set(storyboard, vs);
+  }
+  return vs;
 }
 
 /** A frame of a background clip, ready to draw. */
@@ -354,24 +1275,32 @@ function drawClip(ctx: Ctx, frame: ClipFrame, w: number, h: number, alpha: numbe
  */
 export function drawFrame(ctx: Ctx, storyboard: Storyboard, kit: MotionKit, width: number, height: number, t: number, clipFrame?: (sceneIndex: number) => ClipFrame | null) {
   const u = width / 1080;
+  const vs = videoStyle(storyboard);
   const clock = sceneAt(storyboard.scenes.map((s) => s.seconds), t);
   ctx.save();
   ctx.textAlign = "left";
-  drawBackground(ctx, width, height, clock.progress);
+  drawBackground(ctx, width, height, t, clock.progress, vs);
   const clip = storyboard.scenes[clock.index]?.clip ? clipFrame?.(clock.index) : null;
   if (clip) drawClip(ctx, clip, width, height, Math.min(clamp01(clock.local / 0.35), easeOut(clock.exit) * 0.6 + 0.4));
   drawFooter(ctx, kit, width, height, u, clock.progress);
   const scene = storyboard.scenes[clock.index];
-  if (scene) {
+  const st = vs.scenes[clock.index];
+  if (scene && st) {
     const pad = 80 * u;
     const top = (height > width ? 200 : 110) * u;
     const bottom = height - pad - 78 * u - 90 * u;
+    const box = { x: pad, y: top, w: width - 2 * pad, h: bottom - top };
     ctx.save();
-    const out = easeOut(clock.exit);
-    ctx.globalAlpha = out;
-    ctx.translate(0, (1 - out) * -40 * u);
-    drawScene(ctx, scene, { x: pad, y: top, w: width - 2 * pad, h: bottom - top }, u, clock.local, width, height >= width * 1.5 ? 1.18 : 1);
+    const overlay = clock.index === 0 ? null : applyIn(ctx, st.transition, easeOut(clock.local / 0.55), width, height, u);
+    applyOut(ctx, vs.scenes[clock.index + 1]?.transition, easeOut(clock.exit), width, height, u);
+    applyCamera(ctx, st.camera, clock.duration ? clock.local / clock.duration : 0, width, height, u);
+    drawScene(ctx, scene, { box, u, local: clock.local, duration: clock.duration, w: width, h: height, k: height >= width * 1.5 ? 1.18 : 1, st, t });
     ctx.restore();
+    if (overlay) {
+      ctx.save();
+      overlay();
+      ctx.restore();
+    }
   }
   ctx.restore();
 }

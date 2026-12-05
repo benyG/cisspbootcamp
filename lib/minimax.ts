@@ -2,6 +2,7 @@ import { get, put } from "@vercel/blob";
 
 import { prisma } from "@/lib/db";
 import { brandedImagePrompt, brandedVideoPrompt } from "@/lib/marketing/brand";
+import type { ImageLook } from "@/lib/marketing/image-look";
 import type { MarketingKind } from "@/lib/marketing/plan";
 
 /**
@@ -157,10 +158,10 @@ export async function readBytes(pathname: string): Promise<Uint8Array | null> {
  * seconds to a minute). MiniMax's own prompt rewriting stays off, so the
  * brand rules reach the model as written.
  */
-export async function generatePhoto(scene: string, aspectRatio: string, kind: MarketingKind = "cert"): Promise<{ ok: true; bytes: Uint8Array; type: string; prompt: string; model: string } | { ok: false; error: string }> {
+export async function generatePhoto(scene: string, aspectRatio: string, kind: MarketingKind = "cert", look?: ImageLook): Promise<{ ok: true; bytes: Uint8Array; type: string; prompt: string; model: string } | { ok: false; error: string }> {
   if (!minimaxEnabled()) return { ok: false, error: "La clé MINIMAX_API_KEY n'est pas configurée sur Vercel." };
   const { imageModel } = config();
-  const prompt = brandedImagePrompt(scene, kind);
+  const prompt = brandedImagePrompt(scene, kind, look);
   try {
     const result = await call<{ data?: { image_base64?: string[] }; metadata?: { failed_count?: string | number }; base_resp?: BaseResp }>(
       "/v1/image_generation",

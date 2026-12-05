@@ -13,6 +13,7 @@ import { safeEquals } from "@/lib/tokens";
 import { PROGRESS_DOTS, SIGNATURE } from "../brand";
 import { writeStoryboard } from "./ai";
 import type { MotionKit } from "./draw";
+import { newSeed } from "./style";
 import { MAX_SHOTS, MOTION_FORMATS, type MotionFormat, type Storyboard, clipIds, displayUrl, formatForChannel, storyboardSchema } from "./storyboard";
 
 /**
@@ -152,7 +153,8 @@ export async function createAnimation(input: CreateInput): Promise<Result<{ anim
       kind,
       format: input.format ?? formatForChannel(post?.channel ?? "tiktok"),
       title: written.title,
-      storyboard: JSON.stringify(written.storyboard),
+      // A fresh seed: this video's own look (style.ts).
+      storyboard: JSON.stringify({ ...written.storyboard, seed: newSeed() }),
       createdBy: input.createdBy.slice(0, 80),
     },
   });
@@ -191,10 +193,22 @@ export async function generateShots(id: number, sceneIndexes?: number[]): Promis
     } else errors.push(`scène ${i + 1} : ${r.error}`);
   }
   if (started.length) {
-    await prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify({ scenes }), status: "draft", error: null, blobPathname: null, renderedAt: null } });
+    await prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify({ ...view.storyboard, scenes }), status: "draft", error: null, blobPathname: null, renderedAt: null } });
   }
   if (!started.length) return { ok: false, error: errors.join(" · ") };
   return { ok: true, started, message: `${started.length} plan${started.length > 1 ? "s" : ""} MiniMax lancé${started.length > 1 ? "s" : ""} (2 à 5 minutes)${errors.length ? ` ; échec : ${errors.join(" · ")}` : ""}.` };
+}
+
+/** « Changer de style » (Ben, 05/12): same words, a new seed, so a new look. A rendered MP4 goes stale. */
+export async function restyleAnimation(id: number): Promise<Result<{ animation: AnimationView }>> {
+  const row = await prisma.marketingAnimation.findUnique({ where: { id } });
+  if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
+  const view = toView(row);
+  const updated = await prisma.marketingAnimation.update({
+    where: { id },
+    data: { storyboard: JSON.stringify({ ...view.storyboard, seed: newSeed() }), status: "draft", error: null, blobPathname: null, renderedAt: null },
+  });
+  return { ok: true, animation: await withClips(updated) };
 }
 
 /** Replaces the storyboard (and optionally the title or format). A rendered MP4 goes stale: back to draft. */
@@ -208,7 +222,9 @@ export async function updateAnimation(id: number, patch: { storyboard?: unknown;
       const issue = parsed.error.issues[0];
       return { ok: false, error: `Scénario refusé : ${issue?.path.length ? `${issue.path.join(".")} : ` : ""}${issue?.message ?? "invalide"}` };
     }
-    storyboard = JSON.stringify(parsed.data);
+    // An edit keeps the video's look unless it brings its own seed.
+    const seed = parsed.data.seed ?? toView(row).storyboard.seed;
+    storyboard = JSON.stringify({ ...parsed.data, ...(seed !== undefined ? { seed } : {}) });
   }
   const updated = await prisma.marketingAnimation.update({
     where: { id },

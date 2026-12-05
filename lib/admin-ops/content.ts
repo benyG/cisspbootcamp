@@ -7,6 +7,8 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { CANVAS, HEADLINE_MAX } from "@/lib/marketing/brand";
 import { composeVisual } from "@/lib/marketing/compose";
+import { planImage } from "@/lib/marketing/image-look";
+import { newSeed } from "@/lib/marketing/motion/style";
 import { type EditorialLine, loadEditorial, resetEditorial, saveEditorial } from "@/lib/marketing/editorial";
 import { type MarketingKind, marketingKind } from "@/lib/marketing/plan";
 import { saveMarketingSettings } from "@/lib/marketing/settings";
@@ -85,10 +87,12 @@ export async function generatePostVisual(input: z.input<typeof visualSchema>): P
   if (!post) return { ok: false, error: "Post introuvable." };
   const channel = (post.channel in CANVAS ? post.channel : "linkedin") as keyof typeof CANVAS;
   const kind = marketingKind(post.cohort?.program ?? "cissp");
-  const photo = await generatePhoto(parsed.data.scene, CANVAS[channel].aspectRatio, kind);
+  // Each visual draws its own look: where the headline sits, the framing and the light (Ben, 05/12).
+  const look = planImage(newSeed());
+  const photo = await generatePhoto(parsed.data.scene, CANVAS[channel].aspectRatio, kind, look);
   if (!photo.ok) return photo;
   try {
-    const visual = await composeVisual({ photo: photo.bytes, photoType: photo.type, channel, headline: parsed.data.headline, keyword: parsed.data.keyword, kind });
+    const visual = await composeVisual({ photo: photo.bytes, photoType: photo.type, channel, headline: parsed.data.headline, keyword: parsed.data.keyword, kind, layout: look.layout });
     const ext = photo.type === "image/png" ? "png" : "jpg";
     const [raw, final] = await Promise.all([
       put(`marketing-images/post-${post.id}-photo.${ext}`, Buffer.from(photo.bytes), { access: "private", contentType: photo.type, addRandomSuffix: true }),
