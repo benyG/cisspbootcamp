@@ -46,8 +46,33 @@ export const SCENE_TYPES = {
   messages: "Messages : un en-tête (qui écrit, ou l'application) et 2 à 4 messages ou notifications qui arrivent comme sur un téléphone",
   beforeafter: "Avant / après : un titre, 2 ou 3 points « avant » et 2 ou 3 points « après », révélés par un volet",
   riskmatrix: "Matrice des risques : un titre, 1 à 3 risques placés selon leur probabilité et leur impact (1 à 3), et la décision en légende",
+  chart: "Courbe : un titre, 3 à 6 repères sur l'axe du temps, une tendance (up, down, plateau, dip) qui se dessine, sans valeurs inventées, et une légende",
+  compare: "Comparaison : un titre, deux colonnes avec leur en-tête (label à gauche, heading à droite) et 2 à 4 points de chaque côté",
+  timeline: "Frise : un titre, 3 à 5 moments (items) et leur repère dans le temps (rows : « Semaine 1 », « J-30 », « Jour 3 »)",
+  decision: "Arbre de décision : la question en titre, 2 ou 3 options, la conséquence de chacune (rows) et la bonne option (answer, à partir de 1)",
+  domains: "Roue des 8 domaines du CISSP : un titre, le domaine mis en lumière (answer, 1 à 8) et une légende",
+  flow: "Flux : un titre et 3 à 5 étapes (items) qu'un signal parcourt l'une après l'autre (un accès : personne, contrôle, ressource ; le circuit d'un agent : demande, devis, paiement, relance) et une légende",
+  dashboard: "Tableau de bord « pilote automatique » : le nom de l'outil en titre, 3 ou 4 tâches qui passent de « en attente » à « fait », et une légende",
+  inbox: "Boîte de réception qui se vide : un titre, 3 à 5 objets de messages traités un à un, et une légende",
   cta: "Appel à l'action : la phrase, le bouton et l'adresse du site (toujours la dernière scène)",
 } as const;
+
+/** The 8 domains of the CISSP CBK, short labels for the wheel (domains scene). */
+export const CISSP_DOMAINS = [
+  "Sécurité et gestion des risques",
+  "Sécurité des actifs",
+  "Architecture et ingénierie",
+  "Réseaux et communications",
+  "Identités et accès",
+  "Évaluation et tests",
+  "Opérations de sécurité",
+  "Sécurité du développement",
+] as const;
+
+/** The shapes a chart can draw: never values, only a direction (no invented figures). */
+export const TRENDS = ["up", "down", "plateau", "dip"] as const;
+export type Trend = (typeof TRENDS)[number];
+export const TREND_LABEL: Record<Trend, string> = { up: "Monte", down: "Descend", plateau: "Monte puis se stabilise", dip: "Baisse puis remonte" };
 export type SceneType = keyof typeof SCENE_TYPES;
 
 const text = (max: number) => z.string().trim().min(1, "Texte vide.").max(max, `${max} caractères au plus.`);
@@ -82,6 +107,14 @@ export const sceneSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("messages"), ...base, title: text(32), items: z.array(text(70)).min(2).max(4) }),
   z.object({ type: z.literal("beforeafter"), ...base, title: text(45), items: z.array(text(36)).min(2).max(3), rows: z.array(text(36)).min(2).max(3) }),
   z.object({ type: z.literal("riskmatrix"), ...base, title: text(45), cells: z.array(riskSchema).min(1).max(3), caption: text(80) }),
+  z.object({ type: z.literal("chart"), ...base, title: text(45), items: z.array(text(14)).min(3).max(6), trend: z.enum(TRENDS), caption: text(80) }),
+  z.object({ type: z.literal("compare"), ...base, title: text(45), label: text(24), heading: text(24), items: z.array(text(32)).min(2).max(4), rows: z.array(text(32)).min(2).max(4) }),
+  z.object({ type: z.literal("timeline"), ...base, title: text(45), items: z.array(text(30)).min(3).max(5), rows: z.array(text(14)).min(3).max(5) }),
+  z.object({ type: z.literal("decision"), ...base, title: text(70), items: z.array(text(28)).min(2).max(3), rows: z.array(text(40)).min(2).max(3), answer: z.number().int().min(1).max(3) }),
+  z.object({ type: z.literal("domains"), ...base, title: text(45), answer: z.number().int().min(1).max(8), caption: text(80) }),
+  z.object({ type: z.literal("flow"), ...base, title: text(45), items: z.array(text(22)).min(3).max(5), caption: text(80) }),
+  z.object({ type: z.literal("dashboard"), ...base, title: text(32), items: z.array(text(34)).min(3).max(4), caption: text(80) }),
+  z.object({ type: z.literal("inbox"), ...base, title: text(45), items: z.array(text(40)).min(3).max(5), caption: text(80) }),
   z.object({ type: z.literal("cta"), ...base, text: text(70), button: text(26), url: text(48) }),
 ]);
 export type Scene = z.infer<typeof sceneSchema>;
@@ -123,7 +156,7 @@ export function displayUrl(url: string): string {
  * every field), turned here into the typed scene. Lengths are clipped and
  * the CTA forced last, so a slightly long answer still makes a valid video.
  */
-export type RawScene = { type: string; seconds: number; text: string; keyword: string; value: string; label: string; title: string; items: string[]; caption: string; heading: string; rows: string[]; button: string; url: string; cells?: Array<{ label: string; likelihood: number; impact: number }>; shot?: string };
+export type RawScene = { type: string; seconds: number; text: string; keyword: string; value: string; label: string; title: string; items: string[]; caption: string; heading: string; rows: string[]; button: string; url: string; cells?: Array<{ label: string; likelihood: number; impact: number }>; trend?: string; answer?: number; shot?: string };
 
 const cut = (value: string | undefined, max: number) => {
   const v = (value ?? "").trim().replace(/\s+/g, " ");
@@ -174,6 +207,45 @@ function typedScene(raw: RawScene, fallbackUrl: string): Scene | null {
     case "riskmatrix": {
       const cells = (raw.cells ?? []).filter((c) => c?.label?.trim()).slice(0, 3).map((c) => ({ label: cut(c.label, 24), likelihood: lvl(c.likelihood), impact: lvl(c.impact) }));
       return raw.title?.trim() && cells.length ? { type: "riskmatrix", seconds, title: cut(raw.title, 45), cells, caption: cut(raw.caption || raw.text, 80) || "On traite d'abord le risque le plus élevé." } : null;
+    }
+    case "chart": {
+      const items = list(raw.items, 14, 6);
+      const trend = (TRENDS as readonly string[]).includes(raw.trend ?? "") ? (raw.trend as Trend) : "up";
+      return raw.title?.trim() && items.length >= 3 ? { type: "chart", seconds, title: cut(raw.title, 45), items, trend, caption: cut(raw.caption || raw.text, 80) || cut(raw.title, 80) } : null;
+    }
+    case "compare": {
+      const left = list(raw.items, 32);
+      const right = list(raw.rows, 32);
+      return raw.title?.trim() && left.length >= 2 && right.length >= 2
+        ? { type: "compare", seconds, title: cut(raw.title, 45), label: cut(raw.label, 24) || "Avant", heading: cut(raw.heading, 24) || "Après", items: left, rows: right }
+        : null;
+    }
+    case "timeline": {
+      const items = list(raw.items, 30, 5);
+      const rows = items.map((_, i) => cut(raw.rows?.[i], 14) || `Étape ${i + 1}`);
+      return raw.title?.trim() && items.length >= 3 ? { type: "timeline", seconds, title: cut(raw.title, 45), items, rows } : null;
+    }
+    case "decision": {
+      const items = list(raw.items, 28, 3);
+      const rows = items.map((_, i) => cut(raw.rows?.[i], 40) || "—");
+      const answer = Math.min(items.length, Math.max(1, Math.round(Number(raw.answer) || 1)));
+      return (raw.title || raw.text)?.trim() && items.length >= 2 ? { type: "decision", seconds, title: cut(raw.title || raw.text, 70), items, rows, answer } : null;
+    }
+    case "domains": {
+      const answer = Math.min(8, Math.max(1, Math.round(Number(raw.answer) || 1)));
+      return { type: "domains", seconds, title: cut(raw.title, 45) || "Les 8 domaines du CISSP", answer, caption: cut(raw.caption || raw.text, 80) || CISSP_DOMAINS[answer - 1]! };
+    }
+    case "flow": {
+      const items = list(raw.items, 22, 5);
+      return raw.title?.trim() && items.length >= 3 ? { type: "flow", seconds, title: cut(raw.title, 45), items, caption: cut(raw.caption || raw.text, 80) || cut(raw.title, 80) } : null;
+    }
+    case "dashboard": {
+      const items = list(raw.items, 34);
+      return items.length >= 3 ? { type: "dashboard", seconds, title: cut(raw.title || raw.heading, 32) || "Pilote automatique", items, caption: cut(raw.caption || raw.text, 80) || "Les tâches répétitives tournent seules." } : null;
+    }
+    case "inbox": {
+      const items = list(raw.items, 40, 5);
+      return items.length >= 3 ? { type: "inbox", seconds, title: cut(raw.title, 45) || "Boîte de réception", items, caption: cut(raw.caption || raw.text, 80) || "Chaque message traité, sans y passer la journée." } : null;
     }
     case "cta":
       return { type: "cta", seconds, text: cut(raw.text, 70) || "Faites le premier pas", button: cut(raw.button, 26) || "Je commence", url: cut(raw.url || fallbackUrl, 48) };

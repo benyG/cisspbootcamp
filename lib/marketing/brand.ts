@@ -66,6 +66,12 @@ export function brandKit(kind: MarketingKind = "cert"): BrandKit {
     : { photoStyle: PHOTO_STYLE, avoid: AVOID, videoPeople: "People: Black African francophone cybersecurity professionals aged 30 to 45 in a credible workplace.", dots: PROGRESS_DOTS, signature: SIGNATURE };
 }
 
+/**
+ * An opening clip plays alone on screen (Ben, 07/12): it can move more than
+ * a clip under animated text, to stop the scroll in the first second.
+ */
+const OPENING_STYLE = "Cinematic documentary look with energy: one decisive camera move (tracking, dolly in, orbit or whip pan as written), a visible action in the very first second, natural motion with rhythm, shallow depth of field, cool night-blue shadows and warm light on skin, a single small touch of emerald green in the scene, no text, no logo, no subtitles on screen.";
+
 const VIDEO_STYLE = "Cinematic documentary look: slow, steady camera moves, discreet handheld feel, shallow depth of field, cool night-blue shadows and warm light on skin, a single small touch of emerald green in the scene, realistic motion, no text, no logo, no subtitles on screen.";
 
 /** Longest prompt MiniMax accepts for an image (characters). */
@@ -95,10 +101,10 @@ export function showsPeople(shot: string): boolean {
   return /\b(person|people|man|men|woman|women|girl|boy|professional|professionals|entrepreneur|entrepreneurs|freelancer|owner|founder|engineer|analyst|manager|colleague|colleagues|team|student|worker|developer|trader|seller|shopkeeper|expert|consultant|speaker|hands?|fingers?|face|silhouette)\b/i.test(shot);
 }
 
-/** A clip prompt (camera moves in brackets kept as Ben wrote them) with the brand's film rules; the people's description only when the shot shows people. */
-export function brandedVideoPrompt(prompt: string, kind: MarketingKind = "cert"): string {
+/** A clip prompt; role "background" (under an animation's text: calm) or "opening" (alone, at the start of a TikTok: livelier). Camera moves in brackets kept as Ben wrote them) with the brand's film rules; the people's description only when the shot shows people. */
+export function brandedVideoPrompt(prompt: string, kind: MarketingKind = "cert", role: "background" | "opening" = "background"): string {
   const kit = brandKit(kind);
-  const fixed = [VIDEO_STYLE, kind === "ia" ? MEDIA_IA_SCENE : null, showsPeople(prompt) ? kit.videoPeople : null, kit.avoid].filter(Boolean).join(" ");
+  const fixed = [role === "opening" ? OPENING_STYLE : VIDEO_STYLE, kind === "ia" ? MEDIA_IA_SCENE : null, showsPeople(prompt) ? kit.videoPeople : null, kit.avoid].filter(Boolean).join(" ");
   const room = VIDEO_PROMPT_MAX - fixed.length - 2;
   return `${clip(prompt.trim(), room)}\n\n${fixed}`;
 }

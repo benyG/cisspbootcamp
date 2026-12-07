@@ -84,7 +84,8 @@ export async function startVideo(owner: { postId?: number | null; animationId?: 
       method: "POST",
       body: JSON.stringify({
         model,
-        prompt: brandedVideoPrompt(prompt, kind),
+        // Under an animation's text the clip stays calm; alone at the opening of a TikTok it may move more.
+        prompt: brandedVideoPrompt(prompt, kind, owner.animationId ? "background" : "opening"),
         duration: CLIP_SECONDS,
         resolution,
         ...(firstFrame ? { first_frame_image: `data:${firstFrame.type};base64,${Buffer.from(firstFrame.bytes).toString("base64")}` } : {}),

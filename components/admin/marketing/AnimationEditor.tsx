@@ -11,9 +11,9 @@ import type { MotionKit } from "@/lib/marketing/motion/draw";
 import { newSeed } from "@/lib/marketing/motion/style";
 import { canExportMp4, exportMp4, uploadMp4 } from "@/lib/marketing/motion/export";
 import type { AnimationView, ClipView } from "@/lib/marketing/motion/server";
-import { MOTION_FORMATS, type MotionFormat, type Risk, SCENE_TYPES, SHOT_MAX, clipIds, type Scene, type SceneType, type Storyboard, storyboardSchema, totalSeconds } from "@/lib/marketing/motion/storyboard";
+import { CISSP_DOMAINS, MOTION_FORMATS, type MotionFormat, type Risk, SCENE_TYPES, TRENDS, TREND_LABEL, SHOT_MAX, clipIds, type Scene, type SceneType, type Storyboard, storyboardSchema, totalSeconds } from "@/lib/marketing/motion/storyboard";
 
-const SCENE_LABEL: Record<SceneType, string> = { hook: "Accroche", figure: "Chiffre", list: "Liste", product: "Écran du produit", statement: "Affirmation", steps: "Parcours en étapes", messages: "Messages / notifications", beforeafter: "Avant / après", riskmatrix: "Matrice des risques", cta: "Appel à l'action" };
+const SCENE_LABEL: Record<SceneType, string> = { hook: "Accroche", figure: "Chiffre", list: "Liste", product: "Écran du produit", statement: "Affirmation", steps: "Parcours en étapes", messages: "Messages / notifications", beforeafter: "Avant / après", riskmatrix: "Matrice des risques", chart: "Courbe", compare: "Comparaison", timeline: "Frise", decision: "Arbre de décision", domains: "Roue des 8 domaines (CISSP)", flow: "Flux / circuit", dashboard: "Tableau de bord automatique", inbox: "Boîte de réception qui se vide", cta: "Appel à l'action" };
 const input = "rounded-lg border border-line px-3 py-2 text-base";
 const ghost = "inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold hover:border-ink disabled:opacity-50";
 const primary = "inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-50";
@@ -29,6 +29,14 @@ function blank(type: SceneType): Scene {
     case "messages": return { type, seconds: 4, title: "Messages", items: ["Premier message", "Deuxième message"] };
     case "beforeafter": return { type, seconds: 4, title: "Le titre", items: ["Avant, point 1", "Avant, point 2"], rows: ["Après, point 1", "Après, point 2"] };
     case "riskmatrix": return { type, seconds: 5, title: "Quel risque traiter d'abord ?", cells: [{ label: "Premier risque", likelihood: 3, impact: 3 }, { label: "Deuxième risque", likelihood: 1, impact: 2 }], caption: "La décision, en une phrase" };
+    case "chart": return { type, seconds: 4, title: "Le titre", items: ["Semaine 1", "Semaine 2", "Semaine 3", "Semaine 4"], trend: "up", caption: "Ce que la courbe montre" };
+    case "compare": return { type, seconds: 4, title: "Le titre", label: "Seul", heading: "Avec méthode", items: ["Premier point", "Deuxième point"], rows: ["Premier point", "Deuxième point"] };
+    case "timeline": return { type, seconds: 5, title: "Le titre", items: ["Premier moment", "Deuxième moment", "Troisième moment"], rows: ["Semaine 1", "Semaine 2", "Semaine 3"] };
+    case "decision": return { type, seconds: 5, title: "La question à trancher ?", items: ["Option A", "Option B"], rows: ["Ce qui arrive avec A", "Ce qui arrive avec B"], answer: 1 };
+    case "domains": return { type, seconds: 4, title: "Les 8 domaines du CISSP", answer: 1, caption: "Ce que ce domaine demande" };
+    case "flow": return { type, seconds: 5, title: "Le circuit", items: ["Demande", "Vérification", "Réponse"], caption: "Ce que le circuit fait" };
+    case "dashboard": return { type, seconds: 5, title: "Pilote automatique", items: ["Première tâche", "Deuxième tâche", "Troisième tâche"], caption: "Ce qui tourne seul" };
+    case "inbox": return { type, seconds: 5, title: "Le titre", items: ["Premier message", "Deuxième message", "Troisième message"], caption: "Ce que cela change" };
     case "cta": return { type, seconds: 3, text: "Faites le premier pas", button: "Je commence", url: "" };
   }
 }
@@ -235,6 +243,12 @@ function SceneFields({ scene, onChange }: { scene: Scene; onChange: (c: Partial<
   const area = (label: string, value: string[], key: string, range = "2 à 4") => (
     <label className="flex flex-col gap-1">{label} (une par ligne, {range})<textarea rows={4} value={value.join("\n")} onChange={(e) => onChange({ [key]: lines(e.target.value) } as Partial<Scene>)} className={`${input} text-sm`} /></label>
   );
+  const pick = (label: string, value: string, options: Array<[string, string]>, onPick: (v: string) => void) => (
+    <label className="flex flex-col gap-1">{label}
+      <select value={value} onChange={(e) => onPick(e.target.value)} className={`${input} bg-white`}>
+        {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select></label>
+  );
   return (
     <div className="mt-2 grid gap-2">
       {(scene.type === "hook" || scene.type === "statement") && <>{field("Texte", scene.text, "text", scene.type === "hook" ? 70 : 110)}{field("Mot ou chiffre en vert (tiré du texte)", scene.keyword, "keyword", 40)}</>}
@@ -245,6 +259,14 @@ function SceneFields({ scene, onChange }: { scene: Scene; onChange: (c: Partial<
       {scene.type === "messages" && <>{field("En-tête (qui écrit, ou l'application)", scene.title, "title", 32)}{area("Messages", scene.items, "items")}</>}
       {scene.type === "beforeafter" && <>{field("Titre", scene.title, "title", 45)}{area("Avant", scene.items, "items", "2 ou 3")}{area("Après", scene.rows, "rows", "2 ou 3")}</>}
       {scene.type === "riskmatrix" && <>{field("Titre", scene.title, "title", 45)}<RiskFields cells={scene.cells} onChange={(cells) => onChange({ cells } as Partial<Scene>)} />{field("Décision (légende)", scene.caption, "caption", 80)}</>}
+      {scene.type === "chart" && <>{field("Titre", scene.title, "title", 45)}{area("Repères de l'axe du temps", scene.items, "items", "3 à 6")}{pick("Tendance (aucune valeur affichée)", scene.trend, TRENDS.map((t) => [t, TREND_LABEL[t]]), (v) => onChange({ trend: v } as Partial<Scene>))}{field("Légende", scene.caption, "caption", 80)}</>}
+      {scene.type === "compare" && <>{field("Titre", scene.title, "title", 45)}{field("En-tête de gauche", scene.label, "label", 24)}{area("Colonne de gauche", scene.items, "items")}{field("En-tête de droite (en vert)", scene.heading, "heading", 24)}{area("Colonne de droite", scene.rows, "rows")}</>}
+      {scene.type === "timeline" && <>{field("Titre", scene.title, "title", 45)}{area("Moments", scene.items, "items", "3 à 5")}{area("Repères dans le temps, dans le même ordre", scene.rows, "rows", "3 à 5")}</>}
+      {scene.type === "decision" && <>{field("La question", scene.title, "title", 70)}{area("Options", scene.items, "items", "2 ou 3")}{area("Conséquence de chaque option, dans le même ordre", scene.rows, "rows", "2 ou 3")}{pick("Bonne option", String(scene.answer), scene.items.map((o, i) => [String(i + 1), `${i + 1}. ${o}`]), (v) => onChange({ answer: Number(v) } as Partial<Scene>))}</>}
+      {scene.type === "domains" && <>{field("Titre", scene.title, "title", 45)}{pick("Domaine mis en lumière", String(scene.answer), CISSP_DOMAINS.map((d, i) => [String(i + 1), `${i + 1}. ${d}`]), (v) => onChange({ answer: Number(v) } as Partial<Scene>))}{field("Légende", scene.caption, "caption", 80)}</>}
+      {scene.type === "flow" && <>{field("Titre", scene.title, "title", 45)}{area("Étapes parcourues", scene.items, "items", "3 à 5")}{field("Légende", scene.caption, "caption", 80)}</>}
+      {scene.type === "dashboard" && <>{field("Nom de l'outil", scene.title, "title", 32)}{area("Tâches", scene.items, "items", "3 ou 4")}{field("Légende", scene.caption, "caption", 80)}</>}
+      {scene.type === "inbox" && <>{field("Titre", scene.title, "title", 45)}{area("Objets des messages", scene.items, "items", "3 à 5")}{field("Légende", scene.caption, "caption", 80)}</>}
       {scene.type === "cta" && <>{field("Phrase", scene.text, "text", 70)}{field("Bouton", scene.button, "button", 26)}{field("Adresse affichée", scene.url, "url", 48)}</>}
     </div>
   );

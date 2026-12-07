@@ -1,5 +1,5 @@
 import { BRAND_COLORS as C } from "../brand";
-import type { Risk, Scene, Storyboard } from "./storyboard";
+import { CISSP_DOMAINS, type Risk, type Scene, type Storyboard, type Trend } from "./storyboard";
 import { type Accent, type Entrance, type SceneStyle, type Transition, type VideoStyle, hashSeed, planStyle, rng } from "./style";
 import { clamp01, countUp, easeOut, sceneAt, stagger, wrapWords } from "./timeline";
 
@@ -23,7 +23,7 @@ type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 type Word = { text: string; green: boolean };
 type Box = { x: number; y: number; w: number; h: number };
 /** What every scene template receives. */
-type Frame = { box: Box; u: number; local: number; duration: number; w: number; h: number; k: number; st: SceneStyle; t: number };
+type Frame = { box: Box; u: number; local: number; duration: number; w: number; h: number; k: number; st: SceneStyle; t: number; fitted?: boolean };
 
 const GREEN_SOFT = "rgba(23,184,144,";
 const PAPER_SOFT = "rgba(247,248,246,";
@@ -1119,6 +1119,764 @@ function sceneCta(ctx: Ctx, scene: Extract<Scene, { type: "cta" }>, f: Frame) {
   ctx.restore();
 }
 
+// --- Lot 2 (Ben, 07/12): curves, comparisons, timelines, decisions, the 8 domains, flows, dashboards, inboxes ---
+
+/**
+ * A scene taller than its box (a square frame, long texts) is laid out again
+ * in a larger virtual box and drawn scaled down to fit: nothing ever runs into
+ * the signature line. Returns true when it has drawn the scene itself.
+ */
+function shrink(ctx: Ctx, f: Frame, total: number, redraw: (g: Frame) => void): boolean {
+  if (f.fitted || total <= f.box.h + 1) return false;
+  const s = Math.max(0.6, f.box.h / total);
+  ctx.save();
+  ctx.translate(f.box.x, f.box.y);
+  ctx.scale(s, s);
+  ctx.translate(-f.box.x, -f.box.y);
+  redraw({ ...f, box: { ...f.box, w: f.box.w / s, h: f.box.h / s }, fitted: true });
+  ctx.restore();
+  return true;
+}
+
+/** The scene's title, fitted; drawn where `top` says. */
+function titleBlock(ctx: Ctx, f: Frame, title: string, scale = 0.068, share = 0.2) {
+  const t = fit(ctx, plain(title), scale * f.w * f.k, f.box.w, f.box.h * share, 800, DISPLAY_FONT, 1.08);
+  return { ...t, h: t.lines.length * t.size * 1.08 };
+}
+function drawTitle(ctx: Ctx, f: Frame, t: { lines: Word[][]; size: number }, top: number) {
+  drawText(ctx, t.lines, t.size, f.box.x, top, 1.08, f.local, { weight: 800, family: DISPLAY_FONT, align: f.st.align, width: f.box.w, entrance: f.st.entrance, accent: "color" });
+}
+/** A caption under a scene, arriving once the drawing is done. */
+function captionBlock(ctx: Ctx, f: Frame, text: string) {
+  const c = fit(ctx, plain(text), 0.04 * f.w * f.k, f.box.w, f.box.h * 0.14, 600, TEXT_FONT, 1.25);
+  return { ...c, h: c.lines.length * c.size * 1.25 };
+}
+function drawCaption(ctx: Ctx, f: Frame, c: { lines: Word[][]; size: number }, top: number, delay: number) {
+  drawText(ctx, c.lines, c.size, f.box.x, top, 1.25, f.local, { weight: 600, family: TEXT_FONT, align: f.st.align, width: f.box.w, delay, step: 0.03, entrance: "rise", accent: "color" });
+}
+/** Wrapped lines of plain text at a size and width, drawn from a top-left or a centre. */
+function paragraph(ctx: Ctx, text: string, size: number, width: number, weight = 600) {
+  font(ctx, weight, size, TEXT_FONT);
+  return wrapWords(plain(text), width, (s) => ctx.measureText(s).width, size * 0.26).map((l) => l.map((wd) => wd.text).join(" "));
+}
+function fillLines(ctx: Ctx, lines: string[], x: number, top: number, size: number, lh = 1.2, align: "left" | "center" = "left") {
+  ctx.textAlign = align;
+  ctx.textBaseline = "alphabetic";
+  lines.forEach((line, i) => ctx.fillText(line, x, top + size * 0.9 + i * size * lh));
+  ctx.textAlign = "left";
+}
+/** How fast the parts of a scene arrive, so that all is in place before the scene's last second. */
+const pace = (f: Frame, parts: number, start = 0.5) => Math.max(0.18, Math.min(0.55, (f.duration - start - 1.2) / Math.max(parts, 1)));
+
+/** A direction only, never values (no invented figures): 0 (low) to 1 (high) at each mark. */
+export function trendValues(trend: Trend, n: number): number[] {
+  const wobble = [0, 0.05, -0.03, 0.04, -0.02, 0.03];
+  return Array.from({ length: n }, (_, i) => {
+    const x = n > 1 ? i / (n - 1) : 0;
+    const wb = i > 0 && i < n - 1 ? wobble[i % wobble.length]! : 0;
+    const v = trend === "down" ? 0.86 - 0.68 * Math.pow(x, 1.1) : trend === "plateau" ? 0.14 + 0.66 * (1 - Math.exp(-4.2 * x)) : trend === "dip" ? 0.66 - 0.5 * Math.sin(Math.PI * Math.min(1, x * 1.15)) + 0.22 * x : 0.12 + 0.74 * Math.pow(x, 1.25);
+    return Math.min(0.95, Math.max(0.05, v + wb));
+  });
+}
+
+function sceneChart(ctx: Ctx, scene: Extract<Scene, { type: "chart" }>, f: Frame) {
+  const { box, u, local, w, k, st } = f;
+  const A = ctx.globalAlpha;
+  const title = titleBlock(ctx, f, scene.title);
+  const cap = captionBlock(ctx, f, scene.caption);
+  const labelSize = 0.032 * w * k;
+  const chartH = Math.min(box.w * 0.8, box.h - title.h - cap.h - labelSize * 2 - 150 * u);
+  const top = place(box, title.h + 50 * u + chartH + labelSize * 2 + 40 * u + cap.h, st.valign);
+  drawTitle(ctx, f, title, top);
+  const gx = box.x;
+  const gy = top + title.h + 50 * u;
+  const n = scene.items.length;
+  const values = trendValues(scene.trend, n);
+  const px = (i: number) => gx + 30 * u + ((box.w - 60 * u) * i) / Math.max(n - 1, 1);
+  const py = (v: number) => gy + chartH * (1 - v);
+  const draw = easeInOut((local - 0.45) / Math.min(2, Math.max(0.8, f.duration - 1.8)));
+  ctx.save();
+  // Baseline and faint guides, no scale: the curve shows a direction, not figures.
+  ctx.globalAlpha = A * stagger(local, 0.1, 0.4);
+  ctx.strokeStyle = `${PAPER_SOFT}0.35)`;
+  ctx.lineWidth = 3 * u;
+  ctx.beginPath();
+  ctx.moveTo(gx, gy + chartH);
+  ctx.lineTo(gx + box.w, gy + chartH);
+  ctx.stroke();
+  ctx.strokeStyle = `${PAPER_SOFT}0.08)`;
+  ctx.lineWidth = 2 * u;
+  for (let g = 1; g <= 3; g++) {
+    ctx.beginPath();
+    ctx.moveTo(gx, gy + (chartH * g) / 4);
+    ctx.lineTo(gx + box.w, gy + (chartH * g) / 4);
+    ctx.stroke();
+  }
+  font(ctx, 600, labelSize, TEXT_FONT);
+  ctx.fillStyle = `${PAPER_SOFT}0.75)`;
+  ctx.textAlign = "center";
+  scene.items.forEach((label, i) => {
+    ctx.globalAlpha = A * stagger(local, 0.3 + i * 0.08, 0.4);
+    ctx.fillText(label, Math.min(Math.max(px(i), gx + ctx.measureText(label).width / 2), gx + box.w - ctx.measureText(label).width / 2), gy + chartH + labelSize * 1.6);
+  });
+  ctx.textAlign = "left";
+  ctx.globalAlpha = A;
+  if (st.variant === 1) {
+    // Columns rising one after the other, the last one in green.
+    const bw = Math.min(110 * u, ((box.w - 60 * u) / n) * 0.55);
+    values.forEach((v, i) => {
+      const p = easeOut(clamp01((draw * n - i) * 1.3));
+      const bh = chartH * v * p;
+      roundRect(ctx, px(i) - bw / 2, gy + chartH - bh, bw, bh, 12 * u);
+      ctx.fillStyle = i === n - 1 ? C.green : `${GREEN_SOFT}0.35)`;
+      ctx.fill();
+    });
+  } else {
+    const reach = draw * (n - 1);
+    const pts: Array<[number, number]> = [];
+    for (let i = 0; i < n; i++) {
+      if (i <= reach) pts.push([px(i), py(values[i]!)]);
+      else {
+        const s = reach - (i - 1);
+        if (s > 0) pts.push([lerp(px(i - 1), px(i), s), lerp(py(values[i - 1]!), py(values[i]!), s)]);
+        break;
+      }
+    }
+    if (pts.length > 1) {
+      const area = ctx.createLinearGradient(0, gy, 0, gy + chartH);
+      area.addColorStop(0, `${GREEN_SOFT}0.35)`);
+      area.addColorStop(1, `${GREEN_SOFT}0)`);
+      ctx.beginPath();
+      ctx.moveTo(pts[0]![0], gy + chartH);
+      pts.forEach(([x, y]) => ctx.lineTo(x, y));
+      ctx.lineTo(pts[pts.length - 1]![0], gy + chartH);
+      ctx.closePath();
+      ctx.fillStyle = area;
+      ctx.fill();
+      ctx.beginPath();
+      pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.strokeStyle = C.green;
+      ctx.lineWidth = 8 * u;
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      ctx.stroke();
+      const [hx, hy] = pts[pts.length - 1]!;
+      const pulse = (local * 1.4) % 1;
+      ctx.beginPath();
+      ctx.arc(hx, hy, 14 * u + pulse * 26 * u, 0, Math.PI * 2);
+      ctx.strokeStyle = `${GREEN_SOFT}${0.6 * (1 - pulse)})`;
+      ctx.lineWidth = 4 * u;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(hx, hy, 14 * u, 0, Math.PI * 2);
+      ctx.fillStyle = C.paper;
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+  drawCaption(ctx, f, cap, gy + chartH + labelSize * 2 + 40 * u, Math.min(f.duration - 1.2, 1.6));
+}
+
+function sceneCompare(ctx: Ctx, scene: Extract<Scene, { type: "compare" }>, f: Frame) {
+  const { box, u, local, w, k, st } = f;
+  const A = ctx.globalAlpha;
+  const title = titleBlock(ctx, f, scene.title);
+  const size = 0.042 * w * k;
+  const gap = 36 * u;
+  const colW = (box.w - gap) / 2;
+  const rowsOf = (items: string[]) => items.map((t) => paragraph(ctx, t, size, colW - 70 * u));
+  const left = rowsOf(scene.items);
+  const right = rowsOf(scene.rows);
+  const pairs = Math.max(left.length, right.length);
+  const rowH = (i: number) => Math.max(left[i]?.length ?? 1, right[i]?.length ?? 1) * size * 1.2 + 34 * u;
+  const headH = 90 * u;
+  const bodyH = Array.from({ length: pairs }, (_, i) => rowH(i)).reduce((a, b) => a + b, 0);
+  if (shrink(ctx, f, title.h + 50 * u + headH + bodyH + 30 * u, (g) => sceneCompare(ctx, scene, g))) return;
+  const top = place(box, title.h + 50 * u + headH + bodyH + 30 * u, st.valign);
+  drawTitle(ctx, f, title, top);
+  const y0 = top + title.h + 50 * u;
+  const step = pace(f, pairs + 1, 0.4);
+  const table = st.variant === 1;
+  // The two columns, the right one in the brand's green.
+  [0, 1].forEach((side) => {
+    const x = box.x + side * (colW + gap);
+    const p = stagger(local, 0.25 + side * 0.15, 0.5);
+    ctx.save();
+    ctx.globalAlpha = A * p;
+    ctx.translate((1 - p) * (side ? 60 : -60) * u, 0);
+    if (!table) {
+      roundRect(ctx, x, y0, colW, headH + bodyH + 30 * u, 28 * u);
+      ctx.fillStyle = side ? "rgba(23,184,144,0.14)" : "rgba(20,50,79,0.88)";
+      ctx.fill();
+      ctx.strokeStyle = side ? C.green : `${PAPER_SOFT}0.16)`;
+      ctx.lineWidth = 3 * u;
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = side ? C.green : `${PAPER_SOFT}0.35)`;
+      ctx.fillRect(x, y0 + headH - 8 * u, colW, 5 * u);
+    }
+    font(ctx, 800, 0.034 * w * k, TEXT_FONT);
+    ctx.fillStyle = side ? C.green : `${PAPER_SOFT}0.7)`;
+    ctx.fillText((side ? scene.heading : scene.label).toUpperCase(), x + (table ? 0 : 30 * u), y0 + headH * 0.62);
+    ctx.restore();
+  });
+  let y = y0 + headH + (table ? 10 * u : 0);
+  for (let i = 0; i < pairs; i++) {
+    const p = stagger(local, 0.6 + i * step, 0.45);
+    [left[i], right[i]].forEach((lines, side) => {
+      if (!lines) return;
+      const x = box.x + side * (colW + gap) + (table ? 0 : 30 * u);
+      ctx.save();
+      ctx.globalAlpha = A * p;
+      ctx.translate((1 - p) * (side ? 40 : -40) * u, 0);
+      font(ctx, 800, size, TEXT_FONT);
+      ctx.fillStyle = side ? C.green : `${PAPER_SOFT}0.45)`;
+      ctx.fillText(side ? "✓" : "–", x, y + size * 0.9);
+      font(ctx, 600, size, TEXT_FONT);
+      ctx.fillStyle = side ? C.paper : `${PAPER_SOFT}0.72)`;
+      fillLines(ctx, lines, x + size * 1.2, y, size);
+      ctx.restore();
+    });
+    if (table && i < pairs - 1) {
+      ctx.save();
+      ctx.globalAlpha = A * p * 0.5;
+      ctx.fillStyle = `${PAPER_SOFT}0.12)`;
+      ctx.fillRect(box.x, y + rowH(i) - 16 * u, box.w, 2 * u);
+      ctx.restore();
+    }
+    y += rowH(i);
+  }
+  // « vs » between the columns.
+  const vp = stagger(local, 0.45, 0.4);
+  ctx.save();
+  ctx.globalAlpha = A * vp;
+  const cx = box.x + colW + gap / 2;
+  const cy = y0 + headH * 0.5;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 34 * u * (0.5 + 0.5 * vp), 0, Math.PI * 2);
+  ctx.fillStyle = C.night;
+  ctx.fill();
+  ctx.strokeStyle = C.green;
+  ctx.lineWidth = 4 * u;
+  ctx.stroke();
+  font(ctx, 800, 26 * u, DISPLAY_FONT);
+  ctx.fillStyle = C.paper;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("vs", cx, cy + 1 * u);
+  ctx.restore();
+}
+
+function sceneTimeline(ctx: Ctx, scene: Extract<Scene, { type: "timeline" }>, f: Frame) {
+  const { box, u, local, w, k, st } = f;
+  const A = ctx.globalAlpha;
+  const title = titleBlock(ctx, f, scene.title);
+  const n = scene.items.length;
+  const size = 0.046 * w * k;
+  const markSize = 0.034 * w * k;
+  const center = st.variant === 1;
+  const railX = center ? box.x + box.w / 2 : box.x + 30 * u;
+  const textW = center ? box.w / 2 - 70 * u : box.w - 100 * u;
+  const blocks = scene.items.map((t) => paragraph(ctx, t, size, textW));
+  const blockH = (i: number) => markSize * 1.9 + 14 * u + blocks[i]!.length * size * 1.2 + 40 * u;
+  const bodyH = blocks.reduce((a, _, i) => a + blockH(i), 0);
+  if (shrink(ctx, f, title.h + 60 * u + bodyH, (g) => sceneTimeline(ctx, scene, g))) return;
+  const top = place(box, title.h + 60 * u + bodyH, st.valign);
+  drawTitle(ctx, f, title, top);
+  const y0 = top + title.h + 60 * u;
+  const step = pace(f, n, 0.5);
+  const grow = easeInOut((local - 0.4) / (step * n + 0.2));
+  ctx.save();
+  ctx.strokeStyle = `${GREEN_SOFT}0.3)`;
+  ctx.lineWidth = 6 * u;
+  ctx.beginPath();
+  ctx.moveTo(railX, y0);
+  ctx.lineTo(railX, y0 + bodyH - 40 * u);
+  ctx.stroke();
+  ctx.strokeStyle = C.green;
+  ctx.beginPath();
+  ctx.moveTo(railX, y0);
+  ctx.lineTo(railX, y0 + (bodyH - 40 * u) * grow);
+  ctx.stroke();
+  let y = y0;
+  scene.items.forEach((_, i) => {
+    const p = stagger(local, 0.45 + i * step, 0.45);
+    const right = !center || i % 2 === 0;
+    const tx = center ? (right ? railX + 50 * u : railX - 50 * u) : railX + 60 * u;
+    ctx.globalAlpha = A * p;
+    ctx.beginPath();
+    ctx.arc(railX, y + markSize * 0.95, 16 * u * (0.5 + 0.5 * p), 0, Math.PI * 2);
+    ctx.fillStyle = i === n - 1 ? C.green : C.night;
+    ctx.fill();
+    ctx.lineWidth = 5 * u;
+    ctx.strokeStyle = C.green;
+    ctx.stroke();
+    // The date as a green pill, then the event.
+    font(ctx, 800, markSize, TEXT_FONT);
+    const mw = ctx.measureText(scene.rows[i] ?? "").width + 36 * u;
+    const mx = right ? tx + (1 - p) * 30 * u : tx - mw - (1 - p) * 30 * u;
+    roundRect(ctx, mx, y, mw, markSize * 1.9, markSize * 0.95);
+    ctx.fillStyle = `${GREEN_SOFT}0.18)`;
+    ctx.fill();
+    ctx.fillStyle = C.green;
+    ctx.fillText(scene.rows[i] ?? "", mx + 18 * u, y + markSize * 1.3);
+    font(ctx, 600, size, TEXT_FONT);
+    ctx.fillStyle = C.paper;
+    fillLines(ctx, blocks[i]!, right ? tx + (1 - p) * 30 * u : tx - (1 - p) * 30 * u, y + markSize * 1.9 + 14 * u, size, 1.2, right ? "left" : "left");
+    if (!right) {
+      // Right-aligned on the left side of a centred rail.
+      ctx.save();
+      ctx.restore();
+    }
+    y += blockH(i);
+  });
+  ctx.restore();
+}
+
+function sceneDecision(ctx: Ctx, scene: Extract<Scene, { type: "decision" }>, f: Frame) {
+  const { box, u, local, w, k, st } = f;
+  const A = ctx.globalAlpha;
+  const title = titleBlock(ctx, f, scene.title, 0.062, 0.26);
+  const n = scene.items.length;
+  const answer = Math.min(n, scene.answer) - 1;
+  const optSize = 0.044 * w * k;
+  const outSize = 0.036 * w * k;
+  const column = st.variant === 1 || (n === 3 && box.w < box.h * 0.75);
+  const optW = column ? box.w - 110 * u : (box.w - (n - 1) * 24 * u) / n;
+  const opts = scene.items.map((t) => paragraph(ctx, t, optSize, optW - 48 * u, 700));
+  const outs = scene.rows.map((t) => paragraph(ctx, t, outSize, optW - 48 * u));
+  const optH = (i: number) => (opts[i]?.length ?? 1) * optSize * 1.2 + 44 * u;
+  const outH = (i: number) => (outs[i]?.length ?? 1) * outSize * 1.2 + 20 * u;
+  const blockH = (i: number) => optH(i) + outH(i) + 24 * u;
+  const branchH = 110 * u;
+  const bodyH = column ? scene.items.reduce((a, _, i) => a + blockH(i) + 26 * u, 0) : branchH + Math.max(...scene.items.map((_, i) => blockH(i)));
+  if (shrink(ctx, f, title.h + 50 * u + bodyH, (g) => sceneDecision(ctx, scene, g))) return;
+  const top = place(box, title.h + 50 * u + bodyH, st.valign);
+  drawTitle(ctx, f, title, top);
+  const y0 = top + title.h + 50 * u;
+  const step = pace(f, n + 1, 0.6);
+  const reveal = 0.7 + n * step;
+  const chosen = stagger(local, reveal, 0.5);
+  const at = (i: number) => (column ? { x: box.x + 110 * u, y: y0 + scene.items.slice(0, i).reduce((a, _, j) => a + blockH(j) + 26 * u, 0) } : { x: box.x + i * (optW + 24 * u), y: y0 + branchH });
+  ctx.save();
+  // The branches, from the question to each option.
+  ctx.lineWidth = 5 * u;
+  ctx.lineCap = "round";
+  const root = column ? { x: box.x + 30 * u, y: y0 } : { x: box.x + box.w / 2, y: y0 };
+  ctx.globalAlpha = A * stagger(local, 0.4, 0.3);
+  ctx.beginPath();
+  ctx.arc(root.x, root.y, 14 * u, 0, Math.PI * 2);
+  ctx.fillStyle = C.green;
+  ctx.fill();
+  scene.items.forEach((_, i) => {
+    const p = easeInOut((local - 0.5 - i * step) / 0.5);
+    if (p <= 0) return;
+    const { x, y } = at(i);
+    const end = column ? { x, y: y + optH(i) / 2 } : { x: x + optW / 2, y };
+    ctx.globalAlpha = A;
+    ctx.strokeStyle = i === answer && chosen > 0 ? C.green : `${PAPER_SOFT}0.35)`;
+    ctx.beginPath();
+    ctx.moveTo(root.x, root.y);
+    if (column) {
+      ctx.lineTo(root.x, lerp(root.y, end.y, p));
+      if (p >= 1) ctx.lineTo(end.x, end.y);
+    } else ctx.lineTo(lerp(root.x, end.x, p), lerp(root.y, end.y, p));
+    ctx.stroke();
+  });
+  scene.items.forEach((_, i) => {
+    const p = stagger(local, 0.8 + i * step, 0.45);
+    if (p <= 0) return;
+    const { x, y } = at(i);
+    const good = i === answer;
+    const dim = chosen > 0 && !good ? 1 - 0.55 * chosen : 1;
+    ctx.globalAlpha = A * p * dim;
+    roundRect(ctx, x, y, optW, optH(i), 22 * u);
+    ctx.fillStyle = good && chosen > 0 ? `rgba(23,184,144,${0.12 + 0.2 * chosen})` : "rgba(20,50,79,0.92)";
+    ctx.fill();
+    ctx.strokeStyle = good && chosen > 0 ? C.green : `${PAPER_SOFT}0.18)`;
+    ctx.lineWidth = 3 * u;
+    ctx.stroke();
+    ctx.fillStyle = C.paper;
+    font(ctx, 700, optSize, TEXT_FONT);
+    fillLines(ctx, opts[i]!, x + 24 * u, y + 22 * u, optSize);
+    if (good && chosen > 0) {
+      ctx.beginPath();
+      ctx.arc(x + optW - 4 * u, y + 4 * u, 26 * u * chosen, 0, Math.PI * 2);
+      ctx.fillStyle = C.green;
+      ctx.fill();
+      font(ctx, 800, 28 * u, TEXT_FONT);
+      ctx.fillStyle = C.night;
+      ctx.textAlign = "center";
+      ctx.fillText("✓", x + optW - 4 * u, y + 14 * u);
+      ctx.textAlign = "left";
+    }
+    // The consequence of each option, once the choice is made.
+    const q = stagger(local, reveal + 0.2 + i * 0.12, 0.4);
+    ctx.globalAlpha = A * q * dim;
+    font(ctx, 600, outSize, TEXT_FONT);
+    ctx.fillStyle = good ? C.green : `${PAPER_SOFT}0.7)`;
+    fillLines(ctx, outs[i] ?? [], x + 24 * u, y + optH(i) + 14 * u, outSize);
+  });
+  ctx.restore();
+}
+
+function sceneDomains(ctx: Ctx, scene: Extract<Scene, { type: "domains" }>, f: Frame) {
+  const { box, u, local, w, k, st } = f;
+  const A = ctx.globalAlpha;
+  const title = titleBlock(ctx, f, scene.title);
+  const cap = captionBlock(ctx, f, scene.caption);
+  const pick = scene.answer - 1;
+  const grid = st.variant === 1;
+  // Square or landscape: the caption goes beside the wheel, which can then be taller.
+  const side = box.w > box.h * 0.9;
+  const size = side ? Math.min(box.w * 0.58, box.h - title.h - 70 * u) : Math.min(box.w, box.h - title.h - cap.h - 160 * u);
+  const top = place(box, title.h + 50 * u + size + (side ? 0 : 40 * u + cap.h), st.valign);
+  drawTitle(ctx, f, title, top);
+  const y0 = top + title.h + 50 * u;
+  const gbox = side ? { x: box.x, w: size } : { x: box.x, w: box.w };
+  const light = stagger(local, 1.3, 0.5);
+  ctx.save();
+  if (grid) {
+    // 2 columns × 4 rows of tiles; a scan runs through them and stops on the domain.
+    const tw = (gbox.w - 20 * u) / 2;
+    const th = (size - 60 * u) / 4;
+    const scan = Math.floor(clamp01((local - 0.5) / 0.9) * 8);
+    CISSP_DOMAINS.forEach((name, i) => {
+      const x = gbox.x + (i % 2) * (tw + 20 * u);
+      const y = y0 + Math.floor(i / 2) * (th + 20 * u);
+      const p = stagger(local, 0.15 + i * 0.05, 0.35);
+      const on = (light > 0 && i === pick) || (light <= 0 && i === scan && local > 0.5);
+      ctx.globalAlpha = A * p * (light > 0 && i !== pick ? 0.45 : 1);
+      roundRect(ctx, x, y, tw, th, 18 * u);
+      ctx.fillStyle = on ? C.green : "rgba(20,50,79,0.9)";
+      ctx.fill();
+      font(ctx, 800, th * 0.34, DISPLAY_FONT);
+      ctx.fillStyle = on ? C.night : C.green;
+      ctx.fillText(String(i + 1), x + 22 * u, y + th * 0.46);
+      const ns = Math.min(0.026 * w * k, th * 0.22);
+      ctx.fillStyle = on ? C.night : C.paper;
+      fillLines(ctx, paragraph(ctx, name, ns, tw - 44 * u).slice(0, 2), x + 22 * u, y + th * 0.52, ns, 1.1);
+    });
+  } else {
+    // The wheel: 8 segments drawn in turn, the domain pulled out in green, its name in the middle.
+    const cx = gbox.x + gbox.w / 2;
+    const cy = y0 + size / 2;
+    const R = size / 2 - 30 * u;
+    const r = R * 0.52;
+    for (let i = 0; i < 8; i++) {
+      const p = stagger(local, 0.2 + i * 0.07, 0.35);
+      if (p <= 0) continue;
+      const a0 = -Math.PI / 2 + (i * Math.PI * 2) / 8 + 0.025;
+      const a1 = a0 + ((Math.PI * 2) / 8 - 0.05) * p;
+      const on = i === pick && light > 0;
+      const mid = (a0 + a0 + (Math.PI * 2) / 8) / 2;
+      const off = on ? 22 * u * light : 0;
+      ctx.save();
+      ctx.translate(Math.cos(mid) * off, Math.sin(mid) * off);
+      ctx.globalAlpha = A * (light > 0 && !on ? 1 - 0.4 * light : 1);
+      ctx.beginPath();
+      ctx.arc(cx, cy, R, a0, a1);
+      ctx.arc(cx, cy, r, a1, a0, true);
+      ctx.closePath();
+      ctx.fillStyle = on ? C.green : "rgba(20,50,79,0.95)";
+      ctx.fill();
+      ctx.strokeStyle = `${GREEN_SOFT}0.55)`;
+      ctx.lineWidth = 2 * u;
+      ctx.stroke();
+      font(ctx, 800, R * 0.13, DISPLAY_FONT);
+      ctx.fillStyle = on ? C.night : C.green;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(i + 1), cx + Math.cos(mid) * (r + R) / 2, cy + Math.sin(mid) * (r + R) / 2);
+      ctx.restore();
+    }
+    ctx.globalAlpha = A * light;
+    const ns = r * 0.2;
+    ctx.fillStyle = C.paper;
+    const lines = paragraph(ctx, CISSP_DOMAINS[pick]!, ns, r * 1.6, 700);
+    font(ctx, 700, ns, TEXT_FONT);
+    fillLines(ctx, lines, cx, cy - (lines.length * ns * 1.15) / 2 - ns * 0.15, ns, 1.15, "center");
+    ctx.textBaseline = "alphabetic";
+  }
+  ctx.restore();
+  if (side) {
+    const c = fit(ctx, plain(scene.caption), 0.042 * w * k, box.w - size - 50 * u, size, 600, TEXT_FONT, 1.25);
+    drawText(ctx, c.lines, c.size, box.x + size + 50 * u, y0 + size / 2 - (c.lines.length * c.size * 1.25) / 2, 1.25, local, { weight: 600, family: TEXT_FONT, align: "left", width: box.w - size - 50 * u, delay: 1.6, step: 0.03, entrance: "rise", accent: "color" });
+  } else drawCaption(ctx, f, cap, y0 + size + 40 * u, 1.6);
+}
+
+function sceneFlow(ctx: Ctx, scene: Extract<Scene, { type: "flow" }>, f: Frame) {
+  const { box, u, local, w, k, st } = f;
+  const A = ctx.globalAlpha;
+  const title = titleBlock(ctx, f, scene.title);
+  const cap = captionBlock(ctx, f, scene.caption);
+  const n = scene.items.length;
+  const size = 0.042 * w * k;
+  const loop = st.variant === 1;
+  const avail = box.h - title.h - cap.h - 140 * u;
+  font(ctx, 700, size, TEXT_FONT);
+  const longest = Math.max(...scene.items.flatMap((t) => t.split(/\s+/)).map((wd) => ctx.measureText(wd).width));
+  // Wide enough for the longest word: a single long word cannot wrap.
+  const nodeW = Math.max(loop ? Math.min(340 * u, box.w * 0.4) : Math.min(box.w * 0.66, 600 * u), Math.min(longest + 56 * u, box.w * 0.48));
+  const labels = scene.items.map((t) => paragraph(ctx, t, size, nodeW - 40 * u, 700));
+  const nodeH = Math.max(...labels.map((l) => l.length)) * size * 1.2 + 44 * u;
+  const bodyH = loop ? Math.min(box.w, avail) : Math.min(avail, n * nodeH + (n - 1) * 60 * u);
+  if (!loop && shrink(ctx, f, title.h + 50 * u + n * nodeH + (n - 1) * 40 * u + 40 * u + cap.h, (g) => sceneFlow(ctx, scene, g))) return;
+  const top = place(box, title.h + 50 * u + bodyH + 40 * u + cap.h, st.valign);
+  drawTitle(ctx, f, title, top);
+  const y0 = top + title.h + 50 * u;
+  const gapY = n > 1 ? (bodyH - n * nodeH) / (n - 1) : 0;
+  const centre = (i: number) => {
+    if (loop) {
+      const R = (bodyH - nodeH) / 2;
+      const Rx = Math.max(box.w / 2 - nodeW / 2, R * 0.9);
+      const a = -Math.PI / 2 + (i * Math.PI * 2) / n;
+      return { x: box.x + box.w / 2 + Math.cos(a) * Rx, y: y0 + bodyH / 2 + Math.sin(a) * R };
+    }
+    const zig = (i % 2 ? 1 : -1) * Math.min(box.w - nodeW, 200 * u) * 0.5;
+    return { x: box.x + box.w / 2 + zig, y: y0 + nodeH / 2 + i * (nodeH + gapY) };
+  };
+  const travel = clamp01((local - 0.6) / Math.max(1, f.duration - 2));
+  const pos = travel * (loop ? n : n - 1);
+  ctx.save();
+  // Links between the steps.
+  for (let i = 0; i < (loop ? n : n - 1); i++) {
+    const a = centre(i);
+    const b = centre((i + 1) % n);
+    ctx.globalAlpha = A * stagger(local, 0.3 + i * 0.06, 0.4);
+    ctx.strokeStyle = `${GREEN_SOFT}0.35)`;
+    ctx.lineWidth = 5 * u;
+    ctx.setLineDash([12 * u, 10 * u]);
+    ctx.lineDashOffset = -local * 40 * u;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  // The signal travelling from step to step, under the steps' boxes.
+  if (local > 0.6) {
+    const i = Math.min(Math.floor(pos), loop ? n - 1 : n - 2);
+    const s = pos - i;
+    const a = centre(i);
+    const b = centre((i + 1) % n);
+    const x = lerp(a.x, b.x, easeInOut(s));
+    const y = lerp(a.y, b.y, easeInOut(s));
+    ctx.globalAlpha = A;
+    const glow = ctx.createRadialGradient(x, y, 0, x, y, 40 * u);
+    glow.addColorStop(0, `${GREEN_SOFT}0.9)`);
+    glow.addColorStop(1, `${GREEN_SOFT}0)`);
+    ctx.fillStyle = glow;
+    ctx.fillRect(x - 40 * u, y - 40 * u, 80 * u, 80 * u);
+    ctx.beginPath();
+    ctx.arc(x, y, 12 * u, 0, Math.PI * 2);
+    ctx.fillStyle = C.paper;
+    ctx.fill();
+  }
+  scene.items.forEach((_, i) => {
+    const { x, y } = centre(i);
+    const p = stagger(local, 0.25 + i * 0.1, 0.4);
+    const lit = pos >= i - 0.05;
+    ctx.globalAlpha = A * p;
+    roundRect(ctx, x - nodeW / 2, y - nodeH / 2, nodeW, nodeH, 22 * u);
+    ctx.fillStyle = C.night;
+    ctx.fill();
+    ctx.fillStyle = lit ? "rgba(23,184,144,0.22)" : "rgba(20,50,79,0.95)";
+    ctx.fill();
+    ctx.strokeStyle = lit ? C.green : `${PAPER_SOFT}0.2)`;
+    ctx.lineWidth = 3 * u;
+    ctx.stroke();
+    ctx.fillStyle = C.paper;
+    font(ctx, 700, size, TEXT_FONT);
+    fillLines(ctx, labels[i]!, x, y - (labels[i]!.length * size * 1.2) / 2 - size * 0.05, size, 1.2, "center");
+  });
+  ctx.restore();
+  drawCaption(ctx, f, cap, y0 + bodyH + 40 * u, Math.min(f.duration - 1, 1.8));
+}
+
+function sceneDashboard(ctx: Ctx, scene: Extract<Scene, { type: "dashboard" }>, f: Frame) {
+  const { box, u, local, w, k, st } = f;
+  const A = ctx.globalAlpha;
+  const light = st.variant === 1;
+  const cap = captionBlock(ctx, f, scene.caption);
+  const size = 0.042 * w * k;
+  const pillW = 240 * u;
+  const tasks = scene.items.map((t) => paragraph(ctx, t, size, box.w - pillW - 120 * u));
+  const rowH = (i: number) => tasks[i]!.length * size * 1.2 + 46 * u;
+  const headH = 120 * u;
+  const cardH = headH + tasks.reduce((a, _, i) => a + rowH(i), 0) + 90 * u;
+  if (shrink(ctx, f, cardH + 40 * u + cap.h, (g) => sceneDashboard(ctx, scene, g))) return;
+  const top = place(box, cardH + 40 * u + cap.h, st.valign);
+  const n = tasks.length;
+  const step = pace(f, n, 0.7);
+  const doneAt = (i: number) => 0.9 + i * step + step * 0.6;
+  const p = easeOut(local / 0.5);
+  ctx.save();
+  ctx.globalAlpha = A * p;
+  ctx.translate(0, (1 - p) * 50 * u);
+  roundRect(ctx, box.x, top, box.w, cardH, 32 * u);
+  ctx.fillStyle = light ? C.paper : "rgba(20,50,79,0.95)";
+  ctx.fill();
+  ctx.strokeStyle = light ? "transparent" : `${GREEN_SOFT}0.4)`;
+  ctx.lineWidth = 3 * u;
+  ctx.stroke();
+  const ink = light ? C.night : C.paper;
+  const soft = light ? "rgba(7,26,51,0.55)" : `${PAPER_SOFT}0.6)`;
+  // Header: the tool's name and a live dot.
+  font(ctx, 800, 0.04 * w * k, DISPLAY_FONT);
+  ctx.fillStyle = ink;
+  ctx.fillText(scene.title, box.x + 40 * u, top + 74 * u);
+  const live = 0.5 + 0.5 * Math.sin(local * 5);
+  font(ctx, 700, 28 * u, TEXT_FONT);
+  const tag = "En marche";
+  const tw = ctx.measureText(tag).width;
+  ctx.beginPath();
+  ctx.arc(box.x + box.w - 40 * u - tw - 24 * u, top + 66 * u, 9 * u, 0, Math.PI * 2);
+  ctx.fillStyle = `${GREEN_SOFT}${0.5 + 0.5 * live})`;
+  ctx.fill();
+  ctx.fillStyle = light ? C.greenDeep : C.green;
+  ctx.fillText(tag, box.x + box.w - 40 * u - tw, top + 74 * u);
+  let y = top + headH;
+  let done = 0;
+  scene.items.forEach((_, i) => {
+    const q = stagger(local, 0.5 + i * 0.12, 0.4);
+    const state = local >= doneAt(i) ? "done" : local >= doneAt(i) - step * 0.6 ? "run" : "wait";
+    if (state === "done") done++;
+    ctx.globalAlpha = A * p * q;
+    ctx.fillStyle = light ? "rgba(7,26,51,0.08)" : `${PAPER_SOFT}0.1)`;
+    ctx.fillRect(box.x + 40 * u, y - 4 * u, box.w - 80 * u, 2 * u);
+    font(ctx, 600, size, TEXT_FONT);
+    ctx.fillStyle = ink;
+    fillLines(ctx, tasks[i]!, box.x + 40 * u, y + 18 * u, size);
+    const px = box.x + box.w - 40 * u - pillW;
+    const py = y + rowH(i) / 2 - 30 * u;
+    roundRect(ctx, px, py, pillW, 60 * u, 30 * u);
+    ctx.fillStyle = state === "done" ? C.green : state === "run" ? `${GREEN_SOFT}0.18)` : light ? "rgba(7,26,51,0.07)" : `${PAPER_SOFT}0.08)`;
+    ctx.fill();
+    font(ctx, 700, 30 * u, TEXT_FONT);
+    ctx.fillStyle = state === "done" ? (light ? C.paper : C.night) : state === "run" ? (light ? C.greenDeep : C.green) : soft;
+    ctx.textAlign = "center";
+    ctx.fillText(state === "done" ? "✓ Fait" : state === "run" ? "En cours…" : "En attente", px + pillW / 2, py + 41 * u);
+    ctx.textAlign = "left";
+    y += rowH(i);
+  });
+  // Progress of the run.
+  const bx = box.x + 40 * u;
+  const bw = box.w - 80 * u;
+  const by = top + cardH - 50 * u;
+  ctx.globalAlpha = A * p;
+  roundRect(ctx, bx, by, bw, 12 * u, 6 * u);
+  ctx.fillStyle = light ? "rgba(7,26,51,0.08)" : `${PAPER_SOFT}0.1)`;
+  ctx.fill();
+  const fill = clamp01((local - 0.9) / (step * n));
+  if (fill > 0) {
+    roundRect(ctx, bx, by, bw * fill, 12 * u, 6 * u);
+    ctx.fillStyle = C.green;
+    ctx.fill();
+  }
+  font(ctx, 700, 28 * u, TEXT_FONT);
+  ctx.fillStyle = soft;
+  const count = `${done} / ${n}`;
+  ctx.fillText(count, bx + bw - ctx.measureText(count).width, by - 14 * u);
+  ctx.restore();
+  drawCaption(ctx, f, cap, top + cardH + 40 * u, Math.min(f.duration - 1, 0.9 + n * step));
+}
+
+function sceneInbox(ctx: Ctx, scene: Extract<Scene, { type: "inbox" }>, f: Frame) {
+  const { box, u, local, w, k, st } = f;
+  const A = ctx.globalAlpha;
+  const title = titleBlock(ctx, f, scene.title, 0.06);
+  const cap = captionBlock(ctx, f, scene.caption);
+  const size = 0.042 * w * k;
+  const n = scene.items.length;
+  const subjects = scene.items.map((t) => paragraph(ctx, t, size, box.w - 190 * u).slice(0, 2));
+  const rowH = (i: number) => subjects[i]!.length * size * 1.2 + 56 * u;
+  const listH = subjects.reduce((a, _, i) => a + rowH(i), 0);
+  const cardH = 100 * u + listH + 30 * u;
+  if (shrink(ctx, f, title.h + 40 * u + cardH + 40 * u + cap.h, (g) => sceneInbox(ctx, scene, g))) return;
+  const top = place(box, title.h + 40 * u + cardH + 40 * u + cap.h, st.valign);
+  drawTitle(ctx, f, title, top);
+  const cy = top + title.h + 40 * u;
+  const step = pace(f, n, 0.9);
+  const goneAt = (i: number) => 0.9 + i * step;
+  const archive = st.variant === 1;
+  ctx.save();
+  const p = easeOut(local / 0.5);
+  ctx.globalAlpha = A * p;
+  roundRect(ctx, box.x, cy, box.w, cardH, 30 * u);
+  ctx.fillStyle = "rgba(20,50,79,0.95)";
+  ctx.fill();
+  const left = scene.items.filter((_, i) => local < goneAt(i) + 0.45).length;
+  font(ctx, 800, 36 * u, TEXT_FONT);
+  ctx.fillStyle = C.paper;
+  ctx.fillText("Boîte de réception", box.x + 36 * u, cy + 64 * u);
+  // The unread counter, going down to zero.
+  const badge = left ? String(left) : "✓";
+  const bw = Math.max(56 * u, ctx.measureText(badge).width + 30 * u);
+  roundRect(ctx, box.x + box.w - 36 * u - bw, cy + 30 * u, bw, 48 * u, 24 * u);
+  ctx.fillStyle = C.green;
+  ctx.fill();
+  ctx.fillStyle = C.night;
+  ctx.textAlign = "center";
+  ctx.fillText(badge, box.x + box.w - 36 * u - bw / 2, cy + 64 * u);
+  ctx.textAlign = "left";
+  // Messages leave one by one; the ones below slide up.
+  ctx.beginPath();
+  ctx.rect(box.x, cy + 96 * u, box.w, cardH - 96 * u);
+  ctx.clip();
+  let y = cy + 100 * u;
+  scene.items.forEach((_, i) => {
+    const out = easeInOut((local - goneAt(i)) / 0.45);
+    const h = rowH(i) * (1 - (archive ? out : clamp01(out * 1.4 - 0.4)));
+    const q = stagger(local, 0.35 + i * 0.08, 0.35);
+    if (h > 1 && q > 0) {
+      ctx.save();
+      ctx.globalAlpha = A * p * q * (archive ? 1 - out : 1);
+      const shift = archive ? 0 : out * box.w;
+      if (!archive && out > 0) {
+        // A green band revealed behind the message as it swipes away.
+        ctx.fillStyle = C.green;
+        ctx.fillRect(box.x, y, Math.min(shift, box.w), h - 4 * u);
+        font(ctx, 800, 30 * u, TEXT_FONT);
+        ctx.fillStyle = C.night;
+        ctx.fillText("✓ Traité", box.x + 36 * u, y + h / 2 + 10 * u);
+      }
+      ctx.translate(shift, archive ? -out * 20 * u : 0);
+      ctx.beginPath();
+      ctx.rect(box.x, y, box.w, h);
+      ctx.clip();
+      ctx.fillStyle = "rgba(20,50,79,1)";
+      ctx.fillRect(box.x, y, box.w, h);
+      ctx.beginPath();
+      ctx.arc(box.x + 64 * u, y + 28 * u + size * 0.6, 26 * u, 0, Math.PI * 2);
+      ctx.fillStyle = `${PAPER_SOFT}0.16)`;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(box.x + box.w - 50 * u, y + 28 * u + size * 0.6, 9 * u, 0, Math.PI * 2);
+      ctx.fillStyle = C.green;
+      ctx.fill();
+      font(ctx, 600, size, TEXT_FONT);
+      ctx.fillStyle = C.paper;
+      fillLines(ctx, subjects[i]!, box.x + 112 * u, y + 24 * u, size);
+      ctx.fillStyle = `${PAPER_SOFT}0.08)`;
+      ctx.fillRect(box.x + 36 * u, y + h - 3 * u, box.w - 72 * u, 2 * u);
+      ctx.restore();
+    }
+    y += h;
+  });
+  if (!left) {
+    const e = stagger(local, goneAt(n - 1) + 0.45, 0.4);
+    ctx.globalAlpha = A * e;
+    font(ctx, 800, 0.045 * w * k, DISPLAY_FONT);
+    ctx.fillStyle = C.green;
+    ctx.textAlign = "center";
+    ctx.fillText("Boîte vide", box.x + box.w / 2, cy + 100 * u + Math.min(listH, 220 * u) / 2 + 20 * u);
+    ctx.textAlign = "left";
+  }
+  ctx.restore();
+  drawCaption(ctx, f, cap, cy + cardH + 40 * u, Math.min(f.duration - 1, goneAt(n - 1) + 0.4));
+}
+
 function drawScene(ctx: Ctx, scene: Scene, f: Frame) {
   switch (scene.type) {
     case "hook":
@@ -1138,6 +1896,22 @@ function drawScene(ctx: Ctx, scene: Scene, f: Frame) {
       return sceneBeforeAfter(ctx, scene, f);
     case "riskmatrix":
       return sceneRiskMatrix(ctx, scene, f);
+    case "chart":
+      return sceneChart(ctx, scene, f);
+    case "compare":
+      return sceneCompare(ctx, scene, f);
+    case "timeline":
+      return sceneTimeline(ctx, scene, f);
+    case "decision":
+      return sceneDecision(ctx, scene, f);
+    case "domains":
+      return sceneDomains(ctx, scene, f);
+    case "flow":
+      return sceneFlow(ctx, scene, f);
+    case "dashboard":
+      return sceneDashboard(ctx, scene, f);
+    case "inbox":
+      return sceneInbox(ctx, scene, f);
     case "cta":
       return sceneCta(ctx, scene, f);
   }
