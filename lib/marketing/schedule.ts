@@ -45,7 +45,7 @@ export async function publishDuePosts(now = new Date()): Promise<number> {
         if (row && bytes) image = { bytes, type: "image/png", alt: row.headline || "Visuel" };
       }
       const published = await publishOnLinkedin({ text: post.text, image });
-      await prisma.marketingPost.update({ where: { id: post.id }, data: { linkedinUrn: published.urn || null, publishedAt: new Date(), autoDraft: false } });
+      await prisma.marketingPost.update({ where: { id: post.id }, data: { linkedinUrn: published.urn || null, publishedAt: new Date(), autoDraft: false, media: post.media ?? (image ? "photo" : "text") } });
       done++;
     } catch (error) {
       const reason = (error instanceof Error ? error.message : "Publication refusée par LinkedIn.").slice(0, 300);

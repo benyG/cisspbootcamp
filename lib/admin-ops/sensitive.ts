@@ -165,7 +165,7 @@ export async function publishPostNow(postId: number, image: { upload: { bytes: U
   }
   try {
     const published = await publishOnLinkedin({ text: post.text, image: picture });
-    await prisma.marketingPost.update({ where: { id: post.id }, data: { linkedinUrn: published.urn || null, publishedAt: new Date(), autoDraft: false, scheduledFor: null } });
+    await prisma.marketingPost.update({ where: { id: post.id }, data: { linkedinUrn: published.urn || null, publishedAt: new Date(), autoDraft: false, scheduledFor: null, media: post.media ?? (picture ? "photo" : "text") } });
     return { ok: true, url: published.url, message: `Publié sur LinkedIn : ${published.url}` };
   } catch (error) {
     console.error("[linkedin] publication", error);

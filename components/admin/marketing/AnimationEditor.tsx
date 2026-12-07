@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Clapperboard, Cloud, Download, Film, Plus, Save, Shuffle, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Clapperboard, Cloud, Download, Film, GalleryHorizontal, Plus, Save, Shuffle, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState, useTransition } from "react";
 
 import { generateSceneShots, refreshAnimation, renderAnimation, saveAnimation } from "@/app/admin/marketing/animations/actions";
@@ -9,6 +9,7 @@ import { ClipLibrary, clipUrl } from "@/lib/marketing/motion/clips";
 import { MUSIC, MUSIC_KEYS, type MusicKey } from "@/lib/marketing/motion/music";
 import type { MotionKit } from "@/lib/marketing/motion/draw";
 import { newSeed } from "@/lib/marketing/motion/style";
+import { exportCarousel } from "@/lib/marketing/motion/carousel";
 import { canExportMp4, exportMp4, uploadMp4 } from "@/lib/marketing/motion/export";
 import type { AnimationView, ClipView } from "@/lib/marketing/motion/server";
 import { CISSP_DOMAINS, MOTION_FORMATS, type MotionFormat, type Risk, SCENE_TYPES, TRENDS, TREND_LABEL, SHOT_MAX, clipIds, type Scene, type SceneType, type Storyboard, storyboardSchema, totalSeconds } from "@/lib/marketing/motion/storyboard";
@@ -130,6 +131,23 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
             }
           })}>
             <Film className="size-4" aria-hidden />{progress !== null ? `Export… ${Math.round(progress * 100)} %` : "Exporter en MP4 (ce navigateur)"}
+          </button>
+          <button type="button" disabled={pending || !check.success} className={ghost} onClick={() => run(async () => {
+            setMessage(null);
+            try {
+              const pdf = await exportCarousel(check.success ? check.data : preview, kit);
+              const url = URL.createObjectURL(pdf);
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = `carrousel-${animation.id}.pdf`;
+              a.click();
+              window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+              setMessage({ ok: true, text: `Carrousel prêt : ${check.success ? check.data.scenes.length : preview.scenes.length} pages en 4:5. Sur LinkedIn : « Commencer un post » → « Ajouter un document », avec le texte du post (et son lien suivi). Puis, dans la bibliothèque, « Publié avec : Carrousel ».` });
+            } catch (error) {
+              setMessage({ ok: false, text: `Carrousel interrompu : ${error instanceof Error ? error.message : "erreur inconnue"}` });
+            }
+          })}>
+            <GalleryHorizontal className="size-4" aria-hidden />Carrousel LinkedIn (PDF, une page par scène)
           </button>
           {waitingClips.length > 0 && <p className="text-xs text-muted">Plans MiniMax en préparation (n° {waitingClips.join(", ")}) : l&apos;export s&apos;ouvre quand ils sont prêts, en 2 à 5 minutes. Vous pouvez quitter la page.</p>}
           {exportable === false && <p className="text-xs text-muted">Ce navigateur ne sait pas encoder la vidéo : ouvrez cette page dans Chrome ou Edge{headless ? ", ou lancez le rendu automatique" : ""}.</p>}

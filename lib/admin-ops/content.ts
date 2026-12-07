@@ -7,6 +7,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { CANVAS, HEADLINE_MAX } from "@/lib/marketing/brand";
 import { composeVisual } from "@/lib/marketing/compose";
+import { MEDIA, type Media } from "@/lib/marketing/attribution";
 import { planImage } from "@/lib/marketing/image-look";
 import { newSeed } from "@/lib/marketing/motion/style";
 import { type EditorialLine, loadEditorial, resetEditorial, saveEditorial } from "@/lib/marketing/editorial";
@@ -27,12 +28,20 @@ import type { OpResult } from "./leads";
 // --- Posts -------------------------------------------------------------------
 
 /** "Marquer publié": Ben published the post himself. `published` omitted flips it, as the admin button does. */
-export async function setPostPublished(postId: number, published?: boolean, now = new Date()): Promise<OpResult> {
+export async function setPostPublished(postId: number, published?: boolean, now = new Date(), media?: Media | null): Promise<OpResult> {
   const post = await prisma.marketingPost.findUnique({ where: { id: postId }, select: { publishedAt: true } });
   if (!post) return { ok: false, error: `Aucun post n°${postId}.` };
   const next = published ?? !post.publishedAt;
-  await prisma.marketingPost.update({ where: { id: postId }, data: { publishedAt: next ? post.publishedAt ?? now : null } });
+  await prisma.marketingPost.update({ where: { id: postId }, data: { publishedAt: next ? post.publishedAt ?? now : null, ...(media !== undefined ? { media } : {}) } });
   return { ok: true, message: next ? "Post marqué publié." : "Post remis en non publié." };
+}
+
+/** « Publié avec » (Ben, 07/12): what the post went out with, so the results say which support brings prospects. */
+export async function setPostMedia(postId: number, media: Media | null): Promise<OpResult> {
+  const post = await prisma.marketingPost.findUnique({ where: { id: postId }, select: { id: true } });
+  if (!post) return { ok: false, error: `Aucun post n°${postId}.` };
+  await prisma.marketingPost.update({ where: { id: postId }, data: { media } });
+  return { ok: true, message: media ? `Support enregistré : ${MEDIA[media]}.` : "Support effacé." };
 }
 
 export async function deletePostCore(postId: number): Promise<OpResult> {
