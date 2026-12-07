@@ -34,7 +34,7 @@ export function ProcessMap() {
           </li>
         ))}
       </ul>
-      <p className="map-foot">{when === "before" ? "Avant : les équipes assurent la plupart des traitements manuellement." : "Après 3 mois : les prix restent à la direction ; le reste tourne seul ou avec validation."}</p>
+      <p className="map-foot">{when === "before" ? "Avant : les équipes assurent la plupart des traitements manuellement." : "Après : des opérations coordonnées, moins de ressaisies et une validation humaine selon les règles métiers."}</p>
     </div>
   );
 }
