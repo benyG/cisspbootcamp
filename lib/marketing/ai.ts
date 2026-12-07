@@ -38,7 +38,7 @@ ${PROMPT_POST_COMMUN}
 ${ART_DIRECTION}
 
 Pour chaque variante, donne un brief visuel court et concret qui respecte strictement cette direction artistique : ce qu'on voit, le texte à l'écran (5 à 8 mots, un mot ou un chiffre fort à mettre en vert), le cadrage, et la description en anglais de la photographie seule pour le générateur d'images (personnes fictives : jamais Ben, jamais un élève présenté comme réel).
-Pour TikTok : un storyboard de 3 à 6 plans (durée, image, voix off, texte à l'écran) pour 15 à 30 secondes, et un prompt texte-vers-vidéo en anglais pour MiniMax (un seul plan de 6 secondes, le plan d'ouverture, avec les mouvements de caméra entre crochets comme [Push in] ou [Tracking shot], sans texte à l'écran, sans logo). Pour les autres canaux : storyboard vide et prompt vide.`;
+Pour TikTok : un storyboard de 3 à 6 plans (durée, image, voix off, texte à l'écran) pour 15 à 30 secondes, et un prompt texte-vers-vidéo en anglais pour MiniMax (un seul plan de 6 secondes, le plan d'ouverture : il est seul à l'écran, il doit arrêter le défilement, avec un mouvement de caméra marqué entre crochets comme [Tracking shot], [Dolly in] ou [Whip pan] et une action visible dès la première seconde, sans texte à l'écran, sans logo). Pour les autres canaux : storyboard vide et prompt vide.`;
 
 /** Bâtisseur IA (Ben, 04/11): business owners, not IT people; the same honesty, no gain promised. */
 const IA_HONESTY = [
@@ -63,7 +63,7 @@ ${PROMPT_POST_COMMUN}
 ${IA_ART_DIRECTION}
 
 Pour chaque variante, donne un brief visuel court et concret qui respecte strictement cette direction artistique : ce qu'on voit, le texte à l'écran (5 à 8 mots, un mot ou un chiffre fort à mettre en vert), le cadrage, et la description en anglais de la photographie seule pour le générateur d'images (personnes fictives : jamais Ben ni une personne réelle, jamais un participant présenté comme réel). Le Bâtisseur IA parle au nom d'ExamBoot et de son équipe : ne nomme jamais Ben, ni aucun formateur.
-Pour TikTok : un storyboard de 3 à 6 plans (durée, image, voix off, texte à l'écran) pour 15 à 30 secondes, et un prompt texte-vers-vidéo en anglais pour MiniMax (un seul plan de 6 secondes, le plan d'ouverture, avec les mouvements de caméra entre crochets comme [Push in] ou [Tracking shot], sans texte à l'écran, sans logo). Pour les autres canaux : storyboard vide et prompt vide.`;
+Pour TikTok : un storyboard de 3 à 6 plans (durée, image, voix off, texte à l'écran) pour 15 à 30 secondes, et un prompt texte-vers-vidéo en anglais pour MiniMax (un seul plan de 6 secondes, le plan d'ouverture : il est seul à l'écran, il doit arrêter le défilement, avec un mouvement de caméra marqué entre crochets comme [Tracking shot], [Dolly in] ou [Whip pan] et une action visible dès la première seconde, sans texte à l'écran, sans logo). Pour les autres canaux : storyboard vide et prompt vide.`;
 
 const CHANNEL_RULES: Record<Channel, string> = {
   linkedin: "LinkedIn : 120 à 220 mots. Dans les deux premières lignes, le sujet et son enjeu sont identifiables. Paragraphes courts, CTA final et [LIEN]. Trois à cinq hashtags pertinents en fin.",
