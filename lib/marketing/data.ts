@@ -6,9 +6,11 @@ import { PROGRAMS, type ProgramCode } from "@/lib/programs";
 import { ACTIVITIES, HOURS, TASKS, TOOLS } from "@/lib/ia-diagnostic";
 import { HOT_LEAD_THRESHOLD } from "@/lib/scoring";
 
-import { type BalancePost, type MarketingKind, type Pace, type SegmentKey, type TestStats, anonymize, iaRecommendations, paceFor, publishableTestStats, recommendations, segmentOf } from "./plan";
+import { type BalancePost, type MarketingKind, type Pace, type SegmentKey, type TestStats, anonymize, iaRecommendations, paceFor, pillarOf, publishableTestStats, recommendations, segmentOf } from "./plan";
 
 /** Reads for the admin marketing page (Ben, 28/09). Never sends anything. */
+
+import type { PostResult } from "./attribution";
 
 const DAY = 86_400_000;
 
@@ -350,5 +352,43 @@ export async function libraryWithResults(cohortId: number) {
     const mine = leads.filter((l) => l.utmContent === p.code);
     const myTests = tests.filter((t) => t.campaignCode === p.code);
     return { ...p, visitors: visits.filter((v) => v.utmContent === p.code).length, tests: myTests.length, testsDone: myTests.filter((t) => t.status === "completed").length, leads: mine.length, paid: mine.filter((l) => l.registrations.length > 0).length };
+  });
+}
+
+/**
+ * What brought prospects over the last 90 days, post by post, for one
+ * audience (Ben, 07/12): each post's tracked link credits its visits, its
+ * analyses or contacts, the calls those people booked and the seats they
+ * paid. Grouped by support, format, channel and pillar in attribution.ts.
+ */
+export async function postResults(kind: MarketingKind, now = new Date()): Promise<PostResult[]> {
+  const since = new Date(now.getTime() - 90 * DAY);
+  const posts = await prisma.marketingPost.findMany({
+    where: { createdAt: { gte: since }, ...(kind === "ia" ? { cohort: { program: "ia" } } : { OR: [{ cohortId: null }, { cohort: { program: { in: ["cissp", "cc"] } } }] }) },
+    select: { code: true, channel: true, format: true, pillar: true, angle: true, destination: true, media: true, publishedAt: true, linkedinUrn: true },
+    take: 500,
+  });
+  if (posts.length === 0) return [];
+  const codes = posts.map((p) => p.code);
+  const [leads, visits] = await Promise.all([
+    prisma.lead.findMany({
+      where: { utmContent: { in: codes } },
+      select: { utmContent: true, bookings: { select: { id: true }, take: 1 }, registrations: { where: { status: "paid" }, select: { id: true }, take: 1 } },
+    }),
+    prisma.funnelEvent.groupBy({ by: ["utmContent", "visitorId"], where: { utmContent: { in: codes }, visitorId: { not: null } } }),
+  ]);
+  return posts.map((p) => {
+    const mine = leads.filter((l) => l.utmContent === p.code);
+    return {
+      channel: p.channel,
+      format: p.format,
+      pillar: pillarOf(p, kind),
+      media: p.media,
+      published: Boolean(p.publishedAt || p.linkedinUrn),
+      visitors: visits.filter((v) => v.utmContent === p.code).length,
+      leads: mine.length,
+      calls: mine.filter((l) => l.bookings.length > 0).length,
+      paid: mine.filter((l) => l.registrations.length > 0).length,
+    };
   });
 }

@@ -10,7 +10,10 @@ import { VideoPanel } from "@/components/admin/marketing/VideoPanel";
 import { WriterPicker } from "@/components/admin/marketing/WriterPicker";
 import { loadWriterSettings } from "@/lib/ai/writer";
 import { examBootEnabled } from "@/lib/examboot/client";
-import { cockpit, cohortFacts, followupSegments, libraryWithResults, marketingCohorts, recentPosts } from "@/lib/marketing/data";
+import { cockpit, cohortFacts, followupSegments, libraryWithResults, marketingCohorts, postResults, recentPosts } from "@/lib/marketing/data";
+import { MEDIA, type Media } from "@/lib/marketing/attribution";
+import { WhatWorks } from "@/components/admin/marketing/WhatWorks";
+import { MediaPicker } from "@/components/admin/marketing/MediaPicker";
 import { CANVAS, defaultKeyword } from "@/lib/marketing/brand";
 import { formatForChannel } from "@/lib/marketing/motion/storyboard";
 import { ALL_DESTINATIONS, ALL_PILLARS, CHANNELS, FORMATS, MIN_SAMPLE_FOR_STATS, destinationsFor, editorialBalance, marketingKind, pillarOf } from "@/lib/marketing/plan";
@@ -53,7 +56,7 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
   const pillars = activePillars(line);
   const label = (k: string) => line.pillars[k]?.label ?? ALL_PILLARS[k as keyof typeof ALL_PILLARS]?.label ?? k;
   const destinations = destinationsFor(kind);
-  const [cp, segments, library, recent, linkedin] = await Promise.all([cockpit(facts, threshold), followupSegments(facts.program, threshold), libraryWithResults(facts.id), recentPosts(new Date(), kind), linkedinStatus()]);
+  const [cp, segments, library, recent, linkedin, results] = await Promise.all([cockpit(facts, threshold), followupSegments(facts.program, threshold), libraryWithResults(facts.id), recentPosts(new Date(), kind), linkedinStatus(), postResults(kind)]);
   const balance = editorialBalance(recent, kind, line.pillars);
   const fmt = (d: Date) => d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
 
@@ -136,6 +139,12 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
           <p className="text-muted">Liens : {(Object.keys(destinations) as Array<keyof typeof ALL_DESTINATIONS>).map((k) => `${ALL_DESTINATIONS[k].label.toLowerCase()} ${balance.byDestination[k]}`).join(" · ")}</p>
           {balance.advice && <p className="mt-1 font-semibold text-accent-ink">{balance.advice}</p>}
         </div>
+        <WhatWorks results={results} noun={ia ? "contacts" : "analyses"} labels={{
+          media: (k) => (k === "unknown" ? "Support non précisé" : MEDIA[k as Media] ?? k),
+          format: (k) => FORMATS[k as keyof typeof FORMATS]?.label ?? k,
+          channel: (k) => CHANNELS[k as keyof typeof CHANNELS]?.label ?? k,
+          pillar: (k) => label(k),
+        }} />
         {library.length === 0 ? (
           <p className="mt-2 text-sm text-muted">Gardez une variante du studio : elle apparaît ici avec ce que son lien a rapporté.</p>
         ) : (
@@ -164,6 +173,7 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
                   ))}
                   {p.linkedinUrn && <a href={`https://www.linkedin.com/feed/update/${p.linkedinUrn}/`} target="_blank" rel="noopener" className={ghost}>Voir sur LinkedIn</a>}
                   <form action={togglePublished}><input type="hidden" name="postId" value={p.id} /><button className={ghost}>{p.publishedAt ? `Publié le ${p.publishedAt.toLocaleDateString("fr-FR")}` : "Marquer publié"}</button></form>
+                  {(p.publishedAt || p.linkedinUrn) && <MediaPicker postId={p.id} initial={(p.media as Media | null) ?? null} />}
                   <form action={deletePost}><input type="hidden" name="postId" value={p.id} /><button className={ghost} aria-label="Supprimer"><Trash2 className="size-4" aria-hidden /></button></form>
                 </div>
                 {minimaxEnabled() && <ImagePanel postId={p.id} size={canvasLabel(p.channel)} defaults={imageDefaults(p.visualBrief)} initial={p.images.map((i) => ({ id: i.id, headline: i.headline, createdAt: i.createdAt.toISOString() }))} />}

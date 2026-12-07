@@ -15,13 +15,16 @@ import {
   restoreEditorialLine,
   saveEditorialLineWithBackup,
   setDocumentActive,
+  setPostMedia,
   setPostPublished,
   setTestThreshold,
   startPostVideo,
 } from "@/lib/admin-ops/content";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
+import { MEDIA_KEYS, MIN_POSTS, counted, resultsBy } from "@/lib/marketing/attribution";
 import { HEADLINE_MAX } from "@/lib/marketing/brand";
+import { postResults } from "@/lib/marketing/data";
 import { DEFAULT_EDITORIAL, type PillarLine, loadEditorial } from "@/lib/marketing/editorial";
 import { pillarsFor } from "@/lib/marketing/plan";
 import { loadMarketingSettings } from "@/lib/marketing/settings";
@@ -111,7 +114,7 @@ export const marketingPosts = defineTool({
   name: "marketing_posts",
   title: "Posts : suivi et médias",
   description: [
-    "mark_published / mark_unpublished (postId) : note qu'un post a été publié à la main par Ben (ou annule cette note) ; rien n'est publié par cet outil. Refusé pour remettre en non publié un post programmé (il repartirait au planning) : utilisez schedule_post.",
+    "mark_published / mark_unpublished (postId, media facultatif) : note qu'un post a été publié à la main par Ben (ou annule cette note) ; rien n'est publié par cet outil. media : ce avec quoi il est parti (text, photo, animation, carousel, video), pour savoir quel support ramène des prospects ; set_media (postId, media, null pour effacer) le change seul. results : ce que les posts des 90 derniers jours ont rapporté (visites, analyses ou contacts, rendez-vous, inscriptions), par support, format, canal et pilier (cohortId ou kind cert | ia). Refusé pour remettre en non publié un post programmé (il repartirait au planning) : utilisez schedule_post.",
     "set_test_threshold (threshold, 20 à 100) : score au test à partir duquel un prospect est « test réussi » (segments des relances).",
     `generate_visual (postId, scene en une ou deux phrases, headline ≤ ${HEADLINE_MAX} caractères, keyword en vert) : MiniMax dessine la photo, l'application ajoute le titre et la signature au format du canal ; fichiers privés, rien n'est publié.`,
     "generate_video (postId, prompt de 20 à 1 200 caractères, imageId facultatif d'un visuel du post comme première image) : lance un clip MiniMax de 6 s pour un post TikTok ; prêt en quelques minutes, suivre avec refresh_videos.",
@@ -119,7 +122,9 @@ export const marketingPosts = defineTool({
   ].join(" "),
   level: "write",
   input: z.object({
-    action: z.enum(["mark_published", "mark_unpublished", "set_test_threshold", "generate_visual", "generate_video", "refresh_videos"]),
+    action: z.enum(["mark_published", "mark_unpublished", "set_media", "results", "set_test_threshold", "generate_visual", "generate_video", "refresh_videos"]),
+    media: z.enum(MEDIA_KEYS).nullable().optional().describe("mark_published, set_media : text, photo, animation, carousel ou video"),
+    kind: z.enum(["cert", "ia"]).optional().describe("results : cert (CISSP et CC) ou ia (Bâtisseur IA)"),
     postId: z.number().int().positive().optional(),
     threshold: z.number().int().min(20).max(100).optional(),
     scene: z.string().trim().max(650).optional().describe("generate_visual : la scène de la photo"),
@@ -128,7 +133,21 @@ export const marketingPosts = defineTool({
     prompt: z.string().trim().max(1200).optional().describe("generate_video : description du clip"),
     imageId: z.number().int().positive().optional().describe("generate_video : visuel du post en première image"),
   }),
-  run: async ({ action, postId, threshold, scene, headline, keyword, prompt, imageId }, { now }) => {
+  run: async ({ action, postId, threshold, scene, headline, keyword, prompt, imageId, media, kind }, { now }) => {
+    if (action === "results") {
+      const results = await postResults(kind ?? "cert", now);
+      const out = results.filter(counted);
+      return {
+        periode: "90 derniers jours",
+        posts: out.length,
+        supportNonPrecise: out.filter((p) => !p.media).length,
+        parSupport: resultsBy(out, "media"),
+        parFormat: resultsBy(out, "format"),
+        parCanal: resultsBy(out, "channel"),
+        parPilier: resultsBy(out, "pillar"),
+        lecture: `perPost = prospects par post ; solid = au moins ${MIN_POSTS} posts (sinon à confirmer). Comptes réels, aucune estimation.`,
+      };
+    }
     if (action === "set_test_threshold") {
       if (threshold === undefined) throw new ToolError("threshold requis.");
       return done(await setTestThreshold(threshold));
@@ -139,7 +158,11 @@ export const marketingPosts = defineTool({
         const post = await prisma.marketingPost.findUnique({ where: { id: postId }, select: { scheduledFor: true, linkedinUrn: true } });
         if (post?.scheduledFor && !post.linkedinUrn) throw new ToolError("Ce post est programmé : le remettre en non publié le ferait publier par la tâche quotidienne. Déprogrammez-le d'abord avec schedule_post (day null).");
       }
-      return done(await setPostPublished(postId, action === "mark_published", now));
+      return done(await setPostPublished(postId, action === "mark_published", now, action === "mark_published" ? media : undefined));
+    }
+    if (action === "set_media") {
+      if (media === undefined) throw new ToolError("media requis (ou null pour l'effacer).");
+      return done(await setPostMedia(postId, media));
     }
     if (action === "generate_visual") {
       const r = done(await generatePostVisual({ postId, scene: scene ?? "", headline: headline ?? "", keyword: keyword ?? "" }));

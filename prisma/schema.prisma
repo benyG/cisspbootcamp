@@ -946,6 +946,8 @@ model MarketingPost {
   video       String? @db.Text
 
   publishedAt DateTime? @map("published_at")
+  /// What the post went out with (lib/marketing/attribution.ts MEDIA): text | photo | animation | carousel | video.
+  media       String?   @db.VarChar(16)
   createdAt   DateTime  @default(now()) @map("created_at")
 
   /// Lot 7: LinkedIn publication planned for this day (the daily cron publishes it), with its generated image.
