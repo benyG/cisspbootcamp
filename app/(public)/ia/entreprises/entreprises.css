@@ -162,3 +162,11 @@
   .ial .ent .link { justify-self: center; transform: rotate(90deg); }
   .ial .ent .link.cut { transform: none; }
 }
+
+/* Four-stage commercial journey, scoped to the public enterprise landing. */
+.ial .ent .ent-approach .step { grid-template-rows: auto auto 1fr auto; }
+.ial .ent .ent-approach .step p { color: var(--ink-2); font-size: .96rem; }
+.ial .ent .ent-approach .meta { color: var(--green-ink); font-size: .92rem; }
+@media (min-width: 600px) { .ial .ent .ent-approach { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1000px) { .ial .ent .ent-approach { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 360px) { .ial .ent .cat { grid-template-columns: minmax(0, 1fr); } }
