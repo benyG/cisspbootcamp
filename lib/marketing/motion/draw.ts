@@ -23,7 +23,7 @@ type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 type Word = { text: string; green: boolean };
 type Box = { x: number; y: number; w: number; h: number };
 /** What every scene template receives. */
-type Frame = { box: Box; u: number; local: number; duration: number; w: number; h: number; k: number; st: SceneStyle; t: number; fitted?: boolean };
+type Frame = { box: Box; u: number; local: number; duration: number; w: number; h: number; k: number; st: SceneStyle; t: number; fitted?: boolean; still?: boolean };
 
 const GREEN_SOFT = "rgba(23,184,144,";
 const PAPER_SOFT = "rgba(247,248,246,";
@@ -1798,7 +1798,8 @@ function sceneInbox(ctx: Ctx, scene: Extract<Scene, { type: "inbox" }>, f: Frame
   drawTitle(ctx, f, title, top);
   const cy = top + title.h + 40 * u;
   const step = pace(f, n, 0.9);
-  const goneAt = (i: number) => 0.9 + i * step;
+  // On a still carousel page the inbox stays full: the messages waiting are the story.
+  const goneAt = (i: number) => (f.still ? Number.POSITIVE_INFINITY : 0.9 + i * step);
   const archive = st.variant === 1;
   ctx.save();
   const p = easeOut(local / 0.5);
@@ -1874,7 +1875,7 @@ function sceneInbox(ctx: Ctx, scene: Extract<Scene, { type: "inbox" }>, f: Frame
     ctx.textAlign = "left";
   }
   ctx.restore();
-  drawCaption(ctx, f, cap, cy + cardH + 40 * u, Math.min(f.duration - 1, goneAt(n - 1) + 0.4));
+  drawCaption(ctx, f, cap, cy + cardH + 40 * u, f.still ? 0 : Math.min(f.duration - 1, goneAt(n - 1) + 0.4));
 }
 
 function drawScene(ctx: Ctx, scene: Scene, f: Frame) {
@@ -2075,6 +2076,69 @@ export function drawFrame(ctx: Ctx, storyboard: Storyboard, kit: MotionKit, widt
       overlay();
       ctx.restore();
     }
+  }
+  ctx.restore();
+}
+
+/**
+ * One page of a LinkedIn carousel (Ben, 07/12): a scene of the storyboard,
+ * drawn once everything in it has arrived, on the video's own background
+ * and style, with its page number and, but on the last page, an arrow that
+ * invites to swipe. The signature line fills page after page.
+ */
+export function drawCarouselPage(ctx: Ctx, storyboard: Storyboard, kit: MotionKit, width: number, height: number, index: number) {
+  const u = width / 1080;
+  const vs = videoStyle(storyboard);
+  const scene = storyboard.scenes[index];
+  const st = vs.scenes[index];
+  if (!scene || !st) return;
+  const n = storyboard.scenes.length;
+  const progress = n > 1 ? index / (n - 1) : 1;
+  ctx.save();
+  ctx.textAlign = "left";
+  drawBackground(ctx, width, height, index * 3.1, progress, vs);
+  drawFooter(ctx, kit, width, height, u, progress);
+  const pad = 80 * u;
+  const top = 150 * u;
+  const bottom = height - pad - 78 * u - 90 * u;
+  const box = { x: pad, y: top, w: width - 2 * pad, h: bottom - top };
+  // Settled: every part of the scene has arrived; no camera, no transition.
+  const settled = { ...st, entrance: st.entrance === "type" ? ("rise" as const) : st.entrance };
+  drawScene(ctx, scene, { box, u, local: scene.seconds + 4, duration: scene.seconds, w: width, h: height, k: height >= width * 1.5 ? 1.18 : 1, st: settled, t: index * 3.1, still: true });
+  // Page number, top right.
+  font(ctx, 800, 30 * u, TEXT_FONT);
+  ctx.fillStyle = C.green;
+  const label = `${String(index + 1).padStart(2, "0")} / ${String(n).padStart(2, "0")}`;
+  ctx.fillText(label, width - pad - ctx.measureText(label).width, pad + 10 * u);
+  if (index < n - 1) {
+    // The swipe invitation, bottom right, between the scene and the signature line.
+    const label2 = index === 0 ? "Faites glisser" : "";
+    font(ctx, 700, 26 * u, TEXT_FONT);
+    const tw = label2 ? ctx.measureText(label2).width + 24 * u : 0;
+    const r = 26 * u;
+    const cy = height - pad - 78 * u - 52 * u;
+    const cx = width - pad - r;
+    if (label2) {
+      ctx.globalAlpha = 0.8;
+      ctx.fillStyle = C.paper;
+      ctx.fillText(label2, cx - r - tw, cy + 9 * u);
+      ctx.globalAlpha = 1;
+    }
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fillStyle = C.green;
+    ctx.fill();
+    ctx.strokeStyle = C.night;
+    ctx.lineWidth = 5 * u;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(cx - 10 * u, cy);
+    ctx.lineTo(cx + 10 * u, cy);
+    ctx.moveTo(cx + 2 * u, cy - 8 * u);
+    ctx.lineTo(cx + 10 * u, cy);
+    ctx.lineTo(cx + 2 * u, cy + 8 * u);
+    ctx.stroke();
   }
   ctx.restore();
 }
