@@ -14,7 +14,7 @@ import { balanceUrl } from "@/lib/registration";
 import { markQuestionAnswered, confirmBalancePayment, confirmManualPayment, unfinishedHandled, followupPostpone, followupSent, inviteToBook, markCallOutcome, releaseHoldAction } from "./actions";
 import { markCampaignDone } from "./cohortes/actions";
 import { markBetDone } from "./analyste/actions";
-import { closePlanItemAction } from "./cycle/actions";
+import { adjustmentAction, closePlanItemAction } from "./cycle/actions";
 import { markSessionOutcome, remindSessionBooking } from "./conseil/actions";
 
 export const dynamic = "force-dynamic";
@@ -48,6 +48,7 @@ export default async function AdminHomePage() {
     campaign: items.filter((i) => i.kind === "campaign"),
     analyst: items.filter((i) => i.kind === "analyst"),
     cycle: items.filter((i) => i.kind === "cycle"),
+    adjust: items.filter((i) => i.kind === "cycle_adjust"),
     mcp: items.filter((i) => i.kind === "mcp"),
     drafts: items.filter((i) => i.kind === "drafts"),
     hot: items.filter((i) => i.kind === "hot"),
@@ -199,6 +200,28 @@ export default async function AdminHomePage() {
                 <input type="hidden" name="itemId" value={i.itemId} />
                 <input type="hidden" name="from" value="queue" />
                 <button className={primary}>Fait</button>
+              </form>
+            </span>
+          </li>
+        ))}
+      </Group>
+
+      <Group icon={RefreshCw} title="Ajustements du plan : à décider" count={groups.adjust.length}>
+        {groups.adjust.map((i) => i.kind === "cycle_adjust" && (
+          <li key={`ca${i.id}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-white px-3.5 py-3">
+            <span className="min-w-0 text-sm"><b>{i.text}</b><span className="block text-xs text-muted">{i.why}</span><span className="block text-xs text-muted">{i.reason}</span></span>
+            <span className="flex gap-1.5">
+              <form action={adjustmentAction}>
+                <input type="hidden" name="id" value={i.id} />
+                <input type="hidden" name="what" value="refuse" />
+                <input type="hidden" name="from" value="queue" />
+                <button className={ghost}>Refuser</button>
+              </form>
+              <form action={adjustmentAction}>
+                <input type="hidden" name="id" value={i.id} />
+                <input type="hidden" name="what" value="apply" />
+                <input type="hidden" name="from" value="queue" />
+                <button className={primary}>Appliquer</button>
               </form>
             </span>
           </li>
