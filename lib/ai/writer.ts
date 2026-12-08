@@ -1,6 +1,7 @@
 import { type AiFeature, type UsageLike } from "@/lib/ai-usage";
 import { aiBudgetGate, recordAiUsage } from "@/lib/ai-usage-server";
 import { prisma } from "@/lib/db";
+import { reportIntegrationError } from "@/lib/integration-alerts-server";
 
 import { WRITER_KEY, type WriterSettings, chooseWriter, resolveWriterSettings } from "./writer-settings";
 
@@ -91,6 +92,7 @@ async function writeWithOpenai(input: WriteInput, model: string): Promise<WriteR
     const body = (await res.json().catch(() => null)) as OpenaiResponse | null;
     if (!res.ok) {
       console.error(`[writer] OpenAI ${res.status}: ${body?.error?.code ?? body?.error?.type ?? ""}`);
+      await reportIntegrationError("openai", { status: res.status, code: body?.error?.code, type: body?.error?.type });
       return { ok: false, kind: "api", error: openaiErrorMessage(res.status, body) };
     }
     await recordAiUsage(input.feature, { model, usage: openaiUsage(body?.usage) });

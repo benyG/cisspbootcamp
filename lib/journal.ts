@@ -81,6 +81,8 @@ export const JOURNAL_LABELS: Record<string, string> = {
   cycle_adjust_settings_saved: "Périmètre des ajustements modifié",
   admin_reminder: "Rappel administratif envoyé",
   morning_digest: "E-mail du matin envoyé",
+  integration_alert: "Alerte : un service externe est en erreur",
+  integration_recovered: "Service externe rétabli",
 };
 
 export const JOURNAL_CATEGORIES = {
@@ -89,7 +91,7 @@ export const JOURNAL_CATEGORIES = {
   playbooks: { label: "Playbooks", match: (t: string) => t.startsWith("playbook_") || t === "campaign_done" },
   ai: { label: "IA", match: (t: string) => t.startsWith("ai_") || t === "market_watch" || t === "analyst_done" },
   mcp: { label: "Claude (MCP)", match: (t: string) => t.startsWith("mcp_") || t.startsWith("pilot_") || t.startsWith("cycle_") },
-  admin: { label: "Administratif", match: (t: string) => t.startsWith("admin_") || t === "morning_digest" },
+  admin: { label: "Administratif", match: (t: string) => t.startsWith("admin_") || t.startsWith("integration_") || t === "morning_digest" },
 } as const;
 export type JournalCategory = keyof typeof JOURNAL_CATEGORIES;
 

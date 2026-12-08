@@ -1,6 +1,7 @@
 import { get, put } from "@vercel/blob";
 
 import { prisma } from "@/lib/db";
+import { reportIntegrationError } from "@/lib/integration-alerts-server";
 import { brandedImagePrompt, brandedVideoPrompt } from "@/lib/marketing/brand";
 import type { ImageLook } from "@/lib/marketing/image-look";
 import type { MarketingKind } from "@/lib/marketing/plan";
@@ -51,6 +52,9 @@ async function call<T extends { base_resp?: BaseResp }>(path: string, init: Requ
   }
   if (!response.ok || (data.base_resp?.status_code ?? 0) !== 0) {
     const msg = data.base_resp?.status_msg ?? text.slice(0, 200);
+    // MiniMax answers 200 with its own codes: 1004 key refused, 1008 balance empty, 1002 rate limit.
+    const code = data.base_resp?.status_code;
+    await reportIntegrationError("minimax", { status: code === 1004 ? 401 : code === 1008 ? 402 : code === 1002 ? 429 : response.status, message: msg });
     throw new MinimaxError(response.status === 401 || data.base_resp?.status_code === 1004 ? "Clé MiniMax refusée : vérifiez MINIMAX_API_KEY sur Vercel." : `MiniMax : ${msg}`);
   }
   return data;

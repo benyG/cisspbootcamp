@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 
 import { writeText } from "@/lib/ai/writer";
 import { aiBudgetGate, recordAiUsage } from "@/lib/ai-usage-server";
+import { reportIntegrationError } from "@/lib/integration-alerts-server";
 
 import { CADRAGE_ENTREES, POST_PROGRAMME, PROMPT_POST_COMMUN, PROMPT_RELANCE, PROMPT_SUJETS_COMMUN, SUJETS_PROGRAMME, type TopicSheet, sheetForModel } from "./instructions";
 import { ALL_DESTINATIONS, ALL_PILLARS, ANGLES, ART_DIRECTION, type Angle, CHANNELS, type Channel, type Destination, FORMATS, type Format, IA_ART_DIRECTION, type MarketingKind, type Pillar, destinationsFor, formatRule, pillarsFor } from "./plan";
@@ -400,6 +401,7 @@ export async function searchNews(kind: MarketingKind = "cert"): Promise<{ ok: tr
     const items = parseNews(text);
     return items.length ? { ok: true, items } : { ok: false, error: "Aucune actualité exploitable trouvée." };
   } catch (error) {
+    await reportIntegrationError("anthropic", error);
     if (error instanceof Anthropic.APIError) {
       console.error(`[marketing] Claude API ${error.status}: ${error.message}`);
       return { ok: false, error: `La recherche web a répondu ${error.status}.` };

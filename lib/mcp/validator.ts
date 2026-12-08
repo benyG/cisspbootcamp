@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 
 import { aiBudgetGate, recordAiUsage } from "@/lib/ai-usage-server";
+import { reportIntegrationError } from "@/lib/integration-alerts-server";
 import { MARKETING_MODEL } from "@/lib/marketing/ai";
 
 /**
@@ -59,6 +60,7 @@ export async function reviewRequest(input: { kindLabel: string; summary: string;
     const reason = String(parsed.reason ?? "").trim().slice(0, 600) || "Sans raison donnée.";
     return parsed.decision === "approve" ? { decision: "approve", reason } : { decision: "escalate", reason };
   } catch (error) {
+    await reportIntegrationError("anthropic", error);
     console.error("[validator]", error instanceof Anthropic.APIError ? `${error.status} ${error.message}` : error);
     return { decision: "escalate", reason: "Le validateur n'a pas répondu : la demande vous attend." };
   }

@@ -1,6 +1,7 @@
 import { decrypt, encrypt, loadKey } from "@/lib/crypto";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
+import { reportIntegrationError } from "@/lib/integration-alerts-server";
 
 /**
  * Publishing marketing posts on Ben's LinkedIn profile (Ben, 03/10), over
@@ -92,6 +93,7 @@ function headers(token: string, json = true): Record<string, string> {
 
 async function failure(what: string, response: Response): Promise<Error> {
   const body = (await response.text()).slice(0, 300);
+  await reportIntegrationError("linkedin", { status: response.status, message: what });
   if (response.status === 401) return new Error("LinkedIn a refusé le jeton : reconnectez LinkedIn dans Paramètres.");
   if (response.status === 426) return new Error(`Version d'API LinkedIn retirée (${env.LINKEDIN_API_VERSION}) : mettez à jour LINKEDIN_API_VERSION sur Vercel.`);
   return new Error(`${what} : LinkedIn a répondu ${response.status} ${body}`);
