@@ -1,0 +1,54 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+
+import { auth } from "@/auth";
+import { CYCLE_MODES, type CycleMode, cycleWeekKey } from "@/lib/cycle/rules";
+import { draftCycleContent, generateCycle, loadCycleSettings, loadStrategy, saveCycleSettings, saveStrategy } from "@/lib/cycle/server";
+import { prisma } from "@/lib/db";
+
+async function requireAdmin() {
+  const session = await auth();
+  if (!session?.user?.email) throw new Error("Non autorisé");
+}
+
+const back = (kind: "ok" | "erreur", text: string): never => redirect(`/admin/cycle?${kind}=${encodeURIComponent(text)}`);
+const int = (v: FormDataEntryValue | null) => Number.parseInt(String(v ?? "0"), 10) || 0;
+
+/** Ben's strategic frame and the cycle's mode. */
+export async function saveFrameAction(formData: FormData) {
+  await requireAdmin();
+  const before = { frame: await loadStrategy(), settings: await loadCycleSettings() };
+  const r = await saveStrategy({
+    goals: String(formData.get("goals") ?? ""),
+    constraints: String(formData.get("constraints") ?? ""),
+    priorities: String(formData.get("priorities") ?? ""),
+    hoursPerWeek: int(formData.get("hoursPerWeek")),
+    adsBudgetUsd: int(formData.get("adsBudgetUsd")),
+  });
+  if (!r.ok) back("erreur", r.error);
+  const mode = String(formData.get("mode") ?? "trial");
+  const settings = await saveCycleSettings({ mode: (CYCLE_MODES as readonly string[]).includes(mode) ? (mode as CycleMode) : "trial" });
+  await prisma.actionLog.create({ data: { type: "cycle_settings_saved", payload: { before, after: { frame: r.ok ? r.strategy : null, settings } } } });
+  revalidatePath("/admin/cycle");
+  back("ok", "Cadre enregistré : le prochain cycle s’en servira.");
+}
+
+/** « Écrire le cycle maintenant »: Claude rewrites this week's cycle (it keeps the mode). */
+export async function writeCycleNowAction() {
+  await requireAdmin();
+  const r = await generateCycle(new Date());
+  revalidatePath("/admin/cycle");
+  if (!r.ok) back("erreur", r.error);
+  else back("ok", `Cycle écrit : ${r.objectives} objectifs, ${r.actions} actions${r.drafts ? `, ${r.drafts} posts en brouillon` : ""}.${r.warning ? ` À noter : ${r.warning}` : ""}`);
+}
+
+/** « Produire les contenus du plan »: ChatGPT drafts the plan's posts now, whatever the mode (Ben asked for it). */
+export async function draftContentNowAction() {
+  await requireAdmin();
+  const r = await draftCycleContent(cycleWeekKey(new Date()));
+  revalidatePath("/admin/cycle");
+  if (!r.drafted && r.errors.length) back("erreur", r.errors.join(" · "));
+  else back("ok", r.drafted ? `${r.drafted} post${r.drafted > 1 ? "s" : ""} écrit${r.drafted > 1 ? "s" : ""} avec ChatGPT : ils attendent dans Marketing, à relire.` : "Rien à écrire : les posts du plan sont déjà en brouillon, ou le plan n’en prévoit pas.");
+}

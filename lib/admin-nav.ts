@@ -19,6 +19,7 @@ import {
   Megaphone,
   MessageSquareQuote,
   Plug,
+  RefreshCw,
   ScrollText,
   Settings2,
   Share2,
@@ -54,6 +55,7 @@ export const ADMIN_NAV: AdminNavCategory[] = [
     icon: Gauge,
     items: [
       { href: "/admin/pilotage", label: "Pilotage", icon: Gauge },
+      { href: "/admin/cycle", label: "Cycle de la semaine", icon: RefreshCw },
       { href: "/admin/pilote", label: "Pilote automatique", icon: Bot },
       { href: "/admin/analyste", label: "Analyste", icon: LineChart },
       { href: "/admin/tunnel", label: "Tunnel", icon: Filter },

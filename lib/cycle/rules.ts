@@ -1,0 +1,243 @@
+import { z } from "zod";
+
+/**
+ * The week's cycle (Ben, 08/12, lot 4): a closed loop that sets the week's
+ * objectives from Ben's strategic goals, the context and last week's
+ * results, chooses a strategy, writes a dated plan with its communication,
+ * then (later lots) executes, measures, adjusts and reports. Strategy is
+ * Claude's (lib/cycle/server.ts); the plan's content is ChatGPT's (the
+ * writer). Pure: the frame, the metrics, the model's answer and how
+ * progress reads. Tested.
+ */
+
+// --- Ben's strategic frame -----------------------------------------------------
+
+export const STRATEGY_KEY = "strategy";
+
+export const strategySchema = z.object({
+  /** What the business aims for, in Ben's words. */
+  goals: z.string().trim().max(2000).default("Remplir chaque cohorte : 10 inscrits par cohorte, une cohorte par mois, à partir de janvier 2027. Faire connaître le Bâtisseur IA auprès des entrepreneurs francophones."),
+  /** What the system must never do, or must respect. */
+  constraints: z.string().trim().max(2000).default("Jamais de message non sollicité, d'import de contacts ni de fausse urgence. Aucun chiffre inventé. Le Bâtisseur IA ne nomme jamais Ben. Les prix et les paiements restent décidés par Ben."),
+  /** Priorities for the coming weeks, optional. */
+  priorities: z.string().trim().max(1000).default(""),
+  /** Hours Ben can give each week (calls, recordings, reviews). */
+  hoursPerWeek: z.number().int().min(0).max(80).default(5),
+  /** Paid ads budget the system may plan for a week, in USD; 0 = no paid ads. */
+  adsBudgetUsd: z.number().int().min(0).max(5000).default(0),
+});
+export type Strategy = z.infer<typeof strategySchema>;
+
+export function resolveStrategy(raw: unknown): Strategy {
+  const parsed = strategySchema.safeParse(raw ?? {});
+  return parsed.success ? parsed.data : strategySchema.parse({});
+}
+
+// --- The cycle's mode ------------------------------------------------------------
+
+export const CYCLE_KEY = "cycle";
+/** off: nothing; trial: the cycle is written and measured, nothing is produced or done; on: its content is drafted too. */
+export const CYCLE_MODES = ["off", "trial", "on"] as const;
+export type CycleMode = (typeof CYCLE_MODES)[number];
+export const CYCLE_MODE_LABEL: Record<CycleMode, string> = { off: "Arrêté", trial: "Essai : il réfléchit et mesure, ne produit rien", on: "Actif : il produit les contenus du plan (brouillons)" };
+
+export const cycleSettingsSchema = z.object({ mode: z.enum(CYCLE_MODES).default("trial") });
+export type CycleSettings = z.infer<typeof cycleSettingsSchema>;
+export function resolveCycleSettings(raw: unknown): CycleSettings {
+  const parsed = cycleSettingsSchema.safeParse(raw ?? {});
+  return parsed.success ? parsed.data : cycleSettingsSchema.parse({});
+}
+
+/** A cycle is written on Monday from this hour (UTC), after the Sunday analyst. */
+export const CYCLE_HOUR_UTC = 6;
+
+/** The Monday (UTC) of the week `now` falls in, as YYYY-MM-DD. */
+export function cycleWeekKey(now: Date): string {
+  const back = (now.getUTCDay() + 6) % 7;
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - back)).toISOString().slice(0, 10);
+}
+
+/** Day of the cycle (0 = Monday … 6 = Sunday). */
+export const cycleDay = (now: Date) => (now.getUTCDay() + 6) % 7;
+
+// --- What can be measured ----------------------------------------------------------
+
+/** The indicators an objective may target: each one is counted by code (lib/cycle/measure.ts), never estimated. */
+export const METRICS = {
+  analyses: "Analyses de profil CISSP et CC faites",
+  diagnostics: "Diagnostics d’automatisation (Bâtisseur IA) faits",
+  calls: "Appels réservés",
+  paid: "Inscriptions payées",
+  visitors: "Visiteurs venus d’un post suivi",
+  posts: "Posts publiés",
+} as const;
+export type Metric = keyof typeof METRICS;
+export const METRIC_KEYS = Object.keys(METRICS) as [Metric, ...Metric[]];
+
+// --- What Claude answers --------------------------------------------------------
+
+export const PLAN_KINDS = {
+  post: "Post (texte, visuel ou carrousel)",
+  animation: "Vidéo animée",
+  followups: "Relances ciblées",
+  playbook: "Automatisme de cohorte",
+  ads: "Publicité payante",
+  catchup: "Rattrapage d’une cohorte en retard",
+  call: "Appels et rendez-vous",
+  site: "Page du site",
+  review: "Point de mesure",
+} as const;
+export type PlanKind = keyof typeof PLAN_KINDS;
+const PLAN_KIND_KEYS = Object.keys(PLAN_KINDS) as [PlanKind, ...PlanKind[]];
+
+export const CHANNELS = ["linkedin", "whatsapp_status", "whatsapp_group", "tiktok", "email", "site", "none"] as const;
+export const AUDIENCES = ["cert", "ia"] as const;
+
+export const MAX_OBJECTIVES = 5;
+export const MAX_PLAN_ITEMS = 20;
+
+export const cycleOutputSchema = z.object({
+  /** Two or three sentences: where things stand and what the week is about. */
+  summary: z.string().max(1200),
+  objectives: z.array(z.object({
+    key: z.string().max(24),
+    title: z.string().max(160),
+    metric: z.enum(METRIC_KEYS),
+    target: z.number().int().min(0).max(10_000),
+    why: z.string().max(400),
+  })).max(MAX_OBJECTIVES),
+  strategy: z.object({
+    diagnosis: z.string().max(1500),
+    priorities: z.array(z.string().max(240)).max(5),
+    channels: z.array(z.string().max(160)).max(6),
+    contentMix: z.string().max(600),
+    budget: z.string().max(400),
+    risks: z.array(z.string().max(240)).max(5),
+  }),
+  communication: z.object({
+    keyMessage: z.string().max(400),
+    themes: z.array(z.string().max(160)).max(6),
+  }),
+  plan: z.array(z.object({
+    /** 0 = Monday … 6 = Sunday. */
+    day: z.number().int().min(0).max(6),
+    title: z.string().max(200),
+    kind: z.enum(PLAN_KIND_KEYS),
+    audience: z.enum(AUDIENCES),
+    channel: z.enum(CHANNELS),
+    objectiveKeys: z.array(z.string().max(24)).max(5),
+    /** agent: the system may do it within its delegation; ben: Ben decides or does it. */
+    autonomy: z.enum(["agent", "ben"]),
+    priority: z.number().int().min(1).max(3),
+    details: z.string().max(800),
+    /** For a post or an animation: the subject to write on (ChatGPT writes it). */
+    topic: z.string().max(240),
+  })).max(MAX_PLAN_ITEMS),
+});
+export type CycleOutput = z.infer<typeof cycleOutputSchema>;
+export type PlanItem = CycleOutput["plan"][number] & { id: string; status: PlanStatus; postIds?: number[]; note?: string };
+export type PlanStatus = "planned" | "drafted" | "done" | "waiting_ben" | "skipped" | "failed";
+export const PLAN_STATUS_LABEL: Record<PlanStatus, string> = { planned: "Prévu", drafted: "Contenu prêt (brouillon)", done: "Fait", waiting_ben: "À vous", skipped: "Abandonné", failed: "Échec" };
+
+/** The JSON schema given to Claude (strict: every property required). */
+export const CYCLE_JSON_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["summary", "objectives", "strategy", "communication", "plan"],
+  properties: {
+    summary: { type: "string" },
+    objectives: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["key", "title", "metric", "target", "why"],
+        properties: { key: { type: "string" }, title: { type: "string" }, metric: { type: "string", enum: METRIC_KEYS }, target: { type: "integer" }, why: { type: "string" } },
+      },
+    },
+    strategy: {
+      type: "object",
+      additionalProperties: false,
+      required: ["diagnosis", "priorities", "channels", "contentMix", "budget", "risks"],
+      properties: { diagnosis: { type: "string" }, priorities: { type: "array", items: { type: "string" } }, channels: { type: "array", items: { type: "string" } }, contentMix: { type: "string" }, budget: { type: "string" }, risks: { type: "array", items: { type: "string" } } },
+    },
+    communication: {
+      type: "object",
+      additionalProperties: false,
+      required: ["keyMessage", "themes"],
+      properties: { keyMessage: { type: "string" }, themes: { type: "array", items: { type: "string" } } },
+    },
+    plan: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["day", "title", "kind", "audience", "channel", "objectiveKeys", "autonomy", "priority", "details", "topic"],
+        properties: {
+          day: { type: "integer" },
+          title: { type: "string" },
+          kind: { type: "string", enum: PLAN_KIND_KEYS },
+          audience: { type: "string", enum: AUDIENCES },
+          channel: { type: "string", enum: CHANNELS },
+          objectiveKeys: { type: "array", items: { type: "string" } },
+          autonomy: { type: "string", enum: ["agent", "ben"] },
+          priority: { type: "integer" },
+          details: { type: "string" },
+          topic: { type: "string" },
+        },
+      },
+    },
+  },
+} as const;
+
+/**
+ * Cleans the model's answer: unique objective keys, plan items tied to
+ * known objectives only, sorted by day then priority, each with an id and
+ * a starting status. Anything that touches money or a price is Ben's,
+ * whatever the model said.
+ */
+export function normalizeCycle(output: CycleOutput): { output: CycleOutput; plan: PlanItem[] } {
+  const seen = new Set<string>();
+  const objectives = output.objectives
+    .map((o, i) => ({ ...o, key: (o.key.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "") || `o${i + 1}`).slice(0, 24) }))
+    .filter((o) => (seen.has(o.key) ? false : (seen.add(o.key), true)))
+    .slice(0, MAX_OBJECTIVES);
+  const keys = new Set(objectives.map((o) => o.key));
+  const money = /prix|tarif|promo|remise|réduction|paiement|rembours/i;
+  const items: CycleOutput["plan"] = output.plan
+    .slice(0, MAX_PLAN_ITEMS)
+    .map((p) => ({
+      ...p,
+      objectiveKeys: p.objectiveKeys.map((k) => k.trim().toLowerCase()).filter((k) => keys.has(k)),
+      autonomy: p.kind === "ads" || money.test(`${p.title} ${p.details}`) ? ("ben" as const) : p.autonomy,
+    }))
+    .sort((a, b) => a.day - b.day || a.priority - b.priority);
+  const plan: PlanItem[] = items.map((p, i) => ({ ...p, id: `p${i + 1}`, status: p.autonomy === "ben" ? "waiting_ben" : "planned" }));
+  return { output: { ...output, objectives, plan: items }, plan };
+}
+
+// --- Progress --------------------------------------------------------------------
+
+export type Measurements = Record<string, Partial<Record<Metric, number>>>;
+export type ProgressState = "ahead" | "on_track" | "behind" | "reached";
+export const PROGRESS_LABEL: Record<ProgressState, string> = { reached: "Atteint", ahead: "En avance", on_track: "Dans les temps", behind: "En retard" };
+
+/**
+ * Where an objective stands on a day of the week: the count so far against
+ * the share of the target expected by then (a straight line over 7 days).
+ * Behind means under 80 % of what was expected.
+ */
+export function progressOf(target: number, actual: number, day: number): { expected: number; state: ProgressState; share: number } {
+  const expected = Math.round(((Math.min(6, Math.max(0, day)) + 1) / 7) * target * 10) / 10;
+  const share = target > 0 ? Math.min(1, actual / target) : 1;
+  if (actual >= target) return { expected, state: "reached", share };
+  if (actual >= expected * 1.2 && actual > 0) return { expected, state: "ahead", share };
+  if (actual >= expected * 0.8) return { expected, state: "on_track", share };
+  return { expected, state: "behind", share };
+}
+
+/** The latest measurement of each metric in a cycle. */
+export function latest(measurements: Measurements): Partial<Record<Metric, number>> {
+  const days = Object.keys(measurements).sort();
+  return days.length ? measurements[days[days.length - 1]!]! : {};
+}

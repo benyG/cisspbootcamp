@@ -70,6 +70,8 @@ export async function GET(request: NextRequest) {
   if (new Date().getUTCDay() === 0 && automationRuns(g, "watch")) after(() => fetch(`${base}/api/cron/watch`, { headers: { authorization: `Bearer ${env.CRON_SECRET}` } }).then(() => undefined, () => undefined));
   // The automatic pilot (AI agent, several minutes) in its own function; it decides itself whether today's run is due.
   if (automationRuns(g, "pilot") && new Date().getUTCHours() >= PILOT_HOUR_UTC) after(() => fetch(`${base}/api/cron/pilot`, { headers: { authorization: `Bearer ${env.CRON_SECRET}` } }).then(() => undefined, () => undefined));
+  // The week's cycle (AI, lot 4): written on Monday when missing, then measured; once an hour is enough.
+  if (automationRuns(g, "cycle") && new Date().getUTCMinutes() < 15) after(() => fetch(`${base}/api/cron/cycle`, { headers: { authorization: `Bearer ${env.CRON_SECRET}` } }).then(() => undefined, () => undefined));
   if (new Date().getUTCDay() === 0 && automationRuns(g, "analyst")) after(() => fetch(`${base}/api/cron/analyst`, { headers: { authorization: `Bearer ${env.CRON_SECRET}` } }).then(() => undefined, () => undefined));
   return NextResponse.json({ stopped: g.stopped, bookingReminders: reminders, holds, tests, resultReminders, sessionReminders, videos, cohorts, personalReminders, replays, evaluations, iaInvites, iaReminders, balanceReminders, mondayReport, playbooks, scheduledPosts, receipts, adminReminders, conversations, morningDigest });
 }

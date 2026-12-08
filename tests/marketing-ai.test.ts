@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// The Studio writes with ChatGPT by default (Ben, 03/12); these tests pin Claude, whose SDK is mocked.
-vi.mock("@/lib/db", () => ({ prisma: { siteSetting: { findUnique: async () => ({ value: { provider: "claude" } }) }, actionLog: { findMany: async () => [], create: async () => ({}), findFirst: async () => null } } }));
+// Communications are always written with ChatGPT (Ben, 08/12). OpenAI is faked below: each request is
+// turned into the same shape as before (system, user message, schema), answered by \`create\`.
+vi.mock("@/lib/db", () => ({ prisma: { siteSetting: { findUnique: async () => null }, actionLog: { findMany: async () => [], create: async () => ({}), findFirst: async () => null } } }));
 vi.mock("@/lib/guardrails-server", () => ({ loadGuardrails: async () => ({ aiBudgetUsd: 30 }) }));
 const create = vi.fn();
 vi.mock("@anthropic-ai/sdk", () => {
@@ -12,6 +13,22 @@ vi.mock("@anthropic-ai/sdk", () => {
 
 import { draftFollowup, generateVariants, parseNews, searchNews, suggestTopics } from "@/lib/marketing/ai";
 
+type Block = { type: string; text?: string };
+/** A fake OpenAI: the request in the shape the tests read, the answer from \`create\`. */
+const openai = vi.fn(async (_url: string, init: RequestInit) => {
+  const body = JSON.parse(String(init.body));
+  const request = {
+    model: body.model,
+    system: [{ text: body.messages[0].content }],
+    messages: [{ role: "user", content: body.messages[1].content }],
+    output_config: body.response_format ? { format: { type: body.response_format.type, schema: body.response_format.json_schema.schema } } : {},
+  };
+  const answer = (await create(request)) as { stop_reason: string; content: Block[] };
+  const text = (answer.content ?? []).filter((b) => b.type === "text").map((b) => b.text).join("");
+  const choice = { finish_reason: answer.stop_reason === "max_tokens" ? "length" : "stop", message: { content: text, refusal: answer.stop_reason === "refusal" ? "non" : null } };
+  return new Response(JSON.stringify({ choices: [choice], usage: { prompt_tokens: 1, completion_tokens: 1 } }), { status: 200 });
+});
+
 const variant = {
   title: "Accroche places",
   text: "Plus que 4 places. Analysez votre profil : [LIEN]",
@@ -21,18 +38,22 @@ const variant = {
 };
 
 describe("studio : appel au modèle", () => {
-  beforeEach(() => { process.env.ANTHROPIC_API_KEY = "test"; create.mockReset(); });
-  afterEach(() => { delete process.env.ANTHROPIC_API_KEY; });
+  beforeEach(() => {
+    process.env.ANTHROPIC_API_KEY = "test";
+    process.env.OPENAI_API_KEY = "sk-test";
+    process.env.OPENAI_MODEL = "gpt-test";
+    create.mockReset();
+    vi.stubGlobal("fetch", openai);
+  });
+  afterEach(() => { delete process.env.ANTHROPIC_API_KEY; delete process.env.OPENAI_API_KEY; delete process.env.OPENAI_MODEL; vi.unstubAllGlobals(); });
 
-  it("demande un JSON structuré, avec repli automatique, et le lit", async () => {
+  it("demande un JSON structuré à ChatGPT, et le lit", async () => {
     create.mockResolvedValue({ stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify({ variants: [variant, variant, variant] }) }] });
     const result = await generateVariants({ facts: "Cohorte : test", channel: "linkedin", angle: "places", brief: "" });
     expect(result).toMatchObject({ ok: true });
     if (result.ok) expect(result.variants).toHaveLength(3);
     const request = create.mock.calls[0][0];
-    expect(request.model).toBe("claude-opus-5-5");
-    expect(request.fallbacks).toBe("default");
-    expect(request.betas).toContain("server-side-fallback-2026-07-01");
+    expect(request.model).toBe("gpt-test");
     expect(request.output_config.format.type).toBe("json_schema");
     expect(request.messages[0].content).toContain("Cohorte : test");
     expect(request.system[0].text).toContain("N'invente aucun chiffre");
@@ -45,8 +66,8 @@ describe("studio : appel au modèle", () => {
     expect(await generateVariants({ facts: "x", channel: "tiktok", angle: "cc", brief: "" })).toMatchObject({ ok: false, error: expect.stringMatching(/coupée/) });
   });
 
-  it("sans clé, ne tente rien", async () => {
-    delete process.env.ANTHROPIC_API_KEY;
+  it("sans clé ChatGPT, ne tente rien, même avec la clé de Claude", async () => {
+    delete process.env.OPENAI_API_KEY;
     expect(await generateVariants({ facts: "x", channel: "linkedin", angle: "places", brief: "" })).toMatchObject({ ok: false });
     expect(create).not.toHaveBeenCalled();
   });

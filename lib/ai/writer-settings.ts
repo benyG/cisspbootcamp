@@ -1,11 +1,12 @@
 import { z } from "zod";
 
 /**
- * Which AI writes the posts, the subject ideas, the follow-ups and the
- * animations (Ben, 30/11: « je veux pouvoir choisir le modèle avec lequel les
- * messages sont produits »). ChatGPT by default (Ben, 03/12: it writes this
- * kind of content better; Claude stays one click away). Pure: the choice, the models offered, how a stored value and
- * the environment resolve into what a call uses. Tested.
+ * Which model writes the posts, the subject ideas, the follow-ups and the
+ * animations. ChatGPT always (Ben, 08/12: communications with ChatGPT,
+ * strategy with Claude); Ben picks the OpenAI model. The provider and
+ * Claude model fields stay readable for old stored values, and are ignored.
+ * Pure: how a stored value and the environment resolve into what a call
+ * uses. Tested.
  */
 
 export const WRITER_PROVIDERS = ["claude", "openai"] as const;
@@ -37,17 +38,13 @@ export function resolveWriterSettings(raw: unknown): WriterSettings {
 }
 
 export type WriterChoice =
-  | { ok: true; provider: "claude"; model: string }
   | { ok: true; provider: "openai"; model: string }
   | { ok: false; error: string };
 
 /** What a call uses: the provider, its model, or why it cannot run. `env` is process.env. */
 export function chooseWriter(settings: WriterSettings, env: Record<string, string | undefined>): WriterChoice {
-  if (settings.provider === "claude") {
-    if (!env.ANTHROPIC_API_KEY) return { ok: false, error: "La clé ANTHROPIC_API_KEY n'est pas configurée sur le serveur." };
-    return { ok: true, provider: "claude", model: settings.claudeModel };
-  }
-  if (!env.OPENAI_API_KEY) return { ok: false, error: "La clé OPENAI_API_KEY n'est pas configurée sur Vercel : choisissez Claude, ou ajoutez la clé." };
+  // Communications are always written with ChatGPT (Ben, 08/12); a stored « claude » from before is ignored.
+  if (!env.OPENAI_API_KEY) return { ok: false, error: "La clé OPENAI_API_KEY n'est pas configurée sur Vercel : les communications s'écrivent toujours avec ChatGPT, ajoutez la clé." };
   const model = settings.openaiModel || (env.OPENAI_MODEL ?? "").trim();
   if (!model) return { ok: false, error: "Aucun modèle ChatGPT choisi : indiquez-le dans le Studio, ou ajoutez la variable OPENAI_MODEL sur Vercel." };
   if (!OPENAI_MODEL_PATTERN.test(model)) return { ok: false, error: "Le nom du modèle ChatGPT n'est pas valide." };
