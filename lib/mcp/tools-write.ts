@@ -16,7 +16,7 @@ import { sendAdminTestEmail } from "@/lib/health/test-email";
 import { ALL_DESTINATIONS, ALL_PILLARS, CHANNELS, FORMATS } from "@/lib/marketing/plan";
 import { MUSIC_KEYS } from "@/lib/marketing/motion/music";
 import { MOTION_FORMAT_KEYS, SCENE_TYPES } from "@/lib/marketing/motion/storyboard";
-import { type AnimationView, createAnimation, expireStaleRenders, generateShots, getAnimation, headlessRenderEnabled, listAnimations, requestRender, restyleAnimation, updateAnimation } from "@/lib/marketing/motion/server";
+import { type AnimationView, createAnimation, expireStaleRenders, generateShots, getAnimation, headlessRenderEnabled, listAnimations, requestRender, restyleAnimation, updateAnimation, animationVersions } from "@/lib/marketing/motion/server";
 import { planPost, scheduleDay } from "@/lib/marketing/schedule";
 import { env } from "@/lib/env";
 import { draftLeadFollowup, generateStudioPosts, topicIdeas } from "@/lib/marketing/studio";
@@ -357,13 +357,14 @@ export const animations = defineTool({
     "create : l'IA de rédaction écrit le scénario à partir d'un post (postId) ou d'une consigne (brief + cohortId, destination facultative) ; format vertical (TikTok, statuts), square (groupes) ou portrait (LinkedIn) ; footage: true = « Les deux » : Claude décrit aussi un plan MiniMax (une personne, un lieu, un détail ou un objet, selon le sujet) derrière 1 à 3 scènes et les clips sont lancés aussitôt (chacun facturé par MiniMax) ; render: true lance aussi le rendu MP4 (refusé tant que les clips ne sont pas prêts, 2 à 5 minutes).",
     "shots : lance les clips MiniMax des scènes qui décrivent un plan (champ shot) et n'ont pas de clip, ou des scènes sceneIndexes ; 3 au plus par appel. Dans edit, sceneFields peut changer shot (anglais) ou clip (n° d'un clip prêt, voir get › available ; null = fond de la marque).",
     `edit : remplace le titre, le format, la musique (music : calme, dynamique, inspirant ou none ; libre de droits, composée par l'application) ou toutes les scènes (scenes, 3 à 8, la dernière de type cta, 2 à 6 s chacune, 40 s en tout) ; ou change une scène (sceneIndex + sceneFields). Types : ${Object.entries(SCENE_TYPES).map(([k, v]) => `${k} (${v})`).join(" ; ")}. Champs : hook et statement {text, keyword} ; figure {value, label} ; list {title, items[]} ; product {title, caption, heading, rows[], button} ; steps {title, items[] (3 à 5)} ; messages {title, items[] (2 à 4)} ; beforeafter {title, items[] (avant), rows[] (après)} ; riskmatrix {title, cells[] ({label, likelihood 1-3, impact 1-3}, 1 à 3), caption} ; chart {title, items[] (repères, 3 à 6), trend (up, down, plateau, dip), caption} ; compare {title, label, heading, items[], rows[]} ; timeline {title, items[] (moments), rows[] (repères dans le temps)} ; decision {title (question), items[] (options), rows[] (conséquences), answer (n° de la bonne option)} ; domains {title, answer (domaine CISSP 1-8), caption} ; flow {title, items[] (3 à 5 étapes), caption} ; dashboard {title, items[] (3 ou 4 tâches), caption} ; inbox {title, items[] (3 à 5 messages), caption} ; cta {text, button, url} ; tous {type, seconds}. Un rendu existant redevient brouillon.`,
-    "restyle : même texte, nouveau style (nouvelle graine) ; un rendu existant redevient brouillon.",
+    "restyle : même texte, nouveau style (nouvelle graine) ; un rendu existant redevient brouillon. versions (id, count 1 à 3, 2 par défaut) : crée des copies avec les mêmes textes et des styles nettement différents (autre fond, autre entrée), en brouillon sur le même post.",
     "render : fabrique le MP4 sans personne (navigateur sans écran, 2 à 5 minutes) ; suivre avec get. get / list (postId facultatif) : scénario, statut (draft, rendering, ready, failed), lien de l'éditeur et du MP4 (session admin).",
     "Rien n'est publié : Ben publie la vidéo lui-même.",
   ].join(" "),
   level: "write",
   input: z.object({
-    action: z.enum(["create", "edit", "render", "get", "list", "shots", "restyle"]),
+    action: z.enum(["create", "edit", "render", "get", "list", "shots", "restyle", "versions"]),
+    count: z.number().int().min(1).max(3).optional().describe("versions : nombre de copies (2 par défaut)"),
     id: z.number().int().positive().optional().describe("Animation (edit, restyle, render, get)"),
     postId: z.number().int().positive().optional(),
     cohortId: z.number().int().positive().optional(),
@@ -379,7 +380,7 @@ export const animations = defineTool({
     sceneFields: z.record(z.string(), z.unknown()).optional().describe("edit : champs de la scène sceneIndex à remplacer"),
     music: z.enum(MUSIC_KEYS).optional().describe("edit : musique libre de droits composée par l'application (calme, dynamique, inspirant) ou none"),
   }),
-  run: async ({ action, id, postId, cohortId, brief, destination, format, render, footage, sceneIndexes, title, scenes, sceneIndex, sceneFields, music }, { clientName, now }) => {
+  run: async ({ action, id, postId, cohortId, brief, destination, format, render, footage, sceneIndexes, title, scenes, sceneIndex, sceneFields, music, count }, { clientName, now }) => {
     if (action === "list") {
       await expireStaleRenders(now);
       return { animations: (await listAnimations({ postId })).map((a) => ({ id: a.id, postId: a.postId, titre: a.title, format: a.format, statut: a.status, scenes: a.storyboard.scenes.length })), renduAutomatique: headlessRenderEnabled() };
@@ -401,6 +402,11 @@ export const animations = defineTool({
       const a = await getAnimation(id, { sync: true });
       if (!a) throw new ToolError(`Aucune animation n°${id}.`);
       return animationLinks(a);
+    }
+    if (action === "versions") {
+      const r = await animationVersions(id, count ?? 2);
+      if (!r.ok) throw new ToolError(r.error);
+      return { ok: true, versions: r.animations.map(animationLinks) };
     }
     if (action === "restyle") {
       const r = await restyleAnimation(id);

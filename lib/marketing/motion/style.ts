@@ -122,3 +122,25 @@ export function planStyle(types: readonly SceneType[], seed: number): VideoStyle
 export function styleSignature(style: VideoStyle): string {
   return [style.background, ...style.scenes.map((s) => `${s.transition}/${s.entrance}/${s.camera}/${s.valign}/${s.variant}`)].join(" | ");
 }
+
+/**
+ * Seeds for « 3 versions » (Ben, 08/12): same words, looks that differ at a
+ * glance. Each new seed must change the moving background and, for most
+ * scenes, the variant or the position, from the original and from each
+ * other, so the versions never read as the same video, even as stills.
+ */
+export function distinctSeeds(types: readonly SceneType[], count: number, avoid: readonly number[] = [], random: () => number = Math.random): number[] {
+  const taken = avoid.map((seed) => planStyle(types, seed));
+  const out: number[] = [];
+  for (let tries = 0; out.length < count && tries < 400; tries++) {
+    const seed = newSeed(random);
+    const look = planStyle(types, seed);
+    // Too close: same background, or most scenes drawn the same way (same variant and position).
+    const alike = (t: VideoStyle) => look.scenes.filter((sc, i) => t.scenes[i]?.variant === sc.variant && t.scenes[i]?.valign === sc.valign).length;
+    const clash = taken.some((t) => t.background === look.background || alike(t) > Math.floor(look.scenes.length / 2));
+    if (clash && tries < 300) continue;
+    taken.push(look);
+    out.push(seed);
+  }
+  return out;
+}

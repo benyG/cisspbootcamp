@@ -1,5 +1,7 @@
 import { createHmac } from "node:crypto";
 
+import { put } from "@vercel/blob";
+
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { IA_JOURNEES } from "@/lib/ia-days";
@@ -13,7 +15,7 @@ import { safeEquals } from "@/lib/tokens";
 import { PROGRESS_DOTS, SIGNATURE } from "../brand";
 import { writeStoryboard } from "./ai";
 import type { MotionKit } from "./draw";
-import { newSeed } from "./style";
+import { distinctSeeds, hashSeed, newSeed } from "./style";
 import { MAX_SHOTS, MOTION_FORMATS, type MotionFormat, type Storyboard, clipIds, displayUrl, formatForChannel, storyboardSchema } from "./storyboard";
 
 /**
@@ -209,6 +211,51 @@ export async function restyleAnimation(id: number): Promise<Result<{ animation: 
     data: { storyboard: JSON.stringify({ ...view.storyboard, seed: newSeed() }), status: "draft", error: null, blobPathname: null, renderedAt: null },
   });
   return { ok: true, animation: await withClips(updated) };
+}
+
+/**
+ * « 3 versions » (Ben, 08/12): copies of an animation with the same words
+ * and other styles, so Ben keeps the best one or posts each on a channel
+ * without them looking alike. The copies are drafts on the same post.
+ */
+export async function animationVersions(id: number, count = 2): Promise<Result<{ animations: AnimationView[] }>> {
+  const row = await prisma.marketingAnimation.findUnique({ where: { id } });
+  if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
+  const view = toView(row);
+  const types = view.storyboard.scenes.map((s) => s.type);
+  const current = view.storyboard.seed ?? hashSeed(JSON.stringify(view.storyboard.scenes.map((s) => [s.type, "text" in s ? s.text : "title" in s ? s.title : ""])));
+  const seeds = distinctSeeds(types, Math.min(3, Math.max(1, count)), [current]);
+  const base = view.title.replace(/ · style \d+$/, "").slice(0, 100);
+  const made: AnimationView[] = [];
+  for (const [i, seed] of seeds.entries()) {
+    const copy = await prisma.marketingAnimation.create({
+      data: { postId: row.postId, kind: row.kind, format: row.format, title: `${base} · style ${i + 2}`, storyboard: JSON.stringify({ ...view.storyboard, seed }), createdBy: row.createdBy },
+    });
+    made.push(await withClips(copy));
+  }
+  return { ok: true, animations: made };
+}
+
+const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+/**
+ * A scene drawn as a still (Ben, 08/12) becomes a visual of the animation's
+ * post, next to the generated photos: it can be scheduled or published on
+ * LinkedIn the same way. model « scene » tells it apart from a photo.
+ */
+export async function saveSceneVisual(id: number, sceneIndex: number, png: Uint8Array): Promise<Result<{ imageId: number }>> {
+  const row = await prisma.marketingAnimation.findUnique({ where: { id } });
+  if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
+  if (!row.postId) return { ok: false, error: "Cette animation n'est liée à aucun post : le visuel n'a pas où aller." };
+  const scene = toView(row).storyboard.scenes[sceneIndex];
+  if (!scene) return { ok: false, error: `Pas de scène ${sceneIndex + 1}.` };
+  if (png.length < 100 || png.length > 4_000_000 || !PNG.every((b, i) => png[i] === b)) return { ok: false, error: "Image PNG invalide ou trop lourde." };
+  const headline = ("text" in scene ? scene.text : "title" in scene ? scene.title : "value" in scene ? `${scene.value} ${scene.label}` : "Schéma").slice(0, 120);
+  const stored = await put(`marketing-images/post-${row.postId}-scene.png`, Buffer.from(png), { access: "private", contentType: "image/png", addRandomSuffix: true });
+  const image = await prisma.marketingImage.create({
+    data: { postId: row.postId, scene: `Scène ${sceneIndex + 1} (${scene.type}) de l'animation n°${id}`, headline, keyword: "", model: "scene", photoPathname: stored.pathname, imagePathname: stored.pathname },
+  });
+  return { ok: true, imageId: image.id };
 }
 
 /** Replaces the storyboard (and optionally the title or format). A rendered MP4 goes stale: back to draft. */
