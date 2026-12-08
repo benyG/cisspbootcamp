@@ -379,8 +379,9 @@ export const animations = defineTool({
     sceneIndex: z.number().int().min(0).max(7).optional().describe("edit : numéro de la scène à changer, à partir de 0"),
     sceneFields: z.record(z.string(), z.unknown()).optional().describe("edit : champs de la scène sceneIndex à remplacer"),
     music: z.enum(MUSIC_KEYS).optional().describe("edit : musique libre de droits composée par l'application (calme, dynamique, inspirant) ou none"),
+    sfx: z.boolean().optional().describe("edit : bruitages calés sur l'animation (souffle aux transitions, clic à l'arrivée d'un point, carillon à la révélation), sous la musique ; activés par défaut à la création"),
   }),
-  run: async ({ action, id, postId, cohortId, brief, destination, format, render, footage, sceneIndexes, title, scenes, sceneIndex, sceneFields, music, count }, { clientName, now }) => {
+  run: async ({ action, id, postId, cohortId, brief, destination, format, render, footage, sceneIndexes, title, scenes, sceneIndex, sceneFields, music, count, sfx }, { clientName, now }) => {
     if (action === "list") {
       await expireStaleRenders(now);
       return { animations: (await listAnimations({ postId })).map((a) => ({ id: a.id, postId: a.postId, titre: a.title, format: a.format, statut: a.status, scenes: a.storyboard.scenes.length })), renduAutomatique: headlessRenderEnabled() };
@@ -429,8 +430,9 @@ export const animations = defineTool({
       nextScenes = all;
     }
     const nextMusic = music ?? current.storyboard.music ?? "none";
-    const next = nextScenes || music ? { scenes: nextScenes ?? current.storyboard.scenes, ...(nextMusic !== "none" ? { music: nextMusic } : {}), ...(current.storyboard.seed !== undefined ? { seed: current.storyboard.seed } : {}) } : undefined;
-    if (next === undefined && !title && !format) throw new ToolError("Rien à changer : scenes, sceneIndex + sceneFields, music, title ou format.");
+    const nextSfx = sfx ?? Boolean(current.storyboard.sfx);
+    const next = nextScenes || music || sfx !== undefined ? { scenes: nextScenes ?? current.storyboard.scenes, ...(nextMusic !== "none" ? { music: nextMusic } : {}), ...(current.storyboard.seed !== undefined ? { seed: current.storyboard.seed } : {}), ...(nextSfx ? { sfx: true } : {}) } : undefined;
+    if (next === undefined && !title && !format) throw new ToolError("Rien à changer : scenes, sceneIndex + sceneFields, music, sfx, title ou format.");
     const r = await updateAnimation(id, { storyboard: next, title, format });
     if (!r.ok) throw new ToolError(r.error);
     return { ok: true, animation: animationLinks(r.animation) };
