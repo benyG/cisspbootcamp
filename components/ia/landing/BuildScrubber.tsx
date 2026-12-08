@@ -11,7 +11,7 @@ import { EXAMPLES, type ExampleKey } from "@/lib/ia-landing";
  * Tours J1 to J6 for Adjoa (an existing workshop), then for Kofi (a business
  * that starts), and again, until the reader takes over.
  */
-export type ScrubDay = { n: number; title: string; text: string; short: string; skills: readonly string[] };
+export type ScrubDay = { n: number; title: string; text: string; short: string; skills: readonly string[]; outcome?: string };
 
 type Part = { day: number; plan: string; className?: string; content: ReactNode };
 
@@ -100,8 +100,9 @@ export function BuildScrubber({ days }: { days: readonly ScrubDay[] }) {
           <div className="prompt" style={{ marginTop: 8 }}>
             <span className="who">vous ›</span> {prompt.slice(0, typed)}<span className="caret" aria-hidden="true" />
           </div>
-          <span className="label" style={{ display: "block", marginTop: 18 }}>Vous savez désormais</span>
+          <span className="label" style={{ display: "block", marginTop: 18 }}>Compétences visées</span>
           <ul className="delivered" style={{ marginTop: 8 }}>{day.skills.map((s) => <li key={s}>{s}</li>)}</ul>
+          {day.outcome && <div className="training-deliverable"><b>Réalisation visée</b><span>{day.outcome}</span></div>}
           <p className="example-tag">{EXAMPLES[who].note} Les étapes sont celles du programme.</p>
         </div>
 
