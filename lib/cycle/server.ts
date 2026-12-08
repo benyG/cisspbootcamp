@@ -1,0 +1,345 @@
+import Anthropic from "@anthropic-ai/sdk";
+import type { Prisma } from "@prisma/client";
+
+import { aiBudgetGate, recordAiUsage } from "@/lib/ai-usage-server";
+import { buildSnapshot } from "@/lib/analyst/snapshot";
+import { prisma } from "@/lib/db";
+import { MARKETING_MODEL } from "@/lib/marketing/ai";
+import { type Dimension, counted, resultsBy } from "@/lib/marketing/attribution";
+import { postResults } from "@/lib/marketing/data";
+import { CHANNELS as POST_CHANNELS, type Channel } from "@/lib/marketing/plan";
+import { draftPlannedPost } from "@/lib/marketing/rhythm";
+
+import { measureWeek } from "./measure";
+import {
+  CYCLE_HOUR_UTC,
+  CYCLE_JSON_SCHEMA,
+  CYCLE_KEY,
+  type CycleMode,
+  type CycleOutput,
+  type CycleSettings,
+  MAX_OBJECTIVES,
+  MAX_PLAN_ITEMS,
+  METRICS,
+  type Measurements,
+  PLAN_KINDS,
+  type PlanItem,
+  STRATEGY_KEY,
+  type Strategy,
+  cycleDay,
+  cycleOutputSchema,
+  cycleSettingsSchema,
+  cycleWeekKey,
+  latest,
+  normalizeCycle,
+  progressOf,
+  resolveCycleSettings,
+  resolveStrategy,
+  strategySchema,
+} from "./rules";
+
+/**
+ * The week's cycle (Ben, 08/12, lot 4), server side. Claude writes the
+ * objectives, the strategy, the plan and the communication from Ben's
+ * frame, the week's figures and last week's results; ChatGPT writes the
+ * plan's posts (as drafts, in « on » mode); the code measures every day.
+ * Nothing here publishes, sends or spends: the drafts wait for Ben, and
+ * execution comes with the pilot (lot 4c).
+ */
+
+/** At most this many posts are drafted per cycle (ChatGPT calls, and Ben's reading time). */
+export const MAX_DRAFTS_PER_CYCLE = 6;
+
+const SYSTEM = `Tu es le stratège d'une petite entreprise de formation francophone en ligne : les bootcamps CISSP et CC de Ben (coach CISSP certifié) et le Bâtisseur IA d'ExamBoot. Chaque lundi, tu conduis le cycle de la semaine d'un système d'agents autonomes : tu fixes les objectifs opérationnels de la semaine, la stratégie pour les atteindre, le plan d'action daté et la communication. D'autres agents exécutent le plan, mesurent et ajustent ; Ben garde le pilotage stratégique et les décisions sensibles.
+
+Ce que tu reçois : le CADRE de Ben (ses objectifs stratégiques, ses contraintes, ses priorités, son temps et son budget pub), la PHOTO de la semaine (cohortes, tunnel, posts, pubs : des comptes, jamais une personne), CE QUI RAMÈNE DES PROSPECTS (par support, format, canal, pilier, sur 90 jours), et le CYCLE PRÉCÉDENT (objectifs, résultats mesurés, plan et son état).
+
+Objectifs (${MAX_OBJECTIVES} au plus) :
+- Chacun porte sur un indicateur mesurable de la liste fournie, avec une cible entière pour la semaine.
+- Les cibles partent des chiffres réels de la PHOTO et du cycle précédent : ambitieuses mais atteignables. Pas de cible tirée d'une moyenne de marché.
+- Relie chaque objectif à l'objectif stratégique qu'il sert (dans « why »), en une phrase.
+
+Stratégie :
+- Un diagnostic court, lu dans les chiffres (ce qui marche, ce qui bloque, l'écart à la courbe de chaque cohorte).
+- Au plus 5 priorités, classées par effet attendu sur les places payées.
+- Les canaux, le mélange de contenus (formats et supports, d'après ce qui ramène des prospects), le budget (0 si le budget pub est 0), les risques.
+
+Plan (${MAX_PLAN_ITEMS} actions au plus, du lundi = 0 au dimanche = 6) :
+- Des actions concrètes, réalisables avec l'application : posts (le sujet dans « topic »), vidéos animées, relances ciblées des personnes qui ont donné leur accord, automatismes de cohorte, rattrapage d'une cohorte en retard, appels, page du site, point de mesure.
+- autonomy « agent » quand le système peut le faire dans sa délégation (écrire un brouillon, préparer une relance, mesurer) ; « ben » quand Ben doit décider ou agir (appels, prix, codes promo, dépense, publication d'un contenu sensible, tout ce qui engage de l'argent).
+- Tiens compte du temps de Ben : ses actions ne dépassent pas ses heures de la semaine.
+- Chaque action sert au moins un objectif (objectiveKeys).
+
+Communication : le message clé de la semaine et 3 à 6 thèmes ; les posts du plan les déclinent.
+
+Règles non négociables :
+- Aucun chiffre inventé : tout chiffre que tu écris vient des données fournies.
+- Jamais de message non sollicité, d'import de contacts, de fausse urgence ou de promesse de réussite. Le Bâtisseur IA ne nomme jamais Ben et n'évoque jamais de partenariat avec Anthropic.
+- Les contraintes du CADRE passent avant tout le reste.
+- Français clair, phrases courtes.`;
+
+// --- Settings -----------------------------------------------------------------------
+
+export async function loadStrategy(): Promise<Strategy> {
+  const row = await prisma.siteSetting.findUnique({ where: { key: STRATEGY_KEY } }).catch(() => null);
+  return resolveStrategy(row?.value);
+}
+
+export async function saveStrategy(value: unknown): Promise<{ ok: true; strategy: Strategy } | { ok: false; error: string }> {
+  const parsed = strategySchema.safeParse(value);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Cadre invalide." };
+  await prisma.siteSetting.upsert({ where: { key: STRATEGY_KEY }, create: { key: STRATEGY_KEY, value: parsed.data }, update: { value: parsed.data } });
+  return { ok: true, strategy: parsed.data };
+}
+
+export async function loadCycleSettings(): Promise<CycleSettings> {
+  const row = await prisma.siteSetting.findUnique({ where: { key: CYCLE_KEY } }).catch(() => null);
+  return resolveCycleSettings(row?.value);
+}
+
+export async function saveCycleSettings(value: unknown): Promise<CycleSettings> {
+  const parsed = cycleSettingsSchema.parse(value);
+  await prisma.siteSetting.upsert({ where: { key: CYCLE_KEY }, create: { key: CYCLE_KEY, value: parsed }, update: { value: parsed } });
+  return parsed;
+}
+
+// --- Reading a cycle ------------------------------------------------------------------
+
+export type CycleView = {
+  id: number;
+  weekKey: string;
+  mode: CycleMode;
+  status: string;
+  frame: Strategy;
+  output: CycleOutput;
+  plan: PlanItem[];
+  measurements: Measurements;
+  model: string;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+type Row = NonNullable<Awaited<ReturnType<typeof prisma.weeklyCycle.findUnique>>>;
+const toView = (row: Row): CycleView => ({
+  id: row.id,
+  weekKey: row.weekKey,
+  mode: (row.mode === "on" ? "on" : "trial") as CycleMode,
+  status: row.status,
+  frame: resolveStrategy(row.frame),
+  output: row.output as unknown as CycleOutput,
+  plan: (row.plan as unknown as PlanItem[]) ?? [],
+  measurements: (row.measurements as unknown as Measurements) ?? {},
+  model: row.model,
+  createdAt: row.createdAt,
+  updatedAt: row.updatedAt,
+});
+
+export async function getCycle(weekKey: string): Promise<CycleView | null> {
+  const row = await prisma.weeklyCycle.findUnique({ where: { weekKey } });
+  return row ? toView(row) : null;
+}
+
+export async function listCycles(take = 8): Promise<Array<{ weekKey: string; mode: string }>> {
+  return prisma.weeklyCycle.findMany({ orderBy: { weekKey: "desc" }, take, select: { weekKey: true, mode: true } });
+}
+
+/** The cycle's objectives with their latest count and where they stand today. */
+export function cycleProgress(cycle: CycleView, now = new Date()) {
+  const counts = latest(cycle.measurements);
+  const day = cycleWeekKey(now) === cycle.weekKey ? cycleDay(now) : 6;
+  return cycle.output.objectives.map((o) => {
+    const actual = counts[o.metric] ?? 0;
+    return { ...o, actual, ...progressOf(o.target, actual, day) };
+  });
+}
+
+// --- Writing a cycle (Claude) -------------------------------------------------------------
+
+const DIMENSIONS: Dimension[] = ["media", "format", "channel", "pillar"];
+
+/** What brought prospects over 90 days, for both audiences, grouped (counts only). */
+async function whatWorks(now: Date) {
+  const [cert, ia] = await Promise.all([postResults("cert", now), postResults("ia", now)]);
+  const group = (rows: typeof cert) => Object.fromEntries(DIMENSIONS.map((d) => [d, resultsBy(rows.filter(counted), d).map((r) => ({ groupe: r.key, posts: r.posts, prospectsParPost: r.perPost, prospects: r.leads, rdv: r.calls, inscrits: r.paid, assezDePosts: r.solid }))]));
+  return { certifications: group(cert), batisseurIa: group(ia) };
+}
+
+/** Last week's cycle, as the model reads it: objectives against what was measured, the plan's state. */
+async function previousCycle(weekKey: string) {
+  const row = await prisma.weeklyCycle.findFirst({ where: { weekKey: { lt: weekKey } }, orderBy: { weekKey: "desc" } });
+  if (!row) return null;
+  const cycle = toView(row);
+  const counts = latest(cycle.measurements);
+  return {
+    semaine: cycle.weekKey,
+    resume: cycle.output.summary,
+    objectifs: cycle.output.objectives.map((o) => ({ objectif: o.title, indicateur: o.metric, cible: o.target, mesure: counts[o.metric] ?? 0 })),
+    plan: cycle.plan.map((p) => ({ action: p.title, type: p.kind, etat: p.status })),
+  };
+}
+
+export type CycleResult = { ok: true; weekKey: string; objectives: number; actions: number; drafts: number; warning?: string } | { ok: false; error: string };
+
+/**
+ * Writes (or rewrites) the week's cycle: Claude reads the frame and the
+ * figures, the answer is cleaned (lib/cycle/rules.ts), stored, measured at
+ * once; in « on » mode the plan's posts are drafted with ChatGPT.
+ */
+export async function generateCycle(now = new Date(), mode?: CycleMode): Promise<CycleResult> {
+  const weekKey = cycleWeekKey(now);
+  const current = mode ?? (await loadCycleSettings()).mode;
+  if (current === "off") return { ok: false, error: "Le cycle est arrêté : choisissez Essai ou Actif." };
+  if (!process.env.ANTHROPIC_API_KEY) return { ok: false, error: "La clé ANTHROPIC_API_KEY n'est pas configurée : la stratégie s'écrit avec Claude." };
+  const gate = await aiBudgetGate("cycle", now);
+  if (!gate.ok) return { ok: false, error: gate.error };
+
+  const [frame, snapshot, works, previous] = await Promise.all([loadStrategy(), buildSnapshot(now), whatWorks(now), previousCycle(weekKey)]);
+  const prompt = [
+    `Semaine du lundi ${weekKey}. Nous sommes le ${now.toISOString().slice(0, 10)} (jour ${cycleDay(now)} du cycle : s'il est déjà avancé, planifie à partir d'aujourd'hui).`,
+    `Indicateurs mesurables (metric) : ${Object.entries(METRICS).map(([k, v]) => `${k} = ${v}`).join(" ; ")}.`,
+    `Types d'action (kind) : ${Object.entries(PLAN_KINDS).map(([k, v]) => `${k} = ${v}`).join(" ; ")}.`,
+    "",
+    `CADRE de Ben (JSON) :\n${JSON.stringify(frame, null, 1)}`,
+    "",
+    `PHOTO de la semaine (JSON) :\n${JSON.stringify(snapshot, null, 1)}`,
+    "",
+    `CE QUI RAMÈNE DES PROSPECTS, 90 jours (JSON) :\n${JSON.stringify(works, null, 1)}`,
+    "",
+    previous ? `CYCLE PRÉCÉDENT (JSON) :\n${JSON.stringify(previous, null, 1)}` : "CYCLE PRÉCÉDENT : aucun, c'est le premier cycle.",
+    "",
+    "Écris le cycle de la semaine.",
+  ].join("\n");
+
+  let output: CycleOutput;
+  try {
+    const client = new Anthropic();
+    const response = await client.beta.messages.create({
+      model: MARKETING_MODEL,
+      max_tokens: 16000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      system: [{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }],
+      output_config: { effort: "high", format: { type: "json_schema", schema: CYCLE_JSON_SCHEMA as unknown as Record<string, unknown> } },
+      messages: [{ role: "user", content: prompt }],
+    });
+    await recordAiUsage("cycle", response, now);
+    if (response.stop_reason === "refusal") return { ok: false, error: "Le modèle a refusé d'écrire le cycle." };
+    if (response.stop_reason === "max_tokens") return { ok: false, error: "Réponse coupée. Relancez le cycle." };
+    const text = response.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text").map((b) => b.text).join("");
+    const parsed = cycleOutputSchema.safeParse(JSON.parse(text));
+    if (!parsed.success) return { ok: false, error: "Réponse illisible. Relancez le cycle." };
+    output = parsed.data;
+  } catch (error) {
+    if (error instanceof Anthropic.APIError) {
+      console.error(`[cycle] Claude API ${error.status}: ${error.message}`);
+      return { ok: false, error: `Le service d'IA a répondu ${error.status}. Réessayez dans un instant.` };
+    }
+    console.error("[cycle]", error);
+    return { ok: false, error: "L'écriture du cycle a échoué. Réessayez." };
+  }
+
+  const clean = normalizeCycle(output);
+  const measurements: Measurements = { [now.toISOString().slice(0, 10)]: await measureWeek(weekKey, now) };
+  const data = {
+    mode: current,
+    status: "active",
+    frame: frame as unknown as Prisma.InputJsonValue,
+    output: clean.output as unknown as Prisma.InputJsonValue,
+    plan: clean.plan as unknown as Prisma.InputJsonValue,
+    measurements: measurements as unknown as Prisma.InputJsonValue,
+    model: MARKETING_MODEL,
+  };
+  await prisma.weeklyCycle.upsert({ where: { weekKey }, create: { weekKey, ...data }, update: data });
+  await prisma.actionLog.create({ data: { type: "cycle_written", payload: { weekKey, mode: current, objectives: clean.output.objectives.length, actions: clean.plan.length } } });
+
+  let drafts = 0;
+  let warning: string | undefined;
+  if (current === "on") {
+    const r = await draftCycleContent(weekKey, now);
+    drafts = r.drafted;
+    warning = r.errors.length ? r.errors.join(" · ") : undefined;
+  }
+  return { ok: true, weekKey, objectives: clean.output.objectives.length, actions: clean.plan.length, drafts, ...(warning ? { warning } : {}) };
+}
+
+// --- The plan's content (ChatGPT) ---------------------------------------------------------
+
+const isPostChannel = (c: string): c is Channel => c in POST_CHANNELS;
+
+/** The cohort a plan item writes for: the next one in campaign for its audience. */
+async function cohortFor(audience: "cert" | "ia", now: Date): Promise<number | null> {
+  const row = await prisma.cohort.findFirst({
+    where: { startsAt: { gt: now }, status: { in: ["open", "planned"] }, program: audience === "ia" ? "ia" : { in: ["cissp", "cc"] } },
+    orderBy: { startsAt: "asc" },
+    select: { id: true },
+  });
+  return row?.id ?? null;
+}
+
+/**
+ * Drafts the plan's posts with ChatGPT (the writer), on the plan's subject,
+ * with the week's key message as Ben's brief: up to MAX_DRAFTS_PER_CYCLE,
+ * the agent's items not yet drafted. They wait in the library for Ben.
+ */
+export async function draftCycleContent(weekKey: string, now = new Date()): Promise<{ drafted: number; errors: string[] }> {
+  const cycle = await getCycle(weekKey);
+  if (!cycle) return { drafted: 0, errors: ["Pas de cycle cette semaine."] };
+  const plan = cycle.plan.map((p) => ({ ...p }));
+  const already = plan.filter((p) => p.postIds?.length).length;
+  let drafted = 0;
+  const errors: string[] = [];
+  for (const item of plan) {
+    if (already + drafted >= MAX_DRAFTS_PER_CYCLE) break;
+    if (item.kind !== "post" || item.autonomy !== "agent" || item.status !== "planned" || !item.topic.trim()) continue;
+    const cohortId = await cohortFor(item.audience, now);
+    if (!cohortId) { item.note = "Aucune cohorte en campagne pour ce public."; continue; }
+    const channel: Channel = isPostChannel(item.channel) ? item.channel : "linkedin";
+    const brief = [`Message clé de la semaine : ${cycle.output.communication.keyMessage}`, item.details].filter(Boolean).join("\n");
+    const r = await draftPlannedPost({ cohortId, channel, topic: item.topic, brief, now });
+    if (r.ok) {
+      item.status = "drafted";
+      item.postIds = [...(item.postIds ?? []), r.postId];
+      drafted++;
+    } else {
+      item.note = r.error.slice(0, 200);
+      errors.push(`${item.title} : ${r.error}`);
+      // A missing key or an empty budget will not fix itself on the next item.
+      if (/OPENAI_API_KEY|budget/i.test(r.error)) break;
+    }
+  }
+  await prisma.weeklyCycle.update({ where: { weekKey }, data: { plan: plan as unknown as Prisma.InputJsonValue } });
+  if (drafted) await prisma.actionLog.create({ data: { type: "cycle_content", payload: { weekKey, drafted } } });
+  return { drafted, errors };
+}
+
+// --- Measuring ------------------------------------------------------------------------
+
+/** Today's counts for the week's cycle, stored under today's date. */
+export async function measureCycle(now = new Date()): Promise<boolean> {
+  const weekKey = cycleWeekKey(now);
+  const row = await prisma.weeklyCycle.findUnique({ where: { weekKey }, select: { measurements: true } });
+  if (!row) return false;
+  const measurements = { ...((row.measurements as unknown as Measurements) ?? {}), [now.toISOString().slice(0, 10)]: await measureWeek(weekKey, now) };
+  await prisma.weeklyCycle.update({ where: { weekKey }, data: { measurements: measurements as unknown as Prisma.InputJsonValue } });
+  return true;
+}
+
+/**
+ * From the cron: writes the week's cycle when it is missing (Monday from
+ * CYCLE_HOUR_UTC, or later in the week if it was off), then measures.
+ * The guardrails' general stop and the « cycle » switch are checked by
+ * the caller.
+ */
+export async function runCycle(now = new Date()): Promise<"off" | "written" | "measured" | "failed" | "waiting"> {
+  const { mode } = await loadCycleSettings();
+  if (mode === "off") return "off";
+  const weekKey = cycleWeekKey(now);
+  const exists = await prisma.weeklyCycle.findUnique({ where: { weekKey }, select: { id: true } });
+  if (!exists) {
+    if (cycleDay(now) === 0 && now.getUTCHours() < CYCLE_HOUR_UTC) return "waiting";
+    const r = await generateCycle(now, mode);
+    if (!r.ok) { console.error("[cycle]", r.error); return "failed"; }
+    return "written";
+  }
+  return (await measureCycle(now)) ? "measured" : "failed";
+}

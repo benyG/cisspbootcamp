@@ -1,0 +1,72 @@
+import { describe, expect, it } from "vitest";
+
+import { CYCLE_JSON_SCHEMA, type CycleOutput, cycleDay, cycleOutputSchema, cycleWeekKey, latest, normalizeCycle, progressOf, resolveCycleSettings, resolveStrategy } from "@/lib/cycle/rules";
+
+const item = (over: Partial<CycleOutput["plan"][number]>): CycleOutput["plan"][number] => ({ day: 0, title: "Post", kind: "post", audience: "cert", channel: "linkedin", objectiveKeys: ["a1"], autonomy: "agent", priority: 2, details: "", topic: "Le réflexe du manager", ...over });
+const output = (plan: CycleOutput["plan"], objectives: CycleOutput["objectives"] = [{ key: "a1", title: "Analyses", metric: "analyses", target: 12, why: "Remplir janvier" }]): CycleOutput => ({
+  summary: "La semaine",
+  objectives,
+  strategy: { diagnosis: "d", priorities: [], channels: [], contentMix: "", budget: "0", risks: [] },
+  communication: { keyMessage: "k", themes: [] },
+  plan,
+});
+
+describe("the week's cycle (Ben, 08/12)", () => {
+  it("works on the Monday of the current week, day 0 to 6", () => {
+    expect(cycleWeekKey(new Date("2026-12-07T09:00:00Z"))).toBe("2026-12-07");
+    expect(cycleWeekKey(new Date("2026-12-10T23:00:00Z"))).toBe("2026-12-07");
+    expect(cycleWeekKey(new Date("2026-12-13T12:00:00Z"))).toBe("2026-12-07");
+    expect(cycleWeekKey(new Date("2026-12-14T00:30:00Z"))).toBe("2026-12-14");
+    expect(cycleDay(new Date("2026-12-07T09:00:00Z"))).toBe(0);
+    expect(cycleDay(new Date("2026-12-13T09:00:00Z"))).toBe(6);
+  });
+
+  it("starts in trial, with Ben's goals and constraints by default", () => {
+    expect(resolveCycleSettings(undefined)).toEqual({ mode: "trial" });
+    expect(resolveCycleSettings({ mode: "nope" })).toEqual({ mode: "trial" });
+    const frame = resolveStrategy(undefined);
+    expect(frame.goals).toContain("10 inscrits par cohorte");
+    expect(frame.constraints).toContain("Jamais de message non sollicité");
+    expect(frame.adsBudgetUsd).toBe(0);
+  });
+
+  it("asks Claude for every field it reads", () => {
+    const keys = (s: { required: readonly string[]; properties: Record<string, unknown> }) => [s.required.slice().sort(), Object.keys(s.properties).sort()];
+    const [req, props] = keys(CYCLE_JSON_SCHEMA);
+    expect(req).toEqual(props);
+    const [preq, pprops] = keys(CYCLE_JSON_SCHEMA.properties.plan.items);
+    expect(preq).toEqual(pprops);
+    expect(Object.keys(cycleOutputSchema.shape).sort()).toEqual(props);
+  });
+
+  it("cleans the plan: known objectives only, money always to Ben, sorted, with an id and a status", () => {
+    const { output: out, plan } = normalizeCycle(output([
+      item({ day: 2, title: "Code promo de relance", kind: "post", autonomy: "agent", objectiveKeys: ["A1", "zz"] }),
+      item({ day: 0, title: "Pub LinkedIn", kind: "ads", autonomy: "agent", priority: 1 }),
+      item({ day: 0, title: "Post du lundi", priority: 2 }),
+    ], [
+      { key: "A1", title: "Analyses", metric: "analyses", target: 12, why: "" },
+      { key: "a1", title: "Doublon", metric: "calls", target: 3, why: "" },
+    ]));
+    expect(out.objectives.map((o) => o.key)).toEqual(["a1"]);
+    expect(plan.map((p) => [p.id, p.title, p.autonomy, p.status])).toEqual([
+      ["p1", "Pub LinkedIn", "ben", "waiting_ben"],
+      ["p2", "Post du lundi", "agent", "planned"],
+      ["p3", "Code promo de relance", "ben", "waiting_ben"],
+    ]);
+    expect(plan[2]!.objectiveKeys).toEqual(["a1"]);
+  });
+
+  it("reads progress against a straight line over the week", () => {
+    expect(progressOf(14, 14, 3)).toMatchObject({ state: "reached", share: 1 });
+    expect(progressOf(14, 2, 0)).toMatchObject({ expected: 2, state: "on_track" });
+    expect(progressOf(14, 1, 3)).toMatchObject({ expected: 8, state: "behind" });
+    expect(progressOf(14, 11, 3)).toMatchObject({ state: "ahead" });
+    expect(progressOf(0, 0, 2)).toMatchObject({ state: "reached" });
+  });
+
+  it("takes the latest day's counts", () => {
+    expect(latest({ "2026-12-08": { analyses: 3 }, "2026-12-07": { analyses: 1 } })).toEqual({ analyses: 3 });
+    expect(latest({})).toEqual({});
+  });
+});

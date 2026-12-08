@@ -77,5 +77,6 @@ export const AI_FEATURES = {
   motion: "Scénarios d’animation",
   validator: "Agent validateur (délégation)",
   pilot: "Pilote automatique",
+  cycle: "Cycle de la semaine (stratégie)",
 } as const;
 export type AiFeature = keyof typeof AI_FEATURES;

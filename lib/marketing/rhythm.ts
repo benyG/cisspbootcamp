@@ -3,7 +3,7 @@ import { env } from "@/lib/env";
 import { examBootEnabled } from "@/lib/examboot/client";
 import { generateVariants } from "@/lib/marketing/ai";
 import { cohortFacts, factsForModel, recentPosts, recentTestStats } from "@/lib/marketing/data";
-import { type BalancePost, type MarketingKind, type Pillar, editorialBalance, marketingKind, newPostCode, trackedLink, withLink } from "@/lib/marketing/plan";
+import { type BalancePost, type Channel, type MarketingKind, type Pillar, editorialBalance, marketingKind, newPostCode, trackedLink, withLink } from "@/lib/marketing/plan";
 import { DEFAULT_EDITORIAL, type EditorialLine, activePillars, editorialForModel, loadEditorial } from "@/lib/marketing/editorial";
 import { loadMarketingSettings } from "@/lib/marketing/settings";
 
@@ -54,4 +54,30 @@ export async function generateRhythmDrafts(cohortId: number, now = new Date()): 
     });
   }
   return { ok: true, count: result.variants.length, topic: subject.topic };
+}
+
+/**
+ * A post of the week's plan (Ben, 08/12, lot 4): written with ChatGPT (the
+ * writer) on the subject the cycle chose, on the pillar the editorial line
+ * needs most, and kept as a draft « proposé automatiquement » for Ben. One
+ * variant: the plan already chose the subject; Ben keeps, edits or deletes.
+ */
+export async function draftPlannedPost(input: { cohortId: number; channel: Channel; topic: string; brief: string; now?: Date }): Promise<{ ok: true; postId: number } | { ok: false; error: string }> {
+  const now = input.now ?? new Date();
+  const [facts, settings] = await Promise.all([cohortFacts(input.cohortId, now), loadMarketingSettings()]);
+  if (!facts) return { ok: false, error: "Cohorte introuvable." };
+  const kind = marketingKind(facts.program);
+  const [tests, recent] = await Promise.all([recentTestStats(settings.testThreshold, now), recentPosts(now, kind)]);
+  const line = await loadEditorial(kind);
+  const subject = chooseSubject(kind, recent, Math.floor(now.getTime() / (7 * 86_400_000)), line);
+  const result = await generateVariants({ kind, program: facts.program, editorial: editorialForModel(line), pillarLine: line.pillars[subject.pillar], facts: factsForModel(facts, kind === "ia" ? null : tests.stats), channel: input.channel, pillar: subject.pillar, format: "standard", topic: input.topic, destination: subject.destination as never, brief: input.brief });
+  if (!result.ok) return result;
+  const v = result.variants[0];
+  if (!v) return { ok: false, error: "Aucune variante écrite." };
+  const code = newPostCode(input.channel);
+  const link = trackedLink(env.NEXT_PUBLIC_APP_URL, input.channel, facts.id, code, subject.destination as never);
+  const post = await prisma.marketingPost.create({
+    data: { cohortId: facts.id, channel: input.channel, angle: subject.pillar, pillar: subject.pillar, format: "standard", topic: input.topic.slice(0, 240), destination: subject.destination, code, text: withLink(v.text, link), visualBrief: JSON.stringify(v.visual), autoDraft: true },
+  });
+  return { ok: true, postId: post.id };
 }

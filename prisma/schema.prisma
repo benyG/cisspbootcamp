@@ -1434,3 +1434,29 @@ model PilotRun {
   @@index([startedAt])
   @@map("pilot_runs")
 }
+
+/// The week's cycle (Ben, 08/12, lot 4): objectives, strategy, plan and
+/// communication written by Claude from Ben's strategic frame, measured
+/// every day by code. One row per week (its Monday).
+model WeeklyCycle {
+  id           Int      @id @default(autoincrement())
+  /// The Monday of the week (YYYY-MM-DD).
+  weekKey      String   @unique @map("week_key") @db.VarChar(10)
+  /// trial | on: the mode the cycle was written in.
+  mode         String   @db.VarChar(8)
+  /// active | closed
+  status       String   @default("active") @db.VarChar(10)
+  /// Ben's strategic frame as it was when the cycle was written.
+  frame        Json
+  /// summary, objectives, strategy, communication (lib/cycle/rules.ts).
+  output       Json
+  /// The dated plan: PlanItem[] with their status.
+  plan         Json
+  /// { "YYYY-MM-DD": { metric: count } }: the week's counts, day by day.
+  measurements Json
+  model        String   @db.VarChar(64)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@map("weekly_cycles")
+}

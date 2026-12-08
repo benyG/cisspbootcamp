@@ -32,6 +32,7 @@ export const AUTOMATIONS = {
   assistant: { label: "Assistant du site (IA)", detail: "Répond aux visiteurs à partir de la FAQ ; arrêté, il propose de laisser la question par e-mail", global: true },
   content: { label: "Rythme de contenu (IA)", detail: "Brouillons de publications de la semaine", global: true },
   analyst: { label: "Analyste de la semaine (IA)", detail: "Analyse du dimanche pour le rapport du lundi", global: true },
+  cycle: { label: "Cycle de la semaine (IA)", detail: "Objectifs, stratégie et plan du lundi ; mesure chaque jour ; contenus du plan en brouillon", global: true },
   mondayReport: { label: "Rapport du lundi", detail: "Vous seul le recevez : il continue pendant l’arrêt général", global: false },
   morningDigest: { label: "E-mail du matin", detail: "Ce qui est à faire aujourd’hui et le bilan d’hier : pour vous seul", global: false },
   watch: { label: "Veille du marché (IA)", detail: "Le dimanche, concurrents et nouveautés, pour le rapport du lundi", global: true },
