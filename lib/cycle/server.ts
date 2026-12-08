@@ -24,10 +24,13 @@ import {
   type Measurements,
   PLAN_KINDS,
   type PlanItem,
+  type PlanPatch,
   STRATEGY_KEY,
   type Strategy,
+  applyPlanPatch,
   cycleDay,
   cycleOutputSchema,
+  dueForBen,
   cycleSettingsSchema,
   cycleWeekKey,
   latest,
@@ -36,6 +39,7 @@ import {
   resolveCycleSettings,
   resolveStrategy,
   strategySchema,
+  syncWithPosts,
 } from "./rules";
 
 /**
@@ -281,7 +285,7 @@ async function cohortFor(audience: "cert" | "ia", now: Date): Promise<number | n
  * with the week's key message as Ben's brief: up to MAX_DRAFTS_PER_CYCLE,
  * the agent's items not yet drafted. They wait in the library for Ben.
  */
-export async function draftCycleContent(weekKey: string, now = new Date()): Promise<{ drafted: number; errors: string[] }> {
+export async function draftCycleContent(weekKey: string, now = new Date(), only?: string[]): Promise<{ drafted: number; errors: string[] }> {
   const cycle = await getCycle(weekKey);
   if (!cycle) return { drafted: 0, errors: ["Pas de cycle cette semaine."] };
   const plan = cycle.plan.map((p) => ({ ...p }));
@@ -290,6 +294,7 @@ export async function draftCycleContent(weekKey: string, now = new Date()): Prom
   const errors: string[] = [];
   for (const item of plan) {
     if (already + drafted >= MAX_DRAFTS_PER_CYCLE) break;
+    if (only && !only.includes(item.id)) continue;
     if (item.kind !== "post" || item.autonomy !== "agent" || item.status !== "planned" || !item.topic.trim()) continue;
     const cohortId = await cohortFor(item.audience, now);
     if (!cohortId) { item.note = "Aucune cohorte en campagne pour ce public."; continue; }
@@ -314,14 +319,44 @@ export async function draftCycleContent(weekKey: string, now = new Date()): Prom
 
 // --- Measuring ------------------------------------------------------------------------
 
-/** Today's counts for the week's cycle, stored under today's date. */
+/**
+ * Today's counts for the week's cycle, stored under today's date; and what
+ * the code can see for itself in the plan: an item whose post went out is
+ * done (lot 4c).
+ */
 export async function measureCycle(now = new Date()): Promise<boolean> {
   const weekKey = cycleWeekKey(now);
-  const row = await prisma.weeklyCycle.findUnique({ where: { weekKey }, select: { measurements: true } });
+  const row = await prisma.weeklyCycle.findUnique({ where: { weekKey }, select: { measurements: true, plan: true } });
   if (!row) return false;
   const measurements = { ...((row.measurements as unknown as Measurements) ?? {}), [now.toISOString().slice(0, 10)]: await measureWeek(weekKey, now) };
-  await prisma.weeklyCycle.update({ where: { weekKey }, data: { measurements: measurements as unknown as Prisma.InputJsonValue } });
+  const plan = (row.plan as unknown as PlanItem[]) ?? [];
+  const postIds = plan.flatMap((p) => p.postIds ?? []);
+  const published = postIds.length ? new Set((await prisma.marketingPost.findMany({ where: { id: { in: postIds }, OR: [{ publishedAt: { not: null } }, { linkedinUrn: { not: null } }] }, select: { id: true } })).map((p) => p.id)) : new Set<number>();
+  const synced = syncWithPosts(plan, published);
+  await prisma.weeklyCycle.update({ where: { weekKey }, data: { measurements: measurements as unknown as Prisma.InputJsonValue, ...(synced.changed ? { plan: synced.plan as unknown as Prisma.InputJsonValue } : {}) } });
   return true;
+}
+
+/**
+ * One change to this week's plan (lot 4c): the pilot reports what it did
+ * (done, requested, failed, a note, the posts it wrote), Ben closes his own
+ * items. The rules (applyPlanPatch) keep Ben's items his.
+ */
+export async function updatePlanItem(itemId: string, patch: PlanPatch, by: "agent" | "ben", now = new Date()): Promise<{ ok: true; item: PlanItem } | { ok: false; error: string }> {
+  const weekKey = cycleWeekKey(now);
+  const row = await prisma.weeklyCycle.findUnique({ where: { weekKey }, select: { plan: true } });
+  if (!row) return { ok: false, error: "Pas de cycle cette semaine." };
+  const r = applyPlanPatch((row.plan as unknown as PlanItem[]) ?? [], itemId, patch, by);
+  if (!r.ok) return r;
+  await prisma.weeklyCycle.update({ where: { weekKey }, data: { plan: r.plan as unknown as Prisma.InputJsonValue } });
+  await prisma.actionLog.create({ data: { type: "cycle_plan_update", payload: { weekKey, itemId, by, ...patch } } });
+  return { ok: true, item: r.item };
+}
+
+/** Ben's items due today or before in this week's plan, for his action queue. */
+export async function benItemsDue(now = new Date()): Promise<PlanItem[]> {
+  const row = await prisma.weeklyCycle.findUnique({ where: { weekKey: cycleWeekKey(now) }, select: { plan: true } });
+  return row ? dueForBen((row.plan as unknown as PlanItem[]) ?? [], cycleDay(now)) : [];
 }
 
 /**

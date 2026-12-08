@@ -45,7 +45,7 @@ describe("MCP write tools", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("is lot 2: write level, object schemas without top-level unions", () => {
-    expect(WRITE_TOOLS.length).toBe(17);
+    expect(WRITE_TOOLS.length).toBe(18);
     expect(WRITE_TOOLS.every((t) => t.level === "write")).toBe(true);
     for (const t of toolListing(WRITE_TOOLS)) {
       expect(t.inputSchema.type).toBe("object");

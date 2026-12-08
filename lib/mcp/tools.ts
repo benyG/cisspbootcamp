@@ -8,7 +8,7 @@ import { analystReport } from "@/lib/analyst/server";
 import { listSlots } from "@/lib/booking";
 import { admissionClosesAt } from "@/lib/cohorts";
 import { listCohortsWithGauge } from "@/lib/cohorts-admin";
-import { METRICS, PLAN_STATUS_LABEL, PROGRESS_LABEL, cycleWeekKey } from "@/lib/cycle/rules";
+import { METRICS, PLAN_STATUS_LABEL, PROGRESS_LABEL, cycleDay, cycleWeekKey, dueForAgent, dueForBen } from "@/lib/cycle/rules";
 import { cycleProgress, getCycle, loadCycleSettings, loadStrategy } from "@/lib/cycle/server";
 import { prisma } from "@/lib/db";
 import { loadCohortCalendar } from "@/lib/marketing/calendar-server";
@@ -341,7 +341,7 @@ export const communicationCalendar = defineTool({
 export const weeklyCycle = defineTool({
   name: "weekly_cycle",
   title: "Cycle de la semaine",
-  description: "Le cycle de la semaine (lot 4) : le cadre stratégique de Ben, les objectifs opérationnels de la semaine avec leur cible, le compte mesuré et l'écart à ce qui était attendu à ce jour, la stratégie, la communication et le plan daté avec l'état de chaque action. weekKey (lundi AAAA-MM-JJ) facultatif : la semaine en cours par défaut. Le point de départ pour savoir quoi faire aujourd'hui et pourquoi.",
+  description: "Le cycle de la semaine (lot 4) : le cadre stratégique de Ben, les objectifs opérationnels de la semaine avec leur cible, le compte mesuré et l'écart à ce qui était attendu à ce jour, la stratégie, la communication et le plan daté avec l'état de chaque action. weekKey (lundi AAAA-MM-JJ) facultatif : la semaine en cours par défaut. Le point de départ pour savoir quoi faire aujourd'hui et pourquoi : aFaireAujourdhui liste les actions du système dues (à exécuter puis à rapporter avec cycle_plan), chezBen celles qui l'attendent.",
   level: "read",
   input: z.object({ weekKey: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }),
   run: async ({ weekKey }, { now }) => {
@@ -356,6 +356,8 @@ export const weeklyCycle = defineTool({
       objectifs: cycleProgress(cycle, now).map((o) => ({ cle: o.key, objectif: o.title, indicateur: METRICS[o.metric], cible: o.target, mesure: o.actual, attenduACeJour: o.expected, etat: PROGRESS_LABEL[o.state], pourquoi: o.why })),
       strategie: cycle.output.strategy,
       communication: cycle.output.communication,
+      aFaireAujourdhui: dueForAgent(cycle.plan, cycleDay(now)).map((p) => p.id),
+      chezBen: dueForBen(cycle.plan, cycleDay(now)).map((p) => p.id),
       plan: cycle.plan.map((p) => ({ id: p.id, jour: p.day, action: p.title, type: p.kind, public: p.audience, canal: p.channel, objectifs: p.objectiveKeys, autonomie: p.autonomy, priorite: p.priority, details: p.details, sujet: p.topic, etat: PLAN_STATUS_LABEL[p.status], posts: p.postIds ?? [], note: p.note ?? null })),
     };
   },
