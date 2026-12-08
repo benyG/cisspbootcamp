@@ -1460,3 +1460,39 @@ model WeeklyCycle {
 
   @@map("weekly_cycles")
 }
+
+/// Integration error alerts (Ben, 08/12): one row per problem of one
+/// outside service (Stripe, Resend, Claude…) and one cause, from its first
+/// error to its recovery. Drives the anti-spam (one e-mail, then a reminder
+/// every 24 h) and the « rétabli » e-mail. No secret is ever stored here.
+model IntegrationIncident {
+  id           Int       @id @default(autoincrement())
+  /// "service:cause" while open, null once resolved: one open row per pair.
+  openKey      String?   @unique @map("open_key") @db.VarChar(64)
+  /// A lib/health/checks.ts id: stripe, email, anthropic, calendar…
+  service      String    @db.VarChar(32)
+  /// invalid_key | no_credit | reconnect | rate_limit | provider_down | webhook_signature | rejected | config
+  cause        String    @db.VarChar(32)
+  /// call (a real call failed) | check (the hourly Santé check failed)
+  source       String    @db.VarChar(8)
+  firstSeenAt  DateTime  @map("first_seen_at")
+  lastSeenAt   DateTime  @map("last_seen_at")
+  occurrences  Int       @default(1)
+  /// The last error, cleaned of keys, tokens and addresses.
+  detail       String?   @db.VarChar(255)
+  /// The Santé check's steps (French), when it saw the problem.
+  fix          Json?
+  /// Last alert e-mail attempt (the reminder clock); emailCount counts attempts.
+  lastEmailAt  DateTime? @map("last_email_at")
+  emailCount   Int       @default(0) @map("email_count")
+  /// An alert that could not leave (Resend down): told in the next e-mail that does.
+  missedEmail  Boolean   @default(false) @map("missed_email")
+  resolvedAt   DateTime? @map("resolved_at")
+  /// auto | manual
+  resolvedBy   String?   @map("resolved_by") @db.VarChar(8)
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  @@index([service, resolvedAt])
+  @@index([resolvedAt])
+  @@map("integration_incidents")
+}
