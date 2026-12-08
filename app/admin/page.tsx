@@ -3,10 +3,12 @@ import Link from "next/link";
 
 import { auth } from "@/auth";
 import { AdminNav } from "@/components/admin/AdminNav";
+import { IncidentsBanner } from "@/components/admin/health/IncidentsBanner";
 import { loadQueue } from "@/lib/action-queue";
 import { calendarHealth } from "@/lib/calendar/google";
 import { prisma } from "@/lib/db";
 import { loadGuardrails } from "@/lib/guardrails-server";
+import { loadOpenIncidents } from "@/lib/integration-alerts-server";
 import { waMeLink } from "@/lib/messaging/templates";
 import { formatUsdCents } from "@/lib/pricing";
 import { balanceUrl } from "@/lib/registration";
@@ -27,7 +29,7 @@ const READINESS: Record<string, string> = { ready: "Éligible", conditional: "As
  */
 export default async function AdminHomePage() {
   const soon = new Date(Date.now() + 3 * 86_400_000);
-  const [session, { items, kpis }, agenda, guardrails, adminDue] = await Promise.all([
+  const [session, { items, kpis }, agenda, guardrails, adminDue, incidents] = await Promise.all([
     auth(),
     loadQueue(),
     calendarHealth(),
@@ -36,6 +38,7 @@ export default async function AdminHomePage() {
       prisma.adminDeadline.count({ where: { doneAt: null, dueAt: { lte: soon } } }),
       prisma.privacyRequest.count({ where: { doneAt: null, dueAt: { lte: new Date(Date.now() + 7 * 86_400_000) } } }),
     ]).catch(() => [0, 0] as const),
+    loadOpenIncidents(),
   ]);
   const questions = await prisma.siteQuestion.findMany({ where: { answeredAt: null }, orderBy: { createdAt: "asc" }, take: 20 }).catch(() => []);
   const groups = {
@@ -65,6 +68,8 @@ export default async function AdminHomePage() {
         <h1 className="flex items-center gap-2 text-2xl font-bold"><LayoutDashboard className="size-6 text-accent" aria-hidden />Aujourd&apos;hui</h1>
         <span className="text-xs text-muted">{session?.user?.email}</span>
       </div>
+
+      <IncidentsBanner incidents={incidents} />
 
       {guardrails.stopped && (
         <p role="alert" className="mt-4 rounded-xl border border-red-300 bg-red-50 p-3.5 text-sm text-red-900">
