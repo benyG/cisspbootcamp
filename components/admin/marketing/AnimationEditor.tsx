@@ -1,15 +1,16 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Clapperboard, Cloud, Download, Film, GalleryHorizontal, Plus, Save, Shuffle, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Clapperboard, Cloud, Copy, Download, Film, GalleryHorizontal, ImageIcon, Plus, Save, Shuffle, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState, useTransition } from "react";
 
-import { generateSceneShots, refreshAnimation, renderAnimation, saveAnimation } from "@/app/admin/marketing/animations/actions";
+import { generateSceneShots, makeAnimationVersions, refreshAnimation, renderAnimation, saveAnimation } from "@/app/admin/marketing/animations/actions";
 import { AnimationPlayer } from "@/components/admin/marketing/AnimationPlayer";
 import { ClipLibrary, clipUrl } from "@/lib/marketing/motion/clips";
 import { MUSIC, MUSIC_KEYS, type MusicKey } from "@/lib/marketing/motion/music";
 import type { MotionKit } from "@/lib/marketing/motion/draw";
 import { newSeed } from "@/lib/marketing/motion/style";
 import { exportCarousel } from "@/lib/marketing/motion/carousel";
+import { saveSceneStill } from "@/lib/marketing/motion/still";
 import { canExportMp4, exportMp4, uploadMp4 } from "@/lib/marketing/motion/export";
 import type { AnimationView, ClipView } from "@/lib/marketing/motion/server";
 import { CISSP_DOMAINS, MOTION_FORMATS, type MotionFormat, type Risk, SCENE_TYPES, TRENDS, TREND_LABEL, SHOT_MAX, clipIds, type Scene, type SceneType, type Storyboard, storyboardSchema, totalSeconds } from "@/lib/marketing/motion/storyboard";
@@ -56,7 +57,7 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
   const [music, setMusic] = useState<MusicKey>(initial.storyboard.music ?? "none");
   const [scenes, setScenes] = useState<Scene[]>(initial.storyboard.scenes);
   const [seed, setSeed] = useState<number | undefined>(initial.storyboard.seed);
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [message, setMessage] = useState<{ ok: boolean; text: string; links?: number[] } | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [local, setLocal] = useState<string | null>(null);
   const [exportable, setExportable] = useState<boolean | null>(null);
@@ -110,6 +111,12 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
       <div className="flex flex-col items-center gap-3 md:sticky md:top-4 md:self-start">
         <AnimationPlayer storyboard={preview} kit={kit} format={format} clips={clips} />
         <button type="button" className={`${ghost} w-full justify-center`} onClick={() => setSeed(newSeed())}><Shuffle className="size-4" aria-hidden />Changer de style (mêmes textes)</button>
+        <button type="button" disabled={pending} className={`${ghost} w-full justify-center`} onClick={() => run(async () => {
+          setMessage(null);
+          if (dirty && !(await save())) return;
+          const r = await makeAnimationVersions({ id: animation.id });
+          setMessage(r.ok ? { ok: true, text: `2 autres versions créées, mêmes textes, styles différents : n° ${r.ids.join(" et ")}. Elles sont dans la bibliothèque, sous le post.`, links: r.ids } : { ok: false, text: r.error });
+        })}><Copy className="size-4" aria-hidden />3 versions (2 copies dans d’autres styles)</button>
         {!check.success && <p className="w-full rounded bg-amber-50 px-2 py-1 text-xs text-amber-900">Aperçu figé : {check.error.issues[0]?.message}</p>}
         <div className="flex w-full flex-col gap-2">
           <button type="button" disabled={pending || !check.success || exportable === false || waitingClips.length > 0} className={primary} onClick={() => run(async () => {
@@ -168,7 +175,7 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
           )}
           {local && !animation.ready && <a href={local} download={`animation-${animation.id}.mp4`} className={ghost}><Download className="size-4" aria-hidden />Télécharger ce MP4</a>}
           {animation.status === "failed" && animation.error && <p className="rounded bg-red-50 px-2 py-1 text-xs text-red-800">{animation.error}</p>}
-          {message && <p className={`rounded px-2 py-1 text-xs ${message.ok ? "bg-accent-soft text-accent-ink" : "bg-red-50 text-red-800"}`}>{message.text}</p>}
+          {message && <p className={`rounded px-2 py-1 text-xs ${message.ok ? "bg-accent-soft text-accent-ink" : "bg-red-50 text-red-800"}`}>{message.text}{message.links?.map((l) => <a key={l} href={`/admin/marketing/animations/${l}`} className="ml-1.5 font-semibold underline">Ouvrir n° {l}</a>)}</p>}
           <p className="text-xs text-muted">{music === "none" ? "Vidéo muette : choisissez une musique, ou ajoutez-la dans TikTok ou CapCut." : "Musique composée par l’application : libre de droits, à la durée exacte de la vidéo. Appuyez sur lecture pour l’entendre."} Les couleurs, les polices, la ligne de {kit.dots} points et la signature sont fixées par la charte ; le fond, les transitions et la mise en scène changent d’une vidéo à l’autre.</p>
         </div>
       </div>
@@ -204,6 +211,17 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
                 </div>
               </div>
               <SceneFields scene={scene} onChange={(c) => patch(i, c)} />
+              {animation.postId && check.success && (
+                <button type="button" disabled={pending} className={`${ghost} mt-2`} onClick={() => run(async () => {
+                  setMessage(null);
+                  try {
+                    const { imageId } = await saveSceneStill(animation.id, check.data, kit, format, i);
+                    setMessage({ ok: true, text: `Scène ${i + 1} gardée comme visuel du post (n° ${imageId}) : à programmer ou publier sur LinkedIn depuis la bibliothèque, comme une photo.` });
+                  } catch (error) {
+                    setMessage({ ok: false, text: `Visuel non enregistré : ${error instanceof Error ? error.message : "erreur inconnue"}` });
+                  }
+                })}><ImageIcon className="size-4" aria-hidden />Visuel du post (cette scène, image fixe)</button>
+              )}
               {footage && scene.type !== "cta" && (
                 <SceneBackground scene={scene} known={known} available={animation.available} busy={pending} onChange={(c) => patch(i, c)} onGenerate={() => run(async () => {
                   setMessage(null);

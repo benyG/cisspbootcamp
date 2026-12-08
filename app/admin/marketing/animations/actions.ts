@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { auth } from "@/auth";
 import { MOTION_FORMAT_KEYS } from "@/lib/marketing/motion/storyboard";
-import { type AnimationView, createAnimation, deleteAnimation, generateShots, getAnimation, listAnimations, requestRender, updateAnimation } from "@/lib/marketing/motion/server";
+import { type AnimationView, animationVersions, createAnimation, deleteAnimation, generateShots, getAnimation, listAnimations, requestRender, updateAnimation } from "@/lib/marketing/motion/server";
 
 async function requireAdmin() {
   const session = await auth();
@@ -66,4 +66,13 @@ export async function removeAnimation(formData: FormData): Promise<void> {
 export async function postAnimations(input: { postId: number }): Promise<AnimationView[]> {
   await requireAdmin();
   return listAnimations({ postId: id.parse(input.postId) });
+}
+
+/** « 3 versions »: two copies with the same words and other styles. */
+export async function makeAnimationVersions(input: { id: number }): Promise<{ ok: true; ids: number[] } | { ok: false; error: string }> {
+  await requireAdmin();
+  const r = await animationVersions(id.parse(input.id), 2);
+  if (!r.ok) return r;
+  revalidatePath("/admin/marketing");
+  return { ok: true, ids: r.animations.map((a) => a.id) };
 }

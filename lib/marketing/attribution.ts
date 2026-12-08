@@ -7,10 +7,11 @@
  * tested; data.ts loads the numbers. Real counts only, never an estimate.
  */
 
-/** What a post went out with. Set by Ben (« Publié avec »), or by the app when it published the post itself. */
+/** What a post went out with (« scheme »: a scene of an animation as a still, 08/12). Set by Ben (« Publié avec »), or by the app when it published the post itself. */
 export const MEDIA = {
   text: "Texte seul",
   photo: "Photo",
+  scheme: "Visuel schéma",
   animation: "Vidéo animée",
   carousel: "Carrousel",
   video: "Clip vidéo",
