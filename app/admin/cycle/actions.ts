@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { auth } from "@/auth";
+import { ADJUST_MODES } from "@/lib/cycle/adjust";
+import { decideAdjustment, loadAdjustSettings, reviewCycle, saveAdjustSettings, undoAdjustment } from "@/lib/cycle/adjust-server";
 import { CYCLE_MODES, type CycleMode, cycleWeekKey } from "@/lib/cycle/rules";
 import { draftCycleContent, generateCycle, loadCycleSettings, loadStrategy, saveCycleSettings, saveStrategy, updatePlanItem } from "@/lib/cycle/server";
 import { prisma } from "@/lib/db";
@@ -64,4 +66,43 @@ export async function closePlanItemAction(formData: FormData) {
   if (!r.ok) back("erreur", r.error);
   if (formData.get("from") === "queue") redirect("/admin");
   back("ok", status === "done" ? "Action marquée faite." : "Action abandonnée.");
+}
+
+// --- The closed loop (lot 4d) -------------------------------------------------------------
+
+/** Ben's perimeter for the system's adjustments. */
+export async function saveAdjustSettingsAction(formData: FormData) {
+  await requireAdmin();
+  const before = await loadAdjustSettings();
+  const mode = String(formData.get("mode") ?? "propose");
+  const after = await saveAdjustSettings({
+    mode: (ADJUST_MODES as readonly string[]).includes(mode) ? mode : "propose",
+    maxPerDay: Math.min(10, Math.max(0, int(formData.get("maxPerDay")))),
+    maxAddedPerWeek: Math.min(10, Math.max(0, int(formData.get("maxAddedPerWeek")))),
+  });
+  await prisma.actionLog.create({ data: { type: "cycle_adjust_settings_saved", payload: { before, after } } });
+  revalidatePath("/admin/cycle");
+  back("ok", "Périmètre des ajustements enregistré.");
+}
+
+/** « Faire le point maintenant »: Claude reviews the plan now, even if nothing is behind. */
+export async function reviewNowAction() {
+  await requireAdmin();
+  const r = await reviewCycle(new Date(), { force: true });
+  revalidatePath("/admin/cycle");
+  if (!r.ok) back("erreur", r.error);
+  else back("ok", r.skipped ?? `Point fait : ${r.applied} appliqué${r.applied > 1 ? "s" : ""}, ${r.proposed} proposé${r.proposed > 1 ? "s" : ""} à vous${r.rejected ? `, ${r.rejected} écarté${r.rejected > 1 ? "s" : ""}` : ""}${r.drafted ? `, ${r.drafted} post${r.drafted > 1 ? "s" : ""} écrit${r.drafted > 1 ? "s" : ""} (ChatGPT)` : ""}.`);
+}
+
+/** Ben applies or refuses a proposed adjustment, or undoes an applied one. */
+export async function adjustmentAction(formData: FormData) {
+  await requireAdmin();
+  const id = int(formData.get("id"));
+  const what = String(formData.get("what") ?? "");
+  const r = what === "undo" ? await undoAdjustment(id) : await decideAdjustment(id, what === "apply");
+  revalidatePath("/admin/cycle");
+  revalidatePath("/admin");
+  if (!r.ok) back("erreur", r.error);
+  if (formData.get("from") === "queue") redirect("/admin");
+  back("ok", what === "undo" ? "Ajustement annulé : le plan est revenu en arrière." : what === "apply" ? "Ajustement appliqué." : "Ajustement refusé.");
 }

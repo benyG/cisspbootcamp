@@ -1454,6 +1454,8 @@ model WeeklyCycle {
   plan         Json
   /// { "YYYY-MM-DD": { metric: count } }: the week's counts, day by day.
   measurements Json
+  /// { "YYYY-MM-DD": { diagnosis, reasons, applied, proposed, rejected } }: the daily reviews (lot 4d).
+  reviews      Json?
   model        String   @db.VarChar(64)
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
@@ -1495,4 +1497,33 @@ model IntegrationIncident {
   @@index([service, resolvedAt])
   @@index([resolvedAt])
   @@map("integration_incidents")
+}
+
+/// One adjustment of the week's plan (lot 4d): proposed by Claude's daily
+/// review, applied by the system inside its perimeter or waiting for Ben,
+/// always reversible.
+model CycleAdjustment {
+  id         Int       @id @default(autoincrement())
+  weekKey    String    @map("week_key") @db.VarChar(10)
+  /// The review day (YYYY-MM-DD).
+  day        String    @db.VarChar(10)
+  /// add | move | priority | topic | drop | target
+  type       String    @db.VarChar(10)
+  /// The adjustment itself (lib/cycle/adjust.ts, Adjustment).
+  change     Json
+  /// What it changed, to undo it; null until applied.
+  before     Json?
+  /// The plan item it added, for an « add ».
+  itemId     String?   @map("item_id") @db.VarChar(8)
+  /// applied | proposed | rejected | refused | reverted
+  status     String    @db.VarChar(10)
+  /// Why it landed there (the perimeter's answer), in French.
+  reason     String    @db.VarChar(300)
+  /// agent | ben: who applied, refused or reverted it.
+  decidedBy  String?   @map("decided_by") @db.VarChar(8)
+  decidedAt  DateTime? @map("decided_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  @@index([weekKey, status])
+  @@map("cycle_adjustments")
 }

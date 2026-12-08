@@ -3,10 +3,12 @@ import Link from "next/link";
 
 import { automationState } from "@/lib/guardrails";
 import { loadGuardrails } from "@/lib/guardrails-server";
+import { ADJUSTMENT_TYPES, ADJUST_MODES, ADJUST_MODE_LABEL } from "@/lib/cycle/adjust";
+import { cycleReviews, listAdjustments, loadAdjustSettings } from "@/lib/cycle/adjust-server";
 import { CYCLE_MODES, CYCLE_MODE_LABEL, METRICS, PLAN_KINDS, PLAN_STATUS_LABEL, PROGRESS_LABEL, type PlanStatus, type ProgressState, cycleWeekKey, isOpen } from "@/lib/cycle/rules";
 import { cycleProgress, getCycle, listCycles, loadCycleSettings, loadStrategy } from "@/lib/cycle/server";
 
-import { closePlanItemAction, draftContentNowAction, saveFrameAction, writeCycleNowAction } from "./actions";
+import { adjustmentAction, closePlanItemAction, draftContentNowAction, reviewNowAction, saveAdjustSettingsAction, saveFrameAction, writeCycleNowAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 // Writing the cycle calls Claude, and drafting its posts calls ChatGPT.
@@ -18,6 +20,14 @@ const STATUS_STYLE: Record<PlanStatus, string> = { planned: "bg-slate-100 text-s
 const h2 = "flex items-center gap-2 text-xs font-extrabold tracking-[.06em] text-muted uppercase";
 const field = "w-full rounded-lg border border-line px-3 py-2 text-base";
 const button = "inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold";
+const ADJ_STATUS: Record<string, { label: string; style: string }> = {
+  applied: { label: "Appliqué", style: "bg-accent-soft text-accent-ink" },
+  proposed: { label: "À vous de décider", style: "bg-amber-50 text-amber-900" },
+  rejected: { label: "Écarté", style: "bg-slate-100 text-slate-500" },
+  refused: { label: "Refusé par vous", style: "bg-slate-100 text-slate-500" },
+  reverted: { label: "Annulé", style: "bg-slate-100 text-slate-500" },
+};
+const small = "rounded-lg border border-line bg-white px-2.5 py-1 text-xs font-semibold";
 const dayFmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
 
 /**
@@ -28,11 +38,12 @@ const dayFmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long",
  */
 export default async function CyclePage({ searchParams }: { searchParams: Promise<{ s?: string; ok?: string; erreur?: string }> }) {
   const { s, ok, erreur } = await searchParams;
-  const [frame, settings, weeks, guardrails] = await Promise.all([loadStrategy(), loadCycleSettings(), listCycles(), loadGuardrails()]);
+  const [frame, settings, weeks, guardrails, adjust] = await Promise.all([loadStrategy(), loadCycleSettings(), listCycles(), loadGuardrails(), loadAdjustSettings()]);
   const thisWeek = cycleWeekKey(new Date());
   const weekKey = s && weeks.some((w) => w.weekKey === s) ? s : weeks[0]?.weekKey ?? thisWeek;
   const cycle = await getCycle(weekKey);
   const progress = cycle ? cycleProgress(cycle) : [];
+  const [adjustments, reviews] = cycle ? await Promise.all([listAdjustments(weekKey, cycle), cycleReviews(weekKey)]) : [[], []];
   const automation = automationState(guardrails, "cycle");
   const titles = new Map(cycle?.output.objectives.map((o) => [o.key, o.title]) ?? []);
 
@@ -151,6 +162,56 @@ export default async function CyclePage({ searchParams }: { searchParams: Promis
                 );
               })}
             </div>
+          </section>
+          <section className="mt-4 rounded-xl border border-line bg-white p-4" id="ajustements">
+            <h2 className={h2}>Ajustements · {ADJUST_MODE_LABEL[adjust.mode].split(" :")[0]}</h2>
+            <p className="mt-1 text-sm text-muted">Chaque matin du mardi au samedi, si un objectif est en retard ou une action en échec, Claude fait le point et ajuste le plan. Le système applique seul ce qui est dans son périmètre (ses propres actions, ajouter un post, une vidéo ou un point de mesure) ; les objectifs, vos actions et tout ce qui touche à l’argent vous sont proposés. Tout ajustement appliqué s’annule en un clic.</p>
+            {weekKey === thisWeek && <form action={reviewNowAction} className="mt-3"><button className={button}>Faire le point maintenant (Claude)</button></form>}
+            {reviews.length > 0 && (
+              <ul className="mt-3 grid gap-1.5 text-sm">
+                {reviews.map((r) => <li key={r.day} className="rounded-lg bg-slate-50 px-3 py-2"><b>{dayFmt.format(new Date(`${r.day}T12:00:00Z`))}</b> · {r.diagnosis}{r.reasons.length > 0 && <span className="block text-xs text-muted">{r.reasons.join(" · ")}</span>}</li>)}
+              </ul>
+            )}
+            {adjustments.length > 0 ? (
+              <ul className="mt-3 grid gap-1.5">
+                {adjustments.map((a) => (
+                  <li key={a.id} className="rounded-lg border border-line px-3 py-2 text-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold">{a.text}</span>
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${ADJ_STATUS[a.status]?.style ?? ""}`}>{ADJ_STATUS[a.status]?.label ?? a.status}{a.status === "applied" ? (a.decidedBy === "ben" ? " (par vous)" : " (système)") : ""}</span>
+                    </div>
+                    <p className="mt-0.5 text-xs text-muted">{ADJUSTMENT_TYPES[a.type]} · {a.why}</p>
+                    {a.status !== "applied" && <p className="mt-0.5 text-xs text-muted">{a.reason}</p>}
+                    {weekKey === thisWeek && (a.status === "proposed" || a.status === "applied") && (
+                      <div className="mt-2 flex gap-1.5">
+                        {a.status === "proposed" ? (
+                          <>
+                            <form action={adjustmentAction}><input type="hidden" name="id" value={a.id} /><input type="hidden" name="what" value="apply" /><button className={small}>Appliquer</button></form>
+                            <form action={adjustmentAction}><input type="hidden" name="id" value={a.id} /><input type="hidden" name="what" value="refuse" /><button className={`${small} text-muted`}>Refuser</button></form>
+                          </>
+                        ) : (
+                          <form action={adjustmentAction}><input type="hidden" name="id" value={a.id} /><input type="hidden" name="what" value="undo" /><button className={small}>Annuler</button></form>
+                        )}
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="mt-3 text-sm text-muted">Aucun ajustement cette semaine.</p>}
+            <details className="mt-3 text-sm">
+              <summary className="cursor-pointer font-semibold">Périmètre du système</summary>
+              <form action={saveAdjustSettingsAction} className="mt-2 grid gap-3">
+                <fieldset className="grid gap-1.5"><legend className="mb-1 font-medium">Mode</legend>
+                  {ADJUST_MODES.map((m) => <label key={m} className="flex items-start gap-2"><input type="radio" name="mode" value={m} defaultChecked={adjust.mode === m} className="mt-1" /><span>{ADJUST_MODE_LABEL[m]}</span></label>)}
+                </fieldset>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="grid gap-1"><span className="font-medium">Ajustements appliqués seuls, par jour</span><input name="maxPerDay" type="number" min={0} max={10} defaultValue={adjust.maxPerDay} className={field} /></label>
+                  <label className="grid gap-1"><span className="font-medium">Actions ajoutées seules, par semaine</span><input name="maxAddedPerWeek" type="number" min={0} max={10} defaultValue={adjust.maxAddedPerWeek} className={field} /></label>
+                </div>
+                <p className="text-xs text-muted">En mode Autonome, le cycle doit aussi être « Actif » : en Essai, tout vous est proposé.</p>
+                <button className={`${button} justify-self-start`}>Enregistrer</button>
+              </form>
+            </details>
           </section>
           <p className="mt-3 text-xs text-muted">Écrit par {cycle.model} le {cycle.createdAt.toLocaleString("fr-FR", { timeZone: "UTC" })} UTC · mesuré pour la dernière fois le {Object.keys(cycle.measurements).sort().at(-1) ?? "—"}.</p>
         </>
