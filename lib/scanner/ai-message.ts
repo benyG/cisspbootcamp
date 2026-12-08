@@ -1,6 +1,4 @@
-import Anthropic from "@anthropic-ai/sdk";
-
-import { aiBudgetGate, recordAiUsage } from "@/lib/ai-usage-server";
+import { writeText } from "@/lib/ai/writer";
 
 import type { ProfileAnalysis } from "@/lib/analysis";
 import type { CohortCandidate } from "@/lib/cohorts";
@@ -19,8 +17,6 @@ import type { ScannerAnswers } from "@/lib/scoring";
  * failure, the deterministic template in lib/scanner/message.ts is used —
  * the prospect never waits on the model, and Ben always has a draft.
  */
-
-export const AI_MODEL = "claude-opus-5";
 
 export type DraftInput = {
   firstName: string;
@@ -89,35 +85,13 @@ export async function draftSalesMessage(input: DraftInput): Promise<DraftResult>
     source: "template",
   });
 
-  if (!process.env.ANTHROPIC_API_KEY) return fallback();
-  // Over the month's AI budget (lot A): the written template, no AI.
-  if (!(await aiBudgetGate("scanner")).ok) return fallback();
-
-  try {
-    const client = new Anthropic();
-    const response = await client.messages.create({
-      model: AI_MODEL,
-      max_tokens: 2000,
-      system: [{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }],
-      output_config: { effort: "medium" },
-      messages: [{ role: "user", content: buildPrompt(input) }],
-    });
-    await recordAiUsage("scanner", response);
-
-    if (response.stop_reason === "refusal") return fallback();
-    const text = response.content
-      .filter((block): block is Anthropic.TextBlock => block.type === "text")
-      .map((block) => block.text)
-      .join("")
-      .trim();
-
-    return text.length > 80 ? { text, source: "ai" } : fallback();
-  } catch (error) {
-    if (error instanceof Anthropic.APIError) {
-      console.error(`[ai-message] Claude API ${error.status}: ${error.message}`);
-    } else {
-      console.error("[ai-message]", error);
-    }
+  // A communication to the prospect: written with ChatGPT (Ben, 08/12), the template when it cannot be.
+  if (!process.env.OPENAI_API_KEY) return fallback();
+  const out = await writeText({ feature: "scanner", system: SYSTEM, prompt: buildPrompt(input), maxTokens: 2000, effort: "medium", failure: "Message non rédigé." });
+  if (!out.ok) {
+    if (out.kind !== "config" && out.kind !== "budget") console.error("[ai-message]", out.error);
     return fallback();
   }
+  const text = out.text.trim();
+  return text.length > 80 ? { text, source: "ai" } : fallback();
 }
