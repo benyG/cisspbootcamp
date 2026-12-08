@@ -1456,6 +1456,8 @@ model WeeklyCycle {
   measurements Json
   /// { "YYYY-MM-DD": { diagnosis, reasons, applied, proposed, rejected } }: the daily reviews (lot 4d).
   reviews      Json?
+  /// The end-of-week report (lot 4e, lib/cycle/report.ts CycleReport); set when the cycle closes.
+  report       Json?
   model        String   @db.VarChar(64)
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")

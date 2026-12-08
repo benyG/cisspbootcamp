@@ -12,6 +12,8 @@ import { CHANNELS as POST_CHANNELS, type Channel } from "@/lib/marketing/plan";
 import { draftPlannedPost } from "@/lib/marketing/rhythm";
 
 import { measureWeek } from "./measure";
+import { loadMemory } from "./memory-server";
+import { type CycleReport, memoryForPrompt } from "./report";
 import {
   CYCLE_HOUR_UTC,
   CYCLE_JSON_SCHEMA,
@@ -57,7 +59,7 @@ export const MAX_DRAFTS_PER_CYCLE = 6;
 
 const SYSTEM = `Tu es le stratège d'une petite entreprise de formation francophone en ligne : les bootcamps CISSP et CC de Ben (coach CISSP certifié) et le Bâtisseur IA d'ExamBoot. Chaque lundi, tu conduis le cycle de la semaine d'un système d'agents autonomes : tu fixes les objectifs opérationnels de la semaine, la stratégie pour les atteindre, le plan d'action daté et la communication. D'autres agents exécutent le plan, mesurent et ajustent ; Ben garde le pilotage stratégique et les décisions sensibles.
 
-Ce que tu reçois : le CADRE de Ben (ses objectifs stratégiques, ses contraintes, ses priorités, son temps et son budget pub), la PHOTO de la semaine (cohortes, tunnel, posts, pubs : des comptes, jamais une personne), CE QUI RAMÈNE DES PROSPECTS (par support, format, canal, pilier, sur 90 jours), et le CYCLE PRÉCÉDENT (objectifs, résultats mesurés, plan et son état).
+Ce que tu reçois : le CADRE de Ben (ses objectifs stratégiques, ses contraintes, ses priorités, son temps et son budget pub), la PHOTO de la semaine (cohortes, tunnel, posts, pubs : des comptes, jamais une personne), CE QUI RAMÈNE DES PROSPECTS (par support, format, canal, pilier, sur 90 jours), le CYCLE PRÉCÉDENT (objectifs, résultats mesurés, plan et son état, son bilan) et la MÉMOIRE du système (les leçons des semaines passées : appuie-toi dessus, surtout celles que Ben a épinglées).
 
 Objectifs (${MAX_OBJECTIVES} au plus) :
 - Chacun porte sur un indicateur mesurable de la liste fournie, avec une cible entière pour la semaine.
@@ -119,6 +121,8 @@ export type CycleView = {
   output: CycleOutput;
   plan: PlanItem[];
   measurements: Measurements;
+  /** The end-of-week report, once the cycle is closed (lot 4e). */
+  report: CycleReport | null;
   model: string;
   createdAt: Date;
   updatedAt: Date;
@@ -134,6 +138,7 @@ const toView = (row: Row): CycleView => ({
   output: row.output as unknown as CycleOutput,
   plan: (row.plan as unknown as PlanItem[]) ?? [],
   measurements: (row.measurements as unknown as Measurements) ?? {},
+  report: (row.report as unknown as CycleReport | null) ?? null,
   model: row.model,
   createdAt: row.createdAt,
   updatedAt: row.updatedAt,
@@ -175,11 +180,13 @@ async function previousCycle(weekKey: string) {
   if (!row) return null;
   const cycle = toView(row);
   const counts = latest(cycle.measurements);
+  const report = row.report as unknown as CycleReport | null;
   return {
     semaine: cycle.weekKey,
     resume: cycle.output.summary,
     objectifs: cycle.output.objectives.map((o) => ({ objectif: o.title, indicateur: o.metric, cible: o.target, mesure: counts[o.metric] ?? 0 })),
     plan: cycle.plan.map((p) => ({ action: p.title, type: p.kind, etat: p.status })),
+    ...(report ? { bilan: { verdict: report.verdict, ceQuiAMarche: report.worked, ceQuiNaPasMarche: report.didNot, recommandations: report.next } } : {}),
   };
 }
 
@@ -198,7 +205,7 @@ export async function generateCycle(now = new Date(), mode?: CycleMode): Promise
   const gate = await aiBudgetGate("cycle", now);
   if (!gate.ok) return { ok: false, error: gate.error };
 
-  const [frame, snapshot, works, previous] = await Promise.all([loadStrategy(), buildSnapshot(now), whatWorks(now), previousCycle(weekKey)]);
+  const [frame, snapshot, works, previous, memory] = await Promise.all([loadStrategy(), buildSnapshot(now), whatWorks(now), previousCycle(weekKey), loadMemory()]);
   const prompt = [
     `Semaine du lundi ${weekKey}. Nous sommes le ${now.toISOString().slice(0, 10)} (jour ${cycleDay(now)} du cycle : s'il est déjà avancé, planifie à partir d'aujourd'hui).`,
     `Indicateurs mesurables (metric) : ${Object.entries(METRICS).map(([k, v]) => `${k} = ${v}`).join(" ; ")}.`,
@@ -211,6 +218,8 @@ export async function generateCycle(now = new Date(), mode?: CycleMode): Promise
     `CE QUI RAMÈNE DES PROSPECTS, 90 jours (JSON) :\n${JSON.stringify(works, null, 1)}`,
     "",
     previous ? `CYCLE PRÉCÉDENT (JSON) :\n${JSON.stringify(previous, null, 1)}` : "CYCLE PRÉCÉDENT : aucun, c'est le premier cycle.",
+    "",
+    memoryForPrompt(memory),
     "",
     "Écris le cycle de la semaine.",
   ].join("\n");

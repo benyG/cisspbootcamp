@@ -24,6 +24,8 @@ import {
   stillValid,
   toAdjustments,
 } from "./adjust";
+import { loadMemory } from "./memory-server";
+import { memoryForPrompt } from "./report";
 import { METRICS, PLAN_KINDS, PLAN_STATUS_LABEL, type PlanItem, cycleDay, cycleWeekKey } from "./rules";
 import { type CycleView, cycleProgress, draftCycleContent, getCycle, loadStrategy } from "./server";
 
@@ -119,7 +121,7 @@ export async function reviewCycle(now = new Date(), opts: { force?: boolean } = 
   const gate = await aiBudgetGate("cycle", now);
   if (!gate.ok) return { ok: false, error: gate.error };
 
-  const [frame, past] = await Promise.all([loadStrategy(), listAdjustments(weekKey, cycle)]);
+  const [frame, past, memory] = await Promise.all([loadStrategy(), listAdjustments(weekKey, cycle), loadMemory()]);
   const prompt = [
     `Semaine du lundi ${weekKey}. Aujourd'hui : ${today} (jour ${day} ; 0 = lundi).`,
     `Ce qui déclenche ce point : ${reasons.length ? reasons.join(" ; ") : "Ben a demandé un point."}`,
@@ -132,6 +134,8 @@ export async function reviewCycle(now = new Date(), opts: { force?: boolean } = 
     `STRATÉGIE : ${cycle.output.strategy.diagnosis}\nMessage clé : ${cycle.output.communication.keyMessage}`,
     "",
     `PLAN (JSON) :\n${JSON.stringify(cycle.plan.map((p) => ({ id: p.id, jour: p.day, action: p.title, kind: p.kind, public: p.audience, canal: p.channel, objectifs: p.objectiveKeys, autonomie: p.autonomy, priorite: p.priority, sujet: p.topic, etat: PLAN_STATUS_LABEL[p.status], note: p.note ?? null })), null, 1)}`,
+    "",
+    memoryForPrompt(memory),
     "",
     past.length ? `AJUSTEMENTS DÉJÀ FAITS cette semaine (JSON) :\n${JSON.stringify(past.map((a) => ({ jour: a.day, ajustement: a.text, etat: a.status })), null, 1)}` : "AJUSTEMENTS DÉJÀ FAITS cette semaine : aucun.",
     "",

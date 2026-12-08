@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 
 import { auth } from "@/auth";
 import { ADJUST_MODES } from "@/lib/cycle/adjust";
+import { forgetLesson, pinLesson } from "@/lib/cycle/memory-server";
+import { closeCycle } from "@/lib/cycle/report-server";
 import { decideAdjustment, loadAdjustSettings, reviewCycle, saveAdjustSettings, undoAdjustment } from "@/lib/cycle/adjust-server";
 import { CYCLE_MODES, type CycleMode, cycleWeekKey } from "@/lib/cycle/rules";
 import { draftCycleContent, generateCycle, loadCycleSettings, loadStrategy, saveCycleSettings, saveStrategy, updatePlanItem } from "@/lib/cycle/server";
@@ -105,4 +107,28 @@ export async function adjustmentAction(formData: FormData) {
   if (!r.ok) back("erreur", r.error);
   if (formData.get("from") === "queue") redirect("/admin");
   back("ok", what === "undo" ? "Ajustement annulé : le plan est revenu en arrière." : what === "apply" ? "Ajustement appliqué." : "Ajustement refusé.");
+}
+
+// --- The report and the memory (lot 4e) ---------------------------------------------------
+
+/** « Écrire le bilan »: Claude writes (or rewrites) a week's report and updates the memory. */
+export async function writeReportAction(formData: FormData) {
+  await requireAdmin();
+  const weekKey = String(formData.get("weekKey") ?? "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(weekKey)) back("erreur", "Semaine invalide.");
+  const r = await closeCycle(weekKey, new Date(), { force: true });
+  revalidatePath("/admin/cycle");
+  if (!r.ok) back("erreur", r.error);
+  else redirect(`/admin/cycle?s=${weekKey}&ok=${encodeURIComponent(`Bilan écrit${r.emailed ? " et envoyé par e-mail" : ""} ; la mémoire est à jour.`)}#bilan`);
+}
+
+/** Ben pins, unpins or forgets a lesson of the system's memory. */
+export async function lessonAction(formData: FormData) {
+  await requireAdmin();
+  const id = String(formData.get("id") ?? "").slice(0, 12);
+  const what = String(formData.get("what") ?? "");
+  const ok = what === "forget" ? await forgetLesson(id) : await pinLesson(id, what === "pin");
+  revalidatePath("/admin/cycle");
+  if (!ok) back("erreur", "Leçon introuvable.");
+  back("ok", what === "forget" ? "Leçon oubliée : le système ne s’en servira plus." : what === "pin" ? "Leçon épinglée : le bilan ne la modifiera pas." : "Leçon désépinglée.");
 }
