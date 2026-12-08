@@ -3,12 +3,14 @@ import { z } from "zod";
 import type { PlanItem } from "./rules";
 
 /**
- * Autonomous publication (Ben, 08/12, lot 5a): the week's plan posts that
- * ChatGPT wrote no longer wait for Ben's reading when they fit the
- * perimeter. Each one passes fixed checks (below), then Claude's validator;
- * if both agree, it is scheduled for its day on LinkedIn, at least a day
- * ahead so Ben can take it off the plan. Anything else waits for him, as
- * before. Pure: the perimeter, the checks, which posts are due. Tested.
+ * Autonomous publication (Ben, 08/12, lot 5a, completed in 5b): the
+ * week's plan posts that ChatGPT wrote no longer wait for Ben's reading
+ * when they fit the perimeter. Each one passes fixed checks (below), then
+ * Claude's validator; if both agree, the system makes its visual (never a
+ * post without one) and, on LinkedIn, schedules it for its day at least a
+ * day ahead so Ben can take it off; on WhatsApp, which has no publishing
+ * API, the complete post waits in Ben's queue, ready to post. Anything
+ * else waits for him to read. Pure. Tested.
  */
 
 export const PUBLISH_KEY = "cycle_publish";
@@ -33,6 +35,17 @@ export function resolvePublishSettings(raw: unknown): PublishSettings {
   return parsed.success ? parsed.data : publishSettingsSchema.parse({});
 }
 
+/** Channels the system publishes on by itself (an API it is connected to). */
+export const AUTO_PUBLISH_CHANNELS = ["linkedin"] as const;
+/**
+ * Channels with no publishing API the app can use (WhatsApp has none for
+ * statuses and groups): the system makes the whole post, text and visual,
+ * and Ben posts it in one gesture from his queue. TikTok joins once the
+ * system makes its videos; e-mail and the site are not posts.
+ */
+export const READY_CHANNELS = ["whatsapp_status", "whatsapp_group"] as const;
+const PRODUCED: readonly string[] = [...AUTO_PUBLISH_CHANNELS, ...READY_CHANNELS];
+
 /** LinkedIn's limit for a post's text. */
 export const LINKEDIN_MAX_CHARS = 3000;
 
@@ -54,7 +67,7 @@ export function screenPost(text: string, audience: "cert" | "ia"): string[] {
   const body = text.trim();
   if (!body) return ["Texte vide."];
   const reasons: string[] = [];
-  if (body.length > LINKEDIN_MAX_CHARS) reasons.push(`Trop long pour LinkedIn (${body.length} caractères sur ${LINKEDIN_MAX_CHARS}).`);
+  if (body.length > LINKEDIN_MAX_CHARS) reasons.push(`Trop long (${body.length} caractères sur ${LINKEDIN_MAX_CHARS}).`);
   for (const c of CHECKS) if ((!c.only || c.only === audience) && c.test.test(body)) reasons.push(c.reason);
   return reasons;
 }
@@ -68,7 +81,7 @@ export function publishCandidates(plan: readonly PlanItem[], day: number, settin
   if (settings.mode !== "on") return [];
   const room = Math.max(0, settings.maxPerWeek - scheduledThisWeek);
   return plan
-    .filter((p) => p.kind === "post" && p.autonomy === "agent" && p.status === "drafted" && p.channel === "linkedin" && p.day > day && p.postIds?.length && settings[p.audience])
+    .filter((p) => p.kind === "post" && p.autonomy === "agent" && p.status === "drafted" && PRODUCED.includes(p.channel) && p.day > day && p.postIds?.length && settings[p.audience])
     .sort((a, b) => a.day - b.day || a.priority - b.priority)
     .slice(0, room);
 }
@@ -80,4 +93,14 @@ export function planDate(weekKey: string, day: number): Date {
 }
 
 /** What the system decided for a post, kept on it. */
-export type AutoReview = { decision: "scheduled" | "escalated"; reason: string; at: string; day?: string };
+export type AutoReview = {
+  /** scheduled: it goes out on its own; ready: complete, Ben posts it (no API on that channel); escalated: Ben reads it. */
+  decision: "scheduled" | "ready" | "escalated";
+  reason: string;
+  at: string;
+  day?: string;
+  /** Lot 5b: the visual it went out with, why, and whether it was the week's test. */
+  media?: "photo" | "animation";
+  mediaWhy?: string;
+  test?: boolean;
+};

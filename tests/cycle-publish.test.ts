@@ -38,7 +38,8 @@ describe("publishCandidates", () => {
     expect(resolvePublishSettings(undefined)).toEqual({ mode: "off", maxPerWeek: 3, cert: true, ia: true });
     expect(publishCandidates(plan, 2, resolvePublishSettings({}), 0)).toEqual([]);
   });
-  it("takes the system's written LinkedIn posts due after today, earliest first, within the quota", () => {
+  it("takes the system's written LinkedIn and WhatsApp posts due after today, earliest first, within the quota", () => {
+    expect(publishCandidates([item({ id: "w", day: 4, channel: "whatsapp_group" })], 2, on, 0).map((p) => p.id)).toEqual(["w"]);
     expect(publishCandidates(plan, 2, on, 0).map((p) => p.id)).toEqual(["p1", "p3"]);
     expect(publishCandidates(plan, 2, on, 1).map((p) => p.id)).toEqual(["p1"]);
     expect(publishCandidates(plan, 2, on, 2)).toEqual([]);
@@ -66,11 +67,17 @@ const db = vi.hoisted(() => ({
     findMany: vi.fn(async ({ where }: { where: { id: { in: number[] } } }) => where.id.in.map((id) => store.posts[id]).filter(Boolean)),
     update: vi.fn(async ({ where, data }: { where: { id: number }; data: Record<string, unknown> }) => { store.posts[where.id] = { ...store.posts[where.id], ...data }; return {}; }),
   },
-  marketingImage: { findFirst: vi.fn(async () => ({ id: 41 })) },
+  marketingImage: { findFirst: vi.fn(async () => ({ id: 41 }) as { id: number } | null) },
   actionLog: { create: vi.fn(async () => ({})) },
 }));
 vi.mock("@/lib/db", () => ({ prisma: db }));
-vi.mock("@/lib/linkedin", () => ({ linkedinStatus: vi.fn(async () => ({ state: "connected", name: "Ben", expiresAt: new Date(), expiresSoon: false })) }));
+const linkedinStatus = vi.hoisted(() => vi.fn(async () => ({ state: "connected" as string, name: "Ben", expiresAt: new Date(), expiresSoon: false })));
+vi.mock("@/lib/linkedin", () => ({ linkedinStatus }));
+const generatePostVisual = vi.hoisted(() => vi.fn(async () => ({ ok: true as const, images: [{ id: 55, headline: "", createdAt: "" }] })));
+vi.mock("@/lib/admin-ops/content", () => ({ generatePostVisual }));
+const minimaxEnabled = vi.hoisted(() => vi.fn(() => true));
+vi.mock("@/lib/minimax", () => ({ minimaxEnabled }));
+vi.mock("@/lib/marketing/data", () => ({ postResults: vi.fn(async () => []) }));
 const planPost = vi.hoisted(() => vi.fn(async (id: number, day: Date) => { store.posts[id] = { ...store.posts[id], scheduledFor: day }; return { ok: true as const, message: "ok" }; }));
 vi.mock("@/lib/marketing/schedule", () => ({ planPost }));
 const sendEmail = vi.hoisted(() => vi.fn(async () => ({ sent: true, id: "e" })));
@@ -82,10 +89,14 @@ import { runAutoPublish } from "@/lib/cycle/publish-server";
 
 // Tuesday 8 December 2026: day 1 of the week of Monday 7 December.
 const NOW = new Date("2026-12-08T06:10:00Z");
-const post = (id: number, text: string) => ({ id, text, channel: "linkedin", publishedAt: null, linkedinUrn: null, scheduledFor: null, publishError: null, autoReview: null });
+const BRIEF = JSON.stringify({ format: "carré", scene: "Une responsable sécurité devant un tableau de risques, lumière du matin.", onScreenText: "Le risque d’abord", direction: "" });
+const post = (id: number, text: string, channel = "linkedin") => ({ id, text, channel, publishedAt: null, linkedinUrn: null, scheduledFor: null, publishError: null, autoReview: null, visualBrief: BRIEF });
 
 beforeEach(() => {
   vi.clearAllMocks();
+  minimaxEnabled.mockReturnValue(true);
+  db.marketingImage.findFirst.mockResolvedValue({ id: 41 });
+  linkedinStatus.mockResolvedValue({ state: "connected", name: "Ben", expiresAt: new Date(), expiresSoon: false });
   store.settings = { mode: "on", maxPerWeek: 3 };
   store.cycle = {
     weekKey: "2026-12-07", mode: "on", frame: {}, model: "m", measurements: {}, reviews: null, report: null,
@@ -99,7 +110,8 @@ describe("runAutoPublish", () => {
   it("schedules what passes, leaves the rest to Ben, notes the plan and e-mails him once", async () => {
     reviewRequest.mockResolvedValueOnce({ decision: "approve", reason: "Conforme." }).mockResolvedValueOnce({ decision: "escalate", reason: "Ton trop vendeur." });
     const r = await runAutoPublish(NOW);
-    expect(r).toEqual({ ok: true, scheduled: 1, escalated: 2 });
+    expect(r).toEqual({ ok: true, scheduled: 1, ready: 0, escalated: 2 });
+    expect(store.posts[7]!.media).toBe("photo");
     expect(planPost).toHaveBeenCalledTimes(1);
     expect(planPost).toHaveBeenCalledWith(7, new Date("2026-12-09T00:00:00Z"), 41);
     // The urgency post never reached Claude; today's post (p4) was not a candidate.
@@ -117,7 +129,37 @@ describe("runAutoPublish", () => {
     expect(reviewRequest).not.toHaveBeenCalled();
   });
 
-  it("does nothing when off, in trial, or without LinkedIn", async () => {
+  it("makes the visual when there is none, and never sends a post without one", async () => {
+    db.marketingImage.findFirst.mockResolvedValue(null);
+    store.posts[8] = post(8, "Gouvernance : qui tranche ?");
+    store.posts[9] = { ...post(9, "Le registre des risques."), visualBrief: "{}" };
+    const r = await runAutoPublish(NOW);
+    expect(generatePostVisual).toHaveBeenCalledWith(expect.objectContaining({ postId: 7, scene: expect.stringContaining("tableau de risques"), headline: "Le risque d’abord" }));
+    expect(planPost).toHaveBeenCalledWith(7, new Date("2026-12-09T00:00:00Z"), 55);
+    expect(store.posts[9]!.autoReview).toMatchObject({ decision: "escalated", reason: expect.stringContaining("jamais de post sans visuel") });
+    expect(r).toMatchObject({ scheduled: 2, escalated: 1 });
+    // No MiniMax: nothing goes out without its visual.
+    minimaxEnabled.mockReturnValue(false);
+    store.posts[7] = post(7, "Autre texte.");
+    planPost.mockClear();
+    await runAutoPublish(NOW);
+    expect(planPost).not.toHaveBeenCalled();
+  });
+
+  it("prepares WhatsApp posts complete for Ben, and still does while LinkedIn is down", async () => {
+    linkedinStatus.mockResolvedValue({ state: "expired", name: "Ben", expiresAt: new Date(), expiresSoon: false });
+    store.cycle!.plan = [item({ id: "p1", day: 2, postIds: [7] }), item({ id: "w1", day: 3, channel: "whatsapp_status", postIds: [11] })];
+    store.posts[11] = post(11, "Statut : le risque avant l’outil.", "whatsapp_status");
+    const r = await runAutoPublish(NOW);
+    expect(r).toMatchObject({ scheduled: 0, ready: 1 });
+    expect(planPost).not.toHaveBeenCalled();
+    expect(store.posts[11]!.autoReview).toMatchObject({ decision: "ready", media: "photo", day: "2026-12-10" });
+    expect(store.posts[7]!.autoReview).toBeNull();
+    expect((store.cycle!.plan as PlanItem[])[1]!.note).toContain("Prêt à publier par vous sur Statut WhatsApp");
+    expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ subject: "1 prêt(s) à publier par vous" }));
+  });
+
+  it("does nothing when off or in trial", async () => {
     store.settings = { mode: "off" };
     expect(await runAutoPublish(NOW)).toMatchObject({ skipped: "Publication autonome arrêtée." });
     store.settings = { mode: "on" };

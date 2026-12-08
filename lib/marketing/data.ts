@@ -365,7 +365,7 @@ export async function postResults(kind: MarketingKind, now = new Date()): Promis
   const since = new Date(now.getTime() - 90 * DAY);
   const posts = await prisma.marketingPost.findMany({
     where: { createdAt: { gte: since }, ...(kind === "ia" ? { cohort: { program: "ia" } } : { OR: [{ cohortId: null }, { cohort: { program: { in: ["cissp", "cc"] } } }] }) },
-    select: { code: true, channel: true, format: true, pillar: true, angle: true, destination: true, media: true, publishedAt: true, linkedinUrn: true },
+    select: { id: true, code: true, channel: true, format: true, pillar: true, angle: true, destination: true, media: true, publishedAt: true, linkedinUrn: true },
     take: 500,
   });
   if (posts.length === 0) return [];
@@ -380,6 +380,7 @@ export async function postResults(kind: MarketingKind, now = new Date()): Promis
   return posts.map((p) => {
     const mine = leads.filter((l) => l.utmContent === p.code);
     return {
+      id: p.id,
       channel: p.channel,
       format: p.format,
       pillar: pillarOf(p, kind),

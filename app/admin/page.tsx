@@ -52,6 +52,7 @@ export default async function AdminHomePage() {
     analyst: items.filter((i) => i.kind === "analyst"),
     cycle: items.filter((i) => i.kind === "cycle"),
     adjust: items.filter((i) => i.kind === "cycle_adjust"),
+    ready: items.filter((i) => i.kind === "ready_post"),
     mcp: items.filter((i) => i.kind === "mcp"),
     drafts: items.filter((i) => i.kind === "drafts"),
     hot: items.filter((i) => i.kind === "hot"),
@@ -207,6 +208,15 @@ export default async function AdminHomePage() {
                 <button className={primary}>Fait</button>
               </form>
             </span>
+          </li>
+        ))}
+      </Group>
+
+      <Group icon={RefreshCw} title="Posts prêts à publier (WhatsApp)" count={groups.ready.length}>
+        {groups.ready.map((i) => i.kind === "ready_post" && (
+          <li key={`r${i.postId}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-white px-3.5 py-3">
+            <span className="min-w-0 text-sm"><b>{i.firstLine}</b><span className="block text-xs text-muted">{i.channel === "whatsapp_status" ? "Statut WhatsApp" : "Groupe WhatsApp"} · prévu le {i.day.split("-").reverse().slice(0, 2).join("/")} · {i.media === "photo" ? "texte et photo prêts" : "texte et vidéo prêts"}</span></span>
+            <Link href={`/admin/marketing${i.cohortId ? `?cohorte=${i.cohortId}` : ""}`} className={primary}>Copier et publier</Link>
           </li>
         ))}
       </Group>

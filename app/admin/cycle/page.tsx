@@ -240,16 +240,18 @@ export default async function CyclePage({ searchParams }: { searchParams: Promis
           </section>
           <section className="mt-4 rounded-xl border border-line bg-white p-4" id="publication">
             <h2 className={h2}>Publication autonome · {PUBLISH_MODE_LABEL[publish.mode].split(" :")[0]}</h2>
-            <p className="mt-1 text-sm text-muted">Les posts LinkedIn du plan écrits par ChatGPT passent des contrôles fixes (jamais de prix, d’urgence, de promesse de réussite, ni de nom de Ben côté Bâtisseur IA), puis la relecture de Claude. S’ils passent, ils sont programmés pour leur jour, au moins la veille : vous recevez un e-mail et pouvez les déprogrammer dans Marketing. Sinon, ils attendent votre relecture.</p>
-            {publish.mode === "on" && (linkedin.state !== "connected" || publishing !== "on" || cycle.mode !== "on") && (
-              <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">En pause : {linkedin.state !== "connected" ? <>LinkedIn n’est pas connecté (<Link href="/admin/parametres/linkedin" className="underline">connecter LinkedIn</Link>).</> : publishing !== "on" ? <>coupée dans les <Link href="/admin/garde-fous" className="underline">garde-fous</Link>.</> : "le cycle est en Essai : passez-le en Actif."}</p>
+            <p className="mt-1 text-sm text-muted">Les posts du plan écrits par ChatGPT passent des contrôles fixes (jamais de prix, d’urgence, de promesse de réussite, ni de nom de Ben côté Bâtisseur IA), puis la relecture de Claude. S’ils passent, le système produit leur visuel (jamais de post sans visuel) : sur LinkedIn, ils sont programmés pour leur jour, au moins la veille, et vous pouvez les déprogrammer ; sur WhatsApp, qui n’a pas de publication automatique, le post complet arrive dans votre file, prêt à publier. Vous recevez un e-mail à chaque fois. Sinon, ils attendent votre relecture.</p>
+            {publish.mode === "on" && (publishing !== "on" || cycle.mode !== "on") && (
+              <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">En pause : {publishing !== "on" ? <>coupée dans les <Link href="/admin/garde-fous" className="underline">garde-fous</Link>.</> : "le cycle est en Essai : passez-le en Actif."}</p>
             )}
+            {publish.mode === "on" && linkedin.state !== "connected" && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">LinkedIn n’est pas connecté : ses posts attendent (<Link href="/admin/parametres/linkedin" className="underline">connecter LinkedIn</Link>). Les posts WhatsApp sont toujours préparés.</p>}
             {published.length > 0 && (
               <ul className="mt-3 grid gap-1.5 text-sm">
                 {published.map((p) => (
                   <li key={p.postId} className="rounded-lg border border-line px-3 py-2">
-                    <span className="font-semibold">Post n° {p.postId} · {p.publishedAt ? "publié" : p.review.decision === "scheduled" ? (p.scheduledFor ? `programmé le ${dayFmt.format(p.scheduledFor)}` : "déprogrammé par vous") : "laissé à votre relecture"}</span>
+                    <span className="font-semibold">Post n° {p.postId} · {p.publishedAt ? "publié" : p.review.decision === "scheduled" ? (p.scheduledFor ? `programmé le ${dayFmt.format(p.scheduledFor)}` : "déprogrammé par vous") : p.review.decision === "ready" ? "prêt, à publier par vous" : "laissé à votre relecture"}{p.review.media ? ` · ${p.review.media === "photo" ? "photo" : "vidéo"}` : ""}</span>
                     <span className="block text-xs text-muted">{p.review.reason}</span>
+                    {p.review.mediaWhy && <span className="block text-xs text-muted">Visuel : {p.review.mediaWhy}</span>}
                   </li>
                 ))}
               </ul>
