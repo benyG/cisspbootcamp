@@ -1,0 +1,41 @@
+{
+  "schema_version": "1.0",
+  "project_id": "kofi-demo",
+  "day": 3,
+  "revision": 1,
+  "status": "draft",
+  "upstream": [
+    {
+      "day": 2,
+      "revision": 1
+    }
+  ],
+  "decisions": [],
+  "assumptions": [
+    "Scénario fictif à compléter pendant l'atelier."
+  ],
+  "open_questions": [
+    "Valider le périmètre avec le participant."
+  ],
+  "artifacts": [],
+  "evidence": [
+    {
+      "id": "E-001",
+      "test": "Catalogue des ressources, lecture/action de test, interface minimale et preuve de restauration.",
+      "status": "not_run",
+      "observation": "",
+      "reference": ""
+    }
+  ],
+  "validation": {
+    "confirmed": false,
+    "note": ""
+  },
+  "payload": {
+    "resources": [],
+    "data_models": [],
+    "tools": [],
+    "interfaces": [],
+    "integration_plan": []
+  }
+}

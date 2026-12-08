@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0",
+  "project_id": "kofi-demo",
+  "day": 2,
+  "revision": 1,
+  "status": "draft",
+  "upstream": [],
+  "decisions": [],
+  "assumptions": [
+    "Scénario fictif à compléter pendant l'atelier."
+  ],
+  "open_questions": [
+    "Valider le périmètre avec le participant."
+  ],
+  "artifacts": [],
+  "evidence": [
+    {
+      "id": "E-001",
+      "test": "Cartographie actuelle/cible, justification de trois choix de mode, changement versionné.",
+      "status": "not_run",
+      "observation": "",
+      "reference": ""
+    }
+  ],
+  "validation": {
+    "confirmed": false,
+    "note": ""
+  },
+  "payload": {
+    "objectives": [],
+    "processes": [],
+    "priorities": [],
+    "architecture": [],
+    "requirements": []
+  }
+}

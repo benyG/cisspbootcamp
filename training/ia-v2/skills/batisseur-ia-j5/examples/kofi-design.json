@@ -1,0 +1,127 @@
+{
+  "schema_version": "1.0",
+  "project_id": "kofi-demo",
+  "day": 5,
+  "revision": 1,
+  "status": "validated",
+  "upstream": [
+    {
+      "day": 2,
+      "revision": 1
+    },
+    {
+      "day": 3,
+      "revision": 1
+    },
+    {
+      "day": 4,
+      "revision": 1
+    }
+  ],
+  "decisions": [
+    {
+      "id": "DEC-005",
+      "proposal": "Valider le périmètre de conception fictif",
+      "rationale": "Exemple pédagogique de transfert",
+      "status": "approved",
+      "source": "scénario fictif Kofi"
+    }
+  ],
+  "assumptions": [
+    "Toutes les données et validations sont fictives ; aucun test réel exécuté."
+  ],
+  "open_questions": [
+    "Confirmer les conditions de passage au réel après formation."
+  ],
+  "artifacts": [],
+  "evidence": [
+    {
+      "id": "E-005",
+      "test": "Réalisation fonctionnelle de la journée",
+      "status": "not_run",
+      "observation": "",
+      "reference": ""
+    }
+  ],
+  "validation": {
+    "confirmed": true,
+    "note": "Validation fictive de conception pour test du contrat uniquement."
+  },
+  "payload": {
+    "agents": [
+      {
+        "id": "A-002",
+        "description": "Agent de rédaction",
+        "references": [
+          "A-001",
+          "T-002",
+          "REQ-001"
+        ],
+        "details": {
+          "mission": "Préparer une réponse à partir de la qualification",
+          "input": "qualification validée",
+          "output": "brouillon local",
+          "permissions": [
+            "sandbox_write"
+          ],
+          "stop": "brouillon enregistré ou erreur"
+        }
+      }
+    ],
+    "workflows": [
+      {
+        "id": "W-001",
+        "description": "Qualification puis rédaction",
+        "references": [
+          "A-001",
+          "A-002"
+        ],
+        "details": {
+          "pattern": "sequential",
+          "states": [
+            "received",
+            "qualified",
+            "drafted",
+            "awaiting_approval"
+          ],
+          "on_error": "escalade",
+          "end": "attente validation"
+        }
+      }
+    ],
+    "handoffs": [
+      {
+        "id": "H-001",
+        "description": "Transfert qualification vers rédaction",
+        "references": [
+          "A-001",
+          "A-002",
+          "W-001"
+        ],
+        "details": {
+          "required": [
+            "request_id",
+            "qualification",
+            "source"
+          ],
+          "validation": "rejet si champ absent"
+        }
+      }
+    ],
+    "recovery": [
+      {
+        "id": "REC-001",
+        "description": "Reprise sans doublon",
+        "references": [
+          "W-001",
+          "T-002"
+        ],
+        "details": {
+          "key": "request_id",
+          "max_retries": 1,
+          "on_failure": "arrêt et revue humaine"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,141 @@
+{
+  "schema_version": "1.0",
+  "project_id": "kofi-demo",
+  "day": 2,
+  "revision": 1,
+  "status": "validated",
+  "upstream": [],
+  "decisions": [
+    {
+      "id": "DEC-002",
+      "proposal": "Valider le périmètre de conception fictif",
+      "rationale": "Exemple pédagogique de transfert",
+      "status": "approved",
+      "source": "scénario fictif Kofi"
+    }
+  ],
+  "assumptions": [
+    "Toutes les données et validations sont fictives ; aucun test réel exécuté."
+  ],
+  "open_questions": [
+    "Confirmer les conditions de passage au réel après formation."
+  ],
+  "artifacts": [],
+  "evidence": [
+    {
+      "id": "E-002",
+      "test": "Réalisation fonctionnelle de la journée",
+      "status": "not_run",
+      "observation": "",
+      "reference": ""
+    }
+  ],
+  "validation": {
+    "confirmed": true,
+    "note": "Validation fictive de conception pour test du contrat uniquement."
+  },
+  "payload": {
+    "objectives": [
+      {
+        "id": "O-001",
+        "description": "Obtenir 10 demandes qualifiées cette semaine",
+        "references": [],
+        "details": {
+          "baseline": 4,
+          "target": 10,
+          "unit": "demandes qualifiées",
+          "period": "semaine fictive 1",
+          "measurement": "Nombre de demandes complètes et non dupliquées"
+        }
+      }
+    ],
+    "processes": [
+      {
+        "id": "P-001",
+        "description": "Qualifier une demande de repas d'entreprise",
+        "references": [
+          "O-001"
+        ],
+        "details": {
+          "trigger": "demande entrante",
+          "actors": [
+            "prospect",
+            "responsable"
+          ],
+          "inputs": [
+            "date",
+            "nombre de repas",
+            "budget"
+          ],
+          "steps": [
+            "recevoir",
+            "vérifier les champs",
+            "analyser le besoin",
+            "préparer une réponse",
+            "valider"
+          ],
+          "exceptions": [
+            "date absente",
+            "budget hors catalogue"
+          ],
+          "output": "demande qualifiée ou escalade",
+          "current_mode": "manuel"
+        }
+      }
+    ],
+    "priorities": [
+      {
+        "id": "PR-001",
+        "description": "Priorité : qualification",
+        "references": [
+          "P-001"
+        ],
+        "details": {
+          "value": 3,
+          "feasibility": 3,
+          "risk": 2,
+          "rationale": "Volume répétitif, décision finale humaine"
+        }
+      }
+    ],
+    "architecture": [
+      {
+        "id": "AR-001",
+        "description": "Workflow de qualification puis préparation d'offre",
+        "references": [
+          "P-001",
+          "PR-001"
+        ],
+        "details": {
+          "components": [
+            "registre des demandes",
+            "agent qualification",
+            "agent rédaction",
+            "file de validation"
+          ],
+          "deterministic": [
+            "contrôle des champs",
+            "calcul du prix"
+          ],
+          "human": [
+            "validation avant envoi"
+          ]
+        }
+      }
+    ],
+    "requirements": [
+      {
+        "id": "REQ-001",
+        "description": "Aucun envoi ni paiement réel",
+        "references": [
+          "AR-001"
+        ],
+        "details": {
+          "mode": "sandbox",
+          "approval": "responsable",
+          "limits": "2 tentatives par demande"
+        }
+      }
+    ]
+  }
+}

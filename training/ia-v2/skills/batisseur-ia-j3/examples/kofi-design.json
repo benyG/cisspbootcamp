@@ -1,0 +1,157 @@
+{
+  "schema_version": "1.0",
+  "project_id": "kofi-demo",
+  "day": 3,
+  "revision": 1,
+  "status": "validated",
+  "upstream": [
+    {
+      "day": 2,
+      "revision": 1
+    }
+  ],
+  "decisions": [
+    {
+      "id": "DEC-003",
+      "proposal": "Valider le périmètre de conception fictif",
+      "rationale": "Exemple pédagogique de transfert",
+      "status": "approved",
+      "source": "scénario fictif Kofi"
+    }
+  ],
+  "assumptions": [
+    "Toutes les données et validations sont fictives ; aucun test réel exécuté."
+  ],
+  "open_questions": [
+    "Confirmer les conditions de passage au réel après formation."
+  ],
+  "artifacts": [],
+  "evidence": [
+    {
+      "id": "E-003",
+      "test": "Réalisation fonctionnelle de la journée",
+      "status": "not_run",
+      "observation": "",
+      "reference": ""
+    }
+  ],
+  "validation": {
+    "confirmed": true,
+    "note": "Validation fictive de conception pour test du contrat uniquement."
+  },
+  "payload": {
+    "resources": [
+      {
+        "id": "R-001",
+        "description": "Catalogue fictif de menus",
+        "references": [
+          "P-001"
+        ],
+        "details": {
+          "kind": "knowledge",
+          "source": "catalogue local fictif",
+          "owner": "responsable",
+          "access": "read",
+          "sensitivity": "public"
+        }
+      },
+      {
+        "id": "R-002",
+        "description": "Registre fictif des demandes",
+        "references": [
+          "P-001"
+        ],
+        "details": {
+          "kind": "structured",
+          "source": "registre local",
+          "owner": "responsable",
+          "access": "read/write sandbox",
+          "sensitivity": "synthetic"
+        }
+      }
+    ],
+    "data_models": [
+      {
+        "id": "DM-001",
+        "description": "Demande",
+        "references": [
+          "R-002"
+        ],
+        "details": {
+          "fields": [
+            "request_id",
+            "date",
+            "headcount",
+            "budget",
+            "status"
+          ],
+          "unique": "request_id"
+        }
+      }
+    ],
+    "tools": [
+      {
+        "id": "T-001",
+        "description": "Lire le catalogue",
+        "references": [
+          "R-001"
+        ],
+        "details": {
+          "mode": "read",
+          "input": "menu_id",
+          "output": "menu et tarif",
+          "error": "not_found"
+        }
+      },
+      {
+        "id": "T-002",
+        "description": "Écrire un brouillon",
+        "references": [
+          "R-002",
+          "REQ-001"
+        ],
+        "details": {
+          "mode": "sandbox_write",
+          "input": "request_id et brouillon",
+          "output": "draft_id",
+          "error": "duplicate_or_invalid"
+        }
+      }
+    ],
+    "interfaces": [
+      {
+        "id": "I-001",
+        "description": "File de validation",
+        "references": [
+          "R-002"
+        ],
+        "details": {
+          "type": "tableau local",
+          "actions": [
+            "voir",
+            "approuver fictivement",
+            "refuser"
+          ]
+        }
+      }
+    ],
+    "integration_plan": [
+      {
+        "id": "IP-001",
+        "description": "Tester la lecture puis l'écriture locale",
+        "references": [
+          "T-001",
+          "T-002"
+        ],
+        "details": {
+          "steps": [
+            "charger fixtures",
+            "lire menu",
+            "écrire brouillon",
+            "restaurer snapshot"
+          ]
+        }
+      }
+    ]
+  }
+}

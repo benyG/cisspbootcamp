@@ -1,0 +1,56 @@
+{
+  "schema_version": "1.0",
+  "project_id": "kofi-demo",
+  "day": 6,
+  "revision": 1,
+  "status": "draft",
+  "upstream": [
+    {
+      "day": 2,
+      "revision": 1
+    },
+    {
+      "day": 3,
+      "revision": 1
+    },
+    {
+      "day": 4,
+      "revision": 1
+    },
+    {
+      "day": 5,
+      "revision": 1
+    }
+  ],
+  "decisions": [],
+  "assumptions": [
+    "Scénario fictif à compléter pendant l'atelier."
+  ],
+  "open_questions": [
+    "Valider le périmètre avec le participant."
+  ],
+  "artifacts": [],
+  "evidence": [
+    {
+      "id": "E-001",
+      "test": "Cycle complet simulé, deux actions coordonnées, rapport sourcé, arrêt et preuve de transfert.",
+      "status": "not_run",
+      "observation": "",
+      "reference": ""
+    }
+  ],
+  "validation": {
+    "confirmed": false,
+    "note": ""
+  },
+  "payload": {
+    "objectives": [],
+    "analysis": [],
+    "strategy": [],
+    "action_plan": [],
+    "communication_plan": [],
+    "execution_log": [],
+    "report": [],
+    "roadmap": []
+  }
+}
