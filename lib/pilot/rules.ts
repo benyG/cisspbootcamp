@@ -20,9 +20,9 @@ export const PILOT_MODE_HINT: Record<PilotMode, string> = {
 /** The run of the day starts after this hour (UTC), on the first cron tick. */
 export const PILOT_HOUR_UTC = 7;
 /** Tool calls per run at most: the agent picks what matters most. */
-export const PILOT_MAX_TOOL_CALLS = 16;
+export const PILOT_MAX_TOOL_CALLS = 24;
 /** Turns with the model per run at most (each may call several tools). */
-export const PILOT_MAX_TURNS = 10;
+export const PILOT_MAX_TURNS = 14;
 /** A run still « running » after this long died with its function. */
 export const PILOT_STALE_MINUTES = 15;
 
