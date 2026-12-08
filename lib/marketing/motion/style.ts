@@ -144,3 +144,8 @@ export function distinctSeeds(types: readonly SceneType[], count: number, avoid:
   }
   return out;
 }
+
+/** A storyboard's seed; older videos without one get a seed drawn from their words. */
+export function seedOf(storyboard: { seed?: number; scenes: ReadonlyArray<{ type: string } & Record<string, unknown>> }): number {
+  return storyboard.seed ?? hashSeed(JSON.stringify(storyboard.scenes.map((s) => [s.type, "text" in s ? s.text : "title" in s ? s.title : ""])));
+}

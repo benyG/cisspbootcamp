@@ -130,6 +130,8 @@ export const storyboardSchema = z
      * two videos share a pattern. Absent on older videos: drawn from the text.
      */
     seed: z.number().int().min(0).max(2_147_483_647).optional(),
+    /** Sound cues on the animation's events (Ben, 08/12: whooshes, ticks, a chime), mixed under the music. Absent = none. */
+    sfx: z.boolean().optional(),
   })
   .refine((s) => s.scenes[s.scenes.length - 1]?.type === "cta", { message: "La dernière scène est toujours l'appel à l'action." })
   .refine((s) => s.scenes.filter((x) => x.type === "cta").length === 1, { message: "Un seul appel à l'action, à la fin." })

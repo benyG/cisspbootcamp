@@ -1,7 +1,7 @@
 import { BRAND_COLORS as C } from "../brand";
 import { CISSP_DOMAINS, type Risk, type Scene, type Storyboard, type Trend } from "./storyboard";
-import { type Accent, type Entrance, type SceneStyle, type Transition, type VideoStyle, hashSeed, planStyle, rng } from "./style";
-import { clamp01, countUp, easeOut, sceneAt, stagger, wrapWords } from "./timeline";
+import { type Accent, type Entrance, type SceneStyle, type Transition, type VideoStyle, planStyle, rng, seedOf } from "./style";
+import { clamp01, countUp, easeOut, paceFor, sceneAt, stagger, wrapWords } from "./timeline";
 
 /**
  * The scene templates (Ben, 28/11; 05/12: a look drawn from each video's
@@ -1166,7 +1166,7 @@ function fillLines(ctx: Ctx, lines: string[], x: number, top: number, size: numb
   ctx.textAlign = "left";
 }
 /** How fast the parts of a scene arrive, so that all is in place before the scene's last second. */
-const pace = (f: Frame, parts: number, start = 0.5) => Math.max(0.18, Math.min(0.55, (f.duration - start - 1.2) / Math.max(parts, 1)));
+const pace = (f: Frame, parts: number, start = 0.5) => paceFor(f.duration, parts, start);
 
 /** A direction only, never values (no invented figures): 0 (low) to 1 (high) at each mark. */
 export function trendValues(trend: Trend, n: number): number[] {
@@ -2010,8 +2010,7 @@ const styles = new WeakMap<Storyboard, VideoStyle>();
 export function videoStyle(storyboard: Storyboard): VideoStyle {
   let vs = styles.get(storyboard);
   if (!vs) {
-    const seed = storyboard.seed ?? hashSeed(JSON.stringify(storyboard.scenes.map((s) => [s.type, "text" in s ? s.text : "title" in s ? s.title : ""])));
-    vs = planStyle(storyboard.scenes.map((s) => s.type), seed);
+    vs = planStyle(storyboard.scenes.map((s) => s.type), seedOf(storyboard));
     styles.set(storyboard, vs);
   }
   return vs;

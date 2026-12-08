@@ -93,3 +93,10 @@ export function wrapWords<W extends { text: string }>(words: W[], maxWidth: numb
   if (line.length) lines.push(line);
   return lines;
 }
+
+/**
+ * How fast the parts of a scene arrive (items, steps, rows), so that all is
+ * in place before the scene's last second. Shared by the drawing and the
+ * sound cues (sfx.ts), so a tick falls on the frame its item appears.
+ */
+export const paceFor = (duration: number, parts: number, start = 0.5) => Math.max(0.18, Math.min(0.55, (duration - start - 1.2) / Math.max(parts, 1)));

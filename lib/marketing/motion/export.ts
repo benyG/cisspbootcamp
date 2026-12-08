@@ -2,7 +2,8 @@
 
 import type { ClipLibrary } from "./clips";
 import { type MotionKit, DISPLAY_FONT, TEXT_FONT, drawFrame } from "./draw";
-import { MUSIC_SAMPLE_RATE, renderMusic } from "./music";
+import { MUSIC_SAMPLE_RATE } from "./music";
+import { renderSoundtrack } from "./soundtrack";
 import { FPS, MOTION_FORMATS, type MotionFormat, type Storyboard, clipIds, totalSeconds } from "./storyboard";
 import { frameCount, sceneAt } from "./timeline";
 
@@ -88,9 +89,10 @@ export async function exportMp4(storyboard: Storyboard, kit: MotionKit, format: 
   const ctx = canvas.getContext("2d", { alpha: false });
   if (!ctx) throw new Error("Canvas indisponible.");
 
-  const music = storyboard.music && storyboard.music !== "none" ? await renderMusic(storyboard.music, totalSeconds(storyboard)) : null;
+  // The music, the sound cues, or both (soundtrack.ts).
+  const music = await renderSoundtrack(storyboard);
   const codec = music ? await audioCodec() : null;
-  if (music && !codec) throw new Error("Ce navigateur ne sait pas encoder le son : choisissez « Sans musique » ou utilisez Chrome.");
+  if (music && !codec) throw new Error("Ce navigateur ne sait pas encoder le son : choisissez « Sans musique » et sans bruitages, ou utilisez Chrome.");
   const muxer = new Muxer({
     target: new ArrayBufferTarget(),
     video: { codec: "avc", width, height, frameRate: FPS },

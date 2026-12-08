@@ -57,17 +57,18 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
   const [music, setMusic] = useState<MusicKey>(initial.storyboard.music ?? "none");
   const [scenes, setScenes] = useState<Scene[]>(initial.storyboard.scenes);
   const [seed, setSeed] = useState<number | undefined>(initial.storyboard.seed);
+  const [sfx, setSfx] = useState<boolean>(Boolean(initial.storyboard.sfx));
   const [message, setMessage] = useState<{ ok: boolean; text: string; links?: number[] } | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [local, setLocal] = useState<string | null>(null);
   const [exportable, setExportable] = useState<boolean | null>(null);
   const [pending, run] = useTransition();
 
-  const check = useMemo(() => storyboardSchema.safeParse({ scenes, ...(music !== "none" ? { music } : {}), ...(seed !== undefined ? { seed } : {}) }), [scenes, music, seed]);
+  const check = useMemo(() => storyboardSchema.safeParse({ scenes, ...(music !== "none" ? { music } : {}), ...(seed !== undefined ? { seed } : {}), ...(sfx ? { sfx } : {}) }), [scenes, music, seed, sfx]);
   const [preview, setPreview] = useState<Storyboard>(initial.storyboard);
   useEffect(() => { if (check.success) setPreview(check.data); }, [check]);
   useEffect(() => { canExportMp4(format).then(setExportable).catch(() => setExportable(false)); }, [format]);
-  const dirty = JSON.stringify({ title, format, music, seed, scenes }) !== JSON.stringify({ title: animation.title, format: animation.format, music: animation.storyboard.music ?? "none", seed: animation.storyboard.seed, scenes: animation.storyboard.scenes });
+  const dirty = JSON.stringify({ title, format, music, seed, sfx, scenes }) !== JSON.stringify({ title: animation.title, format: animation.format, music: animation.storyboard.music ?? "none", seed: animation.storyboard.seed, sfx: Boolean(animation.storyboard.sfx), scenes: animation.storyboard.scenes });
 
   // « Les deux »: the scenes' MiniMax clips, loaded as they become ready.
   const clips = useMemo(() => new ClipLibrary(clipUrl(initial.id)), [initial.id]);
@@ -97,11 +98,12 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
   });
 
   async function save(): Promise<AnimationView | null> {
-    const r = await saveAnimation({ id: animation.id, title, format, storyboard: { scenes, ...(music !== "none" ? { music } : {}), ...(seed !== undefined ? { seed } : {}) } });
+    const r = await saveAnimation({ id: animation.id, title, format, storyboard: { scenes, ...(music !== "none" ? { music } : {}), ...(seed !== undefined ? { seed } : {}), ...(sfx ? { sfx } : {}) } });
     if (!r.ok) { setMessage({ ok: false, text: r.error }); return null; }
     setAnimation(r.animation);
     setScenes(r.animation.storyboard.scenes);
     setSeed(r.animation.storyboard.seed);
+    setSfx(Boolean(r.animation.storyboard.sfx));
     setMessage({ ok: true, text: "Enregistré." });
     return r.animation;
   }
@@ -176,7 +178,7 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
           {local && !animation.ready && <a href={local} download={`animation-${animation.id}.mp4`} className={ghost}><Download className="size-4" aria-hidden />Télécharger ce MP4</a>}
           {animation.status === "failed" && animation.error && <p className="rounded bg-red-50 px-2 py-1 text-xs text-red-800">{animation.error}</p>}
           {message && <p className={`rounded px-2 py-1 text-xs ${message.ok ? "bg-accent-soft text-accent-ink" : "bg-red-50 text-red-800"}`}>{message.text}{message.links?.map((l) => <a key={l} href={`/admin/marketing/animations/${l}`} className="ml-1.5 font-semibold underline">Ouvrir n° {l}</a>)}</p>}
-          <p className="text-xs text-muted">{music === "none" ? "Vidéo muette : choisissez une musique, ou ajoutez-la dans TikTok ou CapCut." : "Musique composée par l’application : libre de droits, à la durée exacte de la vidéo. Appuyez sur lecture pour l’entendre."} Les couleurs, les polices, la ligne de {kit.dots} points et la signature sont fixées par la charte ; le fond, les transitions et la mise en scène changent d’une vidéo à l’autre.</p>
+          <p className="text-xs text-muted">{music === "none" && !sfx ? "Vidéo muette : choisissez une musique ou les bruitages, ou ajoutez le son dans TikTok ou CapCut." : "Son composé par l’application : libre de droits, à la durée exacte de la vidéo. Touchez le haut-parleur pour l’entendre."} Les couleurs, les polices, la ligne de {kit.dots} points et la signature sont fixées par la charte ; le fond, les transitions et la mise en scène changent d’une vidéo à l’autre.</p>
         </div>
       </div>
 
@@ -187,6 +189,7 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
             <select value={music} onChange={(e) => setMusic(e.target.value as MusicKey)} className={`${input} bg-white`}>
               {MUSIC_KEYS.map((m) => <option key={m} value={m}>{MUSIC[m].label}</option>)}
             </select></label>
+          <label className="flex items-center gap-2 text-sm font-semibold sm:col-span-2"><input type="checkbox" checked={sfx} onChange={(e) => setSfx(e.target.checked)} className="size-4 accent-[#17B890]" />Bruitages calés sur l’animation (souffle aux transitions, petit clic quand un point arrive, carillon à la révélation), sous la musique</label>
           <label className="flex flex-col gap-1 text-sm font-semibold">Format
             <select value={format} onChange={(e) => setFormat(e.target.value as MotionFormat)} className={`${input} bg-white`}>
               {(Object.keys(MOTION_FORMATS) as MotionFormat[]).map((f) => <option key={f} value={f}>{MOTION_FORMATS[f].label}</option>)}
