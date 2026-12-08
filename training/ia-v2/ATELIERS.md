@@ -21,7 +21,7 @@ Atelier : 120 minutes ; utiliser le kit dans l'ordre suivant, en limitant le pé
 - 20 min indicatives : Distinguer données structurées, connaissances, méthodes/skills, mémoire historique et état de travail. Identifier propriétaire, source de vérité, qualité, accès, durée et sensibilité.
 - 20 min indicatives : Définir les entités, relations et indicateurs, avec exemples fictifs ; distinguer faits et estimations.
 - 20 min indicatives : Inventorier les outils ; définir pour chacun lecture/écriture, paramètres, sortie, authentification, permissions, erreurs et limites. Choisir une intégration simple ou simulée.
-- 25 min indicatives : Proposer une interface minimale adaptée (assistant, écran ou tableau), un plan de réalisation par petits changements versionnés. Guider une lecture et une action autorisée sur des données de test.
+- 30 min indicatives : Proposer une interface minimale adaptée (assistant, écran ou tableau), un plan de réalisation par petits changements versionnés. Guider une lecture et une action autorisée sur des données de test.
 - 15 min indicatives : Tester les résultats, les droits et le retour arrière ; demander au participant d'expliquer une source de vérité et une limite ; valider les décisions.
 Preuve : Catalogue des ressources, lecture/action de test, interface minimale et preuve de restauration.
 Revue : l'apprenant explique une décision, montre une preuve observée et identifie ce qui reste à faire. Si bloqué, fournir le jeu de données fictif et un point de reprise ; ne pas valider automatiquement.
@@ -32,7 +32,7 @@ Atelier : 120 minutes ; utiliser le kit dans l'ordre suivant, en limitant le pé
 - 15 min indicatives : Choisir une mission liée à un objectif et un processus. Vérifier qu'un workflow déterministe ne suffit pas ; justifier le choix.
 - 20 min indicatives : Définir le contrat : mission, déclencheur, entrées, sortie attendue, instructions, skill, ressources et outils référencés, règles, permissions, validation, état, limites d'itérations/coûts et conditions d'arrêt.
 - 20 min indicatives : Décrire la boucle observation, plan, action, vérification ; choisir comment traiter les exceptions, réponses non fiables et escalades.
-- 20 min indicatives : Guider la réalisation d'un agent minimal dans le bac à sable ; proposer le plan avant tout changement. N'utiliser que des outils autorisés.
+- 25 min indicatives : Guider la réalisation d'un agent minimal dans le bac à sable ; proposer le plan avant tout changement. N'utiliser que des outils autorisés.
 - 25 min indicatives : Construire dix tests : cas normal, données manquantes, entrée ambiguë, outil indisponible, réponse invalide, dépassement de limite, action interdite, injection de prompt, doublon et arrêt. Pour chacun écrire attendu puis relever observé.
 - 15 min indicatives : Faire expliquer le comportement et corriger un défaut ; consigner tests non exécutés et limites ; demander validation.
 Preuve : Contrat d'agent, appel d'outil vérifié, dix tests documentés et arrêt observé.
@@ -45,19 +45,19 @@ Atelier : 125 minutes ; utiliser le kit dans l'ordre suivant, en limitant le pé
 - 20 min indicatives : Définir responsabilités et contrats d'entrée/sortie des deux agents ; choisir séquentiel, parallèle, conditionnel ou superviseur selon les dépendances.
 - 20 min indicatives : Dessiner un graphe avec déclencheur, transitions, validations, état partagé, sorties et condition de fin ; référencer les agents et outils existants.
 - 20 min indicatives : Définir identifiant d'exécution, dédoublonnage, reprises bornées, journal et escalade ; éviter la répétition d'une action externe.
-- 25 min indicatives : Guider la mise en œuvre d'un transfert structuré dans le bac à sable ; valider la sortie avant l'étape suivante.
-- 15 min indicatives : Tester échec intermédiaire, sortie invalide et répétition sans double effet ; faire diagnostiquer une anomalie au participant et valider.
+- 30 min indicatives : Guider la mise en œuvre d'un transfert structuré dans le bac à sable ; valider la sortie avant l'étape suivante.
+- 20 min indicatives : Tester échec intermédiaire, sortie invalide et répétition sans double effet ; faire diagnostiquer une anomalie au participant et valider.
 Preuve : Deux agents coordonnés, transfert validé, échec et répétition testés.
 Revue : l'apprenant explique une décision, montre une preuve observée et identifie ce qui reste à faire. Si bloqué, fournir le jeu de données fictif et un point de reprise ; ne pas valider automatiquement.
 
 ## J6 — Architecte de pilotage
 Entrées : J2 à J5 validés, objectif global et données de situation.
 Atelier : 105 minutes ; utiliser le kit dans l'ordre suivant, en limitant le périmètre à un processus et des données de test. 
-- 15 min indicatives : Vérifier objectif global, mesure initiale, échéance et ressources ; décliner une cible hebdomadaire réaliste et mesurable.
-- 20 min indicatives : Analyser les écarts avec les données fournies ; distinguer causes confirmées et hypothèses. Comparer au moins deux stratégies selon moyens, risques et coût.
+- 10 min indicatives : Vérifier objectif global, mesure initiale, échéance et ressources ; décliner une cible hebdomadaire réaliste et mesurable.
+- 15 min indicatives : Analyser les écarts avec les données fournies ; distinguer causes confirmées et hypothèses. Comparer au moins deux stratégies selon moyens, risques et coût.
 - 20 min indicatives : Proposer un plan d'action et de communication : tâches, agents responsables, dépendances, dates, publics, canaux, messages, critères de réussite et validations.
-- 20 min indicatives : Demander validation du plan ; coordonner deux actions autorisées en bac à sable, suspendre les opérations sensibles. Journaliser résultats, erreurs et actions non réalisées.
-- 25 min indicatives : Mesurer les résultats à partir de preuves ; rédiger un rapport d'écarts et des ajustements proposés, sans inventer d'effet commercial.
+- 25 min indicatives : Demander validation du plan ; coordonner deux actions autorisées en bac à sable, suspendre les opérations sensibles. Journaliser résultats, erreurs et actions non réalisées.
+- 20 min indicatives : Mesurer les résultats à partir de preuves ; rédiger un rapport d'écarts et des ajustements proposés, sans inventer d'effet commercial.
 - 15 min indicatives : Définir un cycle récurrent borné, budget, arrêt, reprise et feuille de route 30 jours ; faire modifier une règle au participant et vérifier son effet.
 Preuve : Cycle complet simulé, deux actions coordonnées, rapport sourcé, arrêt et preuve de transfert.
 Revue : l'apprenant explique une décision, montre une preuve observée et identifie ce qui reste à faire. Si bloqué, fournir le jeu de données fictif et un point de reprise ; ne pas valider automatiquement.
