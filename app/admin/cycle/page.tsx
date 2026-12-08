@@ -3,10 +3,10 @@ import Link from "next/link";
 
 import { automationState } from "@/lib/guardrails";
 import { loadGuardrails } from "@/lib/guardrails-server";
-import { CYCLE_MODES, CYCLE_MODE_LABEL, METRICS, PLAN_KINDS, PLAN_STATUS_LABEL, PROGRESS_LABEL, type PlanStatus, type ProgressState, cycleWeekKey } from "@/lib/cycle/rules";
+import { CYCLE_MODES, CYCLE_MODE_LABEL, METRICS, PLAN_KINDS, PLAN_STATUS_LABEL, PROGRESS_LABEL, type PlanStatus, type ProgressState, cycleWeekKey, isOpen } from "@/lib/cycle/rules";
 import { cycleProgress, getCycle, listCycles, loadCycleSettings, loadStrategy } from "@/lib/cycle/server";
 
-import { draftContentNowAction, saveFrameAction, writeCycleNowAction } from "./actions";
+import { closePlanItemAction, draftContentNowAction, saveFrameAction, writeCycleNowAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 // Writing the cycle calls Claude, and drafting its posts calls ChatGPT.
@@ -14,7 +14,7 @@ export const maxDuration = 300;
 
 const DAYS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
 const STATE_STYLE: Record<ProgressState, string> = { reached: "bg-accent-soft text-accent-ink", ahead: "bg-accent-soft text-accent-ink", on_track: "bg-sky-50 text-sky-800", behind: "bg-amber-50 text-amber-900" };
-const STATUS_STYLE: Record<PlanStatus, string> = { planned: "bg-slate-100 text-slate-700", drafted: "bg-sky-50 text-sky-800", done: "bg-accent-soft text-accent-ink", waiting_ben: "bg-amber-50 text-amber-900", skipped: "bg-slate-100 text-slate-500", failed: "bg-red-50 text-red-800" };
+const STATUS_STYLE: Record<PlanStatus, string> = { planned: "bg-slate-100 text-slate-700", drafted: "bg-sky-50 text-sky-800", requested: "bg-violet-50 text-violet-800", done: "bg-accent-soft text-accent-ink", waiting_ben: "bg-amber-50 text-amber-900", skipped: "bg-slate-100 text-slate-500", failed: "bg-red-50 text-red-800" };
 const h2 = "flex items-center gap-2 text-xs font-extrabold tracking-[.06em] text-muted uppercase";
 const field = "w-full rounded-lg border border-line px-3 py-2 text-base";
 const button = "inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold";
@@ -40,7 +40,7 @@ export default async function CyclePage({ searchParams }: { searchParams: Promis
     <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-8">
       <Link href="/admin/pilotage" className="text-sm text-muted">← Pilotage</Link>
       <h1 className="mt-3 flex items-center gap-2 text-2xl font-bold"><RefreshCw className="size-6 shrink-0 text-accent" aria-hidden />Cycle de la semaine</h1>
-      <p className="mt-1 text-sm text-muted">Chaque lundi, Claude fixe les objectifs de la semaine à partir de votre cadre, choisit la stratégie et écrit le plan ; ChatGPT écrit les contenus du plan ; les indicateurs sont mesurés chaque heure. Vous gardez le cadre, les arbitrages et les décisions sensibles.</p>
+      <p className="mt-1 text-sm text-muted">Chaque lundi, Claude fixe les objectifs de la semaine à partir de votre cadre, choisit la stratégie et écrit le plan ; ChatGPT écrit les contenus du plan ; chaque matin, le pilote automatique exécute les actions du système et rend compte de chacune ; les indicateurs sont mesurés chaque heure. Vous gardez le cadre, les arbitrages et les décisions sensibles.</p>
       {ok && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{ok}</p>}
       {erreur && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{erreur}</p>}
       {automation !== "on" && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Garde-fous : {automation === "stopped" ? "l’arrêt général est en place" : "le cycle y est éteint"}. Rien ne tourne seul ; vous pouvez toujours écrire le cycle à la main. <Link href="/admin/garde-fous" className="underline">Garde-fous</Link></p>}
@@ -138,6 +138,12 @@ export default async function CyclePage({ searchParams }: { searchParams: Promis
                           {p.topic && <p className="mt-1 text-xs text-muted">Sujet : {p.topic}</p>}
                           {p.postIds?.length ? <p className="mt-1 text-xs"><Link href="/admin/marketing" className="font-semibold underline">Brouillon{p.postIds.length > 1 ? "s" : ""} dans Marketing (n° {p.postIds.join(", ")})</Link></p> : null}
                           {p.note && <p className="mt-1 text-xs text-amber-900">{p.note}</p>}
+                          {weekKey === thisWeek && isOpen(p) && (
+                            <div className="mt-2 flex gap-1.5">
+                              <form action={closePlanItemAction}><input type="hidden" name="itemId" value={p.id} /><input type="hidden" name="status" value="done" /><button className="rounded-lg border border-line bg-white px-2.5 py-1 text-xs font-semibold">Fait</button></form>
+                              <form action={closePlanItemAction}><input type="hidden" name="itemId" value={p.id} /><input type="hidden" name="status" value="skipped" /><button className="rounded-lg border border-line bg-white px-2.5 py-1 text-xs font-semibold text-muted">Abandonner</button></form>
+                            </div>
+                          )}
                         </li>
                       ))}
                     </ul>

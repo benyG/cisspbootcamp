@@ -1,4 +1,4 @@
-import { MessageCircleQuestion, ShieldCheck, BellRing, Lightbulb, Bot, Building2, Rocket, CalendarCheck, Clapperboard, CalendarPlus, Flame, GraduationCap, LayoutDashboard, type LucideIcon, Megaphone, MessageSquareText, PhoneCall, Timer, Users, Wallet } from "lucide-react";
+import { MessageCircleQuestion, ShieldCheck, BellRing, Lightbulb, Bot, Building2, Rocket, CalendarCheck, Clapperboard, CalendarPlus, Flame, GraduationCap, LayoutDashboard, type LucideIcon, Megaphone, MessageSquareText, PhoneCall, RefreshCw, Timer, Users, Wallet } from "lucide-react";
 import Link from "next/link";
 
 import { auth } from "@/auth";
@@ -14,6 +14,7 @@ import { balanceUrl } from "@/lib/registration";
 import { markQuestionAnswered, confirmBalancePayment, confirmManualPayment, unfinishedHandled, followupPostpone, followupSent, inviteToBook, markCallOutcome, releaseHoldAction } from "./actions";
 import { markCampaignDone } from "./cohortes/actions";
 import { markBetDone } from "./analyste/actions";
+import { closePlanItemAction } from "./cycle/actions";
 import { markSessionOutcome, remindSessionBooking } from "./conseil/actions";
 
 export const dynamic = "force-dynamic";
@@ -46,6 +47,7 @@ export default async function AdminHomePage() {
     unfinished: items.filter((i) => i.kind === "unfinished"),
     campaign: items.filter((i) => i.kind === "campaign"),
     analyst: items.filter((i) => i.kind === "analyst"),
+    cycle: items.filter((i) => i.kind === "cycle"),
     mcp: items.filter((i) => i.kind === "mcp"),
     drafts: items.filter((i) => i.kind === "drafts"),
     hot: items.filter((i) => i.kind === "hot"),
@@ -183,6 +185,22 @@ export default async function AdminHomePage() {
           <li key={`d${i.cohortId}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-white px-3.5 py-3">
             <span className="text-sm"><b>{i.count} publication{i.count > 1 ? "s" : ""} LinkedIn proposée{i.count > 1 ? "s" : ""}</b><span className="block text-xs text-muted">{i.cohortName} · gardez-en une, donnez-lui un jour, supprimez les autres</span></span>
             <Link href={`/admin/marketing?cohorte=${i.cohortId}`} className={primary}>Relire</Link>
+          </li>
+        ))}
+      </Group>
+
+      <Group icon={RefreshCw} title="Plan de la semaine : à vous" count={groups.cycle.length}>
+        {groups.cycle.map((i) => i.kind === "cycle" && (
+          <li key={`c${i.itemId}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-white px-3.5 py-3">
+            <span className="min-w-0 text-sm"><b>{i.title}</b><span className="block text-xs text-muted">Prévu {i.dayLabel} · {i.details}</span>{i.note && <span className="block text-xs text-amber-900">{i.note}</span>}</span>
+            <span className="flex gap-1.5">
+              <Link href="/admin/cycle" className={ghost}>Ouvrir</Link>
+              <form action={closePlanItemAction}>
+                <input type="hidden" name="itemId" value={i.itemId} />
+                <input type="hidden" name="from" value="queue" />
+                <button className={primary}>Fait</button>
+              </form>
+            </span>
           </li>
         ))}
       </Group>

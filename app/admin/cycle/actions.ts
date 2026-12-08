@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 
 import { auth } from "@/auth";
 import { CYCLE_MODES, type CycleMode, cycleWeekKey } from "@/lib/cycle/rules";
-import { draftCycleContent, generateCycle, loadCycleSettings, loadStrategy, saveCycleSettings, saveStrategy } from "@/lib/cycle/server";
+import { draftCycleContent, generateCycle, loadCycleSettings, loadStrategy, saveCycleSettings, saveStrategy, updatePlanItem } from "@/lib/cycle/server";
 import { prisma } from "@/lib/db";
 
 async function requireAdmin() {
@@ -51,4 +51,17 @@ export async function draftContentNowAction() {
   revalidatePath("/admin/cycle");
   if (!r.drafted && r.errors.length) back("erreur", r.errors.join(" · "));
   else back("ok", r.drafted ? `${r.drafted} post${r.drafted > 1 ? "s" : ""} écrit${r.drafted > 1 ? "s" : ""} avec ChatGPT : ils attendent dans Marketing, à relire.` : "Rien à écrire : les posts du plan sont déjà en brouillon, ou le plan n’en prévoit pas.");
+}
+
+/** Ben closes an item of the week's plan (his own, or one of the system's): done or dropped. */
+export async function closePlanItemAction(formData: FormData) {
+  await requireAdmin();
+  const itemId = String(formData.get("itemId") ?? "").slice(0, 8);
+  const status = formData.get("status") === "skipped" ? "skipped" : "done";
+  const r = await updatePlanItem(itemId, { status, note: status === "done" ? "Fait par Ben." : "Abandonné par Ben." }, "ben");
+  revalidatePath("/admin/cycle");
+  revalidatePath("/admin");
+  if (!r.ok) back("erreur", r.error);
+  if (formData.get("from") === "queue") redirect("/admin");
+  back("ok", status === "done" ? "Action marquée faite." : "Action abandonnée.");
 }
