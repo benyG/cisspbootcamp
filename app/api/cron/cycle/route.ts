@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { reviewCycle } from "@/lib/cycle/adjust-server";
+import { closeDueCycle } from "@/lib/cycle/report-server";
 import { CYCLE_HOUR_UTC } from "@/lib/cycle/rules";
 import { runCycle } from "@/lib/cycle/server";
 import { env } from "@/lib/env";
@@ -20,9 +21,11 @@ export async function GET(request: NextRequest) {
   }
   const state = automationState(await loadGuardrails(), "cycle");
   if (state !== "on") return NextResponse.json({ cycle: state });
+  // The end of the loop (lot 4e): a finished week gets its report and updates the memory before the next cycle is written.
+  const closed = await closeDueCycle().catch(() => null);
   const cycle = await runCycle().catch(() => "failed" as const);
   // The closed loop (lot 4d): once a day, after the measure and before the pilot's run, the plan is reviewed.
   const now = new Date();
   const review = cycle === "measured" && now.getUTCHours() >= CYCLE_HOUR_UTC ? await reviewCycle(now).catch(() => ({ ok: false as const, error: "failed" })) : null;
-  return NextResponse.json({ cycle, review: review ? (review.ok ? review.skipped ?? { applied: review.applied, proposed: review.proposed } : review.error) : null });
+  return NextResponse.json({ closed, cycle, review: review ? (review.ok ? review.skipped ?? { applied: review.applied, proposed: review.proposed } : review.error) : null });
 }
