@@ -33,7 +33,7 @@ export const AUTOMATIONS = {
   content: { label: "Rythme de contenu (IA)", detail: "Brouillons de publications de la semaine", global: true },
   analyst: { label: "Analyste de la semaine (IA)", detail: "Analyse du dimanche pour le rapport du lundi", global: true },
   cycle: { label: "Cycle de la semaine (IA)", detail: "Objectifs, stratégie et plan du lundi ; mesure chaque jour ; contenus du plan en brouillon", global: true },
-  autoPublish: { label: "Publication autonome (IA)", detail: "Les posts du plan qui passent les contrôles et la relecture de Claude sont programmés seuls sur LinkedIn (réglage dans Cycle de la semaine)", global: true },
+  autoPublish: { label: "Publication autonome (IA)", detail: "Les posts du plan qui passent les contrôles et la relecture de Claude reçoivent leur visuel ; programmés seuls sur LinkedIn, prêts à publier pour WhatsApp (réglage dans Cycle de la semaine)", global: true },
   mondayReport: { label: "Rapport du lundi", detail: "Vous seul le recevez : il continue pendant l’arrêt général", global: false },
   morningDigest: { label: "E-mail du matin", detail: "Ce qui est à faire aujourd’hui et le bilan d’hier : pour vous seul", global: false },
   watch: { label: "Veille du marché (IA)", detail: "Le dimanche, concurrents et nouveautés, pour le rapport du lundi", global: true },

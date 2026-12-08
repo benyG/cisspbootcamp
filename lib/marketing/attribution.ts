@@ -23,6 +23,8 @@ export const MEDIA_KEYS = Object.keys(MEDIA) as [Media, ...Media[]];
 export const MIN_POSTS = 3;
 
 export type PostResult = {
+  /** The post's id (lot 5b: the week's media test reads its own posts). */
+  id?: number;
   channel: string;
   format: string | null;
   pillar: string | null;
