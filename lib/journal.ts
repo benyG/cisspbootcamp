@@ -71,6 +71,14 @@ export const JOURNAL_LABELS: Record<string, string> = {
   mcp_delegation_saved: "Délégation de l’agent modifiée",
   pilot_run: "Passage du pilote automatique",
   pilot_settings_saved: "Pilote automatique réglé",
+  cycle_written: "Cycle de la semaine écrit (Claude)",
+  cycle_content: "Contenus du cycle écrits (ChatGPT)",
+  cycle_plan_update: "Action du plan mise à jour",
+  cycle_settings_saved: "Cadre stratégique modifié",
+  cycle_adjusted: "Point du jour : plan ajusté",
+  cycle_adjustment_decided: "Ajustement du plan accepté ou refusé",
+  cycle_adjustment_reverted: "Ajustement du plan annulé",
+  cycle_adjust_settings_saved: "Périmètre des ajustements modifié",
   admin_reminder: "Rappel administratif envoyé",
   morning_digest: "E-mail du matin envoyé",
 };
@@ -80,7 +88,7 @@ export const JOURNAL_CATEGORIES = {
   sales: { label: "Ventes", match: (t: string) => /^(registration|registered|payment|balance|seat|service|moved|call_|scanner)/.test(t) },
   playbooks: { label: "Playbooks", match: (t: string) => t.startsWith("playbook_") || t === "campaign_done" },
   ai: { label: "IA", match: (t: string) => t.startsWith("ai_") || t === "market_watch" || t === "analyst_done" },
-  mcp: { label: "Claude (MCP)", match: (t: string) => t.startsWith("mcp_") || t.startsWith("pilot_") },
+  mcp: { label: "Claude (MCP)", match: (t: string) => t.startsWith("mcp_") || t.startsWith("pilot_") || t.startsWith("cycle_") },
   admin: { label: "Administratif", match: (t: string) => t.startsWith("admin_") || t === "morning_digest" },
 } as const;
 export type JournalCategory = keyof typeof JOURNAL_CATEGORIES;
