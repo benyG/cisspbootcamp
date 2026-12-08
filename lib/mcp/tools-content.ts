@@ -114,7 +114,7 @@ export const marketingPosts = defineTool({
   name: "marketing_posts",
   title: "Posts : suivi et médias",
   description: [
-    "mark_published / mark_unpublished (postId, media facultatif) : note qu'un post a été publié à la main par Ben (ou annule cette note) ; rien n'est publié par cet outil. media : ce avec quoi il est parti (text, photo, animation, carousel, video), pour savoir quel support ramène des prospects ; set_media (postId, media, null pour effacer) le change seul. results : ce que les posts des 90 derniers jours ont rapporté (visites, analyses ou contacts, rendez-vous, inscriptions), par support, format, canal et pilier (cohortId ou kind cert | ia). Refusé pour remettre en non publié un post programmé (il repartirait au planning) : utilisez schedule_post.",
+    "mark_published / mark_unpublished (postId, media facultatif) : note qu'un post a été publié à la main par Ben (ou annule cette note) ; rien n'est publié par cet outil. media : ce avec quoi il est parti (text, photo, scheme = une scène d'animation en image fixe, animation, carousel, video), pour savoir quel support ramène des prospects ; set_media (postId, media, null pour effacer) le change seul. results : ce que les posts des 90 derniers jours ont rapporté (visites, analyses ou contacts, rendez-vous, inscriptions), par support, format, canal et pilier (cohortId ou kind cert | ia). Refusé pour remettre en non publié un post programmé (il repartirait au planning) : utilisez schedule_post.",
     "set_test_threshold (threshold, 20 à 100) : score au test à partir duquel un prospect est « test réussi » (segments des relances).",
     `generate_visual (postId, scene en une ou deux phrases, headline ≤ ${HEADLINE_MAX} caractères, keyword en vert) : MiniMax dessine la photo, l'application ajoute le titre et la signature au format du canal ; fichiers privés, rien n'est publié.`,
     "generate_video (postId, prompt de 20 à 1 200 caractères, imageId facultatif d'un visuel du post comme première image) : lance un clip MiniMax de 6 s pour un post TikTok ; prêt en quelques minutes, suivre avec refresh_videos.",
@@ -123,7 +123,7 @@ export const marketingPosts = defineTool({
   level: "write",
   input: z.object({
     action: z.enum(["mark_published", "mark_unpublished", "set_media", "results", "set_test_threshold", "generate_visual", "generate_video", "refresh_videos"]),
-    media: z.enum(MEDIA_KEYS).nullable().optional().describe("mark_published, set_media : text, photo, animation, carousel ou video"),
+    media: z.enum(MEDIA_KEYS).nullable().optional().describe("mark_published, set_media : text, photo, scheme, animation, carousel ou video"),
     kind: z.enum(["cert", "ia"]).optional().describe("results : cert (CISSP et CC) ou ia (Bâtisseur IA)"),
     postId: z.number().int().positive().optional(),
     threshold: z.number().int().min(20).max(100).optional(),

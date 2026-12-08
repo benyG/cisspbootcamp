@@ -2087,13 +2087,27 @@ export function drawFrame(ctx: Ctx, storyboard: Storyboard, kit: MotionKit, widt
  * invites to swipe. The signature line fills page after page.
  */
 export function drawCarouselPage(ctx: Ctx, storyboard: Storyboard, kit: MotionKit, width: number, height: number, index: number) {
+  drawStill(ctx, storyboard, kit, width, height, index, true);
+}
+
+/**
+ * A scene as the still visual of a post (Ben, 08/12): a diagram that
+ * explains, instead of a photograph that illustrates. The same settled
+ * drawing as a carousel page, at the channel's size, without page number
+ * or arrow; the signature line is full.
+ */
+export function drawSceneStill(ctx: Ctx, storyboard: Storyboard, kit: MotionKit, width: number, height: number, index: number) {
+  drawStill(ctx, storyboard, kit, width, height, index, false);
+}
+
+function drawStill(ctx: Ctx, storyboard: Storyboard, kit: MotionKit, width: number, height: number, index: number, paged: boolean) {
   const u = width / 1080;
   const vs = videoStyle(storyboard);
   const scene = storyboard.scenes[index];
   const st = vs.scenes[index];
   if (!scene || !st) return;
   const n = storyboard.scenes.length;
-  const progress = n > 1 ? index / (n - 1) : 1;
+  const progress = !paged ? 1 : n > 1 ? index / (n - 1) : 1;
   ctx.save();
   ctx.textAlign = "left";
   drawBackground(ctx, width, height, index * 3.1, progress, vs);
@@ -2105,6 +2119,10 @@ export function drawCarouselPage(ctx: Ctx, storyboard: Storyboard, kit: MotionKi
   // Settled: every part of the scene has arrived; no camera, no transition.
   const settled = { ...st, entrance: st.entrance === "type" ? ("rise" as const) : st.entrance };
   drawScene(ctx, scene, { box, u, local: scene.seconds + 4, duration: scene.seconds, w: width, h: height, k: height >= width * 1.5 ? 1.18 : 1, st: settled, t: index * 3.1, still: true });
+  if (!paged) {
+    ctx.restore();
+    return;
+  }
   // Page number, top right.
   font(ctx, 800, 30 * u, TEXT_FONT);
   ctx.fillStyle = C.green;

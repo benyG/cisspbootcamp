@@ -946,7 +946,7 @@ model MarketingPost {
   video       String? @db.Text
 
   publishedAt DateTime? @map("published_at")
-  /// What the post went out with (lib/marketing/attribution.ts MEDIA): text | photo | animation | carousel | video.
+  /// What the post went out with (lib/marketing/attribution.ts MEDIA): text | photo | scheme | animation | carousel | video.
   media       String?   @db.VarChar(16)
   createdAt   DateTime  @default(now()) @map("created_at")
 
