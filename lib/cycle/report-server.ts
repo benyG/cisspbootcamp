@@ -8,10 +8,15 @@ import { reportIntegrationError } from "@/lib/integration-alerts-server";
 import { MARKETING_MODEL } from "@/lib/marketing/ai";
 import { sendEmail } from "@/lib/messaging/email";
 
+import { postResults } from "@/lib/marketing/data";
+
+import type { Adjustment } from "./adjust";
 import { listAdjustments } from "./adjust-server";
+import { type AutoMedia, gapChange, testArms } from "./media";
+import type { AutoReview } from "./publish";
 import { loadMemory, saveMemory } from "./memory-server";
 import { type CycleReport, REPORT_JSON_SCHEMA, finalResults, memoryForPrompt, mergeMemory, planOutcome, reportEmail, reportOutputSchema } from "./report";
-import { METRICS, PLAN_KINDS, PLAN_STATUS_LABEL, cycleDay, cycleWeekKey } from "./rules";
+import { METRICS, PLAN_KINDS, PLAN_STATUS_LABEL, type PlanItem, cycleDay, cycleWeekKey, latest } from "./rules";
 import { getCycle, loadStrategy } from "./server";
 
 /**
@@ -57,6 +62,7 @@ export async function closeCycle(weekKey: string, now = new Date(), opts: { forc
   const outcome = planOutcome(cycle.plan);
   const reviews = (row?.reviews as Record<string, { diagnosis: string }> | null) ?? {};
   const days = Object.keys(cycle.measurements).sort();
+  const [test, effects] = await Promise.all([weekTest(cycle.plan, now), adjustmentEffects(weekKey, cycle)]);
   const prompt = [
     `Bilan de la semaine du lundi ${weekKey}.`,
     "",
@@ -71,6 +77,9 @@ export async function closeCycle(weekKey: string, now = new Date(), opts: { forc
     "",
     `POINTS DU JOUR : ${Object.keys(reviews).length ? Object.entries(reviews).sort().map(([d, r]) => `${d} : ${r.diagnosis}`).join(" | ") : "aucun"}`,
     `AJUSTEMENTS (JSON) :\n${JSON.stringify(adjustments.map((a) => ({ jour: a.day, ajustement: a.text, pourquoi: a.why, etat: a.status })), null, 1)}`,
+    "",
+    test.length ? `TEST DE LA SEMAINE entre visuels (photo, vidéo animée) sur les posts publiés par le système (JSON) :\n${JSON.stringify(test, null, 1)}\nDis ce qu'il montre, avec prudence si les nombres sont petits, et tiens-en compte dans la mémoire.` : "TEST DE LA SEMAINE : aucun.",
+    effects.length ? `EFFET DES AJUSTEMENTS (écart à la courbe de l'objectif servi, entre le jour de l'ajustement et la fin ; positif = rattrapage) (JSON) :\n${JSON.stringify(effects, null, 1)}\nNe confonds pas coïncidence et cause : un ajustement suivi d'un rattrapage n'en est pas forcément la raison.` : "EFFET DES AJUSTEMENTS : aucun ajustement appliqué.",
     "",
     memoryForPrompt(memory),
     "",
@@ -126,6 +135,8 @@ export async function closeCycle(weekKey: string, now = new Date(), opts: { forc
     plan: outcome,
     adjustments: { applied: count("applied"), proposed: count("proposed"), refused: count("refused"), reverted: count("reverted") },
     memoryChanges,
+    ...(test.length ? { test } : {}),
+    ...(effects.length ? { effects } : {}),
     writtenAt: now.toISOString(),
   };
   await prisma.weeklyCycle.update({ where: { weekKey }, data: { status: "closed", report: report as unknown as Prisma.InputJsonValue } });
@@ -138,6 +149,42 @@ export async function closeCycle(weekKey: string, now = new Date(), opts: { forc
     emailed = (await sendEmail({ to: env.ADMIN_EMAIL, ...mail })).sent;
   }
   return { ok: true, weekKey, emailed };
+}
+
+/** The week's test between visuals (lot 5b): the plan's posts the system published as a test. */
+async function weekTest(plan: readonly PlanItem[], now: Date) {
+  const ids = new Set(plan.flatMap((p) => p.postIds ?? []));
+  if (!ids.size) return [];
+  const tested = await prisma.marketingPost.findMany({ where: { id: { in: [...ids] } }, select: { id: true, autoReview: true } });
+  const arms = new Map(tested.flatMap((p) => { const r = p.autoReview as AutoReview | null; return r?.test && r.media ? [[p.id, r.media] as const] : []; }));
+  if (!arms.size) return [];
+  const audiences = [...new Set(plan.filter((p) => p.postIds?.some((id) => arms.has(id))).map((p) => p.audience))];
+  const results = (await Promise.all(audiences.map((a) => postResults(a, now)))).flat().filter((r) => r.id !== undefined && arms.has(r.id));
+  return testArms(results.map((r) => ({ media: arms.get(r.id!)! as AutoMedia, published: r.published, visitors: r.visitors, leads: r.leads })));
+}
+
+/** How the objectives moved after each applied adjustment (lot 5b), from the day-by-day counts. */
+async function adjustmentEffects(weekKey: string, cycle: NonNullable<Awaited<ReturnType<typeof getCycle>>>) {
+  const rows = await prisma.cycleAdjustment.findMany({ where: { weekKey, status: "applied" }, orderBy: { id: "asc" } });
+  const days = Object.keys(cycle.measurements).sort();
+  if (!rows.length || !days.length) return [];
+  const end = latest(cycle.measurements);
+  const endDay = Math.min(6, Math.round((new Date(`${days.at(-1)}T12:00:00Z`).getTime() - new Date(`${weekKey}T12:00:00Z`).getTime()) / 86_400_000));
+  const out: Array<{ adjustment: string; objective: string; change: number }> = [];
+  const listed = await listAdjustments(weekKey, cycle);
+  for (const row of rows) {
+    const a = row.change as unknown as Adjustment;
+    const keys = a.type === "target" ? [a.objectiveKey] : a.type === "add" ? a.item.objectiveKeys : cycle.plan.find((p) => p.id === a.itemId)?.objectiveKeys ?? [];
+    const thenDay = days.filter((d) => d <= row.day).at(-1);
+    if (!thenDay) continue;
+    const dayThen = Math.round((new Date(`${thenDay}T12:00:00Z`).getTime() - new Date(`${weekKey}T12:00:00Z`).getTime()) / 86_400_000);
+    for (const key of keys) {
+      const o = cycle.output.objectives.find((x) => x.key === key);
+      if (!o) continue;
+      out.push({ adjustment: listed.find((l) => l.id === row.id)?.text ?? a.type, objective: o.title, change: gapChange(o.target, cycle.measurements[thenDay]?.[o.metric] ?? 0, dayThen, end[o.metric] ?? 0, endDay) });
+    }
+  }
+  return out.slice(0, 20);
 }
 
 /**
