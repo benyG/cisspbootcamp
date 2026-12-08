@@ -1,0 +1,30 @@
+/* Commercial training landing; isolated from enterprise and registration pages. */
+.ial .ia-training .training-tint { background: var(--sheet); border-block: 1px solid var(--line); }
+.ial .ia-training .training-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 14px; list-style: none; padding: 0; margin: 0; }
+.ial .ia-training .training-cards > li { min-width: 0; padding: 22px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--paper); }
+.ial .ia-training .training-cards h3 { font: 800 1.55rem/1.05 var(--display); text-transform: uppercase; margin: 0 0 10px; }
+.ial .ia-training .training-cards p { color: var(--ink-2); margin: 0; line-height: 1.5; }
+.ial .ia-training .training-compare { border: 2px solid var(--ink); border-radius: 14px; overflow: hidden; box-shadow: 6px 6px 0 var(--ink); }
+.ial .ia-training .training-compare-head, .ial .ia-training .training-compare-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.ial .ia-training .training-compare-head span, .ial .ia-training .training-compare-row span { padding: 15px 18px; overflow-wrap: anywhere; }
+.ial .ia-training .training-compare-head { background: var(--ink); color: var(--paper); font-weight: 800; }
+.ial .ia-training .training-compare-row { border-top: 1px solid var(--line); background: var(--sheet); }
+.ial .ia-training .training-compare-row span:first-child { color: var(--muted); }
+.ial .ia-training .training-compare-row span:last-child { background: var(--plan-soft); color: var(--ink); font-weight: 700; border-left: 1px solid var(--line); }
+.ial .ia-training .training-system { margin: 32px 0 0; border: 2px solid var(--ink); background: var(--sheet); border-radius: 14px; padding: clamp(16px, 4vw, 32px); display: grid; justify-items: center; text-align: center; gap: 8px; }
+.ial .ia-training .training-system figcaption { font: 800 1.7rem/1.1 var(--display); text-transform: uppercase; margin-bottom: 12px; }
+.ial .ia-training .training-system-layer { width: min(100%, 640px); display: grid; gap: 6px; padding: 16px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--paper); }
+.ial .ia-training .training-system-layer b { font-size: 1.15rem; }
+.ial .ia-training .training-system-layer span { font-size: .94rem; }
+.ial .ia-training .training-system-layer.training-owner { width: min(100%, 380px); background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.ial .ia-training .training-system-layer.training-agents { background: var(--plan-soft); border-color: var(--plan); }
+.ial .ia-training .training-system-arrow { color: var(--green-ink); font-size: 1.45rem; line-height: 1; font-weight: 700; }
+.ial .ia-training .training-system > p { max-width: 58ch; color: var(--muted); font-size: .9rem; margin: 12px 0 0; }
+.ial .ia-training .training-deliverable { border-left: 3px solid var(--green-ink); background: var(--sheet); padding: 12px 14px; margin: 16px 0 0; }
+.ial .ia-training .training-deliverable b { display: block; margin-bottom: 4px; color: var(--green-ink); }
+@media (max-width: 480px) {
+  .ial .ia-training .training-compare-head span, .ial .ia-training .training-compare-row span { padding: 10px; font-size: .88rem; }
+  .ial .ia-training .training-compare { box-shadow: 3px 3px 0 var(--ink); }
+  .ial .ia-training .training-cards > li { padding: 16px; }
+  .ial .ia-training .training-system-layer { padding: 12px; }
+}
