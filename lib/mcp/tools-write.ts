@@ -2,6 +2,8 @@ import { z } from "zod/v4";
 
 import { loadWriterSettings, saveWriterSettings } from "@/lib/ai/writer";
 import { OPENAI_MODEL_PATTERN, chooseWriter } from "@/lib/ai/writer-settings";
+import { cycleWeekKey } from "@/lib/cycle/rules";
+import { draftCycleContent, updatePlanItem } from "@/lib/cycle/server";
 import { createAdCampaign, setAdActive, setAdSpend } from "@/lib/admin-ops/ads";
 import { markBetDone, setBetDecision } from "@/lib/admin-ops/analyst";
 import { createCohort, markCampaignDone, updateCohort } from "@/lib/admin-ops/cohorts";
@@ -463,4 +465,33 @@ export const writerSettings = defineTool({
   },
 });
 
-export const WRITE_TOOLS: readonly ToolDef[] = [updateLead, recordCallOutcomeTool, markFollowupDone, seatHold, draftFollowupTool, suggestPostTopics, writerSettings, generatePosts, editPost, schedulePost, promoCodes, adCampaigns, cohorts, setPlaybookMode, analystDecision, sendTestEmail, animations];
+export const cyclePlan = defineTool({
+  name: "cycle_plan",
+  title: "Plan de la semaine : exécution",
+  description: [
+    "Tenir le plan du cycle de la semaine (voir weekly_cycle) pendant qu'on l'exécute.",
+    "update (itemId, status, note, postIds) : rend compte d'une action du système : done (faite), requested (demande request_* préparée, en validation), waiting_ben (il faut Ben, dire pourquoi dans note), skipped (plus utile, dire pourquoi), failed (échec, dire pourquoi), drafted (contenu écrit, avec postIds). Les actions « ben » ne se ferment pas ici : on peut seulement y ajouter une note.",
+    "draft (itemId) : fait écrire par ChatGPT le post prévu par cette action (brouillon dans Marketing, rien n'est publié) ; l'action passe à « drafted » avec le n° du post.",
+  ].join(" "),
+  level: "write",
+  input: z.object({
+    action: z.enum(["update", "draft"]),
+    itemId: z.string().trim().max(8),
+    status: z.enum(["drafted", "requested", "done", "waiting_ben", "skipped", "failed"]).optional(),
+    note: z.string().trim().max(300).optional().describe("Une phrase pour Ben : ce qui a été fait, ou pourquoi pas"),
+    postIds: z.array(z.number().int().positive()).max(6).optional(),
+  }),
+  run: async ({ action, itemId, status, note, postIds }, { now }) => {
+    if (action === "draft") {
+      const r = await draftCycleContent(cycleWeekKey(now), now, [itemId]);
+      if (!r.drafted) throw new ToolError(r.errors[0] ?? "Rien à écrire pour cette action (pas un post du système encore prévu, ou sans sujet).");
+      return { ok: true, message: "Post écrit avec ChatGPT : brouillon dans Marketing, à publier par une demande ou par Ben." };
+    }
+    if (!status && note === undefined && !postIds?.length) throw new ToolError("Donnez status, note ou postIds.");
+    const r = await updatePlanItem(itemId, { status, note, postIds }, "agent", now);
+    if (!r.ok) throw new ToolError(r.error);
+    return { ok: true, action: { id: r.item.id, titre: r.item.title, etat: r.item.status, note: r.item.note ?? null, posts: r.item.postIds ?? [] } };
+  },
+});
+
+export const WRITE_TOOLS: readonly ToolDef[] = [updateLead, recordCallOutcomeTool, markFollowupDone, seatHold, draftFollowupTool, suggestPostTopics, writerSettings, generatePosts, editPost, schedulePost, promoCodes, adCampaigns, cohorts, setPlaybookMode, analystDecision, sendTestEmail, animations, cyclePlan];

@@ -70,3 +70,41 @@ describe("the week's cycle (Ben, 08/12)", () => {
     expect(latest({})).toEqual({});
   });
 });
+
+import { type PlanItem, applyPlanPatch, dueForAgent, dueForBen, syncWithPosts } from "@/lib/cycle/rules";
+
+const planItem = (over: Partial<PlanItem>): PlanItem => ({ ...item({}), id: "p1", status: "planned", ...over });
+
+describe("executing the plan (lot 4c)", () => {
+  const plan: PlanItem[] = [
+    planItem({ id: "p1", day: 0, priority: 2 }),
+    planItem({ id: "p2", day: 1, priority: 1, status: "drafted", postIds: [10] }),
+    planItem({ id: "p3", day: 3 }),
+    planItem({ id: "p4", day: 0, autonomy: "ben", status: "waiting_ben", kind: "call" }),
+    planItem({ id: "p5", day: 0, status: "done" }),
+  ];
+
+  it("gives the pilot the system's open items due today or before, and Ben his own", () => {
+    expect(dueForAgent(plan, 1).map((p) => p.id)).toEqual(["p1", "p2"]);
+    expect(dueForAgent(plan, 6).map((p) => p.id)).toEqual(["p1", "p2", "p3"]);
+    expect(dueForBen(plan, 0).map((p) => p.id)).toEqual(["p4"]);
+  });
+
+  it("lets the system report on its items, never close Ben's, never reopen or redo a closed one", () => {
+    const done = applyPlanPatch(plan, "p1", { status: "requested", note: "Demande n°12 préparée", postIds: [11] }, "agent");
+    expect(done).toMatchObject({ ok: true, item: { status: "requested", note: "Demande n°12 préparée", postIds: [11] } });
+    expect(applyPlanPatch(plan, "p4", { status: "done" }, "agent")).toMatchObject({ ok: false });
+    expect(applyPlanPatch(plan, "p4", { note: "3 prospects à appeler" }, "agent")).toMatchObject({ ok: true, item: { status: "waiting_ben", note: "3 prospects à appeler" } });
+    expect(applyPlanPatch(plan, "p5", { status: "failed" }, "agent")).toMatchObject({ ok: false });
+    expect(applyPlanPatch(plan, "p1", { status: "planned" }, "agent")).toMatchObject({ ok: false });
+    expect(applyPlanPatch(plan, "p4", { status: "done" }, "ben")).toMatchObject({ ok: true, item: { status: "done" } });
+    expect(applyPlanPatch(plan, "zz", { status: "done" }, "ben")).toMatchObject({ ok: false });
+  });
+
+  it("closes an item by itself when its post went out", () => {
+    const r = syncWithPosts(plan, new Set([10]));
+    expect(r.changed).toBe(1);
+    expect(r.plan.find((p) => p.id === "p2")).toMatchObject({ status: "done", note: "Publié." });
+    expect(syncWithPosts(plan, new Set([99])).changed).toBe(0);
+  });
+});

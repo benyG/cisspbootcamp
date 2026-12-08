@@ -136,8 +136,9 @@ export const cycleOutputSchema = z.object({
 });
 export type CycleOutput = z.infer<typeof cycleOutputSchema>;
 export type PlanItem = CycleOutput["plan"][number] & { id: string; status: PlanStatus; postIds?: number[]; note?: string };
-export type PlanStatus = "planned" | "drafted" | "done" | "waiting_ben" | "skipped" | "failed";
-export const PLAN_STATUS_LABEL: Record<PlanStatus, string> = { planned: "Prévu", drafted: "Contenu prêt (brouillon)", done: "Fait", waiting_ben: "À vous", skipped: "Abandonné", failed: "Échec" };
+export const PLAN_STATUSES = ["planned", "drafted", "requested", "done", "waiting_ben", "skipped", "failed"] as const;
+export type PlanStatus = (typeof PLAN_STATUSES)[number];
+export const PLAN_STATUS_LABEL: Record<PlanStatus, string> = { planned: "Prévu", drafted: "Contenu prêt (brouillon)", requested: "Demande faite (en validation)", done: "Fait", waiting_ben: "À vous", skipped: "Abandonné", failed: "Échec" };
 
 /** The JSON schema given to Claude (strict: every property required). */
 export const CYCLE_JSON_SCHEMA = {
@@ -240,4 +241,58 @@ export function progressOf(target: number, actual: number, day: number): { expec
 export function latest(measurements: Measurements): Partial<Record<Metric, number>> {
   const days = Object.keys(measurements).sort();
   return days.length ? measurements[days[days.length - 1]!]! : {};
+}
+
+// --- Executing the plan (lot 4c) --------------------------------------------------------
+
+/** Statuses an item is still open in: the pilot works on these. */
+const OPEN: readonly PlanStatus[] = ["planned", "drafted", "requested", "waiting_ben"];
+export const isOpen = (p: PlanItem) => OPEN.includes(p.status);
+
+/** What the pilot should work on today: the system's open items due today or before, most urgent first. */
+export function dueForAgent(plan: readonly PlanItem[], day: number): PlanItem[] {
+  return plan.filter((p) => p.autonomy === "agent" && p.day <= day && ["planned", "drafted", "requested"].includes(p.status)).sort((a, b) => a.day - b.day || a.priority - b.priority);
+}
+
+/** What waits for Ben: his open items due today or before. */
+export function dueForBen(plan: readonly PlanItem[], day: number): PlanItem[] {
+  return plan.filter((p) => p.day <= day && p.status === "waiting_ben").sort((a, b) => a.day - b.day || a.priority - b.priority);
+}
+
+export type PlanPatch = { status?: PlanStatus; note?: string; postIds?: number[] };
+
+/**
+ * One change to the plan, by the system (the pilot, an agent) or by Ben.
+ * The system cannot close or reopen an item that is Ben's, nor move an
+ * item back to « planned »: it reports, Ben decides. Returns the new plan.
+ */
+export function applyPlanPatch(plan: readonly PlanItem[], itemId: string, patch: PlanPatch, by: "agent" | "ben"): { ok: true; plan: PlanItem[]; item: PlanItem } | { ok: false; error: string } {
+  const index = plan.findIndex((p) => p.id === itemId);
+  if (index < 0) return { ok: false, error: `Pas d'action ${itemId} dans le plan.` };
+  const current = plan[index]!;
+  if (by === "agent" && patch.status) {
+    if (current.autonomy === "ben") return { ok: false, error: "Cette action est à Ben : le système peut seulement y ajouter une note." };
+    if (patch.status === "planned") return { ok: false, error: "Le système ne remet pas une action à « Prévu »." };
+    if (!isOpen(current)) return { ok: false, error: `Action déjà ${PLAN_STATUS_LABEL[current.status].toLowerCase()}.` };
+  }
+  const item: PlanItem = {
+    ...current,
+    ...(patch.status ? { status: patch.status } : {}),
+    ...(patch.note !== undefined ? { note: patch.note.trim().slice(0, 300) || undefined } : {}),
+    ...(patch.postIds?.length ? { postIds: [...new Set([...(current.postIds ?? []), ...patch.postIds])] } : {}),
+  };
+  const next = plan.slice();
+  next[index] = item;
+  return { ok: true, plan: next, item };
+}
+
+/** What the code can see for itself: an item whose post went out is done. */
+export function syncWithPosts(plan: readonly PlanItem[], published: ReadonlySet<number>): { plan: PlanItem[]; changed: number } {
+  let changed = 0;
+  const next = plan.map((p) => {
+    if (!isOpen(p) || !p.postIds?.some((id) => published.has(id))) return p;
+    changed++;
+    return { ...p, status: "done" as const, note: p.note ?? "Publié." };
+  });
+  return { plan: next, changed };
 }

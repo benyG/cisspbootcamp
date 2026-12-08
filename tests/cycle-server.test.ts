@@ -10,6 +10,7 @@ const db = vi.hoisted(() => ({
     update: vi.fn(async ({ data }: { data: Record<string, unknown> }) => { store.cycle = { ...store.cycle, ...data }; return {}; }),
   },
   cohort: { findFirst: vi.fn(async () => ({ id: 5 })) },
+  marketingPost: { findMany: vi.fn(async () => [] as Array<{ id: number }>) },
   actionLog: { create: vi.fn(async () => ({})) },
 }));
 vi.mock("@/lib/db", () => ({ prisma: db }));
@@ -26,7 +27,7 @@ vi.mock("@anthropic-ai/sdk", () => {
   return { default: Anthropic };
 });
 
-import { cycleProgress, generateCycle, getCycle, measureCycle, runCycle } from "@/lib/cycle/server";
+import { benItemsDue, cycleProgress, generateCycle, getCycle, measureCycle, runCycle, updatePlanItem } from "@/lib/cycle/server";
 
 const answer = {
   summary: "Janvier est en retard : la semaine vise les analyses.",
@@ -96,5 +97,29 @@ describe("writing the week's cycle (Ben, 08/12)", () => {
     expect(Object.keys((await getCycle("2026-12-07"))!.measurements).sort()).toEqual(["2026-12-07", "2026-12-08", "2026-12-09"]);
     store.settings = { mode: "off" };
     expect(await runCycle(new Date("2026-12-09T10:00:00Z"))).toBe("off");
+  });
+});
+
+describe("executing the week's plan (lot 4c)", () => {
+  it("records the pilot's report on an item, keeps Ben's items his, and lists them for his queue", async () => {
+    create.mockResolvedValue(reply(answer));
+    const now = new Date("2026-12-08T07:00:00Z");
+    await generateCycle(now);
+    expect(await updatePlanItem("p1", { status: "requested", note: "Demande n°4" }, "agent", now)).toMatchObject({ ok: true, item: { status: "requested" } });
+    expect(await updatePlanItem("p2", { status: "done" }, "agent", now)).toMatchObject({ ok: false });
+    expect((await benItemsDue(now)).map((p) => p.id)).toEqual(["p2"]);
+    expect(await updatePlanItem("p2", { status: "done" }, "ben", now)).toMatchObject({ ok: true });
+    expect(await benItemsDue(now)).toEqual([]);
+    expect(db.actionLog.create).toHaveBeenCalledWith({ data: { type: "cycle_plan_update", payload: expect.objectContaining({ itemId: "p2", by: "ben", status: "done" }) } });
+  });
+
+  it("marks a post item done once its post is published, when measuring", async () => {
+    store.settings = { mode: "on" };
+    create.mockResolvedValue(reply(answer));
+    const now = new Date("2026-12-08T07:00:00Z");
+    await generateCycle(now);
+    db.marketingPost.findMany.mockResolvedValueOnce([{ id: 77 }]);
+    await measureCycle(new Date("2026-12-09T09:00:00Z"));
+    expect((await getCycle("2026-12-07"))!.plan[0]).toMatchObject({ status: "done", note: "Publié." });
   });
 });
