@@ -15,7 +15,7 @@ import { safeEquals } from "@/lib/tokens";
 import { PROGRESS_DOTS, SIGNATURE } from "../brand";
 import { writeStoryboard } from "./ai";
 import type { MotionKit } from "./draw";
-import { distinctSeeds, hashSeed, newSeed } from "./style";
+import { distinctSeeds, newSeed, seedOf } from "./style";
 import { MAX_SHOTS, MOTION_FORMATS, type MotionFormat, type Storyboard, clipIds, displayUrl, formatForChannel, storyboardSchema } from "./storyboard";
 
 /**
@@ -156,7 +156,7 @@ export async function createAnimation(input: CreateInput): Promise<Result<{ anim
       format: input.format ?? formatForChannel(post?.channel ?? "tiktok"),
       title: written.title,
       // A fresh seed: this video's own look (style.ts).
-      storyboard: JSON.stringify({ ...written.storyboard, seed: newSeed() }),
+      storyboard: JSON.stringify({ ...written.storyboard, seed: newSeed(), sfx: true }),
       createdBy: input.createdBy.slice(0, 80),
     },
   });
@@ -223,7 +223,7 @@ export async function animationVersions(id: number, count = 2): Promise<Result<{
   if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
   const view = toView(row);
   const types = view.storyboard.scenes.map((s) => s.type);
-  const current = view.storyboard.seed ?? hashSeed(JSON.stringify(view.storyboard.scenes.map((s) => [s.type, "text" in s ? s.text : "title" in s ? s.title : ""])));
+  const current = seedOf(view.storyboard);
   const seeds = distinctSeeds(types, Math.min(3, Math.max(1, count)), [current]);
   const base = view.title.replace(/ · style \d+$/, "").slice(0, 100);
   const made: AnimationView[] = [];
