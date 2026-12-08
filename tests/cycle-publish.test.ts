@@ -1,0 +1,135 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { planDate, publishCandidates, resolvePublishSettings, screenPost } from "@/lib/cycle/publish";
+import type { PlanItem } from "@/lib/cycle/rules";
+
+const item = (over: Partial<PlanItem>): PlanItem => ({ id: "p1", day: 3, title: "Post", kind: "post", audience: "cert", channel: "linkedin", objectiveKeys: [], autonomy: "agent", priority: 2, details: "", topic: "Le risque", status: "drafted", postIds: [7], ...over });
+
+describe("screenPost", () => {
+  const ok = "Un manager CISSP ne commence pas par l’outil. Il commence par le risque métier.\n\nEt vous, par quoi commencez-vous ?";
+  it("lets an ordinary post through", () => {
+    expect(screenPost(ok, "cert")).toEqual([]);
+    expect(screenPost("Automatiser une tâche, c’est d’abord la décrire. Bénéfice : une heure par jour.", "ia")).toEqual([]);
+  });
+  it("stops money, urgency, promises and official questions", () => {
+    expect(screenPost(`${ok}\nTarif : 450 USD.`, "cert")).toHaveLength(1);
+    expect(screenPost(`${ok}\nCode promo NOEL.`, "cert")).toHaveLength(1);
+    expect(screenPost(`${ok}\nPlus que 3 places !`, "cert")).toHaveLength(1);
+    expect(screenPost(`${ok}\nRéussite garantie.`, "cert")).toHaveLength(1);
+    expect(screenPost(`${ok}\n92 % de réussite chez nos candidats`, "cert").length).toBeGreaterThan(0);
+    expect(screenPost(`${ok}\nNos vraies questions d’examen.`, "cert")).toHaveLength(1);
+  });
+  it("keeps Ben's name off the Bâtisseur IA side only", () => {
+    expect(screenPost("Ben vous montre comment automatiser.", "ia")).toHaveLength(1);
+    expect(screenPost("Ben vous explique le domaine 1.", "cert")).toEqual([]);
+    expect(screenPost("En partenariat avec Anthropic.", "ia")).toHaveLength(1);
+  });
+  it("checks LinkedIn's length and empty text", () => {
+    expect(screenPost("a".repeat(3001), "cert")[0]).toContain("Trop long");
+    expect(screenPost("  ", "cert")).toEqual(["Texte vide."]);
+  });
+});
+
+describe("publishCandidates", () => {
+  const on = resolvePublishSettings({ mode: "on", maxPerWeek: 2 });
+  const plan = [item({}), item({ id: "p2", day: 1 }), item({ id: "p3", day: 4, priority: 1 }), item({ id: "p4", day: 5, audience: "ia" }), item({ id: "p5", day: 4, status: "planned" }), item({ id: "p6", day: 4, autonomy: "ben" }), item({ id: "p7", day: 4, channel: "whatsapp_status" }), item({ id: "p8", day: 4, postIds: [] })];
+
+  it("defaults to off", () => {
+    expect(resolvePublishSettings(undefined)).toEqual({ mode: "off", maxPerWeek: 3, cert: true, ia: true });
+    expect(publishCandidates(plan, 2, resolvePublishSettings({}), 0)).toEqual([]);
+  });
+  it("takes the system's written LinkedIn posts due after today, earliest first, within the quota", () => {
+    expect(publishCandidates(plan, 2, on, 0).map((p) => p.id)).toEqual(["p1", "p3"]);
+    expect(publishCandidates(plan, 2, on, 1).map((p) => p.id)).toEqual(["p1"]);
+    expect(publishCandidates(plan, 2, on, 2)).toEqual([]);
+  });
+  it("respects the audiences Ben allowed", () => {
+    expect(publishCandidates(plan, 4, resolvePublishSettings({ mode: "on", maxPerWeek: 5, ia: false }), 0)).toEqual([]);
+    expect(publishCandidates(plan, 4, resolvePublishSettings({ mode: "on", maxPerWeek: 5, cert: false }), 0).map((p) => p.id)).toEqual(["p4"]);
+  });
+  it("dates a plan day", () => {
+    expect(planDate("2026-12-07", 3).toISOString()).toBe("2026-12-10T00:00:00.000Z");
+  });
+});
+
+// --- The run --------------------------------------------------------------------------
+
+const store = vi.hoisted(() => ({ settings: {} as Record<string, unknown>, cycle: null as null | Record<string, unknown>, posts: {} as Record<number, Record<string, unknown>> }));
+const db = vi.hoisted(() => ({
+  siteSetting: { findUnique: vi.fn(async ({ where }: { where: { key: string } }) => (where.key === "cycle_publish" ? { value: store.settings } : null)), upsert: vi.fn(async () => ({})) },
+  weeklyCycle: {
+    findUnique: vi.fn(async () => (store.cycle ? { id: 1, status: "active", createdAt: new Date(), updatedAt: new Date(), ...store.cycle } : null)),
+    update: vi.fn(async ({ data }: { data: Record<string, unknown> }) => { store.cycle = { ...store.cycle, ...data }; return {}; }),
+  },
+  marketingPost: {
+    findUnique: vi.fn(async ({ where }: { where: { id: number } }) => store.posts[where.id] ?? null),
+    findMany: vi.fn(async ({ where }: { where: { id: { in: number[] } } }) => where.id.in.map((id) => store.posts[id]).filter(Boolean)),
+    update: vi.fn(async ({ where, data }: { where: { id: number }; data: Record<string, unknown> }) => { store.posts[where.id] = { ...store.posts[where.id], ...data }; return {}; }),
+  },
+  marketingImage: { findFirst: vi.fn(async () => ({ id: 41 })) },
+  actionLog: { create: vi.fn(async () => ({})) },
+}));
+vi.mock("@/lib/db", () => ({ prisma: db }));
+vi.mock("@/lib/linkedin", () => ({ linkedinStatus: vi.fn(async () => ({ state: "connected", name: "Ben", expiresAt: new Date(), expiresSoon: false })) }));
+const planPost = vi.hoisted(() => vi.fn(async (id: number, day: Date) => { store.posts[id] = { ...store.posts[id], scheduledFor: day }; return { ok: true as const, message: "ok" }; }));
+vi.mock("@/lib/marketing/schedule", () => ({ planPost }));
+const sendEmail = vi.hoisted(() => vi.fn(async () => ({ sent: true, id: "e" })));
+vi.mock("@/lib/messaging/email", () => ({ sendEmail }));
+const reviewRequest = vi.hoisted(() => vi.fn(async () => ({ decision: "approve" as "approve" | "escalate", reason: "Conforme." })));
+vi.mock("@/lib/mcp/validator", () => ({ reviewRequest }));
+
+import { runAutoPublish } from "@/lib/cycle/publish-server";
+
+// Tuesday 8 December 2026: day 1 of the week of Monday 7 December.
+const NOW = new Date("2026-12-08T06:10:00Z");
+const post = (id: number, text: string) => ({ id, text, channel: "linkedin", publishedAt: null, linkedinUrn: null, scheduledFor: null, publishError: null, autoReview: null });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  store.settings = { mode: "on", maxPerWeek: 3 };
+  store.cycle = {
+    weekKey: "2026-12-07", mode: "on", frame: {}, model: "m", measurements: {}, reviews: null, report: null,
+    output: { summary: "", objectives: [], strategy: { diagnosis: "", priorities: [], channels: [], contentMix: "", budget: "", risks: [] }, communication: { keyMessage: "", themes: [] }, plan: [] },
+    plan: [item({ id: "p1", day: 2, postIds: [7] }), item({ id: "p2", day: 3, postIds: [8] }), item({ id: "p3", day: 4, postIds: [9] }), item({ id: "p4", day: 1, postIds: [10] })],
+  };
+  store.posts = { 7: post(7, "Le réflexe du manager : le risque d’abord."), 8: post(8, "Dernières places pour janvier !"), 9: post(9, "Gouvernance : qui décide ?"), 10: post(10, "Aujourd’hui même.") };
+});
+
+describe("runAutoPublish", () => {
+  it("schedules what passes, leaves the rest to Ben, notes the plan and e-mails him once", async () => {
+    reviewRequest.mockResolvedValueOnce({ decision: "approve", reason: "Conforme." }).mockResolvedValueOnce({ decision: "escalate", reason: "Ton trop vendeur." });
+    const r = await runAutoPublish(NOW);
+    expect(r).toEqual({ ok: true, scheduled: 1, escalated: 2 });
+    expect(planPost).toHaveBeenCalledTimes(1);
+    expect(planPost).toHaveBeenCalledWith(7, new Date("2026-12-09T00:00:00Z"), 41);
+    // The urgency post never reached Claude; today's post (p4) was not a candidate.
+    expect(reviewRequest).toHaveBeenCalledTimes(2);
+    expect(store.posts[8]!.autoReview).toMatchObject({ decision: "escalated" });
+    expect(store.posts[9]!.autoReview).toMatchObject({ decision: "escalated", reason: "Ton trop vendeur." });
+    expect(store.posts[10]!.autoReview).toBeNull();
+    const notes = (store.cycle!.plan as PlanItem[]).map((p) => p.note ?? "");
+    expect(notes[0]).toContain("Programmé par le système");
+    expect(notes[1]).toContain("Urgence");
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    // A second run looks at nothing again.
+    reviewRequest.mockClear();
+    expect(await runAutoPublish(NOW)).toMatchObject({ scheduled: 0 });
+    expect(reviewRequest).not.toHaveBeenCalled();
+  });
+
+  it("does nothing when off, in trial, or without LinkedIn", async () => {
+    store.settings = { mode: "off" };
+    expect(await runAutoPublish(NOW)).toMatchObject({ skipped: "Publication autonome arrêtée." });
+    store.settings = { mode: "on" };
+    store.cycle!.mode = "trial";
+    expect(await runAutoPublish(NOW)).toMatchObject({ skipped: expect.stringContaining("essai") });
+    expect(planPost).not.toHaveBeenCalled();
+  });
+
+  it("never touches a post Ben already scheduled or unscheduled", async () => {
+    store.posts[7] = { ...store.posts[7]!, autoReview: { decision: "scheduled", reason: "x", at: "" }, scheduledFor: null };
+    store.posts[9] = { ...store.posts[9]!, scheduledFor: new Date("2026-12-11T00:00:00Z") };
+    await runAutoPublish(NOW);
+    expect(planPost).not.toHaveBeenCalled();
+  });
+});

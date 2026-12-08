@@ -957,6 +957,8 @@ model MarketingPost {
   publishError     String?   @map("publish_error") @db.VarChar(300)
   /// Proposed by the content rhythm playbook, not yet validated by Ben.
   autoDraft        Boolean   @default(false) @map("auto_draft")
+  /// Lot 5a: what the autonomous publication decided for this post (lib/cycle/publish.ts AutoReview); null = never looked at.
+  autoReview       Json?     @map("auto_review")
 
   @@index([cohortId, createdAt])
   @@index([scheduledFor])
