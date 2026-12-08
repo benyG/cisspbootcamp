@@ -5,10 +5,12 @@ import { automationState } from "@/lib/guardrails";
 import { loadGuardrails } from "@/lib/guardrails-server";
 import { ADJUSTMENT_TYPES, ADJUST_MODES, ADJUST_MODE_LABEL } from "@/lib/cycle/adjust";
 import { cycleReviews, listAdjustments, loadAdjustSettings } from "@/lib/cycle/adjust-server";
+import { loadMemory } from "@/lib/cycle/memory-server";
+import { CONFIDENCE_LABEL } from "@/lib/cycle/report";
 import { CYCLE_MODES, CYCLE_MODE_LABEL, METRICS, PLAN_KINDS, PLAN_STATUS_LABEL, PROGRESS_LABEL, type PlanStatus, type ProgressState, cycleWeekKey, isOpen } from "@/lib/cycle/rules";
 import { cycleProgress, getCycle, listCycles, loadCycleSettings, loadStrategy } from "@/lib/cycle/server";
 
-import { adjustmentAction, closePlanItemAction, draftContentNowAction, reviewNowAction, saveAdjustSettingsAction, saveFrameAction, writeCycleNowAction } from "./actions";
+import { adjustmentAction, closePlanItemAction, lessonAction, writeReportAction, draftContentNowAction, reviewNowAction, saveAdjustSettingsAction, saveFrameAction, writeCycleNowAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 // Writing the cycle calls Claude, and drafting its posts calls ChatGPT.
@@ -39,6 +41,7 @@ const dayFmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long",
 export default async function CyclePage({ searchParams }: { searchParams: Promise<{ s?: string; ok?: string; erreur?: string }> }) {
   const { s, ok, erreur } = await searchParams;
   const [frame, settings, weeks, guardrails, adjust] = await Promise.all([loadStrategy(), loadCycleSettings(), listCycles(), loadGuardrails(), loadAdjustSettings()]);
+  const memory = await loadMemory();
   const thisWeek = cycleWeekKey(new Date());
   const weekKey = s && weeks.some((w) => w.weekKey === s) ? s : weeks[0]?.weekKey ?? thisWeek;
   const cycle = await getCycle(weekKey);
@@ -163,6 +166,24 @@ export default async function CyclePage({ searchParams }: { searchParams: Promis
               })}
             </div>
           </section>
+          <section className="mt-4 rounded-xl border border-line bg-white p-4 text-sm" id="bilan">
+            <h2 className={h2}>Bilan de la semaine</h2>
+            {cycle.report ? (
+              <>
+                <p className="mt-2 font-semibold">{cycle.report.verdict}</p>
+                <ul className="mt-2 grid gap-1">
+                  {cycle.report.results.map((r) => <li key={r.key}><span className={r.reached ? "text-accent-ink" : "text-amber-900"}>{r.reached ? "✓" : "✗"}</span> {r.title} : <b>{r.actual}</b> / {r.target}{cycle.report?.objectives.find((o) => o.key === r.key)?.comment ? <span className="block text-xs text-muted">{cycle.report.objectives.find((o) => o.key === r.key)!.comment}</span> : null}</li>)}
+                </ul>
+                <p className="mt-2 text-muted">Plan : {cycle.report.plan.counts.done ?? 0} faite(s) sur {cycle.report.plan.total} · ajustements : {cycle.report.adjustments.applied} appliqué(s), {cycle.report.adjustments.refused} refusé(s), {cycle.report.adjustments.reverted} annulé(s)</p>
+                {([["Ce qui a marché", cycle.report.worked], ["Ce qui n’a pas marché", cycle.report.didNot], ["Pour la semaine prochaine", cycle.report.next], ["À vous de décider", cycle.report.forBen]] as const).map(([title, items]) => items.length > 0 && (
+                  <div key={title} className="mt-3"><p className="font-semibold">{title}</p><ul className="mt-1 list-disc pl-5">{items.map((i) => <li key={i}>{i}</li>)}</ul></div>
+                ))}
+                <p className="mt-2 text-xs text-muted">Écrit le {new Date(cycle.report.writtenAt).toLocaleString("fr-FR", { timeZone: "UTC" })} UTC.</p>
+              </>
+            ) : <p className="mt-2 text-muted">Le bilan s’écrit dimanche à partir de 18 h UTC : Claude compare les résultats aux objectifs, en tire des leçons pour la mémoire du système et vous l’envoie par e-mail.</p>}
+            <form action={writeReportAction} className="mt-3"><input type="hidden" name="weekKey" value={cycle.weekKey} /><button className={button}>{cycle.report ? "Réécrire le bilan" : "Écrire le bilan maintenant"}</button></form>
+          </section>
+
           <section className="mt-4 rounded-xl border border-line bg-white p-4" id="ajustements">
             <h2 className={h2}>Ajustements · {ADJUST_MODE_LABEL[adjust.mode].split(" :")[0]}</h2>
             <p className="mt-1 text-sm text-muted">Chaque matin du mardi au samedi, si un objectif est en retard ou une action en échec, Claude fait le point et ajuste le plan. Le système applique seul ce qui est dans son périmètre (ses propres actions, ajouter un post, une vidéo ou un point de mesure) ; les objectifs, vos actions et tout ce qui touche à l’argent vous sont proposés. Tout ajustement appliqué s’annule en un clic.</p>
@@ -212,6 +233,24 @@ export default async function CyclePage({ searchParams }: { searchParams: Promis
                 <button className={`${button} justify-self-start`}>Enregistrer</button>
               </form>
             </details>
+          </section>
+          <section className="mt-4 rounded-xl border border-line bg-white p-4" id="memoire">
+            <h2 className={h2}>Mémoire du système</h2>
+            <p className="mt-1 text-sm text-muted">Les leçons tirées des semaines passées. Claude s’en sert pour écrire chaque cycle et faire le point du jour ; chaque bilan les confirme, les précise ou les oublie. Épinglez celles qui doivent rester telles quelles.</p>
+            {memory.length ? (
+              <ul className="mt-3 grid gap-1.5">
+                {memory.map((l) => (
+                  <li key={l.id} className="rounded-lg border border-line px-3 py-2 text-sm">
+                    <p className="font-semibold">{l.pinned ? "📌 " : ""}{l.text}</p>
+                    <p className="mt-0.5 text-xs text-muted">{l.evidence} · {CONFIDENCE_LABEL[l.confidence]} · semaine du {l.weekKey.split("-").reverse().slice(0, 2).join("/")}</p>
+                    <div className="mt-2 flex gap-1.5">
+                      <form action={lessonAction}><input type="hidden" name="id" value={l.id} /><input type="hidden" name="what" value={l.pinned ? "unpin" : "pin"} /><button className={small}>{l.pinned ? "Désépingler" : "Épingler"}</button></form>
+                      <form action={lessonAction}><input type="hidden" name="id" value={l.id} /><input type="hidden" name="what" value="forget" /><button className={`${small} text-muted`}>Oublier</button></form>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="mt-3 text-sm text-muted">Vide pour l’instant : elle se remplit au premier bilan.</p>}
           </section>
           <p className="mt-3 text-xs text-muted">Écrit par {cycle.model} le {cycle.createdAt.toLocaleString("fr-FR", { timeZone: "UTC" })} UTC · mesuré pour la dernière fois le {Object.keys(cycle.measurements).sort().at(-1) ?? "—"}.</p>
         </>

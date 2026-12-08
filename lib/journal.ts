@@ -79,6 +79,8 @@ export const JOURNAL_LABELS: Record<string, string> = {
   cycle_adjustment_decided: "Ajustement du plan accepté ou refusé",
   cycle_adjustment_reverted: "Ajustement du plan annulé",
   cycle_adjust_settings_saved: "Périmètre des ajustements modifié",
+  cycle_closed: "Bilan de la semaine écrit (Claude)",
+  cycle_memory_edited: "Mémoire du système modifiée",
   admin_reminder: "Rappel administratif envoyé",
   morning_digest: "E-mail du matin envoyé",
   integration_alert: "Alerte : un service externe est en erreur",
