@@ -4,6 +4,7 @@ import { aiBudgetGate, recordAiUsage } from "@/lib/ai-usage-server";
 import type { Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/db";
+import { reportIntegrationError } from "@/lib/integration-alerts-server";
 import { MARKETING_MODEL } from "@/lib/marketing/ai";
 import { type Mode, resolveModes } from "@/lib/playbooks/rules";
 
@@ -58,6 +59,7 @@ export async function generateAnalysis(now = new Date()): Promise<AnalystResult>
     if (!parsed.success) return { ok: false, error: "Réponse de l’analyste illisible. Relancez l’analyse." };
     output = parsed.data;
   } catch (error) {
+    await reportIntegrationError("anthropic", error);
     if (error instanceof Anthropic.APIError) {
       console.error(`[analyst] Claude API ${error.status}: ${error.message}`);
       return { ok: false, error: `Le service d’IA a répondu ${error.status}. Réessayez dans un instant.` };

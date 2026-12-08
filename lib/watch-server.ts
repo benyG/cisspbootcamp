@@ -3,6 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { aiBudgetGate, recordAiUsage } from "@/lib/ai-usage-server";
 import { analystWeekKey } from "@/lib/analyst/rules";
 import { prisma } from "@/lib/db";
+import { reportIntegrationError } from "@/lib/integration-alerts-server";
 import { MARKETING_MODEL } from "@/lib/marketing/ai";
 
 import { WATCH_SYSTEM, type WatchItem, parseWatch } from "./watch";
@@ -48,6 +49,7 @@ export async function runWatch(now = new Date()): Promise<"not_today" | "already
     await prisma.actionLog.create({ data: { type: "market_watch", leadId: null, payload: { week, items } } });
     return "done";
   } catch (error) {
+    await reportIntegrationError("anthropic", error);
     console.error("[watch]", error instanceof Anthropic.APIError ? `${error.status} ${error.message}` : error);
     return "failed";
   }

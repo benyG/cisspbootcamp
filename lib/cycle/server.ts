@@ -4,6 +4,7 @@ import type { Prisma } from "@prisma/client";
 import { aiBudgetGate, recordAiUsage } from "@/lib/ai-usage-server";
 import { buildSnapshot } from "@/lib/analyst/snapshot";
 import { prisma } from "@/lib/db";
+import { reportIntegrationError } from "@/lib/integration-alerts-server";
 import { MARKETING_MODEL } from "@/lib/marketing/ai";
 import { type Dimension, counted, resultsBy } from "@/lib/marketing/attribution";
 import { postResults } from "@/lib/marketing/data";
@@ -234,6 +235,7 @@ export async function generateCycle(now = new Date(), mode?: CycleMode): Promise
     if (!parsed.success) return { ok: false, error: "Réponse illisible. Relancez le cycle." };
     output = parsed.data;
   } catch (error) {
+    await reportIntegrationError("anthropic", error);
     if (error instanceof Anthropic.APIError) {
       console.error(`[cycle] Claude API ${error.status}: ${error.message}`);
       return { ok: false, error: `Le service d'IA a répondu ${error.status}. Réessayez dans un instant.` };

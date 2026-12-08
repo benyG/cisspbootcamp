@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { isServiceReference, markServiceOrderPaid } from "@/lib/consulting";
 import { isDepositReference } from "@/lib/enterprise";
 import { markDepositPaid } from "@/lib/enterprise-server";
+import { reportIntegrationError, reportIntegrationSuccess } from "@/lib/integration-alerts-server";
 import { confirmationFromEvent, parseWebhook } from "@/lib/payments/stripe";
 import { seatReferenceOfBalance } from "@/lib/installments";
 import { markBalancePaid, markRegistrationPaid } from "@/lib/registration";
@@ -23,8 +24,12 @@ export async function POST(request: NextRequest) {
     event = parseWebhook(raw, request.headers.get("stripe-signature"));
   } catch (error) {
     const message = error instanceof Error ? error.message : "signature invalide";
+    // A signed request we cannot verify means our secret differs from Stripe's: every payment would stay unconfirmed.
+    // Unsigned junk (no header) is noise from the internet, not a configuration problem.
+    if (request.headers.get("stripe-signature")) await reportIntegrationError("stripe", { name: "StripeSignatureVerificationError", message: `webhook signature: ${message}` });
     return NextResponse.json({ error: message }, { status: 400 });
   }
+  await reportIntegrationSuccess("stripe", ["webhook_signature"]);
 
   const confirmation = confirmationFromEvent(event);
   if (!confirmation) return NextResponse.json({ received: true, ignored: event.type });

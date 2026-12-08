@@ -1,5 +1,7 @@
 import Stripe from "stripe";
 
+import { reportIntegrationError } from "@/lib/integration-alerts-server";
+
 /**
  * Stripe Checkout for card payments — SPECS A4.
  *
@@ -37,7 +39,17 @@ export type CheckoutInput = {
 
 /** One-off card payment; the registration reference rides along as metadata. */
 export async function createCheckoutSession(input: CheckoutInput): Promise<{ id: string; url: string }> {
-  const session = await stripe().checkout.sessions.create({
+  const session = await stripe().checkout.sessions.create(checkoutParams(input)).catch(async (error: unknown) => {
+    await reportIntegrationError("stripe", error);
+    throw error;
+  });
+
+  if (!session.url) throw new Error("Stripe n'a pas renvoyé d'URL de paiement.");
+  return { id: session.id, url: session.url };
+}
+
+function checkoutParams(input: CheckoutInput): Stripe.Checkout.SessionCreateParams {
+  return {
     mode: "payment",
     customer_email: input.customerEmail,
     client_reference_id: input.reference,
@@ -56,10 +68,7 @@ export async function createCheckoutSession(input: CheckoutInput): Promise<{ id:
     cancel_url: input.cancelUrl,
     // Card only for now; Stripe's local methods can be enabled later from the dashboard.
     payment_method_types: ["card"],
-  });
-
-  if (!session.url) throw new Error("Stripe n'a pas renvoyé d'URL de paiement.");
-  return { id: session.id, url: session.url };
+  };
 }
 
 /**

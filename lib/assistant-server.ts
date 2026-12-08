@@ -10,6 +10,7 @@ import { automationRuns } from "@/lib/guardrails";
 import { loadGuardrails } from "@/lib/guardrails-server";
 import { IA_FAQ } from "@/lib/ia-landing";
 import { iaUrl } from "@/lib/ia-domain";
+import { reportIntegrationError } from "@/lib/integration-alerts-server";
 import { sendEmail } from "@/lib/messaging/email";
 import { PROGRAMS } from "@/lib/programs";
 import { SITE_DEFAULTS, loadSiteSettings } from "@/lib/site-settings";
@@ -106,6 +107,7 @@ export async function askAssistant(input: { conversationId: string | null; messa
     });
     return { ok: true, conversationId: conversation.id, answer: parsed.data.answer, links, handOver: escalate, remaining: Math.max(0, MAX_TURNS - turns) };
   } catch (error) {
+    await reportIntegrationError("anthropic", error);
     console.error("[assistant]", error instanceof Anthropic.APIError ? `${error.status} ${error.message}` : error);
     return { ok: false, conversationId: conversation.id, handOver: true, reason: "error" };
   }

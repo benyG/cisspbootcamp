@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 
 import { aiBudgetGate, recordAiUsage } from "@/lib/ai-usage-server";
 import { prisma } from "@/lib/db";
+import { reportIntegrationError } from "@/lib/integration-alerts-server";
 import { MARKETING_MODEL } from "@/lib/marketing/ai";
 import { ALL_TOOLS } from "@/lib/mcp/catalog";
 import { handleMessage, toolListing } from "@/lib/mcp/protocol";
@@ -87,6 +88,7 @@ export async function runPilotAgent(input: { mode: Exclude<PilotMode, "off">; br
         messages,
       });
     } catch (error) {
+      await reportIntegrationError("anthropic", error);
       console.error("[pilot]", error instanceof Anthropic.APIError ? `${error.status} ${error.message}` : error);
       return { status: "failed", report: "", actions, error: error instanceof Anthropic.APIError ? `Le service d'IA a répondu ${error.status}.` : "L'appel à l'IA a échoué." };
     }
