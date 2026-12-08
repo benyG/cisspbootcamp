@@ -6,6 +6,8 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { ADJUST_MODES } from "@/lib/cycle/adjust";
 import { forgetLesson, pinLesson } from "@/lib/cycle/memory-server";
+import { PUBLISH_MODES } from "@/lib/cycle/publish";
+import { loadPublishSettings, runAutoPublish, savePublishSettings } from "@/lib/cycle/publish-server";
 import { closeCycle } from "@/lib/cycle/report-server";
 import { decideAdjustment, loadAdjustSettings, reviewCycle, saveAdjustSettings, undoAdjustment } from "@/lib/cycle/adjust-server";
 import { CYCLE_MODES, type CycleMode, cycleWeekKey } from "@/lib/cycle/rules";
@@ -131,4 +133,31 @@ export async function lessonAction(formData: FormData) {
   revalidatePath("/admin/cycle");
   if (!ok) back("erreur", "Leçon introuvable.");
   back("ok", what === "forget" ? "Leçon oubliée : le système ne s’en servira plus." : what === "pin" ? "Leçon épinglée : le bilan ne la modifiera pas." : "Leçon désépinglée.");
+}
+
+// --- Autonomous publication (lot 5a) ---------------------------------------------------
+
+/** Ben's perimeter for the system's own publications. */
+export async function savePublishSettingsAction(formData: FormData) {
+  await requireAdmin();
+  const before = await loadPublishSettings();
+  const mode = String(formData.get("mode") ?? "off");
+  const after = await savePublishSettings({
+    mode: (PUBLISH_MODES as readonly string[]).includes(mode) ? mode : "off",
+    maxPerWeek: Math.min(14, Math.max(0, int(formData.get("maxPerWeek")))),
+    cert: formData.get("cert") === "on",
+    ia: formData.get("ia") === "on",
+  });
+  await prisma.actionLog.create({ data: { type: "cycle_publish_settings_saved", payload: { before, after } } });
+  revalidatePath("/admin/cycle");
+  redirect(`/admin/cycle?ok=${encodeURIComponent("Publication autonome enregistrée.")}#publication`);
+}
+
+/** « Programmer maintenant »: the system looks at the plan's written posts now. */
+export async function publishNowAction() {
+  await requireAdmin();
+  const r = await runAutoPublish(new Date());
+  revalidatePath("/admin/cycle");
+  if (!r.ok) back("erreur", r.error);
+  else redirect(`/admin/cycle?ok=${encodeURIComponent(r.skipped ?? `${r.scheduled} post(s) programmé(s), ${r.escalated} laissé(s) à votre relecture.`)}#publication`);
 }

@@ -6,11 +6,14 @@ import { loadGuardrails } from "@/lib/guardrails-server";
 import { ADJUSTMENT_TYPES, ADJUST_MODES, ADJUST_MODE_LABEL } from "@/lib/cycle/adjust";
 import { cycleReviews, listAdjustments, loadAdjustSettings } from "@/lib/cycle/adjust-server";
 import { loadMemory } from "@/lib/cycle/memory-server";
+import { PUBLISH_MODES, PUBLISH_MODE_LABEL } from "@/lib/cycle/publish";
+import { autoPublished, loadPublishSettings } from "@/lib/cycle/publish-server";
+import { linkedinStatus } from "@/lib/linkedin";
 import { CONFIDENCE_LABEL } from "@/lib/cycle/report";
 import { CYCLE_MODES, CYCLE_MODE_LABEL, METRICS, PLAN_KINDS, PLAN_STATUS_LABEL, PROGRESS_LABEL, type PlanStatus, type ProgressState, cycleWeekKey, isOpen } from "@/lib/cycle/rules";
 import { cycleProgress, getCycle, listCycles, loadCycleSettings, loadStrategy } from "@/lib/cycle/server";
 
-import { adjustmentAction, closePlanItemAction, lessonAction, writeReportAction, draftContentNowAction, reviewNowAction, saveAdjustSettingsAction, saveFrameAction, writeCycleNowAction } from "./actions";
+import { adjustmentAction, closePlanItemAction, lessonAction, publishNowAction, savePublishSettingsAction, writeReportAction, draftContentNowAction, reviewNowAction, saveAdjustSettingsAction, saveFrameAction, writeCycleNowAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 // Writing the cycle calls Claude, and drafting its posts calls ChatGPT.
@@ -41,12 +44,13 @@ const dayFmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long",
 export default async function CyclePage({ searchParams }: { searchParams: Promise<{ s?: string; ok?: string; erreur?: string }> }) {
   const { s, ok, erreur } = await searchParams;
   const [frame, settings, weeks, guardrails, adjust] = await Promise.all([loadStrategy(), loadCycleSettings(), listCycles(), loadGuardrails(), loadAdjustSettings()]);
-  const memory = await loadMemory();
+  const [memory, publish, linkedin] = await Promise.all([loadMemory(), loadPublishSettings(), linkedinStatus()]);
+  const publishing = automationState(guardrails, "autoPublish");
   const thisWeek = cycleWeekKey(new Date());
   const weekKey = s && weeks.some((w) => w.weekKey === s) ? s : weeks[0]?.weekKey ?? thisWeek;
   const cycle = await getCycle(weekKey);
   const progress = cycle ? cycleProgress(cycle) : [];
-  const [adjustments, reviews] = cycle ? await Promise.all([listAdjustments(weekKey, cycle), cycleReviews(weekKey)]) : [[], []];
+  const [adjustments, reviews, published] = cycle ? await Promise.all([listAdjustments(weekKey, cycle), cycleReviews(weekKey), autoPublished(weekKey, cycle)]) : [[], [], []];
   const automation = automationState(guardrails, "cycle");
   const titles = new Map(cycle?.output.objectives.map((o) => [o.key, o.title]) ?? []);
 
@@ -234,6 +238,39 @@ export default async function CyclePage({ searchParams }: { searchParams: Promis
               </form>
             </details>
           </section>
+          <section className="mt-4 rounded-xl border border-line bg-white p-4" id="publication">
+            <h2 className={h2}>Publication autonome · {PUBLISH_MODE_LABEL[publish.mode].split(" :")[0]}</h2>
+            <p className="mt-1 text-sm text-muted">Les posts LinkedIn du plan écrits par ChatGPT passent des contrôles fixes (jamais de prix, d’urgence, de promesse de réussite, ni de nom de Ben côté Bâtisseur IA), puis la relecture de Claude. S’ils passent, ils sont programmés pour leur jour, au moins la veille : vous recevez un e-mail et pouvez les déprogrammer dans Marketing. Sinon, ils attendent votre relecture.</p>
+            {publish.mode === "on" && (linkedin.state !== "connected" || publishing !== "on" || cycle.mode !== "on") && (
+              <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">En pause : {linkedin.state !== "connected" ? <>LinkedIn n’est pas connecté (<Link href="/admin/parametres/linkedin" className="underline">connecter LinkedIn</Link>).</> : publishing !== "on" ? <>coupée dans les <Link href="/admin/garde-fous" className="underline">garde-fous</Link>.</> : "le cycle est en Essai : passez-le en Actif."}</p>
+            )}
+            {published.length > 0 && (
+              <ul className="mt-3 grid gap-1.5 text-sm">
+                {published.map((p) => (
+                  <li key={p.postId} className="rounded-lg border border-line px-3 py-2">
+                    <span className="font-semibold">Post n° {p.postId} · {p.publishedAt ? "publié" : p.review.decision === "scheduled" ? (p.scheduledFor ? `programmé le ${dayFmt.format(p.scheduledFor)}` : "déprogrammé par vous") : "laissé à votre relecture"}</span>
+                    <span className="block text-xs text-muted">{p.review.reason}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {weekKey === thisWeek && publish.mode === "on" && <form action={publishNowAction} className="mt-3"><button className={button}>Programmer maintenant</button></form>}
+            <details className="mt-3 text-sm">
+              <summary className="cursor-pointer font-semibold">Périmètre de publication</summary>
+              <form action={savePublishSettingsAction} className="mt-2 grid gap-3">
+                <fieldset className="grid gap-1.5"><legend className="mb-1 font-medium">Mode</legend>
+                  {PUBLISH_MODES.map((m) => <label key={m} className="flex items-start gap-2"><input type="radio" name="mode" value={m} defaultChecked={publish.mode === m} className="mt-1" /><span>{PUBLISH_MODE_LABEL[m]}</span></label>)}
+                </fieldset>
+                <label className="grid gap-1"><span className="font-medium">Posts programmés seuls, par semaine</span><input name="maxPerWeek" type="number" min={0} max={14} defaultValue={publish.maxPerWeek} className={field} /></label>
+                <fieldset className="grid gap-1.5"><legend className="mb-1 font-medium">Pour</legend>
+                  <label className="flex items-center gap-2"><input type="checkbox" name="cert" defaultChecked={publish.cert} />CISSP / CC</label>
+                  <label className="flex items-center gap-2"><input type="checkbox" name="ia" defaultChecked={publish.ia} />Bâtisseur IA</label>
+                </fieldset>
+                <button className={`${button} justify-self-start`}>Enregistrer</button>
+              </form>
+            </details>
+          </section>
+
           <section className="mt-4 rounded-xl border border-line bg-white p-4" id="memoire">
             <h2 className={h2}>Mémoire du système</h2>
             <p className="mt-1 text-sm text-muted">Les leçons tirées des semaines passées. Claude s’en sert pour écrire chaque cycle et faire le point du jour ; chaque bilan les confirme, les précise ou les oublie. Épinglez celles qui doivent rester telles quelles.</p>

@@ -81,6 +81,8 @@ export const JOURNAL_LABELS: Record<string, string> = {
   cycle_adjust_settings_saved: "Périmètre des ajustements modifié",
   cycle_closed: "Bilan de la semaine écrit (Claude)",
   cycle_memory_edited: "Mémoire du système modifiée",
+  cycle_autopublish: "Publication autonome : post programmé ou laissé à Ben",
+  cycle_publish_settings_saved: "Publication autonome réglée",
   admin_reminder: "Rappel administratif envoyé",
   morning_digest: "E-mail du matin envoyé",
   integration_alert: "Alerte : un service externe est en erreur",
