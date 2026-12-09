@@ -38,7 +38,7 @@ export function resolvePublishSettings(raw: unknown): PublishSettings {
 }
 
 /** Channels the system publishes on by itself (an API it is connected to). */
-export const AUTO_PUBLISH_CHANNELS = ["linkedin"] as const;
+export const AUTO_PUBLISH_CHANNELS = ["linkedin", "facebook", "instagram"] as const;
 /**
  * Channels with no publishing API the app can use (WhatsApp has none for
  * statuses and groups): the system makes the whole post, text and visual,

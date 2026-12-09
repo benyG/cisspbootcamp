@@ -77,6 +77,8 @@ const db = vi.hoisted(() => ({
 vi.mock("@/lib/db", () => ({ prisma: db }));
 const linkedinStatus = vi.hoisted(() => vi.fn(async () => ({ state: "connected" as string, name: "Ben", expiresAt: new Date(), expiresSoon: false })));
 vi.mock("@/lib/linkedin", () => ({ linkedinStatus }));
+const metaStatus = vi.hoisted(() => vi.fn(async () => ({ state: "not_configured" }) as { state: string; page?: string; instagram?: string | null }));
+vi.mock("@/lib/meta", () => ({ metaStatus }));
 const generatePostVisual = vi.hoisted(() => vi.fn(async () => ({ ok: true as const, images: [{ id: 55, headline: "", createdAt: "" }] })));
 vi.mock("@/lib/admin-ops/content", () => ({ generatePostVisual }));
 const minimaxEnabled = vi.hoisted(() => vi.fn(() => true));
@@ -218,6 +220,16 @@ describe("runAutoPublish", () => {
     expect(generatePostVisual).toHaveBeenCalled();
     expect(planPost).toHaveBeenCalledWith(7, new Date("2026-12-10T00:00:00Z"), 55, null);
     expect(store.posts[7]!.autoReview).toMatchObject({ decision: "scheduled", media: "photo", mediaWhy: expect.stringContaining("photo de marque à la place") });
+  });
+
+  it("schedules on Instagram once Facebook and Instagram are connected (lot 8)", async () => {
+    store.cycle!.plan = [item({ id: "i1", day: 3, postIds: [12], channel: "instagram" })];
+    store.posts[12] = post(12, "Le risque d’abord, avant l’outil.", "instagram");
+    expect(await runAutoPublish(NOW)).toMatchObject({ scheduled: 0 });
+    expect(store.posts[12]!.autoReview).toBeNull();
+    metaStatus.mockResolvedValueOnce({ state: "connected", page: "CISSP Bootcamp", instagram: "cisspbootcamp" });
+    expect(await runAutoPublish(NOW)).toMatchObject({ scheduled: 1 });
+    expect(planPost).toHaveBeenCalledWith(12, new Date("2026-12-10T00:00:00Z"), 41, null);
   });
 
   it("does nothing when off or in trial", async () => {
