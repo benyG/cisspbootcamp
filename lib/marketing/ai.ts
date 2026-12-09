@@ -71,6 +71,8 @@ const CHANNEL_RULES: Record<Channel, string> = {
   whatsapp_status: "Statut WhatsApp : 25 à 60 mots, lisible sur téléphone. Une situation ou un bénéfice clair, le nom de l'offre, puis le CTA et [LIEN]. Aucun hashtag.",
   whatsapp_group: "Groupe WhatsApp : 60 à 120 mots. Présente d'emblée ce que le sujet concerne et pourquoi il mérite l'attention du groupe. Apporte une idée utile, nomme l'offre, termine par le CTA et [LIEN]. Aucun hashtag.",
   tiktok: "TikTok : montre ou dis le sujet et l'enjeu dans les deux premières secondes. Le storyboard présente l'offre et l'action. Légende autonome de 20 à 50 mots avec le CTA et [LIEN]. Trois à cinq hashtags pertinents en fin.",
+  facebook: "Page Facebook : 60 à 150 mots. La première phrase donne le sujet et son enjeu. Paragraphes courts, ton direct, CTA final et [LIEN]. Un à trois hashtags au plus.",
+  instagram: "Instagram : légende de 60 à 150 mots ; la première ligne accroche (elle seule est visible avant « plus »). Les liens ne sont pas cliquables dans une légende : termine par le CTA, puis [LIEN] sur sa propre ligne. Trois à huit hashtags pertinents en fin.",
 };
 
 export type Variant = {

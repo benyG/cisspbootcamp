@@ -22,6 +22,12 @@ const schema = z.object({
   LINKEDIN_CLIENT_SECRET: z.string().default(""),
   /** Posts API version, YYYYMM; LinkedIn retires versions after about a year. */
   LINKEDIN_API_VERSION: z.string().default("202608"),
+  // Facebook Page and Instagram (lot 8): a Meta app, Facebook Login; the Page token is sealed in the database.
+  META_APP_ID: z.string().default(""),
+  META_APP_SECRET: z.string().default(""),
+  META_GRAPH_VERSION: z.string().default("v26.0"),
+  /** When Ben manages several Pages: the one to publish on (its id). Empty = the first one. */
+  META_PAGE_ID: z.string().default(""),
 });
 
 export type Env = z.infer<typeof schema>;

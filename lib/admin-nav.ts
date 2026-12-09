@@ -97,6 +97,7 @@ export const ADMIN_NAV: AdminNavCategory[] = [
       { href: "/admin/marketing/calendrier", label: "Calendrier de communication", icon: CalendarDays },
       { href: "/admin/publicite", label: "Pub payante", icon: BadgeDollarSign },
       { href: "/admin/parametres/linkedin", label: "LinkedIn", icon: Share2 },
+      { href: "/admin/parametres/meta", label: "Facebook et Instagram", icon: Share2 },
       { href: "/admin/temoignages", label: "Témoignages", icon: MessageSquareQuote },
       { href: "/admin/parametres/site", label: "Page d'accueil", icon: Settings2 },
     ],

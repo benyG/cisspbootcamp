@@ -9,7 +9,7 @@
  */
 
 /** Ids are the ones of lib/health/checks.ts, so the fix texts of the Santé page are reused. */
-export const ALERT_SERVICES = ["calendar", "email", "stripe", "netticket", "anthropic", "openai", "linkedin", "minimax", "blob", "stream", "examboot", "motion_render", "cron", "admin_login", "ia_domain"] as const;
+export const ALERT_SERVICES = ["calendar", "email", "stripe", "netticket", "anthropic", "openai", "linkedin", "meta", "minimax", "blob", "stream", "examboot", "motion_render", "cron", "admin_login", "ia_domain"] as const;
 export type AlertService = (typeof ALERT_SERVICES)[number];
 
 export type AlertCause = "invalid_key" | "no_credit" | "reconnect" | "rate_limit" | "provider_down" | "webhook_signature" | "rejected" | "config";
@@ -24,7 +24,7 @@ export const CALL_ONLY_CAUSES: readonly AlertCause[] = ["no_credit", "webhook_si
 export const ALERT_TIME_ZONE = "Africa/Douala";
 
 /** Services whose credentials are OAuth connections: a refusal means « reconnect », not « new key ». */
-const OAUTH_SERVICES: readonly AlertService[] = ["calendar", "linkedin"];
+const OAUTH_SERVICES: readonly AlertService[] = ["calendar", "linkedin", "meta"];
 
 export const CAUSE_LABELS: Record<AlertCause, string> = {
   invalid_key: "clé API refusée (invalide, expirée ou révoquée)",
@@ -53,6 +53,7 @@ export const CAUSE_SHORT: Record<AlertCause, string> = {
 export const SERVICE_LINKS: Partial<Record<AlertService, { admin?: string; billing?: string; keys?: string; webhooks?: string }>> = {
   calendar: { admin: "/admin/parametres/google" },
   linkedin: { admin: "/admin/parametres/linkedin" },
+  meta: { admin: "/admin/parametres/meta" },
   email: { billing: "https://resend.com/settings/billing", keys: "https://resend.com/api-keys" },
   stripe: { keys: "https://dashboard.stripe.com/apikeys", webhooks: "https://dashboard.stripe.com/webhooks" },
   anthropic: { billing: "https://console.anthropic.com/settings/billing", keys: "https://console.anthropic.com/settings/keys" },

@@ -4,6 +4,7 @@ import { generatePostVisual } from "@/lib/admin-ops/content";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { linkedinStatus } from "@/lib/linkedin";
+import { metaStatus } from "@/lib/meta";
 import { counted, resultsBy } from "@/lib/marketing/attribution";
 import { CHANNELS, type Channel } from "@/lib/marketing/plan";
 import { HEADLINE_MAX } from "@/lib/marketing/brand";
@@ -52,13 +53,15 @@ export async function runAutoPublish(now = new Date()): Promise<PublishRun> {
   const cycle = await getCycle(weekKey);
   if (!cycle) return { ok: true, skipped: "Pas de cycle cette semaine.", scheduled: 0, escalated: 0 };
   if (cycle.mode !== "on") return { ok: true, skipped: "Cycle en essai : rien ne se publie seul.", scheduled: 0, escalated: 0 };
-  const linkedinUp = (await linkedinStatus(now)).state === "connected";
+  // Which publishing channels are connected now (lot 8: Facebook and Instagram too).
+  const [li, meta] = await Promise.all([linkedinStatus(now), metaStatus()]);
+  const up: Record<string, boolean> = { linkedin: li.state === "connected", facebook: meta.state === "connected", instagram: meta.state === "connected" && Boolean(meta.instagram) };
 
   const scheduledThisWeek = (await autoPublished(weekKey, cycle)).filter((p) => p.review.decision !== "escalated").length;
   const candidates = publishCandidates(cycle.plan, cycleDay(now), settings, scheduledThisWeek);
 
   const notes = new Map<string, string>();
-  const scheduled: Array<{ day: Date; text: string; media: AutoMedia }> = [];
+  const scheduled: Array<{ day: Date; text: string; media: AutoMedia; channel: string }> = [];
   const ready: Array<{ day: Date; text: string; media: AutoMedia; channel: string }> = [];
   const rowsCache = new Map<"cert" | "ia", Awaited<ReturnType<typeof mediaRows>>>();
   let escalated = 0;
@@ -85,7 +88,7 @@ export async function runAutoPublish(now = new Date()): Promise<PublishRun> {
       return;
     }
     await prisma.marketingPost.update({ where: { id: post.id }, data: { media: pick.media } });
-    scheduled.push({ day, text: post.text, media: pick.media });
+    scheduled.push({ day, text: post.text, media: pick.media, channel: post.channel });
     notes.set(item.id, `Programmé par le système pour ${dayFmt.format(day)}, avec ${what} (relu par Claude : ${reason})`);
     await decide({ decision: "scheduled", ...base });
   };
@@ -131,8 +134,8 @@ export async function runAutoPublish(now = new Date()): Promise<PublishRun> {
     if (!post || post.publishedAt || post.linkedinUrn || post.scheduledFor || post.publishError || post.autoReview) continue;
     const day = planDate(weekKey, item.day);
     const auto = (AUTO_PUBLISH_CHANNELS as readonly string[]).includes(post.channel);
-    // LinkedIn disconnected: its posts wait (the integration alert tells Ben); WhatsApp ones are still made.
-    if (auto && !linkedinUp) continue;
+    // A channel disconnected: its posts wait (the integration alert tells Ben); WhatsApp ones are still made.
+    if (auto && !up[post.channel]) continue;
     const decide = decider(item, post.id);
 
     const stops = screenPost(post.text, item.audience);
@@ -143,8 +146,8 @@ export async function runAutoPublish(now = new Date()): Promise<PublishRun> {
       continue;
     }
     const review = await reviewRequest({
-      kindLabel: auto ? "Publication LinkedIn autonome" : "Post WhatsApp préparé pour Ben",
-      summary: `${auto ? "Publier sur LinkedIn" : `Préparer pour ${CHANNELS[post.channel as Channel]?.label ?? post.channel}`} le ${dayFmt.format(day)}, sans relecture de Ben, ce post écrit pour ${item.audience === "ia" ? "le Bâtisseur IA (Ben n'est jamais nommé)" : "les bootcamps CISSP et CC de Ben"}, action « ${item.title} » du plan de la semaine.`,
+      kindLabel: auto ? `Publication ${CHANNELS[post.channel as Channel]?.label ?? post.channel} autonome` : "Post WhatsApp préparé pour Ben",
+      summary: `${auto ? `Publier sur ${CHANNELS[post.channel as Channel]?.label ?? post.channel}` : `Préparer pour ${CHANNELS[post.channel as Channel]?.label ?? post.channel}`} le ${dayFmt.format(day)}, sans relecture de Ben, ce post écrit pour ${item.audience === "ia" ? "le Bâtisseur IA (Ben n'est jamais nommé)" : "les bootcamps CISSP et CC de Ben"}, action « ${item.title} » du plan de la semaine.`,
       payload: { texte: post.text, jour: day.toISOString().slice(0, 10), public: item.audience, sujet: item.topic, canal: post.channel },
       clientName: "Cycle de la semaine",
     });
@@ -186,7 +189,7 @@ export async function runAutoPublish(now = new Date()): Promise<PublishRun> {
         "Bonjour Ben,",
         "",
         "Ces posts du plan de la semaine ont passé les contrôles et la relecture de Claude ; chacun a son visuel.",
-        ...(scheduled.length ? ["", "Programmés sur LinkedIn (ils partent seuls) :", ...scheduled.map(line), `Pour en retirer un avant son jour : ${base}/admin/marketing (« Déprogrammer »).`] : []),
+        ...(scheduled.length ? ["", "Programmés (ils partent seuls) :", ...scheduled.map((r) => `${line(r)} (${CHANNELS[r.channel as Channel]?.label ?? r.channel})`), `Pour en retirer un avant son jour : ${base}/admin/marketing (« Déprogrammer »).`] : []),
         ...(ready.length ? ["", "Prêts à publier par vous (WhatsApp n’a pas de publication automatique) :", ...ready.map((r) => `${line(r)} (${CHANNELS[r.channel as Channel]?.label ?? r.channel})`), `Ils sont dans votre file d’actions : ${base}/admin`] : []),
         "",
         `Pour arrêter la publication autonome : ${base}/admin/cycle#publication`,

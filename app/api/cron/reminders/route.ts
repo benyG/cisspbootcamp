@@ -15,7 +15,6 @@ import { sendResultReminders } from "@/lib/followups-auto";
 import { processSeatHolds } from "@/lib/seat-holds";
 import { sendMondayReport } from "@/lib/pilotage-server";
 import { runPlaybooks } from "@/lib/playbooks/server";
-import { publishDuePosts } from "@/lib/marketing/schedule";
 import { safeEquals } from "@/lib/tokens";
 import { automationRuns } from "@/lib/guardrails";
 import { guarded, loadGuardrails } from "@/lib/guardrails-server";
@@ -54,7 +53,8 @@ export async function GET(request: NextRequest) {
     guarded(g, "balanceReminders", () => sendBalanceReminders().catch(() => -1)),
     guarded(g, "mondayReport", () => sendMondayReport().catch(() => "failed" as const)),
     guarded(g, "playbooks", () => runPlaybooks().catch(() => "failed" as const)),
-    guarded(g, "scheduledPosts", () => publishDuePosts().catch(() => -1)),
+    // The scheduled posts run in their own function (videos and Reels take minutes, lot 8): started below.
+    guarded(g, "scheduledPosts", async () => "own_function" as const),
     // Receipts are numbered even when everything is stopped: they are the accounts.
     issueMissingReceipts().catch(() => -1),
     guarded(g, "adminReminders", () => sendAdminReminders().catch(() => -1)),
@@ -63,6 +63,7 @@ export async function GET(request: NextRequest) {
     guarded(g, "morningDigest", () => sendMorningDigest().catch(() => "failed" as const)),
   ]);
   const base = env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "");
+  if (automationRuns(g, "scheduledPosts")) after(() => fetch(`${base}/api/cron/posts`, { headers: { authorization: `Bearer ${env.CRON_SECRET}` } }).then(() => undefined, () => undefined));
   // The content rhythm (AI) runs in its own function, so it gets its own minute.
   if (automationRuns(g, "content")) after(() => fetch(`${base}/api/cron/content`, { headers: { authorization: `Bearer ${env.CRON_SECRET}` } }).then(() => undefined, () => undefined));
   // On Sundays, the analyst of the week (AI) for the Monday report, in its own function too.

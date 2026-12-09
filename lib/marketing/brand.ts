@@ -118,6 +118,8 @@ export const CANVAS: Record<Channel, { width: number; height: number; aspectRati
   whatsapp_status: { width: 1080, height: 1920, aspectRatio: "9:16" },
   whatsapp_group: { width: 1080, height: 1080, aspectRatio: "1:1" },
   tiktok: { width: 1080, height: 1920, aspectRatio: "9:16" },
+  facebook: { width: 1080, height: 1350, aspectRatio: "3:4" },
+  instagram: { width: 1080, height: 1350, aspectRatio: "3:4" },
 };
 
 /** Longest headline the layout carries (the charter asks for 5 to 8 words). */

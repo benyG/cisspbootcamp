@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const db = vi.hoisted(() => ({
   marketingPost: { findMany: vi.fn<(a?: unknown) => Promise<unknown[]>>(async () => []), update: vi.fn(async () => ({})), count: vi.fn(async () => 0), findFirst: vi.fn(async () => null as unknown), create: vi.fn(async () => ({})) },
   marketingImage: { findFirst: vi.fn(async () => null as unknown) },
+  marketingAnimation: { findFirst: vi.fn(async () => null as unknown) },
   cohort: { findMany: vi.fn<(a?: unknown) => Promise<unknown[]>>(async () => []) },
   siteSetting: { findUnique: vi.fn(async () => null as unknown) },
   actionLog: { create: vi.fn(async () => ({})) },
@@ -10,6 +11,8 @@ const db = vi.hoisted(() => ({
 vi.mock("@/lib/db", () => ({ prisma: db }));
 const li = vi.hoisted(() => ({ publishOnLinkedin: vi.fn(async () => ({ urn: "urn:li:share:1", url: "https://linkedin.test/1" })) }));
 vi.mock("@/lib/linkedin", () => li);
+const meta = vi.hoisted(() => ({ publishOnFacebook: vi.fn(async () => ({ id: "fb_1" })), publishOnInstagram: vi.fn(async () => ({ id: "ig_1" })) }));
+vi.mock("@/lib/meta", () => meta);
 vi.mock("@/lib/minimax", () => ({ readBytes: vi.fn(async () => new Uint8Array([1])) }));
 const mail = vi.hoisted(() => ({ sendEmail: vi.fn<(i: { to: string; subject: string; text: string }) => Promise<{ sent: boolean; id: null }>>(async () => ({ sent: true, id: null })) }));
 vi.mock("@/lib/messaging/email", () => mail);
@@ -21,7 +24,7 @@ import { isDue, publishDuePosts, scheduleDay } from "@/lib/marketing/schedule";
 import { planContent, runContent } from "@/lib/playbooks/content";
 
 const now = new Date("2026-11-12T05:30:00Z");
-const post = (over: Record<string, unknown> = {}) => ({ id: 4, cohortId: 3, text: "Mini-cas : le budget sécurité\n\nhttps://x.test/?utm_content=li-abc123", scheduledFor: new Date("2026-11-12T00:00:00Z"), scheduledImageId: null, publishedAt: null, linkedinUrn: null, publishError: null, ...over });
+const post = (over: Record<string, unknown> = {}) => ({ id: 4, cohortId: 3, channel: "linkedin", media: null, scheduledAnimationId: null, text: "Mini-cas : le budget sécurité\n\nhttps://x.test/?utm_content=li-abc123", scheduledFor: new Date("2026-11-12T00:00:00Z"), scheduledImageId: null, publishedAt: null, linkedinUrn: null, publishError: null, ...over });
 
 describe("planned LinkedIn publication (lot 7)", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -41,6 +44,17 @@ describe("planned LinkedIn publication (lot 7)", () => {
     expect(await publishDuePosts(now)).toBe(1);
     expect(li.publishOnLinkedin).toHaveBeenCalledWith(expect.objectContaining({ image: expect.objectContaining({ alt: "Budget" }) }));
     expect(db.marketingPost.update).toHaveBeenCalledWith({ where: { id: 4 }, data: expect.objectContaining({ linkedinUrn: "urn:li:share:1", autoDraft: false }) });
+  });
+
+  it("publishes on Facebook and Instagram too, with the image or the video (lot 8)", async () => {
+    db.marketingPost.findMany.mockResolvedValue([post({ id: 5, channel: "facebook", scheduledImageId: 9 }), post({ id: 6, channel: "instagram", scheduledAnimationId: 12, media: "animation" })]);
+    db.marketingImage.findFirst.mockResolvedValue({ id: 9, postId: 5, imagePathname: "x.png", headline: "Budget" });
+    db.marketingAnimation.findFirst.mockResolvedValue({ title: "Le risque", blobPathname: "marketing/animations/12-a.mp4", carouselPathname: null });
+    expect(await publishDuePosts(now)).toBe(2);
+    expect(meta.publishOnFacebook).toHaveBeenCalledWith({ text: expect.any(String), media: { kind: "image", bytes: expect.any(Uint8Array) } }, now);
+    expect(meta.publishOnInstagram).toHaveBeenCalledWith({ text: expect.any(String), media: { kind: "video", pathname: "marketing/animations/12-a.mp4" } }, now);
+    expect(li.publishOnLinkedin).not.toHaveBeenCalled();
+    expect(db.marketingPost.update).toHaveBeenCalledWith({ where: { id: 6 }, data: expect.objectContaining({ linkedinUrn: null, media: "animation" }) });
   });
 
   it("keeps a refusal on the post and tells Ben once", async () => {

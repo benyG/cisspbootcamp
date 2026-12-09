@@ -83,6 +83,8 @@ export const JOURNAL_LABELS: Record<string, string> = {
   cycle_memory_edited: "Mémoire du système modifiée",
   cycle_autopublish: "Publication autonome : post programmé ou laissé à Ben",
   cycle_publish_settings_saved: "Publication autonome réglée",
+  meta_connected: "Facebook et Instagram connectés",
+  meta_disconnected: "Facebook et Instagram déconnectés",
   control_level_set: "Autonomie réglée (tour de contrôle)",
   admin_reminder: "Rappel administratif envoyé",
   morning_digest: "E-mail du matin envoyé",
