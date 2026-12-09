@@ -28,6 +28,8 @@ export const publishSettingsSchema = z.object({
   /** Which audiences it may publish for on its own. */
   cert: z.boolean().default(true),
   ia: z.boolean().default(true),
+  /** Lot 6: the system's videos carry a voice-over (MiniMax reads the scenes' words). */
+  voice: z.boolean().default(true),
 });
 export type PublishSettings = z.infer<typeof publishSettingsSchema>;
 export function resolvePublishSettings(raw: unknown): PublishSettings {

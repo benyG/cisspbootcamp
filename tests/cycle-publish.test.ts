@@ -35,7 +35,7 @@ describe("publishCandidates", () => {
   const plan = [item({}), item({ id: "p2", day: 1 }), item({ id: "p3", day: 4, priority: 1 }), item({ id: "p4", day: 5, audience: "ia" }), item({ id: "p5", day: 4, status: "planned" }), item({ id: "p6", day: 4, autonomy: "ben" }), item({ id: "p7", day: 4, channel: "whatsapp_status" }), item({ id: "p8", day: 4, postIds: [] })];
 
   it("defaults to off", () => {
-    expect(resolvePublishSettings(undefined)).toEqual({ mode: "off", maxPerWeek: 3, cert: true, ia: true });
+    expect(resolvePublishSettings(undefined)).toEqual({ mode: "off", maxPerWeek: 3, cert: true, ia: true, voice: true });
     expect(publishCandidates(plan, 2, resolvePublishSettings({}), 0)).toEqual([]);
   });
   it("takes the system's written LinkedIn and WhatsApp posts due after today, earliest first, within the quota", () => {
@@ -85,7 +85,8 @@ vi.mock("@/lib/marketing/data", () => ({ postResults: vi.fn(async () => []) }));
 const headlessRenderEnabled = vi.hoisted(() => vi.fn(() => false));
 const createAnimation = vi.hoisted(() => vi.fn(async () => ({ ok: true as const, animation: { id: 90 } })));
 const requestRender = vi.hoisted(() => vi.fn(async (id: number) => { store.animations[id] = { status: "rendering", blobPathname: null, renderRequestedAt: new Date("2026-12-08T06:10:00Z") }; return { ok: true as const, message: "" }; }));
-vi.mock("@/lib/marketing/motion/server", () => ({ RENDER_GIVE_UP_MINUTES: 30, createAnimation, requestRender, headlessRenderEnabled }));
+const addVoiceover = vi.hoisted(() => vi.fn(async () => ({ ok: true as const, seconds: 12 })));
+vi.mock("@/lib/marketing/motion/server", () => ({ RENDER_GIVE_UP_MINUTES: 30, addVoiceover, createAnimation, requestRender, headlessRenderEnabled }));
 const planPost = vi.hoisted(() => vi.fn(async (id: number, day: Date) => { store.posts[id] = { ...store.posts[id], scheduledFor: day }; return { ok: true as const, message: "ok" }; }));
 vi.mock("@/lib/marketing/schedule", () => ({ planPost }));
 const sendEmail = vi.hoisted(() => vi.fn(async () => ({ sent: true, id: "e" })));
@@ -177,6 +178,9 @@ describe("runAutoPublish", () => {
     const first = await runAutoPublish(NOW);
     expect(first).toMatchObject({ scheduled: 0, producing: 1 });
     expect(createAnimation).toHaveBeenCalledWith(expect.objectContaining({ postId: 7, format: "portrait" }));
+    // The voice-over is made before the render.
+    expect(addVoiceover).toHaveBeenCalledWith(90);
+    expect(addVoiceover.mock.invocationCallOrder[0]!).toBeLessThan(requestRender.mock.invocationCallOrder[0]!);
     expect(store.posts[7]!.autoReview).toMatchObject({ decision: "producing", animationId: 90, media: "animation", mediaWhy: expect.stringContaining("Choix éditorial") });
     // Still rendering an hour later... no, 10 minutes later: it waits.
     expect(await runAutoPublish(new Date("2026-12-08T06:20:00Z"))).toMatchObject({ producing: 1, scheduled: 0 });
