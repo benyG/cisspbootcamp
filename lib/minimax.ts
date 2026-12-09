@@ -182,3 +182,41 @@ export async function generatePhoto(scene: string, aspectRatio: string, kind: Ma
     return { ok: false, error: error instanceof Error ? error.message : "La génération de l'image a échoué." };
   }
 }
+
+/**
+ * A voice-over (lot 6): MiniMax's speech synthesis reads a French text.
+ * The voice and the model are set on Vercel (MINIMAX_VOICE_ID,
+ * MINIMAX_SPEECH_MODEL) without a code change. Returns the MP3 and its
+ * length when MiniMax gives it.
+ */
+export async function generateSpeech(text: string): Promise<{ ok: true; bytes: Uint8Array; seconds: number | null } | { ok: false; error: string }> {
+  if (!minimaxEnabled()) return { ok: false, error: "La clé MINIMAX_API_KEY n'est pas configurée sur Vercel." };
+  const body = text.trim().slice(0, 3000);
+  if (!body) return { ok: false, error: "Rien à lire." };
+  try {
+    const result = await call<{ data?: { audio?: string }; extra_info?: { audio_length?: number }; base_resp?: BaseResp }>(
+      "/v1/t2a_v2",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          model: process.env.MINIMAX_SPEECH_MODEL ?? "speech-02-hd",
+          text: body,
+          stream: false,
+          language_boost: "French",
+          output_format: "hex",
+          voice_setting: { voice_id: process.env.MINIMAX_VOICE_ID ?? "French_MaleNarrator", speed: 1, vol: 1, pitch: 0 },
+          audio_setting: { sample_rate: 32000, bitrate: 128000, format: "mp3", channel: 1 },
+        }),
+      },
+      60_000,
+    );
+    const hex = result.data?.audio ?? "";
+    if (!hex || hex.length % 2 !== 0 || !/^[0-9a-f]+$/i.test(hex.slice(0, 64))) return { ok: false, error: "MiniMax n'a pas renvoyé d'audio." };
+    const bytes = new Uint8Array(Buffer.from(hex, "hex"));
+    const ms = result.extra_info?.audio_length;
+    return { ok: true, bytes, seconds: typeof ms === "number" && ms > 0 ? ms / 1000 : null };
+  } catch (error) {
+    console.error("[minimax] voix", error);
+    return { ok: false, error: error instanceof MinimaxError ? error.message : "La synthèse vocale a échoué." };
+  }
+}
