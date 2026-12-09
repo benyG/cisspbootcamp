@@ -73,8 +73,8 @@ export const DESTINATIONS = {
 
 /** Where a Bâtisseur IA post sends people (Ben, 04/11). */
 export const IA_DESTINATIONS = {
-  ia_diagnostic: { label: "Diagnostic IA", path: "/ia/diagnostic", forModel: "le diagnostic d'autonomie gratuit (5 questions, 3 minutes), pour une activité ou un projet : où en est l'entreprise (projet, manuel, assisté) et les trois tâches à mettre en pilote automatique d'abord" },
-  ia_page: { label: "Page Bâtisseur IA", path: "/ia", forModel: "la page du Bâtisseur IA : bâtir son entreprise autonome avec l'IA, programme des 6 journées le week-end (chacune met une fonction de l'entreprise en pilote automatique), prix selon le pays, prochaines dates d'entrée" },
+  ia_diagnostic: { label: "Diagnostic IA", path: "/ia/diagnostic", forModel: "le diagnostic d'autonomie gratuit (5 questions, 3 minutes), pour une activité ou un projet : où en est l'activité (projet, manuel, assisté) et jusqu'à trois tâches à examiner en priorité" },
+  ia_page: { label: "Page Bâtisseur IA", path: "/ia", forModel: "la page du Bâtisseur IA : concevoir un processus IA supervisé en 6 journées le week-end, prix selon le pays, prochaines dates d'entrée" },
   ia_inscription: { label: "Inscription IA", path: "/ia/inscription", forModel: "l'inscription au Bâtisseur IA : choix de la date d'entrée (J1), paiement par carte bancaire" },
   ia_devis: { label: "Demande de devis (entreprises)", path: "/ia/entreprises", forModel: "la page Bâtisseur IA Entreprises : l'équipe met l'IA au travail dans l'entreprise, un processus après l'autre (diagnostic, pilote, déploiement, suivi), avec une demande de devis et un appel de 30 minutes" },
 } as const;
@@ -116,8 +116,8 @@ export const PILLARS = {
 /** Bâtisseur IA pillars (Ben, 04/11; rewritten 27/11 in the same spirit): curiosity and interest first, the offer about one post in ten. */
 export const IA_PILLARS = {
   ia_decouverte: { label: "Le saviez-vous ? (IA)", destination: "ia_page", examples: ["C'est quoi un agent IA, en une phrase ?", "Comment une IA peut répondre à partir de vos propres documents", "Une API expliquée avec l'exemple d'une boutique"] },
-  cas_usage: { label: "Cas d'usage", destination: "ia_page", examples: ["Relancer ses prospects sans y penser", "Savoir qui a payé, sans chercher", "Des devis et factures en un clic"] },
-  autonome: { label: "L'entreprise autonome", destination: "ia_page", examples: ["Une entreprise autonome, ce n'est pas une entreprise sans humains", "Manuel, assisté, autonome : où en est votre entreprise ?", "Ce qu'une entreprise peut confier à l'IA, et ce qu'elle garde"] },
+  cas_usage: { label: "Cas d'usage", destination: "ia_page", examples: ["Identifier les devis à relancer avant de préparer un message", "Repérer les paiements à vérifier", "Préparer un brouillon de devis à partir du catalogue"] },
+  autonome: { label: "L’autonomie sous contrôle", destination: "ia_page", examples: ["Quelles étapes confier à un agent et lesquelles faire valider ?", "Comment savoir si un processus s’améliore ?", "Que faire quand une donnée manque ?"] },
   ia_tendances: { label: "Tendances IA et entreprise", destination: "ia_page", examples: ["Ce que les nouveaux modèles d'IA changent pour une petite entreprise", "Paiement en ligne et mobile money : ce qui s'automatise", "Ce qu'une petite entreprise peut automatiser aujourd'hui"] },
   ia_pourquoi: { label: "Pourquoi bâtir soi-même", destination: "ia_page", examples: ["Agence, logiciel du marché ou sur mesure : comparer honnêtement", "Ne pas savoir coder n'empêche plus de construire", "Garder la main sur son propre système"] },
   ia_bootcamp: { label: "Pourquoi un bootcamp", destination: "ia_page", examples: ["Apprendre en construisant son propre projet", "Six journées le week-end : pourquoi ce format", "Avancer en groupe, avec d'autres entrepreneurs"] },

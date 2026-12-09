@@ -46,6 +46,9 @@ A-001 produit request_id, statut qualified, menu_id, montant et provenance. A-00
 ### Lecture d'une trace
 received → qualified → handoff_validated → draft_created → awaiting_approval. Si handoff_invalid, aucune écriture. Si la même demande revient, retrouver le brouillon existant sans double effet. Un rôle simulé n'est pas un agent déployé : E3 exige un transfert réel entre deux rôles IA ou agents exécutés et observés.
 
+### Reprendre après un délai sans répéter l’effet
+Après une expiration, l’enregistrement peut avoir réussi. Faire rechercher D-001 dans le registre de brouillons avec son identifiant de demande. Si B-D-001 existe, reprendre après l’écriture. Si l’état est incertain, suspendre et escalader. Le registre métier informe la reprise et le journal situe l’échec. Comparer un transfert nominal et un transfert sans identifiant. Vérifier qu’un rejeu du nominal conserve un seul brouillon. La preuve de transfert E3 exige la trace de deux rôles IA exécutés.
+
 ## Démonstration — 35 min
 Relire les contrats et sélectionner deux rôles (5 min). Utiliser la skill J5 pour définir le transfert et le graphe (10 min). Exécuter une chaîne locale avec une sortie validée (10 min), puis injecter une sortie incomplète et répéter la même demande (10 min). Comparer les traces ; un brouillon ne constitue pas un message envoyé.
 

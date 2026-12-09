@@ -6,16 +6,19 @@ import { iaAnswersSchema } from "@/lib/ia-diagnostic-schema";
 const base: IaAnswers = { activity: "tpe", tasks: ["reseaux", "relance", "devis", "chiffres"], hours: "10", tools: "excel", ease: "3" };
 
 describe("diagnostic d’autonomie (Ben, 03/11 ; 08/11)", () => {
-  it("places the operations and administrative agents of the autonomous business (Ben, 11/11)", () => {
+  it("gives a testable example for operations and administration", () => {
     const d = diagnose({ ...base, tasks: ["livraisons", "administratif"] });
-    expect(d.priorities.map((p) => p.how.slice(0, 2))).toEqual(["J5", "J6"]);
+    expect(d.priorities.map((p) => p.how)).toEqual([
+      "Tester le suivi sur un planning fictif et remonter les contraintes non résolues.",
+      "Tester un classement à partir de pièces fictives et faire valider les exceptions.",
+    ]);
   });
   it("ranks the ticked tasks by impact, whatever the order they were ticked in", () => {
     const d = diagnose(base);
     expect(d.priorities.map((p) => p.code)).toEqual(["relance", "devis", "chiffres"]);
     expect(d.priorities).toHaveLength(PRIORITY_COUNT);
-    expect(d.priorities[0]).toMatchObject({ title: "Relancer vos prospects sans y penser" });
-    expect(d.priorities[0].how).toMatch(/^J4/);
+    expect(d.priorities[0]).toMatchObject({ title: "Préparer les relances à vérifier" });
+    expect(d.priorities[0].how).toMatch(/avant tout envoi/);
   });
 
   it("keeps fewer priorities when fewer tasks are ticked", () => {
@@ -34,7 +37,7 @@ describe("diagnostic d’autonomie (Ben, 03/11 ; 08/11)", () => {
     const d = diagnose(base);
     expect(d.hoursPhrase).toBe("5 à 10 h");
     expect(d.toolsNote).toMatch(/Excel/);
-    expect(diagnose({ ...base, tools: "logiciel" }).toolsNote).toMatch(/si celui-ci le permet/);
+    expect(diagnose({ ...base, tools: "logiciel" }).toolsNote).toMatch(/possibilités et autorisations/);
   });
 
   it("promises no gain and no figure", () => {

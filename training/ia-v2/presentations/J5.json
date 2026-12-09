@@ -463,8 +463,8 @@
     {
       "kind": "cards",
       "tag": "REPRISE",
-      "title": "Ce que l’identifiant ne garantit pas",
-      "subtitle": "Une clé seule n’assure pas l’idempotence.",
+      "title": "Après un délai, vérifier l’effet",
+      "subtitle": "Chercher le brouillon avant de relancer la même demande.",
       "items": [
         [
           "Identifiant d’exécution",
@@ -480,10 +480,10 @@
         ],
         [
           "Résultat incertain",
-          "Réconcilier avant de réessayer."
+          "Si l’effet reste incertain, suspendre et escalader."
         ]
       ],
-      "notes": "Préciser que l'idempotence dépend de l'opération et du stockage. Ne pas attribuer de garantie de production au module en mémoire."
+      "notes": "Délai sur D-001 : retrouver B-D-001 avant toute relance. Si présent, reprendre après l’écriture. Sinon, vérifier l’état avant une répétition bornée. Le stockage en mémoire ne démontre aucune garantie de concurrence."
     },
     {
       "kind": "table",

@@ -208,7 +208,7 @@
       "kind": "cards",
       "tag": "VÉRITÉ",
       "title": "Une source de vérité par donnée",
-      "subtitle": "Une copie ne devient pas automatiquement une référence.",
+      "subtitle": "Si deux valeurs diffèrent, vérifier la version applicable.",
       "items": [
         [
           "Source",
@@ -227,7 +227,7 @@
           "Qui peut lire ou écrire ?"
         ]
       ],
-      "notes": "Cas : prix différent entre un ancien PDF et le catalogue actuel. Identifier la source autorisée avant calcul."
+      "notes": "Cas : un PDF ancien indique un prix différent du catalogue actuel. Faire nommer le propriétaire, dater les sources et suspendre le calcul si aucune version n’est établie. Le catalogue fixe le prix, le registre décrit l’état courant, le journal trace les actions."
     },
     {
       "kind": "table",

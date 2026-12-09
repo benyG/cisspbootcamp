@@ -39,7 +39,7 @@ describe("second batch of scenes (Ben, 07/12)", () => {
     ], "a.b");
     expect(story!.scenes.map((s) => s.type)).toEqual(["timeline", "dashboard", "cta"]);
     expect(story!.scenes[0]).toMatchObject({ rows: ["J-30", "Étape 2", "Étape 3"] });
-    expect(story!.scenes[1]).toMatchObject({ title: "Pilote automatique" });
+    expect(story!.scenes[1]).toMatchObject({ title: "Suivi des actions" });
   });
 
   it("draws a direction, never values: each trend has its shape within 0–1", () => {

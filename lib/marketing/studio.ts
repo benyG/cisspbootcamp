@@ -3,7 +3,8 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { examBootEnabled } from "@/lib/examboot/client";
-import { ACTIVITIES, HOURS, type IaDiagnosis, TASKS, TOOLS } from "@/lib/ia-diagnostic";
+import { ACTIVITIES, HOURS, TASKS, TOOLS, diagnose } from "@/lib/ia-diagnostic";
+import { iaAnswersSchema } from "@/lib/ia-diagnostic-schema";
 import { iaUrl } from "@/lib/ia-domain";
 import { type NewsItem, type TopicIdea, type Variant, draftFollowup, generateVariants, searchNews, suggestTopics } from "@/lib/marketing/ai";
 import { SHEET_FIELDS, type TopicSheet } from "@/lib/marketing/instructions";
@@ -215,7 +216,7 @@ export async function draftLeadFollowup(input: { leadId: number; cohortId: numbe
  */
 async function draftIaFollowup(input: { leadId: number; cohortId: number; channel: "whatsapp" | "email"; segment: SegmentKey }): Promise<{ ok: true; text: string; subject: string | null } | { ok: false; error: string }> {
   const [lead, facts] = await Promise.all([
-    prisma.lead.findUnique({ where: { id: input.leadId }, include: { iaDiagnostics: { orderBy: { createdAt: "desc" }, take: 1, select: { token: true, answers: true, result: true } } } }),
+    prisma.lead.findUnique({ where: { id: input.leadId }, include: { iaDiagnostics: { orderBy: { createdAt: "desc" }, take: 1, select: { token: true, answers: true } } } }),
     cohortFacts(input.cohortId),
   ]);
   if (!lead || !facts) return { ok: false, error: "Introuvable." };
@@ -223,22 +224,23 @@ async function draftIaFollowup(input: { leadId: number; cohortId: number; channe
   if (!lead.consentAt || lead.unsubscribedAt) return { ok: false, error: "Cette personne n'a pas accepté d'être recontactée." };
   const diagnostic = lead.iaDiagnostics[0];
   if (!diagnostic) return { ok: false, error: "Pas de diagnostic pour cette personne." };
-  const answers = (diagnostic.answers ?? {}) as { activity?: keyof typeof ACTIVITIES; tasks?: Array<keyof typeof TASKS>; hours?: keyof typeof HOURS; tools?: keyof typeof TOOLS };
-  const result = (diagnostic.result ?? {}) as Partial<IaDiagnosis>;
+  const parsed = iaAnswersSchema.safeParse(diagnostic.answers);
+  const answers = parsed.success ? parsed.data : undefined;
+  const first = answers ? diagnose(answers).priorities[0] : undefined;
   const person = [
     `Prénom : ${lead.firstName}`,
     `Pays : ${lead.country}`,
-    answers.activity && ACTIVITIES[answers.activity] ? `Activité : ${ACTIVITIES[answers.activity]}` : null,
-    answers.tasks?.length ? `Tâches qui lui prennent du temps : ${answers.tasks.map((t) => TASKS[t]?.label).filter(Boolean).join(", ")}` : null,
-    answers.hours && HOURS[answers.hours] ? `Temps déclaré sur ces tâches : ${HOURS[answers.hours].toLowerCase()} par semaine` : null,
-    answers.tools && TOOLS[answers.tools] ? `Outils actuels : ${TOOLS[answers.tools]}` : null,
-    result.priorities?.length ? `Première automatisation conseillée : ${result.priorities[0].title}` : null,
+    answers ? `Activité : ${ACTIVITIES[answers.activity]}` : null,
+    answers ? `Tâches qui lui prennent du temps : ${answers.tasks.map((t) => TASKS[t].label).join(", ")}` : null,
+    answers ? `Temps déclaré sur ces tâches : ${HOURS[answers.hours].toLowerCase()} par semaine` : null,
+    answers ? `Outils actuels : ${TOOLS[answers.tools]}` : null,
+    first ? `Première piste à examiner : ${first.title}` : null,
   ].filter(Boolean).join("\n");
   const offer = input.segment === "ia_prepare"
     ? `Sa place pour l'${facts.name.charAt(0).toLowerCase()}${facts.name.slice(1)}, avec une séance d'accueil d'une heure avant la J1 pour installer les outils ensemble.`
     : `Sa place pour l'${facts.name.charAt(0).toLowerCase()}${facts.name.slice(1)} : elle peut démarrer directement à la J1.`;
   const link = iaUrl(`/ia/inscription?t=${diagnostic.token}&entree=${facts.id}`, env.NEXT_PUBLIC_APP_URL);
-  const draft = await draftFollowup({ kind: "ia", facts: factsForModel(facts), channel: input.channel, person, segment: SEGMENT_REASON[input.segment], offer, link: "l'inscription au Bâtisseur IA, avec ses coordonnées déjà reconnues et cette date d'entrée présélectionnée ; paiement par carte ou mobile money" });
+  const draft = await draftFollowup({ kind: "ia", facts: factsForModel(facts), channel: input.channel, person, segment: SEGMENT_REASON[input.segment], offer, link: "l'inscription au Bâtisseur IA, avec ses coordonnées déjà reconnues et cette date d'entrée présélectionnée ; paiement par carte" });
   if (!draft.ok) return draft;
   let text = withLink(draft.text, link);
   let subject: string | null = null;

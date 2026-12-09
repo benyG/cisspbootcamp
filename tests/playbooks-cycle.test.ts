@@ -66,12 +66,13 @@ describe("Ouverture", () => {
 describe("Prospect chaud (Bâtisseur IA)", () => {
   beforeEach(() => { vi.clearAllMocks(); db.actionLog.findMany.mockResolvedValue([]); });
 
-  it("follows a 3-day-old diagnostic up with its first automation, signed ExamBoot", async () => {
+  it("uses the current first recommendation for a saved legacy diagnostic, signed ExamBoot", async () => {
     db.cohort.findMany.mockResolvedValue([cohort({ id: 8, program: "ia", name: "Entrée du 9 janvier", startsAt: inDays(60) })]);
     db.lead.findMany.mockResolvedValue([lead({ readiness: null, scannerResponses: [], iaDiagnostics: [{ token: "iatok" }] })]);
-    db.iaDiagnostic.findMany.mockResolvedValue([{ leadId: 5, createdAt: inDays(-3), result: { priorities: [{ title: "Relancer vos prospects" }] } }]);
+    db.iaDiagnostic.findMany.mockResolvedValue([{ leadId: 5, createdAt: inDays(-3), answers: { activity: "tpe", tasks: ["relance"], hours: "10", tools: "excel", ease: "3" }, result: { priorities: [{ title: "Relancer vos prospects sans y penser" }] } }]);
     const [step] = await planHot(now);
-    expect(step!.email.text).toContain("« Relancer vos prospects »");
+    expect(step!.email.text).toContain("« Préparer les relances à vérifier »");
+    expect(step!.email.text).not.toMatch(/sans y penser|pilote automatique/);
     expect(step!.email.text).toContain("/ia/inscription?entree=8&t=iatok");
     expect(step!.email.text).toContain("L’équipe Bâtisseur IA");
     expect(step!.email.text).not.toMatch(/\bBen\b/);

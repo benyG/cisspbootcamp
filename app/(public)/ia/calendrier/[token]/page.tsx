@@ -33,7 +33,7 @@ export default async function IaCalendarPage({ params }: { params: Promise<{ tok
         <p className="-mt-1 text-ink-2">Chaque samedi ou dimanche ouvert porte une journée. Prenez la prochaine J2, puis J3, et ainsi de suite jusqu’à la J6, dans l’ordre. Les heures s’affichent dans votre fuseau.</p>
         <section className="rounded-[18px] border border-ink bg-white p-4">
           <h2 className="font-extrabold">Avant la J1</h2>
-          <p className="mt-1 text-[.92rem] text-ink-2">Créez vos comptes et ouvrez Claude Code : 30 minutes, deux ou trois jours avant. <Link href={iaPath("/ia/guide")} className="font-bold underline underline-offset-4">Le guide de préparation →</Link></p>
+          <p className="mt-1 text-[.92rem] text-ink-2">Deux ou trois jours avant, préparez un objectif, un processus et des documents de test. <Link href={iaPath("/ia/guide")} className="font-bold underline underline-offset-4">Le guide de préparation →</Link></p>
         </section>
         <BriefForm token={token} initial={storedBrief(data.plan.brief)} savedAt={data.plan.briefAt?.toISOString() ?? null} />
         {showSkills && (

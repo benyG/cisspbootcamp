@@ -47,6 +47,9 @@ Objectif fictif 10 demandes qualifiées, référence 4, écart 6. Stratégie A :
 ### Routine supervisée
 Préparer une fréquence hebdomadaire, un plafond de coût, des limites d'itérations, un journal, un état d'arrêt et une procédure de reprise. Une planification effective doit être configurée dans l'environnement d'exécution. Pour F6, une simple description reste N1 ; une routine de test réellement configurée avec arrêt vérifié permet N2. Ne jamais activer d'envoi réel dans le laboratoire.
 
+### Transformer les traces en rapport et tester l’arrêt
+Comparer le nombre de demandes qualifiées dans une même période sur une même source. Dans l’exercice Kofi, l’écart initial vaut 6 et deux étapes locales sont observables. La valeur commerciale après exécution reste inconnue. Faire noter la prochaine mesure et le responsable au lieu d’extrapoler. Pour F6, lancer un cycle de test avec limites visibles, désactiver la routine puis déclencher de nouveau et vérifier l’absence d’action. Si le déclencheur n’est pas disponible, reproduire l’arrêt du contrôleur, documenter la simulation et réserver la preuve F6.
+
 ## Démonstration — 30 min
 Relire J2–J5 et l'état initial (5 min). Utiliser la skill J6 pour comparer deux stratégies et produire le plan (10 min). Déclencher deux actions locales coordonnées avec contrôle des sorties (10 min). Préparer un rapport à partir des traces réellement observées et proposer un ajustement (5 min).
 

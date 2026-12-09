@@ -82,7 +82,7 @@ const FAQ = [
   ["Nos données peuvent-elles rester chez nous ?", "Une architecture privée sur site peut être conçue pour maintenir les traitements concernés dans votre infrastructure. Les flux, accès et obligations applicables sont évalués pour chaque projet."],
   ["L’IA prend-elle des décisions à notre place ?", "Vous définissez les actions autorisées. Les décisions sensibles et les exceptions nécessitent une supervision adaptée ; nous ne proposons pas de décision automatisée sur les personnes en matière de recrutement ou de crédit."],
   ["Notre équipe doit-elle maîtriser l’IA ?", "Non. Un référent métier est utile pour définir les besoins et valider les résultats. Nous accompagnons les utilisateurs et les équipes techniques."],
-  ["Quelle différence avec la formation Bâtisseur IA ?", "La formation vous apprend à construire vos propres systèmes. L’offre Entreprises vous accompagne dans la conception, l’intégration et le déploiement de solutions adaptées à votre organisation."],
+  ["Quelle différence avec la formation Bâtisseur IA ?", "La formation vous apprend à concevoir et à tester un processus IA supervisé sur votre propre projet. L’offre Entreprises vous accompagne dans la conception, l’intégration et le déploiement de solutions adaptées à votre organisation."],
 ];
 
 export default async function EntreprisesPage() {

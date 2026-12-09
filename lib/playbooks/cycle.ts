@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { senderFor, signatureFor } from "@/lib/ia-brand";
+import { diagnose } from "@/lib/ia-diagnostic";
+import { iaAnswersSchema } from "@/lib/ia-diagnostic-schema";
 import { iaUrl } from "@/lib/ia-domain";
 import { waMeLink } from "@/lib/messaging/templates";
 import { closeDayFor, dayFromStart } from "@/lib/pilotage";
@@ -124,7 +126,7 @@ export async function planHot(now: Date): Promise<Step[]> {
   const next = (await upcomingCohorts(now)).find((c) => c.program === "ia" && c.status === "open" && seatsLeft(c) > 0 && c.startsAt.getTime() - DAY_MS > now.getTime());
   if (!next) return [];
   const prospects = await prospectsFor("ia", new Date(now.getTime() - HOT_MAX_DAYS * DAY_MS), next.id, "playbook_hot", now);
-  const latest = await prisma.iaDiagnostic.findMany({ where: { leadId: { in: prospects.map((p) => p.id) } }, orderBy: { createdAt: "desc" }, select: { leadId: true, createdAt: true, result: true } });
+  const latest = await prisma.iaDiagnostic.findMany({ where: { leadId: { in: prospects.map((p) => p.id) } }, orderBy: { createdAt: "desc" }, select: { leadId: true, createdAt: true, answers: true } });
   const steps: Step[] = [];
   for (const l of prospects) {
     const diag = latest.find((d) => d.leadId === l.id);
@@ -132,7 +134,8 @@ export async function planHot(now: Date): Promise<Step[]> {
     const age = now.getTime() - diag.createdAt.getTime();
     if (age < HOT_MIN_DAYS * DAY_MS || age > HOT_MAX_DAYS * DAY_MS) continue;
     if (l.registrations.some((r) => r.cohort.program === "ia")) continue; // a started checkout is the other playbook's
-    const first = (diag.result as { priorities?: Array<{ title?: string }> } | null)?.priorities?.[0]?.title;
+    const answers = iaAnswersSchema.safeParse(diag.answers);
+    const first = answers.success ? diagnose(answers.data).priorities[0]?.title : undefined;
     const link = iaUrl(`/ia/inscription?entree=${next.id}${l.iaDiagnostics[0]?.token ? `&t=${l.iaDiagnostics[0].token}` : ""}`, base());
     steps.push({
       playbook: "hot",
@@ -144,7 +147,8 @@ export async function planHot(now: Date): Promise<Step[]> {
         text: [
           `Bonjour ${l.firstName},`,
           "",
-          first ? `Vous avez fait le diagnostic du Bâtisseur IA. La première tâche à mettre en pilote automatique pour vous : « ${first} ». Pendant la formation, vous la construisez vous-même, dans le système de votre entreprise.` : "Vous avez fait le diagnostic du Bâtisseur IA : pendant la formation, vous construisez vous-même le système qui fait tourner votre entreprise.",
+          "Vous avez fait le diagnostic Bâtisseur IA. En six journées, vous choisissez un processus de votre activité, testez ce que vous pouvez déléguer à l’IA et vérifiez le résultat.",
+          ...(first ? [`Votre diagnostic suggère un premier cas à examiner : « ${first} ».`] : []),
           "",
           `Prochaine entrée : ${longDate(next.startsAt)}. Pour choisir votre date et vous inscrire : ${link}`,
           "",

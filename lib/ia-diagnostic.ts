@@ -1,7 +1,6 @@
 /**
  * Bâtisseur IA autonomy diagnostic (Ben, 03/11/2026; reframed 08/11 on the
- * autonomous business: where the business stands, and the first tasks to put
- * on autopilot, for an existing activity or a project). Pure and rule-based,
+ * autonomous business: where the business stands, and the first tasks to examine, for an existing activity or a project). Pure and rule-based,
  * like the CISSP scanner: no AI, no promised gain. Ben tunes the constants
  * below. No zod here: the questionnaire imports these labels in the browser
  * (validation lives in lib/ia-diagnostic-schema.ts).
@@ -25,16 +24,16 @@ export const ACTIVITIES = {
  * journée where it is built.
  */
 export const TASKS = {
-  relance: { label: "Relancer les prospects", title: "Relancer vos prospects sans y penser", how: "J4 et J6 : un agent qui relance seul, puis les routines du pilotage" },
-  paiements: { label: "Suivre les paiements", title: "Savoir qui a payé, sans chercher", how: "J3 et J4 : tableau de bord et paiement en ligne" },
-  devis: { label: "Faire les devis et les factures", title: "Devis et factures en un clic", how: "J4 : devis, factures et reçus en PDF, préparés par un agent" },
-  rdv: { label: "Gérer les rendez-vous", title: "Des rendez-vous pris sans aller-retour", how: "J4 : l’agent vente propose les créneaux et rappelle le rendez-vous" },
-  chiffres: { label: "Préparer les chiffres du mois", title: "Les chiffres du mois, prêts le 1er", how: "J3 et J6 : tableau de bord, puis un rapport chaque semaine et un agent analyste" },
-  questions: { label: "Répondre aux mêmes questions", title: "Répondre aux questions fréquentes", how: "J1 et J5 : un agent service client qui répond depuis vos documents" },
-  seo: { label: "Être trouvé sur Google", title: "Être trouvé par vos clients sur Google", how: "J5 : un agent de veille : référencement, mots-clés, concurrents" },
-  reseaux: { label: "Publier sur les réseaux", title: "Préparer vos publications", how: "J5 : un agent communication : publications et images, que vous validez" },
-  livraisons: { label: "Organiser production et livraisons", title: "Production et livraisons planifiées", how: "J5 : un agent opérations : planning, stock, livraisons, selon votre activité" },
-  administratif: { label: "Comptabilité et échéances", title: "Pièces comptables et échéances à jour", how: "J6 : un agent administratif : pièces rangées, échéances rappelées, données personnelles suivies" },
+  relance: { label: "Relancer les prospects", title: "Préparer les relances à vérifier", how: "Tester un brouillon à partir des demandes en attente avant tout envoi." },
+  paiements: { label: "Suivre les paiements", title: "Repérer les paiements à vérifier", how: "Comparer un registre de test à une source de paiement autorisée." },
+  devis: { label: "Faire les devis et les factures", title: "Préparer un devis vérifiable", how: "Vérifier la demande et la source des prix avant de proposer un brouillon." },
+  rdv: { label: "Gérer les rendez-vous", title: "Préparer des créneaux à proposer", how: "Tester la recherche de créneaux sans enregistrer de rendez-vous réel." },
+  chiffres: { label: "Préparer les chiffres du mois", title: "Produire un rapport à partir des chiffres utiles", how: "Choisir un indicateur, vérifier sa source et expliquer les écarts observés." },
+  questions: { label: "Répondre aux mêmes questions", title: "Répondre aux questions à partir de vos documents", how: "Tester une réponse sourcée et signaler quand l’information manque." },
+  seo: { label: "Être trouvé sur Google", title: "Prioriser les sujets de veille", how: "Comparer des observations sourcées puis proposer des actions à examiner." },
+  reseaux: { label: "Publier sur les réseaux", title: "Préparer des publications à relire", how: "Proposer un contenu à partir de faits vérifiés et garder la décision de publier." },
+  livraisons: { label: "Organiser production et livraisons", title: "Repérer les priorités de livraison", how: "Tester le suivi sur un planning fictif et remonter les contraintes non résolues." },
+  administratif: { label: "Comptabilité et échéances", title: "Repérer les pièces et échéances à traiter", how: "Tester un classement à partir de pièces fictives et faire valider les exceptions." },
 } as const;
 
 export const HOURS = { "2": "Moins de 2 h", "5": "De 2 à 5 h", "10": "De 5 à 10 h", "11": "Plus de 10 h" } as const;
@@ -47,10 +46,10 @@ export const TOOLS = {
   rien: "Rien d’organisé",
 } as const;
 const TOOLS_NOTE: Record<keyof typeof TOOLS, string> = {
-  excel: "Vos fichiers Excel ou Google Sheets servent de point de départ : leurs données sont reprises dans votre système à la J3.",
-  whatsapp: "Vos échanges WhatsApp et votre cahier deviennent des fiches clients rangées, dès la J3.",
-  logiciel: "Votre système complète votre logiciel de gestion ; si celui-ci le permet, on les relie à la J6, avec un agent IA.",
-  rien: "On part d’une page blanche : c’est le cas le plus simple, tout est rangé dès la J3.",
+  excel: "Vous pouvez démarrer avec une copie fictive de votre tableau Excel ou Google Sheets et définir ce qu’il faudra vérifier avant tout transfert.",
+  whatsapp: "Commencez par reconstituer quelques demandes fictives. Elles vous aideront à repérer les informations nécessaires sans partager de messages clients.",
+  logiciel: "Repérez les données utiles et les droits disponibles dans votre logiciel. Une intégration réelle dépendra des possibilités et autorisations.",
+  rien: "Créez un petit jeu de données fictives pour tester votre processus avant d’organiser les informations réelles.",
 };
 
 export const EASE = {
@@ -72,9 +71,9 @@ export type TaskCode = keyof typeof TASKS;
 /** Where the business stands today (Ben, 08/11): from the tools it runs on, or a project. */
 export type AutonomyLevel = "project" | "manual" | "assisted";
 export const AUTONOMY: Record<AutonomyLevel, { label: string; text: string }> = {
-  project: { label: "Projet", text: "Votre entreprise peut démarrer directement en pilote automatique : vous construisez le système avant le premier client." },
-  manual: { label: "Manuel", text: "Aujourd’hui, tout passe par vous : rien ne part, ne se relance ni ne se compte sans vous. Prochaine marche : un système qui agit selon vos règles." },
-  assisted: { label: "Assisté", text: "Un logiciel enregistre, mais c’est vous qui relancez, comptez et publiez. Prochaine marche : qu’il agisse seul selon vos règles." },
+  project: { label: "Projet", text: "Choisissez un premier processus et testez-le sur des exemples avant de recevoir des demandes réelles." },
+  manual: { label: "Manuel", text: "Repérez une tâche récurrente, puis choisissez les étapes que vous voulez assister et celles que vous voulez garder." },
+  assisted: { label: "Assisté", text: "Appuyez-vous sur vos outils actuels pour définir ce qu’un système pourrait préparer ou vérifier selon vos règles." },
 };
 
 export function autonomyLevel(answers: Pick<IaAnswers, "activity" | "tools">): AutonomyLevel {
@@ -91,7 +90,7 @@ export type IaDiagnosis = {
   toolsNote: string;
 };
 
-/** The result: the autonomy level, ready or to prepare, the tasks to put on autopilot first, where to start from. */
+/** The result: the autonomy level, ready or to prepare, the first tasks to examine, where to start from. */
 export function diagnose(answers: IaAnswers): IaDiagnosis {
   const order = Object.keys(TASKS) as TaskCode[];
   const picked = order.filter((code) => answers.tasks.includes(code)).slice(0, PRIORITY_COUNT);

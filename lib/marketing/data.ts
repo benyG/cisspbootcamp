@@ -105,16 +105,16 @@ function iaFactsForModel(f: CohortFacts, fmt: (d: Date) => string): string {
   return [
     `Programme : ${program.productName} — ${program.productLine}`,
     `Entrée : ${f.name}. La J1 a lieu le ${fmt(f.startsAt)} ; chaque participant choisit ensuite ses journées J2 à J6 parmi les week-ends proposés, à son rythme.`,
-    "Public : chefs d'entreprise, indépendants, porteurs de projet, francophones, qui ont une activité ou la lancent, sans savoir coder. Pas d'informaticiens en particulier.",
-    "Promesse : « Bâtissez votre entreprise autonome avec l'IA ». Programme : J1 les composantes d'une IA (modèle, prompt, contexte, RAG, skills, agents, outils, MCP), J2 les processus métiers et les fondations (Claude Code, GitHub, Vercel, mise en ligne), J3 l'activité et ses données (base, écrans, tableau de bord), J4 le système d'agents IA (devis, encaissement carte et mobile money, relances), J5 les agents spécialisés et leurs interfaces (communication, service client, veille du marché, et selon l'activité un agent opérations pour la production, le stock et les livraisons), J6 le pilotage autonome (objectifs, routines, rapport de la semaine, agent analyste en lecture seule, agent administratif pour les pièces comptables, les échéances et les données personnelles, garde-fous). À la fin, le système de son entreprise, à son nom. L'entrepreneur garde les décisions, les prix et tout ce qui est public. Pas de chiffre de gain ni de revenu promis.",
+    "Public : entrepreneurs, indépendants, porteurs de projet, salariés et équipes francophones, avec ou sans expérience de programmation.",
+    "Parcours : J1 assistant documentaire et vérification des sources ; J2 processus, résultat mesurable et conception ; J3 données, outils, droits et retour arrière ; J4 un agent et ses tests ; J5 deux rôles coordonnés, reprise et doublons ; J6 un cycle hebdomadaire avec stratégie, plan d’action et de communication, actions autorisées, rapport et ajustement. Les exercices se font en bac à sable. La mise en ligne, l’encaissement et les connexions aux outils de production dépendent du projet et ne sont pas des livrables obligatoires. Le kit pilote est en qualification.",
     "Définition citable, avec sa source : Gartner décrit l'entreprise autonome comme une entreprise qui s'appuie sur une technologie capable d'apprendre pour décider, agir et créer de la valeur, en donnant plus d'autonomie aux machines et aux personnes (Gartner, « Autonomous Business Is Coming, Powered by AI »). Aucune prévision chiffrée de Gartner n'est publiable.",
-    "Preuve : le site d'ExamBoot pilote seul ses propres cohortes (objectifs, relances, alertes de retard, publications, rapport du lundi) ; les prix, les dates, les publications et les appels restent à l'équipe.",
+    "Exemple d’ExamBoot : le suivi des objectifs et la préparation du rapport du lundi illustrent les usages possibles. Les décisions sur les prix, les dates et les publications restent à l’équipe. Cet exemple ne prédit aucun résultat participant.",
     `Places : ${f.capacity} par entrée, ${f.pace.remaining} encore libres.`,
     `Clôture des inscriptions pour cette entrée : ${fmt(f.admissionClosesAt)}.`,
     `Tarif : ${f.prices.africa ?? "?"} en Afrique francophone, ${f.prices.international ?? "?"} à l'international. Paiement par carte bancaire (Visa, Mastercard) ; avec Orange Money, via une carte Visa virtuelle de l’application Max it.`,
     program.examNote,
-    "Organisme : ExamBoot, entreprise qui a construit ce site et ses automatisations avec Claude Code. Formation en direct, en français, en petit groupe, suivie par l'équipe ExamBoot. Ne jamais nommer Ben ni aucun formateur.",
-    "Diagnostic d'autonomie gratuit en 3 minutes (5 questions), pour une activité ou un projet : où en est l'entreprise (projet, manuel, assisté) et les trois tâches à mettre en pilote automatique d'abord.",
+    "Organisme : ExamBoot. Formation en direct, en français, en petit groupe, suivie par l'équipe ExamBoot. Ne jamais nommer Ben ni aucun formateur.",
+    "Diagnostic d’autonomie gratuit en 3 minutes (5 questions) : jusqu’à trois pistes à examiner pour une activité ou un projet.",
     "Aucun chiffre de participants, de résultats ni de témoignage n'est publiable : n'en cite aucun.",
   ].join("\n");
 }

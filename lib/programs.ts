@@ -4,7 +4,7 @@ import type { Readiness, ScannerAnswers } from "@/lib/scoring";
  * Programmes taught in cohorts — docs/OFFRES.md §3. The CISSP bootcamp is
  * the product this site exists for; the ISC² CC course is the first step for
  * those who are not there yet; Bâtisseur IA (validated by Ben, 03/11/2026)
- * teaches business owners to build their own application with Claude Code. Copy and defaults live here; prices for the
+ * teaches professionals to build and evaluate a supervised AI workflow. Copy and defaults live here; prices for the
  * bootcamp stay on the pricing tiers, prices for the other programmes on
  * ProgramPrice (seeded from PROGRAM_PRICES).
  */
@@ -62,13 +62,13 @@ export const PROGRAMS: Record<ProgramCode, ProgramDefinition> = {
     code: "ia",
     name: "Bâtisseur IA",
     shortName: "IA",
-    productName: "Bâtisseur IA — bâtissez votre entreprise autonome avec l’IA, en 6 journées",
-    productLine: "30 h de formation bootcamp en direct, en français, sur 6 journées le week-end : vous construisez avec Claude Code le système qui vend, encaisse, communique et pilote votre entreprise.",
+    productName: "Bâtisseur IA — construisez un système IA que vous gardez sous contrôle",
+    productLine: "30 h en direct, en français, sur 6 journées le week-end. Vous choisissez un processus, testez des actions autorisées et mesurez les résultats sur votre propre projet.",
     hours: 30,
     days: 6,
     defaultCapacity: 12,
-    examNote: "À prévoir en plus : un abonnement Claude pendant le mois (20 à 100 USD), un nom de domaine (environ 10 à 20 USD par an) et quelques centimes par image générée pour vos publications.",
-    receiptExamNote: "Non inclus : l'abonnement Claude et le nom de domaine, réglés directement auprès des fournisseurs.",
+    examNote: "Les abonnements et services tiers sont distincts du prix de la formation. Les besoins dépendent des outils retenus. L’hébergement et le nom de domaine sont facultatifs pour les ateliers.",
+    receiptExamNote: "Les abonnements et services tiers éventuels se règlent directement auprès des fournisseurs.",
   },
 };
 

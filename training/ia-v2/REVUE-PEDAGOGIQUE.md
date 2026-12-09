@@ -12,3 +12,6 @@ Revue du 8 décembre 2026 : référentiel, programme directeur, ateliers, guides
 36 compétences conservées, 300 min par jour, pas de nouveaux créneaux. Préparation, socle, remédiation, preuves et seuil d'évaluation explicités. Reste à établir la faisabilité en conditions réelles et à tester les imports/agents. Les PowerPoint ne doivent pas être considérés comme validés avant revue visuelle et cohérence avec les guides.
 ## Contrôleur de référence
 Neuf contrôles exécutés sur les fixtures relues depuis GitHub : lecture, qualification, date manquante, transfert invalide, brouillon, idempotence, action externe, restauration, arrêt. Tous réussis dans l'exécution JavaScript de revue. Reproduire avec node training/ia-v2/fixtures/operations/test-lab.mjs. Ce résultat ne valide ni les agents LLM ni le pilote humain.
+
+## Seconde revue critique
+Voir la [revue des six journées et leur répétition technique](REVUE-ATELIERS-V2.md), ainsi que les [fiches de conduite du pilote](FICHES-ATELIERS-PILOTE.md).

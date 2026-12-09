@@ -32,10 +32,15 @@ jobs:
         run: python training/ia-v2/validate-schemas.py
       - name: Check inter-day references
         run: node training/ia-v2/validate-chain.mjs
+      - name: Check simulated learner deliverables
+        run: |
+          python training/ia-v2/fixtures/simulations/validate-simulations.py
+          node --test training/ia-v2/fixtures/simulations/test-simulations.mjs
       - name: Test the operational lab
         run: |
           node training/ia-v2/fixtures/operations/test-lab.mjs
           node training/ia-v2/fixtures/operations/test-support.mjs
+          node training/ia-v2/fixtures/operations/rehearse-workshops.mjs
       - name: Check PowerPoint relationships and notes
         run: python training/ia-v2/presentations/validate.py
       - name: Build and verify archives

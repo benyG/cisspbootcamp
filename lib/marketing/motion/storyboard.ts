@@ -52,7 +52,7 @@ export const SCENE_TYPES = {
   decision: "Arbre de décision : la question en titre, 2 ou 3 options, la conséquence de chacune (rows) et la bonne option (answer, à partir de 1)",
   domains: "Roue des 8 domaines du CISSP : un titre, le domaine mis en lumière (answer, 1 à 8) et une légende",
   flow: "Flux : un titre et 3 à 5 étapes (items) qu'un signal parcourt l'une après l'autre (un accès : personne, contrôle, ressource ; le circuit d'un agent : demande, devis, paiement, relance) et une légende",
-  dashboard: "Tableau de bord « pilote automatique » : le nom de l'outil en titre, 3 ou 4 tâches qui passent de « en attente » à « fait », et une légende",
+  dashboard: "Tableau de suivi : le nom de l’outil en titre, 3 ou 4 étapes qui progressent, et une légende",
   inbox: "Boîte de réception qui se vide : un titre, 3 à 5 objets de messages traités un à un, et une légende",
   cta: "Appel à l'action : la phrase, le bouton et l'adresse du site (toujours la dernière scène)",
 } as const;
@@ -245,11 +245,11 @@ function typedScene(raw: RawScene, fallbackUrl: string): Scene | null {
     }
     case "dashboard": {
       const items = list(raw.items, 34);
-      return items.length >= 3 ? { type: "dashboard", seconds, title: cut(raw.title || raw.heading, 32) || "Pilote automatique", items, caption: cut(raw.caption || raw.text, 80) || "Les tâches répétitives tournent seules." } : null;
+      return items.length >= 3 ? { type: "dashboard", seconds, title: cut(raw.title || raw.heading, 32) || "Suivi des actions", items, caption: cut(raw.caption || raw.text, 80) || "Suivez les étapes et contrôlez les résultats." } : null;
     }
     case "inbox": {
       const items = list(raw.items, 40, 5);
-      return items.length >= 3 ? { type: "inbox", seconds, title: cut(raw.title, 45) || "Boîte de réception", items, caption: cut(raw.caption || raw.text, 80) || "Chaque message traité, sans y passer la journée." } : null;
+      return items.length >= 3 ? { type: "inbox", seconds, title: cut(raw.title, 45) || "Boîte de réception", items, caption: cut(raw.caption || raw.text, 80) || "Les demandes sont triées pour traitement." } : null;
     }
     case "cta":
       return { type: "cta", seconds, text: cut(raw.text, 70) || "Faites le premier pas", button: cut(raw.button, 26) || "Je commence", url: cut(raw.url || fallbackUrl, 48) };

@@ -12,3 +12,9 @@
 - [ ] Valider la cohorte pilote, puis publier les supports V2 et annoncer le kit sur la landing page.
 ## Barème de sortie
 Aucun test non exécuté ne peut devenir réussi. Pour chaque scénario noter la date, l'environnement, le résultat attendu, le résultat observé, la référence de preuve, le responsable et la décision. Les tests de sécurité critiques doivent tous réussir. Les documents et archives candidats ne sont pas des ressources de production.
+
+## Exécution des validations humaines
+
+- [Recette native Claude](RECETTE-CLAUDE.md) : récupération authentifiée des ZIP, import, messages exacts, données d’essai, contrôles et procédure de remontée.
+- [Conduite de la cohorte pilote](CONDUITE-COHORTE-PILOTE.md) : préparation, instructions à remettre, suivi des ateliers, questionnaire et décision.
+- [Formulaires de preuves et décision](RECETTE-OBSERVATIONS.md) : imports, assertions, chronos, anomalie et décision de mise en service.

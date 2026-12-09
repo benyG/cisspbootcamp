@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db";
 import { INTERNAL, extension, formatBytes } from "@/lib/documents";
 import { LIBRARY_CATEGORIES, type LibraryCategory, formatUpdated, listLibrary } from "@/lib/library";
 import { PROGRAMS } from "@/lib/programs";
+import skillManifest from "@/training/ia-v2/skills-manifest.json";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +46,24 @@ export default async function LibraryPage() {
           </ul>
         </section>
       ))}
+
+      <section className="mt-8" aria-labelledby="ia-skill-archives">
+        <h2 id="ia-skill-archives" className="mb-2 font-extrabold">Bâtisseur IA · Archives de recette Claude</h2>
+        <p className="mb-3 text-sm text-muted">Téléchargements réservés à l’administration. L’accès du pilote participant se règle séparément.</p>
+        <ul className="grid gap-2">
+          {skillManifest.map((skill) => (
+            <li key={skill.day} className="rounded-xl border border-line bg-white px-4 py-3">
+              <a href={`/admin/bibliotheque/skill/${skill.day}`} className="inline-flex items-center gap-2 font-semibold underline underline-offset-4">
+                <Download className="size-4" aria-hidden /> Télécharger la skill J{skill.day} · {skill.version}
+              </a>
+              <details className="mt-1 text-sm text-muted">
+                <summary>Empreinte SHA-256</summary>
+                <code className="break-all">{skill.sha256}</code>
+              </details>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       <section className="mt-8">
         <h2 className="mb-1 text-sm font-extrabold tracking-[.06em] text-muted uppercase">Vos fichiers : diapositives, fichiers du formateur</h2>

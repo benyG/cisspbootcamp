@@ -47,6 +47,9 @@ Catalogue (menu_id, prix_unitaire, minimum) → demande (request_id, menu_id, da
 ### Démonstration de lecture et écriture
 Avec le bac à sable de référence, lire M-A ; vérifier 8 000 XAF. Enregistrer un brouillon local sur D-001 après validation du transfert. Consulter la liste des brouillons, comparer avant/après, restaurer un instantané. L'interface minimale peut être une table affichée par l'assistant ; la preuve C4 exige une sortie effectivement vérifiée, pas un dessin.
 
+### Source de référence et vérification avant écriture
+Faire comparer une copie du catalogue et la valeur du catalogue auquel le responsable attribue la référence. En cas de divergence, arrêter le calcul jusqu’à identification de la version applicable. La documentation explique les règles, le registre rapporte l’état actuel et le journal relate les actions. Présenter leur rôle sur une même demande. Avant l’écriture locale, faire identifier le dossier de test, afficher l’état initial et choisir un seul effet attendu. Après restauration, vérifier l’état des brouillons et conserver la trace de l’essai.
+
 ## Démonstration — 35 min
 Charger le dossier J2 Kofi et vérifier révisions et références (5 min). Avec la skill J3, identifier catalogue, registre et outils nécessaires (10 min). Lire les fixtures locales, puis faire créer un brouillon dans une copie du registre, jamais dans un système réel (15 min). Comparer avant/après et exporter le dossier J3 (5 min). En cas d'absence de connecteur, faire la manipulation locale en l'identifiant comme telle.
 
