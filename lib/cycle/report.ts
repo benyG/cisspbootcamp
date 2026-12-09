@@ -147,7 +147,7 @@ export type CycleReport = Omit<ReportOutput, "memory"> & {
   plan: { counts: Partial<Record<PlanStatus, number>>; total: number; doneShare: number };
   adjustments: { applied: number; proposed: number; refused: number; reverted: number };
   /** Lot 5b: the week's test between visuals, when there was one. */
-  test?: Array<{ media: "photo" | "animation"; posts: number; published: number; visitors: number; leads: number }>;
+  test?: Array<{ media: "photo" | "animation" | "carousel"; posts: number; published: number; visitors: number; leads: number }>;
   /** Lot 5b: each applied adjustment, and how the objectives it served moved after it (+ = caught up on the curve). */
   effects?: Array<{ adjustment: string; objective: string; change: number }>;
   /** Lessons added, updated and dropped this week. */
@@ -174,7 +174,7 @@ export function reportEmail(weekKey: string, report: CycleReport, appUrl: string
   ];
   const list = (title: string, items: string[]) => (items.length ? ["", title, ...items.map((i) => `- ${i}`)] : []);
   lines.push(...list("Ce qui a marché", report.worked), ...list("Ce qui n’a pas marché", report.didNot), ...list("Pour la semaine prochaine", report.next), ...list("À vous de décider", report.forBen));
-  if (report.test?.length) lines.push("", `Test entre visuels : ${report.test.map((a) => `${a.media === "photo" ? "photo" : "vidéo animée"} ${a.leads} prospect(s) et ${a.visitors} visiteur(s) pour ${a.published} post(s) publié(s)`).join(" ; ")}.`);
+  if (report.test?.length) lines.push("", `Test entre visuels : ${report.test.map((a) => `${a.media === "photo" ? "photo" : a.media === "carousel" ? "carrousel" : "vidéo animée"} ${a.leads} prospect(s) et ${a.visitors} visiteur(s) pour ${a.published} post(s) publié(s)`).join(" ; ")}.`);
   const m = report.memoryChanges;
   if (m.added + m.updated + m.dropped) lines.push("", `Mémoire : ${m.added} leçon(s) ajoutée(s), ${m.updated} mise(s) à jour, ${m.dropped} oubliée(s).`);
   lines.push("", `Le détail : ${appUrl}/admin/cycle?s=${weekKey}`);

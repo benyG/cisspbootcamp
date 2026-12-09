@@ -91,8 +91,8 @@ export type PlanKind = keyof typeof PLAN_KINDS;
 const PLAN_KIND_KEYS = Object.keys(PLAN_KINDS) as [PlanKind, ...PlanKind[]];
 
 /** The visual a post goes out with, chosen in the plan (lot 6): every post is illustrated. */
-export const PLAN_MEDIA = ["photo", "animation", "none"] as const;
-export const PLAN_MEDIA_LABEL = { photo: "Photo de marque", animation: "Vidéo animée (musique et bruitages)", none: "Sans objet" } as const;
+export const PLAN_MEDIA = ["photo", "animation", "carousel", "none"] as const;
+export const PLAN_MEDIA_LABEL = { photo: "Photo de marque", animation: "Vidéo animée (voix off, musique et bruitages)", carousel: "Carrousel (document LinkedIn, une page par idée)", none: "Sans objet" } as const;
 
 export const CHANNELS = ["linkedin", "whatsapp_status", "whatsapp_group", "tiktok", "email", "site", "none"] as const;
 export const AUDIENCES = ["cert", "ia"] as const;

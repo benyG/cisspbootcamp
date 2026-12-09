@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { ClipLibrary, clipUrl } from "@/lib/marketing/motion/clips";
 import { voiceUrl } from "@/lib/marketing/motion/voice";
 import type { MotionKit } from "@/lib/marketing/motion/draw";
-import { exportMp4, reportFailure, uploadMp4 } from "@/lib/marketing/motion/export";
+import { exportCarousel } from "@/lib/marketing/motion/carousel";
+import { exportMp4, reportFailure, uploadCarousel, uploadMp4 } from "@/lib/marketing/motion/export";
 import { type MotionFormat, type Storyboard, clipIds } from "@/lib/marketing/motion/storyboard";
 
 async function toBase64(blob: Blob): Promise<string> {
@@ -34,6 +35,10 @@ export function AutoRender({ id, token, storyboard, kit, format }: { id: number;
     started.current = true;
     (async () => {
       try {
+        // The LinkedIn carousel first (lot 6): the MP4 marks the animation ready, and the carousel must be there by then.
+        // A carousel that fails does not stop the video.
+        setState({ phase: "running", detail: "Carrousel…" });
+        await exportCarousel(storyboard, kit).then((pdf) => uploadCarousel(id, pdf, token)).catch((e: unknown) => console.warn("[render] carrousel", e));
         const out = await exportMp4(storyboard, kit, format, (p) => setState({ phase: "running", detail: `Encodage ${Math.round(p * 100)} %` }), clipIds(storyboard).length ? new ClipLibrary(clipUrl(id, token)) : undefined, storyboard.voice ? voiceUrl(id, token) : undefined);
         let file = out.file;
         // The render workflow's Chrome (Linux) has no AAC encoder: its script turns the Opus sound into AAC with ffmpeg.

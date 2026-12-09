@@ -11,9 +11,11 @@ import { MEDIA, type ResultRow } from "@/lib/marketing/attribution";
  */
 
 /** Visuals the system can make and publish on its own, in order of preference when nothing settles it. */
-export const AUTO_MEDIA = ["photo", "animation"] as const;
+export const AUTO_MEDIA = ["photo", "animation", "carousel"] as const;
 export type AutoMedia = (typeof AUTO_MEDIA)[number];
 export type MediaPick = { media: AutoMedia; why: string; test: boolean };
+/** One word per visual, for Ben's notes and e-mails. */
+export const MEDIA_WORD: Record<AutoMedia, string> = { photo: "photo", animation: "vidéo", carousel: "carrousel" };
 
 /** Two rates closer than this (prospects per post) do not settle anything. */
 export const MIN_GAP = 0.5;

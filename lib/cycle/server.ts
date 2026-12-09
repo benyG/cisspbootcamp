@@ -79,7 +79,7 @@ Plan (${MAX_PLAN_ITEMS} actions au plus, du lundi = 0 au dimanche = 6) :
 
 Communication : le message clé de la semaine et 3 à 6 thèmes ; les posts du plan les déclinent.
 
-Visuel de chaque post (media) : aucun post ne part sans visuel. C'est un choix éditorial : « photo » (photo de marque avec un titre, pour une idée forte en une image) ou « animation » (vidéo animée de 15 à 30 secondes avec musique et bruitages, pour un raisonnement en étapes, une comparaison, un avant/après, une matrice). Appuie-toi sur CE QUI RAMÈNE DES PROSPECTS par support et sur la MÉMOIRE ; varie les supports sur la semaine. « none » pour les actions qui ne sont pas des posts.
+Visuel de chaque post (media) : aucun post ne part sans visuel. C'est un choix éditorial : « photo » (photo de marque avec un titre, pour une idée forte en une image) « animation » (vidéo animée de 15 à 30 secondes avec voix off, musique et bruitages, pour un raisonnement en étapes, une comparaison, un avant/après, une matrice) ou « carousel » (sur LinkedIn seulement : un document de 4 à 8 pages qu'on fait défiler, pour une méthode ou une liste à garder). Appuie-toi sur CE QUI RAMÈNE DES PROSPECTS par support et sur la MÉMOIRE ; varie les supports sur la semaine. « none » pour les actions qui ne sont pas des posts.
 
 Règles non négociables :
 - Aucun chiffre inventé : tout chiffre que tu écris vient des données fournies.

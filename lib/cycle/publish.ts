@@ -103,7 +103,7 @@ export type AutoReview = {
   at: string;
   day?: string;
   /** Lot 5b: the visual it went out with, why, and whether it was the week's test. */
-  media?: "photo" | "animation";
+  media?: "photo" | "animation" | "carousel";
   mediaWhy?: string;
   test?: boolean;
   /** Lot 6: the animation made for it, and when its render was asked. */
