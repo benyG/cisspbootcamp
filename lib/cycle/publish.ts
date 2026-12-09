@@ -95,7 +95,8 @@ export function planDate(weekKey: string, day: number): Date {
 /** What the system decided for a post, kept on it. */
 export type AutoReview = {
   /** scheduled: it goes out on its own; ready: complete, Ben posts it (no API on that channel); escalated: Ben reads it. */
-  decision: "scheduled" | "ready" | "escalated";
+  /** producing (lot 6): its video is being made; the next run finishes it. */
+  decision: "scheduled" | "ready" | "escalated" | "producing";
   reason: string;
   at: string;
   day?: string;
@@ -103,4 +104,6 @@ export type AutoReview = {
   media?: "photo" | "animation";
   mediaWhy?: string;
   test?: boolean;
+  /** Lot 6: the animation made for it, and when its render was asked. */
+  animationId?: number;
 };

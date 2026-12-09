@@ -249,7 +249,7 @@ export default async function CyclePage({ searchParams }: { searchParams: Promis
               <ul className="mt-3 grid gap-1.5 text-sm">
                 {published.map((p) => (
                   <li key={p.postId} className="rounded-lg border border-line px-3 py-2">
-                    <span className="font-semibold">Post n° {p.postId} · {p.publishedAt ? "publié" : p.review.decision === "scheduled" ? (p.scheduledFor ? `programmé le ${dayFmt.format(p.scheduledFor)}` : "déprogrammé par vous") : p.review.decision === "ready" ? "prêt, à publier par vous" : "laissé à votre relecture"}{p.review.media ? ` · ${p.review.media === "photo" ? "photo" : "vidéo"}` : ""}</span>
+                    <span className="font-semibold">Post n° {p.postId} · {p.publishedAt ? "publié" : p.review.decision === "scheduled" ? (p.scheduledFor ? `programmé le ${dayFmt.format(p.scheduledFor)}` : "déprogrammé par vous") : p.review.decision === "ready" ? "prêt, à publier par vous" : p.review.decision === "producing" ? "vidéo en production" : "laissé à votre relecture"}{p.review.media ? ` · ${p.review.media === "photo" ? "photo" : "vidéo"}` : ""}</span>
                     <span className="block text-xs text-muted">{p.review.reason}</span>
                     {p.review.mediaWhy && <span className="block text-xs text-muted">Visuel : {p.review.mediaWhy}</span>}
                   </li>
