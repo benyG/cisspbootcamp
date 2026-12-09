@@ -10,3 +10,14 @@ Base vérifiée sur GitHub : `main` à `ca85e16` (PR #150). Les six guides prév
 - Les durées observées en atelier, les imports natifs dans Claude et les performances des apprenants restent à mesurer. Une simulation ou un dossier de conception ne vaut pas preuve d’exécution d’un agent.
 
 Branche de travail : `training/ia-v2-finalisation`. Suivi : qualification fonctionnelle des skills, deux parcours à blanc, téléchargement protégé, alignement documentaire et recette finale.
+
+## Skills et répétitions à blanc
+
+- Cinq skills relues. La version 1.0.0-rc.2 explicite la reprise sur des dossiers divergents, les révisions à invalider après modification et la conduite face aux documents hostiles. Le schéma, la chaîne et le contenu des ZIP reconstruits ont été vérifiés.
+- Parcours commercial : J1 choisit la qualification comme processus et le catalogue comme source. Les conceptions J2–J6 sont validées par les contrôles de chaîne. Dans le laboratoire, D-001 produit une estimation locale de 120 000 XAF et un brouillon unique, D-002 demande la date et un transfert invalide ou un envoi externe est bloqué. La situation hebdomadaire fictive reste à 4 sur 10 comme référence de départ ; les tests n’établissent aucun résultat commercial.
+- Parcours support : J1 choisit le traitement de tickets à partir de procédures locales, puis le contrôle de chaîne valide les dossiers J2–J6. La répétition déterministe produit deux brouillons locaux sourcés, escalade un accès sensible et bloque un ticket incomplet. Un faux identifiant de source est rejeté, le doublon ne crée pas de second effet et l’arrêt interdit la suite. Référence fictive : 5 clôtures sur 12 visées. Aucune clôture métier mesurée. Traces reproductibles avec `node training/ia-v2/fixtures/operations/test-support.mjs`.
+- Les répétitions de conception et de laboratoire ne mesurent pas l’entretien adaptatif, les appels LLM ou la faisabilité pour des novices. Aucun environnement Claude authentifié n’a été identifié sur le cloud. Les imports et les parcours humains restent à exécuter avant mise en service du kit.
+
+## Distribution et alignement
+
+Les archives privées sont intégrées au calendrier Bâtisseur IA. Le serveur recontrôle le paiement dans la cohorte, possède une copie des cinq ZIP vérifiés et refuse le cache. Le pilote reste désactivé par défaut. Le programme de bibliothèque, les fiches, le guide de préparation et les deux pages commerciales sont alignés sur le cycle supervisé et le bac à sable. Les résultats commerciaux et les prix sont inchangés.

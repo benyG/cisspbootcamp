@@ -1,11 +1,13 @@
 # Recette de mise en service V2
 ## Contrôles avant publication
 - [x] Chaînes de conception Kofi et support interne : cohérence des références et révisions.
-- [ ] Exécuter une validation JSON Schema Draft 2020-12 sur tous les exemples.
-- [ ] Construire les archives avec package-skills.py, vérifier le manifeste et importer chaque archive dans Claude.
+- [x] Valider les 15 exemples en JSON Schema Draft 2020-12 et vérifier les 10 cas négatifs.
+- [x] Construire les cinq archives et vérifier le manifeste.
+- [ ] Importer chaque archive dans Claude et consigner les observations.
 - [ ] Faire conduire la J2 à un apprenant débutant, sans fournir les réponses : entretien adaptatif, contradiction, donnée manquante, correction d'une décision, reprise.
 - [ ] Faire exécuter J3–J6 sur les deux scénarios, relever les traces réellement observées, tester refus, injection, arrêt, doublon, erreur et reprise.
-- [ ] Faire relire les six guides et présentations ; vérifier le rendu visuel et le temps réel des ateliers.
+- [x] Contrôler l’intégrité des présentations et inspecter les 173 diapositives rendues.
+- [ ] Mesurer le temps réel et la faisabilité des ateliers avec des apprenants.
 - [ ] Tester le téléchargement dans un environnement de préproduction, vérifier le contrôle d'accès selon la politique commerciale retenue.
 - [ ] Valider la cohorte pilote, puis publier les supports V2 et annoncer le kit sur la landing page.
 ## Barème de sortie

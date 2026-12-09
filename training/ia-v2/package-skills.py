@@ -4,7 +4,7 @@ from pathlib import Path
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 import json, hashlib
 ROOT = Path(__file__).resolve().parent
-VERSION = "1.0.0-rc.1"
+VERSION = "1.0.0-rc.2"
 out = ROOT / "dist"
 out.mkdir(exist_ok=True)
 manifest = []

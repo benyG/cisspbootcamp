@@ -34,6 +34,7 @@ export default defineConfig({
     // failure is reported as such, not as a Playwright timeout.
     command: process.env.CI ? "pnpm start" : "pnpm build && pnpm start",
     url: baseURL,
+    env: { IA_SKILLS_PILOT: "1" },
     reuseExistingServer: !process.env.CI,
     // Server-side errors (a failing server action, a missing variable) are
     // the first thing to read when a journey step stalls.

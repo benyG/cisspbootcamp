@@ -39,7 +39,7 @@ const SOLUTIONS = [
   ["Agents IA spécialisés", "Des agents qui analysent les demandes, consultent vos ressources et exécutent des actions autorisées dans vos outils."],
   ["Processus métiers automatisés", "Des workflows qui orchestrent plusieurs tâches et applications, de la demande initiale au résultat."],
   ["Assistants intelligents", "Des assistants connectés à vos documents et procédures pour rendre vos connaissances accessibles aux équipes."],
-  ["Pilotage intelligent", "Des systèmes qui consolident vos données, signalent les anomalies et préparent vos analyses."],
+  ["Pilotage intelligent", "Des systèmes qui suivent vos objectifs opérationnels, mesurent les écarts et préparent les ajustements à valider."],
   ["Intégration à vos outils", "CRM, ERP, messagerie, comptabilité et bases documentaires : nous privilégions votre environnement existant lorsque les intégrations le permettent."],
 ];
 

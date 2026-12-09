@@ -2,7 +2,7 @@
 title: Fiches réflexes — formation Bâtisseur IA
 category: ia-participants
 audience: participants
-updated: 2026-11-27
+updated: 2026-12-09
 summary: La fiche projet à remplir avant la J1, puis huit fiches d'une page à garder pendant la formation : CLAUDE.md type, modèle de demande, règles d'un agent, 10 cas de test, diagnostic d'une erreur, retour arrière, routine qui tourne seule, les coulisses (API, secrets, OAuth, webhook, MCP).
 ---
 
@@ -35,8 +35,8 @@ Le projet peut être une activité qui existe déjà (un atelier, une boutique, 
 | 1. Mon projet | Ce que je veux bâtir, en une phrase | Le système qui reçoit les demandes de tenues sur mesure et suit chaque commande jusqu’à la livraison. |
 | 2. Pour qui | Les personnes qui l’utiliseront | Mes clientes, à Abidjan et dans la diaspora ; moi et mes deux couturières. |
 | 3. Le problème réglé | Ce qui coûte du temps, se perd ou s’oublie aujourd’hui | Les demandes arrivent sur WhatsApp, je perds des mesures et j’oublie de relancer les acomptes. |
-| 4. L’action clé | Ce que la personne fait grâce au projet | Demander un devis et payer l’acompte. |
-| 5. Ce que je montrerai en J6 | Ce qui doit marcher, même simplement | Une cliente fait sa demande sur le site, reçoit son devis, paie l’acompte, et je vois la commande dans mon tableau de bord. |
+| 4. L’action clé | Ce que la personne fait grâce au projet | Qualifier une demande et préparer un devis pour validation. |
+| 5. Ce que je montrerai en J6 | Ce qui doit marcher, même simplement | En atelier, deux demandes fictives sont traitées : une mène à un brouillon de devis contrôlé, l’autre à une demande de précision. |
 | 6. Mes trois chiffres | Ce que je veux suivre chaque semaine | Demandes reçues, acomptes payés, commandes en retard. |
 | 7. Mes limites | Ce que le projet ne fait jamais seul, et mes contraintes | Les prix et les remises restent à moi ; pas de message à une cliente sans son accord ; budget outils : [montant] par mois. |
 | 8. Mes documents | Ce que j’ai déjà (offres, tarifs, conditions, questions fréquentes) ou « rien encore » | Grille des tarifs, conditions de commande, guide des mesures. |
@@ -72,7 +72,7 @@ Relisez et corrigez ces documents : ce sont eux qui guident vos assistants. Remp
 
 ## Fiche 1 · Le CLAUDE.md type (J2)
 
-Le fichier `CLAUDE.md`, à la racine du projet, est relu par Claude Code au début de chaque séance. Tout ce qui n’y est pas, Claude l’oublie d’une séance à l’autre. Court et concret : une page suffit.
+Le fichier `CLAUDE.md`, à la racine du projet, est relu par Claude Code au début de chaque séance. Conservez-y les règles stables. Rechargez les dossiers versionnés et les données nécessaires pour reprendre un atelier. Court et concret : une page suffit.
 
 ```markdown
 # CLAUDE.md — [Nom de l’entreprise]

@@ -33,11 +33,15 @@ jobs:
       - name: Check inter-day references
         run: node training/ia-v2/validate-chain.mjs
       - name: Test the operational lab
-        run: node training/ia-v2/fixtures/operations/test-lab.mjs
+        run: |
+          node training/ia-v2/fixtures/operations/test-lab.mjs
+          node training/ia-v2/fixtures/operations/test-support.mjs
       - name: Check PowerPoint relationships and notes
         run: python training/ia-v2/presentations/validate.py
       - name: Build and verify archives
         run: python training/ia-v2/package-skills.py
+      - name: Compare published archive inputs with rebuilt packages
+        run: diff -r training/ia-v2/releases training/ia-v2/dist
       - name: Upload pilot archives
         uses: actions/upload-artifact@v4
         with:
