@@ -6,7 +6,9 @@ import { decrypt, loadKey } from "@/lib/crypto";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { iaDomain } from "@/lib/ia-domain";
-import { linkedinConfigured } from "@/lib/linkedin";
+import type { AlertCause } from "@/lib/integration-alerts";
+import { EXPIRY_WARNING_DAYS, linkedinConfigured } from "@/lib/linkedin";
+import { BUDGET_WARN_SHARE, VOICE_PROBE_KEY, VOICE_PROBE_TEXT, WAKE_FIX, WAKE_KEY, ago, budgetVerdict, resolveVoiceProbe, resolveWake, voiceProbeDue, wakeVerdict } from "@/lib/loop-health";
 import { metaConfigured } from "@/lib/meta";
 import { MARKETING_MODEL } from "@/lib/marketing/ai";
 
@@ -19,7 +21,12 @@ import { MARKETING_MODEL } from "@/lib/marketing/ai";
  */
 
 export type Status = "ok" | "warn" | "fail" | "off";
-export type CheckResult = { id: string; name: string; role: string; status: Status; detail: string; fix?: string[]; href?: string; ms?: number };
+/**
+ * `alert`: a warning that must still e-mail Ben through the incident system
+ * (lib/integration-alerts-server.ts), e.g. LinkedIn expiring within 7 days.
+ * `cause`: the incident's cause when the detail's words would not say it.
+ */
+export type CheckResult = { id: string; name: string; role: string; status: Status; detail: string; fix?: string[]; href?: string; ms?: number; alert?: boolean; cause?: AlertCause };
 type Check = { id: string; name: string; role: string; href?: string; run: () => Promise<Omit<CheckResult, "id" | "name" | "role">> };
 
 const TIMEOUT_MS = 8_000;
@@ -140,7 +147,7 @@ export const CHECKS: Check[] = [
       if (res.status === 401) return { status: "fail", detail: "LinkedIn refuse l’accès enregistré.", fix: ["Admin › Paramètres › LinkedIn › Reconnecter."] };
       if (!res.ok) return { status: "warn", detail: `LinkedIn a répondu ${res.status}.` };
       const days = Math.floor((credential.expiresAt.getTime() - Date.now()) / DAY_MS);
-      return days < 7 ? { status: "warn", detail: `Connecté (${credential.name}), expire dans ${days} jour${days > 1 ? "s" : ""}.`, fix: ["Admin › Paramètres › LinkedIn › Reconnecter dès maintenant."] } : { status: "ok", detail: `Connecté (${credential.name}), encore ${days} jours.` };
+      return days < EXPIRY_WARNING_DAYS ? { status: "warn", alert: true, cause: "reconnect", detail: `Connecté (${credential.name}), expire dans ${days} jour${days > 1 ? "s" : ""} : les publications programmées échoueront ensuite.`, fix: ["Admin › Paramètres › LinkedIn › Reconnecter dès maintenant (LinkedIn limite la connexion à 60 jours)."] } : { status: "ok", detail: `Connecté (${credential.name}), encore ${days} jours.` };
     },
   },
   {
@@ -256,6 +263,64 @@ export const CHECKS: Check[] = [
       if (res.status === 401) return { status: "fail", detail: "GitHub refuse le jeton (expiré ou révoqué).", fix: steps };
       if (!res.ok) return { status: "fail", detail: `GitHub ne trouve pas le workflow de rendu (HTTP ${res.status}) : jeton sans accès au dépôt ${repo}, ou workflow absent de main.`, fix: steps };
       return { status: "ok", detail: `Workflow de rendu accessible sur ${repo}.` };
+    },
+  },
+  {
+    id: "wake",
+    name: "Réveil automatique",
+    role: "Fait tourner la boucle : cycle, point du jour, pilote, publication, rappels, e-mail du matin",
+    run: async () => {
+      // Every pass of /api/cron/reminders is recorded with its source (lot 7a, lib/loop-health-server.ts).
+      const row = await prisma.siteSetting.findUnique({ where: { key: WAKE_KEY } });
+      const wake = resolveWake(row?.value);
+      const now = new Date();
+      const { verdict, lastFrequentAt } = wakeVerdict(wake, now);
+      if (verdict === "ok") return { status: "ok", detail: `Passage toutes les 15 min (GitHub), dernier ${ago(lastFrequentAt, now)}. Passage quotidien Vercel : ${ago(wake.lastVercelAt, now)}.` };
+      if (verdict === "warn") return { status: "warn", alert: true, cause: "stalled", detail: `Seul le passage quotidien de Vercel arrive (${ago(wake.lastVercelAt, now)}) ; passage GitHub toutes les 15 min : ${ago(lastFrequentAt, now)}. La boucle ne tourne qu’une fois par jour et les rappels partent en retard.`, fix: WAKE_FIX };
+      return { status: "fail", cause: "stalled", detail: wake.lastAt ? `Aucun passage depuis ${ago(wake.lastAt, now).replace("il y a ", "")} : rien ne tourne seul.` : "Aucun passage enregistré : rien ne tourne seul.", fix: [...WAKE_FIX, "Vercel › projet cisspbootcamp › Settings › Cron Jobs : vérifiez que les tâches sont activées (passage quotidien de secours, 07:05 UTC)."] };
+    },
+  },
+  {
+    id: "ai_budget",
+    name: "Budget IA du mois",
+    role: "Cycle, point du jour, pilote, rédaction : tout appel IA s’arrête au plafond",
+    href: "/admin/garde-fous",
+    run: async () => {
+      const { aiSpendThisMonth } = await import("@/lib/ai-usage-server");
+      const spend = await aiSpendThisMonth();
+      const { verdict, pct } = budgetVerdict(spend.spentUsd, spend.budgetUsd);
+      const line = `${spend.spentUsd.toFixed(2)} USD sur ${spend.budgetUsd} USD (${pct} %)`;
+      const fix = ["Admin › Garde-fous › Budget IA du mois : relevez le plafond, ou attendez le 1er du mois."];
+      if (verdict === "fail") return { status: "fail", cause: "budget", detail: `Plafond atteint : ${line}. Plus aucun appel IA ne part, la boucle est à l’arrêt.`, fix };
+      if (verdict === "warn") return { status: "warn", detail: `${line} : plus de ${Math.round(BUDGET_WARN_SHARE * 100)} % consommés.`, fix };
+      return { status: "ok", detail: line + "." };
+    },
+  },
+  {
+    id: "voice",
+    name: "Voix off (MiniMax)",
+    role: "Voix des vidéos animées",
+    run: async () => {
+      if (!set("MINIMAX_API_KEY")) return { status: "off", detail: "MiniMax non configuré : vidéos sans voix." };
+      if (process.env.MINIMAX_VOICE_PROBE === "off") return { status: "off", detail: "Test quotidien de la voix désactivé (MINIMAX_VOICE_PROBE=off)." };
+      // One very short sentence a day at most (lot 7b): the only check that spends, a fraction of a cent.
+      const now = new Date();
+      const save = (value: object) => prisma.siteSetting.upsert({ where: { key: VOICE_PROBE_KEY }, create: { key: VOICE_PROBE_KEY, value }, update: { value } });
+      let probe = resolveVoiceProbe((await prisma.siteSetting.findUnique({ where: { key: VOICE_PROBE_KEY } }))?.value);
+      if (voiceProbeDue(probe, now)) {
+        const day = now.toISOString().slice(0, 10);
+        await save({ day, at: now.toISOString(), ok: null, error: null });
+        const { generateSpeech } = await import("@/lib/minimax");
+        // Bounded: the hourly watch must not wait on a slow synthesis.
+        const r = await Promise.race([generateSpeech(VOICE_PROBE_TEXT), new Promise<{ ok: false; error: string }>((resolve) => setTimeout(() => resolve({ ok: false, error: "pas de réponse en 25 s" }), 25_000))]);
+        probe = { day, at: new Date().toISOString(), ok: r.ok, error: r.ok ? null : r.error.slice(0, 200) };
+        await save(probe);
+        // A voice that works again closes its alert, whatever the cause (« crédit épuisé » included).
+        if (r.ok) await (await import("@/lib/integration-alerts-server")).reportIntegrationSuccess("voice", undefined, now);
+      }
+      if (!probe || probe.ok === null) return { status: "ok", detail: "Test de la voix en cours." };
+      if (!probe.ok) return { status: "fail", cause: /refus/i.test(probe.error ?? "") ? "invalid_key" : /solde|balance|crédit|quota/i.test(probe.error ?? "") ? "no_credit" : "provider_down", detail: `La voix ne répond pas (test ${ago(probe.at, now)}) : ${probe.error}`, fix: ["minimax.io › Platform : vérifiez la clé et le solde du compte.", vercelEnv(["MINIMAX_API_KEY", "MINIMAX_VOICE_ID", "MINIMAX_SPEECH_MODEL"]), "Le test se refait une fois par jour ; vous recevrez un e-mail « rétabli »."] };
+      return { status: "ok", detail: `Voix testée ${ago(probe.at, now)} (une phrase courte, une fois par jour au plus).` };
     },
   },
   {

@@ -3,6 +3,7 @@ import { aiSpendThisMonth } from "@/lib/ai-usage-server";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { loadGuardrails } from "@/lib/guardrails-server";
+import { loadBulletin } from "@/lib/loop-health-server";
 import { sendEmail } from "@/lib/messaging/email";
 
 import { morningDigest, morningDue } from "./morning";
@@ -18,7 +19,7 @@ export async function sendMorningDigest(now = new Date()): Promise<"sent" | "qui
   const yesterday = new Date(today.getTime() - DAY_MS);
   const range = { gte: yesterday, lt: today };
   const soon = (days: number) => ({ lte: new Date(now.getTime() + days * DAY_MS) });
-  const [{ items }, leads, calls, receipts, questions, deadlinesSoon, privacySoon, ai, g] = await Promise.all([
+  const [{ items }, leads, calls, receipts, questions, deadlinesSoon, privacySoon, ai, g, bulletin] = await Promise.all([
     loadQueue(now),
     prisma.lead.count({ where: { createdAt: range } }),
     prisma.actionLog.count({ where: { type: "call_booked", createdAt: range } }),
@@ -28,6 +29,7 @@ export async function sendMorningDigest(now = new Date()): Promise<"sent" | "qui
     prisma.privacyRequest.count({ where: { doneAt: null, dueAt: soon(7) } }),
     aiSpendThisMonth(now),
     loadGuardrails(),
+    loadBulletin(now),
   ]);
   const todo: Record<string, number> = {};
   for (const item of items) todo[item.kind] = (todo[item.kind] ?? 0) + ("count" in item && typeof item.count === "number" ? item.count : 1);
@@ -41,6 +43,7 @@ export async function sendMorningDigest(now = new Date()): Promise<"sent" | "qui
     ai: { spentUsd: ai.spentUsd, budgetUsd: ai.budgetUsd },
     stopped: g.stopped,
     appUrl: env.NEXT_PUBLIC_APP_URL,
+    bulletin,
   });
   const day = now.toISOString().slice(0, 10);
   const remember = () => prisma.siteSetting.upsert({ where: { key: KEY }, create: { key: KEY, value: { day } }, update: { value: { day } } });
