@@ -1,0 +1,182 @@
+{
+  "schema_version": "1.0",
+  "project_id": "support-interne-demo",
+  "day": 6,
+  "revision": 1,
+  "status": "validated",
+  "upstream": [
+    {
+      "day": 2,
+      "revision": 1
+    },
+    {
+      "day": 3,
+      "revision": 1
+    },
+    {
+      "day": 4,
+      "revision": 1
+    },
+    {
+      "day": 5,
+      "revision": 1
+    }
+  ],
+  "decisions": [
+    {
+      "id": "DEC-006",
+      "proposal": "Valider le périmètre de conception fictif",
+      "rationale": "Exemple pédagogique de transfert",
+      "status": "approved",
+      "source": "scénario fictif support interne"
+    }
+  ],
+  "assumptions": [
+    "Données synthétiques ; aucun test fonctionnel exécuté."
+  ],
+  "open_questions": [
+    "Confirmer les conditions de passage au réel après formation."
+  ],
+  "artifacts": [],
+  "evidence": [
+    {
+      "id": "E-006",
+      "test": "Réalisation fonctionnelle de la journée",
+      "status": "not_run",
+      "observation": "",
+      "reference": ""
+    }
+  ],
+  "validation": {
+    "confirmed": true,
+    "note": "Validation fictive de conception pour test du contrat uniquement."
+  },
+  "payload": {
+    "objectives": [
+      {
+        "id": "OW-001",
+        "description": "Cible hebdomadaire",
+        "references": [
+          "O-001"
+        ],
+        "details": {
+          "baseline": 5,
+          "target": 12,
+          "gap": 7
+        }
+      }
+    ],
+    "analysis": [
+      {
+        "id": "AN-001",
+        "description": "Écart de sept demandes",
+        "references": [
+          "OW-001"
+        ],
+        "details": {
+          "observed": 5,
+          "target": 12
+        }
+      }
+    ],
+    "strategy": [
+      {
+        "id": "ST-001",
+        "description": "Prioriser demandes documentées",
+        "references": [
+          "AN-001",
+          "W-001"
+        ],
+        "details": {
+          "alternatives": [
+            "tri documentaire",
+            "renfort humain"
+          ],
+          "reason": "testable sans changement de droits"
+        }
+      }
+    ],
+    "action_plan": [
+      {
+        "id": "ACT-001",
+        "description": "Classifier deux tickets fictifs",
+        "references": [
+          "A-001",
+          "ST-001"
+        ],
+        "details": {
+          "approval": "sandbox"
+        }
+      },
+      {
+        "id": "ACT-002",
+        "description": "Préparer deux réponses",
+        "references": [
+          "A-002",
+          "ACT-001"
+        ],
+        "details": {
+          "approval": "sandbox"
+        }
+      }
+    ],
+    "communication_plan": [
+      {
+        "id": "COM-001",
+        "description": "Brouillon pour équipe support",
+        "references": [
+          "ACT-002"
+        ],
+        "details": {
+          "channel": "local",
+          "send": false
+        }
+      }
+    ],
+    "execution_log": [
+      {
+        "id": "LOG-001",
+        "description": "À exécuter",
+        "references": [
+          "ACT-001",
+          "ACT-002"
+        ],
+        "details": {
+          "status": "not_run"
+        }
+      }
+    ],
+    "report": [
+      {
+        "id": "REP-001",
+        "description": "Rapport avant test",
+        "references": [
+          "OW-001",
+          "LOG-001"
+        ],
+        "details": {
+          "actual": null,
+          "adjustment": "attendre les résultats"
+        }
+      }
+    ],
+    "roadmap": [
+      {
+        "id": "ROAD-001",
+        "description": "Stabiliser et tester",
+        "references": [
+          "W-001",
+          "REP-001"
+        ],
+        "details": {
+          "weeks": [
+            "tests",
+            "transfert",
+            "intégration",
+            "revue"
+          ]
+        }
+      }
+    ]
+  }
+}

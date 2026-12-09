@@ -13,3 +13,6 @@ const tests = [["chaîne Kofi",x=>{},true],
 ["projet différent",x=>x[3].project_id="other",false],
 ["jour amont manquant",x=>x[4].upstream.pop(),false]];
 for(const [name,change,expected] of tests){const x=structuredClone(data);change(x);let actual;try{actual=validate(x)}catch{actual=false}assert.equal(actual,expected,name);console.log("OK",name);}
+
+const support = Array.from({length:5},(_,i)=>JSON.parse(readFileSync(resolve(root,`skills/batisseur-ia-j${i+2}/examples/support-design.json`),"utf8")));
+assert.equal(validate(support),true);console.log("OK chaîne support interne");
