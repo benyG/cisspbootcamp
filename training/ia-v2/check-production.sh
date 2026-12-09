@@ -7,27 +7,30 @@ admin_origin=${2:-https://www.cisspbootcamp.online}
 assets=$(mktemp -d)
 trap 'rm -rf "$assets"' EXIT
 
+fail() {
+  printf '::error::%s\n' "$*" >&2
+  return 1
+}
+
 request() {
-  curl -sS --max-time 25 --retry 2 --retry-delay 1 \
-    -D "$assets/headers" -o "$assets/body" -w '%{http_code}' "$1"
+  curl -sS --max-time 25 --retry 2 --retry-delay 1 "$@" \
+    -D "$assets/headers" -o "$assets/body" -w '%{http_code}'
 }
 
 expect_page() {
   local path=$1 marker=$2 status
-  status=$(request "$ia_origin$path")
-  if [[ $status != 200 ]] || ! rg -qi -- "$marker" "$assets/body"; then
-    printf 'Échec: %s (HTTP %s, contenu attendu: %s)\n' "$path" "$status" "$marker" >&2
-    return 1
+  status=$(request --location --max-redirs 4 "$ia_origin$path") || fail "$path : connexion HTTP impossible"
+  if [[ $status != 200 ]] || ! grep -Fqi -- "$marker" "$assets/body"; then
+    fail "$path : HTTP $status, contenu attendu « $marker »"
   fi
   printf 'OK %s HTTP %s\n' "$path" "$status"
 }
 
 expect_missing() {
   local path=$1 status
-  status=$(request "$ia_origin$path")
+  status=$(request --location --max-redirs 4 "$ia_origin$path") || fail "$path : connexion HTTP impossible"
   if [[ $status != 404 ]]; then
-    printf 'Échec: %s (HTTP %s, attendu 404)\n' "$path" "$status" >&2
-    return 1
+    fail "$path : HTTP $status, attendu 404"
   fi
   printf 'OK %s HTTP %s\n' "$path" "$status"
 }
@@ -37,14 +40,22 @@ expect_page /entreprises 'processus métiers'
 expect_page /guide 'Préparer votre première journée'
 expect_page /diagnostic 'diagnostic'
 expect_missing /calendrier/recette-jeton-inexistant-2026/skill/2
-rg -qi '^cache-control:.*no-store' "$assets/headers"
+grep -qi '^cache-control:.*no-store' "$assets/headers" || fail 'Archive calendrier : en-tête no-store absent'
 archive=$(node -p 'require("./training/ia-v2/skills-manifest.json")[0].file')
 expect_missing "/training/ia-v2/dist/$archive"
 
-status=$(request "$admin_origin/admin/bibliotheque/skill/2")
+admin_path=/admin/bibliotheque/skill/2
+status=$(request "$admin_origin$admin_path") || fail 'Archive formateur : connexion HTTP impossible'
 case "$status" in
-  302|303|307|308) rg -qi '^location:.*\/admin\/connexion' "$assets/headers" ;;
+  302|303|307|308)
+    if ! grep -qi '^location:.*\/admin\/connexion' "$assets/headers"; then
+      status=$(request --location --max-redirs 4 "$admin_origin$admin_path") || fail 'Archive formateur : redirection impossible'
+      if [[ $status != 200 ]] || ! grep -Fqi 'Se connecter avec Google' "$assets/body"; then
+        fail "Archive formateur : la redirection HTTP $status ne mène pas à la connexion"
+      fi
+    fi
+    ;;
   401|404) ;;
-  *) printf 'Échec: accès anonyme formateur HTTP %s\n' "$status" >&2; exit 1 ;;
+  *) fail "Archive formateur anonyme : HTTP $status" ;;
 esac
 printf 'OK archive formateur anonyme HTTP %s\n' "$status"
