@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { DOMAINS, DOMAIN_KEYS, autonomyScore } from "@/lib/control";
 import { loadControl } from "@/lib/control-server";
+import { type LineState, bulletinWorst } from "@/lib/loop-health";
 import { PROGRESS_LABEL } from "@/lib/cycle/rules";
 
 import { setStopped } from "../garde-fous/actions";
@@ -12,6 +13,8 @@ export const dynamic = "force-dynamic";
 
 const card = "rounded-xl border border-line bg-white p-4";
 const h2 = "text-xs font-extrabold tracking-[.06em] text-muted uppercase";
+const DOT: Record<LineState, string> = { ok: "bg-emerald-500", warn: "bg-amber-500", fail: "bg-red-600", idle: "bg-slate-300" };
+const WORST: Record<LineState, string> = { ok: "Tout tourne", warn: "À surveiller", fail: "Maillon cassé", idle: "Boucle arrêtée" };
 const dayFmt = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
 /**
@@ -34,8 +37,27 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
       {ok && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{ok}</p>}
       {erreur && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{erreur}</p>}
 
-      {/* General stop: first, always visible */}
-      <section className={`mt-5 flex flex-wrap items-center justify-between gap-3 ${card} ${c.guardrails.stopped ? "border-red-300 bg-red-50" : ""}`}>
+      {/* Bulletin of the loop (lot 7c): one line per link, before anything else */}
+      {c.bulletin.length > 0 && (() => {
+        const worst = bulletinWorst(c.bulletin);
+        return (
+          <section className={`mt-5 ${card} ${worst === "fail" ? "border-red-300" : worst === "warn" ? "border-amber-300" : ""}`} aria-label="Santé de la boucle">
+            <h2 className={`${h2} flex items-center justify-between gap-2`}><span>Santé de la boucle</span><span className="normal-case tracking-normal">{WORST[worst]}</span></h2>
+            <ul className="mt-2 grid gap-1.5">
+              {c.bulletin.map((l) => (
+                <li key={l.key} className="flex items-start gap-2 text-sm">
+                  <span className={`mt-1.5 size-2.5 shrink-0 rounded-full ${DOT[l.state]}`} aria-hidden />
+                  <span><b>{l.label}</b> <span className="text-muted">· {l.detail}</span></span>
+                </li>
+              ))}
+            </ul>
+            {(worst === "fail" || worst === "warn") && <Link href="/admin/sante" className="mt-2 inline-block text-sm font-semibold underline">Voir comment corriger</Link>}
+          </section>
+        );
+      })()}
+
+      {/* General stop: always visible */}
+      <section className={`mt-3 flex flex-wrap items-center justify-between gap-3 ${card} ${c.guardrails.stopped ? "border-red-300 bg-red-50" : ""}`}>
         <span className="text-sm"><b>{c.guardrails.stopped ? "Arrêt général en place" : "Tout tourne"}</b><span className="block text-xs text-muted">{c.guardrails.stopped ? "Plus rien ne part seul vers personne." : "L’arrêt général coupe d’un coup tout ce qui écrit ou publie seul."}</span></span>
         <form action={setStopped}><input type="hidden" name="stopped" value={c.guardrails.stopped ? "0" : "1"} /><button className={`rounded-lg px-3 py-2 text-sm font-semibold ${c.guardrails.stopped ? "bg-ink text-white" : "border border-red-300 bg-white text-red-800"}`}>{c.guardrails.stopped ? "Reprendre" : "Tout arrêter"}</button></form>
       </section>
