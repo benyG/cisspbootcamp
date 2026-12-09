@@ -21,3 +21,7 @@ Branche de travail : `training/ia-v2-finalisation`. Suivi : qualification foncti
 ## Distribution et alignement
 
 Les archives privées sont intégrées au calendrier Bâtisseur IA. Le serveur recontrôle le paiement dans la cohorte, possède une copie des cinq ZIP vérifiés et refuse le cache. Le pilote reste désactivé par défaut. Le programme de bibliothèque, les fiches, le guide de préparation et les deux pages commerciales sont alignés sur le cycle supervisé et le bac à sable. Les résultats commerciaux et les prix sont inchangés.
+
+## Intégration
+
+PR [#151](https://github.com/benyG/cisspbootcamp/pull/151). Le test navigateur ciblé confirme cinq téléchargements avec empreintes conformes, le refus d’un jeton inconnu, le refus avant paiement et après révocation, et l’absence de lien pour l’inscription non payée. Les neuf tests navigateur existants ont également réussi sur la première compilation de la branche.

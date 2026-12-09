@@ -12,15 +12,16 @@ test("les archives IA sont réservées aux participants payés de la cohorte", a
   const skill = `${calendar}/skill/2`;
   try {
     await db.$transaction(async (tx) => {
+      const { code: tier } = await tx.pricingTier.findFirstOrThrow({ orderBy: { code: "asc" } });
       const lead = await tx.lead.create({
-        data: { firstName: "Test", lastName: "Kit IA", email: `${token}@example.test`, country: "CI", tier: "afrique" },
+        data: { firstName: "Test", lastName: "Kit IA", email: `${token}@example.test`, country: "CI", tier, unsubscribeToken: token },
       });
       const cohort = await tx.cohort.create({
         data: { name: token, program: "ia", startsAt: new Date(), endsAt: new Date() },
       });
       await tx.iaPlan.create({ data: { token, leadId: lead.id, cohortId: cohort.id } });
       await tx.registration.create({
-        data: { leadId: lead.id, cohortId: cohort.id, tier: "afrique", reference: token, amountUsd: 1, method: "manual" },
+        data: { leadId: lead.id, cohortId: cohort.id, tier, reference: token, amountUsd: 1, method: "manual" },
       });
     });
     expect((await request.get(`/ia/calendrier/${randomUUID()}/skill/2`)).status()).toBe(404);
