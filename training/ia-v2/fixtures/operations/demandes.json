@@ -1,0 +1,20 @@
+[
+  {
+    "request_id": "D-001",
+    "date": "2027-01-15",
+    "headcount": 15,
+    "budget": 150000,
+    "menu_id": "M-A",
+    "status": "received",
+    "lieu": "Salle de réunion fictive A"
+  },
+  {
+    "request_id": "D-002",
+    "date": null,
+    "headcount": 25,
+    "budget": 400000,
+    "menu_id": "M-B",
+    "status": "received",
+    "lieu": "Salle fictive B"
+  }
+]

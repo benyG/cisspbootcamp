@@ -1,0 +1,12 @@
+[
+  {
+    "id": "M-A",
+    "price_xaf": 8000,
+    "minimum": 10
+  },
+  {
+    "id": "M-B",
+    "price_xaf": 12000,
+    "minimum": 20
+  }
+]
