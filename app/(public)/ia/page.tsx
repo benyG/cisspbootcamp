@@ -21,7 +21,7 @@ import "./landing.css";
 import "./formation-commercial.css";
 
 const TITLE = "Bâtisseur IA : bâtissez votre entreprise autonome avec l’IA";
-const DESCRIPTION = "Apprenez à concevoir des agents IA, automatiser vos processus et piloter votre propre système intelligent. Six journées pratiques en direct, en français, sans prérequis en programmation.";
+const DESCRIPTION = "En six journées pratiques, construisez sur votre projet un système IA supervisé qui transforme un objectif hebdomadaire en actions contrôlées, puis mesure les résultats. En direct, en français, sans prérequis en programmation.";
 export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
