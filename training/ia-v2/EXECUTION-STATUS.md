@@ -27,3 +27,14 @@ Les archives privées sont intégrées au calendrier Bâtisseur IA. Le serveur r
 PR [#151](https://github.com/benyG/cisspbootcamp/pull/151). Le test navigateur ciblé confirme cinq téléchargements avec empreintes conformes, le refus d’un jeton inconnu, le refus avant paiement et après révocation, et l’absence de lien pour l’inscription non payée. Les neuf tests navigateur existants ont également réussi sur la première compilation de la branche.
 
 La version candidate 1.0.0-rc.3 génère les ZIP à la compilation sans les suivre dans Git ni publier d’artefact sur le dépôt public. Les ZIP générés de rc.2 figurent dans un commit intermédiaire de la branche de travail et ne contiennent que les sources de skills présentes dans le dépôt.
+
+## Reprise de qualification V2 · 9 décembre 2026
+
+Base `main` vérifiée au SHA `483c27b`. Le dépôt public, son historique, les prix et les paramètres de production sont conservés.
+
+- **Skills.** Les 25 interactions J2–J6 avec cinq profils fictifs et les corrections sont consignées dans [SIMULATIONS-SKILLS.md](SIMULATIONS-SKILLS.md). Les régressions valident 25 dossiers, un brouillon contradictoire et huit cas de transmission et de préservation des limites. Cette qualification est une simulation IA.
+- **Pédagogie.** La seconde revue croise quatre points de vue. Les six supports et guides corrigés sont accompagnés de fiches d’atelier et d’une répétition JavaScript reproductible. Les durées sont des budgets pédagogiques.
+- **Distribution.** Les cinq ZIP `1.0.0-rc.4` sont générés au build et vérifiés par empreinte. Le formateur les retire depuis la bibliothèque d’administration. Le téléchargement participant conserve le contrôle du jeton, du paiement dans la même cohorte et du drapeau pilote. Les deux routes partagent le service d’intégrité et les entêtes privés.
+- **Production.** Depuis le Cloud, le proxy HTTPS refuse le domaine public avec 403 et Chromium retourne `ERR_TUNNEL_CONNECTION_FAILED`. Le workflow en lecture seule Batisseur IA production smoke reproduit les contrôles sur les pages publiques et les accès anonymes depuis le runner GitHub. La [procédure de mise en service](PROTECTION-ET-MISE-EN-SERVICE.md) précise l’activation, la désactivation et le retour arrière.
+- **Pilote humain.** [Recette Claude](RECETTE-CLAUDE.md), [conduite de cohorte](CONDUITE-COHORTE-PILOTE.md) et [formulaires](RECETTE-OBSERVATIONS.md) prêts. Les validateurs d’export ont accepté les deux dossiers de référence et refusé un mauvais jour et une révision amont périmée. Les dix entretiens natifs et les durées avec apprenants restent à renseigner.
+- **Commercial.** Voir [REVUE-COMMERCIALE.md](REVUE-COMMERCIALE.md) pour la couverture des arguments, relances, diagnostics, messages WhatsApp, préparation et génération marketing. Les tests utilisent des brouillons et des données fictives. Les comptes de communication authentifiés et leurs brouillons réels n’ont pas été ouverts.

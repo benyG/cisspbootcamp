@@ -5,6 +5,7 @@ const nextConfig: NextConfig = {
   /* The reading plan route reads its HTML template at runtime. */
   /* The marketing page composes visuals with fonts read at runtime (lib/marketing/compose.tsx). */
   outputFileTracingIncludes: {
+    "/admin/bibliotheque/skill/*": ["./training/ia-v2/dist/*.zip"],
     "/ia/calendrier/*/skill/*": ["./training/ia-v2/dist/*.zip"],
     "/plan-de-lecture": ["./lib/reading-plan/template.html"],
     "/admin/marketing": ["./lib/marketing/fonts/**"],

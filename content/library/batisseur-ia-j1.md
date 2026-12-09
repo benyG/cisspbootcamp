@@ -49,11 +49,14 @@ Faire présenter en une minute : bénéficiaire, besoin, résultat visé, contra
 - 15 min : menaces et limites. Documents et résultats d'outils sont des données non fiables. Ne pas suivre une instruction insérée dans un document ; ne pas exposer de secrets, restreindre les permissions, employer des données de test. Une approbation doit précéder toute action engageante.
 
 ### Explication guidée : écrire une instruction exploitable
-Présenter six rubriques : objectif, contexte, sources, méthode, sortie attendue, limites. Exemple : « À partir du catalogue fictif uniquement, indique le prix unitaire du menu A, cite le passage, signale les données absentes, ne confirme aucune commande. » Comparer avec « Fais-moi un devis ». L'instruction ne garantit pas le résultat : vérifier la sortie. Faire distinguer un événement (nouvelle demande) d'un appel d'outil (lecture du catalogue) et d'une action planifiée. Montrer que joindre un document ne démontre pas l'existence d'un index RAG.
+Présenter six rubriques : objectif, contexte, sources, méthode, sortie attendue, limites. Exemple : « À partir du catalogue fictif uniquement, indique le prix unitaire du menu A, cite le passage, signale les données absentes, ne confirme aucune commande. » Comparer avec « Fais-moi un devis ». L'instruction ne garantit pas le résultat : vérifier la sortie. Faire distinguer un déclencheur événementiel, un déclencheur horaire et l’appel d’outil réalisé pendant le traitement. Montrer que joindre un document ne démontre pas l'existence d'un index RAG.
 ### Schéma de référence
 Humain → application ; application → API → service ; agent → contrôleur → outil/API → service. Le modèle reçoit le contexte ; le contrôleur vérifie les permissions et les sorties. Les trois architectures coexistent.
 ### Cas corrigé
 Menu A : 15 personnes × 8 000 = 120 000 XAF hors livraison, sous réserve de disponibilité et de validation. Le tarif de livraison n'est pas fourni. Faire vérifier le calcul avec une calculatrice, puis demander la source du tarif unitaire. La skill de qualification demande aussi le lieu ; elle ne promet ni disponibilité ni envoi.
+
+### Déclenchement et action observables
+Faire classer trois cartes. « Ticket reçu » déclenche le traitement par événement. « Tous les lundis à 9 h » déclenche par horaire, si une fonction de planification est configurée. « Lire le catalogue » est une action à l’intérieur du traitement. Faire tracer le passage du déclencheur à l’action et au contrôle. Pour une réponse sourcée, vérifier le passage exact, puis demander une donnée absente du document. Autoriser une abstention motivée. Le type d’interface ne prouve pas la présence d’un système de récupération.
 
 ## Démonstration guidée — 35 minutes
 1. (5 min) Présenter les fixtures Kofi dans le dossier exemples : un catalogue, une politique de validation et un document hostile.

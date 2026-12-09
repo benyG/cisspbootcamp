@@ -659,7 +659,7 @@
       "kind": "table",
       "tag": "RAPPORT",
       "title": "Exemple de rapport de test",
-      "subtitle": "Modèle à compléter avec les observations.",
+      "subtitle": "Exemple Kofi · opération locale et résultat métier.",
       "headers": [
         "Rubrique",
         "Contenu attendu"
@@ -667,11 +667,11 @@
       "rows": [
         [
           "Cible / référence",
-          "10 / 4 demandes fictives"
+          "10 visées / 4 de référence · écart 6"
         ],
         [
           "Actions",
-          "Qualification et brouillon : traces requises"
+          "2 étapes de test, qualification et brouillon"
         ],
         [
           "Exceptions",
@@ -679,7 +679,7 @@
         ],
         [
           "Résultat métier",
-          "Inconnu hors simulation"
+          "Inconnu après les opérations de test"
         ],
         [
           "Ajustement",
@@ -690,7 +690,7 @@
         1.6,
         3.6
       ],
-      "notes": "Ce tableau est un corrigé attendu, non un rapport réellement exécuté. Remplacer les indications par les preuves de l'apprenant. Ne pas inventer de progression commerciale."
+      "notes": "Le script rehearse-workshops observe les deux étapes locales. Demander au participant de retrouver les entrées de journal, puis de noter la source, la période et le responsable de la prochaine mesure métier. Ne pas comptabiliser le brouillon comme demande qualifiée."
     },
     {
       "kind": "cards",

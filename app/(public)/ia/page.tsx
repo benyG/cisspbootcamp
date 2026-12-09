@@ -20,7 +20,7 @@ import { loadRates } from "@/lib/registration";
 import "./landing.css";
 import "./formation-commercial.css";
 
-const TITLE = "Bâtisseur IA : bâtissez votre entreprise autonome avec l’IA";
+const TITLE = "Bâtisseur IA : construisez et pilotez un système IA";
 const DESCRIPTION = "En six journées pratiques, construisez sur votre projet un système IA supervisé qui transforme un objectif hebdomadaire en actions contrôlées, puis mesure les résultats. En direct, en français, sans prérequis en programmation.";
 export const metadata: Metadata = {
   title: TITLE,
@@ -85,7 +85,7 @@ export default async function IaPage() {
               </div>
             </div>
             <div className="hesitate" id="diagnostic">
-              <p>Où en est votre entreprise, ou votre projet ?<span>5 questions, 3 minutes : votre niveau et les 3 tâches à automatiser d’abord.</span></p>
+              <p>Où en est votre entreprise, ou votre projet ?<span>5 questions, 3 minutes : votre niveau et jusqu’à trois tâches à examiner en priorité.</span></p>
               <Link className="btn btn-line" href={diagnostic}>Faire le diagnostic gratuit</Link>
             </div>
           </div>

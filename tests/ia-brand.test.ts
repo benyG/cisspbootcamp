@@ -29,6 +29,8 @@ describe("Bâtisseur IA voice (ExamBoot, not Ben)", () => {
     const mail = resultEmail("Awa", d, "t".repeat(24), "u".repeat(24));
     expect(mail.text).not.toMatch(/\bBen\b|avec moi/);
     expect(mail.text).toContain(IA_SIGNATURE);
+    expect(mail.text).toContain("Préparer les relances à vérifier");
+    expect(mail.text).not.toMatch(/pilote automatique|relance seul/);
     const reminder = balanceReminderEmail({ program: "ia", firstName: "Awa", programName: "Bâtisseur IA", cohortName: "Entrée du 9 janvier", balanceUsd: 31000, startsAt: new Date("2027-01-09T15:00:00Z"), reference: "IA-ABC", unsubscribeToken: "u".repeat(24), last: false });
     expect(reminder.text).not.toMatch(/\bBen\b/);
     const cissp = balanceReminderEmail({ program: "cissp", firstName: "Awa", programName: "CISSP Bootcamp", cohortName: "Cohorte de janvier", balanceUsd: 31000, startsAt: new Date("2027-01-09T15:00:00Z"), reference: "CB-ABC", unsubscribeToken: "u".repeat(24), last: false });

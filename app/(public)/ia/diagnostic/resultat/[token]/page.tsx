@@ -34,7 +34,7 @@ export default async function IaResultPage({ params }: { params: Promise<{ token
           <b className="display text-[1.6rem] leading-none font-black">{AUTONOMY[d.autonomy].label}</b>
           <p className="text-ink-2">{AUTONOMY[d.autonomy].text}</p>
         </div>
-        <p className="text-ink-2">{d.project ? "Vous estimez" : "Vous déclarez"} <b>{d.hoursPhrase} par semaine</b> sur ces tâches. Les trois à mettre en pilote automatique d’abord :</p>
+        <p className="text-ink-2">{d.project ? "Vous estimez" : "Vous déclarez"} <b>{d.hoursPhrase} par semaine</b> sur ces tâches. Voici les pistes à examiner en priorité :</p>
         <ol className="grid gap-2.5">
           {d.priorities.map((p, i) => (
             <li key={p.code} className="flex gap-3 rounded-[18px] border border-line bg-white p-4">
@@ -46,7 +46,7 @@ export default async function IaResultPage({ params }: { params: Promise<{ token
         <p className="rounded-[18px] border border-line bg-white p-4 text-ink-2">{d.toolsNote}</p>
         <div className={`flex gap-3 rounded-[18px] p-4 ${d.ready ? "bg-accent-soft text-accent-ink" : "border border-amber-300 bg-amber-50 text-amber-950"}`}>
           {d.ready ? <CheckCircle2 className="mt-0.5 size-5 shrink-0" aria-hidden /> : <Wrench className="mt-0.5 size-5 shrink-0" aria-hidden />}
-          <p>{d.ready ? "Votre aisance avec l’ordinateur suffit : vous démarrez directement à la J1." : "Vous pouvez y aller : avant la J1, une séance d’accueil d’une heure installe les outils avec vous, pour démarrer à égalité avec le groupe."}</p>
+          <p>{d.ready ? "Votre aisance avec l’ordinateur suffit : vous démarrez directement à la J1." : "Une séance d’accueil d’une heure vous aide à prendre en main les outils avant la J1."}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           {hasEntries ? (

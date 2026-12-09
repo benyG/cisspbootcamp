@@ -24,8 +24,8 @@ export function IaHero({ days, capacity, book, bookLabel, next, diagnostic }: { 
       <div className={"wrap hero-grid" + (IA_HERO_PHOTO ? " with-photo" : "")}>
         <div>
           <div className="kicker"><span>Formation intensive</span><span>en direct</span><span>en français</span></div>
-          <h1>Apprenez à bâtir une entreprise <em>autonome</em> avec l’IA.</h1>
-          <p className="lede">Ne vous contentez plus d’utiliser l’IA. <b>Apprenez à construire avec elle.</b> Concevez vos propres agents IA, automatisez vos processus métiers et développez un système intelligent adapté à votre activité ou à votre projet. Une formation pratique {IA_COMPANY}, en direct le week-end.</p>
+          <h1>Apprenez à bâtir un système IA <em>que vous pilotez</em>.</h1>
+          <p className="lede">Choisissez un processus à améliorer. <b>Construisez des agents qui agissent selon vos règles</b>, testez leurs actions et mesurez les résultats. Une formation pratique {IA_COMPANY}, en direct le week-end.</p>
           <ul className="facts">
             {facts.map(({ Icon, text }, i) => <li key={i}><Icon className="fact-icon" aria-hidden />{text}</li>)}
           </ul>

@@ -89,7 +89,7 @@ export type OfferLine = { label: string; participants: number; unitUsd: number; 
 /** The price table: one line per programme, in whole USD. */
 export function offerLines(o: Pick<Offer, "program" | "participants" | "priceUsd" | "ccPriceUsd"> & { iaPriceUsd?: number }): { lines: OfferLine[]; totalUsd: number } {
   const lines: OfferLine[] = [];
-  if (o.program === "ia") lines.push({ label: `${PROGRAMS.ia.name} : ${PROGRAMS.ia.hours} h pour créer vos outils avec Claude Code`, participants: o.participants, unitUsd: o.iaPriceUsd ?? 0, totalUsd: o.participants * (o.iaPriceUsd ?? 0) });
+  if (o.program === "ia") lines.push({ label: `${PROGRAMS.ia.name} : ${PROGRAMS.ia.hours} h pour construire et tester un processus IA supervisé`, participants: o.participants, unitUsd: o.iaPriceUsd ?? 0, totalUsd: o.participants * (o.iaPriceUsd ?? 0) });
   if (o.program === "cissp" || o.program === "both") lines.push({ label: `${PROGRAMS.cissp.name} : ${PROGRAMS.cissp.hours} h de préparation au CISSP`, participants: o.participants, unitUsd: o.priceUsd, totalUsd: o.participants * o.priceUsd });
   if (o.program === "cc" || o.program === "both") lines.push({ label: `Formation CC d’ISC² : ${PROGRAMS.cc.hours} h de préparation`, participants: o.participants, unitUsd: o.ccPriceUsd, totalUsd: o.participants * o.ccPriceUsd });
   return { lines, totalUsd: lines.reduce((a, l) => a + l.totalUsd, 0) };

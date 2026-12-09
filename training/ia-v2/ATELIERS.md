@@ -1,5 +1,7 @@
 # Ateliers et évaluations V2 — candidat pilote
 
+La [fiche de conduite](FICHES-ATELIERS-PILOTE.md) détaille les points de contrôle, la reprise et le secours par journée. Voir aussi la [seconde revue et la répétition technique](REVUE-ATELIERS-V2.md).
+
 J1 (100 min) : 20 min carte conceptuelle et choix projet, 40 min assistant documentaire, 25 min première skill, 15 min test source/refus/injection. Revue : expliquer les briques, comparer réponse avec source et sans source.
 
 ## J2 — Architecte de processus

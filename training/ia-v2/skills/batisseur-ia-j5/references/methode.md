@@ -4,7 +4,7 @@ Relire les missions et ressources ; identifier un second rôle complémentaire p
 Contrôle : demander au participant un exemple et une justification ; documenter les inconnues avant de passer à la suite.
 
 ## Phase 2
-Définir responsabilités et contrats d'entrée/sortie des deux agents ; choisir séquentiel, parallèle, conditionnel ou superviseur selon les dépendances.
+Définir les responsabilités et les contrats d’entrée/sortie des deux rôles, qu’ils soient tenus par un agent, une règle ou un humain. Choisir séquentiel, parallèle, conditionnel ou superviseur selon les dépendances.
 Contrôle : demander au participant un exemple et une justification ; documenter les inconnues avant de passer à la suite.
 
 ## Phase 3
@@ -23,4 +23,4 @@ Contrôle : demander au participant un exemple et une justification ; documenter
 Tester échec intermédiaire, sortie invalide et répétition sans double effet ; faire diagnostiquer une anomalie au participant et valider.
 Contrôle : demander au participant un exemple et une justification ; documenter les inconnues avant de passer à la suite.
 
-Preuve minimale : Deux agents coordonnés, transfert validé, échec et répétition testés.
+Preuve minimale : transfert validé, échec et répétition testés. Pour démontrer la coordination entre deux agents, exercer le transfert en bac à sable et séparer cette preuve de la solution métier.

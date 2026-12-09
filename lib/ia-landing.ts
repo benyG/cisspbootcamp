@@ -15,38 +15,50 @@ export const DAY_DEMO: ReadonlyArray<{ short: string; skills: readonly string[];
   { short: "Piloter votre système", text: "Transformez un objectif en plan d’action et de communication. Coordonnez les actions autorisées, mesurez les écarts et proposez des ajustements.", skills: ["Comparer des stratégies", "Configurer une routine supervisée", "Produire un rapport et vérifier l’arrêt"], outcome: "Un cycle opérationnel de test, ses preuves et une feuille de route pour les 30 jours de suivi." },
 ];
 
-/**
- * The two example projects of the programme (Ben, 08/11: both audiences),
- * fictitious and said so: an existing workshop, a business that starts.
- * What each asks the AI, journée by journée (programme of 10/11).
- */
-export type ExampleKey = "adjoa" | "kofi";
-export const EXAMPLES: Record<ExampleKey, { tab: string; note: string; prompts: readonly string[] }> = {
-  adjoa: {
-    tab: "Adjoa · atelier existant",
-    note: "Atelier Adjoa : activité existante, exemple fictif.",
-    prompts: [
-      "Lis mes tarifs et mes modèles, puis réponds aux questions de mes clientes comme je le ferais.",
-      "Voici comment je reçois, mesure et livre une commande : dis-moi quoi automatiser d’abord, et mets mon atelier en ligne à mon nom de domaine.",
-      "Ajoute mes clientes avec leurs mesures, l’état de chaque commande et le tableau de bord du mois.",
-      "Quand une cliente demande un devis, prépare-le, encaisse l’acompte par Orange Money ou carte, et relance-la après trois jours sans réponse.",
-      "Chaque semaine, propose-moi trois publications sur mes nouveaux modèles, avec leur image, et dis-moi ce que publient mes concurrentes.",
-      "Chaque lundi, dis-moi si je suis en avance sur mes 20 commandes du mois et prépare les relances des clientes silencieuses.",
-    ],
-  },
+/** Two fictitious projects illustrate the same workflow in different settings. */
+export const EXAMPLES = {
   kofi: {
-    tab: "Kofi · traiteur qui démarre",
-    note: "Kofi Traiteur : entreprise qui démarre, exemple fictif.",
+    tab: "Kofi · traiteur",
+    note: "Kofi Traiteur est un exemple fictif.",
     prompts: [
-      "À partir de mes menus et de mes prix, réponds aux demandes des entreprises comme je le ferais.",
-      "Voici le circuit d’une commande, de la demande à la livraison : dis-moi quoi automatiser d’abord, et mets ma page en ligne.",
-      "Ajoute mes clients, les commandes de la semaine, les quantités à acheter et le tableau de bord du mois.",
-      "Prépare le devis en PDF, encaisse l’acompte par mobile money et relance l’entreprise qui n’a pas répondu.",
-      "Chaque lundi, propose-moi le menu de la semaine en publication LinkedIn, avec sa photo, et dis-moi ce que proposent mes concurrents.",
-      "Si je suis en retard sur mes 8 contrats du trimestre, propose-moi un plan de rattrapage et attends mon accord.",
+      "Vérifie le prix dans le catalogue. Cite la source et signale ce qui manque.",
+      "Décris le traitement des demandes et propose un indicateur de délai.",
+      "Repère les champs nécessaires et teste la lecture du catalogue.",
+      "Pour chaque demande, vérifie les informations et prépare un brouillon sans l’envoyer.",
+      "Transmets les données vérifiées. Si le dossier existe déjà, reprends-le sans doublon.",
+      "Compare les délais de test à la cible. Explique l’écart et propose un ajustement.",
+    ],
+    steps: [
+      ["J1 · Sources", "Prix repéré dans le catalogue", "Source citée"],
+      ["J2 · Processus", "Qualifier et traiter les demandes", "Délai à mesurer"],
+      ["J3 · Données et accès", "Catalogue consultable", "Lecture seule"],
+      ["J4 · Agent", "Brouillon de devis prêt", "À valider"],
+      ["J5 · Coordination", "Demande répétée reconnue", "Brouillon repris"],
+      ["J6 · Pilotage", "Délai comparé à la cible", "Ajustement proposé"],
     ],
   },
-};
+  support: {
+    tab: "Service support · interne",
+    note: "Le service support est un exemple fictif.",
+    prompts: [
+      "Retrouve la procédure applicable et indique ce que la documentation ne couvre pas.",
+      "Cartographie le tri des tickets et propose une mesure du délai de première réponse.",
+      "Sur des tickets fictifs, définis les droits de lecture et vérifie la source de la procédure.",
+      "Classe cette demande, prépare une réponse sourcée et escalade si la procédure manque.",
+      "Prépare la reprise d’un ticket interrompu et vérifie qu’il n’est pas traité deux fois.",
+      "Compare le délai à la cible de la semaine et propose une amélioration à faire valider.",
+    ],
+    steps: [
+      ["J1 · Sources", "Procédure de réinitialisation", "Source citée"],
+      ["J2 · Processus", "Trier et traiter un ticket", "Délai à mesurer"],
+      ["J3 · Données et accès", "Base documentaire accessible", "Lecture seule"],
+      ["J4 · Agent", "Réponse à un ticket fictif", "À relire"],
+      ["J5 · Coordination", "Ticket interrompu repris", "Sans doublon"],
+      ["J6 · Pilotage", "Délai comparé à la cible", "Ajustement proposé"],
+    ],
+  },
+} as const;
+export type ExampleKey = keyof typeof EXAMPLES;
 
 /**
  * A training day, in minutes from the start (10 h Montréal by default): 5 h
@@ -87,7 +99,7 @@ export const AUTONOMY_LEVELS: ReadonlyArray<{ name: string; text: string }> = [
 export const IA_FAQ: ReadonlyArray<{ q: string; a: string }> = [
   { q: "Une entreprise sans humains ?", a: "Non. Vous définissez les objectifs, les permissions et les validations. Les processus adaptés peuvent gagner en autonomie, tandis que les décisions sensibles restent supervisées." },
   { q: "Je n’ai pas encore d’entreprise.", a: "Venez avec une idée, une activité, un projet associatif ou un besoin professionnel. Vous pouvez commencer avec des documents et données de test." },
-  { q: "Je ne sais pas coder.", a: "C’est prévu. Vous décrivez en français, Claude Code écrit le code, vous vérifiez à l’écran. Une séance d’accueil d’une heure installe tout avec vous avant la J1 si besoin." },
+  { q: "Je ne sais pas coder.", a: "C’est prévu. Vous décrivez le besoin en français et vérifiez le résultat. Vous pouvez commencer avec un processus simple et des données de test. Une séance d’accueil d’une heure installe tout avec vous avant la J1 si besoin." },
   { q: "Construisez-vous le système pour moi ?", a: "Non : vous construisez votre projet avec l’accompagnement de l’équipe. L’objectif est de savoir le tester, le corriger et le faire évoluer. La maturité finale dépend du périmètre choisi." },
   { q: "J’utilise déjà ChatGPT ou Claude. Est-ce utile ?", a: "Oui si vous souhaitez aller au-delà des échanges ponctuels : concevoir des agents, connecter des outils, structurer des données et automatiser des processus." },
   { q: "Mon projet sera-t-il entièrement terminé en six journées ?", a: "Le parcours vise une réalisation démontrable et des compétences réutilisables. Le périmètre, la complexité et votre progression déterminent ce qui sera prêt ; les 30 jours de suivi servent à poursuivre la feuille de route." },

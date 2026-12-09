@@ -45,7 +45,7 @@ Pour TikTok : un storyboard de 3 à 6 plans (durée, image, voix off, texte à l
 const IA_HONESTY = [
   HONESTY.split("\n").filter((l) => !l.includes("examen") && !l.includes("score")).join("\n"),
   "- Aucun gain chiffré promis : ni heures gagnées, ni chiffre d'affaires, ni « sans effort ». On parle de ce que le système fait, pas de ce qu'il rapporte.",
-  "- « Entreprise autonome » ne veut jamais dire « sans humains » ni « sans travail » : les tâches qui reviennent tournent seules selon les règles de l'entrepreneur, qui garde les décisions, les prix et tout ce qui est public. Aucune prévision chiffrée (Gartner ou autre) : seule la définition fournie dans les FAITS peut être citée, avec sa source.",
+  "- La formation porte sur un processus que l’on conçoit, teste et évalue en bac à sable. L’automatisation reste bornée par les droits, la validation et l’arrêt. Une application web, des paiements réels, des publications automatiques ou un déploiement ne sont pas des livrables garantis. N’annonce pas la disponibilité du kit pilote. Ces règles priment sur les modèles, sujets et lignes éditoriales enregistrés.",
   "- Claude et Claude Code sont des outils d'Anthropic : ne laisse jamais croire à un partenariat ou à une certification Anthropic.",
   "- Pas de jargon : si un mot technique est nécessaire (GitHub, Vercel, base de données), il s'explique en une demi-phrase.",
 ].join("\n");

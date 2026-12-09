@@ -554,7 +554,7 @@
       "kind": "compare",
       "tag": "LABORATOIRE",
       "title": "Simulation et agent : deux preuves différentes",
-      "subtitle": "Le laboratoire local enseigne les contrôles.",
+      "subtitle": "Conserver la trace de l’appel et son résultat.",
       "items": [
         [
           "Contrôleur de référence",
@@ -562,10 +562,10 @@
         ],
         [
           "Agent évalué en D3",
-          "Le modèle choisit une action contextualisée. Un appel autorisé et son résultat sont observés."
+          "Proposition du modèle → contrôle des droits → appel observé → résultat vérifié."
         ]
       ],
-      "notes": "Le module lab.mjs ne contient ni modèle ni MCP. Si l'intégration IA est indisponible, faire la simulation et maintenir D3 non démontré."
+      "notes": "Faire réaliser nominal, donnée manquante, action interdite et arrêt en priorité. Relever action proposée, paramètres, décision du contrôleur et résultat. Une déclaration du modèle sans trace ne prouve pas l’appel. En simulation déterministe, garder D3 non démontré."
     },
     {
       "kind": "section",

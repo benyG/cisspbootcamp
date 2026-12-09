@@ -48,7 +48,7 @@ export function resultEmail(firstName: string, d: IaDiagnosis, token: string, un
       "",
       `Où en est l’autonomie de votre ${d.project ? "projet" : "entreprise"} : ${AUTONOMY[d.autonomy].label}. ${AUTONOMY[d.autonomy].text}`,
       "",
-      `${d.project ? "Vous estimez" : "Vous déclarez"} ${d.hoursPhrase} par semaine sur des tâches répétitives. Les trois à mettre en pilote automatique d’abord :`,
+      `${d.project ? "Vous estimez" : "Vous déclarez"} ${d.hoursPhrase} par semaine sur des tâches répétitives. Voici les pistes à examiner en priorité :`,
       "",
       ...d.priorities.map((p, i) => `${i + 1}. ${p.title} (${p.how})`),
       "",
@@ -56,9 +56,9 @@ export function resultEmail(firstName: string, d: IaDiagnosis, token: string, un
       "",
       d.ready
         ? "Votre aisance avec l’ordinateur suffit pour démarrer directement à la J1."
-        : "Avant la J1, une séance d’accueil d’une heure installe les outils avec vous : vous démarrez à égalité avec le groupe.",
+        : "Avant la J1, une séance d’accueil d’une heure vous aide à prendre en main les outils.",
       "",
-      `Votre résultat, les journées et le prix : ${resultUrl(token)}`,
+      `Voir votre résultat et découvrir les six journées : ${resultUrl(token)}`,
       "",
       IA_SIGNATURE,
       "",

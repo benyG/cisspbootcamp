@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => {
   const tx = {
@@ -24,7 +24,7 @@ const mail = vi.hoisted(() => ({ sendEmail: vi.fn<(input: { to: string; subject:
 vi.mock("@/lib/messaging/email", () => mail);
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_APP_URL: "https://x.test", ADMIN_EMAIL: "ben@x.test" } }));
 
-import { pickJournees, saveBrief, sendIaReminders, syncDayInvites } from "@/lib/ia-plan-server";
+import { canDownloadIaSkills, pickJournees, saveBrief, sendIaReminders, syncDayInvites } from "@/lib/ia-plan-server";
 
 const TOKEN = "t".repeat(43);
 const now = new Date("2027-01-10T12:00:00Z");
@@ -41,6 +41,22 @@ describe("Bâtisseur IA, calendrier du participant (Ben, 03/11)", () => {
       args.select ? [{ id: 2 }, { id: 3 }] : [row(2, "2027-01-24", 2), row(3, "2027-01-30", 3)],
     );
     db.iaDay.findUnique.mockResolvedValue(null);
+  });
+
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("disables the kit before looking up a participant and checks payment after activation", async () => {
+    vi.stubEnv("IA_SKILLS_PILOT", "");
+    expect(await canDownloadIaSkills(TOKEN)).toBe(false);
+    expect(db.iaPlan.findUnique).not.toHaveBeenCalled();
+    vi.stubEnv("IA_SKILLS_PILOT", "1");
+    expect(await canDownloadIaSkills(TOKEN)).toBe(true);
+    expect(db.registration.count).toHaveBeenLastCalledWith({ where: { leadId: 5, cohortId: 7, status: "paid" } });
+    db.registration.count.mockResolvedValue(0);
+    expect(await canDownloadIaSkills(TOKEN)).toBe(false);
+    vi.stubEnv("IA_SKILLS_PILOT", "0");
+    db.registration.count.mockResolvedValue(1);
+    expect(await canDownloadIaSkills(TOKEN)).toBe(false);
   });
 
   it("takes the picked seats under a lock, then e-mails the dates without clock times", async () => {

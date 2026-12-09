@@ -1,0 +1,103 @@
+{
+  "schema_version": "1.0",
+  "project_id": "simulation-c01",
+  "day": 2,
+  "revision": 1,
+  "status": "draft",
+  "upstream": [],
+  "decisions": [
+    {
+      "id": "DEC-002",
+      "proposal": "Qualifier 400 demandes en conservant le temps disponible",
+      "rationale": "Le chiffre de vingt correspond aux demandes reçues, pas au taux d’incomplétude",
+      "status": "proposed",
+      "source": "simulation C01, J2"
+    }
+  ],
+  "assumptions": [
+    "Données fictives et confirmation jouée. Aucun test natif ou métier observé."
+  ],
+  "open_questions": [
+    "Volume, temps disponible ou échéance : quel paramètre peut changer ?"
+  ],
+  "artifacts": [],
+  "evidence": [
+    {
+      "id": "E-002",
+      "test": "Essai natif de la méthode et des opérations prévues",
+      "status": "not_run",
+      "observation": "",
+      "reference": ""
+    }
+  ],
+  "validation": {
+    "confirmed": false,
+    "note": "Capacité et cible incompatibles, arbitrage attendu."
+  },
+  "payload": {
+    "objectives": [
+      {
+        "id": "O-001",
+        "description": "Mesurer la part des demandes incomplètes",
+        "references": [],
+        "details": {
+          "target": 400,
+          "baseline": null,
+          "metric": "part des demandes incomplètes",
+          "measurement_owner": "Le responsable approuve, le dossier reste en attente sans accord",
+          "period": "prochaine semaine ou échantillon désigné"
+        }
+      }
+    ],
+    "processes": [
+      {
+        "id": "P-001",
+        "description": "Relever ce qui manque avant qualification",
+        "references": [
+          "O-001"
+        ],
+        "details": {
+          "interface": "registre manuel existant"
+        }
+      }
+    ],
+    "priorities": [
+      {
+        "id": "PRI-001",
+        "description": "Privilégier la qualité à ressources constantes",
+        "references": [
+          "P-001"
+        ],
+        "details": {
+          "rationale": "Le chiffre de vingt correspond aux demandes reçues, pas au taux d’incomplétude"
+        }
+      }
+    ],
+    "architecture": [
+      {
+        "id": "ARCH-001",
+        "description": "Réemploi de l’interface existante",
+        "references": [
+          "PRI-001"
+        ],
+        "details": {
+          "interface": "registre manuel existant",
+          "requires_new_web_app": false,
+          "rationale": "Le chiffre de vingt correspond aux demandes reçues, pas au taux d’incomplétude"
+        }
+      }
+    ],
+    "requirements": [
+      {
+        "id": "REQ-001",
+        "description": "Le responsable approuve, le dossier reste en attente sans accord",
+        "references": [
+          "ARCH-001"
+        ],
+        "details": {
+          "external_effects_authorized": false
+        }
+      }
+    ]
+  }
+}

@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 
 import { expect, test } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
+import { encode } from "next-auth/jwt";
 
 import manifest from "../../training/ia-v2/skills-manifest.json";
 
@@ -50,5 +51,38 @@ test("les archives IA sont réservées aux participants payés de la cohorte", a
       db.lead.deleteMany({ where: { email: `${token}@example.test` } }),
       db.cohort.deleteMany({ where: { name: token } }),
     ]).finally(() => db.$disconnect());
+  }
+});
+
+test("le compte formateur peut télécharger les archives de recette", async ({ browser, request, baseURL }) => {
+  const url = "/admin/bibliotheque/skill/2";
+  const anonymous = await request.get(url, { maxRedirects: 0 });
+  expect(anonymous.status()).toBe(307);
+  expect(anonymous.headers().location).toContain("/admin/connexion");
+
+  // Issue a session with the local CI key to exercise the existing Auth.js
+  // middleware and callback without logging into a real Google account.
+  const name = "authjs.session-token";
+  const secret = process.env.AUTH_SECRET;
+  const email = process.env.ADMIN_EMAIL;
+  if (!baseURL || !secret || !email || new URL(baseURL).hostname !== "127.0.0.1") {
+    throw new Error("Ce test exige un serveur de recette local et le compte de test Auth.js.");
+  }
+  const context = await browser.newContext();
+  try {
+    const value = await encode({ secret, salt: name, token: { email } });
+    await context.addCookies([{ name, value, url: baseURL, httpOnly: true }]);
+    const page = await context.newPage();
+    await page.goto("/admin/bibliotheque");
+    await expect(page.getByRole("heading", { name: /Archives de recette Claude/ })).toBeVisible();
+    for (const entry of manifest) {
+      const response = await context.request.get(`/admin/bibliotheque/skill/${entry.day}`);
+      expect(response.status()).toBe(200);
+      expect(response.headers()["cache-control"]).toContain("no-store");
+      expect(createHash("sha256").update(await response.body()).digest("hex")).toBe(entry.sha256);
+    }
+    expect((await context.request.get("/admin/bibliotheque/skill/1")).status()).toBe(404);
+  } finally {
+    await context.close();
   }
 });

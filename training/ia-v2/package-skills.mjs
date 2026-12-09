@@ -6,7 +6,7 @@ import { pack } from "./presentations/render.mjs";
 
 const root = import.meta.dirname;
 const output = join(root, "dist");
-const version = "1.0.0-rc.3";
+const version = "1.0.0-rc.4";
 const required = [
   "SKILL.md", "README.md", "schemas/livrable.schema.json", "examples/kofi-design.json",
   "examples/support-design.json", "references/contrat.md", "references/methode.md",
