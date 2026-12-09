@@ -251,28 +251,28 @@
       "subtitle": "Trace nominale du scénario de référence.",
       "items": [
         [
-          "received",
-          "Demande reçue"
+          "Reçue",
+          "Demande enregistrée"
         ],
         [
-          "qualified",
-          "Qualification"
+          "Qualifiée",
+          "Données et source vérifiées"
         ],
         [
-          "handoff_validated",
-          "Contrat valide"
+          "Transfert validé",
+          "Contrat contrôlé"
         ],
         [
-          "draft_created",
-          "Brouillon"
+          "Brouillon",
+          "Écriture locale"
         ],
         [
-          "awaiting_approval",
-          "Validation"
+          "En attente",
+          "Validation humaine"
         ]
       ],
       "callout": "Une trace nominale est un exemple attendu, pas un test réussi.",
-      "notes": "Comparer cette trace pédagogique aux événements effectivement enregistrés dans le laboratoire. Les libellés du module peuvent différer."
+      "notes": "États de la trace pédagogique : received → qualified → handoff_validated → draft_created → awaiting_approval. Comparer aux événements effectivement enregistrés dans le laboratoire. Les libellés du module peuvent différer."
     },
     {
       "kind": "section",

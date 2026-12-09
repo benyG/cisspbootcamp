@@ -3,11 +3,13 @@ on:
   pull_request:
     paths:
       - 'training/ia-v2/**'
+      - 'content/library/files/Batisseur-IA-J*.pptx'
       - '.github/workflows/ia-skills.yml'
   push:
     branches: [main]
     paths:
       - 'training/ia-v2/**'
+      - 'content/library/files/Batisseur-IA-J*.pptx'
       - '.github/workflows/ia-skills.yml'
   workflow_dispatch:
 permissions:
@@ -30,6 +32,10 @@ jobs:
         run: python training/ia-v2/validate-schemas.py
       - name: Check inter-day references
         run: node training/ia-v2/validate-chain.mjs
+      - name: Test the operational lab
+        run: node training/ia-v2/fixtures/operations/test-lab.mjs
+      - name: Check PowerPoint relationships and notes
+        run: python training/ia-v2/presentations/validate.py
       - name: Build and verify archives
         run: python training/ia-v2/package-skills.py
       - name: Upload pilot archives
