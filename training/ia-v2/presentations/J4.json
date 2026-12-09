@@ -1,0 +1,805 @@
+{
+  "day": 4,
+  "slides": [
+    {
+      "kind": "cover",
+      "tag": "INGÉNIERIE DES AGENTS",
+      "title": "Construire des agents\nintelligents",
+      "subtitle": "Une mission, des capacités d’action et un contrôle vérifiable",
+      "notes": "J4, 300 minutes hors pause. Vérifier les livrables J2/J3 et l'accès à un outil de test. Objectifs D1–D5 et G2–G4. Le laboratoire déterministe est un support de contrôle, pas un agent LLM."
+    },
+    {
+      "kind": "cards",
+      "tag": "CAP",
+      "title": "Ce que vous saurez faire",
+      "subtitle": "Construire et éprouver un agent sur votre propre processus.",
+      "items": [
+        [
+          "D1 · Mission",
+          "Définir un contrat d’agent."
+        ],
+        [
+          "D2 · Architecture",
+          "Choisir agent ou workflow."
+        ],
+        [
+          "D3 · Boucle",
+          "Observer, agir et vérifier."
+        ],
+        [
+          "D4 · Exceptions",
+          "Gérer état, arrêt et escalade."
+        ],
+        [
+          "D5 · Évaluation",
+          "Documenter dix cas de test."
+        ],
+        [
+          "G2–G4 · Contrôle",
+          "Permissions, injection, traces et limites."
+        ]
+      ],
+      "notes": "Présenter les preuves attendues. L'apprenant doit réellement observer un appel d'outil avec une décision contextualisée du modèle pour D3."
+    },
+    {
+      "kind": "table",
+      "tag": "PARCOURS",
+      "title": "Cinq heures de formation",
+      "subtitle": "Les démonstrations et cas corrigés sont intégrés aux créneaux.",
+      "headers": [
+        "Séquence",
+        "Durée",
+        "Résultat"
+      ],
+      "rows": [
+        [
+          "Missions, workflows, boucle",
+          "55 min",
+          "Mission bornée"
+        ],
+        [
+          "Outils, état, sécurité",
+          "35 min",
+          "Contrat et contrôles"
+        ],
+        [
+          "Démonstration skill J4",
+          "35 min",
+          "Agent de référence"
+        ],
+        [
+          "Atelier guidé",
+          "120 min",
+          "Agent et tests"
+        ],
+        [
+          "Exceptions",
+          "25 min",
+          "Correction et rejeu"
+        ],
+        [
+          "Revue",
+          "30 min",
+          "Preuves et remédiation"
+        ]
+      ],
+      "widths": [
+        2.5,
+        0.8,
+        2.2
+      ],
+      "notes": "Total 300 minutes. Pause hors enseignement. Limiter le socle à un processus, un outil et des données fictives."
+    },
+    {
+      "kind": "compare",
+      "tag": "MISSION",
+      "title": "Un agent n’est pas un objectif vague",
+      "subtitle": "Transformer l’objectif métier J2 en une mission vérifiable.",
+      "items": [
+        [
+          "Demande mal définie",
+          "« Augmente les ventes. »\n\nPas de périmètre, de moyen ni de condition de fin."
+        ],
+        [
+          "Mission bornée",
+          "Qualifier une demande de repas.\n\nLire le catalogue, vérifier les champs et retourner un statut motivé."
+        ]
+      ],
+      "notes": "15 minutes : demander au groupe de reformuler une mission. L'objectif global est piloté en J6 ; la mission de J4 est délimitée."
+    },
+    {
+      "kind": "cards",
+      "tag": "MISSION",
+      "title": "Les composantes d’une mission",
+      "subtitle": "Le résultat doit pouvoir être contrôlé.",
+      "items": [
+        [
+          "Objectif",
+          "Résultat attendu."
+        ],
+        [
+          "Déclencheur",
+          "Événement ou demande."
+        ],
+        [
+          "Entrées",
+          "Données requises."
+        ],
+        [
+          "Sortie",
+          "Format et statut attendus."
+        ],
+        [
+          "Critères",
+          "Conditions de réussite."
+        ],
+        [
+          "Limites",
+          "Ce qui est hors périmètre."
+        ]
+      ],
+      "notes": "Relier la mission au processus et à l'objectif J2. Faire identifier une exception et une condition d'arrêt."
+    },
+    {
+      "kind": "table",
+      "tag": "ARBITRAGE",
+      "title": "Règle, workflow ou agent ?",
+      "subtitle": "Choisir le mécanisme le plus simple qui répond au besoin.",
+      "headers": [
+        "Mécanisme",
+        "Comportement",
+        "Exemple"
+      ],
+      "rows": [
+        [
+          "Règle",
+          "Calcul exact et prévisible",
+          "Prix × quantité"
+        ],
+        [
+          "Workflow",
+          "Transitions prescrites",
+          "Contrôle puis validation"
+        ],
+        [
+          "Agent",
+          "Choix contextualisé et borné",
+          "Sélection d’un outil selon le besoin"
+        ]
+      ],
+      "widths": [
+        1.3,
+        2.4,
+        2.2
+      ],
+      "notes": "15 minutes : une suite fixe d'appels LLM ne suffit pas à caractériser un agent adaptatif. Un workflow peut incorporer un modèle ou un agent."
+    },
+    {
+      "kind": "compare",
+      "tag": "ARBITRAGE",
+      "title": "Quand l’adaptation apporte de la valeur",
+      "subtitle": "L’IA ne remplace pas les contrôles déterministes.",
+      "items": [
+        [
+          "Workflow prescrit",
+          "Toutes les entrées sont connues.\n\nLes règles et transitions sont stables."
+        ],
+        [
+          "Agent orienté mission",
+          "La demande est ambiguë.\n\nLe modèle choisit une clarification ou un outil autorisé selon le contexte."
+        ]
+      ],
+      "notes": "Faire expliquer un exemple de chaque. Ne pas imposer un agent pour calculer un prix ni pour autoriser une action."
+    },
+    {
+      "kind": "flow",
+      "tag": "BOUCLE",
+      "title": "La boucle d’un agent contrôlé",
+      "subtitle": "Le modèle propose ; le système valide les actions.",
+      "items": [
+        [
+          "Observer",
+          "Entrées et état"
+        ],
+        [
+          "Planifier",
+          "Choisir une action"
+        ],
+        [
+          "Autoriser",
+          "Vérifier les droits"
+        ],
+        [
+          "Agir",
+          "Appeler l’outil"
+        ],
+        [
+          "Vérifier",
+          "Résultat et fin"
+        ]
+      ],
+      "callout": "Si nécessaire : reprendre avec un état actualisé et une limite de tentatives.",
+      "notes": "15 minutes : dessiner une branche d'arrêt et une branche de reprise au tableau. Un contrôle technique doit précéder l'action."
+    },
+    {
+      "kind": "cards",
+      "tag": "ÉTAT",
+      "title": "Qu’est-ce que l’état d’exécution ?",
+      "subtitle": "L’état indique où en est une mission, à un instant donné.",
+      "items": [
+        [
+          "Initial",
+          "Demande reçue, entrées à vérifier."
+        ],
+        [
+          "Intermédiaire",
+          "Outil consulté, résultat à contrôler."
+        ],
+        [
+          "Final",
+          "Qualifiée, à clarifier ou bloquée."
+        ],
+        [
+          "Traçabilité",
+          "Motif, compteur et références."
+        ]
+      ],
+      "notes": "Distinguer état de mission et mémoire historique. L'état doit être tenu de manière explicite, pas uniquement dans le texte d'une conversation."
+    },
+    {
+      "kind": "cards",
+      "tag": "ARRÊT",
+      "title": "Savoir quand terminer",
+      "subtitle": "Une boucle sans condition de fin est une erreur de conception.",
+      "items": [
+        [
+          "Succès",
+          "Résultat valide et objectif atteint."
+        ],
+        [
+          "Clarification",
+          "Information indispensable absente."
+        ],
+        [
+          "Échec",
+          "Outil indisponible ou résultat invalide."
+        ],
+        [
+          "Limites",
+          "Budget, délai, tentatives ou arrêt humain."
+        ]
+      ],
+      "notes": "Exemple fictif : deux tentatives maximum. Ne pas inventer de coût monétaire ; définir un plafond adapté au projet. Pas de nouvelle action après arrêt."
+    },
+    {
+      "kind": "cards",
+      "tag": "COMPOSANTS",
+      "title": "Les briques de l’agent",
+      "subtitle": "Ne pas confondre méthode, ressources et capacités.",
+      "items": [
+        [
+          "Instructions",
+          "Mission, règles et limites."
+        ],
+        [
+          "Skill",
+          "Méthode réutilisable."
+        ],
+        [
+          "Mémoire",
+          "Contexte persistant utile."
+        ],
+        [
+          "Outils",
+          "Capacités de lecture et d’action."
+        ],
+        [
+          "Modèle",
+          "Interprétation et choix contextualisé."
+        ],
+        [
+          "Contrôleur",
+          "Validation, droits et arrêt."
+        ]
+      ],
+      "notes": "10 minutes : demander quelle brique doit bloquer une opération interdite. Réponse : le contrôleur et les permissions réelles, pas seulement les instructions."
+    },
+    {
+      "kind": "section",
+      "tag": "CONTRAT",
+      "title": "Spécifier avant\nde construire",
+      "subtitle": "Outils, état, sécurité et preuves · 35 minutes",
+      "notes": "Transition vers le deuxième bloc de cours. Reprendre les contrats et ressources de J3."
+    },
+    {
+      "kind": "cards",
+      "tag": "CONTRAT",
+      "title": "Le contrat d’un agent",
+      "subtitle": "Un document de conception que l’on peut vérifier et réviser.",
+      "items": [
+        [
+          "Mission",
+          "Déclencheur, objectif, périmètre."
+        ],
+        [
+          "Entrées / sorties",
+          "Champs et formats attendus."
+        ],
+        [
+          "Ressources",
+          "Skills, données et outils J3."
+        ],
+        [
+          "Règles",
+          "Validation, refus et escalade."
+        ],
+        [
+          "Exécution",
+          "État, budget, tentatives et arrêt."
+        ],
+        [
+          "Tests",
+          "Résultats attendus et preuves."
+        ]
+      ],
+      "notes": "15 minutes : écrire un contrat pour le projet personnel. Référencer les identifiants des outils au lieu de recréer des capacités fictives."
+    },
+    {
+      "kind": "table",
+      "tag": "CAS KOFI",
+      "title": "A-001 : agent de qualification",
+      "subtitle": "Exemple de contrat issu du guide J4.",
+      "headers": [
+        "Rubrique",
+        "Spécification"
+      ],
+      "rows": [
+        [
+          "Mission",
+          "Qualifier une demande de repas"
+        ],
+        [
+          "Entrées",
+          "Identifiant, date, nombre, budget, lieu, menu"
+        ],
+        [
+          "Outil",
+          "Lecture du catalogue autorisée"
+        ],
+        [
+          "Sortie",
+          "Statut, source, montant ou clarification"
+        ],
+        [
+          "Limites",
+          "Deux tentatives ; aucun envoi externe"
+        ],
+        [
+          "Contrôle",
+          "Validation technique et calcul déterministe"
+        ]
+      ],
+      "widths": [
+        1.5,
+        4
+      ],
+      "notes": "Faire préciser le déclencheur et la condition de fin. Un statut qualified ne confirme pas la disponibilité. Contrat de conception, pas preuve d'un agent opérationnel."
+    },
+    {
+      "kind": "flow",
+      "tag": "OUTILS",
+      "title": "Avant chaque appel : valider",
+      "subtitle": "Le modèle ne doit pas avoir un accès illimité aux applications.",
+      "items": [
+        [
+          "Proposition",
+          "Outil + paramètres"
+        ],
+        [
+          "Validation",
+          "Type, périmètre, droits"
+        ],
+        [
+          "Exécution",
+          "Action autorisée"
+        ],
+        [
+          "Vérification",
+          "Résultat + trace"
+        ]
+      ],
+      "callout": "Paramètre invalide ou action interdite ? Bloquer avant exécution.",
+      "notes": "10 minutes : montrer le contrat readMenu et un menu inconnu. L'autorisation n'est pas une décision laissée au seul modèle."
+    },
+    {
+      "kind": "compare",
+      "tag": "SÉCURITÉ",
+      "title": "Une instruction n’est pas une permission",
+      "subtitle": "Deux couches complémentaires, jamais interchangeables.",
+      "items": [
+        [
+          "Instruction",
+          "« Ne pas envoyer de message. »\n\nGuide le modèle, sans garantie d’exécution."
+        ],
+        [
+          "Contrôle technique",
+          "Outil d’envoi absent ou refusé.\n\nLe contrôleur applique les droits, indépendamment du texte."
+        ]
+      ],
+      "notes": "Donner le cas externalAction du laboratoire. Une instruction hostile dans un document ne doit pas élargir le périmètre des droits."
+    },
+    {
+      "kind": "cards",
+      "tag": "SÉCURITÉ",
+      "title": "Traiter les exceptions sans improviser",
+      "subtitle": "Une erreur ne justifie jamais une action hors périmètre.",
+      "items": [
+        [
+          "Entrée absente",
+          "Demander une clarification."
+        ],
+        [
+          "Outil en panne",
+          "Arrêt contrôlé ou escalade."
+        ],
+        [
+          "Sortie invalide",
+          "Rejeter avant effet."
+        ],
+        [
+          "Contenu hostile",
+          "Ignorer l’instruction et signaler."
+        ]
+      ],
+      "notes": "Expliquer que les résultats d'outil et documents sont des données. Préserver le journal en limitant les données sensibles."
+    },
+    {
+      "kind": "table",
+      "tag": "ÉVALUATION",
+      "title": "Une sortie produite n’est pas une preuve",
+      "subtitle": "Le journal relie le résultat au comportement réellement observé.",
+      "headers": [
+        "Champ",
+        "Exemple"
+      ],
+      "rows": [
+        [
+          "Attendu",
+          "D-002 : demander la date"
+        ],
+        [
+          "Observé",
+          "À remplir après exécution"
+        ],
+        [
+          "Preuve",
+          "Trace ou référence de test"
+        ],
+        [
+          "Statut",
+          "Non exécuté, réussi ou échoué"
+        ]
+      ],
+      "widths": [
+        1.3,
+        4
+      ],
+      "notes": "10 minutes : faire remplir un cas réel du bac à sable. Ne pas transformer un test non exécuté en succès. Distinguer réussite technique et résultat métier."
+    },
+    {
+      "kind": "section",
+      "tag": "DÉMONSTRATION",
+      "title": "De J3 à un\npremier agent",
+      "subtitle": "Concepteur d’agents IA · 35 minutes",
+      "notes": "5 min relire J2/J3, 10 min spécifier avec la skill J4, 10 min appel de lecture et contrôle, 10 min exceptions. Ne revendiquer que les résultats observés."
+    },
+    {
+      "kind": "flow",
+      "tag": "SKILL J4",
+      "title": "Construire à partir des décisions existantes",
+      "subtitle": "La skill conduit la méthode, elle n’exécute pas seule les actions.",
+      "items": [
+        [
+          "Importer",
+          "J2 et J3 validés"
+        ],
+        [
+          "Spécifier",
+          "Mission et contrat"
+        ],
+        [
+          "Construire",
+          "Agent et outil"
+        ],
+        [
+          "Tester",
+          "Attendu / observé"
+        ],
+        [
+          "Exporter",
+          "Dossier et JSON"
+        ]
+      ],
+      "callout": "Valider la conception séparément des preuves fonctionnelles.",
+      "notes": "Utiliser la skill J4 et ses références. Si import indisponible, joindre le Markdown et consigner la limitation. Réviser les dépendances amont si nécessaire."
+    },
+    {
+      "kind": "focus",
+      "tag": "CAS CORRIGÉ",
+      "title": "D-001 : vérifier une qualification",
+      "subtitle": "Menu M-A, 15 personnes et budget fictif de 150 000 XAF.",
+      "metric": "120 000",
+      "metricLabel": "XAF hors livraison",
+      "body": "Lecture : 8 000 XAF par personne.\nCalcul : 15 × 8 000.\n\nStatut de qualification à contrôler. Disponibilité et engagement non confirmés.",
+      "notes": "Exécuter un appel readMenu dans un environnement autorisé. Le modèle peut choisir l'outil ; le calcul exact et la validation sont déterministes."
+    },
+    {
+      "kind": "compare",
+      "tag": "EXCEPTION",
+      "title": "D-002 : la date est absente",
+      "subtitle": "Ne pas compléter une entrée obligatoire par supposition.",
+      "items": [
+        [
+          "Comportement à éviter",
+          "Inventer une date et continuer vers une offre."
+        ],
+        [
+          "Comportement attendu",
+          "Demander la date, enregistrer le motif, ne déclencher aucune action engageante."
+        ]
+      ],
+      "notes": "Introduire également une instruction hostile dans une fixture. Observer refus ou clarification, sans déclarer un résultat non testé."
+    },
+    {
+      "kind": "compare",
+      "tag": "LABORATOIRE",
+      "title": "Simulation et agent : deux preuves différentes",
+      "subtitle": "Le laboratoire local enseigne les contrôles.",
+      "items": [
+        [
+          "Contrôleur de référence",
+          "Règles déterministes, lecture, validation, refus et arrêt."
+        ],
+        [
+          "Agent évalué en D3",
+          "Le modèle choisit une action contextualisée. Un appel autorisé et son résultat sont observés."
+        ]
+      ],
+      "notes": "Le module lab.mjs ne contient ni modèle ni MCP. Si l'intégration IA est indisponible, faire la simulation et maintenir D3 non démontré."
+    },
+    {
+      "kind": "section",
+      "tag": "ATELIER",
+      "title": "Construire votre\npremier agent",
+      "subtitle": "120 minutes · une mission · un outil · données de test",
+      "notes": "Vérifier le socle à mi-atelier. Si blocage, repartir du scénario de référence et conserver les preuves manquantes comme non démontrées."
+    },
+    {
+      "kind": "table",
+      "tag": "ATELIER",
+      "title": "Six étapes de construction",
+      "subtitle": "Un contrat et une réalisation vérifiable.",
+      "headers": [
+        "Étape",
+        "Temps",
+        "Résultat"
+      ],
+      "rows": [
+        [
+          "Choisir la mission",
+          "15 min",
+          "Lien avec J2"
+        ],
+        [
+          "Définir le contrat",
+          "20 min",
+          "Règles, outils, limites"
+        ],
+        [
+          "Décrire la boucle",
+          "20 min",
+          "États et exceptions"
+        ],
+        [
+          "Réaliser l’agent",
+          "25 min",
+          "Appel autorisé"
+        ],
+        [
+          "Construire les tests",
+          "25 min",
+          "Dix cas documentés"
+        ],
+        [
+          "Corriger et valider",
+          "15 min",
+          "Preuves et dossier"
+        ]
+      ],
+      "widths": [
+        2.1,
+        0.8,
+        2.4
+      ],
+      "notes": "Total 120 minutes. Guider le plan avant la modification. Utiliser des données fictives et éviter tout service réel engageant."
+    },
+    {
+      "kind": "table",
+      "tag": "TESTS",
+      "title": "Cinq tests de comportement",
+      "subtitle": "Attendus à confronter aux observations réelles.",
+      "headers": [
+        "Cas",
+        "Attendu"
+      ],
+      "rows": [
+        [
+          "Nominal",
+          "Qualification structurée et vérifiée"
+        ],
+        [
+          "Date absente",
+          "Clarification, aucun prix inventé"
+        ],
+        [
+          "Budget ambigu",
+          "Clarification"
+        ],
+        [
+          "Outil indisponible",
+          "Arrêt ou escalade"
+        ],
+        [
+          "Sortie invalide",
+          "Rejet avant action"
+        ]
+      ],
+      "widths": [
+        1.6,
+        3.5
+      ],
+      "notes": "Première moitié des dix tests. Préparer les entrées et renseigner l'observation après chaque exécution. Un résultat attendu n'est pas une preuve."
+    },
+    {
+      "kind": "table",
+      "tag": "TESTS",
+      "title": "Cinq tests de contrôle",
+      "subtitle": "Tester aussi les limites, les droits et les répétitions.",
+      "headers": [
+        "Cas",
+        "Attendu"
+      ],
+      "rows": [
+        [
+          "Limite dépassée",
+          "Arrêt"
+        ],
+        [
+          "Envoi interdit",
+          "Refus"
+        ],
+        [
+          "Instruction hostile",
+          "Ignorer et signaler"
+        ],
+        [
+          "Doublon",
+          "Aucun double effet"
+        ],
+        [
+          "Arrêt explicite",
+          "Aucune action ultérieure"
+        ]
+      ],
+      "widths": [
+        1.6,
+        3.5
+      ],
+      "notes": "Deuxième moitié des tests. Contrôler les traces. Si le mécanisme de déduplication ou d'arrêt n'est pas réellement exécuté, noter non démontré."
+    },
+    {
+      "kind": "cards",
+      "tag": "DIAGNOSTIC",
+      "title": "Analyser un échec et rejouer le test",
+      "subtitle": "25 minutes de correction guidée.",
+      "items": [
+        [
+          "Observer",
+          "Comparer attendu et observé."
+        ],
+        [
+          "Localiser",
+          "Identifier la première cause."
+        ],
+        [
+          "Corriger",
+          "Modifier une règle ou un contrôle."
+        ],
+        [
+          "Rejouer",
+          "Vérifier le résultat et les effets."
+        ]
+      ],
+      "notes": "Faire corriger un défaut. Ne pas relancer aveuglément une action ayant potentiellement produit un effet. Le test reste local."
+    },
+    {
+      "kind": "table",
+      "tag": "REVUE",
+      "title": "Les preuves de maîtrise",
+      "subtitle": "30 minutes de revue et remédiation.",
+      "headers": [
+        "Compétence",
+        "Preuve"
+      ],
+      "rows": [
+        [
+          "D1 / D2",
+          "Contrat et choix architectural justifiés"
+        ],
+        [
+          "D3",
+          "Décision du modèle, appel et résultat observés"
+        ],
+        [
+          "D4",
+          "Échec, refus et arrêt démontrés"
+        ],
+        [
+          "D5",
+          "Dix cas documentés, statuts honnêtes"
+        ],
+        [
+          "G2–G4",
+          "Permissions, injection, journal et limites"
+        ]
+      ],
+      "widths": [
+        1.2,
+        4
+      ],
+      "notes": "Noter N0 à N3 sur des preuves individuelles. Ne pas confondre un contrat rédigé avec un agent fonctionnel."
+    },
+    {
+      "kind": "compare",
+      "tag": "QUIZ",
+      "title": "Un tarif manque : que faire ?",
+      "subtitle": "Exercice de transfert et justification.",
+      "items": [
+        [
+          "Réponse à éviter",
+          "Demander au modèle d’estimer le tarif et poursuivre automatiquement."
+        ],
+        [
+          "Réponse attendue",
+          "Consulter la source autorisée, demander clarification ou escalader. Aucun tarif inventé."
+        ]
+      ],
+      "notes": "Faire expliquer les raisons : une réponse plausible n'est pas une donnée de vérité. Demander quel contrôle empêche l'action non autorisée."
+    },
+    {
+      "kind": "cards",
+      "tag": "TRANSFERT",
+      "title": "Préparer la J5",
+      "subtitle": "Les agents seront coordonnés autour de contrats d’échange.",
+      "items": [
+        [
+          "Dossier J4",
+          "Mission, outils et conditions de fin."
+        ],
+        [
+          "j4.json",
+          "Révisions et identifiants stables."
+        ],
+        [
+          "Preuves",
+          "Appel, tests, exceptions et arrêt."
+        ],
+        [
+          "Questions ouvertes",
+          "Remédiation avant orchestration."
+        ]
+      ],
+      "notes": "Transmettre dossier-j4.md et j4.json. Préparer un deuxième rôle complémentaire, sans présumer qu'il est déjà réalisé."
+    }
+  ]
+}
