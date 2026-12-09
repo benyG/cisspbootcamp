@@ -30,7 +30,7 @@ export const MOTION_FORMAT_KEYS = Object.keys(MOTION_FORMATS) as [MotionFormat, 
 
 /** The format that suits a post's channel. */
 export function formatForChannel(channel: string): MotionFormat {
-  if (channel === "linkedin") return "portrait";
+  if (channel === "linkedin" || channel === "facebook") return "portrait";
   if (channel === "whatsapp_group") return "square";
   return "vertical";
 }

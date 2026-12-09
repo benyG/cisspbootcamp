@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { publishOnLinkedin } from "@/lib/linkedin";
+import { type MetaMedia, publishOnFacebook, publishOnInstagram } from "@/lib/meta";
 import { sendEmail } from "@/lib/messaging/email";
 import { readBytes } from "@/lib/minimax";
 
@@ -27,32 +28,37 @@ export function isDue(post: { scheduledFor: Date | null; publishedAt: Date | nul
   return !!post.scheduledFor && post.scheduledFor.getTime() <= now.getTime() && !post.publishedAt && !post.linkedinUrn && !post.publishError;
 }
 
+/** Channels a post can be scheduled on: the daily cron publishes them by API (lot 7, lot 8). */
+export const SCHEDULABLE_CHANNELS = ["linkedin", "facebook", "instagram"] as const;
+const CHANNEL_NAME: Record<(typeof SCHEDULABLE_CHANNELS)[number], string> = { linkedin: "LinkedIn", facebook: "Facebook", instagram: "Instagram" };
+
 /** Publishes the posts whose day has come. Returns how many went out. */
 export async function publishDuePosts(now = new Date()): Promise<number> {
   const posts = await prisma.marketingPost.findMany({
-    where: { channel: "linkedin", scheduledFor: { lte: now }, publishedAt: null, linkedinUrn: null, publishError: null },
+    where: { channel: { in: [...SCHEDULABLE_CHANNELS] }, scheduledFor: { lte: now }, publishedAt: null, linkedinUrn: null, publishError: null },
     orderBy: { scheduledFor: "asc" },
     take: 5,
   });
   let done = 0;
   for (const post of posts) {
     if (!isDue(post, now)) continue;
+    const channel = post.channel as (typeof SCHEDULABLE_CHANNELS)[number];
     try {
       let image: { bytes: Uint8Array; type: string; alt: string } | null = null;
-      let video: { bytes: Uint8Array; title: string } | null = null;
+      let video: { bytes: Uint8Array; title: string; pathname: string } | null = null;
       let document: { bytes: Uint8Array; title: string } | null = null;
       let visual: "photo" | "scheme" | "animation" | "carousel" = "photo";
       if (post.scheduledAnimationId) {
         const anim = await prisma.marketingAnimation.findFirst({ where: { id: post.scheduledAnimationId, postId: post.id }, select: { title: true, blobPathname: true, carouselPathname: true } });
-        // A carousel (lot 6) goes out as a LinkedIn document; otherwise, the video.
-        const pdf = post.media === "carousel" && anim?.carouselPathname ? await readBytes(anim.carouselPathname) : null;
+        // A carousel (lot 6) goes out as a LinkedIn document; elsewhere, and otherwise, the video.
+        const pdf = channel === "linkedin" && post.media === "carousel" && anim?.carouselPathname ? await readBytes(anim.carouselPathname) : null;
         if (anim && pdf) {
           document = { bytes: pdf, title: anim.title };
           visual = "carousel";
         } else {
           const bytes = anim?.blobPathname ? await readBytes(anim.blobPathname) : null;
-          if (!anim || !bytes) throw new Error("La vidéo prévue est introuvable.");
-          video = { bytes, title: anim.title };
+          if (!anim?.blobPathname || !bytes) throw new Error("La vidéo prévue est introuvable.");
+          video = { bytes, title: anim.title, pathname: anim.blobPathname };
           visual = "animation";
         }
       } else if (post.scheduledImageId) {
@@ -61,16 +67,23 @@ export async function publishDuePosts(now = new Date()): Promise<number> {
         if (row && bytes) image = { bytes, type: "image/png", alt: row.headline || "Visuel" };
         if (row?.model === "scene") visual = "scheme";
       }
-      const published = await publishOnLinkedin({ text: post.text, image, video, document });
-      await prisma.marketingPost.update({ where: { id: post.id }, data: { linkedinUrn: published.urn || null, publishedAt: new Date(), autoDraft: false, media: document || video ? visual : post.media ?? (image ? visual : "text") } });
+      let urn: string | null = null;
+      if (channel === "linkedin") {
+        urn = (await publishOnLinkedin({ text: post.text, image, video, document })).urn || null;
+      } else {
+        // Facebook and Instagram fetch the media from a signed public link (lib/meta.ts).
+        const media: MetaMedia = video ? { kind: "video", pathname: video.pathname } : image ? { kind: "image", bytes: image.bytes } : null;
+        await (channel === "facebook" ? publishOnFacebook : publishOnInstagram)({ text: post.text, media }, now);
+      }
+      await prisma.marketingPost.update({ where: { id: post.id }, data: { linkedinUrn: urn, publishedAt: new Date(), autoDraft: false, media: document || video ? visual : post.media ?? (image ? visual : "text") } });
       done++;
     } catch (error) {
-      const reason = (error instanceof Error ? error.message : "Publication refusée par LinkedIn.").slice(0, 300);
+      const reason = (error instanceof Error ? error.message : `Publication refusée par ${CHANNEL_NAME[channel]}.`).slice(0, 300);
       await prisma.marketingPost.update({ where: { id: post.id }, data: { publishError: reason } });
       await sendEmail({
         to: env.ADMIN_EMAIL,
-        subject: "Publication LinkedIn programmée : échec",
-        text: ["Bonjour Ben,", "", `La publication prévue aujourd’hui n’est pas partie : ${reason}`, "", `« ${post.text.split("\n")[0]!.slice(0, 120)} »`, "", `Pour la reprogrammer ou la publier à la main : ${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/admin/marketing${post.cohortId ? `?cohorte=${post.cohortId}` : ""}`].join("\n"),
+        subject: `Publication ${CHANNEL_NAME[channel]} programmée : échec`,
+        text: ["Bonjour Ben,", "", `La publication prévue aujourd’hui sur ${CHANNEL_NAME[channel]} n’est pas partie : ${reason}`, "", `« ${post.text.split("\n")[0]!.slice(0, 120)} »`, "", `Pour la reprogrammer ou la publier à la main : ${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/admin/marketing${post.cohortId ? `?cohorte=${post.cohortId}` : ""}`].join("\n"),
       }).catch(() => undefined);
     }
   }
@@ -88,7 +101,7 @@ export async function planPost(postId: number, day: Date | null, imageId: number
     await prisma.marketingPost.update({ where: { id: postId }, data: { scheduledFor: null, scheduledImageId: null, scheduledAnimationId: null, publishError: null } });
     return { ok: true, message: "Post retiré du planning." };
   }
-  if (post.channel !== "linkedin") return { ok: false, error: "Seuls les posts LinkedIn se programment." };
+  if (!(SCHEDULABLE_CHANNELS as readonly string[]).includes(post.channel)) return { ok: false, error: "Seuls les posts LinkedIn, Facebook et Instagram se programment." };
   if (post.linkedinUrn || post.publishedAt) return { ok: false, error: "Ce post est déjà publié." };
   if (imageId !== null && !(await prisma.marketingImage.findFirst({ where: { id: imageId, postId }, select: { id: true } }))) return { ok: false, error: "Ce visuel n’appartient pas à ce post." };
   if (animationId !== null && !(await prisma.marketingAnimation.findFirst({ where: { id: animationId, postId, status: "ready", blobPathname: { not: null } }, select: { id: true } }))) return { ok: false, error: "Cette vidéo n’appartient pas à ce post ou n’est pas prête." };
