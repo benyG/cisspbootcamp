@@ -11,6 +11,10 @@
 #
 # GitHub pauses scheduled workflows after 60 days without a push; a commit
 # re-enables them.
+#
+# ?source=github lets the site tell this tick from Vercel's daily one: the
+# Santé page (« Réveil automatique ») and the morning e-mail turn orange, and
+# Ben gets an e-mail, when only the daily pass arrives (lot 7a).
 
 name: reminders
 
@@ -35,7 +39,7 @@ jobs:
           fi
           curl --fail --silent --show-error --max-time 60 \
             -H "Authorization: Bearer $CRON_SECRET" \
-            "$APP_URL/api/cron/reminders"
+            "$APP_URL/api/cron/reminders?source=github"
       - name: Poll pending mobile-money payments
         env:
           APP_URL: ${{ secrets.APP_URL }}
