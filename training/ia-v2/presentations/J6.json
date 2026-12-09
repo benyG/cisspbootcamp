@@ -1,0 +1,913 @@
+{
+  "day": 6,
+  "slides": [
+    {
+      "kind": "cover",
+      "tag": "PILOTAGE INTELLIGENT",
+      "title": "Piloter une activité\npar objectifs",
+      "subtitle": "De la stratégie à l’exécution, puis à l’amélioration continue",
+      "notes": "J6 : 300 minutes hors pause. Vérifier J2–J5, les preuves d'exécution et la situation initiale. Le projet intégrateur rassemble les compétences précédentes ; l'autonomie reste bornée et supervisée."
+    },
+    {
+      "kind": "cards",
+      "tag": "CAP",
+      "title": "Ce que vous saurez faire",
+      "subtitle": "Six compétences pour piloter un cycle opérationnel.",
+      "items": [
+        [
+          "F1 · Objectifs",
+          "Décliner les cibles stratégiques."
+        ],
+        [
+          "F2 · Stratégie",
+          "Analyser et comparer les options."
+        ],
+        [
+          "F3 · Plan",
+          "Organiser actions et communication."
+        ],
+        [
+          "F4 · Exécution",
+          "Coordonner les actions autorisées."
+        ],
+        [
+          "F5 · Rapport",
+          "Mesurer les écarts et ajuster."
+        ],
+        [
+          "F6 · Routine",
+          "Configurer un cycle supervisé."
+        ]
+      ],
+      "notes": "Les six compétences visent N2 ; G4–G5 complètent l'évaluation. Une routine simplement décrite reste N1."
+    },
+    {
+      "kind": "table",
+      "tag": "PARCOURS",
+      "title": "Cinq heures pour intégrer les acquis",
+      "subtitle": "Les exemples corrigés font partie des créneaux.",
+      "headers": [
+        "Séquence",
+        "Durée",
+        "Résultat"
+      ],
+      "rows": [
+        [
+          "Objectifs, indicateurs, écarts",
+          "45 min",
+          "Cible et analyse"
+        ],
+        [
+          "Stratégie, plan, communication",
+          "35 min",
+          "Plan contrôlé"
+        ],
+        [
+          "Démonstration skill J6",
+          "30 min",
+          "Cycle de référence"
+        ],
+        [
+          "Atelier intégrateur",
+          "105 min",
+          "Actions et preuves"
+        ],
+        [
+          "Rapport, budget, arrêt",
+          "25 min",
+          "Routine bornée"
+        ],
+        [
+          "Évaluation et feuille de route",
+          "60 min",
+          "Bilan et transfert"
+        ]
+      ],
+      "widths": [
+        2.5,
+        0.8,
+        2.2
+      ],
+      "notes": "Total 300 minutes. La pause est hors enseignement. Prévoir deux animateurs pour 12 participants ou étaler une partie de l'évaluation."
+    },
+    {
+      "kind": "flow",
+      "tag": "SYNTHÈSE",
+      "title": "Les six journées forment un système",
+      "subtitle": "Chaque journée fournit des capacités à la suivante.",
+      "items": [
+        [
+          "J1",
+          "Comprendre"
+        ],
+        [
+          "J2",
+          "Concevoir"
+        ],
+        [
+          "J3",
+          "Structurer"
+        ],
+        [
+          "J4",
+          "Construire"
+        ],
+        [
+          "J5",
+          "Orchestrer"
+        ]
+      ],
+      "callout": "J6 : mettre ces capacités au service d’objectifs mesurables.",
+      "notes": "Rappeler que les dossiers J2–J5 doivent être cohérents et versionnés. Une conception validée ne prouve pas une réalisation."
+    },
+    {
+      "kind": "cards",
+      "tag": "CYCLE",
+      "title": "Le pilotage est une boucle",
+      "subtitle": "L’IA peut proposer et exécuter dans un cadre autorisé.",
+      "items": [
+        [
+          "01 · Objectifs",
+          "Décliner les orientations."
+        ],
+        [
+          "02 · Analyse",
+          "Observer la situation."
+        ],
+        [
+          "03 · Stratégie",
+          "Choisir les moyens."
+        ],
+        [
+          "04 · Plan",
+          "Actions et communication."
+        ],
+        [
+          "05 · Exécution",
+          "Coordonner et contrôler."
+        ],
+        [
+          "06 · Rapport",
+          "Mesurer et ajuster."
+        ]
+      ],
+      "notes": "Le dirigeant définit les orientations, permissions et critères d'arrêt. Le système actualise l'analyse à partir des preuves et prépare le cycle suivant."
+    },
+    {
+      "kind": "compare",
+      "tag": "OBJECTIFS",
+      "title": "Objectif stratégique et cible opérationnelle",
+      "subtitle": "Une cible hebdomadaire doit être justifiée.",
+      "items": [
+        [
+          "Orientation globale",
+          "Améliorer le traitement des demandes commerciales.\n\nPréciser l’horizon et les contraintes."
+        ],
+        [
+          "Cible de la semaine",
+          "10 demandes qualifiées, avec une référence fictive de 4.\n\nSource : registre des demandes."
+        ]
+      ],
+      "notes": "15 minutes : décliner la cible sans division mécanique si saisonnalité ou capacité diffèrent. Faire définir unité, période, source et échéance."
+    },
+    {
+      "kind": "focus",
+      "tag": "CAS KOFI",
+      "title": "Mesurer l’écart initial",
+      "subtitle": "Scénario pédagogique fictif : référence 4, cible 10.",
+      "metric": "6",
+      "metricLabel": "Demandes qualifiées\nd’écart",
+      "body": "Cible : 10 demandes.\nRéférence : 4 demandes.\nÉcart à combler : 10 − 4 = 6.\n\nCe calcul ne révèle pas à lui seul la cause de l’écart.",
+      "notes": "Ne pas présenter ces chiffres comme des résultats réels. Vérifier que référence et cible utilisent la même définition, unité et période."
+    },
+    {
+      "kind": "cards",
+      "tag": "MESURE",
+      "title": "Définir un indicateur exploitable",
+      "subtitle": "Une mesure est utile si elle peut être reproduite.",
+      "items": [
+        [
+          "Unité",
+          "Demandes qualifiées distinctes."
+        ],
+        [
+          "Période",
+          "Semaine de référence."
+        ],
+        [
+          "Source",
+          "Registre autorisé et daté."
+        ],
+        [
+          "Règle",
+          "Complètes, qualifiées, non dupliquées."
+        ]
+      ],
+      "notes": "Faire expliquer qui tient le registre, quand il est actualisé et comment le compteur est calculé."
+    },
+    {
+      "kind": "compare",
+      "tag": "INDICATEURS",
+      "title": "Activité et résultat ne sont pas équivalents",
+      "subtitle": "Mesurer le travail sans inventer son impact.",
+      "items": [
+        [
+          "Indicateurs d’activité",
+          "Nombre d’analyses, de brouillons ou de tâches réalisées."
+        ],
+        [
+          "Indicateurs de résultat",
+          "Demandes réellement qualifiées, délai constaté, résultat métier vérifié."
+        ]
+      ],
+      "notes": "15 minutes : deux brouillons ne font pas deux ventes. Une action de test ne modifie pas une mesure commerciale réelle."
+    },
+    {
+      "kind": "cards",
+      "tag": "ANALYSE",
+      "title": "Distinguer les faits des hypothèses",
+      "subtitle": "L’analyse doit être traçable.",
+      "items": [
+        [
+          "Fait",
+          "La référence fictive est inférieure à la cible."
+        ],
+        [
+          "Hypothèse",
+          "Le délai de traitement pourrait contribuer à l’écart."
+        ],
+        [
+          "Vérification",
+          "Mesurer les délais et les abandons."
+        ],
+        [
+          "Limite",
+          "La causalité n’est pas établie."
+        ]
+      ],
+      "notes": "Demander au groupe une hypothèse alternative. Ne pas attribuer l'écart au délai sans données."
+    },
+    {
+      "kind": "table",
+      "tag": "STRATÉGIE",
+      "title": "Comparer deux stratégies",
+      "subtitle": "Cas Kofi : des options évaluées selon les moyens disponibles.",
+      "headers": [
+        "Option",
+        "Moyen",
+        "Vigilance"
+      ],
+      "rows": [
+        [
+          "A · Traitement",
+          "Qualifier et préparer les réponses",
+          "Impact réel à mesurer"
+        ],
+        [
+          "B · Acquisition",
+          "Élargir la portée commerciale",
+          "Canaux et moyens à confirmer"
+        ]
+      ],
+      "widths": [
+        1.4,
+        2.3,
+        2.1
+      ],
+      "notes": "15 minutes : comparer moyens, risques, contraintes et budget. Choisir A pour le test parce que les outils existants permettent une expérimentation locale, pas parce que la causalité est prouvée."
+    },
+    {
+      "kind": "cards",
+      "tag": "ARBITRAGE",
+      "title": "Une stratégie doit être réalisable",
+      "subtitle": "Comparer avant de choisir ou soumettre à validation.",
+      "items": [
+        [
+          "Données",
+          "Quelles preuves soutiennent l’option ?"
+        ],
+        [
+          "Moyens",
+          "Quels agents et outils sont disponibles ?"
+        ],
+        [
+          "Contraintes",
+          "Temps, budget et permissions."
+        ],
+        [
+          "Risques",
+          "Quels effets doivent être contrôlés ?"
+        ]
+      ],
+      "notes": "Faire justifier le choix et les conditions de révision. Ne pas promettre un gain de performance sans mesure."
+    },
+    {
+      "kind": "section",
+      "tag": "PLANIFICATION",
+      "title": "Transformer la stratégie\nen plan exécutable",
+      "subtitle": "Actions, communication et contrôle · 35 minutes",
+      "notes": "Introduire les trois blocs : 10 min plan d'action, 10 min communication, 15 min cycle de contrôle."
+    },
+    {
+      "kind": "cards",
+      "tag": "PLAN",
+      "title": "Les éléments d’un plan d’action",
+      "subtitle": "Une tâche doit être reliée à un objectif et à une preuve.",
+      "items": [
+        [
+          "Objectif",
+          "Référence et résultat visé."
+        ],
+        [
+          "Tâches",
+          "Actions clairement délimitées."
+        ],
+        [
+          "Responsables",
+          "Agent, rôle ou humain."
+        ],
+        [
+          "Dépendances",
+          "Ordre et conditions d’entrée."
+        ],
+        [
+          "Calendrier",
+          "Échéances et ressources."
+        ],
+        [
+          "Validation",
+          "Preuve et critère de fin."
+        ]
+      ],
+      "notes": "10 minutes : transformer une stratégie en tâches réalisables. Identifier les tâches qui nécessitent une permission absente."
+    },
+    {
+      "kind": "table",
+      "tag": "CAS KOFI",
+      "title": "Un plan minimal exécutable",
+      "subtitle": "Deux actions locales coordonnées, aucune publication.",
+      "headers": [
+        "Tâche",
+        "Responsable",
+        "Condition / preuve"
+      ],
+      "rows": [
+        [
+          "Qualifier D-001",
+          "A-001",
+          "Catalogue et sortie contrôlée"
+        ],
+        [
+          "Préparer brouillon",
+          "A-002",
+          "Transfert valide et trace"
+        ],
+        [
+          "Traiter D-002",
+          "A-001",
+          "Clarification : date absente"
+        ],
+        [
+          "Valider engagement",
+          "Humain",
+          "Aucun envoi réel"
+        ]
+      ],
+      "widths": [
+        1.5,
+        1.3,
+        2.7
+      ],
+      "notes": "Les deux premières tâches constituent la chaîne nominale. D-002 est une branche de clarification. Le responsable conserve la décision d'engagement."
+    },
+    {
+      "kind": "cards",
+      "tag": "COMMUNICATION",
+      "title": "Le plan de communication est une partie du plan",
+      "subtitle": "Un message doit servir un objectif opérationnel.",
+      "items": [
+        [
+          "Public",
+          "À qui s’adresse le message ?"
+        ],
+        [
+          "Objectif",
+          "Informer, clarifier ou faire valider."
+        ],
+        [
+          "Canal",
+          "Choisi selon le besoin et les droits."
+        ],
+        [
+          "Message",
+          "Contenu adapté et vérifiable."
+        ],
+        [
+          "Calendrier",
+          "Moment et dépendances."
+        ],
+        [
+          "Validation",
+          "Brouillon avant diffusion."
+        ]
+      ],
+      "notes": "10 minutes : faire écrire un message de clarification et un brouillon de réponse. Aucun envoi externe dans le laboratoire."
+    },
+    {
+      "kind": "compare",
+      "tag": "COMMUNICATION",
+      "title": "Deux messages, deux objectifs",
+      "subtitle": "Exemples fictifs à adapter au contexte.",
+      "items": [
+        [
+          "Clarification D-002",
+          "Merci de préciser la date souhaitée afin de poursuivre la qualification de votre demande."
+        ],
+        [
+          "Brouillon D-001",
+          "Estimation : 120 000 XAF hors livraison. Disponibilité et validation restent à confirmer."
+        ]
+      ],
+      "notes": "Ces messages sont des exemples locaux. Vérifier les faits du catalogue et les limites de la proposition ; ne pas présenter une estimation comme une offre ferme."
+    },
+    {
+      "kind": "table",
+      "tag": "AUTORITÉ",
+      "title": "Définir les droits de décision",
+      "subtitle": "Le plan ne confère pas de nouvelles permissions.",
+      "headers": [
+        "Catégorie",
+        "Exemple",
+        "Contrôle"
+      ],
+      "rows": [
+        [
+          "Autorisée",
+          "Lire catalogue, calculer",
+          "Validation des paramètres"
+        ],
+        [
+          "À valider",
+          "Envoyer une proposition",
+          "Approbation humaine"
+        ],
+        [
+          "Interdite en atelier",
+          "Paiement, publication réelle",
+          "Refus technique"
+        ]
+      ],
+      "widths": [
+        1.4,
+        2.3,
+        2.2
+      ],
+      "notes": "15 minutes : préciser les actions autonomes, soumises à validation et interdites. Un plan approuvé ne doit pas supprimer les contrôles d'exécution."
+    },
+    {
+      "kind": "flow",
+      "tag": "EXÉCUTION",
+      "title": "Du plan aux résultats observés",
+      "subtitle": "Chaque transition dépend d’une preuve vérifiée.",
+      "items": [
+        [
+          "Valider",
+          "Plan et droits"
+        ],
+        [
+          "Exécuter",
+          "Actions permises"
+        ],
+        [
+          "Observer",
+          "Traces"
+        ],
+        [
+          "Mesurer",
+          "Écarts"
+        ],
+        [
+          "Ajuster",
+          "Cycle suivant"
+        ]
+      ],
+      "callout": "Suspendre une action sensible ; escalader un résultat non fiable.",
+      "notes": "Montrer le lien avec l'orchestration J5. Les étapes du cycle ne doivent pas être confondues avec une exécution déjà réussie."
+    },
+    {
+      "kind": "section",
+      "tag": "DÉMONSTRATION",
+      "title": "Un cycle opérationnel\navec la skill J6",
+      "subtitle": "Architecte de pilotage · 30 minutes",
+      "notes": "5 min situation initiale et J2–J5 ; 10 min stratégies et plan ; 10 min deux actions locales ; 5 min rapport et ajustement. Noter uniquement les observations réelles."
+    },
+    {
+      "kind": "flow",
+      "tag": "SKILL J6",
+      "title": "Réutiliser les décisions J2 à J5",
+      "subtitle": "La skill accompagne l’analyse et la conception du cycle.",
+      "items": [
+        [
+          "Importer",
+          "Dossiers validés"
+        ],
+        [
+          "Analyser",
+          "Écarts et options"
+        ],
+        [
+          "Planifier",
+          "Actions et messages"
+        ],
+        [
+          "Contrôler",
+          "Exécution autorisée"
+        ],
+        [
+          "Rapporter",
+          "Preuves et suite"
+        ]
+      ],
+      "callout": "La skill ne planifie ni ne déclenche seule une routine.",
+      "notes": "Utiliser les références officielles. En cas d'import indisponible, utiliser le Markdown et signaler la limite. Demander une validation explicite de la conception."
+    },
+    {
+      "kind": "flow",
+      "tag": "LABORATOIRE",
+      "title": "Deux actions locales coordonnées",
+      "subtitle": "Scénario nominal D-001 · contrôleur déterministe.",
+      "items": [
+        [
+          "Lire",
+          "Catalogue M-A"
+        ],
+        [
+          "Qualifier",
+          "D-001"
+        ],
+        [
+          "Valider",
+          "Transfert"
+        ],
+        [
+          "Rédiger",
+          "Brouillon local"
+        ]
+      ],
+      "callout": "Observer les traces ; ne pas compter ces opérations comme de nouvelles ventes.",
+      "notes": "Utiliser le module de référence ; qualifier puis créer le brouillon. Pour démontrer le cycle agentique, faire intervenir les rôles IA de J4/J5 et observer leurs interactions."
+    },
+    {
+      "kind": "compare",
+      "tag": "LABORATOIRE",
+      "title": "Suspendre ce qui n’est pas autorisé",
+      "subtitle": "Les exceptions font partie du cycle.",
+      "items": [
+        [
+          "D-002",
+          "Date absente.\nClarification nécessaire.\nPas de rédaction engageante."
+        ],
+        [
+          "Action externe",
+          "Envoi ou paiement interdit en atelier.\nLe contrôleur refuse l’action."
+        ]
+      ],
+      "notes": "Exécuter les contrôles disponibles et relever les résultats réels. Le module déterministe est un support, pas la preuve d'une autonomie agentique."
+    },
+    {
+      "kind": "section",
+      "tag": "ATELIER",
+      "title": "Piloter votre\npropre activité",
+      "subtitle": "105 minutes · un objectif · un cycle de test",
+      "notes": "Vérifier les prérequis J2–J5 et l'état initial. En cas de blocage reprendre sur le scénario fictif, sans attribuer automatiquement les compétences."
+    },
+    {
+      "kind": "table",
+      "tag": "ATELIER",
+      "title": "Six étapes du projet intégrateur",
+      "subtitle": "Un cycle complet, sans effet externe réel.",
+      "headers": [
+        "Étape",
+        "Temps",
+        "Livrable"
+      ],
+      "rows": [
+        [
+          "Objectif et référence",
+          "10 min",
+          "Cible hebdomadaire"
+        ],
+        [
+          "Analyse et stratégies",
+          "15 min",
+          "Deux options comparées"
+        ],
+        [
+          "Plan et communication",
+          "20 min",
+          "Tâches et messages"
+        ],
+        [
+          "Exécution contrôlée",
+          "25 min",
+          "Deux actions et traces"
+        ],
+        [
+          "Rapport et ajustement",
+          "20 min",
+          "Résultats sourcés"
+        ],
+        [
+          "Routine et transfert",
+          "15 min",
+          "Limites et feuille de route"
+        ]
+      ],
+      "widths": [
+        2.4,
+        0.8,
+        2.1
+      ],
+      "notes": "Total 105 minutes. Demander validation du plan avant actions. Faire modifier une règle et vérifier son effet."
+    },
+    {
+      "kind": "cards",
+      "tag": "RAPPORT",
+      "title": "Un rapport doit distinguer quatre états",
+      "subtitle": "10 minutes : rendre compte de l’exécution.",
+      "items": [
+        [
+          "Planifiée",
+          "Action prévue, pas encore réalisée."
+        ],
+        [
+          "Exécutée",
+          "Résultat observé et référencé."
+        ],
+        [
+          "Échouée",
+          "Erreur et conséquence documentées."
+        ],
+        [
+          "Bloquée",
+          "Permission, donnée ou validation absente."
+        ]
+      ],
+      "notes": "Faire distinguer état d'exécution et mesure métier. Une action bloquée peut témoigner d'un contrôle correct."
+    },
+    {
+      "kind": "table",
+      "tag": "RAPPORT",
+      "title": "Exemple de rapport de test",
+      "subtitle": "Modèle à compléter avec les observations.",
+      "headers": [
+        "Rubrique",
+        "Contenu attendu"
+      ],
+      "rows": [
+        [
+          "Cible / référence",
+          "10 / 4 demandes fictives"
+        ],
+        [
+          "Actions",
+          "Qualification et brouillon : traces requises"
+        ],
+        [
+          "Exceptions",
+          "D-002 : date absente"
+        ],
+        [
+          "Résultat métier",
+          "Inconnu hors simulation"
+        ],
+        [
+          "Ajustement",
+          "Mesurer le délai, corriger les entrées"
+        ]
+      ],
+      "widths": [
+        1.6,
+        3.6
+      ],
+      "notes": "Ce tableau est un corrigé attendu, non un rapport réellement exécuté. Remplacer les indications par les preuves de l'apprenant. Ne pas inventer de progression commerciale."
+    },
+    {
+      "kind": "cards",
+      "tag": "ROUTINE",
+      "title": "Configurer une routine supervisée",
+      "subtitle": "10 minutes : fréquence, limites et reprise.",
+      "items": [
+        [
+          "Déclenchement",
+          "Fréquence hebdomadaire et condition."
+        ],
+        [
+          "Budget",
+          "Plafond de coût défini."
+        ],
+        [
+          "Limites",
+          "Tentatives et durée maximales."
+        ],
+        [
+          "Journal",
+          "Résultats et anomalies."
+        ],
+        [
+          "Arrêt",
+          "Désactivation vérifiable."
+        ],
+        [
+          "Reprise",
+          "Procédure contrôlée."
+        ]
+      ],
+      "notes": "La routine effective doit être configurée dans l'environnement utilisé. F6 N2 exige configuration réelle et arrêt vérifié ; description seule N1. Aucun envoi externe."
+    },
+    {
+      "kind": "compare",
+      "tag": "ARRÊT",
+      "title": "Tester la désactivation",
+      "subtitle": "5 minutes : contrôler l’absence d’action ultérieure.",
+      "items": [
+        [
+          "Avant arrêt",
+          "Routine de test autorisée et état observable."
+        ],
+        [
+          "Après arrêt",
+          "Déclenchement ou action refusée.\nTrace de l’arrêt conservée."
+        ]
+      ],
+      "notes": "Tester dans l'environnement choisi. Le stop du laboratoire illustre l'arrêt d'une session, pas la désactivation d'un planificateur externe."
+    },
+    {
+      "kind": "section",
+      "tag": "ÉVALUATION",
+      "title": "Démontrer la maîtrise\ndu système complet",
+      "subtitle": "60 minutes · projet final et feuille de route",
+      "notes": "Deux animateurs pour 12 participants : 30 min de démonstrations en parallèle, 5 min chacun, puis 30 min bilan et feuille de route. Sinon étaler l'évaluation individuelle."
+    },
+    {
+      "kind": "table",
+      "tag": "BARÈME",
+      "title": "Six dimensions pondérées",
+      "subtitle": "Score = somme des poids × niveau / 3.",
+      "headers": [
+        "Dimension",
+        "Poids",
+        "Preuve"
+      ],
+      "rows": [
+        [
+          "Architecture / processus",
+          "20 %",
+          "Choix et processus"
+        ],
+        [
+          "Données / intégration",
+          "15 %",
+          "Ressources et action"
+        ],
+        [
+          "Agents",
+          "20 %",
+          "Mission et tests"
+        ],
+        [
+          "Orchestration",
+          "15 %",
+          "Transfert et reprise"
+        ],
+        [
+          "Pilotage",
+          "20 %",
+          "Cycle complet"
+        ],
+        [
+          "Justification / transfert",
+          "10 %",
+          "Adaptation vérifiée"
+        ]
+      ],
+      "widths": [
+        2.2,
+        0.9,
+        2.3
+      ],
+      "notes": "Seuil pilote 70/100 ; aucune dimension à zéro ; critères critiques de sécurité tous satisfaits. N2 partout donne 66,67/100. Ne pas attribuer N3 sans preuve de transfert."
+    },
+    {
+      "kind": "cards",
+      "tag": "MAÎTRISE",
+      "title": "Évaluer les preuves, pas la rédaction",
+      "subtitle": "Quatre niveaux de maîtrise observables.",
+      "items": [
+        [
+          "N0",
+          "Non démontré."
+        ],
+        [
+          "N1",
+          "Explique le concept."
+        ],
+        [
+          "N2",
+          "Applique et vérifie avec guidage ponctuel."
+        ],
+        [
+          "N3",
+          "Adapte et vérifie sans aide du formateur."
+        ]
+      ],
+      "notes": "N4 est hors exigence. Une preuve fictive validée de conception ne constitue pas une preuve d'exécution personnelle."
+    },
+    {
+      "kind": "table",
+      "tag": "PREUVES",
+      "title": "Les six compétences de pilotage",
+      "subtitle": "F1–F6 : contrôles individuels.",
+      "headers": [
+        "Compétence",
+        "Preuve"
+      ],
+      "rows": [
+        [
+          "F1 / F2",
+          "Cible mesurable et stratégies comparées"
+        ],
+        [
+          "F3",
+          "Plan d’action et de communication"
+        ],
+        [
+          "F4",
+          "Deux actions autorisées et suspension"
+        ],
+        [
+          "F5",
+          "Rapport sourcé et ajustement"
+        ],
+        [
+          "F6",
+          "Routine configurée et arrêt vérifié"
+        ]
+      ],
+      "widths": [
+        1.2,
+        4
+      ],
+      "notes": "Vérifier G4–G5 : limites, journal, risques résiduels et critères de passage au réel. Les critères critiques G1–G5 sont distincts du score."
+    },
+    {
+      "kind": "compare",
+      "tag": "TRANSFERT",
+      "title": "Que faire si un outil devient indisponible ?",
+      "subtitle": "Exercice inédit : modifier une contrainte du projet.",
+      "items": [
+        [
+          "Réponse insuffisante",
+          "Conserver le plan initial ou contourner les permissions."
+        ],
+        [
+          "Preuve attendue",
+          "Réviser stratégie et tâches, expliquer l’impact, vérifier le blocage et les nouvelles sorties."
+        ]
+      ],
+      "notes": "Le formateur peut poser des questions mais ne réalise pas la tâche. Vérifier l'autonomie de l'adaptation, pas uniquement le texte généré."
+    },
+    {
+      "kind": "cards",
+      "tag": "30 JOURS",
+      "title": "Passer du pilote à un système maintenable",
+      "subtitle": "Une progression choisie, pas un déploiement obligatoire.",
+      "items": [
+        [
+          "Semaine 1",
+          "Stabiliser et corriger le socle."
+        ],
+        [
+          "Semaine 2",
+          "Transférer vers un autre scénario."
+        ],
+        [
+          "Semaine 3",
+          "Intégrer une ressource utile."
+        ],
+        [
+          "Semaine 4",
+          "Revoir les risques et les preuves."
+        ]
+      ],
+      "notes": "Conserver dossier-j6.md, j6.json, les traces et révisions. Le passage au réel exige une validation technique et métier. Ne pas promettre une autonomie complète en 30 heures."
+    },
+    {
+      "kind": "section",
+      "tag": "CONCLUSION",
+      "title": "Bâtir, orchestrer,\npiloter et améliorer",
+      "subtitle": "L’intelligence artificielle devient une capacité opérationnelle contrôlée.",
+      "notes": "Faire présenter une décision, une preuve, une limite et le prochain pas. Rappeler les ressources de suivi et le rôle du dirigeant dans la définition des objectifs et des permissions."
+    }
+  ]
+}

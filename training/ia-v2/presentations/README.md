@@ -16,3 +16,5 @@ Le résultat J2 attendu est a6b36eb89a41175bda8250c3df5b4c5697024855. Le modèle
 - J4 : 31 diapositives et 31 notes, source J4.json. Blob Git 947fc5480c5414e1ca69ff658162cdea55ce9443. Intégrité ZIP et décompte vérifiés ; recette visuelle distincte à consigner.
 
 - J5 : 30 diapositives et 30 notes, source J5.json. Blob Git 1db7172be4c85be8ac6e1e37d8b7aa6902dec1fb. Intégrité ZIP et décompte vérifiés ; recette visuelle distincte à consigner.
+
+- J6 : 36 diapositives et 36 notes, source J6.json. Blob Git ca0d78b0ed8ac9408facc0ec8b869626566740ce. Intégrité ZIP et décompte vérifiés ; recette visuelle distincte à consigner.
