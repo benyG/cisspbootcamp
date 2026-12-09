@@ -953,6 +953,8 @@ model MarketingPost {
   /// Lot 7: LinkedIn publication planned for this day (the daily cron publishes it), with its generated image.
   scheduledFor     DateTime? @map("scheduled_for")
   scheduledImageId Int?      @map("scheduled_image_id")
+  /// Lot 6: or the rendered animation (MP4) it goes out with.
+  scheduledAnimationId Int?  @map("scheduled_animation_id")
   /// Why the planned publication failed; it waits for Ben then.
   publishError     String?   @map("publish_error") @db.VarChar(300)
   /// Proposed by the content rhythm playbook, not yet validated by Ben.

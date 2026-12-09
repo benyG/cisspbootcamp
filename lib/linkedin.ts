@@ -108,12 +108,40 @@ async function uploadImage(token: string, owner: string, image: { bytes: Uint8Ar
   return value.image;
 }
 
-/** Publishes on Ben's profile; returns the post URN and its public URL. */
-export async function publishOnLinkedin(input: { text: string; image?: { bytes: Uint8Array; type: string; alt: string } | null }): Promise<{ urn: string; url: string }> {
+/**
+ * Uploads an MP4 (lot 6, the system's animated videos) through LinkedIn's
+ * Videos API: initialise, send each part, finalise with the parts' ETags,
+ * then wait (a minute at most) for LinkedIn to finish processing it.
+ */
+async function uploadVideo(token: string, owner: string, bytes: Uint8Array): Promise<string> {
+  const init = await fetch(`${API}/rest/videos?action=initializeUpload`, { method: "POST", headers: headers(token), body: JSON.stringify({ initializeUploadRequest: { owner, fileSizeBytes: bytes.byteLength, uploadCaptions: false, uploadThumbnail: false } }) });
+  if (!init.ok) throw await failure("Préparation de la vidéo", init);
+  const { value } = (await init.json()) as { value: { video: string; uploadToken?: string; uploadInstructions: Array<{ uploadUrl: string; firstByte: number; lastByte: number }> } };
+  const etags: string[] = [];
+  for (const part of value.uploadInstructions) {
+    const put = await fetch(part.uploadUrl, { method: "PUT", headers: { "Content-Type": "application/octet-stream" }, body: bytes.slice(part.firstByte, part.lastByte + 1) as BodyInit });
+    if (!put.ok) throw await failure("Envoi de la vidéo", put);
+    etags.push(put.headers.get("etag") ?? "");
+  }
+  const done = await fetch(`${API}/rest/videos?action=finalizeUpload`, { method: "POST", headers: headers(token), body: JSON.stringify({ finalizeUploadRequest: { video: value.video, uploadToken: value.uploadToken ?? "", uploadedPartIds: etags } }) });
+  if (!done.ok) throw await failure("Finalisation de la vidéo", done);
+  for (let i = 0; i < 12; i++) {
+    const status = await fetch(`${API}/rest/videos/${encodeURIComponent(value.video)}`, { headers: headers(token, false) }).catch(() => null);
+    const state = status?.ok ? ((await status.json()) as { status?: string }).status : undefined;
+    if (state === "AVAILABLE") break;
+    if (state === "PROCESSING_FAILED") throw new Error("LinkedIn n'a pas pu traiter la vidéo.");
+    await new Promise((r) => setTimeout(r, 5_000));
+  }
+  return value.video;
+}
+
+/** Publishes on Ben's profile, with an image or a video; returns the post URN and its public URL. */
+export async function publishOnLinkedin(input: { text: string; image?: { bytes: Uint8Array; type: string; alt: string } | null; video?: { bytes: Uint8Array; title: string } | null }): Promise<{ urn: string; url: string }> {
   const credential = await prisma.linkedinCredential.findUnique({ where: { id: 1 } });
   if (!credential || credential.expiresAt <= new Date()) throw new Error("LinkedIn n'est pas connecté ou la connexion a expiré : Paramètres › LinkedIn.");
   const token = decrypt(credential.accessTokenSealed, loadKey(env.GOOGLE_TOKEN_ENCRYPTION_KEY));
-  const imageUrn = input.image ? await uploadImage(token, credential.memberUrn, input.image) : null;
+  const imageUrn = input.video ? null : input.image ? await uploadImage(token, credential.memberUrn, input.image) : null;
+  const videoUrn = input.video ? await uploadVideo(token, credential.memberUrn, input.video.bytes) : null;
   const response = await fetch(`${API}/rest/posts`, {
     method: "POST",
     headers: headers(token),
@@ -122,7 +150,7 @@ export async function publishOnLinkedin(input: { text: string; image?: { bytes: 
       commentary: toLittleText(input.text),
       visibility: "PUBLIC",
       distribution: { feedDistribution: "MAIN_FEED", targetEntities: [], thirdPartyDistributionChannels: [] },
-      ...(imageUrn ? { content: { media: { id: imageUrn, altText: input.image?.alt.slice(0, 300) ?? "" } } } : {}),
+      ...(videoUrn ? { content: { media: { id: videoUrn, title: input.video?.title.slice(0, 200) ?? "" } } } : imageUrn ? { content: { media: { id: imageUrn, altText: input.image?.alt.slice(0, 300) ?? "" } } } : {}),
       lifecycleState: "PUBLISHED",
       isReshareDisabledByAuthor: false,
     }),
