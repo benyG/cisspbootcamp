@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { CYCLE_JSON_SCHEMA, type CycleOutput, cycleDay, cycleOutputSchema, cycleWeekKey, latest, normalizeCycle, progressOf, resolveCycleSettings, resolveStrategy } from "@/lib/cycle/rules";
 
-const item = (over: Partial<CycleOutput["plan"][number]>): CycleOutput["plan"][number] => ({ day: 0, title: "Post", kind: "post", audience: "cert", channel: "linkedin", objectiveKeys: ["a1"], autonomy: "agent", priority: 2, details: "", topic: "Le réflexe du manager", ...over });
+const item = (over: Partial<CycleOutput["plan"][number]>): CycleOutput["plan"][number] => ({ day: 0, title: "Post", kind: "post", audience: "cert", channel: "linkedin", objectiveKeys: ["a1"], autonomy: "agent", priority: 2, details: "", topic: "Le réflexe du manager", media: "photo", ...over });
 const output = (plan: CycleOutput["plan"], objectives: CycleOutput["objectives"] = [{ key: "a1", title: "Analyses", metric: "analyses", target: 12, why: "Remplir janvier" }]): CycleOutput => ({
   summary: "La semaine",
   objectives,
