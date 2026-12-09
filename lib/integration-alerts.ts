@@ -9,10 +9,10 @@
  */
 
 /** Ids are the ones of lib/health/checks.ts, so the fix texts of the Santé page are reused. */
-export const ALERT_SERVICES = ["calendar", "email", "stripe", "netticket", "anthropic", "openai", "linkedin", "meta", "minimax", "blob", "stream", "examboot", "motion_render", "cron", "admin_login", "ia_domain"] as const;
+export const ALERT_SERVICES = ["calendar", "email", "stripe", "netticket", "anthropic", "openai", "linkedin", "meta", "minimax", "blob", "stream", "examboot", "motion_render", "cron", "admin_login", "ia_domain", "wake", "ai_budget", "voice"] as const;
 export type AlertService = (typeof ALERT_SERVICES)[number];
 
-export type AlertCause = "invalid_key" | "no_credit" | "reconnect" | "rate_limit" | "provider_down" | "webhook_signature" | "rejected" | "config";
+export type AlertCause = "invalid_key" | "no_credit" | "reconnect" | "rate_limit" | "provider_down" | "webhook_signature" | "rejected" | "config" | "budget" | "stalled";
 
 /** Ben can tune these: how long a passing problem must last before an e-mail, and the reminder rhythm. */
 export const REMINDER_HOURS = 24;
@@ -35,6 +35,8 @@ export const CAUSE_LABELS: Record<AlertCause, string> = {
   webhook_signature: "signature du webhook refusée (secret différent de celui du fournisseur)",
   rejected: "le service refuse la demande (droits ou configuration)",
   config: "configuration manquante ou incorrecte sur Vercel",
+  budget: "budget IA du mois atteint : les appels IA sont bloqués",
+  stalled: "le réveil automatique ne passe plus : la boucle autonome ne tourne pas (ou une fois par jour seulement)",
 };
 
 /** For e-mail subjects. */
@@ -47,6 +49,8 @@ export const CAUSE_SHORT: Record<AlertCause, string> = {
   webhook_signature: "webhook refusé",
   rejected: "demande refusée",
   config: "configuration manquante",
+  budget: "budget IA atteint",
+  stalled: "boucle à l’arrêt",
 };
 
 /** Where Ben fixes each service, by kind of fix. Admin paths are relative to the site. */
@@ -62,6 +66,9 @@ export const SERVICE_LINKS: Partial<Record<AlertService, { admin?: string; billi
   blob: { keys: "https://vercel.com/dashboard" },
   stream: { keys: "https://dash.cloudflare.com/profile/api-tokens" },
   motion_render: { keys: "https://github.com/settings/personal-access-tokens" },
+  voice: { billing: "https://www.minimax.io/platform", keys: "https://www.minimax.io/platform" },
+  ai_budget: { admin: "/admin/garde-fous" },
+  wake: { admin: "https://github.com/benyG/cisspbootcamp/settings/secrets/actions" },
 };
 
 /** The fields an error object may carry, whatever the SDK (Anthropic, Stripe, Resend, fetch). */
@@ -168,6 +175,8 @@ export function actionLink(service: AlertService, cause: AlertCause, base: strin
   const admin = links.admin ?? checkHref;
   const abs = (u: string) => (u.startsWith("/") ? `${base}${u}` : u);
   if (cause === "reconnect" && admin) return { label: "Reconnecter", url: abs(admin) };
+  if (cause === "budget" && admin) return { label: "Relever le budget", url: abs(admin) };
+  if (cause === "stalled" && admin) return { label: "Ajouter les secrets GitHub", url: abs(admin) };
   if (cause === "no_credit" && links.billing) return { label: "Créditer le compte", url: links.billing };
   if (cause === "invalid_key" && links.keys) return { label: "Créer une nouvelle clé", url: links.keys };
   if (cause === "webhook_signature" && (links.webhooks ?? links.keys)) return { label: "Vérifier le webhook", url: (links.webhooks ?? links.keys)! };

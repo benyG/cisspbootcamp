@@ -42,7 +42,7 @@ vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_APP_URL: "https://x.test/", ADM
 vi.mock("next/server", () => ({ after: () => { throw new Error("outside a request"); } }));
 const mail = vi.hoisted(() => ({ sendEmail: vi.fn(async (input: { subject: string; text: string; report?: boolean }) => ({ sent: Boolean(input), id: null as string | null, reason: "" })) }));
 vi.mock("@/lib/messaging/email", () => mail);
-const checks = vi.hoisted(() => ({ results: {} as Record<string, { status: string; detail: string; fix?: string[] }> }));
+const checks = vi.hoisted(() => ({ results: {} as Record<string, { status: string; detail: string; fix?: string[]; alert?: boolean; cause?: string }> }));
 vi.mock("@/lib/health/checks", () => {
   const CHECKS = [
     { id: "stripe", name: "Paiement par carte (Stripe)", role: "Inscriptions" },
@@ -50,6 +50,7 @@ vi.mock("@/lib/health/checks", () => {
     { id: "openai", name: "IA de rédaction ChatGPT (OpenAI)", role: "Rédaction" },
     { id: "calendar", name: "Agenda Google", role: "Rendez-vous", href: "/admin/parametres/google" },
     { id: "db", name: "Base", role: "Tout" },
+    { id: "wake", name: "Réveil automatique", role: "La boucle" },
   ];
   return {
     CHECKS,
@@ -170,5 +171,19 @@ describe("alertes d'intégration (serveur)", () => {
     const [incident] = await loadOpenIncidents();
     expect(await resolveIncidents({ id: incident.id, manual: true }, later(2))).toBe(1);
     expect(mail.sendEmail.mock.calls.at(-1)![0].text).toContain("marqué réglé depuis l’admin");
+  });
+
+  it("un avertissement qui le demande alerte (boucle sur le seul passage quotidien), un simple avertissement non", async () => {
+    checks.results.stripe = { status: "warn", detail: "Clé de TEST : aucun vrai paiement n’est encaissé." };
+    checks.results.wake = { status: "warn", alert: true, cause: "stalled", detail: "Seul le passage quotidien de Vercel arrive.", fix: ["github.com › dépôt cisspbootcamp › Settings › Secrets and variables › Actions : APP_URL et CRON_SECRET"] };
+    expect(await runIntegrationMonitor(t0)).toMatchObject({ failing: ["wake"], alerts: 1 });
+    const alert = mail.sendEmail.mock.calls[0][0];
+    expect(alert.subject).toBe("Alerte · Réveil automatique : boucle à l’arrêt");
+    expect(alert.text).toContain("Secrets and variables › Actions");
+    // The GitHub tick is back: « rétabli ».
+    checks.results.wake = { status: "ok", detail: "ok" };
+    expect(await runIntegrationMonitor(later(1))).toMatchObject({ resolved: 1 });
+    expect(subjects()).toEqual(["Alerte · Réveil automatique : boucle à l’arrêt", "Rétabli · Réveil automatique fonctionne de nouveau"]);
+    delete checks.results.stripe;
   });
 });

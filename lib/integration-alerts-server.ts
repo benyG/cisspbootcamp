@@ -131,7 +131,7 @@ export async function notify(id: number, now = new Date()): Promise<"sent" | "mi
     const { CHECKS, runCheck } = await import("@/lib/health/checks");
     const check = CHECKS.find((c) => c.id === service);
     const result = check ? await runCheck(check).catch(() => null) : null;
-    if (result?.status === "fail" && result.fix?.length) {
+    if ((result?.status === "fail" || result?.alert) && result.fix?.length) {
       fix = result.fix;
       await prisma.integrationIncident.update({ where: { id }, data: { fix } });
     }
@@ -193,9 +193,10 @@ export async function runIntegrationMonitor(now = new Date()): Promise<{ failing
   let resolved = 0;
   for (const r of results) {
     if (!isService(r.id)) continue;
-    if (r.status === "fail") {
+    // A warning raises an alert only when its check asks for it (LinkedIn about to expire, the loop on its daily pass only).
+    if (r.status === "fail" || (r.status === "warn" && r.alert)) {
       failing.push(r.id);
-      await recordIncident({ service: r.id, cause: causeFromCheck(r), source: "check", detail: sanitizeDetail(r.detail), fix: r.fix?.length ? r.fix : null }, now);
+      await recordIncident({ service: r.id, cause: r.cause ?? causeFromCheck(r), source: "check", detail: sanitizeDetail(r.detail), fix: r.fix?.length ? r.fix : null }, now);
     } else {
       const open = await prisma.integrationIncident.findMany({ where: { service: r.id, resolvedAt: null }, select: { cause: true } });
       const causes = open.map((o) => o.cause as AlertCause).filter(checkResolves);

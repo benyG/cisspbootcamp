@@ -1,7 +1,10 @@
 /**
  * The morning e-mail (lot D): the day's to-do and yesterday in a few lines,
  * so Ben knows in ten seconds whether he needs to open the admin. Pure.
+ * Since lot 7 it opens on the bulletin of the loop (lib/loop-health.ts).
  */
+
+import { type BulletinLine, bulletinText, bulletinWorst } from "./loop-health";
 
 /** Queue kinds (lib/action-queue.ts) in Ben's words, singular / plural. */
 export const TODO_LABELS: Record<string, [string, string]> = {
@@ -33,6 +36,8 @@ export type MorningInput = {
   ai: { spentUsd: number; budgetUsd: number };
   stopped: boolean;
   appUrl: string;
+  /** The loop, link by link (lot 7c). Optional: absent, the e-mail is as before. */
+  bulletin?: BulletinLine[];
 };
 
 const usd = (cents: number) => `${(cents / 100).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} USD`;
@@ -46,15 +51,24 @@ export function morningDigest(i: MorningInput): { subject: string; text: string 
   if (i.privacySoon) todo.push(`• ${n(i.privacySoon, ["demande sur les données à traiter", "demandes sur les données à traiter"])}`);
   const y = i.yesterday;
   const happened = y.leads + y.calls + y.payments > 0;
-  if (!todo.length && !happened && !i.stopped) return null;
+  const bulletin = i.bulletin ?? [];
+  const worst = bulletinWorst(bulletin);
+  // A loop that is broken is never a quiet day.
+  if (!todo.length && !happened && !i.stopped && worst !== "fail" && worst !== "warn") return null;
 
   const base = i.appUrl.replace(/\/$/, "");
   const total = todo.length;
-  const subject = i.stopped ? "Ce matin : arrêt général en cours" : total ? `Ce matin : ${total} point${total > 1 ? "s" : ""} à traiter` : "Ce matin : rien à traiter";
+  const broken = bulletin.filter((l) => l.state === "fail").length;
+  const subject = i.stopped
+    ? "Ce matin : arrêt général en cours"
+    : broken
+      ? `Ce matin : boucle en panne (${broken} maillon${broken > 1 ? "s" : ""})${total ? `, ${total} point${total > 1 ? "s" : ""} à traiter` : ""}`
+      : total ? `Ce matin : ${total} point${total > 1 ? "s" : ""} à traiter` : worst === "warn" ? "Ce matin : la boucle demande un coup d’œil" : "Ce matin : rien à traiter";
   const pct = i.ai.budgetUsd > 0 ? Math.round((i.ai.spentUsd / i.ai.budgetUsd) * 100) : 0;
   const text = [
     "Bonjour Ben,",
     "",
+    ...(bulletin.length ? ["Santé de la boucle :", ...bulletinText(bulletin), ...(worst === "fail" || worst === "warn" ? [`Corriger : ${base}/admin/sante`] : []), ""] : []),
     ...(i.stopped ? ["L’arrêt général est en cours : aucun message automatique ne part.", ""] : []),
     ...(todo.length ? ["Aujourd’hui :", ...todo, ""] : ["Rien à traiter aujourd’hui.", ""]),
     `Hier : ${n(y.leads, ["nouveau lead", "nouveaux leads"])}, ${n(y.calls, ["appel réservé", "appels réservés"])}, ${n(y.payments, ["paiement", "paiements"])}${y.payments ? ` (${usd(y.paidUsdCents)})` : ""}.`,

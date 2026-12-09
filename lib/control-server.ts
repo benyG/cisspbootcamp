@@ -7,6 +7,7 @@ import { cycleProgress, getCycle, loadCycleSettings, saveCycleSettings } from "@
 import { prisma } from "@/lib/db";
 import { loadGuardrails } from "@/lib/guardrails-server";
 import { loadOpenIncidents } from "@/lib/integration-alerts-server";
+import { loadBulletin } from "@/lib/loop-health-server";
 import { loadPilot, savePilot } from "@/lib/pilot/server";
 
 import { type Domain, activityOf, isLevel } from "./control";
@@ -15,7 +16,7 @@ import { type Domain, activityOf, isLevel } from "./control";
 export async function loadControl(now = new Date()) {
   const weekKey = cycleWeekKey(now);
   const since = new Date(now.getTime() - 7 * 86_400_000);
-  const [guardrails, cycleSettings, adjust, publish, pilot, cycle, queue, spend, incidents, logs, lastPilot] = await Promise.all([
+  const [guardrails, cycleSettings, adjust, publish, pilot, cycle, queue, spend, incidents, logs, lastPilot, bulletin] = await Promise.all([
     loadGuardrails(),
     loadCycleSettings(),
     loadAdjustSettings(),
@@ -27,6 +28,7 @@ export async function loadControl(now = new Date()) {
     loadOpenIncidents().catch(() => []),
     prisma.actionLog.findMany({ where: { createdAt: { gte: since }, type: { in: ["cycle_written", "cycle_adjusted", "cycle_autopublish", "cycle_content", "pilot_run", "cycle_closed"] } }, select: { type: true, payload: true }, take: 500 }),
     prisma.pilotRun.findFirst({ orderBy: { startedAt: "desc" }, select: { startedAt: true, status: true, report: true } }).catch(() => null),
+    loadBulletin(now),
   ]);
   const review = cycle ? await prisma.weeklyCycle.findUnique({ where: { weekKey }, select: { reviews: true } }) : null;
   const reviews = (review?.reviews as Record<string, { diagnosis: string }> | null) ?? {};
@@ -44,6 +46,7 @@ export async function loadControl(now = new Date()) {
     incidents,
     activity: activityOf(logs),
     lastPilot,
+    bulletin,
   };
 }
 
