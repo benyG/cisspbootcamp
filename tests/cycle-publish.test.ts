@@ -192,6 +192,21 @@ describe("runAutoPublish", () => {
     expect(store.posts[7]!.autoReview).toMatchObject({ decision: "scheduled", media: "animation" });
   });
 
+  it("makes a LinkedIn carousel from the same render, and sends the video if the pages are missing", async () => {
+    db.marketingImage.findFirst.mockResolvedValue(null);
+    headlessRenderEnabled.mockReturnValue(true);
+    store.cycle!.plan = [item({ id: "p1", day: 3, postIds: [7], media: "carousel" }), item({ id: "w1", day: 3, postIds: [11], channel: "whatsapp_group", media: "carousel" })];
+    store.posts[11] = post(11, "Groupe : la méthode en quatre temps.", "whatsapp_group");
+    await runAutoPublish(NOW);
+    expect(store.posts[7]!.autoReview).toMatchObject({ decision: "producing", media: "carousel" });
+    // No carousel outside LinkedIn: the WhatsApp post gets a video or a photo instead.
+    expect((store.posts[11]!.autoReview as { media: string }).media).not.toBe("carousel");
+    expect(addVoiceover).toHaveBeenCalledTimes(1);
+    store.animations[90] = { status: "ready", blobPathname: "motion/90.mp4", renderRequestedAt: null, carouselPathname: "motion/90.pdf" } as never;
+    await runAutoPublish(new Date("2026-12-08T07:10:00Z"));
+    expect(store.posts[7]!).toMatchObject({ media: "carousel", autoReview: { decision: "scheduled", media: "carousel" } });
+  });
+
   it("falls back to a photo when the video fails, never to text alone", async () => {
     db.marketingImage.findFirst.mockResolvedValue(null);
     headlessRenderEnabled.mockReturnValue(true);

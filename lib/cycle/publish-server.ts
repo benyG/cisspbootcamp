@@ -15,7 +15,7 @@ import { minimaxEnabled } from "@/lib/minimax";
 import { sendEmail } from "@/lib/messaging/email";
 import { reviewRequest } from "@/lib/mcp/validator";
 
-import { type AutoMedia, type MediaPick, chooseMedia } from "./media";
+import { type AutoMedia, MEDIA_WORD, type MediaPick, chooseMedia } from "./media";
 import { type AutoReview, AUTO_PUBLISH_CHANNELS, PUBLISH_KEY, type PublishSettings, planDate, publishCandidates, publishSettingsSchema, resolvePublishSettings, screenPost } from "./publish";
 import { type PlanItem, cycleDay, cycleWeekKey } from "./rules";
 import { type CycleView, getCycle } from "./server";
@@ -69,7 +69,7 @@ export async function runAutoPublish(now = new Date()): Promise<PublishRun> {
   const finish = async (item: PlanItem, post: { id: number; text: string; channel: string }, decide: (r: AutoReview) => Promise<void>, reason: string, pick: MediaPick, visual: { imageId: number | null; animationId: number | null }) => {
     const day = planDate(weekKey, item.day);
     const base = { reason, at: now.toISOString(), day: day.toISOString().slice(0, 10), media: pick.media, mediaWhy: pick.why, test: pick.test, ...(visual.animationId ? { animationId: visual.animationId } : {}) };
-    const what = pick.media === "photo" ? "sa photo" : "sa vidéo";
+    const what = ({ photo: "sa photo", animation: "sa vidéo", carousel: "son carrousel" } as const)[pick.media];
     if (!(AUTO_PUBLISH_CHANNELS as readonly string[]).includes(post.channel)) {
       await prisma.marketingPost.update({ where: { id: post.id }, data: { media: pick.media } });
       ready.push({ day, text: post.text, media: pick.media, channel: post.channel });
@@ -103,9 +103,12 @@ export async function runAutoPublish(now = new Date()): Promise<PublishRun> {
     const r = post?.autoReview as AutoReview | null;
     if (!post || r?.decision !== "producing" || !r.animationId) continue;
     const decide = decider(item, post.id);
-    const anim = await prisma.marketingAnimation.findUnique({ where: { id: r.animationId }, select: { status: true, blobPathname: true, renderRequestedAt: true } });
+    const anim = await prisma.marketingAnimation.findUnique({ where: { id: r.animationId }, select: { status: true, blobPathname: true, carouselPathname: true, renderRequestedAt: true } });
     if (anim?.status === "ready" && anim.blobPathname) {
-      await finish(item, post, decide, r.reason, { media: "animation", why: r.mediaWhy ?? "", test: Boolean(r.test) }, { imageId: null, animationId: r.animationId });
+      // A carousel needs its PDF; if the render made only the video, the video goes out (still complete).
+      const media: AutoMedia = r.media === "carousel" && !anim.carouselPathname ? "animation" : (r.media ?? "animation");
+      const why = media !== r.media ? "Le carrousel n’a pas pu être fait : la vidéo du même rendu à la place." : (r.mediaWhy ?? "");
+      await finish(item, post, decide, r.reason, { media, why, test: media === r.media && Boolean(r.test) }, { imageId: null, animationId: r.animationId });
       continue;
     }
     const late = !anim || anim.status === "failed" || (anim.status !== "rendering" && anim.status !== "draft") || item.day <= today || (anim.renderRequestedAt && now.getTime() - anim.renderRequestedAt.getTime() > RENDER_GIVE_UP_MINUTES * 60_000);
@@ -160,8 +163,8 @@ export async function runAutoPublish(now = new Date()): Promise<PublishRun> {
     }
     if (visual.kind === "rendering") {
       producing++;
-      notes.set(item.id, `Vidéo en production (storyboard par ChatGPT${settings.voice ? ", voix off" : ""}, musique ; le rendu prend quelques minutes) ; le post suivra seul.`);
-      await decide({ decision: "producing", reason: review.reason, at: now.toISOString(), day: day.toISOString().slice(0, 10), media: "animation", mediaWhy: visual.pick.why, test: visual.pick.test, animationId: visual.animationId });
+      notes.set(item.id, visual.pick.media === "carousel" ? "Carrousel en production (pages écrites par ChatGPT, rendu en quelques minutes) ; le post suivra seul." : `Vidéo en production (storyboard par ChatGPT${settings.voice ? ", voix off" : ""}, musique ; le rendu prend quelques minutes) ; le post suivra seul.`);
+      await decide({ decision: "producing", reason: review.reason, at: now.toISOString(), day: day.toISOString().slice(0, 10), media: visual.pick.media, mediaWhy: visual.pick.why, test: visual.pick.test, animationId: visual.animationId });
       continue;
     }
     await finish(item, post, decide, review.reason, visual.pick, visual.kind === "photo" ? { imageId: visual.imageId, animationId: null } : { imageId: null, animationId: visual.animationId });
@@ -175,7 +178,7 @@ export async function runAutoPublish(now = new Date()): Promise<PublishRun> {
   }
   if (scheduled.length || ready.length) {
     const base = env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "");
-    const line = (s: { day: Date; text: string; media: AutoMedia }) => `• ${dayFmt.format(s.day)}, ${s.media === "photo" ? "avec photo" : "avec vidéo"} : « ${s.text.split("\n")[0]!.slice(0, 120)} »`;
+    const line = (s: { day: Date; text: string; media: AutoMedia }) => `• ${dayFmt.format(s.day)}, avec ${MEDIA_WORD[s.media]} : « ${s.text.split("\n")[0]!.slice(0, 120)} »`;
     await sendEmail({
       to: env.ADMIN_EMAIL,
       subject: [scheduled.length ? `${scheduled.length} post(s) programmé(s)` : "", ready.length ? `${ready.length} prêt(s) à publier par vous` : ""].filter(Boolean).join(", "),
@@ -215,8 +218,8 @@ type Visual =
 async function pickVisual(postId: number, brief: string, item: PlanItem, channel: string, index: number, cache: Map<"cert" | "ia", Awaited<ReturnType<typeof mediaRows>>>, opts: { photoOnly?: boolean; voice?: boolean } = {}): Promise<Visual> {
   const voice = opts.voice ?? true;
   if (!opts.photoOnly) {
-    const video = await prisma.marketingAnimation.findFirst({ where: { postId, status: "ready", blobPathname: { not: null } }, orderBy: { id: "desc" }, select: { id: true } });
-    if (video) return { ok: true, kind: "animation", pick: { media: "animation", why: "Vidéo déjà préparée pour ce post.", test: false }, animationId: video.id };
+    const video = await prisma.marketingAnimation.findFirst({ where: { postId, status: "ready", blobPathname: { not: null } }, orderBy: { id: "desc" }, select: { id: true, carouselPathname: true } });
+    if (video) return { ok: true, kind: "animation", pick: { media: item.media === "carousel" && channel === "linkedin" && video.carouselPathname ? "carousel" : "animation", why: "Vidéo déjà préparée pour ce post.", test: false }, animationId: video.id };
   }
   const existing = await prisma.marketingImage.findFirst({ where: { postId }, orderBy: { id: "desc" }, select: { id: true } });
   if (existing) return { ok: true, kind: "photo", pick: { media: "photo", why: "Visuel déjà préparé pour ce post.", test: false }, imageId: existing.id };
@@ -228,15 +231,18 @@ async function pickVisual(postId: number, brief: string, item: PlanItem, channel
     headline = (v.onScreenText ?? "").trim().slice(0, HEADLINE_MAX);
   } catch { /* no brief */ }
   if (!cache.has(item.audience)) cache.set(item.audience, await mediaRows(item.audience).catch(() => []));
-  const available: AutoMedia[] = [...(minimaxEnabled() && scene.length >= 15 ? (["photo"] as const) : []), ...(!opts.photoOnly && headlessRenderEnabled() ? (["animation"] as const) : [])];
+  const rendered = !opts.photoOnly && headlessRenderEnabled();
+  // A carousel is a LinkedIn document: only there.
+  const available: AutoMedia[] = [...(minimaxEnabled() && scene.length >= 15 ? (["photo"] as const) : []), ...(rendered ? (["animation"] as const) : []), ...(rendered && channel === "linkedin" ? (["carousel"] as const) : [])];
   const pick = chooseMedia(cache.get(item.audience)!, index, available, item.media);
   // Never a post without its visual (Ben, 08/12): nothing to make, it waits for him.
   if (!pick) return { ok: false, error: minimaxEnabled() ? "Pas de scène décrite pour la photo, et pas de rendu vidéo automatique" : "Ni MiniMax ni rendu vidéo automatique configurés : aucun visuel possible" };
-  if (pick.media === "animation") {
+  if (pick.media === "animation" || pick.media === "carousel") {
+    // One storyboard, one render: the video and the carousel's pages come out together.
     const made = await createAnimation({ postId, format: formatForChannel(channel), createdBy: "Cycle de la semaine" }).catch(() => ({ ok: false as const, error: "storyboard interrompu" }));
     if (made.ok) {
       // The voice-over (lot 6) before the render; without it, the video still has its music.
-      if (voice) await addVoiceover(made.animation.id).catch(() => undefined);
+      if (voice && pick.media === "animation") await addVoiceover(made.animation.id).catch(() => undefined);
       const render = await requestRender(made.animation.id).catch(() => ({ ok: false as const, error: "rendu non lancé" }));
       if (render.ok) return { ok: true, kind: "rendering", pick, animationId: made.animation.id };
     }
