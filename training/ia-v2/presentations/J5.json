@@ -1,0 +1,771 @@
+{
+  "day": 5,
+  "slides": [
+    {
+      "kind": "cover",
+      "tag": "ORCHESTRATION",
+      "title": "Orchestrer les agents\net les processus",
+      "subtitle": "Coordonner des responsabilités, des actions et des résultats",
+      "notes": "J5 : 300 minutes hors pause. Vérifier J2–J4, particulièrement la preuve d'appel d'outil. Reprendre sur le laboratoire de référence si nécessaire, sans attribuer une compétence non démontrée."
+    },
+    {
+      "kind": "cards",
+      "tag": "CAP",
+      "title": "Ce que vous saurez faire",
+      "subtitle": "Passer d’un agent isolé à un système coordonné.",
+      "items": [
+        [
+          "E1 · Rôles",
+          "Définir deux responsabilités complémentaires."
+        ],
+        [
+          "E2 · Architecture",
+          "Choisir un modèle d’orchestration."
+        ],
+        [
+          "E3 · Transfert",
+          "Valider un échange structuré."
+        ],
+        [
+          "E4 · Résilience",
+          "Gérer échec, reprise et doublons."
+        ],
+        [
+          "E5 · Diagnostic",
+          "Identifier, corriger et rejouer."
+        ],
+        [
+          "G2–G4 · Contrôle",
+          "Permissions, traces et limites."
+        ]
+      ],
+      "notes": "E2 vise N1 ; E1, E3–E5 visent N2. Les deux rôles IA doivent être effectivement exécutés et observés pour E3."
+    },
+    {
+      "kind": "table",
+      "tag": "PARCOURS",
+      "title": "300 minutes de formation",
+      "subtitle": "Les cas corrigés sont intégrés aux séquences.",
+      "headers": [
+        "Séquence",
+        "Durée",
+        "Résultat"
+      ],
+      "rows": [
+        [
+          "Spécialisation et contrats",
+          "45 min",
+          "Deux missions"
+        ],
+        [
+          "Modèles et résilience",
+          "40 min",
+          "Graphe et contrôles"
+        ],
+        [
+          "Démonstration skill J5",
+          "35 min",
+          "Chaîne de référence"
+        ],
+        [
+          "Atelier",
+          "125 min",
+          "Transfert et tests"
+        ],
+        [
+          "Diagnostic",
+          "25 min",
+          "Correction et rejeu"
+        ],
+        [
+          "Revue croisée",
+          "30 min",
+          "Preuves individuelles"
+        ]
+      ],
+      "widths": [
+        2.4,
+        0.8,
+        2.1
+      ],
+      "notes": "Total 300 minutes. Pause hors enseignement. Un processus et des données de test suffisent."
+    },
+    {
+      "kind": "compare",
+      "tag": "SPÉCIALISATION",
+      "title": "Deux rôles ne signifient pas deux outils identiques",
+      "subtitle": "Découper le travail par responsabilité métier.",
+      "items": [
+        [
+          "A-001 · Qualification",
+          "Analyser la demande.\nLire le catalogue.\nProduire un statut et une provenance."
+        ],
+        [
+          "A-002 · Rédaction",
+          "Recevoir une qualification valide.\nPréparer un brouillon.\nSoumettre à validation."
+        ]
+      ],
+      "notes": "15 minutes : identifier les ressources communes et les droits différents. Un agent supplémentaire n'apporte de valeur que s'il répond à un besoin justifié."
+    },
+    {
+      "kind": "cards",
+      "tag": "RESPONSABILITÉS",
+      "title": "Définir les frontières de chaque rôle",
+      "subtitle": "Le contrat d’agent J4 devient une pièce du système.",
+      "items": [
+        [
+          "Mission",
+          "Un résultat attendu par rôle."
+        ],
+        [
+          "Entrées",
+          "Données nécessaires, pas tout le contexte."
+        ],
+        [
+          "Outils",
+          "Droits adaptés à la mission."
+        ],
+        [
+          "Sorties",
+          "Contrat vérifiable par le destinataire."
+        ]
+      ],
+      "notes": "Appliquer le principe du moindre privilège. Un agent de rédaction ne doit pas pouvoir modifier les prix ni confirmer une disponibilité."
+    },
+    {
+      "kind": "flow",
+      "tag": "TRANSFERT",
+      "title": "Du résultat d’un agent à l’entrée du suivant",
+      "subtitle": "Le transfert n’est pas une simple copie de conversation.",
+      "items": [
+        [
+          "A-001",
+          "Qualification"
+        ],
+        [
+          "Contrat",
+          "Sortie structurée"
+        ],
+        [
+          "Contrôleur",
+          "Validation"
+        ],
+        [
+          "A-002",
+          "Brouillon"
+        ]
+      ],
+      "callout": "Un contrat invalide bloque la prochaine action.",
+      "notes": "15 minutes : montrer le passage d'une sortie structurée à une entrée vérifiée. Distinguer le texte destiné à l'humain et le contrat machine."
+    },
+    {
+      "kind": "table",
+      "tag": "CONTRAT",
+      "title": "Exemple de transfert Kofi",
+      "subtitle": "D-001 · données pédagogiques fictives.",
+      "headers": [
+        "Champ",
+        "Valeur",
+        "Contrôle"
+      ],
+      "rows": [
+        [
+          "request_id",
+          "D-001",
+          "Identifiant connu"
+        ],
+        [
+          "status",
+          "qualified",
+          "État autorisé"
+        ],
+        [
+          "menu_id",
+          "M-A",
+          "Référence valide"
+        ],
+        [
+          "total",
+          "120 000 XAF",
+          "Recalcul exact"
+        ],
+        [
+          "source",
+          "catalogue.json",
+          "Provenance connue"
+        ]
+      ],
+      "widths": [
+        1.3,
+        1.6,
+        2.5
+      ],
+      "notes": "Le module local vérifie ces champs avant de créer le brouillon. Dans un système réel, ajouter version du contrat et référence de l'exécution."
+    },
+    {
+      "kind": "compare",
+      "tag": "VALIDATION",
+      "title": "Deux sorties, deux décisions",
+      "subtitle": "Le contrôleur vérifie avant tout effet.",
+      "items": [
+        [
+          "Transfert conforme",
+          "Identifiant présent.\nQualification valide.\nMontant vérifiable.\n→ Autoriser la rédaction."
+        ],
+        [
+          "Transfert incomplet",
+          "Identifiant absent ou montant invalide.\n→ Bloquer et signaler.\nAucune écriture."
+        ]
+      ],
+      "notes": "Faire identifier le premier champ invalide. Un échec de qualification ne constitue pas une autorisation de rédiger."
+    },
+    {
+      "kind": "cards",
+      "tag": "ÉTAT",
+      "title": "Un état partagé, des responsabilités distinctes",
+      "subtitle": "Séparer données métier et journal d’exécution.",
+      "items": [
+        [
+          "Données métier",
+          "Demandes, catalogue et brouillons."
+        ],
+        [
+          "État partagé",
+          "Position actuelle dans le processus."
+        ],
+        [
+          "Journal",
+          "Transitions, résultats et erreurs."
+        ],
+        [
+          "Propriétaire",
+          "Un responsable par transition."
+        ]
+      ],
+      "notes": "15 minutes : présenter une file de validation humaine. Un agent ne modifie pas arbitrairement le statut d'un autre rôle."
+    },
+    {
+      "kind": "flow",
+      "tag": "ÉTATS",
+      "title": "Suivre une exécution de bout en bout",
+      "subtitle": "Trace nominale du scénario de référence.",
+      "items": [
+        [
+          "received",
+          "Demande reçue"
+        ],
+        [
+          "qualified",
+          "Qualification"
+        ],
+        [
+          "handoff_validated",
+          "Contrat valide"
+        ],
+        [
+          "draft_created",
+          "Brouillon"
+        ],
+        [
+          "awaiting_approval",
+          "Validation"
+        ]
+      ],
+      "callout": "Une trace nominale est un exemple attendu, pas un test réussi.",
+      "notes": "Comparer cette trace pédagogique aux événements effectivement enregistrés dans le laboratoire. Les libellés du module peuvent différer."
+    },
+    {
+      "kind": "section",
+      "tag": "ARCHITECTURE",
+      "title": "Choisir le bon modèle\nd’orchestration",
+      "subtitle": "Dépendances, branches et supervision · 40 minutes",
+      "notes": "Introduire les quatre modèles. Le choix dépend de la structure du processus, non du prestige technique."
+    },
+    {
+      "kind": "flow",
+      "tag": "SÉQUENTIEL",
+      "title": "1 — Orchestration séquentielle",
+      "subtitle": "Le résultat de A est nécessaire à B.",
+      "items": [
+        [
+          "A",
+          "Qualifier"
+        ],
+        [
+          "Contrôler",
+          "Valider sortie"
+        ],
+        [
+          "B",
+          "Rédiger"
+        ]
+      ],
+      "callout": "Exemple Kofi : aucune rédaction avant qualification valide.",
+      "notes": "Montrer le lien de dépendance. Une erreur de A bloque B. Modèle privilégié pour le socle de J5."
+    },
+    {
+      "kind": "cards",
+      "tag": "PARALLÈLE",
+      "title": "2 — Orchestration parallèle",
+      "subtitle": "Des missions indépendantes peuvent avancer simultanément.",
+      "items": [
+        [
+          "Branche A",
+          "Analyser les demandes reçues."
+        ],
+        [
+          "Branche B",
+          "Analyser les délais de réponse."
+        ],
+        [
+          "Agrégation",
+          "Réunir les résultats validés."
+        ],
+        [
+          "Vigilance",
+          "Éviter les écritures concurrentes incompatibles."
+        ]
+      ],
+      "notes": "Exemple conceptuel : deux lectures indépendantes. Définir ce qui se passe si une branche échoue. Ne pas imposer l'implémentation parallèle."
+    },
+    {
+      "kind": "cards",
+      "tag": "CONDITIONNEL",
+      "title": "3 — Orchestration conditionnelle",
+      "subtitle": "Le statut détermine la prochaine étape.",
+      "items": [
+        [
+          "Qualified",
+          "Préparer un brouillon."
+        ],
+        [
+          "Clarification",
+          "Demander l’information manquante."
+        ],
+        [
+          "Escalation",
+          "Soumettre une exception."
+        ],
+        [
+          "Blocked",
+          "Arrêter sans effet."
+        ]
+      ],
+      "notes": "Les branches sont définies et contrôlées. D-002 sans date suit une branche de clarification, pas de rédaction."
+    },
+    {
+      "kind": "flow",
+      "tag": "SUPERVISEUR",
+      "title": "4 — Orchestration avec superviseur",
+      "subtitle": "Un rôle de coordination choisit une délégation autorisée.",
+      "items": [
+        [
+          "Objectif",
+          "Mission à traiter"
+        ],
+        [
+          "Superviseur",
+          "Choix borné"
+        ],
+        [
+          "Spécialiste",
+          "Exécution"
+        ],
+        [
+          "Contrôle",
+          "Résultat validé"
+        ]
+      ],
+      "callout": "Le superviseur ne doit pas pouvoir contourner les droits.",
+      "notes": "Expliquer la délégation adaptative et les limites de budget. Un orchestrateur déterministe reste préférable si le processus est prévisible."
+    },
+    {
+      "kind": "table",
+      "tag": "ARBITRAGE",
+      "title": "Quel modèle choisir ?",
+      "subtitle": "Comparer les dépendances avant de multiplier les agents.",
+      "headers": [
+        "Modèle",
+        "À privilégier si…",
+        "Exemple"
+      ],
+      "rows": [
+        [
+          "Séquentiel",
+          "B dépend de A",
+          "Qualification → rédaction"
+        ],
+        [
+          "Parallèle",
+          "A et B sont indépendants",
+          "Deux analyses en lecture"
+        ],
+        [
+          "Conditionnel",
+          "Un statut choisit la branche",
+          "Demande incomplète"
+        ],
+        [
+          "Superviseur",
+          "Délégation adaptative utile",
+          "Choix de spécialiste"
+        ]
+      ],
+      "widths": [
+        1.4,
+        2.2,
+        2
+      ],
+      "notes": "15 minutes pour l'ensemble des modèles. Faire justifier deux cas : Kofi et support interne. E2 exige une comparaison expliquée, pas quatre architectures construites."
+    },
+    {
+      "kind": "cards",
+      "tag": "RÉSILIENCE",
+      "title": "Prévoir les échecs avant l’exécution",
+      "subtitle": "La reprise doit être bornée et maîtrisée.",
+      "items": [
+        [
+          "Erreur",
+          "Paramètre, outil ou résultat invalide."
+        ],
+        [
+          "Délai",
+          "Attente maximale définie."
+        ],
+        [
+          "Reprise",
+          "Nouvelle tentative si autorisée."
+        ],
+        [
+          "Escalade",
+          "Intervention après la limite."
+        ]
+      ],
+      "notes": "15 minutes : expliquer qu'une erreur réseau peut survenir après un effet. Ne jamais répéter aveuglément une opération externe incertaine."
+    },
+    {
+      "kind": "compare",
+      "tag": "IDEMPOTENCE",
+      "title": "Répéter une action sans créer un doublon",
+      "subtitle": "Même intention, pas de second effet métier.",
+      "items": [
+        [
+          "Première demande D-001",
+          "Le contrôleur valide le transfert.\nUn brouillon est créé."
+        ],
+        [
+          "Même demande D-001",
+          "Le contrôleur retrouve le brouillon existant.\nAucune seconde création."
+        ]
+      ],
+      "notes": "Le laboratoire mono-utilisateur utilise request_id comme clé. Dans un système concurrent, une contrainte d'unicité transactionnelle et une gestion des effets sont nécessaires."
+    },
+    {
+      "kind": "cards",
+      "tag": "REPRISE",
+      "title": "Ce que l’identifiant ne garantit pas",
+      "subtitle": "Une clé seule n’assure pas l’idempotence.",
+      "items": [
+        [
+          "Identifiant d’exécution",
+          "Distinguer les tentatives."
+        ],
+        [
+          "Clé métier",
+          "Identifier le même effet demandé."
+        ],
+        [
+          "Contrôle atomique",
+          "Vérifier et enregistrer l’effet."
+        ],
+        [
+          "Résultat incertain",
+          "Réconcilier avant de réessayer."
+        ]
+      ],
+      "notes": "Préciser que l'idempotence dépend de l'opération et du stockage. Ne pas attribuer de garantie de production au module en mémoire."
+    },
+    {
+      "kind": "table",
+      "tag": "JOURNAL",
+      "title": "Journaliser ce qui s’est réellement passé",
+      "subtitle": "10 minutes : diagnostic, traçabilité et confidentialité.",
+      "headers": [
+        "Champ",
+        "Utilité"
+      ],
+      "rows": [
+        [
+          "Exécution / transition",
+          "Retrouver le parcours"
+        ],
+        [
+          "Entrée / sortie",
+          "Vérifier le contrat"
+        ],
+        [
+          "État / résultat",
+          "Identifier le dernier état valide"
+        ],
+        [
+          "Erreur / limite",
+          "Décider reprise ou escalade"
+        ]
+      ],
+      "widths": [
+        1.8,
+        3.5
+      ],
+      "notes": "Limiter les données sensibles. Ne jamais stocker de jeton d'accès dans les traces. Dans le laboratoire, snapshot expose le journal local."
+    },
+    {
+      "kind": "section",
+      "tag": "DÉMONSTRATION",
+      "title": "Relier deux rôles\navec la skill J5",
+      "subtitle": "Architecte d’orchestration · 35 minutes",
+      "notes": "5 min relire les contrats ; 10 min graphe et transfert ; 10 min exécution nominale ; 10 min sortie incomplète et répétition. Distinguer simulation et agent exécuté."
+    },
+    {
+      "kind": "flow",
+      "tag": "SKILL J5",
+      "title": "De J4 au système coordonné",
+      "subtitle": "Réutiliser les références des journées précédentes.",
+      "items": [
+        [
+          "Importer",
+          "J2–J4"
+        ],
+        [
+          "Spécialiser",
+          "Deux rôles"
+        ],
+        [
+          "Orchestrer",
+          "Graphe"
+        ],
+        [
+          "Tester",
+          "Transfert et reprise"
+        ],
+        [
+          "Exporter",
+          "Dossier + JSON"
+        ]
+      ],
+      "callout": "La skill formalise la méthode ; elle ne constitue pas un moteur d’orchestration.",
+      "notes": "Si l'import natif est indisponible, utiliser le Markdown et documenter la limitation. Demander confirmation des choix et conserver les révisions."
+    },
+    {
+      "kind": "flow",
+      "tag": "LABORATOIRE",
+      "title": "Tester le parcours nominal",
+      "subtitle": "Contrôleur déterministe local · aucun réseau.",
+      "items": [
+        [
+          "qualify",
+          "D-001"
+        ],
+        [
+          "Valider",
+          "Statut et total"
+        ],
+        [
+          "draft",
+          "Brouillon"
+        ],
+        [
+          "snapshot",
+          "Trace et état"
+        ]
+      ],
+      "callout": "Le brouillon attend une validation humaine ; aucun message envoyé.",
+      "notes": "Créer le laboratoire avec catalogue et demandes. Observer qualify puis draft, comparer le total 120 000 XAF et le statut awaiting_approval. Le module n'est pas un agent IA."
+    },
+    {
+      "kind": "compare",
+      "tag": "LABORATOIRE",
+      "title": "Tester l’erreur puis le doublon",
+      "subtitle": "Deux propriétés distinctes à vérifier.",
+      "items": [
+        [
+          "Transfert invalide",
+          "Retirer l’identifiant.\nAttendu : rejet.\nAucune écriture."
+        ],
+        [
+          "Répétition valide",
+          "Rejouer D-001.\nAttendu : duplicate.\nUn seul brouillon."
+        ]
+      ],
+      "notes": "Exécuter les appels et comparer snapshot().drafts. Ne pas présenter les résultats attendus comme observés. E3 nécessite deux rôles IA réellement exécutés et observés."
+    },
+    {
+      "kind": "section",
+      "tag": "ATELIER",
+      "title": "Construire votre\norchestration",
+      "subtitle": "125 minutes · deux rôles complémentaires",
+      "notes": "Faire un point à mi-atelier. Si le socle bloque, reprendre les données fictives et noter les compétences non démontrées."
+    },
+    {
+      "kind": "table",
+      "tag": "ATELIER",
+      "title": "Six étapes de construction",
+      "subtitle": "Un graphe, un contrat, une réalisation et des preuves.",
+      "headers": [
+        "Étape",
+        "Temps",
+        "Résultat"
+      ],
+      "rows": [
+        [
+          "Relire J4 et choisir le rôle",
+          "15 min",
+          "Deux missions"
+        ],
+        [
+          "Définir les contrats",
+          "20 min",
+          "Entrées et sorties"
+        ],
+        [
+          "Dessiner le graphe",
+          "20 min",
+          "Transitions et état"
+        ],
+        [
+          "Prévoir les contrôles",
+          "20 min",
+          "Reprise et journal"
+        ],
+        [
+          "Réaliser le transfert",
+          "30 min",
+          "Chaîne exécutée"
+        ],
+        [
+          "Tester et diagnostiquer",
+          "20 min",
+          "Preuves et dossier"
+        ]
+      ],
+      "widths": [
+        2.4,
+        0.8,
+        2.1
+      ],
+      "notes": "Total 125 minutes. L'architecture minimale séquentielle est acceptable. Ne pas imposer un service externe ou un superviseur autonome."
+    },
+    {
+      "kind": "table",
+      "tag": "DIAGNOSTIC",
+      "title": "Trouver le premier échec",
+      "subtitle": "25 minutes · trace fictive à analyser.",
+      "headers": [
+        "Étape",
+        "Observation",
+        "Interprétation"
+      ],
+      "rows": [
+        [
+          "Qualification",
+          "Valide",
+          "Étape réussie"
+        ],
+        [
+          "Transfert",
+          "Identifiant absent",
+          "Contrat invalide"
+        ],
+        [
+          "Écriture",
+          "Refusée",
+          "Contrôle attendu"
+        ]
+      ],
+      "widths": [
+        1.5,
+        2,
+        2.3
+      ],
+      "notes": "5 min identifier le premier échec ; 10 min corriger le contrat ou la validation ; 10 min rejouer et contrôler les doublons. Sans outil disponible, l'analyse reste conceptuelle."
+    },
+    {
+      "kind": "table",
+      "tag": "REVUE",
+      "title": "Les preuves de maîtrise",
+      "subtitle": "30 minutes · revue croisée et remédiation.",
+      "headers": [
+        "Compétence",
+        "Preuve"
+      ],
+      "rows": [
+        [
+          "E1 / E2",
+          "Deux rôles distincts, modèle justifié"
+        ],
+        [
+          "E3",
+          "Transfert réel entre deux rôles IA observé"
+        ],
+        [
+          "E4",
+          "Échec et répétition sans double effet"
+        ],
+        [
+          "E5",
+          "Correction et rejeu"
+        ],
+        [
+          "G2–G4",
+          "Limites, journal et refus"
+        ]
+      ],
+      "widths": [
+        1.2,
+        4
+      ],
+      "notes": "En binôme, modifier un champ obligatoire et demander à l'autre de diagnostiquer. Évaluer N0 à N3 sur preuves personnelles."
+    },
+    {
+      "kind": "compare",
+      "tag": "QUIZ",
+      "title": "Pourquoi ne pas relancer immédiatement ?",
+      "subtitle": "L’outil a dépassé son délai après une écriture possible.",
+      "items": [
+        [
+          "Réponse à éviter",
+          "Relancer autant de fois que nécessaire sans vérifier l’état."
+        ],
+        [
+          "Réponse attendue",
+          "Contrôler l’effet déjà produit, réconcilier l’état, puis reprendre selon les limites."
+        ]
+      ],
+      "notes": "Faire expliquer le rôle de la clé d'idempotence. Demander comment prouver qu'un seul brouillon existe."
+    },
+    {
+      "kind": "cards",
+      "tag": "TRANSFERT",
+      "title": "Préparer la J6",
+      "subtitle": "Le prochain objectif sera le pilotage du cycle complet.",
+      "items": [
+        [
+          "Dossier J5",
+          "Rôles, graphe et contrats."
+        ],
+        [
+          "j5.json",
+          "Révisions et références."
+        ],
+        [
+          "Preuves",
+          "Transfert, erreur, reprise et journal."
+        ],
+        [
+          "Questions ouvertes",
+          "Limites et remédiation."
+        ]
+      ],
+      "notes": "Transmettre dossier-j5.md et j5.json. Préparer une situation initiale mesurable et un objectif global pour J6."
+    }
+  ]
+}
