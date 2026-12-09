@@ -83,7 +83,9 @@
             "date",
             "headcount",
             "budget",
-            "status"
+            "status",
+            "lieu",
+            "menu_id"
           ],
           "unique": "request_id"
         }

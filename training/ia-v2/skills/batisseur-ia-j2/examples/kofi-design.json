@@ -65,7 +65,9 @@
           "inputs": [
             "date",
             "nombre de repas",
-            "budget"
+            "budget",
+            "lieu",
+            "menu choisi"
           ],
           "steps": [
             "recevoir",
