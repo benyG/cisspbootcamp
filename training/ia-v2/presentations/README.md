@@ -12,3 +12,5 @@ git hash-object /tmp/batisseur-j2.pptx
 Le résultat J2 attendu est a6b36eb89a41175bda8250c3df5b4c5697024855. Le modèle J1 utilise des entrées ZIP non compressées. Ne pas le modifier pour reproduire cette version. Les futures présentations doivent utiliser leurs sources JSON propres et être rendues avant remplacement. Les guides visibles dans la bibliothèque sont synchronisés par journée, tout en gardant l'audience interne et les slugs historiques. La recette avec apprenants reste requise.
 
 - J3 : 28 diapositives et 28 notes, source J3.json. Blob Git d926cd8eb2ac9d960e948198918a1899681ef7e3. Intégrité ZIP et décompte des composants vérifiés par le moteur ; recette visuelle distincte à consigner.
+
+- J4 : 31 diapositives et 31 notes, source J4.json. Blob Git 947fc5480c5414e1ca69ff658162cdea55ce9443. Intégrité ZIP et décompte vérifiés ; recette visuelle distincte à consigner.
