@@ -75,7 +75,7 @@ async function encodeMusic(buffer: AudioBuffer, codec: AudioCodec, addChunk: (ch
 }
 
 /** `clips`: the background clips (« Les deux »); every clip the storyboard plays must load. */
-export async function exportMp4(storyboard: Storyboard, kit: MotionKit, format: MotionFormat, onProgress?: (share: number) => void, clips?: ClipLibrary): Promise<Mp4> {
+export async function exportMp4(storyboard: Storyboard, kit: MotionKit, format: MotionFormat, onProgress?: (share: number) => void, clips?: ClipLibrary, voiceUrl?: string): Promise<Mp4> {
   await loadMotionFonts();
   const ids = clipIds(storyboard);
   if (ids.length && !clips) throw new Error("Plans vidéo indisponibles.");
@@ -89,8 +89,8 @@ export async function exportMp4(storyboard: Storyboard, kit: MotionKit, format: 
   const ctx = canvas.getContext("2d", { alpha: false });
   if (!ctx) throw new Error("Canvas indisponible.");
 
-  // The music, the sound cues, or both (soundtrack.ts).
-  const music = await renderSoundtrack(storyboard);
+  // The music, the sound cues, the voice-over (soundtrack.ts).
+  const music = await renderSoundtrack(storyboard, undefined, voiceUrl);
   const codec = music ? await audioCodec() : null;
   if (music && !codec) throw new Error("Ce navigateur ne sait pas encoder le son : choisissez « Sans musique » et sans bruitages, ou utilisez Chrome.");
   const muxer = new Muxer({
