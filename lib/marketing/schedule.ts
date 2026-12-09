@@ -40,21 +40,29 @@ export async function publishDuePosts(now = new Date()): Promise<number> {
     try {
       let image: { bytes: Uint8Array; type: string; alt: string } | null = null;
       let video: { bytes: Uint8Array; title: string } | null = null;
-      let visual: "photo" | "scheme" | "animation" = "photo";
+      let document: { bytes: Uint8Array; title: string } | null = null;
+      let visual: "photo" | "scheme" | "animation" | "carousel" = "photo";
       if (post.scheduledAnimationId) {
-        const anim = await prisma.marketingAnimation.findFirst({ where: { id: post.scheduledAnimationId, postId: post.id }, select: { title: true, blobPathname: true } });
-        const bytes = anim?.blobPathname ? await readBytes(anim.blobPathname) : null;
-        if (!anim || !bytes) throw new Error("La vidéo prévue est introuvable.");
-        video = { bytes, title: anim.title };
-        visual = "animation";
+        const anim = await prisma.marketingAnimation.findFirst({ where: { id: post.scheduledAnimationId, postId: post.id }, select: { title: true, blobPathname: true, carouselPathname: true } });
+        // A carousel (lot 6) goes out as a LinkedIn document; otherwise, the video.
+        const pdf = post.media === "carousel" && anim?.carouselPathname ? await readBytes(anim.carouselPathname) : null;
+        if (anim && pdf) {
+          document = { bytes: pdf, title: anim.title };
+          visual = "carousel";
+        } else {
+          const bytes = anim?.blobPathname ? await readBytes(anim.blobPathname) : null;
+          if (!anim || !bytes) throw new Error("La vidéo prévue est introuvable.");
+          video = { bytes, title: anim.title };
+          visual = "animation";
+        }
       } else if (post.scheduledImageId) {
         const row = await prisma.marketingImage.findFirst({ where: { id: post.scheduledImageId, postId: post.id } });
         const bytes = row ? await readBytes(row.imagePathname) : null;
         if (row && bytes) image = { bytes, type: "image/png", alt: row.headline || "Visuel" };
         if (row?.model === "scene") visual = "scheme";
       }
-      const published = await publishOnLinkedin({ text: post.text, image, video });
-      await prisma.marketingPost.update({ where: { id: post.id }, data: { linkedinUrn: published.urn || null, publishedAt: new Date(), autoDraft: false, media: post.media ?? (video || image ? visual : "text") } });
+      const published = await publishOnLinkedin({ text: post.text, image, video, document });
+      await prisma.marketingPost.update({ where: { id: post.id }, data: { linkedinUrn: published.urn || null, publishedAt: new Date(), autoDraft: false, media: document || video ? visual : post.media ?? (image ? visual : "text") } });
       done++;
     } catch (error) {
       const reason = (error instanceof Error ? error.message : "Publication refusée par LinkedIn.").slice(0, 300);

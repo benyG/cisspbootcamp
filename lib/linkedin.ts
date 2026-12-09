@@ -135,13 +135,24 @@ async function uploadVideo(token: string, owner: string, bytes: Uint8Array): Pro
   return value.video;
 }
 
-/** Publishes on Ben's profile, with an image or a video; returns the post URN and its public URL. */
-export async function publishOnLinkedin(input: { text: string; image?: { bytes: Uint8Array; type: string; alt: string } | null; video?: { bytes: Uint8Array; title: string } | null }): Promise<{ urn: string; url: string }> {
+/** Uploads a PDF (lot 6, the carousels) through LinkedIn's Documents API; LinkedIn shows it page by page. */
+async function uploadDocument(token: string, owner: string, bytes: Uint8Array): Promise<string> {
+  const init = await fetch(`${API}/rest/documents?action=initializeUpload`, { method: "POST", headers: headers(token), body: JSON.stringify({ initializeUploadRequest: { owner } }) });
+  if (!init.ok) throw await failure("Préparation du carrousel", init);
+  const { value } = (await init.json()) as { value: { uploadUrl: string; document: string } };
+  const put = await fetch(value.uploadUrl, { method: "PUT", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/pdf" }, body: bytes as BodyInit });
+  if (!put.ok) throw await failure("Envoi du carrousel", put);
+  return value.document;
+}
+
+/** Publishes on Ben's profile, with an image, a video or a carousel (PDF); returns the post URN and its public URL. */
+export async function publishOnLinkedin(input: { text: string; image?: { bytes: Uint8Array; type: string; alt: string } | null; video?: { bytes: Uint8Array; title: string } | null; document?: { bytes: Uint8Array; title: string } | null }): Promise<{ urn: string; url: string }> {
   const credential = await prisma.linkedinCredential.findUnique({ where: { id: 1 } });
   if (!credential || credential.expiresAt <= new Date()) throw new Error("LinkedIn n'est pas connecté ou la connexion a expiré : Paramètres › LinkedIn.");
   const token = decrypt(credential.accessTokenSealed, loadKey(env.GOOGLE_TOKEN_ENCRYPTION_KEY));
-  const imageUrn = input.video ? null : input.image ? await uploadImage(token, credential.memberUrn, input.image) : null;
-  const videoUrn = input.video ? await uploadVideo(token, credential.memberUrn, input.video.bytes) : null;
+  const documentUrn = input.document ? await uploadDocument(token, credential.memberUrn, input.document.bytes) : null;
+  const videoUrn = !documentUrn && input.video ? await uploadVideo(token, credential.memberUrn, input.video.bytes) : null;
+  const imageUrn = !documentUrn && !videoUrn && input.image ? await uploadImage(token, credential.memberUrn, input.image) : null;
   const response = await fetch(`${API}/rest/posts`, {
     method: "POST",
     headers: headers(token),
@@ -150,7 +161,7 @@ export async function publishOnLinkedin(input: { text: string; image?: { bytes: 
       commentary: toLittleText(input.text),
       visibility: "PUBLIC",
       distribution: { feedDistribution: "MAIN_FEED", targetEntities: [], thirdPartyDistributionChannels: [] },
-      ...(videoUrn ? { content: { media: { id: videoUrn, title: input.video?.title.slice(0, 200) ?? "" } } } : imageUrn ? { content: { media: { id: imageUrn, altText: input.image?.alt.slice(0, 300) ?? "" } } } : {}),
+      ...(documentUrn ? { content: { media: { id: documentUrn, title: input.document?.title.slice(0, 200) ?? "Carrousel" } } } : videoUrn ? { content: { media: { id: videoUrn, title: input.video?.title.slice(0, 200) ?? "" } } } : imageUrn ? { content: { media: { id: imageUrn, altText: input.image?.alt.slice(0, 300) ?? "" } } } : {}),
       lifecycleState: "PUBLISHED",
       isReshareDisabledByAuthor: false,
     }),
