@@ -5,7 +5,8 @@
     "headcount": 15,
     "budget": 150000,
     "menu_id": "M-A",
-    "status": "received"
+    "status": "received",
+    "lieu": "Salle de réunion fictive A"
   },
   {
     "request_id": "D-002",
@@ -13,6 +14,7 @@
     "headcount": 25,
     "budget": 400000,
     "menu_id": "M-B",
-    "status": "received"
+    "status": "received",
+    "lieu": "Salle fictive B"
   }
 ]

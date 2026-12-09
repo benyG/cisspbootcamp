@@ -1,0 +1,2 @@
+# EXEMPLE FICTIF — Fiche projet Kofi
+Bénéficiaires : entreprises organisant des repas. Besoin : qualification des demandes et préparation de réponses. Objectif : 10 demandes qualifiées par semaine, référence fictive 4. Responsable : gérant. Outils : catalogue et registre locaux. Contraintes : pas d'envoi ni de paiement réel, validation humaine avant engagement. Démonstration J6 : deux étapes locales coordonnées, rapport et ajustement. Informations inconnues : disponibilité réelle, délais et coûts de traitement.
