@@ -9,6 +9,8 @@ import { CHANNELS, type Channel } from "@/lib/marketing/plan";
 import { HEADLINE_MAX } from "@/lib/marketing/brand";
 import { postResults } from "@/lib/marketing/data";
 import { planPost } from "@/lib/marketing/schedule";
+import { RENDER_GIVE_UP_MINUTES, createAnimation, headlessRenderEnabled, requestRender } from "@/lib/marketing/motion/server";
+import { formatForChannel } from "@/lib/marketing/motion/storyboard";
 import { minimaxEnabled } from "@/lib/minimax";
 import { sendEmail } from "@/lib/messaging/email";
 import { reviewRequest } from "@/lib/mcp/validator";
@@ -41,7 +43,7 @@ export async function savePublishSettings(value: unknown): Promise<PublishSettin
 
 const dayFmt = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
-export type PublishRun = { ok: true; skipped?: string; scheduled: number; ready?: number; escalated: number } | { ok: false; error: string };
+export type PublishRun = { ok: true; skipped?: string; scheduled: number; ready?: number; producing?: number; escalated: number } | { ok: false; error: string };
 
 export async function runAutoPublish(now = new Date()): Promise<PublishRun> {
   const settings = await loadPublishSettings();
@@ -54,26 +56,81 @@ export async function runAutoPublish(now = new Date()): Promise<PublishRun> {
 
   const scheduledThisWeek = (await autoPublished(weekKey, cycle)).filter((p) => p.review.decision !== "escalated").length;
   const candidates = publishCandidates(cycle.plan, cycleDay(now), settings, scheduledThisWeek);
-  if (!candidates.length) return { ok: true, skipped: "Aucun post du plan à programmer.", scheduled: 0, escalated: 0 };
 
   const notes = new Map<string, string>();
   const scheduled: Array<{ day: Date; text: string; media: AutoMedia }> = [];
   const ready: Array<{ day: Date; text: string; media: AutoMedia; channel: string }> = [];
   const rowsCache = new Map<"cert" | "ia", Awaited<ReturnType<typeof mediaRows>>>();
   let escalated = 0;
+  let producing = 0;
+  const today = cycleDay(now);
+
+  /** The last step, once the visual exists: LinkedIn schedules it; WhatsApp gets it ready for Ben. */
+  const finish = async (item: PlanItem, post: { id: number; text: string; channel: string }, decide: (r: AutoReview) => Promise<void>, reason: string, pick: MediaPick, visual: { imageId: number | null; animationId: number | null }) => {
+    const day = planDate(weekKey, item.day);
+    const base = { reason, at: now.toISOString(), day: day.toISOString().slice(0, 10), media: pick.media, mediaWhy: pick.why, test: pick.test, ...(visual.animationId ? { animationId: visual.animationId } : {}) };
+    const what = pick.media === "photo" ? "sa photo" : "sa vidéo";
+    if (!(AUTO_PUBLISH_CHANNELS as readonly string[]).includes(post.channel)) {
+      await prisma.marketingPost.update({ where: { id: post.id }, data: { media: pick.media } });
+      ready.push({ day, text: post.text, media: pick.media, channel: post.channel });
+      notes.set(item.id, `Prêt à publier par vous sur ${CHANNELS[post.channel as Channel]?.label ?? post.channel} le ${dayFmt.format(day)}, avec ${what} : dans votre file (relu par Claude : ${reason})`);
+      await decide({ decision: "ready", ...base });
+      return;
+    }
+    const planned = await planPost(post.id, day, visual.imageId, visual.animationId);
+    if (!planned.ok) {
+      escalated++;
+      notes.set(item.id, `Non programmé : ${planned.error}`);
+      await decide({ decision: "escalated", reason: planned.error, at: now.toISOString() });
+      return;
+    }
+    await prisma.marketingPost.update({ where: { id: post.id }, data: { media: pick.media } });
+    scheduled.push({ day, text: post.text, media: pick.media });
+    notes.set(item.id, `Programmé par le système pour ${dayFmt.format(day)}, avec ${what} (relu par Claude : ${reason})`);
+    await decide({ decision: "scheduled", ...base });
+  };
+  const decider = (item: PlanItem, postId: number) => async (review: AutoReview) => {
+    await prisma.marketingPost.update({ where: { id: postId }, data: { autoReview: review as unknown as Prisma.InputJsonValue } });
+    await prisma.actionLog.create({ data: { type: "cycle_autopublish", payload: { weekKey, itemId: item.id, postId, ...review } } });
+  };
+  const select = { id: true, text: true, channel: true, publishedAt: true, linkedinUrn: true, scheduledFor: true, publishError: true, autoReview: true, visualBrief: true } as const;
+
+  // 1. Videos under way (lot 6): finish those whose render is done; a failed or late render falls back to a photo.
+  for (const item of cycle.plan) {
+    const postId = item.postIds?.at(-1);
+    if (!postId) continue;
+    const post = await prisma.marketingPost.findUnique({ where: { id: postId }, select });
+    const r = post?.autoReview as AutoReview | null;
+    if (!post || r?.decision !== "producing" || !r.animationId) continue;
+    const decide = decider(item, post.id);
+    const anim = await prisma.marketingAnimation.findUnique({ where: { id: r.animationId }, select: { status: true, blobPathname: true, renderRequestedAt: true } });
+    if (anim?.status === "ready" && anim.blobPathname) {
+      await finish(item, post, decide, r.reason, { media: "animation", why: r.mediaWhy ?? "", test: Boolean(r.test) }, { imageId: null, animationId: r.animationId });
+      continue;
+    }
+    const late = !anim || anim.status === "failed" || (anim.status !== "rendering" && anim.status !== "draft") || item.day <= today || (anim.renderRequestedAt && now.getTime() - anim.renderRequestedAt.getTime() > RENDER_GIVE_UP_MINUTES * 60_000);
+    if (!late) { producing++; continue; }
+    const photo = await pickVisual(post.id, post.visualBrief, item, post.channel, 0, rowsCache, { photoOnly: true });
+    if (!photo.ok || photo.kind !== "photo") {
+      escalated++;
+      notes.set(item.id, `À vous : la vidéo n’a pas pu être faite et ${photo.ok ? "aucune photo non plus" : photo.error} ; jamais de post sans visuel.`);
+      await decide({ decision: "escalated", reason: "Vidéo non produite, et pas de photo de repli : jamais de post sans visuel.", at: now.toISOString() });
+      continue;
+    }
+    await finish(item, post, decide, r.reason, { media: "photo", why: "La vidéo n’a pas pu être produite à temps : photo de marque à la place.", test: false }, { imageId: photo.imageId, animationId: null });
+  }
+
+  // 2. New posts of the plan: checks, Claude's reading, then the visual.
   for (const item of candidates) {
     const postId = item.postIds!.at(-1)!;
-    const post = await prisma.marketingPost.findUnique({ where: { id: postId }, select: { id: true, text: true, channel: true, publishedAt: true, linkedinUrn: true, scheduledFor: true, publishError: true, autoReview: true, visualBrief: true } });
+    const post = await prisma.marketingPost.findUnique({ where: { id: postId }, select });
     // Already handled by Ben or by an earlier run: his decision stays.
     if (!post || post.publishedAt || post.linkedinUrn || post.scheduledFor || post.publishError || post.autoReview) continue;
     const day = planDate(weekKey, item.day);
     const auto = (AUTO_PUBLISH_CHANNELS as readonly string[]).includes(post.channel);
     // LinkedIn disconnected: its posts wait (the integration alert tells Ben); WhatsApp ones are still made.
     if (auto && !linkedinUp) continue;
-    const decide = async (review: AutoReview) => {
-      await prisma.marketingPost.update({ where: { id: post.id }, data: { autoReview: review as unknown as Prisma.InputJsonValue } });
-      await prisma.actionLog.create({ data: { type: "cycle_autopublish", payload: { weekKey, itemId: item.id, postId: post.id, ...review } } });
-    };
+    const decide = decider(item, post.id);
 
     const stops = screenPost(post.text, item.audience);
     if (stops.length) {
@@ -83,9 +140,9 @@ export async function runAutoPublish(now = new Date()): Promise<PublishRun> {
       continue;
     }
     const review = await reviewRequest({
-      kindLabel: "Publication LinkedIn autonome",
-      summary: `Publier sur LinkedIn le ${dayFmt.format(day)}, sans relecture de Ben, ce post écrit pour ${item.audience === "ia" ? "le Bâtisseur IA (Ben n'est jamais nommé)" : "les bootcamps CISSP et CC de Ben"}, action « ${item.title} » du plan de la semaine.`,
-      payload: { texte: post.text, jour: day.toISOString().slice(0, 10), public: item.audience, sujet: item.topic },
+      kindLabel: auto ? "Publication LinkedIn autonome" : "Post WhatsApp préparé pour Ben",
+      summary: `${auto ? "Publier sur LinkedIn" : `Préparer pour ${CHANNELS[post.channel as Channel]?.label ?? post.channel}`} le ${dayFmt.format(day)}, sans relecture de Ben, ce post écrit pour ${item.audience === "ia" ? "le Bâtisseur IA (Ben n'est jamais nommé)" : "les bootcamps CISSP et CC de Ben"}, action « ${item.title} » du plan de la semaine.`,
+      payload: { texte: post.text, jour: day.toISOString().slice(0, 10), public: item.audience, sujet: item.topic, canal: post.channel },
       clientName: "Cycle de la semaine",
     });
     if (review.decision !== "approve") {
@@ -94,31 +151,20 @@ export async function runAutoPublish(now = new Date()): Promise<PublishRun> {
       await decide({ decision: "escalated", reason: review.reason, at: now.toISOString() });
       continue;
     }
-    const visual = await pickVisual(post.id, post.visualBrief, item.audience, scheduledThisWeek + scheduled.length, rowsCache);
+    const visual = await pickVisual(post.id, post.visualBrief, item, post.channel, scheduledThisWeek + scheduled.length + ready.length + producing, rowsCache);
     if (!visual.ok) {
       escalated++;
       notes.set(item.id, `À vous : ${visual.error} ; jamais de post sans visuel.`);
       await decide({ decision: "escalated", reason: `${visual.error} : jamais de post sans visuel.`, at: now.toISOString() });
       continue;
     }
-    if (!auto) {
-      await prisma.marketingPost.update({ where: { id: post.id }, data: { media: visual.pick.media } });
-      ready.push({ day, text: post.text, media: visual.pick.media, channel: post.channel });
-      notes.set(item.id, `Prêt à publier par vous sur ${CHANNELS[post.channel as Channel]?.label ?? post.channel} le ${dayFmt.format(day)} : texte et visuel dans votre file (relu par Claude : ${review.reason})`);
-      await decide({ decision: "ready", reason: review.reason, at: now.toISOString(), day: day.toISOString().slice(0, 10), media: visual.pick.media, mediaWhy: visual.pick.why, test: visual.pick.test });
+    if (visual.kind === "rendering") {
+      producing++;
+      notes.set(item.id, `Vidéo en production (ChatGPT a écrit le storyboard, le rendu prend quelques minutes) ; le post suivra seul.`);
+      await decide({ decision: "producing", reason: review.reason, at: now.toISOString(), day: day.toISOString().slice(0, 10), media: "animation", mediaWhy: visual.pick.why, test: visual.pick.test, animationId: visual.animationId });
       continue;
     }
-    const planned = await planPost(post.id, day, visual.imageId);
-    if (!planned.ok) {
-      escalated++;
-      notes.set(item.id, `Non programmé : ${planned.error}`);
-      await decide({ decision: "escalated", reason: planned.error, at: now.toISOString() });
-      continue;
-    }
-    await prisma.marketingPost.update({ where: { id: post.id }, data: { media: visual.pick.media } });
-    scheduled.push({ day, text: post.text, media: visual.pick.media });
-    notes.set(item.id, `Programmé par le système pour ${dayFmt.format(day)}, ${visual.pick.media === "photo" ? "avec sa photo" : "avec sa vidéo"} (relu par Claude : ${review.reason})`);
-    await decide({ decision: "scheduled", reason: review.reason, at: now.toISOString(), day: day.toISOString().slice(0, 10), media: visual.pick.media, mediaWhy: visual.pick.why, test: visual.pick.test });
+    await finish(item, post, decide, review.reason, visual.pick, visual.kind === "photo" ? { imageId: visual.imageId, animationId: null } : { imageId: null, animationId: visual.animationId });
   }
 
   // The plan's notes say what happened; the plan item stays « drafted » until the post goes out (measureCycle marks it done).
@@ -144,7 +190,7 @@ export async function runAutoPublish(now = new Date()): Promise<PublishRun> {
       ].join("\n"),
     }).catch(() => undefined);
   }
-  return { ok: true, scheduled: scheduled.length, ready: ready.length, escalated };
+  return { ok: true, scheduled: scheduled.length, ready: ready.length, producing, escalated };
 }
 
 /** The 90-day results by medium of an audience (what the choice of visual reads). */
@@ -152,15 +198,27 @@ async function mediaRows(audience: "cert" | "ia", now = new Date()) {
   return resultsBy((await postResults(audience, now)).filter(counted), "media");
 }
 
+type Visual =
+  | { ok: true; kind: "photo"; pick: MediaPick; imageId: number }
+  | { ok: true; kind: "animation"; pick: MediaPick; animationId: number }
+  | { ok: true; kind: "rendering"; pick: MediaPick; animationId: number }
+  | { ok: false; error: string };
+
 /**
- * The visual a post goes out with (lot 5b): the one Ben already made if
- * any; otherwise the medium that brings more prospects, or the week's
- * test. A photo is drawn by MiniMax from the scene ChatGPT described; if
- * that fails, the post goes out as text and the note says so.
+ * The visual a post goes out with (lot 5b, lot 6): the one Ben already
+ * made if any; otherwise the plan's editorial choice, or the medium that
+ * brings more prospects, or the week's test. A photo is drawn at once by
+ * MiniMax from the scene ChatGPT described; a video is written as a
+ * storyboard by ChatGPT and rendered by the headless browser (a few
+ * minutes: « rendering », the next run finishes it). Never text alone.
  */
-async function pickVisual(postId: number, brief: string, audience: "cert" | "ia", index: number, cache: Map<"cert" | "ia", Awaited<ReturnType<typeof mediaRows>>>): Promise<{ ok: true; pick: MediaPick; imageId: number | null } | { ok: false; error: string }> {
+async function pickVisual(postId: number, brief: string, item: PlanItem, channel: string, index: number, cache: Map<"cert" | "ia", Awaited<ReturnType<typeof mediaRows>>>, opts: { photoOnly?: boolean } = {}): Promise<Visual> {
+  if (!opts.photoOnly) {
+    const video = await prisma.marketingAnimation.findFirst({ where: { postId, status: "ready", blobPathname: { not: null } }, orderBy: { id: "desc" }, select: { id: true } });
+    if (video) return { ok: true, kind: "animation", pick: { media: "animation", why: "Vidéo déjà préparée pour ce post.", test: false }, animationId: video.id };
+  }
   const existing = await prisma.marketingImage.findFirst({ where: { postId }, orderBy: { id: "desc" }, select: { id: true } });
-  if (existing) return { ok: true, pick: { media: "photo", why: "Visuel déjà préparé pour ce post.", test: false }, imageId: existing.id };
+  if (existing) return { ok: true, kind: "photo", pick: { media: "photo", why: "Visuel déjà préparé pour ce post.", test: false }, imageId: existing.id };
   let scene = "";
   let headline = "";
   try {
@@ -168,14 +226,28 @@ async function pickVisual(postId: number, brief: string, audience: "cert" | "ia"
     scene = (v.scene ?? "").trim().slice(0, 650);
     headline = (v.onScreenText ?? "").trim().slice(0, HEADLINE_MAX);
   } catch { /* no brief */ }
-  if (!cache.has(audience)) cache.set(audience, await mediaRows(audience).catch(() => []));
-  const available: AutoMedia[] = minimaxEnabled() && scene.length >= 15 ? ["photo"] : [];
-  const pick = chooseMedia(cache.get(audience)!, index, available);
+  if (!cache.has(item.audience)) cache.set(item.audience, await mediaRows(item.audience).catch(() => []));
+  const available: AutoMedia[] = [...(minimaxEnabled() && scene.length >= 15 ? (["photo"] as const) : []), ...(!opts.photoOnly && headlessRenderEnabled() ? (["animation"] as const) : [])];
+  const pick = chooseMedia(cache.get(item.audience)!, index, available, item.media);
   // Never a post without its visual (Ben, 08/12): nothing to make, it waits for him.
-  if (!pick) return { ok: false, error: minimaxEnabled() ? "Pas de scène décrite pour le visuel" : "MiniMax non configuré, aucun visuel possible" };
+  if (!pick) return { ok: false, error: minimaxEnabled() ? "Pas de scène décrite pour la photo, et pas de rendu vidéo automatique" : "Ni MiniMax ni rendu vidéo automatique configurés : aucun visuel possible" };
+  if (pick.media === "animation") {
+    const made = await createAnimation({ postId, format: formatForChannel(channel), createdBy: "Cycle de la semaine" }).catch(() => ({ ok: false as const, error: "storyboard interrompu" }));
+    if (made.ok) {
+      const render = await requestRender(made.animation.id).catch(() => ({ ok: false as const, error: "rendu non lancé" }));
+      if (render.ok) return { ok: true, kind: "rendering", pick, animationId: made.animation.id };
+    }
+    // The video could not start: a photo, if one can be made, rather than nothing.
+    if (!available.includes("photo")) return { ok: false, error: `Vidéo impossible (${made.ok ? "rendu non lancé" : made.error})` };
+    return pickPhoto(postId, scene, headline, { media: "photo", why: "La vidéo n’a pas pu être lancée : photo de marque à la place.", test: false });
+  }
+  return pickPhoto(postId, scene, headline, pick);
+}
+
+async function pickPhoto(postId: number, scene: string, headline: string, pick: MediaPick): Promise<Visual> {
   const made = await generatePostVisual({ postId, scene, headline, keyword: "" }).catch(() => ({ ok: false as const, error: "génération interrompue" }));
   if (!made.ok || !made.images[0]) return { ok: false, error: `Visuel non produit (${made.ok ? "aucune image" : made.error})` };
-  return { ok: true, pick, imageId: made.images[0].id };
+  return { ok: true, kind: "photo", pick, imageId: made.images[0].id };
 }
 
 /** Complete posts waiting for Ben to post them by hand (no API on their channel), for his queue. */

@@ -39,15 +39,22 @@ export async function publishDuePosts(now = new Date()): Promise<number> {
     if (!isDue(post, now)) continue;
     try {
       let image: { bytes: Uint8Array; type: string; alt: string } | null = null;
-      let visual: "photo" | "scheme" = "photo";
-      if (post.scheduledImageId) {
+      let video: { bytes: Uint8Array; title: string } | null = null;
+      let visual: "photo" | "scheme" | "animation" = "photo";
+      if (post.scheduledAnimationId) {
+        const anim = await prisma.marketingAnimation.findFirst({ where: { id: post.scheduledAnimationId, postId: post.id }, select: { title: true, blobPathname: true } });
+        const bytes = anim?.blobPathname ? await readBytes(anim.blobPathname) : null;
+        if (!anim || !bytes) throw new Error("La vidéo prévue est introuvable.");
+        video = { bytes, title: anim.title };
+        visual = "animation";
+      } else if (post.scheduledImageId) {
         const row = await prisma.marketingImage.findFirst({ where: { id: post.scheduledImageId, postId: post.id } });
         const bytes = row ? await readBytes(row.imagePathname) : null;
         if (row && bytes) image = { bytes, type: "image/png", alt: row.headline || "Visuel" };
         if (row?.model === "scene") visual = "scheme";
       }
-      const published = await publishOnLinkedin({ text: post.text, image });
-      await prisma.marketingPost.update({ where: { id: post.id }, data: { linkedinUrn: published.urn || null, publishedAt: new Date(), autoDraft: false, media: post.media ?? (image ? visual : "text") } });
+      const published = await publishOnLinkedin({ text: post.text, image, video });
+      await prisma.marketingPost.update({ where: { id: post.id }, data: { linkedinUrn: published.urn || null, publishedAt: new Date(), autoDraft: false, media: post.media ?? (video || image ? visual : "text") } });
       done++;
     } catch (error) {
       const reason = (error instanceof Error ? error.message : "Publication refusée par LinkedIn.").slice(0, 300);
@@ -66,16 +73,17 @@ export async function publishDuePosts(now = new Date()): Promise<number> {
  * Plans a LinkedIn post for a day (lot 7), or takes it off the plan (day
  * null). Planning validates a proposed draft; the daily cron publishes it.
  */
-export async function planPost(postId: number, day: Date | null, imageId: number | null = null): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
+export async function planPost(postId: number, day: Date | null, imageId: number | null = null, animationId: number | null = null): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
   const post = await prisma.marketingPost.findUnique({ where: { id: postId }, select: { channel: true, linkedinUrn: true, publishedAt: true } });
   if (!post) return { ok: false, error: `Aucun post n°${postId}.` };
   if (!day) {
-    await prisma.marketingPost.update({ where: { id: postId }, data: { scheduledFor: null, scheduledImageId: null, publishError: null } });
+    await prisma.marketingPost.update({ where: { id: postId }, data: { scheduledFor: null, scheduledImageId: null, scheduledAnimationId: null, publishError: null } });
     return { ok: true, message: "Post retiré du planning." };
   }
   if (post.channel !== "linkedin") return { ok: false, error: "Seuls les posts LinkedIn se programment." };
   if (post.linkedinUrn || post.publishedAt) return { ok: false, error: "Ce post est déjà publié." };
   if (imageId !== null && !(await prisma.marketingImage.findFirst({ where: { id: imageId, postId }, select: { id: true } }))) return { ok: false, error: "Ce visuel n’appartient pas à ce post." };
-  await prisma.marketingPost.update({ where: { id: postId }, data: { scheduledFor: day, scheduledImageId: imageId, publishError: null, autoDraft: false } });
+  if (animationId !== null && !(await prisma.marketingAnimation.findFirst({ where: { id: animationId, postId, status: "ready", blobPathname: { not: null } }, select: { id: true } }))) return { ok: false, error: "Cette vidéo n’appartient pas à ce post ou n’est pas prête." };
+  await prisma.marketingPost.update({ where: { id: postId }, data: { scheduledFor: day, scheduledImageId: animationId !== null ? null : imageId, scheduledAnimationId: animationId, publishError: null, autoDraft: false } });
   return { ok: true, message: `Post programmé pour le ${day.toISOString().slice(0, 10)}.` };
 }

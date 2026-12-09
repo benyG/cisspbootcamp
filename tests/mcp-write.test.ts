@@ -96,7 +96,7 @@ describe("MCP write tools", () => {
     expect((await call("schedule_post", { postId: 1, day: "2026-11-01" })).text).toBe("Date passée ou invalide.");
     db.marketingPost.findUnique.mockResolvedValueOnce({ channel: "linkedin", linkedinUrn: null, publishedAt: null });
     expect((await call("schedule_post", { postId: 1, day: "2026-11-12" })).error).toBe(false);
-    expect(db.marketingPost.update).toHaveBeenCalledWith({ where: { id: 1 }, data: { scheduledFor: new Date("2026-11-12T00:00:00Z"), scheduledImageId: null, publishError: null, autoDraft: false } });
+    expect(db.marketingPost.update).toHaveBeenCalledWith({ where: { id: 1 }, data: { scheduledFor: new Date("2026-11-12T00:00:00Z"), scheduledImageId: null, scheduledAnimationId: null, publishError: null, autoDraft: false } });
   });
 
   it("promo_codes checks its fields and switches a code off", async () => {

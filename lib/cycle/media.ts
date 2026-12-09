@@ -26,9 +26,11 @@ const fmt = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 1 
  * medium of its audience. Null when it can make none: the post then waits
  * for Ben, it never goes out as text alone.
  */
-export function chooseMedia(rows: readonly ResultRow[], index: number, available: readonly AutoMedia[]): MediaPick | null {
+export function chooseMedia(rows: readonly ResultRow[], index: number, available: readonly AutoMedia[], wanted?: string): MediaPick | null {
   const options = AUTO_MEDIA.filter((m) => available.includes(m));
   if (!options.length) return null;
+  // The strategist's editorial choice in the week's plan (lot 6) comes first, when it can be made.
+  if (wanted && (options as readonly string[]).includes(wanted)) return { media: wanted as AutoMedia, why: `Choix éditorial du plan de la semaine : ${MEDIA[wanted as AutoMedia].toLowerCase()}.`, test: false };
   if (options.length === 1) return { media: options[0]!, why: `${MEDIA[options[0]!]} : le seul visuel que le système peut produire et publier seul ici.`, test: false };
   const solid = options.map((m) => rows.find((r) => r.key === m)).filter((r): r is ResultRow => Boolean(r?.solid)).sort((a, b) => b.perPost - a.perPost);
   if (solid.length === options.length && solid[0]!.perPost - solid[1]!.perPost >= MIN_GAP) {

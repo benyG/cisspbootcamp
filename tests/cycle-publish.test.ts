@@ -55,7 +55,7 @@ describe("publishCandidates", () => {
 
 // --- The run --------------------------------------------------------------------------
 
-const store = vi.hoisted(() => ({ settings: {} as Record<string, unknown>, cycle: null as null | Record<string, unknown>, posts: {} as Record<number, Record<string, unknown>> }));
+const store = vi.hoisted(() => ({ settings: {} as Record<string, unknown>, cycle: null as null | Record<string, unknown>, posts: {} as Record<number, Record<string, unknown>>, animations: {} as Record<number, { status: string; blobPathname: string | null; renderRequestedAt: Date | null }> }));
 const db = vi.hoisted(() => ({
   siteSetting: { findUnique: vi.fn(async ({ where }: { where: { key: string } }) => (where.key === "cycle_publish" ? { value: store.settings } : null)), upsert: vi.fn(async () => ({})) },
   weeklyCycle: {
@@ -68,6 +68,10 @@ const db = vi.hoisted(() => ({
     update: vi.fn(async ({ where, data }: { where: { id: number }; data: Record<string, unknown> }) => { store.posts[where.id] = { ...store.posts[where.id], ...data }; return {}; }),
   },
   marketingImage: { findFirst: vi.fn(async () => ({ id: 41 }) as { id: number } | null) },
+  marketingAnimation: {
+    findFirst: vi.fn(async () => null as { id: number } | null),
+    findUnique: vi.fn(async ({ where }: { where: { id: number } }) => store.animations[where.id] ?? null),
+  },
   actionLog: { create: vi.fn(async () => ({})) },
 }));
 vi.mock("@/lib/db", () => ({ prisma: db }));
@@ -78,6 +82,10 @@ vi.mock("@/lib/admin-ops/content", () => ({ generatePostVisual }));
 const minimaxEnabled = vi.hoisted(() => vi.fn(() => true));
 vi.mock("@/lib/minimax", () => ({ minimaxEnabled }));
 vi.mock("@/lib/marketing/data", () => ({ postResults: vi.fn(async () => []) }));
+const headlessRenderEnabled = vi.hoisted(() => vi.fn(() => false));
+const createAnimation = vi.hoisted(() => vi.fn(async () => ({ ok: true as const, animation: { id: 90 } })));
+const requestRender = vi.hoisted(() => vi.fn(async (id: number) => { store.animations[id] = { status: "rendering", blobPathname: null, renderRequestedAt: new Date("2026-12-08T06:10:00Z") }; return { ok: true as const, message: "" }; }));
+vi.mock("@/lib/marketing/motion/server", () => ({ RENDER_GIVE_UP_MINUTES: 30, createAnimation, requestRender, headlessRenderEnabled }));
 const planPost = vi.hoisted(() => vi.fn(async (id: number, day: Date) => { store.posts[id] = { ...store.posts[id], scheduledFor: day }; return { ok: true as const, message: "ok" }; }));
 vi.mock("@/lib/marketing/schedule", () => ({ planPost }));
 const sendEmail = vi.hoisted(() => vi.fn(async () => ({ sent: true, id: "e" })));
@@ -95,6 +103,9 @@ const post = (id: number, text: string, channel = "linkedin") => ({ id, text, ch
 beforeEach(() => {
   vi.clearAllMocks();
   minimaxEnabled.mockReturnValue(true);
+  headlessRenderEnabled.mockReturnValue(false);
+  db.marketingAnimation.findFirst.mockResolvedValue(null);
+  store.animations = {};
   db.marketingImage.findFirst.mockResolvedValue({ id: 41 });
   linkedinStatus.mockResolvedValue({ state: "connected", name: "Ben", expiresAt: new Date(), expiresSoon: false });
   store.settings = { mode: "on", maxPerWeek: 3 };
@@ -110,10 +121,10 @@ describe("runAutoPublish", () => {
   it("schedules what passes, leaves the rest to Ben, notes the plan and e-mails him once", async () => {
     reviewRequest.mockResolvedValueOnce({ decision: "approve", reason: "Conforme." }).mockResolvedValueOnce({ decision: "escalate", reason: "Ton trop vendeur." });
     const r = await runAutoPublish(NOW);
-    expect(r).toEqual({ ok: true, scheduled: 1, ready: 0, escalated: 2 });
+    expect(r).toEqual({ ok: true, scheduled: 1, ready: 0, producing: 0, escalated: 2 });
     expect(store.posts[7]!.media).toBe("photo");
     expect(planPost).toHaveBeenCalledTimes(1);
-    expect(planPost).toHaveBeenCalledWith(7, new Date("2026-12-09T00:00:00Z"), 41);
+    expect(planPost).toHaveBeenCalledWith(7, new Date("2026-12-09T00:00:00Z"), 41, null);
     // The urgency post never reached Claude; today's post (p4) was not a candidate.
     expect(reviewRequest).toHaveBeenCalledTimes(2);
     expect(store.posts[8]!.autoReview).toMatchObject({ decision: "escalated" });
@@ -135,7 +146,7 @@ describe("runAutoPublish", () => {
     store.posts[9] = { ...post(9, "Le registre des risques."), visualBrief: "{}" };
     const r = await runAutoPublish(NOW);
     expect(generatePostVisual).toHaveBeenCalledWith(expect.objectContaining({ postId: 7, scene: expect.stringContaining("tableau de risques"), headline: "Le risque d’abord" }));
-    expect(planPost).toHaveBeenCalledWith(7, new Date("2026-12-09T00:00:00Z"), 55);
+    expect(planPost).toHaveBeenCalledWith(7, new Date("2026-12-09T00:00:00Z"), 55, null);
     expect(store.posts[9]!.autoReview).toMatchObject({ decision: "escalated", reason: expect.stringContaining("jamais de post sans visuel") });
     expect(r).toMatchObject({ scheduled: 2, escalated: 1 });
     // No MiniMax: nothing goes out without its visual.
@@ -157,6 +168,37 @@ describe("runAutoPublish", () => {
     expect(store.posts[7]!.autoReview).toBeNull();
     expect((store.cycle!.plan as PlanItem[])[1]!.note).toContain("Prêt à publier par vous sur Statut WhatsApp");
     expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ subject: "1 prêt(s) à publier par vous" }));
+  });
+
+  it("makes the video the plan chose, then schedules it once rendered", async () => {
+    db.marketingImage.findFirst.mockResolvedValue(null);
+    headlessRenderEnabled.mockReturnValue(true);
+    store.cycle!.plan = [item({ id: "p1", day: 3, postIds: [7], media: "animation" })];
+    const first = await runAutoPublish(NOW);
+    expect(first).toMatchObject({ scheduled: 0, producing: 1 });
+    expect(createAnimation).toHaveBeenCalledWith(expect.objectContaining({ postId: 7, format: "portrait" }));
+    expect(store.posts[7]!.autoReview).toMatchObject({ decision: "producing", animationId: 90, media: "animation", mediaWhy: expect.stringContaining("Choix éditorial") });
+    // Still rendering an hour later... no, 10 minutes later: it waits.
+    expect(await runAutoPublish(new Date("2026-12-08T06:20:00Z"))).toMatchObject({ producing: 1, scheduled: 0 });
+    // Rendered: it is scheduled with its video.
+    store.animations[90] = { status: "ready", blobPathname: "motion/90.mp4", renderRequestedAt: null };
+    const done = await runAutoPublish(new Date("2026-12-08T07:10:00Z"));
+    expect(done).toMatchObject({ scheduled: 1, producing: 0 });
+    expect(planPost).toHaveBeenCalledWith(7, new Date("2026-12-10T00:00:00Z"), null, 90);
+    expect(store.posts[7]!.autoReview).toMatchObject({ decision: "scheduled", media: "animation" });
+  });
+
+  it("falls back to a photo when the video fails, never to text alone", async () => {
+    db.marketingImage.findFirst.mockResolvedValue(null);
+    headlessRenderEnabled.mockReturnValue(true);
+    store.cycle!.plan = [item({ id: "p1", day: 3, postIds: [7], media: "animation" })];
+    await runAutoPublish(NOW);
+    store.animations[90] = { status: "failed", blobPathname: null, renderRequestedAt: null };
+    const r = await runAutoPublish(new Date("2026-12-08T07:10:00Z"));
+    expect(r).toMatchObject({ scheduled: 1 });
+    expect(generatePostVisual).toHaveBeenCalled();
+    expect(planPost).toHaveBeenCalledWith(7, new Date("2026-12-10T00:00:00Z"), 55, null);
+    expect(store.posts[7]!.autoReview).toMatchObject({ decision: "scheduled", media: "photo", mediaWhy: expect.stringContaining("photo de marque à la place") });
   });
 
   it("does nothing when off or in trial", async () => {

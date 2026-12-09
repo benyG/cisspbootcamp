@@ -90,6 +90,10 @@ export const PLAN_KINDS = {
 export type PlanKind = keyof typeof PLAN_KINDS;
 const PLAN_KIND_KEYS = Object.keys(PLAN_KINDS) as [PlanKind, ...PlanKind[]];
 
+/** The visual a post goes out with, chosen in the plan (lot 6): every post is illustrated. */
+export const PLAN_MEDIA = ["photo", "animation", "none"] as const;
+export const PLAN_MEDIA_LABEL = { photo: "Photo de marque", animation: "Vidéo animée (musique et bruitages)", none: "Sans objet" } as const;
+
 export const CHANNELS = ["linkedin", "whatsapp_status", "whatsapp_group", "tiktok", "email", "site", "none"] as const;
 export const AUDIENCES = ["cert", "ia"] as const;
 
@@ -132,10 +136,13 @@ export const cycleOutputSchema = z.object({
     details: z.string().max(800),
     /** For a post or an animation: the subject to write on (ChatGPT writes it). */
     topic: z.string().max(240),
+    /** For a post: the visual it goes out with (lot 6), the strategist's editorial choice; « none » for the other actions. */
+    media: z.enum(PLAN_MEDIA).default("none"),
   })).max(MAX_PLAN_ITEMS),
 });
 export type CycleOutput = z.infer<typeof cycleOutputSchema>;
-export type PlanItem = CycleOutput["plan"][number] & { id: string; status: PlanStatus; postIds?: number[]; note?: string };
+/** A plan item as stored; `media` is absent on cycles written before lot 6. */
+export type PlanItem = Omit<CycleOutput["plan"][number], "media"> & { media?: CycleOutput["plan"][number]["media"]; id: string; status: PlanStatus; postIds?: number[]; note?: string };
 export const PLAN_STATUSES = ["planned", "drafted", "requested", "done", "waiting_ben", "skipped", "failed"] as const;
 export type PlanStatus = (typeof PLAN_STATUSES)[number];
 export const PLAN_STATUS_LABEL: Record<PlanStatus, string> = { planned: "Prévu", drafted: "Contenu prêt (brouillon)", requested: "Demande faite (en validation)", done: "Fait", waiting_ben: "À vous", skipped: "Abandonné", failed: "Échec" };
@@ -173,7 +180,7 @@ export const CYCLE_JSON_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["day", "title", "kind", "audience", "channel", "objectiveKeys", "autonomy", "priority", "details", "topic"],
+        required: ["day", "title", "kind", "audience", "channel", "objectiveKeys", "autonomy", "priority", "details", "topic", "media"],
         properties: {
           day: { type: "integer" },
           title: { type: "string" },
@@ -185,6 +192,7 @@ export const CYCLE_JSON_SCHEMA = {
           priority: { type: "integer" },
           details: { type: "string" },
           topic: { type: "string" },
+          media: { type: "string", enum: PLAN_MEDIA },
         },
       },
     },
@@ -211,6 +219,8 @@ export function normalizeCycle(output: CycleOutput): { output: CycleOutput; plan
       ...p,
       objectiveKeys: p.objectiveKeys.map((k) => k.trim().toLowerCase()).filter((k) => keys.has(k)),
       autonomy: p.kind === "ads" || money.test(`${p.title} ${p.details}`) ? ("ben" as const) : p.autonomy,
+      // Every post is illustrated (Ben, 08/12): a post without a chosen visual gets a photo; an animation item is a video.
+      media: p.kind === "animation" ? ("animation" as const) : p.kind === "post" ? (p.media === "none" ? ("photo" as const) : p.media) : ("none" as const),
     }))
     .sort((a, b) => a.day - b.day || a.priority - b.priority);
   const plan: PlanItem[] = items.map((p, i) => ({ ...p, id: `p${i + 1}`, status: p.autonomy === "ben" ? "waiting_ben" : "planned" }));
