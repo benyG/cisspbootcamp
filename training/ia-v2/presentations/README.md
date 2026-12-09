@@ -1,0 +1,12 @@
+# Présentations Bâtisseur IA V2
+Sources éditables et génération déterministe, sans dépendance externe. Palette officielle issue de app/(public)/ia/landing.css.
+- J1 : 21 diapositives avec notes, fichier V2 original reconditionné sans changement des 119 composants Open XML ; intégré par PR #139. Blob Git e0f40e667ea8712d31888e973a61618a1ab41a94.
+- J2 : 27 diapositives et 27 notes, source J2.json. Blob Git a6b36eb89a41175bda8250c3df5b4c5697024855. Rendu local contrôlé, 27 diapositives ; intégrité ZIP et lecture python-pptx vérifiées. Le PowerPoint reconstruit par le connecteur correspond octet pour octet au fichier local.
+## Reconstruction
+Depuis la racine du dépôt, avec Node 22 :
+```sh
+git show eff268caf98a233ca583cd35d041d4201b6652cf:content/library/files/Batisseur-IA-J1.pptx > /tmp/batisseur-j1-template.pptx
+node training/ia-v2/presentations/build.mjs /tmp/batisseur-j1-template.pptx training/ia-v2/presentations/J2.json /tmp/batisseur-j2.pptx
+git hash-object /tmp/batisseur-j2.pptx
+```
+Le résultat J2 attendu est a6b36eb89a41175bda8250c3df5b4c5697024855. Le modèle J1 utilise des entrées ZIP non compressées. Ne pas le modifier pour reproduire cette version. Les futures présentations doivent utiliser leurs sources JSON propres et être rendues avant remplacement. Les guides visibles dans la bibliothèque sont synchronisés par journée, tout en gardant l'audience interne et les slugs historiques. La recette avec apprenants reste requise.
