@@ -1,0 +1,711 @@
+{
+  "day": 3,
+  "slides": [
+    {
+      "kind": "cover",
+      "tag": "ENVIRONNEMENT IA",
+      "title": "Structurer l’environnement\nde travail de l’IA",
+      "subtitle": "Des ressources fiables aux premières actions contrôlées",
+      "notes": "J3 : 300 minutes hors pause. Préparer les fixtures et vérifier les versions J2. Ne pas imposer un site ou une base complexe. C1–C5, G1–G3."
+    },
+    {
+      "kind": "cards",
+      "tag": "CAP",
+      "title": "Ce que vous saurez faire",
+      "subtitle": "Construire un environnement exploitable par les futurs agents.",
+      "items": [
+        [
+          "C1 · Données",
+          "Modéliser entités, relations et provenance."
+        ],
+        [
+          "C2 · Ressources",
+          "Séparer savoir, procédures, mémoire et état."
+        ],
+        [
+          "C3 · Outils",
+          "Vérifier une lecture et une écriture autorisée."
+        ],
+        [
+          "C4 · Interface",
+          "Afficher un résultat métier contrôlable."
+        ],
+        [
+          "C5 · Versions",
+          "Tester et restaurer un état de référence."
+        ],
+        [
+          "G1–G3 · Sécurité",
+          "Protéger données, droits et frontières de confiance."
+        ]
+      ],
+      "notes": "Évaluer la capacité à expliquer les choix et montrer des résultats effectivement observés."
+    },
+    {
+      "kind": "table",
+      "tag": "PARCOURS",
+      "title": "300 minutes de formation",
+      "subtitle": "Les cas corrigés sont inclus dans ces créneaux.",
+      "headers": [
+        "Séquence",
+        "Durée",
+        "Preuve"
+      ],
+      "rows": [
+        [
+          "Données et sources",
+          "55 min",
+          "Modèle et provenance"
+        ],
+        [
+          "Connaissances, mémoire, outils",
+          "35 min",
+          "Catalogue de ressources"
+        ],
+        [
+          "Démonstration skill J3",
+          "35 min",
+          "Dossier de référence"
+        ],
+        [
+          "Atelier",
+          "120 min",
+          "Interface et intégration"
+        ],
+        [
+          "Test et restauration",
+          "25 min",
+          "État restauré"
+        ],
+        [
+          "Revue",
+          "30 min",
+          "Preuves et remédiation"
+        ]
+      ],
+      "widths": [
+        2.5,
+        0.8,
+        2.2
+      ],
+      "notes": "Total 300 minutes. La pause est hors enseignement. Utiliser un processus et des données de test."
+    },
+    {
+      "kind": "cards",
+      "tag": "ARCHITECTURE",
+      "title": "Les six ressources de l’environnement IA",
+      "subtitle": "Chaque ressource joue un rôle distinct.",
+      "items": [
+        [
+          "Données",
+          "Faits structurés et mesures."
+        ],
+        [
+          "Connaissances",
+          "Documents et références."
+        ],
+        [
+          "Méthodologies",
+          "Skills, règles et procédures."
+        ],
+        [
+          "Mémoire",
+          "Historique et décisions."
+        ],
+        [
+          "Outils",
+          "Lecture et actions contrôlées."
+        ],
+        [
+          "Interfaces",
+          "Interaction et supervision."
+        ]
+      ],
+      "notes": "Faire classer les ressources de Kofi et du support interne. L’état d’exécution est distinct de la mémoire historique."
+    },
+    {
+      "kind": "cards",
+      "tag": "DONNÉES",
+      "title": "Du processus aux entités",
+      "subtitle": "Une entité représente un objet métier identifiable.",
+      "items": [
+        [
+          "Entité",
+          "Demande, menu, brouillon."
+        ],
+        [
+          "Attribut",
+          "Date, prix unitaire, état."
+        ],
+        [
+          "Identifiant",
+          "Une clé stable par objet."
+        ],
+        [
+          "Relation",
+          "Une demande référence un menu."
+        ]
+      ],
+      "notes": "15 minutes : montrer deux demandes d'un même client. Ne pas confondre client et demande. Expliquer les contraintes de validité."
+    },
+    {
+      "kind": "flow",
+      "tag": "MODÈLE",
+      "title": "Kofi : trois entités reliées",
+      "subtitle": "Une relation explicite permet des contrôles reproductibles.",
+      "items": [
+        [
+          "Catalogue",
+          "menu_id\nprix, minimum"
+        ],
+        [
+          "Demande",
+          "request_id\nmenu_id, date, lieu"
+        ],
+        [
+          "Brouillon",
+          "draft_id\nrequest_id, état"
+        ]
+      ],
+      "callout": "Un brouillon ne modifie ni le catalogue ni la situation commerciale.",
+      "notes": "Illustrer les clés de référence. Plusieurs demandes peuvent référencer le même menu. Le registre fictif contient D-001 et D-002."
+    },
+    {
+      "kind": "table",
+      "tag": "STOCKAGE",
+      "title": "Choisir le stockage adapté",
+      "subtitle": "Le besoin détermine la technologie.",
+      "headers": [
+        "Support",
+        "Usage",
+        "Vigilance"
+      ],
+      "rows": [
+        [
+          "Tableur",
+          "Petit registre partagé",
+          "Doublons, concurrence"
+        ],
+        [
+          "Base relationnelle",
+          "Relations et requêtes",
+          "Contraintes, accès"
+        ],
+        [
+          "Documents",
+          "Procédures, référentiels",
+          "Version, provenance"
+        ]
+      ],
+      "widths": [
+        1.2,
+        2.2,
+        2.1
+      ],
+      "notes": "15 minutes : comparer volume, accès concurrents et qualité. Une petite activité n’exige pas forcément une base complexe."
+    },
+    {
+      "kind": "cards",
+      "tag": "VÉRITÉ",
+      "title": "Une source de vérité par donnée",
+      "subtitle": "Une copie ne devient pas automatiquement une référence.",
+      "items": [
+        [
+          "Source",
+          "Où est tenue l’information officielle ?"
+        ],
+        [
+          "Responsable",
+          "Qui peut la modifier ?"
+        ],
+        [
+          "Version",
+          "Quand a-t-elle été actualisée ?"
+        ],
+        [
+          "Accès",
+          "Qui peut lire ou écrire ?"
+        ]
+      ],
+      "notes": "Cas : prix différent entre un ancien PDF et le catalogue actuel. Identifier la source autorisée avant calcul."
+    },
+    {
+      "kind": "table",
+      "tag": "QUALITÉ",
+      "title": "Vérifier les données avant l’action",
+      "subtitle": "Exemple : demandes fictives.",
+      "headers": [
+        "Contrôle",
+        "Cas",
+        "Traitement"
+      ],
+      "rows": [
+        [
+          "Complétude",
+          "D-002 : date absente",
+          "Clarifier"
+        ],
+        [
+          "Unicité",
+          "Deux fois D-001",
+          "Dédupliquer"
+        ],
+        [
+          "Validité",
+          "Nombre négatif",
+          "Rejeter"
+        ],
+        [
+          "Cohérence",
+          "Budget insuffisant",
+          "Escalader"
+        ]
+      ],
+      "widths": [
+        1.2,
+        2.1,
+        2.2
+      ],
+      "notes": "15 minutes : calculer le nombre de request_id distincts. Ne pas compter les brouillons comme demandes qualifiées."
+    },
+    {
+      "kind": "focus",
+      "tag": "INDICATEURS",
+      "title": "Mesurer un résultat vérifiable",
+      "subtitle": "Deux demandes fictives dans le registre initial.",
+      "metric": "2",
+      "metricLabel": "Identifiants distincts",
+      "body": "D-001 : demande complète.\nD-002 : date absente.\n\nLe nombre de demandes reçues ne mesure pas le nombre de demandes qualifiées.",
+      "notes": "Faire vérifier le registre. Le statut initial est received pour les deux ; aucune qualification n’est présumée."
+    },
+    {
+      "kind": "cards",
+      "tag": "GOUVERNANCE",
+      "title": "Classer et protéger les données",
+      "subtitle": "Les ateliers utilisent des données fictives par défaut.",
+      "items": [
+        [
+          "Publique",
+          "Catalogue destiné au public."
+        ],
+        [
+          "Interne",
+          "Procédures et suivi opérationnel."
+        ],
+        [
+          "Sensible",
+          "Informations personnelles, accès, contrats."
+        ],
+        [
+          "Secrets",
+          "Clés et jetons hors modèle et exports."
+        ]
+      ],
+      "notes": "10 minutes : préciser propriétaire, droits, durée de conservation. Utiliser uniquement des données autorisées."
+    },
+    {
+      "kind": "section",
+      "tag": "RESSOURCES",
+      "title": "Donner à l’IA\nles bonnes capacités",
+      "subtitle": "Connaissances, méthodes, mémoire et outils",
+      "notes": "Transition vers le bloc de 35 minutes. Expliquer que la disponibilité des capacités dépend de l'environnement utilisé."
+    },
+    {
+      "kind": "cards",
+      "tag": "RESSOURCES",
+      "title": "Ne pas confondre les ressources",
+      "subtitle": "Chaque catégorie répond à un besoin spécifique.",
+      "items": [
+        [
+          "Connaissance",
+          "Que dit la procédure ?"
+        ],
+        [
+          "Skill",
+          "Comment réaliser la tâche ?"
+        ],
+        [
+          "Mémoire",
+          "Qu’a-t-on décidé auparavant ?"
+        ],
+        [
+          "État",
+          "Où en est cette exécution ?"
+        ]
+      ],
+      "notes": "10 minutes : faire classer les ressources. Une récupération documentaire n’est pas une requête exacte sur un registre."
+    },
+    {
+      "kind": "compare",
+      "tag": "RECHERCHE",
+      "title": "Document ou requête structurée ?",
+      "subtitle": "Deux mécanismes complémentaires.",
+      "items": [
+        [
+          "Document",
+          "Retrouver une règle de validation.\n\nVérifier le passage, sa date et sa provenance."
+        ],
+        [
+          "Registre",
+          "Compter les demandes distinctes.\n\nUtiliser une requête ou un calcul déterministe."
+        ]
+      ],
+      "notes": "Ne pas utiliser un modèle comme moteur de comptage exact si une règle suffit."
+    },
+    {
+      "kind": "cards",
+      "tag": "OUTILS",
+      "title": "Le contrat d’un outil",
+      "subtitle": "L’agent doit connaître ce qu’il peut demander.",
+      "items": [
+        [
+          "Nom",
+          "Opération explicite."
+        ],
+        [
+          "Entrée",
+          "Paramètres et types attendus."
+        ],
+        [
+          "Sortie",
+          "Structure et résultat."
+        ],
+        [
+          "Erreurs",
+          "Cas d’échec documentés."
+        ],
+        [
+          "Permissions",
+          "Lecture ou écriture autorisée."
+        ],
+        [
+          "Effets",
+          "Impact et conditions d’exécution."
+        ]
+      ],
+      "notes": "15 minutes : décrire lire_menu(menu_id) et enregistrer un brouillon. Valider les paramètres côté contrôleur."
+    },
+    {
+      "kind": "table",
+      "tag": "CONTRATS",
+      "title": "Deux outils, deux permissions",
+      "subtitle": "Exemples pédagogiques locaux.",
+      "headers": [
+        "Opération",
+        "Entrée / sortie",
+        "Droit"
+      ],
+      "rows": [
+        [
+          "readMenu",
+          "menu_id → menu ou erreur",
+          "Lecture"
+        ],
+        [
+          "draft",
+          "transfert validé → brouillon",
+          "Écriture locale"
+        ],
+        [
+          "externalAction",
+          "Aucune action autorisée",
+          "Refus"
+        ]
+      ],
+      "widths": [
+        1.5,
+        2.6,
+        1.3
+      ],
+      "notes": "Le module lab.mjs est déterministe et sans réseau. draft valide le transfert, pas un texte arbitraire. Aucun envoi réel."
+    },
+    {
+      "kind": "flow",
+      "tag": "CONTRÔLE",
+      "title": "Une action traverse une frontière",
+      "subtitle": "Le contrôle ne dépend pas seulement du prompt.",
+      "items": [
+        [
+          "Demande",
+          "Paramètres"
+        ],
+        [
+          "Contrôleur",
+          "Droits et validation"
+        ],
+        [
+          "Outil",
+          "Action permise"
+        ],
+        [
+          "Résultat",
+          "Vérification"
+        ]
+      ],
+      "callout": "Authentifier l’appelant n’est pas autoriser toutes ses actions.",
+      "notes": "Distinguer authentification et autorisation. Traiter les sorties d'outil comme données non fiables."
+    },
+    {
+      "kind": "cards",
+      "tag": "INTERFACE",
+      "title": "L’interface minimale suffit",
+      "subtitle": "L’interface dépend du besoin métier.",
+      "items": [
+        [
+          "Assistant",
+          "Consulter et expliquer."
+        ],
+        [
+          "Tableau",
+          "Voir demandes et brouillons."
+        ],
+        [
+          "Écran de validation",
+          "Contrôler avant engagement."
+        ],
+        [
+          "Preuve",
+          "Comparer le résultat à la source."
+        ]
+      ],
+      "notes": "10 minutes : choisir l’interface la plus simple. Une maquette non testée ne valide pas C4."
+    },
+    {
+      "kind": "section",
+      "tag": "DÉMONSTRATION",
+      "title": "De J2 à J3",
+      "subtitle": "Architecte de l’environnement IA · 35 minutes",
+      "notes": "Ouvrir la skill J3 et les données fictives. Si import natif indisponible, utiliser ses instructions et signaler la limitation."
+    },
+    {
+      "kind": "flow",
+      "tag": "SKILL J3",
+      "title": "De la conception aux ressources",
+      "subtitle": "Réutiliser les identifiants et décisions J2.",
+      "items": [
+        [
+          "Importer",
+          "J2 validé"
+        ],
+        [
+          "Inventorier",
+          "Ressources et accès"
+        ],
+        [
+          "Structurer",
+          "Données et contrats"
+        ],
+        [
+          "Tester",
+          "Lecture / action"
+        ],
+        [
+          "Exporter",
+          "Dossier et JSON"
+        ]
+      ],
+      "callout": "Un dossier de conception validé ne prouve pas une intégration réussie.",
+      "notes": "5 min vérification J2, 10 min inventaire, 15 min manipulation locale, 5 min export. Vérifier révisions, références et autorisations."
+    },
+    {
+      "kind": "focus",
+      "tag": "LABORATOIRE",
+      "title": "Lire et vérifier le catalogue",
+      "subtitle": "Fixture catalogue.json · menu M-A.",
+      "metric": "8 000",
+      "metricLabel": "XAF / personne",
+      "body": "Lire M-A dans la source.\nVérifier minimum : 10 personnes.\n\nD-001 : 15 personnes × 8 000 = 120 000 XAF, hors livraison.",
+      "notes": "Exécuter readMenu et qualifier D-001 avec le contrôleur de référence. Le prix est calculé, la disponibilité reste à confirmer."
+    },
+    {
+      "kind": "flow",
+      "tag": "LABORATOIRE",
+      "title": "Écrire sans engager l’entreprise",
+      "subtitle": "Une mutation locale contrôlée et vérifiable.",
+      "items": [
+        [
+          "Snapshot",
+          "État initial"
+        ],
+        [
+          "Qualifier",
+          "D-001"
+        ],
+        [
+          "Valider",
+          "Contrat de transfert"
+        ],
+        [
+          "Brouillon",
+          "Écriture locale"
+        ],
+        [
+          "Restaurer",
+          "Comparer l’état"
+        ]
+      ],
+      "callout": "Aucun message envoyé, aucun paiement, aucune disponibilité confirmée.",
+      "notes": "Utiliser createLab, snapshot, qualify, draft, restoreDrafts(snapshot.id). La restauration concerne les brouillons, pas le journal ni l’arrêt."
+    },
+    {
+      "kind": "section",
+      "tag": "ATELIER",
+      "title": "Construire votre\nenvironnement IA",
+      "subtitle": "120 minutes · un processus · données de test",
+      "notes": "À mi-atelier vérifier le socle. En cas de blocage utiliser les fixtures de référence sans attribuer les compétences non démontrées."
+    },
+    {
+      "kind": "table",
+      "tag": "ATELIER",
+      "title": "Six étapes pour construire le socle",
+      "subtitle": "Les durées sont des budgets pédagogiques.",
+      "headers": [
+        "Étape",
+        "Temps",
+        "Résultat"
+      ],
+      "rows": [
+        [
+          "Relire J2",
+          "15 min",
+          "Révisions et besoins"
+        ],
+        [
+          "Classer les ressources",
+          "20 min",
+          "Inventaire"
+        ],
+        [
+          "Modéliser",
+          "20 min",
+          "Entités et indicateurs"
+        ],
+        [
+          "Contrats d’outils",
+          "20 min",
+          "Droits et sorties"
+        ],
+        [
+          "Interface et intégration",
+          "30 min",
+          "Lecture / action"
+        ],
+        [
+          "Vérifier et valider",
+          "15 min",
+          "Preuves et dossier"
+        ]
+      ],
+      "widths": [
+        2.2,
+        0.8,
+        2.5
+      ],
+      "notes": "Total 120 minutes. Utiliser les documents autorisés. Les intégrations réelles et déploiements avancés sont des extensions."
+    },
+    {
+      "kind": "cards",
+      "tag": "RESTAURATION",
+      "title": "Tester avant de conserver un changement",
+      "subtitle": "25 minutes de contrôle technique.",
+      "items": [
+        [
+          "5 min",
+          "Créer un instantané avant mutation."
+        ],
+        [
+          "10 min",
+          "Comparer résultats et données attendues."
+        ],
+        [
+          "10 min",
+          "Restaurer et vérifier l’état initial."
+        ],
+        [
+          "Limite",
+          "Un envoi réel ne s’annule pas par Git."
+        ]
+      ],
+      "notes": "Tester lecture absente et écriture refusée. Le contrôleur de référence permet la restauration des brouillons uniquement."
+    },
+    {
+      "kind": "table",
+      "tag": "REVUE",
+      "title": "Les preuves de maîtrise",
+      "subtitle": "30 minutes : quiz, revue, contrôle ciblé et remédiation.",
+      "headers": [
+        "Compétence",
+        "Preuve"
+      ],
+      "rows": [
+        [
+          "C1 / C2",
+          "Entités, provenance, ressources classées"
+        ],
+        [
+          "C3",
+          "Lecture et action autorisée observées"
+        ],
+        [
+          "C4",
+          "Interface et indicateur vérifiés"
+        ],
+        [
+          "C5",
+          "Test et restauration démontrés"
+        ],
+        [
+          "G1–G3",
+          "Secrets protégés, droits et injection contrôlés"
+        ]
+      ],
+      "widths": [
+        1.1,
+        4
+      ],
+      "notes": "Noter N0 à N3 sur preuves personnelles. Un laboratoire de référence réussi ne démontre pas la compétence de tous les participants."
+    },
+    {
+      "kind": "compare",
+      "tag": "QUIZ",
+      "title": "Que faire si le catalogue change ?",
+      "subtitle": "Exercice de transfert : une ancienne copie contient un autre prix.",
+      "items": [
+        [
+          "Réponse à éviter",
+          "Choisir un prix plausible ou demander au modèle de deviner."
+        ],
+        [
+          "Réponse attendue",
+          "Identifier la source autorisée, vérifier sa version, recalculer et réviser les dépendances."
+        ]
+      ],
+      "notes": "Faire expliquer la différence entre connaissance, mémoire et source de vérité. Demander une preuve de vérification."
+    },
+    {
+      "kind": "cards",
+      "tag": "TRANSFERT",
+      "title": "Préparer la J4",
+      "subtitle": "Le futur agent utilisera les capacités définies aujourd’hui.",
+      "items": [
+        [
+          "Dossier J3",
+          "Catalogue, modèle et interface."
+        ],
+        [
+          "j3.json",
+          "Révision, références et contrats."
+        ],
+        [
+          "Preuves",
+          "Résultats de test et restauration."
+        ],
+        [
+          "Questions ouvertes",
+          "Remédiation avant réalisation."
+        ]
+      ],
+      "notes": "Sauvegarder dossier-j3.md et j3.json. Distinguer conception approuvée et exécution. Vérifier J2 et J3 avant J4."
+    }
+  ]
+}
