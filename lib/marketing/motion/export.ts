@@ -148,6 +148,19 @@ export async function uploadMp4(id: number, file: Blob, token?: string): Promise
   if (!response.ok) throw new Error((await response.json().catch(() => null))?.error ?? `Enregistrement refusé (${response.status}).`);
 }
 
+/** Uploads the carousel PDF the render made (lot 6) and records it on the animation. */
+export async function uploadCarousel(id: number, file: Blob, token?: string): Promise<void> {
+  const { upload } = await import("@vercel/blob/client");
+  const blob = await upload(`marketing/animations/${id}-${Date.now()}.pdf`, file, {
+    access: "private",
+    contentType: "application/pdf",
+    handleUploadUrl: "/api/marketing/animations/upload",
+    clientPayload: JSON.stringify({ id, t: token ?? null }),
+  });
+  const response = await fetch(`/api/marketing/animations/${id}/rendu`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ carousel: blob.pathname, t: token ?? null }) });
+  if (!response.ok) throw new Error((await response.json().catch(() => null))?.error ?? `Enregistrement refusé (${response.status}).`);
+}
+
 /** Tells the server the render failed (headless render), so the agent sees it. */
 export async function reportFailure(id: number, error: string, token?: string): Promise<void> {
   await fetch(`/api/marketing/animations/${id}/rendu`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ error, t: token ?? null }) }).catch(() => undefined);

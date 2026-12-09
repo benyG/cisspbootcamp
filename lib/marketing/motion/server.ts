@@ -384,6 +384,15 @@ export async function attachRender(id: number, pathname: string, now = new Date(
   return { ok: true };
 }
 
+/** Records the carousel PDF the render made with the MP4 (lot 6). */
+export async function attachCarousel(id: number, pathname: string): Promise<Result<object>> {
+  if (!pathname.startsWith(blobPrefix(id)) || !pathname.endsWith(".pdf")) return { ok: false, error: "Fichier inattendu." };
+  const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { id: true } });
+  if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
+  await prisma.marketingAnimation.update({ where: { id }, data: { carouselPathname: pathname } });
+  return { ok: true };
+}
+
 export async function failRender(id: number, error: string): Promise<void> {
   await prisma.marketingAnimation.updateMany({ where: { id }, data: { status: "failed", error: error.slice(0, 300) } });
 }

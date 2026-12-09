@@ -879,6 +879,8 @@ model MarketingAnimation {
   error             String?          @db.VarChar(300)
   /// Private Blob pathname of the MP4 once rendered.
   blobPathname      String?          @map("blob_pathname") @db.VarChar(255)
+  /// Lot 6: the LinkedIn carousel (PDF, one page per scene), made by the same render.
+  carouselPathname  String?          @map("carousel_pathname") @db.VarChar(255)
   renderRequestedAt DateTime?        @map("render_requested_at")
   renderedAt        DateTime?        @map("rendered_at")
   /// admin, or mcp:<client name> when an agent ordered it.
