@@ -15,7 +15,7 @@ import { sceneAt } from "@/lib/marketing/motion/timeline";
  * at a lower resolution for the screen, with play, pause and a time bar.
  * With « Les deux », the scene's MiniMax clip plays behind the text.
  */
-export function AnimationPlayer({ storyboard, kit, format, clips }: { storyboard: Storyboard; kit: MotionKit; format: MotionFormat; clips?: ClipLibrary }) {
+export function AnimationPlayer({ storyboard, kit, format, clips, voice }: { storyboard: Storyboard; kit: MotionKit; format: MotionFormat; clips?: ClipLibrary; voice?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [playing, setPlaying] = useState(true);
   const [time, setTime] = useState(0);
@@ -39,7 +39,7 @@ export function AnimationPlayer({ storyboard, kit, format, clips }: { storyboard
       const key = trackKey;
       let buffer = a.buffers.get(key);
       if (!buffer) {
-        const rendered = await renderSoundtrack(state.current.storyboard);
+        const rendered = await renderSoundtrack(state.current.storyboard, undefined, voice);
         if (!rendered) return;
         buffer = rendered as AudioBuffer;
         a.buffers.set(key, buffer);
@@ -56,7 +56,7 @@ export function AnimationPlayer({ storyboard, kit, format, clips }: { storyboard
       a.source = source;
     })();
     return () => { cancelled = true; stop(); };
-  }, [sound, playing, audible, trackKey, total]);
+  }, [sound, playing, audible, trackKey, total, voice]);
   const { width, height } = MOTION_FORMATS[format];
   const scale = 0.5;
 

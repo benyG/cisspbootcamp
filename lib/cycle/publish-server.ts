@@ -9,7 +9,7 @@ import { CHANNELS, type Channel } from "@/lib/marketing/plan";
 import { HEADLINE_MAX } from "@/lib/marketing/brand";
 import { postResults } from "@/lib/marketing/data";
 import { planPost } from "@/lib/marketing/schedule";
-import { RENDER_GIVE_UP_MINUTES, createAnimation, headlessRenderEnabled, requestRender } from "@/lib/marketing/motion/server";
+import { RENDER_GIVE_UP_MINUTES, addVoiceover, createAnimation, headlessRenderEnabled, requestRender } from "@/lib/marketing/motion/server";
 import { formatForChannel } from "@/lib/marketing/motion/storyboard";
 import { minimaxEnabled } from "@/lib/minimax";
 import { sendEmail } from "@/lib/messaging/email";
@@ -151,7 +151,7 @@ export async function runAutoPublish(now = new Date()): Promise<PublishRun> {
       await decide({ decision: "escalated", reason: review.reason, at: now.toISOString() });
       continue;
     }
-    const visual = await pickVisual(post.id, post.visualBrief, item, post.channel, scheduledThisWeek + scheduled.length + ready.length + producing, rowsCache);
+    const visual = await pickVisual(post.id, post.visualBrief, item, post.channel, scheduledThisWeek + scheduled.length + ready.length + producing, rowsCache, { voice: settings.voice });
     if (!visual.ok) {
       escalated++;
       notes.set(item.id, `À vous : ${visual.error} ; jamais de post sans visuel.`);
@@ -160,7 +160,7 @@ export async function runAutoPublish(now = new Date()): Promise<PublishRun> {
     }
     if (visual.kind === "rendering") {
       producing++;
-      notes.set(item.id, `Vidéo en production (ChatGPT a écrit le storyboard, le rendu prend quelques minutes) ; le post suivra seul.`);
+      notes.set(item.id, `Vidéo en production (storyboard par ChatGPT${settings.voice ? ", voix off" : ""}, musique ; le rendu prend quelques minutes) ; le post suivra seul.`);
       await decide({ decision: "producing", reason: review.reason, at: now.toISOString(), day: day.toISOString().slice(0, 10), media: "animation", mediaWhy: visual.pick.why, test: visual.pick.test, animationId: visual.animationId });
       continue;
     }
@@ -212,7 +212,8 @@ type Visual =
  * storyboard by ChatGPT and rendered by the headless browser (a few
  * minutes: « rendering », the next run finishes it). Never text alone.
  */
-async function pickVisual(postId: number, brief: string, item: PlanItem, channel: string, index: number, cache: Map<"cert" | "ia", Awaited<ReturnType<typeof mediaRows>>>, opts: { photoOnly?: boolean } = {}): Promise<Visual> {
+async function pickVisual(postId: number, brief: string, item: PlanItem, channel: string, index: number, cache: Map<"cert" | "ia", Awaited<ReturnType<typeof mediaRows>>>, opts: { photoOnly?: boolean; voice?: boolean } = {}): Promise<Visual> {
+  const voice = opts.voice ?? true;
   if (!opts.photoOnly) {
     const video = await prisma.marketingAnimation.findFirst({ where: { postId, status: "ready", blobPathname: { not: null } }, orderBy: { id: "desc" }, select: { id: true } });
     if (video) return { ok: true, kind: "animation", pick: { media: "animation", why: "Vidéo déjà préparée pour ce post.", test: false }, animationId: video.id };
@@ -234,6 +235,8 @@ async function pickVisual(postId: number, brief: string, item: PlanItem, channel
   if (pick.media === "animation") {
     const made = await createAnimation({ postId, format: formatForChannel(channel), createdBy: "Cycle de la semaine" }).catch(() => ({ ok: false as const, error: "storyboard interrompu" }));
     if (made.ok) {
+      // The voice-over (lot 6) before the render; without it, the video still has its music.
+      if (voice) await addVoiceover(made.animation.id).catch(() => undefined);
       const render = await requestRender(made.animation.id).catch(() => ({ ok: false as const, error: "rendu non lancé" }));
       if (render.ok) return { ok: true, kind: "rendering", pick, animationId: made.animation.id };
     }

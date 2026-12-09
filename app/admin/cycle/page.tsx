@@ -268,6 +268,7 @@ export default async function CyclePage({ searchParams }: { searchParams: Promis
                   <label className="flex items-center gap-2"><input type="checkbox" name="cert" defaultChecked={publish.cert} />CISSP / CC</label>
                   <label className="flex items-center gap-2"><input type="checkbox" name="ia" defaultChecked={publish.ia} />Bâtisseur IA</label>
                 </fieldset>
+                <label className="flex items-center gap-2"><input type="checkbox" name="voice" defaultChecked={publish.voice} />Voix off sur les vidéos (MiniMax lit le texte des scènes)</label>
                 <button className={`${button} justify-self-start`}>Enregistrer</button>
               </form>
             </details>

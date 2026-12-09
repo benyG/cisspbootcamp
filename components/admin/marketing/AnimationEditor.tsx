@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, Clapperboard, Cloud, Copy, Download, Film, GalleryH
 import { useEffect, useMemo, useState, useTransition } from "react";
 
 import { generateSceneShots, makeAnimationVersions, refreshAnimation, renderAnimation, saveAnimation } from "@/app/admin/marketing/animations/actions";
+import { voiceUrl } from "@/lib/marketing/motion/voice";
 import { AnimationPlayer } from "@/components/admin/marketing/AnimationPlayer";
 import { ClipLibrary, clipUrl } from "@/lib/marketing/motion/clips";
 import { MUSIC, MUSIC_KEYS, type MusicKey } from "@/lib/marketing/motion/music";
@@ -98,7 +99,7 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
   });
 
   async function save(): Promise<AnimationView | null> {
-    const r = await saveAnimation({ id: animation.id, title, format, storyboard: { scenes, ...(music !== "none" ? { music } : {}), ...(seed !== undefined ? { seed } : {}), ...(sfx ? { sfx } : {}) } });
+    const r = await saveAnimation({ id: animation.id, title, format, storyboard: { scenes, ...(music !== "none" ? { music } : {}), ...(seed !== undefined ? { seed } : {}), ...(sfx ? { sfx } : {}), ...(animation.storyboard.voice ? { voice: animation.storyboard.voice } : {}) } });
     if (!r.ok) { setMessage({ ok: false, text: r.error }); return null; }
     setAnimation(r.animation);
     setScenes(r.animation.storyboard.scenes);
@@ -111,7 +112,7 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
   return (
     <div className="mt-4 grid gap-6 md:grid-cols-[minmax(0,20rem)_1fr]">
       <div className="flex flex-col items-center gap-3 md:sticky md:top-4 md:self-start">
-        <AnimationPlayer storyboard={preview} kit={kit} format={format} clips={clips} />
+        <AnimationPlayer storyboard={animation.storyboard.voice ? { ...preview, voice: animation.storyboard.voice } : preview} kit={kit} format={format} clips={clips} voice={animation.storyboard.voice ? voiceUrl(animation.id) : undefined} />
         <button type="button" className={`${ghost} w-full justify-center`} onClick={() => setSeed(newSeed())}><Shuffle className="size-4" aria-hidden />Changer de style (mêmes textes)</button>
         <button type="button" disabled={pending} className={`${ghost} w-full justify-center`} onClick={() => run(async () => {
           setMessage(null);
@@ -127,7 +128,7 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
             if (!saved) return;
             try {
               setProgress(0);
-              const { file, audio } = await exportMp4(saved.storyboard, kit, saved.format, setProgress, clips);
+              const { file, audio } = await exportMp4(saved.storyboard, kit, saved.format, setProgress, clips, saved.storyboard.voice ? voiceUrl(animation.id) : undefined);
               setLocal(URL.createObjectURL(file));
               await uploadMp4(saved.id, file);
               const fresh = await refreshAnimation({ id: saved.id });

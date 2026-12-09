@@ -9,13 +9,14 @@ import { iaDomain, iaUrl } from "@/lib/ia-domain";
 import { cohortFacts, factsForModel } from "@/lib/marketing/data";
 import { editorialForModel, loadEditorial } from "@/lib/marketing/editorial";
 import { ALL_DESTINATIONS, type Destination, type MarketingKind, destinationsFor, marketingKind } from "@/lib/marketing/plan";
-import { minimaxEnabled, startVideo, syncVideo } from "@/lib/minimax";
+import { generateSpeech, minimaxEnabled, startVideo, syncVideo } from "@/lib/minimax";
 import { safeEquals } from "@/lib/tokens";
 
 import { PROGRESS_DOTS, SIGNATURE } from "../brand";
 import { writeStoryboard } from "./ai";
 import type { MotionKit } from "./draw";
 import { distinctSeeds, newSeed, seedOf } from "./style";
+import { WORDS_PER_SECOND, narration } from "./voice";
 import { MAX_SHOTS, MOTION_FORMATS, type MotionFormat, type Storyboard, clipIds, displayUrl, formatForChannel, storyboardSchema } from "./storyboard";
 
 /**
@@ -393,4 +394,25 @@ export async function expireStaleRenders(now = new Date()): Promise<void> {
     where: { status: "rendering", renderRequestedAt: { lt: new Date(now.getTime() - RENDER_GIVE_UP_MINUTES * 60_000) } },
     data: { status: "failed", error: "Le rendu n'a pas abouti : relancez-le." },
   });
+}
+
+/**
+ * Gives an animation its voice-over (lot 6): the scenes' words (voice.ts)
+ * read by MiniMax, stored privately and referenced in the storyboard; the
+ * render mixes it over the music. A failure leaves the video without voice,
+ * never without its picture.
+ */
+export async function addVoiceover(id: number): Promise<Result<{ seconds: number }>> {
+  const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { storyboard: true } });
+  if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
+  const parsed = storyboardSchema.safeParse(JSON.parse(row.storyboard));
+  if (!parsed.success) return { ok: false, error: "Storyboard illisible." };
+  const text = narration(parsed.data);
+  if (!text) return { ok: false, error: "Rien à lire dans cette vidéo." };
+  const speech = await generateSpeech(text);
+  if (!speech.ok) return speech;
+  const file = await put(`marketing/voices/animation-${id}.mp3`, Buffer.from(speech.bytes), { access: "private", contentType: "audio/mpeg", addRandomSuffix: true });
+  const seconds = speech.seconds ?? Math.round((text.split(" ").length / WORDS_PER_SECOND) * 10) / 10;
+  await prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify({ ...parsed.data, voice: { pathname: file.pathname, seconds } }) } });
+  return { ok: true, seconds };
 }

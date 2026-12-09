@@ -147,6 +147,7 @@ export async function savePublishSettingsAction(formData: FormData) {
     maxPerWeek: Math.min(14, Math.max(0, int(formData.get("maxPerWeek")))),
     cert: formData.get("cert") === "on",
     ia: formData.get("ia") === "on",
+    voice: formData.get("voice") === "on",
   });
   await prisma.actionLog.create({ data: { type: "cycle_publish_settings_saved", payload: { before, after } } });
   revalidatePath("/admin/cycle");

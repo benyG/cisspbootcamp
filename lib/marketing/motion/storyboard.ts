@@ -132,6 +132,8 @@ export const storyboardSchema = z
     seed: z.number().int().min(0).max(2_147_483_647).optional(),
     /** Sound cues on the animation's events (Ben, 08/12: whooshes, ticks, a chime), mixed under the music. Absent = none. */
     sfx: z.boolean().optional(),
+    /** The voice-over (lot 6): an MP3 in private storage, read by the render and mixed over the music. Absent = none. */
+    voice: z.object({ pathname: z.string().max(255), seconds: z.number().min(0).max(120) }).optional(),
   })
   .refine((s) => s.scenes[s.scenes.length - 1]?.type === "cta", { message: "La dernière scène est toujours l'appel à l'action." })
   .refine((s) => s.scenes.filter((x) => x.type === "cta").length === 1, { message: "Un seul appel à l'action, à la fin." })
