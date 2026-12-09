@@ -554,6 +554,21 @@ model LinkedinCredential {
   @@map("linkedin_credentials")
 }
 
+/// Lot 8: the Facebook Page (and its Instagram professional account) the system publishes on.
+model MetaCredential {
+  id               Int      @id @default(1)
+  pageId           String   @map("page_id") @db.VarChar(40)
+  pageName         String   @map("page_name") @db.VarChar(180)
+  /// Page access token, AES-256-GCM (lib/crypto.ts); derived from a long-lived user token, it does not expire on its own.
+  pageTokenSealed  String   @map("page_token_sealed") @db.Text
+  /// The Instagram professional account linked to the Page, if any.
+  igUserId         String?  @map("ig_user_id") @db.VarChar(40)
+  igUsername       String?  @map("ig_username") @db.VarChar(80)
+  connectedAt      DateTime @default(now()) @map("connected_at")
+
+  @@map("meta_credentials")
+}
+
 model GoogleCredential {
   id                 Int    @id @default(1)
   /// Account that completed the OAuth consent — may differ from ADMIN_EMAIL.

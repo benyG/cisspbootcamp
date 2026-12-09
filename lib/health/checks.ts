@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { iaDomain } from "@/lib/ia-domain";
 import { linkedinConfigured } from "@/lib/linkedin";
+import { metaConfigured } from "@/lib/meta";
 import { MARKETING_MODEL } from "@/lib/marketing/ai";
 
 /**
@@ -140,6 +141,24 @@ export const CHECKS: Check[] = [
       if (!res.ok) return { status: "warn", detail: `LinkedIn a répondu ${res.status}.` };
       const days = Math.floor((credential.expiresAt.getTime() - Date.now()) / DAY_MS);
       return days < 7 ? { status: "warn", detail: `Connecté (${credential.name}), expire dans ${days} jour${days > 1 ? "s" : ""}.`, fix: ["Admin › Paramètres › LinkedIn › Reconnecter dès maintenant."] } : { status: "ok", detail: `Connecté (${credential.name}), encore ${days} jours.` };
+    },
+  },
+  {
+    id: "meta",
+    name: "Facebook et Instagram",
+    role: "Publication sur la Page Facebook et le compte Instagram (lot 8)",
+    href: "/admin/parametres/meta",
+    run: async () => {
+      if (!metaConfigured()) return { status: "off", detail: "Application Meta non configurée : rien ne se publie sur Facebook ni Instagram.", fix: ["Suivez docs/SETUP-META.md (30 à 45 minutes).", vercelEnv(["META_APP_ID", "META_APP_SECRET"])] };
+      const credential = await prisma.metaCredential.findUnique({ where: { id: 1 } });
+      if (!credential) return { status: "warn", detail: "Aucune Page connectée : rien ne se publie seul.", fix: ["Admin › Paramètres › Facebook et Instagram › Connecter."] };
+      const token = decrypt(credential.pageTokenSealed, loadKey(env.GOOGLE_TOKEN_ENCRYPTION_KEY));
+      const res = await timed(`https://graph.facebook.com/${env.META_GRAPH_VERSION}/${credential.pageId}?${new URLSearchParams({ fields: "id,name", access_token: token })}`);
+      if (res.status === 400 || res.status === 401 || res.status === 403) return { status: "fail", detail: "Meta refuse l’accès enregistré à la Page.", fix: ["Admin › Paramètres › Facebook et Instagram › Reconnecter, en acceptant toutes les autorisations."] };
+      if (!res.ok) return { status: "warn", detail: `Meta a répondu ${res.status}.` };
+      return credential.igUserId
+        ? { status: "ok", detail: `Page « ${credential.pageName} » et Instagram @${credential.igUsername ?? "lié"} connectés.` }
+        : { status: "warn", detail: `Page « ${credential.pageName} » connectée, mais aucun compte Instagram professionnel lié : Instagram ne reçoit rien.`, fix: ["Liez le compte Instagram à la Page (docs/SETUP-META.md, étape 1), puis Reconnecter."] };
     },
   },
   {
