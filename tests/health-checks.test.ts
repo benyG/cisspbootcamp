@@ -12,7 +12,7 @@ const db = vi.hoisted(() => ({
 const settings = vi.hoisted(() => new Map<string, unknown>());
 const spend = vi.hoisted(() => ({ spentUsd: 0, budgetUsd: 30 }));
 vi.mock("@/lib/ai-usage-server", () => ({ aiSpendThisMonth: vi.fn(async () => ({ ...spend, month: "2026-12", byFeature: {}, calls: 0 })) }));
-const speech = vi.hoisted(() => ({ generateSpeech: vi.fn(async (_text: string) => ({ ok: true, bytes: new Uint8Array(1), seconds: 0.5 }) as { ok: true; bytes: Uint8Array; seconds: number } | { ok: false; error: string }) }));
+const speech = vi.hoisted(() => ({ generateSpeech: vi.fn(async (...args: [string]) => (void args, { ok: true, bytes: new Uint8Array(1), seconds: 0.5 }) as { ok: true; bytes: Uint8Array; seconds: number } | { ok: false; error: string }) }));
 vi.mock("@/lib/minimax", () => speech);
 const alerts = vi.hoisted(() => ({ reportIntegrationSuccess: vi.fn(async () => undefined) }));
 vi.mock("@/lib/integration-alerts-server", () => alerts);
