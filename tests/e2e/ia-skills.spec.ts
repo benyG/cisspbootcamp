@@ -3,7 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 
-import manifest from "../../training/ia-v2/releases/manifest.json";
+import manifest from "../../training/ia-v2/skills-manifest.json";
 
 test("les archives IA sont réservées aux participants payés de la cohorte", async ({ page, request }) => {
   const db = new PrismaClient();

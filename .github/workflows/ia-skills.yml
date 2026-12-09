@@ -39,13 +39,6 @@ jobs:
       - name: Check PowerPoint relationships and notes
         run: python training/ia-v2/presentations/validate.py
       - name: Build and verify archives
-        run: python training/ia-v2/package-skills.py
-      - name: Compare published archive inputs with rebuilt packages
-        run: diff -r training/ia-v2/releases training/ia-v2/dist
-      - name: Upload pilot archives
-        uses: actions/upload-artifact@v4
-        with:
-          name: batisseur-ia-skills-pilot
-          path: training/ia-v2/dist/
-          if-no-files-found: error
-          retention-days: 30
+        run: |
+          node training/ia-v2/package-skills.mjs
+          python training/ia-v2/package-skills.py

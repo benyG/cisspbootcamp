@@ -25,3 +25,5 @@ Les archives privées sont intégrées au calendrier Bâtisseur IA. Le serveur r
 ## Intégration
 
 PR [#151](https://github.com/benyG/cisspbootcamp/pull/151). Le test navigateur ciblé confirme cinq téléchargements avec empreintes conformes, le refus d’un jeton inconnu, le refus avant paiement et après révocation, et l’absence de lien pour l’inscription non payée. Les neuf tests navigateur existants ont également réussi sur la première compilation de la branche.
+
+La version candidate 1.0.0-rc.3 génère les ZIP à la compilation sans les suivre dans Git ni publier d’artefact sur le dépôt public. Les ZIP générés de rc.2 figurent dans un commit intermédiaire de la branche de travail et ne contiennent que les sources de skills présentes dans le dépôt.

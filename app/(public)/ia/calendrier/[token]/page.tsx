@@ -10,7 +10,7 @@ import { eyebrow, shell } from "@/components/landing/sections";
 import { storedBrief } from "@/lib/ia-brief-schema";
 import { canDownloadIaSkills, planByToken } from "@/lib/ia-plan-server";
 import { iaPath } from "@/lib/ia-domain";
-import manifest from "@/training/ia-v2/releases/manifest.json";
+import manifest from "@/training/ia-v2/skills-manifest.json";
 import { IA_JOURNEES, JOURNEES } from "@/lib/ia-days";
 
 export const metadata: Metadata = { title: "Mon calendrier · Bâtisseur IA", robots: { index: false, follow: false } };
