@@ -1,0 +1,2 @@
+# Fixtures opérationnelles fictives
+Les fichiers JSON servent aux ateliers J3–J6. Copier le registre avant toute mutation. Aucun accès externe, aucune donnée personnelle. Les résultats attendus ne sont pas des preuves d'exécution.
