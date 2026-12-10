@@ -1,0 +1,117 @@
+{
+  "title": "À vous de choisir",
+  "storyboard": {
+    "scenes": [
+      {
+        "type": "shot",
+        "seconds": 2,
+        "shot": "[Static shot] Awa, a West African woman in her thirties with short natural hair, wearing a navy-blue shirt, at a bright small-office desk with a laptop and a coffee cup. She looks at her laptop, finger hovering over the trackpad, hesitating.",
+        "beat": {
+          "action": "Awa hésite, le doigt au-dessus du pavé tactile.",
+          "reveal": "Il manque quelque chose.",
+          "cut": "rupture"
+        },
+        "audio": {
+          "line": "Une demande. Sans la pièce.",
+          "silence": false
+        },
+        "caption": "Une demande. Sans la pièce annoncée."
+      },
+      {
+        "type": "list",
+        "seconds": 2.5,
+        "beat": {
+          "action": "Les trois options arrivent ; rien n'est encore tranché.",
+          "reveal": "Le spectateur choisit.",
+          "cut": "reveal"
+        },
+        "audio": {
+          "line": "Vous faites quoi ?",
+          "silence": false
+        },
+        "title": "Vous faites quoi ?",
+        "items": [
+          "Répondre de mémoire",
+          "Relancer plus tard",
+          "Laisser l'outil vérifier"
+        ]
+      },
+      {
+        "type": "decision",
+        "seconds": 4.5,
+        "beat": {
+          "action": "Les conséquences apparaissent, puis la bonne option s'allume.",
+          "reveal": "La troisième évite l'aller-retour.",
+          "cut": "match"
+        },
+        "audio": {
+          "line": "De mémoire, un devis faux. Plus tard, le client attend. Avec l'outil…",
+          "silence": false
+        },
+        "title": "Vous faites quoi ?",
+        "items": [
+          "Répondre de mémoire",
+          "Relancer plus tard",
+          "Laisser l'outil vérifier"
+        ],
+        "rows": [
+          "Un devis faux, à refaire",
+          "La demande attend, le client aussi",
+          "La pièce manquante est signalée"
+        ],
+        "answer": 3
+      },
+      {
+        "type": "flow",
+        "seconds": 4,
+        "beat": {
+          "action": "Un signal parcourt le circuit et s'arrête à « Votre accord ».",
+          "reveal": "La réponse attend la validation.",
+          "cut": "reaction"
+        },
+        "audio": {
+          "line": "La pièce manquante est signalée, la réponse est prête.",
+          "silence": false
+        },
+        "title": "Avec l'outil",
+        "items": [
+          "Pièce signalée",
+          "Réponse préparée",
+          "Votre accord"
+        ],
+        "caption": "Rien ne part sans votre accord."
+      },
+      {
+        "type": "shot",
+        "seconds": 1.5,
+        "shot": "[Static shot] Awa, a West African woman in her thirties with short natural hair, wearing a navy-blue shirt, at a bright small-office desk with a laptop and a coffee cup. She leans back in her chair and exhales, relieved, a small smile.",
+        "beat": {
+          "action": "Awa se cale dans son fauteuil et souffle.",
+          "reveal": "Le soulagement.",
+          "cut": "breathe"
+        },
+        "audio": {
+          "line": "",
+          "silence": true
+        },
+        "caption": ""
+      },
+      {
+        "type": "cta",
+        "seconds": 3,
+        "audio": {
+          "line": "Faites le diagnostic : trois minutes.",
+          "silence": false
+        },
+        "text": "Repérez en 3 minutes les tâches à confier",
+        "button": "Faire le diagnostic",
+        "url": "batisseur-ia.com/diagnostic"
+      }
+    ],
+    "concept": {
+      "treatment": "On pose le choix au spectateur devant la demande sans pièce jointe, on montre la conséquence de la bonne option, puis le soulagement d'Awa.",
+      "tone": "tendu"
+    },
+    "music": "dynamique"
+  }
+}

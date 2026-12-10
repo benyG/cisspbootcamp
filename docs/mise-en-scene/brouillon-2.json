@@ -1,0 +1,126 @@
+{
+  "title": "Le résultat d'abord",
+  "storyboard": {
+    "scenes": [
+      {
+        "type": "hook",
+        "seconds": 1.5,
+        "beat": {
+          "action": "Le résultat d'abord, en grand.",
+          "reveal": "Un problème a été repéré.",
+          "cut": "reveal"
+        },
+        "audio": {
+          "line": "Pièce jointe manquante.",
+          "silence": false
+        },
+        "text": "Pièce jointe manquante.",
+        "keyword": "manquante"
+      },
+      {
+        "type": "messages",
+        "seconds": 2.5,
+        "beat": {
+          "action": "Deux notifications arrivent, sèches.",
+          "reveal": "La réponse est déjà prête.",
+          "cut": "flashback"
+        },
+        "audio": {
+          "line": "La réponse est déjà prête.",
+          "silence": false
+        },
+        "title": "Alerte du tri",
+        "items": [
+          "Demande de devis : pièce introuvable",
+          "Réponse prête, en attente de validation"
+        ]
+      },
+      {
+        "type": "messages",
+        "seconds": 3,
+        "beat": {
+          "action": "Retour au message d'origine.",
+          "reveal": "Tout part d'une phrase familière.",
+          "cut": "accelerate"
+        },
+        "audio": {
+          "line": "Tout part d'un message comme celui-ci.",
+          "silence": false
+        },
+        "title": "Reçu à 8 h 12",
+        "items": [
+          "Bonjour, voici ma demande de devis.",
+          "Tout est dans la pièce jointe.",
+          "Pièces jointes : aucune"
+        ]
+      },
+      {
+        "type": "flow",
+        "seconds": 4,
+        "beat": {
+          "action": "Un signal parcourt les quatre étapes.",
+          "reveal": "Le circuit s'arrête avant l'envoi.",
+          "cut": "reveal"
+        },
+        "audio": {
+          "line": "Il lit, il vérifie, il prépare… puis il attend.",
+          "silence": false
+        },
+        "title": "Ce que fait l'outil",
+        "items": [
+          "Lire la demande",
+          "Vérifier les pièces",
+          "Préparer la réponse",
+          "Attendre votre accord"
+        ],
+        "caption": "Rien ne part sans votre validation."
+      },
+      {
+        "type": "shot",
+        "seconds": 2,
+        "shot": "[Push in] Awa, a West African woman in her thirties with short natural hair, wearing a navy-blue shirt, at a bright small-office desk with a laptop and a coffee cup. She reads the prepared reply on her laptop, nods once and clicks.",
+        "beat": {
+          "action": "Awa relit la réponse, hoche la tête et valide.",
+          "reveal": "La personne décide.",
+          "cut": "breathe"
+        },
+        "audio": {
+          "line": "",
+          "silence": true
+        },
+        "caption": "Vous relisez. Vous validez."
+      },
+      {
+        "type": "statement",
+        "seconds": 3,
+        "beat": {
+          "action": "La phrase s'installe.",
+          "reveal": "Le bénéfice, en une ligne.",
+          "cut": "rupture"
+        },
+        "audio": {
+          "line": "Repérer ce qui manque, avant de relancer.",
+          "silence": false
+        },
+        "text": "Repérer ce qui manque avant de perdre une journée à relancer.",
+        "keyword": "manque"
+      },
+      {
+        "type": "cta",
+        "seconds": 3,
+        "audio": {
+          "line": "Faites le diagnostic : trois minutes.",
+          "silence": false
+        },
+        "text": "Repérez en 3 minutes les tâches à confier",
+        "button": "Faire le diagnostic",
+        "url": "batisseur-ia.com/diagnostic"
+      }
+    ],
+    "concept": {
+      "treatment": "On ouvre sur l'alerte déjà levée, puis on remonte au message d'origine et au circuit qui l'a repéré ; Awa n'apparaît qu'au moment de valider.",
+      "tone": "sobre"
+    },
+    "music": "calme"
+  }
+}

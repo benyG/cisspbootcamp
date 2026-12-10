@@ -1,0 +1,127 @@
+{
+  "title": "Le trombone absent",
+  "storyboard": {
+    "scenes": [
+      {
+        "type": "shot",
+        "seconds": 2,
+        "shot": "[Static shot] Awa, a West African woman in her thirties with short natural hair, wearing a navy-blue shirt, at a bright small-office desk with a laptop and a coffee cup. She reads an email, then slowly leans toward the screen, eyebrows raised.",
+        "beat": {
+          "action": "Awa lit un e-mail, puis se penche lentement vers l'écran.",
+          "reveal": "Le client annonce une pièce jointe.",
+          "cut": "reveal"
+        },
+        "audio": {
+          "line": "",
+          "silence": true
+        },
+        "caption": "« Tout est dans la pièce jointe. »"
+      },
+      {
+        "type": "messages",
+        "seconds": 3.5,
+        "beat": {
+          "action": "Le message à l'écran, et la ligne des pièces jointes : vide.",
+          "reveal": "Il n'y a pas de pièce jointe.",
+          "cut": "reaction"
+        },
+        "audio": {
+          "line": "",
+          "silence": true
+        },
+        "title": "Nouveau message",
+        "items": [
+          "Bonjour, voici ma demande de devis.",
+          "Tout est dans la pièce jointe.",
+          "Pièces jointes : aucune"
+        ]
+      },
+      {
+        "type": "shot",
+        "seconds": 1.5,
+        "shot": "[Static shot] Close-up of Awa, a West African woman in her thirties with short natural hair, wearing a navy-blue shirt, at a bright small-office desk with a laptop and a coffee cup. She lifts her eyes from the screen and stares into the room, deadpan, without a word.",
+        "beat": {
+          "action": "Gros plan : Awa relève les yeux, impassible.",
+          "reveal": "Elle connaît la scène par cœur.",
+          "cut": "rupture"
+        },
+        "audio": {
+          "line": "",
+          "silence": true
+        },
+        "caption": ""
+      },
+      {
+        "type": "product",
+        "seconds": 3.5,
+        "beat": {
+          "action": "La fiche de la demande se remplit ; la pièce est signalée introuvable.",
+          "reveal": "L'outil a vu ce qui manque.",
+          "cut": "accelerate"
+        },
+        "audio": {
+          "line": "Cette fois, l'outil repère ce qui manque.",
+          "silence": false
+        },
+        "title": "Cette fois, l'outil vérifie",
+        "caption": "La pièce manquante est repérée.",
+        "heading": "Demande de devis",
+        "rows": [
+          "Pièce annoncée : introuvable",
+          "Statut : à compléter"
+        ],
+        "button": "Préparer la réponse"
+      },
+      {
+        "type": "messages",
+        "seconds": 4,
+        "beat": {
+          "action": "La réponse s'écrit, puis reste en attente.",
+          "reveal": "Rien ne part sans Awa.",
+          "cut": "match"
+        },
+        "audio": {
+          "line": "Il prépare la réponse… et attend votre accord.",
+          "silence": false
+        },
+        "title": "Réponse préparée",
+        "items": [
+          "Bonjour, il manque la pièce jointe annoncée.",
+          "Pouvez-vous nous la renvoyer ?",
+          "En attente de votre validation"
+        ]
+      },
+      {
+        "type": "shot",
+        "seconds": 2,
+        "shot": "[Push in] Awa, a West African woman in her thirties with short natural hair, wearing a navy-blue shirt, at a bright small-office desk with a laptop and a coffee cup. She clicks once on the trackpad, then takes a sip of coffee with a small smile.",
+        "beat": {
+          "action": "Awa valide d'un clic et boit une gorgée de café.",
+          "reveal": "Elle garde la décision.",
+          "cut": "breathe"
+        },
+        "audio": {
+          "line": "Vous gardez la main.",
+          "silence": false
+        },
+        "caption": "Validé."
+      },
+      {
+        "type": "cta",
+        "seconds": 3,
+        "audio": {
+          "line": "Faites le diagnostic : trois minutes.",
+          "silence": false
+        },
+        "text": "Repérez en 3 minutes les tâches à confier",
+        "button": "Faire le diagnostic",
+        "url": "batisseur-ia.com/diagnostic"
+      }
+    ],
+    "concept": {
+      "treatment": "Une situation jouée : on tient un silence sur la pièce jointe qui n'existe pas, puis l'outil la repère et prépare la réponse qu'Awa valide.",
+      "tone": "drole"
+    },
+    "music": "dynamique"
+  }
+}

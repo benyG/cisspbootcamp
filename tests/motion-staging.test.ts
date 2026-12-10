@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/ai/writer", () => ({ writeText: vi.fn() }));
@@ -8,7 +10,7 @@ import { sfxCues } from "@/lib/marketing/motion/sfx";
 import { studioCut, treatmentPlans, treatmentsOf, withTreatments } from "@/lib/marketing/motion/staging";
 import { type RawScene, type Storyboard, normalizeStoryboard, storyboardSchema } from "@/lib/marketing/motion/storyboard";
 import { CUT_TRANSITION, RANDOM_TRANSITIONS, planStyle, stagedStyle, styleSignature } from "@/lib/marketing/motion/style";
-import { narration, stagedNarration } from "@/lib/marketing/motion/voice";
+import { fitLine, narration, stagedNarration } from "@/lib/marketing/motion/voice";
 
 const raw = (over: Partial<RawScene>): RawScene => ({ type: "hook", seconds: 3, text: "", keyword: "", value: "", label: "", title: "", items: [], caption: "", heading: "", rows: [], button: "", url: "", ...over });
 
@@ -83,7 +85,9 @@ describe("cuts that tell something", () => {
 describe("what is heard", () => {
   it("speaks each plan's line and pauses over the silent ones", () => {
     const text = stagedNarration(STAGED);
-    expect(text.startsWith("<#1.70#>")).toBe(true);
+    // The silent opening plan is one pause, then the voice comes in on the demo.
+    expect(text.startsWith("<#1.70#> L'outil repère ce qui manque.")).toBe(true);
+    expect(stagedNarration({ scenes: [STAGED.scenes[0]!, { ...STAGED.scenes[0]!, seconds: 1.5 }, STAGED.scenes[1]!] })).toMatch(/^<#3\.20#> L'outil/);
     expect(text).toContain("L'outil repère ce qui manque.");
     expect(narration(STAGED)).toBe(text);
     expect(text).not.toContain("Tout est dans la pièce jointe");
@@ -92,6 +96,12 @@ describe("what is heard", () => {
   it("cuts a line longer than its plan", () => {
     const sb = { scenes: [{ ...STAGED.scenes[1]!, seconds: 1, audio: { line: "Une phrase beaucoup trop longue pour une seule seconde de plan", silence: false } }] };
     expect(stagedNarration(sb as Storyboard).split(" ").length).toBeLessThanOrEqual(3);
+  });
+
+  it("keeps whole sentences when a line runs over, and never doubles the punctuation", () => {
+    expect(fitLine("De mémoire, un devis faux. Plus tard, le client attend. Avec l'outil, tout change ici.", 10)).toBe("De mémoire, un devis faux. Plus tard, le client attend.");
+    expect(fitLine("Une phrase beaucoup trop longue pour la place.", 3)).toBe("Une phrase beaucoup…");
+    expect(fitLine("Court.", 3)).toBe("Court.");
   });
 
   it("knows where the music must bow out", () => {
@@ -152,5 +162,26 @@ describe("the model's treatments", () => {
     expect(out[0]!.storyboard.concept).toEqual({ treatment: "Un silence sur l'absence, puis l'outil.", tone: "drole" });
     expect(out[0]!.storyboard.music).toBe("dynamique");
     expect(out[0]!.storyboard.scenes[2]).toMatchObject({ type: "cta", url: "batisseur-ia.com/diagnostic" });
+  });
+});
+
+describe("the three test drafts (tests/fixtures/mise-en-scene-brouillons.json)", () => {
+  const drafts = parseTreatments(readFileSync("tests/fixtures/mise-en-scene-brouillons.json", "utf8"), { kind: "ia", destination: { forModel: "le diagnostic", url: "batisseur-ia.com/diagnostic" } });
+
+  it("are three valid staged storyboards with the same call to action", () => {
+    expect(drafts.map((d) => d.title)).toEqual(["Le trombone absent", "Le résultat d'abord", "À vous de choisir"]);
+    for (const d of drafts) {
+      expect(storyboardSchema.safeParse(d.storyboard).success).toBe(true);
+      expect(d.storyboard.scenes.at(-1)).toMatchObject({ type: "cta", button: "Faire le diagnostic", url: "batisseur-ia.com/diagnostic" });
+      expect(d.storyboard.scenes.filter((s) => s.type === "shot").length).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it("differ in construction: opening, tone and where the person appears", () => {
+    // A silent filmed situation, the result in big letters, a filmed hesitation with a voice.
+    expect(drafts.map((d) => [d.storyboard.scenes[0]!.type, Boolean(d.storyboard.scenes[0]!.audio?.silence)])).toEqual([["shot", true], ["hook", false], ["shot", false]]);
+    expect(new Set(drafts.map((d) => d.storyboard.concept!.tone)).size).toBe(3);
+    expect(drafts.map((d) => d.storyboard.scenes.findIndex((s) => s.type === "shot"))).toEqual([0, 4, 0]);
+    expect(drafts.map((d) => d.storyboard.scenes.map((s) => s.type).join(">"))).toEqual([...new Set(drafts.map((d) => d.storyboard.scenes.map((s) => s.type).join(">")))]);
   });
 });
