@@ -13,10 +13,11 @@ import { generateSpeech, minimaxEnabled, startVideo, syncVideo } from "@/lib/min
 import { safeEquals } from "@/lib/tokens";
 
 import { PROGRESS_DOTS, SIGNATURE } from "../brand";
-import { writeStoryboard } from "./ai";
+import { writeStoryboard, writeTreatments } from "./ai";
 import type { MotionKit } from "./draw";
 import { distinctSeeds, newSeed, seedOf } from "./style";
 import { WORDS_PER_SECOND, narration } from "./voice";
+import { studioCut, treatmentsOf, type StoredTreatment, withTreatments } from "./staging";
 import { MAX_SHOTS, MOTION_FORMATS, type MotionFormat, type Storyboard, clipIds, displayUrl, formatForChannel, storyboardSchema } from "./storyboard";
 
 /**
@@ -123,9 +124,9 @@ type Result<T> = ({ ok: true } & T) | { ok: false; error: string };
 /** Writes the storyboard with Claude and keeps it as a draft. Nothing is published. */
 export async function createAnimation(input: CreateInput): Promise<Result<{ animation: AnimationView; warning?: string }>> {
   let cohortId = input.cohortId ?? null;
-  let post: { id: number; text: string; topic: string | null; destination: string; channel: string } | null = null;
+  let post: { id: number; text: string; topic: string | null; destination: string; channel: string; video: string | null } | null = null;
   if (input.postId) {
-    const row = await prisma.marketingPost.findUnique({ where: { id: input.postId }, select: { id: true, text: true, topic: true, destination: true, channel: true, cohortId: true } });
+    const row = await prisma.marketingPost.findUnique({ where: { id: input.postId }, select: { id: true, text: true, topic: true, destination: true, channel: true, cohortId: true, video: true } });
     if (!row) return { ok: false, error: `Aucun post n°${input.postId}.` };
     post = row;
     cohortId = row.cohortId ?? cohortId;
@@ -148,6 +149,8 @@ export async function createAnimation(input: CreateInput): Promise<Result<{ anim
     brief: input.brief?.trim() || undefined,
     destination: { forModel: ALL_DESTINATIONS[destination].forModel, url: displayUrl(destinationUrl(destination)) },
     footage: Boolean(input.footage),
+    // The post's TikTok cut, when the Studio wrote one: the animation follows it (it used to be ignored).
+    cut: studioCut(post?.video) ?? undefined,
   });
   if (!written.ok) return written;
   const row = await prisma.marketingAnimation.create({
@@ -166,6 +169,74 @@ export async function createAnimation(input: CreateInput): Promise<Result<{ anim
     const animation = await getAnimation(row.id);
     return { ok: true, animation: animation!, ...(shots.ok ? {} : { warning: shots.error }) };
   }
+  return { ok: true, animation: await withClips(row) };
+}
+
+/** What a post's treatments need: the post, its facts and its destination. */
+async function postContext(postId: number) {
+  const post = await prisma.marketingPost.findUnique({ where: { id: postId }, select: { id: true, text: true, topic: true, destination: true, channel: true, cohortId: true, video: true } });
+  if (!post) return { ok: false as const, error: `Aucun post n°${postId}.` };
+  if (!post.cohortId) return { ok: false as const, error: "Ce post n'est lié à aucune cohorte : les faits manquent." };
+  const facts = await cohortFacts(post.cohortId);
+  if (!facts) return { ok: false as const, error: `Aucune cohorte n°${post.cohortId}.` };
+  const kind = marketingKind(facts.program);
+  const destination = post.destination as Destination;
+  if (!(destination in destinationsFor(kind))) return { ok: false as const, error: "La destination du post ne correspond pas à ce programme." };
+  return { ok: true as const, post, facts, kind, destination };
+}
+
+/**
+ * The Studio's staging (Ben, 10/12): 1 to 3 treatments of a post, each an
+ * idea of staging cut plan by plan, kept on the post. Nothing is created
+ * in the library and nothing is published; Ben picks one and mounts it.
+ */
+export async function proposeTreatments(input: { postId: number; count?: number; brief?: string }): Promise<Result<{ treatments: StoredTreatment[] }>> {
+  const ctx = await postContext(input.postId);
+  if (!ctx.ok) return ctx;
+  const line = await loadEditorial(ctx.kind);
+  const written = await writeTreatments({
+    kind: ctx.kind,
+    facts: factsForModel(ctx.facts),
+    editorial: editorialForModel(line),
+    post: ctx.post.text,
+    topic: ctx.post.topic ?? undefined,
+    brief: input.brief?.trim() || undefined,
+    cut: studioCut(ctx.post.video) ?? undefined,
+    destination: { forModel: ALL_DESTINATIONS[ctx.destination].forModel, url: displayUrl(destinationUrl(ctx.destination)) },
+    count: input.count ?? 3,
+  });
+  if (!written.ok) return written;
+  await prisma.marketingPost.update({ where: { id: ctx.post.id }, data: { video: withTreatments(ctx.post.video, written.treatments) } });
+  return { ok: true, treatments: written.treatments };
+}
+
+/** The treatments kept on a post (Studio). */
+export async function postTreatments(postId: number): Promise<StoredTreatment[]> {
+  const post = await prisma.marketingPost.findUnique({ where: { id: postId }, select: { video: true } });
+  return treatmentsOf(post?.video);
+}
+
+/**
+ * « Monter ce découpage » (Ben, 10/12): the chosen treatment becomes an
+ * animation draft exactly as written, plan for plan, with its staging; no
+ * new generation. It opens in the editor, where durations, cuts,
+ * transitions and silences stay adjustable.
+ */
+export async function stageTreatment(input: { postId: number; index: number; format?: MotionFormat; createdBy: string }): Promise<Result<{ animation: AnimationView }>> {
+  const post = await prisma.marketingPost.findUnique({ where: { id: input.postId }, select: { id: true, channel: true, cohortId: true, cohort: { select: { program: true } }, video: true } });
+  if (!post) return { ok: false, error: `Aucun post n°${input.postId}.` };
+  const chosen = treatmentsOf(post.video)[input.index];
+  if (!chosen) return { ok: false, error: "Ce découpage n'existe plus : proposez de nouvelles mises en scène." };
+  const row = await prisma.marketingAnimation.create({
+    data: {
+      postId: post.id,
+      kind: marketingKind(post.cohort?.program ?? "cissp"),
+      format: input.format ?? formatForChannel(post.channel),
+      title: chosen.title,
+      storyboard: JSON.stringify({ ...chosen.storyboard, seed: chosen.storyboard.seed ?? newSeed(), sfx: chosen.storyboard.sfx ?? true }),
+      createdBy: input.createdBy.slice(0, 80),
+    },
+  });
   return { ok: true, animation: await withClips(row) };
 }
 
@@ -189,7 +260,8 @@ export async function generateShots(id: number, sceneIndexes?: number[]): Promis
   const started: number[] = [];
   const errors: string[] = [];
   for (const { sc, i } of wanted) {
-    const r = await startVideo({ postId: row.postId, animationId: row.id }, sc.shot!, null, view.kind);
+    // A filmed plan in the foreground is a performance (a gesture, a reaction); behind text, a calm shot.
+    const r = await startVideo({ postId: row.postId, animationId: row.id }, sc.shot!, null, view.kind, sc.type === "shot" ? "performance" : "background");
     if (r.ok) {
       scenes[i]!.clip = r.id;
       started.push(r.id);
