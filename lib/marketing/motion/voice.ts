@@ -52,6 +52,23 @@ const words = (t: string) => (t ? t.split(" ").length : 0);
 /** MiniMax's pause mark, in seconds (0.01 to 99.99). */
 const pause = (seconds: number) => (seconds >= 0.1 ? `<#${Math.min(99.99, seconds).toFixed(2)}#>` : "");
 
+/** A line may run a quarter over its plan; the next pause absorbs it. */
+export const LINE_TOLERANCE = 1.25;
+
+/** A line within `max` words: whole sentences when they fit, else cut with « … ». Pure. */
+export function fitLine(line: string, max: number): string {
+  if (!line || words(line) <= max) return line;
+  const sentences = line.match(/[^.!?…]+[.!?…]+/g) ?? [];
+  let kept = "";
+  for (const s of sentences) {
+    const next = `${kept} ${s.trim()}`.trim();
+    if (words(next) > max) break;
+    kept = next;
+  }
+  if (kept) return kept;
+  return `${line.split(" ").slice(0, max).join(" ").replace(/[.,;:!?…]+$/, "")}…`;
+}
+
 /**
  * The staged narration (Ben, 10/12): each plan says its own line, then the
  * voice waits for the next plan; a plan staged in silence is a pause of its
@@ -61,19 +78,24 @@ const pause = (seconds: number) => (seconds >= 0.1 ? `<#${Math.min(99.99, second
 export function stagedNarration(storyboard: Pick<Storyboard, "scenes">, delay = 0.3): string {
   const out: string[] = [];
   let lag = -delay;
+  // Silences next to each other make one pause.
+  let waiting = 0;
+  const say = (text: string) => {
+    if (waiting > 0) out.push(pause(waiting));
+    waiting = 0;
+    out.push(text);
+  };
   for (const scene of storyboard.scenes) {
     const line = scene.audio ? (scene.audio.silence ? "" : sentence(scene.audio.line)) : sentence(spoken(scene).join(" "));
-    // A line longer than its plan is cut at the plan's length.
-    const fit = line ? line.split(" ").slice(0, Math.max(1, Math.floor(scene.seconds * WORDS_PER_SECOND))).join(" ") : "";
-    const said = fit && fit !== line ? `${fit.replace(/[,;:]$/, "")}…` : fit;
+    const said = fitLine(line, Math.max(1, Math.floor(scene.seconds * WORDS_PER_SECOND * LINE_TOLERANCE)));
     const spokenSeconds = words(said) / WORDS_PER_SECOND;
     const rest = scene.seconds - spokenSeconds + lag;
     lag = 0;
-    if (said) out.push(said);
-    if (rest > 0) out.push(pause(rest));
+    if (said) say(said);
+    if (rest > 0) waiting += rest;
     else lag = rest;
   }
-  return out.filter(Boolean).join(" ").replace(/\s*(<#[\d.]+#>)\s*$/, "").trim();
+  return out.filter(Boolean).join(" ").trim();
 }
 
 /** Whether a storyboard says, plan by plan, what is heard. */

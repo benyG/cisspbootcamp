@@ -228,7 +228,7 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
               </div>
               <SceneFields scene={scene} onChange={(c) => patch(i, c)} />
               <SceneStaging scene={scene} previous={i > 0 ? scenes[i - 1] : undefined} last={i === scenes.length - 1} onChange={(c) => patch(i, c)} />
-              {animation.postId && check.success && (
+              {animation.postId && check.success && scene.type !== "shot" && (
                 <button type="button" disabled={pending} className={`${ghost} mt-2`} onClick={() => run(async () => {
                   setMessage(null);
                   try {
@@ -275,9 +275,9 @@ function SceneBackground({ scene, known, available, busy, onChange, onGenerate }
   const current = scene.clip ? known.get(scene.clip) : undefined;
   return (
     <div className="mt-3 grid min-w-0 gap-2 rounded-lg bg-slate-50 p-2.5">
-      <label className="flex min-w-0 flex-col gap-1"><span className="flex items-center gap-1.5 font-semibold"><Clapperboard className="size-4" aria-hidden />Fond de la scène</span>
+      <label className="flex min-w-0 flex-col gap-1"><span className="flex items-center gap-1.5 font-semibold"><Clapperboard className="size-4" aria-hidden />{scene.type === "shot" ? "Plan filmé (plein écran)" : "Fond de la scène"}</span>
         <select value={scene.clip ?? ""} onChange={(e) => onChange({ clip: e.target.value ? Number(e.target.value) : null })} className={`${input} w-full min-w-0 bg-white`}>
-          <option value="">Fond de la marque (bleu nuit)</option>
+          <option value="">{scene.type === "shot" ? "Pas encore de plan (cadre « plan filmé à générer »)" : "Fond de la marque (bleu nuit)"}</option>
           {scene.clip && !available.some((c) => c.id === scene.clip) && <option value={scene.clip}>Plan n° {scene.clip} ({CLIP_STATUS[current?.status ?? "queued"] ?? current?.status})</option>}
           {available.map((c) => <option key={c.id} value={c.id}>Plan MiniMax n° {c.id} · {c.prompt.slice(0, 50)}</option>)}
         </select></label>
