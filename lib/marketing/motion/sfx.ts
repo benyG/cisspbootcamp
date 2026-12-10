@@ -1,6 +1,6 @@
 import type { Storyboard } from "./storyboard";
-import { type Transition, planStyle, seedOf } from "./style";
-import { paceFor } from "./timeline";
+import { type Transition, stagedStyle } from "./style";
+import { draftTiming, paceFor } from "./timeline";
 
 /**
  * Sound cues for an animation (Ben, 08/12): a soft whoosh on each change of
@@ -18,16 +18,19 @@ export type Cue = { at: number; kind: CueKind; step: number };
 /** Two cues closer than this are merged (the ear hears a click, not two). */
 const MIN_GAP = 0.09;
 
-const transitionCue = (t: Transition | undefined): CueKind => (t === "flash" ? "shimmer" : t === "wipe" || t === "slices" ? "swipe" : "whoosh");
+/** A hard cut is silent: the cut itself is the effect. */
+const transitionCue = (t: Transition | undefined): CueKind | null => (t === "cut" ? null : t === "flash" ? "shimmer" : t === "wipe" || t === "slices" || t === "whip" || t === "rewind" ? "swipe" : "whoosh");
 
 export function sfxCues(storyboard: Storyboard): Cue[] {
-  const style = planStyle(storyboard.scenes.map((s) => s.type), seedOf(storyboard));
+  const style = stagedStyle(storyboard);
   const cues: Cue[] = [];
   let start = 0;
   storyboard.scenes.forEach((scene, index) => {
     const d = scene.seconds;
-    const add = (local: number, kind: CueKind, step = 0) => {
-      if (local >= 0 && local < d - 0.15) cues.push({ at: start + local, kind, step });
+    // A plan staged in silence keeps it: no cue at all over it (Ben, 10/12).
+    const silent = Boolean(scene.audio?.silence);
+    const add = (local: number, kind: CueKind | null, step = 0) => {
+      if (kind && !silent && local >= 0 && local < d - 0.15) cues.push({ at: start + local, kind, step });
     };
     if (index > 0) add(0, transitionCue(style.scenes[index]?.transition));
     const variant = style.scenes[index]?.variant ?? 0;
@@ -100,6 +103,9 @@ export function sfxCues(storyboard: Storyboard): Cue[] {
         scene.items.forEach((_, i) => add(0.9 + i * step, "swipe", i));
         break;
       }
+      case "draft":
+        add(draftTiming(scene.text.length, d).badgeAt, "pop");
+        break;
       case "cta":
         add(0.45, "pop");
         break;

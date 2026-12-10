@@ -1,0 +1,93 @@
+{
+  "title": "Le résultat d'abord",
+  "storyboard": {
+    "scenes": [
+      {
+        "type": "hook",
+        "seconds": 1.5,
+        "beat": {
+          "action": "Le problème, en grand.",
+          "reveal": "Un oubli a été repéré.",
+          "cut": "reveal"
+        },
+        "audio": {
+          "line": "Ce matin, un oubli.",
+          "silence": false
+        },
+        "text": "Pièce jointe manquante.",
+        "keyword": "manquante"
+      },
+      {
+        "type": "draft",
+        "seconds": 4,
+        "beat": {
+          "action": "Le brouillon s'écrit, puis attend.",
+          "reveal": "La réponse existe avant qu'on la cherche.",
+          "cut": "flashback"
+        },
+        "audio": {
+          "line": "La relance est prête avant même que vous ouvriez le message.",
+          "silence": false
+        },
+        "title": "La relance est déjà écrite",
+        "text": "Bonjour, il manque la pièce jointe de votre demande de devis. Pouvez-vous nous la renvoyer ?",
+        "label": "À valider",
+        "caption": ""
+      },
+      {
+        "type": "messages",
+        "seconds": 3,
+        "beat": {
+          "action": "Retour au message d'origine.",
+          "reveal": "Tout est parti d'une phrase familière.",
+          "cut": "accelerate"
+        },
+        "audio": {
+          "line": "Tout part d'un message comme celui-ci.",
+          "silence": false
+        },
+        "title": "Reçu à 8 h 12",
+        "items": [
+          "Bonjour, voici ma demande de devis.",
+          "Tout est dans la pièce jointe.",
+          "Pièces jointes : aucune"
+        ]
+      },
+      {
+        "type": "shot",
+        "seconds": 2.5,
+        "shot": "[Push in] Awa, a West African woman in her thirties with short natural hair, wearing a navy-blue shirt, at a bright small-office desk with a laptop and a coffee cup. She reads the prepared reply on her laptop, nods once and clicks.",
+        "beat": {
+          "action": "Awa relit, hoche la tête et clique.",
+          "reveal": "L'envoi reste son geste.",
+          "cut": "breathe"
+        },
+        "audio": {
+          "line": "",
+          "silence": true
+        },
+        "caption": ""
+      },
+      {
+        "type": "cta",
+        "seconds": 3,
+        "beat": {
+          "action": "",
+          "reveal": "La question revient au spectateur."
+        },
+        "audio": {
+          "line": "Le diagnostic est gratuit.",
+          "silence": false
+        },
+        "text": "Combien de relances écrivez-vous encore à la main ?",
+        "button": "Faire le diagnostic",
+        "url": "batisseur-ia.com/diagnostic"
+      }
+    ],
+    "concept": {
+      "treatment": "On ouvre sur l'alerte, on montre tout de suite la relance déjà écrite, puis on remonte au message d'origine ; Awa n'apparaît qu'au moment d'envoyer.",
+      "tone": "sobre"
+    },
+    "music": "calme"
+  }
+}

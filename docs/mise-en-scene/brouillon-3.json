@@ -1,0 +1,92 @@
+{
+  "title": "À vous de choisir",
+  "storyboard": {
+    "scenes": [
+      {
+        "type": "shot",
+        "seconds": 2,
+        "shot": "[Static shot] Awa, a West African woman in her thirties with short natural hair, wearing a navy-blue shirt, at a bright small-office desk with a laptop and a coffee cup. She looks at her laptop, finger hovering over the trackpad, hesitating.",
+        "beat": {
+          "action": "Awa hésite, le doigt au-dessus du pavé tactile.",
+          "reveal": "La demande est incomplète.",
+          "cut": "rupture"
+        },
+        "audio": {
+          "line": "Une demande, sans le fichier.",
+          "silence": false
+        },
+        "caption": "Pièce jointe : aucune."
+      },
+      {
+        "type": "list",
+        "seconds": 3,
+        "beat": {
+          "action": "Deux options crédibles ; rien n'est tranché.",
+          "reveal": "Le spectateur choisit.",
+          "cut": "reveal"
+        },
+        "audio": {
+          "line": "",
+          "silence": true
+        },
+        "title": "Vous faites quoi ?",
+        "items": [
+          "Rédiger la relance",
+          "Relire un brouillon prêt"
+        ]
+      },
+      {
+        "type": "draft",
+        "seconds": 4.5,
+        "beat": {
+          "action": "Le brouillon apparaît, déjà écrit, avec son état.",
+          "reveal": "Il ne reste qu'à relire.",
+          "cut": "reaction"
+        },
+        "audio": {
+          "line": "Il ne reste plus qu'à relire.",
+          "silence": false
+        },
+        "title": "Option 2 : le brouillon est là",
+        "text": "Bonjour, il manque la pièce jointe annoncée. Pouvez-vous nous la renvoyer ?",
+        "label": "À relire",
+        "caption": "Vous relisez au lieu d'écrire."
+      },
+      {
+        "type": "shot",
+        "seconds": 1.5,
+        "shot": "[Static shot] Awa, a West African woman in her thirties with short natural hair, wearing a navy-blue shirt, at a bright small-office desk with a laptop and a coffee cup. She leans back in her chair and exhales, relieved, a small smile.",
+        "beat": {
+          "action": "Awa se cale dans son fauteuil et souffle.",
+          "reveal": "Le soulagement.",
+          "cut": "breathe"
+        },
+        "audio": {
+          "line": "",
+          "silence": true
+        },
+        "caption": ""
+      },
+      {
+        "type": "cta",
+        "seconds": 3,
+        "beat": {
+          "action": "",
+          "reveal": "La question revient au spectateur."
+        },
+        "audio": {
+          "line": "Le diagnostic est gratuit.",
+          "silence": false
+        },
+        "text": "Et vous, vous auriez choisi laquelle ?",
+        "button": "Faire le diagnostic",
+        "url": "batisseur-ia.com/diagnostic"
+      }
+    ],
+    "concept": {
+      "treatment": "On pose au spectateur le choix d'Awa devant une demande sans pièce jointe, puis on montre ce que change la bonne option : relire au lieu d'écrire.",
+      "tone": "tendu"
+    },
+    "music": "dynamique"
+  }
+}

@@ -6,7 +6,7 @@ import { saveSceneVisual } from "@/lib/marketing/motion/server";
 
 export const dynamic = "force-dynamic";
 
-const sceneIndex = z.coerce.number().int().min(0).max(7);
+const sceneIndex = z.coerce.number().int().min(0).max(9);
 
 /** Keeps a scene drawn in the browser as a visual of the animation's post (Ben, 08/12). Admin only. */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
