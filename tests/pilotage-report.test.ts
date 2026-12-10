@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => ({
   cohort: { findMany: vi.fn() },
-  marketingPost: { findMany: vi.fn(async () => []) },
+  marketingPost: { findMany: vi.fn(async () => [] as unknown[]) },
+  lead: { findMany: vi.fn(async () => [] as unknown[]) },
   siteSetting: { findUnique: vi.fn(), upsert: vi.fn(async () => ({})) },
   $queryRaw: vi.fn(async () => [] as unknown[]),
 }));
@@ -109,5 +110,23 @@ describe("sending the Monday report", () => {
     mail.sendEmail.mockResolvedValueOnce({ sent: false, id: null, reason: "Resend down" });
     expect(await sendMondayReport(monday)).toBe("failed");
     expect(db.siteSetting.upsert).not.toHaveBeenCalled();
+  });
+});
+
+describe("ranking the posts of the week", () => {
+  it("puts paid seats and calls before visitors, as Marketing does", async () => {
+    const { topPosts } = await import("@/lib/pilotage-server");
+    db.$queryRaw.mockResolvedValueOnce([{ code: "busy", visitors: 120 }, { code: "sold", visitors: 9 }]);
+    db.lead.findMany.mockResolvedValueOnce([
+      { utmContent: "sold", bookings: [{ id: 1 }], registrations: [{ id: 1 }] },
+      { utmContent: "busy", bookings: [], registrations: [] },
+    ]);
+    db.marketingPost.findMany.mockResolvedValueOnce([
+      { code: "busy", channel: "linkedin", topic: "Beaucoup de vues", angle: "a" },
+      { code: "sold", channel: "facebook", topic: null, angle: "Une place vendue" },
+    ]);
+    const top = await topPosts(new Date("2026-12-01T00:00:00Z"), new Date("2026-12-08T00:00:00Z"));
+    expect(top.map((p) => p.code)).toEqual(["sold", "busy"]);
+    expect(top[0]).toMatchObject({ topic: "Une place vendue", visitors: 9, leads: 1, calls: 1, paid: 1 });
   });
 });
