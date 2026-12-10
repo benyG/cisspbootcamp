@@ -204,7 +204,7 @@ async function mediaRows(audience: "cert" | "ia", now = new Date()) {
   return resultsBy((await postResults(audience, now)).filter(counted), "media");
 }
 
-type Visual =
+export type Visual =
   | { ok: true; kind: "photo"; pick: MediaPick; imageId: number }
   | { ok: true; kind: "animation"; pick: MediaPick; animationId: number }
   | { ok: true; kind: "rendering"; pick: MediaPick; animationId: number }
@@ -218,7 +218,7 @@ type Visual =
  * storyboard by ChatGPT and rendered by the headless browser (a few
  * minutes: « rendering », the next run finishes it). Never text alone.
  */
-async function pickVisual(postId: number, brief: string, item: PlanItem, channel: string, index: number, cache: Map<"cert" | "ia", Awaited<ReturnType<typeof mediaRows>>>, opts: { photoOnly?: boolean; voice?: boolean } = {}): Promise<Visual> {
+export async function pickVisual(postId: number, brief: string, item: Pick<PlanItem, "audience" | "media">, channel: string, index: number, cache: Map<"cert" | "ia", Awaited<ReturnType<typeof mediaRows>>>, opts: { photoOnly?: boolean; voice?: boolean } = {}): Promise<Visual> {
   const voice = opts.voice ?? true;
   if (!opts.photoOnly) {
     const video = await prisma.marketingAnimation.findFirst({ where: { postId, status: "ready", blobPathname: { not: null } }, orderBy: { id: "desc" }, select: { id: true, carouselPathname: true } });
