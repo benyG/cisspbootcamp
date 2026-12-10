@@ -1,6 +1,7 @@
 import { ShieldAlert } from "lucide-react";
 import Link from "next/link";
 
+import { SeeAlso } from "@/components/admin/SeeAlso";
 import { AI_FEATURES, type AiFeature } from "@/lib/ai-usage";
 import { aiSpendThisMonth } from "@/lib/ai-usage-server";
 import { AUTOMATION_KEYS, AUTOMATIONS, automationState } from "@/lib/guardrails";
@@ -27,6 +28,7 @@ export default async function GuardrailsPage() {
     <main className="mx-auto w-full max-w-2xl flex-1 px-5 py-8">
       <Link href="/admin" className="text-sm text-muted">← Administration</Link>
       <h1 className="mt-3 flex items-center gap-2 text-2xl font-bold"><ShieldAlert className="size-6 shrink-0 text-accent" aria-hidden />Garde-fous</h1>
+      <SeeAlso links={[{ href: "/admin/controle", label: "Tour de contrôle" }, { href: "/admin/cycle", label: "Cycle de la semaine" }, { href: "/admin/pilote", label: "Pilote automatique" }, { href: "/admin/playbooks", label: "Playbooks" }]} className="mt-2" />
       <p className="mt-1 text-sm text-muted">Ce qui tourne seul, ce qui peut s’arrêter, et jusqu’où.</p>
 
       <section className={"mt-6 rounded-xl border p-4 " + (g.stopped ? "border-red-300 bg-red-50" : "border-line bg-white")}>

@@ -2,6 +2,7 @@ import { Bot } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { SeeAlso } from "@/components/admin/SeeAlso";
 import { prisma } from "@/lib/db";
 import { automationState } from "@/lib/guardrails";
 import { loadGuardrails } from "@/lib/guardrails-server";
@@ -36,6 +37,7 @@ export default async function PilotPage({ searchParams }: { searchParams: Promis
     <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-8">
       <Link href="/admin" className="text-sm text-muted">← Administration</Link>
       <h1 className="mt-3 flex items-center gap-2 text-2xl font-bold"><Bot className="size-6 shrink-0 text-accent" aria-hidden />Pilote automatique</h1>
+      <SeeAlso links={[{ href: "/admin/controle", label: "Tour de contrôle" }, { href: "/admin/cycle", label: "Cycle de la semaine" }, { href: "/admin/garde-fous", label: "Garde-fous" }]} className="mt-2" />
       <p className="mt-1 text-sm text-muted">Chaque jour après {PILOT_HOUR_UTC} h (UTC), un agent fait avancer les campagnes en cours avec les mêmes outils que votre agent : il situe la journée, choisit les 3 à 5 actions qui rapportent le plus de places, les fait, puis vous envoie son rapport. Ce qui écrit à quelqu’un, encaisse, publie ou supprime passe par une demande, que votre <Link href="/admin/mcp/delegation" className="underline">Délégation</Link> décide. Au plus {PILOT_MAX_TOOL_CALLS} actions par passage ; budget IA et garde-fous s’appliquent.</p>
       {ok && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{ok}</p>}
       {erreur && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{erreur}</p>}

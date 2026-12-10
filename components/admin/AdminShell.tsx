@@ -21,8 +21,9 @@ const QUICK: AdminNavItem[] = [
 /** The page a path belongs to: the longest menu entry it starts with. */
 function activeHref(pathname: string): string {
   if (pathname === "/admin") return "/admin";
-  const all = ADMIN_NAV.flatMap((c) => c.items.map((i) => i.href));
-  return all.filter((h) => pathname === h || pathname.startsWith(`${h}/`)).sort((a, b) => b.length - a.length)[0] ?? "";
+  // Each entry with the pages it gathers (tabs, settings): the longest match wins.
+  const all = ADMIN_NAV.flatMap((c) => c.items.flatMap((i) => [i.href, ...(i.also ?? [])].map((path) => ({ path, href: i.href }))));
+  return all.filter(({ path }) => pathname === path || pathname.startsWith(`${path}/`)).sort((a, b) => b.path.length - a.path.length)[0]?.href ?? "";
 }
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();

@@ -1,6 +1,7 @@
 import { LineChart } from "lucide-react";
 import Link from "next/link";
 
+import { SeeAlso } from "@/components/admin/SeeAlso";
 import { CONFIDENCE, type Confidence, MIN_SAMPLE, MIN_SPEND_CENTS, OUTCOME, type Outcome, analystWeekKey, readDecisions } from "@/lib/analyst/rules";
 import { analystReport } from "@/lib/analyst/server";
 import type { Snapshot } from "@/lib/analyst/snapshot";
@@ -35,6 +36,7 @@ export default async function AnalystPage({ searchParams }: { searchParams: Prom
     <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-8">
       <Link href="/admin/pilotage" className="text-sm text-muted">← Pilotage</Link>
       <h1 className="mt-3 flex items-center gap-2 text-2xl font-bold"><LineChart className="size-6 shrink-0 text-accent" aria-hidden />Analyste</h1>
+      <SeeAlso links={[{ href: "/admin/cycle", label: "Cycle de la semaine" }, { href: "/admin/pilotage", label: "Pilotage des cohortes" }, { href: "/admin/tunnel", label: "Tunnel détaillé" }]} className="mt-2" />
       <p className="mt-1 text-sm text-muted">Chaque dimanche, il lit les chiffres de la semaine et propose 3 orientations au plus. Il propose, vous décidez : « Retenir » met l’orientation dans votre file d’actions.</p>
       {ok && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{ok}</p>}
       {erreur && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{erreur}</p>}
