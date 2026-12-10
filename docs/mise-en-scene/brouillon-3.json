@@ -8,78 +8,49 @@
         "shot": "[Static shot] Awa, a West African woman in her thirties with short natural hair, wearing a navy-blue shirt, at a bright small-office desk with a laptop and a coffee cup. She looks at her laptop, finger hovering over the trackpad, hesitating.",
         "beat": {
           "action": "Awa hésite, le doigt au-dessus du pavé tactile.",
-          "reveal": "Il manque quelque chose.",
+          "reveal": "La demande est incomplète.",
           "cut": "rupture"
         },
         "audio": {
-          "line": "Une demande. Sans la pièce.",
+          "line": "Une demande, sans le fichier.",
           "silence": false
         },
-        "caption": "Une demande. Sans la pièce annoncée."
+        "caption": "Pièce jointe : aucune."
       },
       {
         "type": "list",
-        "seconds": 2.5,
+        "seconds": 3,
         "beat": {
-          "action": "Les trois options arrivent ; rien n'est encore tranché.",
+          "action": "Deux options crédibles ; rien n'est tranché.",
           "reveal": "Le spectateur choisit.",
           "cut": "reveal"
         },
         "audio": {
-          "line": "Vous faites quoi ?",
-          "silence": false
+          "line": "",
+          "silence": true
         },
         "title": "Vous faites quoi ?",
         "items": [
-          "Répondre de mémoire",
-          "Relancer plus tard",
-          "Laisser l'outil vérifier"
+          "Rédiger la relance",
+          "Relire un brouillon prêt"
         ]
       },
       {
-        "type": "decision",
+        "type": "draft",
         "seconds": 4.5,
         "beat": {
-          "action": "Les conséquences apparaissent, puis la bonne option s'allume.",
-          "reveal": "La troisième évite l'aller-retour.",
-          "cut": "match"
-        },
-        "audio": {
-          "line": "De mémoire, un devis faux. Plus tard, le client attend. Avec l'outil…",
-          "silence": false
-        },
-        "title": "Vous faites quoi ?",
-        "items": [
-          "Répondre de mémoire",
-          "Relancer plus tard",
-          "Laisser l'outil vérifier"
-        ],
-        "rows": [
-          "Un devis faux, à refaire",
-          "La demande attend, le client aussi",
-          "La pièce manquante est signalée"
-        ],
-        "answer": 3
-      },
-      {
-        "type": "flow",
-        "seconds": 4,
-        "beat": {
-          "action": "Un signal parcourt le circuit et s'arrête à « Votre accord ».",
-          "reveal": "La réponse attend la validation.",
+          "action": "Le brouillon apparaît, déjà écrit, avec son état.",
+          "reveal": "Il ne reste qu'à relire.",
           "cut": "reaction"
         },
         "audio": {
-          "line": "La pièce manquante est signalée, la réponse est prête.",
+          "line": "Il ne reste plus qu'à relire.",
           "silence": false
         },
-        "title": "Avec l'outil",
-        "items": [
-          "Pièce signalée",
-          "Réponse préparée",
-          "Votre accord"
-        ],
-        "caption": "Rien ne part sans votre accord."
+        "title": "Option 2 : le brouillon est là",
+        "text": "Bonjour, il manque la pièce jointe annoncée. Pouvez-vous nous la renvoyer ?",
+        "label": "À relire",
+        "caption": "Vous relisez au lieu d'écrire."
       },
       {
         "type": "shot",
@@ -99,17 +70,21 @@
       {
         "type": "cta",
         "seconds": 3,
+        "beat": {
+          "action": "",
+          "reveal": "La question revient au spectateur."
+        },
         "audio": {
-          "line": "Faites le diagnostic : trois minutes.",
+          "line": "Le diagnostic est gratuit.",
           "silence": false
         },
-        "text": "Repérez en 3 minutes les tâches à confier",
+        "text": "Et vous, vous auriez choisi laquelle ?",
         "button": "Faire le diagnostic",
         "url": "batisseur-ia.com/diagnostic"
       }
     ],
     "concept": {
-      "treatment": "On pose le choix au spectateur devant la demande sans pièce jointe, on montre la conséquence de la bonne option, puis le soulagement d'Awa.",
+      "treatment": "On pose au spectateur le choix d'Awa devant une demande sans pièce jointe, puis on montre ce que change la bonne option : relire au lieu d'écrire.",
       "tone": "tendu"
     },
     "music": "dynamique"

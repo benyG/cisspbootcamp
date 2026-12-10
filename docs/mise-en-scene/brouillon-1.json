@@ -8,14 +8,14 @@
         "shot": "[Static shot] Awa, a West African woman in her thirties with short natural hair, wearing a navy-blue shirt, at a bright small-office desk with a laptop and a coffee cup. She reads an email, then slowly leans toward the screen, eyebrows raised.",
         "beat": {
           "action": "Awa lit un e-mail, puis se penche lentement vers l'écran.",
-          "reveal": "Le client annonce une pièce jointe.",
+          "reveal": "Quelque chose cloche dans ce message.",
           "cut": "reveal"
         },
         "audio": {
           "line": "",
           "silence": true
         },
-        "caption": "« Tout est dans la pièce jointe. »"
+        "caption": ""
       },
       {
         "type": "messages",
@@ -52,44 +52,21 @@
         "caption": ""
       },
       {
-        "type": "product",
-        "seconds": 3.5,
+        "type": "draft",
+        "seconds": 4.5,
         "beat": {
-          "action": "La fiche de la demande se remplit ; la pièce est signalée introuvable.",
-          "reveal": "L'outil a vu ce qui manque.",
-          "cut": "accelerate"
-        },
-        "audio": {
-          "line": "Cette fois, l'outil repère ce qui manque.",
-          "silence": false
-        },
-        "title": "Cette fois, l'outil vérifie",
-        "caption": "La pièce manquante est repérée.",
-        "heading": "Demande de devis",
-        "rows": [
-          "Pièce annoncée : introuvable",
-          "Statut : à compléter"
-        ],
-        "button": "Préparer la réponse"
-      },
-      {
-        "type": "messages",
-        "seconds": 4,
-        "beat": {
-          "action": "La réponse s'écrit, puis reste en attente.",
-          "reveal": "Rien ne part sans Awa.",
+          "action": "La réponse s'écrit, puis le badge « À valider » se pose.",
+          "reveal": "L'outil a repéré l'oubli et préparé la relance.",
           "cut": "match"
         },
         "audio": {
-          "line": "Il prépare la réponse… et attend votre accord.",
+          "line": "L'oubli est repéré, la relance est écrite.",
           "silence": false
         },
-        "title": "Réponse préparée",
-        "items": [
-          "Bonjour, il manque la pièce jointe annoncée.",
-          "Pouvez-vous nous la renvoyer ?",
-          "En attente de votre validation"
-        ]
+        "title": "Cette fois, c'est déjà prêt",
+        "text": "Bonjour, pourriez-vous nous envoyer la pièce jointe ?",
+        "label": "À valider",
+        "caption": "Rien n'est parti."
       },
       {
         "type": "shot",
@@ -97,29 +74,33 @@
         "shot": "[Push in] Awa, a West African woman in her thirties with short natural hair, wearing a navy-blue shirt, at a bright small-office desk with a laptop and a coffee cup. She clicks once on the trackpad, then takes a sip of coffee with a small smile.",
         "beat": {
           "action": "Awa valide d'un clic et boit une gorgée de café.",
-          "reveal": "Elle garde la décision.",
+          "reveal": "C'est elle qui décide de l'envoi.",
           "cut": "breathe"
         },
         "audio": {
-          "line": "Vous gardez la main.",
+          "line": "Vous relisez, vous envoyez.",
           "silence": false
         },
-        "caption": "Validé."
+        "caption": ""
       },
       {
         "type": "cta",
         "seconds": 3,
+        "beat": {
+          "action": "",
+          "reveal": "La question revient au spectateur."
+        },
         "audio": {
-          "line": "Faites le diagnostic : trois minutes.",
+          "line": "Le diagnostic est gratuit.",
           "silence": false
         },
-        "text": "Repérez en 3 minutes les tâches à confier",
+        "text": "Et chez vous, qu'est-ce qui arrive toujours incomplet ?",
         "button": "Faire le diagnostic",
         "url": "batisseur-ia.com/diagnostic"
       }
     ],
     "concept": {
-      "treatment": "Une situation jouée : on tient un silence sur la pièce jointe qui n'existe pas, puis l'outil la repère et prépare la réponse qu'Awa valide.",
+      "treatment": "Une situation jouée : on tient un silence sur la pièce jointe qui n'existe pas, puis on voit la réponse que l'outil a préparée, en attente de la validation d'Awa.",
       "tone": "drole"
     },
     "music": "dynamique"
