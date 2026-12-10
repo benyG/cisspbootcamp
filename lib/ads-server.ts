@@ -1,7 +1,9 @@
 import { Prisma } from "@prisma/client";
 
-import { type AdChannel, type AdCounts, type AdDestination, type AdMetrics, adMetrics } from "@/lib/ads";
+import { type AdChannel, type AdCounts, type AdDestination, type AdMetrics, adBudget, adMetrics } from "@/lib/ads";
+import { readCampaign } from "@/lib/campaign";
 import { prisma } from "@/lib/db";
+import { PROGRAMS, type ProgramCode } from "@/lib/programs";
 
 /**
  * Paid campaigns with their real counts (lot 8): visitors who came through
@@ -60,4 +62,21 @@ export async function loadAdCampaigns(where: Prisma.AdCampaignWhereInput = {}): 
     createdAt: r.createdAt,
     metrics: adMetrics({ spentCents: r.spentCents, ...(counts.get(r.code) ?? { visits: 0, leads: 0, paid: 0, revenueCents: 0 }) }),
   }));
+}
+
+/** The single ad budget (audit, 10/12): each cohort in campaign with its budget, its ads' spend and what they plan. */
+export async function loadAdBudget(now = new Date()): Promise<ReturnType<typeof adBudget>> {
+  const cohorts = await prisma.cohort.findMany({
+    where: { startsAt: { gt: now }, status: { in: ["planned", "open", "full"] } },
+    orderBy: { startsAt: "asc" },
+    select: { id: true, program: true, name: true, startsAt: true, campaign: true, adCampaigns: { select: { spentCents: true, budgetUsd: true } } },
+  });
+  return adBudget(cohorts.map((c) => ({
+    cohortId: c.id,
+    name: `${PROGRAMS[c.program as ProgramCode]?.name ?? c.program} — ${c.name}`,
+    startsAt: c.startsAt,
+    budgetUsd: readCampaign(c.campaign)?.adsBudgetUsd ?? null,
+    spentCents: c.adCampaigns.reduce((n, a) => n + a.spentCents, 0),
+    plannedUsd: c.adCampaigns.reduce((n, a) => n + (a.budgetUsd ?? 0), 0),
+  })), now);
 }

@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { Prisma } from "@prisma/client";
 
+import { loadAdBudget } from "@/lib/ads-server";
 import { aiBudgetGate, recordAiUsage } from "@/lib/ai-usage-server";
 import { buildSnapshot } from "@/lib/analyst/snapshot";
 import { prisma } from "@/lib/db";
@@ -230,7 +231,9 @@ export async function generateCycle(now = new Date(), mode?: CycleMode): Promise
   const gate = await aiBudgetGate("cycle", now);
   if (!gate.ok) return { ok: false, error: gate.error };
 
-  const [frame, snapshot, works, previous, memory, curve] = await Promise.all([loadStrategy(), buildSnapshot(now), whatWorks(now), previousCycle(weekKey), loadMemory(), curveCohorts(now).then(curveObjectives)]);
+  const [stored, snapshot, works, previous, memory, curve, ads] = await Promise.all([loadStrategy(), buildSnapshot(now), whatWorks(now), previousCycle(weekKey), loadMemory(), curveCohorts(now).then(curveObjectives), loadAdBudget(now).catch(() => null)]);
+  // One ad budget (audit, 10/12): the week's comes from the cohorts' campaign budgets, not from a figure typed apart.
+  const frame = { ...stored, adsBudgetUsd: ads?.weeklyUsd ?? 0 };
   const prompt = [
     `Semaine du lundi ${weekKey}. Nous sommes le ${now.toISOString().slice(0, 10)} (jour ${cycleDay(now)} du cycle : s'il est déjà avancé, planifie à partir d'aujourd'hui).`,
     `Indicateurs mesurables (metric) : ${Object.entries(METRICS).filter(([k]) => k !== "cohort_paid").map(([k, v]) => `${k} = ${v}`).join(" ; ")}.`,
