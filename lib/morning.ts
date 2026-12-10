@@ -4,10 +4,15 @@
  * Since lot 7 it opens on the bulletin of the loop (lib/loop-health.ts).
  */
 
+import type { QueueItem } from "./action-queue";
 import { type BulletinLine, bulletinText, bulletinWorst } from "./loop-health";
 
-/** Queue kinds (lib/action-queue.ts) in Ben's words, singular / plural. */
-export const TODO_LABELS: Record<string, [string, string]> = {
+/**
+ * Queue kinds (lib/action-queue.ts) in Ben's words, singular / plural. Typed
+ * on every kind (audit, 10/12): a new kind of the queue cannot be left out
+ * of the morning e-mail without the build failing.
+ */
+export const TODO_LABELS: Record<QueueItem["kind"], [string, string]> = {
   mcp: ["demande de Claude à valider", "demandes de Claude à valider"],
   review: ["message de relance à valider", "messages de relance à valider"],
   call: ["appel aujourd’hui", "appels aujourd’hui"],
@@ -24,6 +29,10 @@ export const TODO_LABELS: Record<string, [string, string]> = {
   session: ["séance à suivre", "séances à suivre"],
   personal: ["plan de révision", "plans de révision"],
   replay: ["replay à publier", "replays à publier"],
+  cycle: ["action du cycle de la semaine", "actions du cycle de la semaine"],
+  cycle_adjust: ["ajustement du cycle à décider", "ajustements du cycle à décider"],
+  ready_post: ["publication prête à partir", "publications prêtes à partir"],
+  enterprise: ["demande d’entreprise (IA)", "demandes d’entreprises (IA)"],
 };
 
 export type MorningInput = {
@@ -45,7 +54,7 @@ const n = (count: number, [one, many]: [string, string]) => `${count} ${count > 
 
 /** Null on a quiet day: nothing to do, nothing happened. No e-mail then. */
 export function morningDigest(i: MorningInput): { subject: string; text: string } | null {
-  const todo = Object.entries(TODO_LABELS).filter(([k]) => (i.todo[k] ?? 0) > 0).map(([k, label]) => `• ${n(i.todo[k]!, label)}`);
+  const todo = (Object.entries(TODO_LABELS) as Array<[string, [string, string]]>).filter(([k]) => (i.todo[k] ?? 0) > 0).map(([k, label]) => `• ${n(i.todo[k]!, label)}`);
   if (i.questions) todo.push(`• ${n(i.questions, ["question de visiteur", "questions de visiteurs"])}`);
   if (i.deadlinesSoon) todo.push(`• ${n(i.deadlinesSoon, ["échéance administrative dans 3 jours", "échéances administratives dans 3 jours"])}`);
   if (i.privacySoon) todo.push(`• ${n(i.privacySoon, ["demande sur les données à traiter", "demandes sur les données à traiter"])}`);
