@@ -67,7 +67,7 @@ export const CUT_TRANSITION: Record<CutReason, Transition> = {
 };
 
 /** How many ways each kind of scene can be drawn (draw.ts implements each one). */
-export const VARIANTS: Record<SceneType, number> = { shot: 1, hook: 3, statement: 3, figure: 2, list: 3, product: 3, steps: 3, messages: 2, beforeafter: 2, riskmatrix: 2, chart: 2, compare: 2, timeline: 2, decision: 2, domains: 2, flow: 2, dashboard: 2, inbox: 2, cta: 3 };
+export const VARIANTS: Record<SceneType, number> = { draft: 1, shot: 1, hook: 3, statement: 3, figure: 2, list: 3, product: 3, steps: 3, messages: 2, beforeafter: 2, riskmatrix: 2, chart: 2, compare: 2, timeline: 2, decision: 2, domains: 2, flow: 2, dashboard: 2, inbox: 2, cta: 3 };
 
 export type SceneStyle = {
   entrance: Entrance;

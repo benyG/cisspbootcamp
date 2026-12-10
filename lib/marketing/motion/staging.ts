@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { type Storyboard, storyboardSchema } from "./storyboard";
+import { LINE_TOLERANCE, WORDS_PER_SECOND, fitLine } from "./voice";
 
 /**
  * Staging in the Studio (Ben, 10/12): what travels from a post to its
@@ -78,9 +79,51 @@ function onScreen(s: Storyboard["scenes"][number]): string {
       return s.text;
     case "shot":
       return s.caption;
+    case "draft":
+      return `${s.text} [${s.label}]`;
     case "figure":
       return `${s.value} ${s.label}`;
     default:
       return "title" in s ? s.title : "";
   }
+}
+
+const norm = (t: string) => t.toLocaleLowerCase("fr").replace(/[«»"“”'’.,;:!?…()\[\]-]/g, " ").replace(/\s+/g, " ").trim();
+const significant = (t: string) => norm(t).split(" ").length >= 3 || norm(t).length >= 14;
+
+/** Every text a plan shows on screen (titles, lines, items). */
+function screenTexts(s: Storyboard["scenes"][number]): string[] {
+  const own = s as Record<string, unknown>;
+  const out: string[] = [];
+  for (const key of ["text", "title", "caption", "heading", "label", "value"]) if (typeof own[key] === "string") out.push(own[key] as string);
+  for (const key of ["items", "rows"]) if (Array.isArray(own[key])) out.push(...(own[key] as string[]));
+  if (s.type === "draft") out.push(s.text);
+  return out.filter((t) => t && significant(t));
+}
+
+/**
+ * What breaks « une information n'apparaît qu'une fois » (Ben, 10/12): a text
+ * shown in two plans, a voice that reads its own plan's text, a plan that
+ * reveals nothing new. Shown to Ben in the Studio and the editor; pure, tested.
+ */
+export function stagingWarnings(storyboard: Storyboard): string[] {
+  if (!storyboard.concept && !storyboard.scenes.some((s) => s.beat || s.audio)) return [];
+  const warnings: string[] = [];
+  const seen = new Map<string, number>();
+  storyboard.scenes.forEach((s, i) => {
+    if (s.type === "cta") return;
+    for (const t of new Set(screenTexts(s).map(norm))) {
+      const first = seen.get(t);
+      if (first !== undefined && first !== i) warnings.push(`Plans ${first + 1} et ${i + 1} : le même texte revient (« ${t} »).`);
+      else seen.set(t, i);
+    }
+    const line = s.audio?.line ? norm(s.audio.line) : "";
+    if (line && significant(line) && screenTexts(s).some((t) => norm(t) === line || norm(t).includes(line))) warnings.push(`Plan ${i + 1} : la voix relit le texte à l'écran.`);
+    const spoken = s.audio && !s.audio.silence ? s.audio.line.trim() : "";
+    if (spoken && fitLine(spoken, Math.max(1, Math.floor(s.seconds * WORDS_PER_SECOND * LINE_TOLERANCE))) !== spoken) warnings.push(`Plan ${i + 1} : la réplique est trop longue pour ${s.seconds} s, elle sera coupée.`);
+    if (s.beat && !s.beat.reveal.trim()) warnings.push(`Plan ${i + 1} : ce que le spectateur découvre n'est pas dit.`);
+    const prev = i > 0 ? storyboard.scenes[i - 1]?.beat?.reveal : undefined;
+    if (prev && s.beat?.reveal && norm(prev) === norm(s.beat.reveal)) warnings.push(`Plans ${i} et ${i + 1} : ils font découvrir la même chose.`);
+  });
+  return warnings;
 }

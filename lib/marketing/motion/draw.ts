@@ -1,7 +1,7 @@
 import { BRAND_COLORS as C } from "../brand";
 import { CISSP_DOMAINS, type Risk, type Scene, type Storyboard, type Trend } from "./storyboard";
 import { type Accent, type Entrance, type SceneStyle, type Transition, type VideoStyle, rng, stagedStyle } from "./style";
-import { clamp01, countUp, easeOut, paceFor, sceneAt, stagger, wrapWords } from "./timeline";
+import { clamp01, countUp, draftTiming, easeOut, paceFor, sceneAt, stagger, wrapWords } from "./timeline";
 
 /**
  * The scene templates (Ben, 28/11; 05/12: a look drawn from each video's
@@ -39,15 +39,35 @@ const easeInOut = (x: number) => {
 
 const coreWord = (w: string) => w.toLocaleLowerCase("fr").replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
 
+/**
+ * The words of a text, French punctuation kept with its word: « ? », « ! »,
+ * « : », « ; » and a closing guillemet stick to the word before, an opening
+ * guillemet to the word after, so a line never starts with a lone « ? ».
+ */
+export function tokens(text: string): string[] {
+  const out: string[] = [];
+  let open = "";
+  for (const t of text.trim().split(/\s+/).filter(Boolean)) {
+    if (/^[?!:;»%]+$/.test(t) && out.length) out[out.length - 1] += `\u00A0${t}`;
+    else if (t === "«") open = "«\u00A0";
+    else {
+      out.push(open + t);
+      open = "";
+    }
+  }
+  if (open) out.push(open.trim());
+  return out;
+}
+
 /** The words of a line, the keyword's words in green (first match only). */
 export function keywordWords(text: string, keyword: string): Word[] {
-  const words = text.trim().split(/\s+/).filter(Boolean);
+  const words = tokens(text);
   const key = keyword.trim().split(/\s+/).map(coreWord).filter(Boolean);
   const at = key.length ? words.findIndex((_, i) => key.every((k, j) => coreWord(words[i + j] ?? "") === k)) : -1;
   return words.map((t, i) => ({ text: t, green: at >= 0 && i >= at && i < at + key.length }));
 }
 
-const plain = (text: string): Word[] => text.trim().split(/\s+/).filter(Boolean).map((t) => ({ text: t, green: false }));
+const plain = (text: string): Word[] => tokens(text).map((t) => ({ text: t, green: false }));
 
 /** The largest size (down to 45 % of the start) at which the words fit the box. */
 function fit(ctx: Ctx, words: Word[], start: number, maxWidth: number, maxHeight: number, weight: number, family: string, lineHeight: number) {
@@ -1879,6 +1899,90 @@ function sceneInbox(ctx: Ctx, scene: Extract<Scene, { type: "inbox" }>, f: Frame
 }
 
 /**
+ * A draft to validate (Ben, 10/12): the one thing the tool prepared, readable
+ * (the reply types itself in), then its state in a separate badge, so the
+ * viewer sees what was made and that nothing has gone out yet.
+ */
+function sceneDraft(ctx: Ctx, scene: Extract<Scene, { type: "draft" }>, f: Frame) {
+  const { box, u, local, w, k, st } = f;
+  const A = ctx.globalAlpha;
+  const { x, w: bw, h: bh } = box;
+  const title = fit(ctx, plain(scene.title), 0.068 * w * k, bw, bh * 0.2, 800, DISPLAY_FONT, 1.08);
+  const titleH = title.lines.length * title.size * 1.08;
+  const caption = scene.caption ? fit(ctx, plain(scene.caption), 0.042 * w * k, bw, bh * 0.14, 600, TEXT_FONT, 1.25) : null;
+  const captionH = caption ? caption.lines.length * caption.size * 1.25 : 0;
+  const bodySize = 0.05 * w * k;
+  const lines = paragraph(ctx, scene.text, bodySize, bw - 112 * u, 600);
+  const badgeSize = 0.04 * w * k;
+  const cardH = 110 * u + lines.length * bodySize * 1.32 + 40 * u + badgeSize * 2.1 + 44 * u;
+  let top = place(box, titleH + 50 * u + cardH + (caption ? 50 * u + captionH : 0), st.valign);
+  drawText(ctx, title.lines, title.size, x, top, 1.08, local, { weight: 800, family: DISPLAY_FONT, align: "left", width: bw, entrance: st.entrance, accent: "color" });
+  top += titleH + 50 * u;
+  const p = stagger(local, 0.25, 0.55);
+  ctx.save();
+  ctx.globalAlpha = A * p;
+  ctx.translate(0, (1 - p) * 90 * u);
+  ctx.shadowColor = "rgba(0,0,0,0.35)";
+  ctx.shadowBlur = 40 * u;
+  ctx.shadowOffsetY = 18 * u;
+  roundRect(ctx, x, top, bw, cardH, 36 * u);
+  ctx.fillStyle = C.paper;
+  ctx.fill();
+  ctx.shadowColor = "transparent";
+  const inner = x + 56 * u;
+  font(ctx, 700, 0.03 * w * k, TEXT_FONT);
+  ctx.fillStyle = "rgba(20,50,79,0.55)";
+  ctx.fillText("Brouillon de réponse", inner, top + 64 * u);
+  ctx.fillStyle = "rgba(20,50,79,0.12)";
+  ctx.fillRect(inner, top + 84 * u, bw - 112 * u, 2 * u);
+  // The reply types itself in.
+  const timing = draftTiming(scene.text.length, f.duration);
+  const total = scene.text.length;
+  const shown = f.still ? total : Math.floor(total * clamp01((local - timing.typeFrom) / (timing.typeTo - timing.typeFrom)));
+  font(ctx, 600, bodySize, TEXT_FONT);
+  ctx.fillStyle = C.night;
+  let left = shown;
+  let ly = top + 110 * u;
+  for (const line of lines) {
+    const part = line.slice(0, Math.max(0, left));
+    if (part) ctx.fillText(part, inner, ly + bodySize);
+    left -= line.length + 1;
+    ly += bodySize * 1.32;
+  }
+  // The state, apart from the text: nothing has gone out yet.
+  const b = f.still ? 1 : stagger(local, timing.badgeAt, 0.35);
+  if (b > 0) {
+    font(ctx, 800, badgeSize, TEXT_FONT);
+    const bw2 = ctx.measureText(scene.label).width + 96 * u;
+    const by = ly + 40 * u;
+    ctx.save();
+    ctx.globalAlpha = A * p * b;
+    ctx.translate(inner + bw2 / 2, by + badgeSize);
+    ctx.scale(0.7 + 0.3 * b, 0.7 + 0.3 * b);
+    ctx.translate(-(inner + bw2 / 2), -(by + badgeSize));
+    roundRect(ctx, inner, by, bw2, badgeSize * 2.1, badgeSize * 1.05);
+    ctx.fillStyle = C.night;
+    ctx.fill();
+    const pulse = f.still ? 1 : 0.6 + 0.4 * Math.abs(Math.sin((local - timing.badgeAt) * 3));
+    ctx.beginPath();
+    ctx.arc(inner + 38 * u, by + badgeSize * 1.05, 9 * u * pulse, 0, Math.PI * 2);
+    ctx.fillStyle = C.green;
+    ctx.fill();
+    ctx.fillStyle = C.paper;
+    ctx.fillText(scene.label, inner + 64 * u, by + badgeSize * 1.42);
+    ctx.restore();
+  }
+  ctx.restore();
+  if (caption) {
+    top += cardH + 50 * u;
+    ctx.save();
+    ctx.globalAlpha = A * 0.85;
+    drawText(ctx, caption.lines, caption.size, x, top, 1.25, local, { weight: 600, family: TEXT_FONT, align: "left", width: bw, delay: f.still ? 0 : timing.badgeAt + 0.2, step: 0.03, entrance: "rise", accent: "color" });
+    ctx.restore();
+  }
+}
+
+/**
  * A filmed plan in the foreground (Ben, 10/12): the MiniMax clip fills the
  * frame, lit as shot, with at most one short line as a subtitle. Without its
  * clip yet (not generated, or a draft), a clearly marked placeholder says
@@ -1928,6 +2032,8 @@ function drawScene(ctx: Ctx, scene: Scene, f: Frame) {
   switch (scene.type) {
     case "shot":
       return sceneShot(ctx, scene, f);
+    case "draft":
+      return sceneDraft(ctx, scene, f);
     case "hook":
     case "statement":
       return sceneHeadline(ctx, scene, f);

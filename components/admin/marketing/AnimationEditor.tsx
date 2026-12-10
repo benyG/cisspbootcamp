@@ -9,6 +9,7 @@ import { AnimationPlayer } from "@/components/admin/marketing/AnimationPlayer";
 import { ClipLibrary, clipUrl } from "@/lib/marketing/motion/clips";
 import { MUSIC, MUSIC_KEYS, type MusicKey } from "@/lib/marketing/motion/music";
 import type { MotionKit } from "@/lib/marketing/motion/draw";
+import { stagingWarnings } from "@/lib/marketing/motion/staging";
 import { TRANSITIONS, TRANSITION_LABELS, CUT_TRANSITION, newSeed, type Transition } from "@/lib/marketing/motion/style";
 import { exportCarousel } from "@/lib/marketing/motion/carousel";
 import { saveSceneStill } from "@/lib/marketing/motion/still";
@@ -16,7 +17,7 @@ import { canExportMp4, exportMp4, uploadMp4 } from "@/lib/marketing/motion/expor
 import type { AnimationView, ClipView } from "@/lib/marketing/motion/server";
 import { CISSP_DOMAINS, CUT_KEYS, CUT_REASONS, type CutReason, MOTION_FORMATS, SCENE_MAX_SECONDS, SCENE_MIN_SECONDS, TONES, TONE_KEYS, type Tone, type MotionFormat, type Risk, SCENE_TYPES, TRENDS, TREND_LABEL, SHOT_MAX, clipIds, type Scene, type SceneType, type Storyboard, storyboardSchema, totalSeconds } from "@/lib/marketing/motion/storyboard";
 
-const SCENE_LABEL: Record<SceneType, string> = { hook: "Accroche", figure: "Chiffre", list: "Liste", product: "Écran du produit", statement: "Affirmation", steps: "Parcours en étapes", messages: "Messages / notifications", beforeafter: "Avant / après", riskmatrix: "Matrice des risques", chart: "Courbe", compare: "Comparaison", timeline: "Frise", decision: "Arbre de décision", domains: "Roue des 8 domaines (CISSP)", flow: "Flux / circuit", dashboard: "Tableau de bord automatique", inbox: "Boîte de réception qui se vide", shot: "Plan filmé (premier plan)", cta: "Appel à l'action" };
+const SCENE_LABEL: Record<SceneType, string> = { hook: "Accroche", figure: "Chiffre", list: "Liste", product: "Écran du produit", statement: "Affirmation", steps: "Parcours en étapes", messages: "Messages / notifications", beforeafter: "Avant / après", riskmatrix: "Matrice des risques", chart: "Courbe", compare: "Comparaison", timeline: "Frise", decision: "Arbre de décision", domains: "Roue des 8 domaines (CISSP)", flow: "Flux / circuit", dashboard: "Tableau de bord automatique", inbox: "Boîte de réception qui se vide", shot: "Plan filmé (premier plan)", draft: "Brouillon à valider", cta: "Appel à l'action" };
 const input = "rounded-lg border border-line px-3 py-2 text-base";
 const ghost = "inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold hover:border-ink disabled:opacity-50";
 const primary = "inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-50";
@@ -40,6 +41,7 @@ function blank(type: SceneType): Scene {
     case "flow": return { type, seconds: 5, title: "Le circuit", items: ["Demande", "Vérification", "Réponse"], caption: "Ce que le circuit fait" };
     case "dashboard": return { type, seconds: 5, title: "Pilote automatique", items: ["Première tâche", "Deuxième tâche", "Troisième tâche"], caption: "Ce qui tourne seul" };
     case "inbox": return { type, seconds: 5, title: "Le titre", items: ["Premier message", "Deuxième message", "Troisième message"], caption: "Ce que cela change" };
+    case "draft": return { type, seconds: 4, title: "Réponse préparée", text: "Bonjour, pourriez-vous nous renvoyer la pièce jointe ?", label: "À valider", caption: "" };
     case "shot": return { type, seconds: 2, caption: "", beat: { action: "Ce qui se passe à l'image", reveal: "" } };
     case "cta": return { type, seconds: 3, text: "Faites le premier pas", button: "Je commence", url: "" };
   }
@@ -209,6 +211,12 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
           </div>
         )}
         <p className="text-sm text-muted">{scenes.length} plans · {totalSeconds({ scenes })} s</p>
+        {check.success && stagingWarnings(check.data).length > 0 && (
+          <ul className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            <li className="font-semibold">Une information n’apparaît qu’une fois :</li>
+            {stagingWarnings(check.data).map((w) => <li key={w}>{w}</li>)}
+          </ul>
+        )}
         <ol className="flex flex-col gap-3">
           {scenes.map((scene, i) => (
             <li key={i} className="min-w-0 rounded-xl border border-line bg-white p-3 text-sm">
@@ -320,6 +328,7 @@ function SceneFields({ scene, onChange }: { scene: Scene; onChange: (c: Partial<
       {scene.type === "flow" && <>{field("Titre", scene.title, "title", 45)}{area("Étapes parcourues", scene.items, "items", "3 à 5")}{field("Légende", scene.caption, "caption", 80)}</>}
       {scene.type === "dashboard" && <>{field("Nom de l'outil", scene.title, "title", 32)}{area("Tâches", scene.items, "items", "3 ou 4")}{field("Légende", scene.caption, "caption", 80)}</>}
       {scene.type === "inbox" && <>{field("Titre", scene.title, "title", 45)}{area("Objets des messages", scene.items, "items", "3 à 5")}{field("Légende", scene.caption, "caption", 80)}</>}
+      {scene.type === "draft" && <>{field("De quoi il s’agit (titre)", scene.title, "title", 45)}<label className="flex flex-col gap-1">Le brouillon (une seule réponse, lisible)<textarea rows={3} maxLength={160} value={scene.text} onChange={(e) => onChange({ text: e.target.value } as Partial<Scene>)} className={`${input} text-sm`} /></label>{field("État (badge, ex. « À valider »)", scene.label, "label", 24)}{field("Légende (facultative)", scene.caption, "caption", 80)}</>}
       {scene.type === "shot" && <>{field("Ligne à l’écran pendant le plan (facultatif, 60 caractères)", scene.caption, "caption", 60)}<p className="text-xs text-muted">Le plan filmé occupe tout l’écran. Choisissez son plan MiniMax ou décrivez-le ci-dessous ; sans plan, l’aperçu montre un cadre « plan à générer ».</p></>}
       {scene.type === "cta" && <>{field("Phrase", scene.text, "text", 70)}{field("Bouton", scene.button, "button", 26)}{field("Adresse affichée", scene.url, "url", 48)}</>}
     </div>

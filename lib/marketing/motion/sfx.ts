@@ -1,6 +1,6 @@
 import type { Storyboard } from "./storyboard";
 import { type Transition, stagedStyle } from "./style";
-import { paceFor } from "./timeline";
+import { draftTiming, paceFor } from "./timeline";
 
 /**
  * Sound cues for an animation (Ben, 08/12): a soft whoosh on each change of
@@ -103,6 +103,9 @@ export function sfxCues(storyboard: Storyboard): Cue[] {
         scene.items.forEach((_, i) => add(0.9 + i * step, "swipe", i));
         break;
       }
+      case "draft":
+        add(draftTiming(scene.text.length, d).badgeAt, "pop");
+        break;
       case "cta":
         add(0.45, "pop");
         break;

@@ -23,6 +23,8 @@ function spoken(scene: Scene): string[] {
       return [scene.text];
     case "shot":
       return scene.caption ? [scene.caption] : [];
+    case "draft":
+      return [scene.title, ...(scene.caption ? [scene.caption] : [])];
     case "product":
       return [scene.title, scene.caption];
     case "messages":

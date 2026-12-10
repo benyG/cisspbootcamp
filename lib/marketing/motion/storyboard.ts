@@ -57,6 +57,7 @@ export const SCENE_TYPES = {
   flow: "Flux : un titre et 3 à 5 étapes (items) qu'un signal parcourt l'une après l'autre (un accès : personne, contrôle, ressource ; le circuit d'un agent : demande, devis, paiement, relance) et une légende",
   dashboard: "Tableau de suivi : le nom de l’outil en titre, 3 ou 4 étapes qui progressent, et une légende",
   inbox: "Boîte de réception qui se vide : un titre, 3 à 5 objets de messages traités un à un, et une légende",
+  draft: "Brouillon à valider : l'objet que l'outil a préparé (une seule réponse lisible, title = de quoi il s'agit), puis son état dans un badge distinct (label, ex. « À valider ») ; caption facultative",
   shot: "Plan filmé au premier plan : un plan MiniMax plein cadre où un geste ou une réaction porte la scène, avec au plus une courte ligne à l'écran (caption)",
   cta: "Appel à l'action : la phrase, le bouton et l'adresse du site (toujours la dernière scène)",
 } as const;
@@ -163,6 +164,7 @@ export const sceneSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("flow"), ...base, title: text(45), items: z.array(text(22)).min(3).max(5), caption: text(80) }),
   z.object({ type: z.literal("dashboard"), ...base, title: text(32), items: z.array(text(34)).min(3).max(4), caption: text(80) }),
   z.object({ type: z.literal("inbox"), ...base, title: text(45), items: z.array(text(40)).min(3).max(5), caption: text(80) }),
+  z.object({ type: z.literal("draft"), ...base, title: text(45), text: text(160), label: text(24), caption: z.string().trim().max(80).default("") }),
   z.object({ type: z.literal("shot"), ...base, caption: z.string().trim().max(60).default("") }),
   z.object({ type: z.literal("cta"), ...base, text: text(70), button: text(26), url: text(48) }),
 ]);
@@ -313,6 +315,8 @@ function typedScene(raw: RawScene, fallbackUrl: string): Scene | null {
     }
     case "shot":
       return { type: "shot", seconds, caption: cut(raw.caption || raw.text, 60) };
+    case "draft":
+      return raw.text?.trim() ? { type: "draft", seconds, title: cut(raw.title, 45) || "Réponse préparée", text: cut(raw.text, 160), label: cut(raw.label, 24) || "À valider", caption: cut(raw.caption, 80) } : null;
     case "cta":
       return { type: "cta", seconds, text: cut(raw.text, 70) || "Faites le premier pas", button: cut(raw.button, 26) || "Je commence", url: cut(raw.url || fallbackUrl, 48) };
     default:

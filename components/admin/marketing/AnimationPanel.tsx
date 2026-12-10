@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { createPostAnimation, mountTreatment, proposePostTreatments } from "@/app/admin/marketing/animations/actions";
-import { type StoredTreatment, treatmentPlans } from "@/lib/marketing/motion/staging";
+import { type StoredTreatment, stagingWarnings, treatmentPlans } from "@/lib/marketing/motion/staging";
 import { CUT_REASONS, TONES, totalSeconds } from "@/lib/marketing/motion/storyboard";
 import { MOTION_FORMATS, type MotionFormat } from "@/lib/marketing/motion/storyboard";
 
@@ -74,6 +74,7 @@ export function AnimationPanel({ postId, defaultFormat, initial, footageAvailabl
           <div key={ti} className="mt-3 rounded-lg border border-line bg-white p-3">
             <p className="font-semibold">{t.title} <span className="text-xs font-normal text-muted">· {t.storyboard.concept ? TONES[t.storyboard.concept.tone] : ""} · {t.storyboard.scenes.length} plans · {totalSeconds(t.storyboard)} s</span></p>
             {t.storyboard.concept && <p className="mt-0.5 text-sm">{t.storyboard.concept.treatment}</p>}
+            {stagingWarnings(t.storyboard).length > 0 && <ul className="mt-1.5 rounded bg-amber-50 px-2 py-1 text-xs text-amber-900">{stagingWarnings(t.storyboard).map((w) => <li key={w}>{w}</li>)}</ul>}
             <ol className="mt-2 grid gap-1.5 text-xs">
               {treatmentPlans(t.storyboard).map((p) => (
                 <li key={p.n} className="rounded bg-slate-50 px-2 py-1.5">
