@@ -34,7 +34,7 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-8">
       <h1 className="flex items-center gap-2 text-2xl font-bold"><Gauge className="size-6 shrink-0 text-accent" aria-hidden />Tour de contrôle</h1>
-      <SeeAlso links={[{ href: "/admin/pilotage", label: "Pilotage des cohortes" }, { href: "/admin/playbooks", label: "Playbooks" }, { href: "/admin/pilote", label: "Pilote automatique" }]} className="mt-2" />
+      <SeeAlso links={[{ href: "/admin/pilotage", label: "Pilotage des cohortes" }, { href: "/admin/playbooks", label: "Playbooks" }, { href: "/admin/pilote", label: "Pilote automatique" }, { href: "/admin/garde-fous", label: "Garde-fous" }]} className="mt-2" />
       <p className="mt-1 text-sm text-muted">La boucle autonome en un écran : où elle en est, ce qu’elle a fait seule, ce qui vous attend, ce qu’elle coûte, et son autonomie, réglable d’un clic.</p>
       {ok && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{ok}</p>}
       {erreur && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{erreur}</p>}
@@ -135,7 +135,7 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
             </li>
           ))}
         </ul>
-        <p className="mt-3 text-xs text-muted">Les limites fines (quotas, publics, budget) se règlent dans <Link href="/admin/cycle" className="underline">Cycle de la semaine</Link> et les <Link href="/admin/garde-fous" className="underline">garde-fous</Link>.</p>
+        <p className="mt-3 text-xs text-muted">Le seul endroit où régler l’autonomie : chaque niveau règle aussi l’interrupteur de l’automatisation, et « Arrêté » la coupe partout. Les limites fines (quotas, publics, budget) restent dans <Link href="/admin/cycle" className="underline">Cycle de la semaine</Link> et les <Link href="/admin/garde-fous" className="underline">garde-fous</Link>.</p>
       </section>
     </main>
   );

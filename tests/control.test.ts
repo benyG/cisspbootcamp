@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { activityOf, autonomyScore, isLevel } from "@/lib/control";
+import { activityOf, autonomyScore, effectiveLevels, isLevel } from "@/lib/control";
 
 describe("activityOf", () => {
   it("reads the journal as what the system did on its own", () => {
@@ -26,7 +26,13 @@ describe("autonomy", () => {
     expect(isLevel("publish", "auto")).toBe(false);
   });
   it("scores the share of domains at their highest level", () => {
-    expect(autonomyScore({ content: "on", adjust: "auto", publish: "on", pilot: "on" })).toBe(100);
-    expect(autonomyScore({ content: "on", adjust: "propose", publish: "off", pilot: "trial" })).toBe(25);
+    expect(autonomyScore({ content: "on", adjust: "auto", publish: "on", pilot: "on", rhythm: "off" })).toBe(100);
+    expect(autonomyScore({ content: "on", adjust: "propose", publish: "off", pilot: "trial", rhythm: "on" })).toBe(25);
+  });
+  it("shows a domain off when its guardrail switch is off, and the adjustments off with the cycle (audit, 10/12)", () => {
+    const modes = { content: "on", adjust: "auto", publish: "on", pilot: "on", rhythm: "trial" };
+    expect(effectiveLevels(modes, [])).toEqual(modes);
+    expect(effectiveLevels(modes, ["pilot", "content"])).toMatchObject({ pilot: "off", rhythm: "off", content: "on", adjust: "auto" });
+    expect(effectiveLevels(modes, ["cycle"])).toMatchObject({ content: "off", adjust: "off", publish: "on" });
   });
 });

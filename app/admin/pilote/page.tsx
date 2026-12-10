@@ -6,7 +6,7 @@ import { SeeAlso } from "@/components/admin/SeeAlso";
 import { prisma } from "@/lib/db";
 import { automationState } from "@/lib/guardrails";
 import { loadGuardrails } from "@/lib/guardrails-server";
-import { PILOT_HOUR_UTC, PILOT_MAX_TOOL_CALLS, PILOT_MODES, PILOT_MODE_HINT, PILOT_MODE_LABEL } from "@/lib/pilot/rules";
+import { PILOT_HOUR_UTC, PILOT_MAX_TOOL_CALLS, PILOT_MODE_HINT, PILOT_MODE_LABEL } from "@/lib/pilot/rules";
 import { loadPilot } from "@/lib/pilot/server";
 
 import { runPilotNowAction, savePilotAction } from "./actions";
@@ -41,18 +41,12 @@ export default async function PilotPage({ searchParams }: { searchParams: Promis
       <p className="mt-1 text-sm text-muted">Chaque jour après {PILOT_HOUR_UTC} h (UTC), un agent fait avancer les campagnes en cours avec les mêmes outils que votre agent : il situe la journée, choisit les 3 à 5 actions qui rapportent le plus de places, les fait, puis vous envoie son rapport. Ce qui écrit à quelqu’un, encaisse, publie ou supprime passe par une demande, que votre <Link href="/admin/mcp/delegation" className="underline">Délégation</Link> décide. Au plus {PILOT_MAX_TOOL_CALLS} actions par passage ; budget IA et garde-fous s’appliquent.</p>
       {ok && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{ok}</p>}
       {erreur && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{erreur}</p>}
-      {state !== "on" && settings.mode !== "off" && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">{state === "stopped" ? "Arrêt général en place" : "Le pilote est éteint dans Garde-fous"} : il ne tourne pas. <Link href="/admin/garde-fous" className="underline">Garde-fous</Link></p>}
+      {state !== "on" && settings.mode !== "off" && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">{state === "stopped" ? "Arrêt général en place" : "Le pilote est éteint"} : il ne tourne pas. <Link href="/admin/controle" className="underline">Tour de contrôle</Link></p>}
 
       <form action={savePilotAction} className="mt-5 grid gap-4 rounded-xl border border-line bg-white p-4">
-        <fieldset className="grid gap-2">
-          <legend className="font-bold">Mode</legend>
-          {PILOT_MODES.map((m) => (
-            <label key={m} className="flex items-start gap-2 text-sm">
-              <input type="radio" name="mode" value={m} defaultChecked={settings.mode === m} className="mt-1" />
-              <span><b>{PILOT_MODE_LABEL[m]}</b> : {PILOT_MODE_HINT[m]}</span>
-            </label>
-          ))}
-        </fieldset>
+        {/* The mode is set in the control tower only (audit, 10/12). */}
+        <input type="hidden" name="mode" value={settings.mode} />
+        <p className="text-sm"><b>Mode : {PILOT_MODE_LABEL[settings.mode]}</b> ({PILOT_MODE_HINT[settings.mode]}). Il se règle dans la <Link href="/admin/controle" className="font-semibold underline">Tour de contrôle</Link>.</p>
         <label className="flex flex-col gap-1 text-sm">
           <span className="font-bold">Vos consignes</span>
           <span className="text-muted">Ce qui compte ce mois-ci, ce qu’il doit éviter. Exemple : « Priorité à la cohorte CISSP de janvier. Pas de publicité payante. Une animation par semaine au plus. »</span>
