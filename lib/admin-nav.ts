@@ -2,7 +2,6 @@ import {
   BadgeDollarSign,
   Bot,
   Building2,
-  CalendarCheck,
   CalendarDays,
   Clapperboard,
   ClipboardCheck,
@@ -12,7 +11,7 @@ import {
   Gauge,
   GraduationCap,
   Landmark,
-  Library,
+  Link2,
   LineChart,
   type LucideIcon,
   Mail,
@@ -20,9 +19,9 @@ import {
   MessageSquareQuote,
   Plug,
   RefreshCw,
+  ScanSearch,
   ScrollText,
   Settings2,
-  Share2,
   ShieldAlert,
   Stethoscope,
   Tag,
@@ -32,7 +31,13 @@ import {
   Workflow,
 } from "lucide-react";
 
-export type AdminNavItem = { href: string; label: string; icon: LucideIcon };
+export type AdminNavItem = {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  /** Other pages reached from this entry (tabs, settings it gathers): the entry stays lit there. */
+  also?: string[];
+};
 
 export type AdminNavCategory = {
   title: string;
@@ -69,6 +74,7 @@ export const ADMIN_NAV: AdminNavCategory[] = [
     icon: Wallet,
     items: [
       { href: "/admin/leads", label: "Tous les leads", icon: Users },
+      { href: "/admin/diagnostics", label: "Diagnostics IA", icon: ScanSearch },
       { href: "/admin/conseil", label: "Conseil", icon: Compass },
       { href: "/admin/devis", label: "Devis entreprises", icon: Building2 },
       { href: "/admin/entreprises", label: "Entreprises IA", icon: Bot },
@@ -84,8 +90,7 @@ export const ADMIN_NAV: AdminNavCategory[] = [
       { href: "/admin/evaluations", label: "Évaluations", icon: ClipboardCheck },
       { href: "/admin/replays", label: "Vidéothèque", icon: Clapperboard },
       { href: "/admin/ia", label: "Bâtisseur IA", icon: Bot },
-      { href: "/admin/bibliotheque", label: "Bibliothèque", icon: Library },
-      { href: "/admin/documents", label: "Documents", icon: FileText },
+      { href: "/admin/documents", label: "Documents et bibliothèque", icon: FileText, also: ["/admin/bibliotheque"] },
     ],
   },
   {
@@ -96,8 +101,6 @@ export const ADMIN_NAV: AdminNavCategory[] = [
       { href: "/admin/marketing", label: "Marketing", icon: Megaphone },
       { href: "/admin/marketing/calendrier", label: "Calendrier de communication", icon: CalendarDays },
       { href: "/admin/publicite", label: "Pub payante", icon: BadgeDollarSign },
-      { href: "/admin/parametres/linkedin", label: "LinkedIn", icon: Share2 },
-      { href: "/admin/parametres/meta", label: "Facebook et Instagram", icon: Share2 },
       { href: "/admin/temoignages", label: "Témoignages", icon: MessageSquareQuote },
       { href: "/admin/parametres/site", label: "Page d'accueil", icon: Settings2 },
     ],
@@ -111,7 +114,7 @@ export const ADMIN_NAV: AdminNavCategory[] = [
       { href: "/admin/garde-fous", label: "Garde-fous", icon: ShieldAlert },
       { href: "/admin/mcp", label: "Prise MCP (Claude)", icon: Plug },
       { href: "/admin/sante", label: "Santé des intégrations", icon: Stethoscope },
-      { href: "/admin/parametres/google", label: "Agenda Google", icon: CalendarCheck },
+      { href: "/admin/connexions", label: "Connexions (Google, LinkedIn, Meta)", icon: Link2, also: ["/admin/parametres/google", "/admin/parametres/linkedin", "/admin/parametres/meta"] },
       { href: "/admin/parametres/prix", label: "Tarifs", icon: Tag },
       { href: "/admin/parametres/gabarits", label: "Gabarits", icon: Mail },
       { href: "/admin/administratif", label: "Administratif", icon: Landmark },

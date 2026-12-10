@@ -1,5 +1,6 @@
 import { Bot, ClipboardCheck, FileText, FlaskConical, History, UserCheck } from "lucide-react";
 import Link from "next/link";
+import { HOT_LEAD_THRESHOLD } from "@/lib/scoring";
 import { notFound } from "next/navigation";
 
 import type { ProfileAnalysis } from "@/lib/analysis";
@@ -90,7 +91,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
             {lead.unsubscribedAt && <span className="ml-2 rounded bg-red-100 px-1.5 py-0.5 text-xs font-bold text-red-800">désinscrit</span>}
           </p>
         </div>
-        <div className="shrink-0 text-right"><p className="display text-4xl font-black" style={{ color: lead.heatScore >= 60 ? "#b91c1c" : "#071a33" }}>{lead.heatScore}</p><p className="text-xs text-muted">chaleur</p></div>
+        <div className="shrink-0 text-right"><p className="display text-4xl font-black" style={{ color: lead.heatScore >= HOT_LEAD_THRESHOLD ? "#b91c1c" : "#071a33" }}>{lead.heatScore}</p><p className="text-xs text-muted">chaleur</p></div>
       </header>
 
       {analysis && (

@@ -34,6 +34,11 @@ describe("santé des intégrations", () => {
   beforeEach(() => { for (const k of KEYS) { saved[k] = process.env[k]; delete process.env[k]; } vi.clearAllMocks(); settings.clear(); });
   afterEach(() => { for (const k of KEYS) { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k]; } vi.unstubAllGlobals(); });
 
+  it("declares each service once, so an alert always finds its check", () => {
+    const ids = CHECKS.map((c) => c.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
   it("never shows a secret, and says where to set a missing key", async () => {
     const r = await check("stripe");
     expect(r.status).toBe("fail");

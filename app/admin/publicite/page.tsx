@@ -1,6 +1,7 @@
 import { BadgeDollarSign } from "lucide-react";
 import Link from "next/link";
 
+import { SeeAlso } from "@/components/admin/SeeAlso";
 import { CopyLink } from "@/components/admin/CopyLink";
 import { AD_CHANNELS, AD_DESTINATIONS, type AdVerdict, VERDICT_LABEL, adLink, adMetrics, adTotals, usdCents, verdictText } from "@/lib/ads";
 import { loadAdCampaigns } from "@/lib/ads-server";
@@ -42,6 +43,7 @@ export default async function AdsPage({ searchParams }: { searchParams: Promise<
     <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-8">
       <Link href="/admin" className="text-sm text-muted">← Administration</Link>
       <h1 className="mt-3 flex items-center gap-2 text-2xl font-bold"><BadgeDollarSign className="size-6 shrink-0 text-accent" aria-hidden />Pub payante</h1>
+      <SeeAlso links={[{ href: "/admin/pilotage", label: "Pilotage des cohortes" }, { href: "/admin/marketing", label: "Marketing" }, { href: "/admin/promos", label: "Codes promo" }]} className="mt-2" />
       <p className="mt-1 text-sm text-muted">Vous lancez la publicité dans Meta, LinkedIn ou Google. Ici : son lien suivi, ce que vous avez dépensé, et ce qu’elle rapporte. Un prospect compte pour la campagne par laquelle il est arrivé la première fois.</p>
       {ok && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{ok}</p>}
       {erreur && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{erreur}</p>}

@@ -23,7 +23,7 @@ describe("ADMIN_NAV", () => {
   });
 
   it("ne pointe que vers des pages admin qui existent", () => {
-    for (const { href } of items) {
+    for (const href of items.flatMap((i) => [i.href, ...(i.also ?? [])])) {
       expect(href.startsWith("/admin/"), href).toBe(true);
       expect(existsSync(resolve(__dirname, "..", "app", `.${href}`, "page.tsx")), href).toBe(true);
     }

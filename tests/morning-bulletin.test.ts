@@ -17,6 +17,15 @@ const healthy: BulletinInput = {
 const base = { now, todo: {}, yesterday: { leads: 0, calls: 0, payments: 0, paidUsdCents: 0 }, questions: 0, deadlinesSoon: 0, privacySoon: 0, ai: { spentUsd: 1, budgetUsd: 30 }, stopped: false, appUrl: "https://x.test/" };
 
 describe("e-mail du matin avec le bulletin de la boucle", () => {
+  it("lists the cycle, the adjustments, the ready posts and the company requests", () => {
+    const d = morningDigest({ ...base, todo: { cycle: 2, cycle_adjust: 1, ready_post: 3, enterprise: 1 } })!;
+    expect(d.subject).toBe("Ce matin : 4 points à traiter");
+    expect(d.text).toContain("• 2 actions du cycle de la semaine");
+    expect(d.text).toContain("• 1 ajustement du cycle à décider");
+    expect(d.text).toContain("• 3 publications prêtes à partir");
+    expect(d.text).toContain("• 1 demande d’entreprise (IA)");
+  });
+
   it("stays silent on a quiet day when the loop is green", () => {
     expect(morningDigest({ ...base, bulletin: loopBulletin(healthy) })).toBeNull();
   });

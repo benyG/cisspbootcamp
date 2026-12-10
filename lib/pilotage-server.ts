@@ -122,21 +122,44 @@ export async function programFunnels(since: Date, until: Date): Promise<Record<P
   return out;
 }
 
-/** The marketing posts that brought the most visitors over [since, until). */
-export async function topPosts(since: Date, until: Date, take = 3): Promise<Array<{ code: string; channel: string; topic: string; visitors: number }>> {
-  const rows = await prisma.$queryRaw<Array<{ code: string; visitors: bigint | number }>>(Prisma.sql`
-    SELECT utm_content AS code, COUNT(DISTINCT COALESCE(visitor_id, CONCAT('lead:', lead_id))) AS visitors
-    FROM funnel_events
-    WHERE utm_content IS NOT NULL AND created_at >= ${since} AND created_at < ${until}
-    GROUP BY utm_content
-    ORDER BY visitors DESC
-    LIMIT ${take}`);
-  if (!rows.length) return [];
-  const posts = await prisma.marketingPost.findMany({ where: { code: { in: rows.map((r) => r.code) } }, select: { code: true, channel: true, topic: true, angle: true } });
-  return rows.flatMap((r) => {
-    const p = posts.find((x) => x.code === r.code);
-    return p ? [{ code: r.code, channel: p.channel, topic: p.topic ?? p.angle, visitors: Number(r.visitors) }] : [];
-  });
+export type TopPost = { code: string; channel: string; topic: string; visitors: number; leads: number; calls: number; paid: number };
+
+/**
+ * The marketing posts that brought the most over [since, until), judged like
+ * Marketing and the Cycle judge them (audit, 10/12): paid seats first, then
+ * booked calls, then prospects, then visitors. Credit goes to the post whose
+ * tracked link the person came through.
+ */
+export async function topPosts(since: Date, until: Date, take = 3): Promise<TopPost[]> {
+  const [visits, leads] = await Promise.all([
+    prisma.$queryRaw<Array<{ code: string; visitors: bigint | number }>>(Prisma.sql`
+      SELECT utm_content AS code, COUNT(DISTINCT COALESCE(visitor_id, CONCAT('lead:', lead_id))) AS visitors
+      FROM funnel_events
+      WHERE utm_content IS NOT NULL AND created_at >= ${since} AND created_at < ${until}
+      GROUP BY utm_content
+      ORDER BY visitors DESC
+      LIMIT 100`),
+    prisma.lead.findMany({
+      where: { utmContent: { not: null }, createdAt: { gte: since, lt: until } },
+      select: { utmContent: true, bookings: { select: { id: true }, take: 1 }, registrations: { where: { status: "paid" }, select: { id: true }, take: 1 } },
+      take: 2000,
+    }),
+  ]);
+  const score = new Map<string, Omit<TopPost, "code" | "channel" | "topic">>();
+  const row = (code: string) => score.get(code) ?? (score.set(code, { visitors: 0, leads: 0, calls: 0, paid: 0 }), score.get(code)!);
+  for (const v of visits) row(v.code).visitors = Number(v.visitors);
+  for (const l of leads) {
+    const r = row(l.utmContent!);
+    r.leads += 1;
+    if (l.bookings.length) r.calls += 1;
+    if (l.registrations.length) r.paid += 1;
+  }
+  if (!score.size) return [];
+  const posts = await prisma.marketingPost.findMany({ where: { code: { in: [...score.keys()] } }, select: { code: true, channel: true, topic: true, angle: true } });
+  return posts
+    .map((p) => ({ code: p.code, channel: p.channel, topic: p.topic ?? p.angle, ...score.get(p.code)! }))
+    .sort((a, b) => b.paid - a.paid || b.calls - a.calls || b.leads - a.leads || b.visitors - a.visitors)
+    .slice(0, take);
 }
 
 /** "CISSP Bootcamp — Cohorte de décembre". */
