@@ -108,3 +108,43 @@ describe("executing the plan (lot 4c)", () => {
     expect(syncWithPosts(plan, new Set([99])).changed).toBe(0);
   });
 });
+
+import { countOf, curveObjectives, measureKey } from "@/lib/cycle/rules";
+
+describe("each cohort's curve in the cycle (audit, 10/12)", () => {
+  const late = { id: 9, title: "CISSP Bootcamp — Janvier", goal: 10, paid: 3, expectedNow: 5, expectedSunday: 6, open: true };
+
+  it("asks for the seats a cohort needs by Sunday to stand on its curve", () => {
+    const [o] = curveObjectives([late]);
+    expect(o).toMatchObject({ key: "curve9", metric: "cohort_paid", cohortId: 9, target: 3 });
+    expect(o!.title).toBe("Courbe : 3 places payées pour CISSP Bootcamp — Janvier");
+    expect(o!.why).toContain("déjà 2 de retard");
+  });
+
+  it("sets nothing for a cohort on its curve, not yet open, or full", () => {
+    expect(curveObjectives([{ ...late, paid: 6 }])).toEqual([]);
+    expect(curveObjectives([{ ...late, open: false }])).toEqual([]);
+    expect(curveObjectives([{ ...late, goal: 4, paid: 4 }])).toEqual([]);
+    expect(curveObjectives([{ ...late, goal: 4 }])[0]!.target).toBe(1);
+  });
+
+  it("counts a cohort's seats apart from the global count", () => {
+    const o = { metric: "cohort_paid" as const, cohortId: 9 };
+    expect(measureKey(o)).toBe("cohort_paid:9");
+    expect(countOf({ paid: 4, "cohort_paid:9": 1 }, o)).toBe(1);
+    expect(countOf({ paid: 4 }, { metric: "paid" })).toBe(4);
+  });
+
+  it("keeps the code's curve objectives first and drops the model's own cohort targets", () => {
+    const base = cycleOutputSchema.parse({
+      summary: "s", objectives: [{ key: "A1", title: "Analyses", metric: "analyses", target: 5, why: "w" }, { key: "c", title: "Places", metric: "cohort_paid", target: 9, why: "w" }],
+      strategy: { diagnosis: "d", priorities: [], channels: [], contentMix: "", budget: "", risks: [] },
+      communication: { keyMessage: "k", themes: [] },
+      plan: [{ day: 1, title: "Relancer", kind: "followups", audience: "cert", channel: "email", objectiveKeys: ["curve9", "a1", "c"], autonomy: "agent", priority: 1, details: "", topic: "" }],
+    });
+    const { output, plan } = normalizeCycle(base, curveObjectives([late]));
+    expect(output.objectives.map((o) => o.key)).toEqual(["curve9", "a1"]);
+    expect(plan[0]!.objectiveKeys).toEqual(["curve9", "a1"]);
+    expect(CYCLE_JSON_SCHEMA.properties.objectives.items.properties.metric.enum).not.toContain("cohort_paid");
+  });
+});

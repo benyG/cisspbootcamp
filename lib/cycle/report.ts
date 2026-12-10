@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { type CycleOutput, METRICS, type Measurements, type Metric, PLAN_STATUS_LABEL, type PlanItem, type PlanStatus, latest } from "./rules";
+import { type CycleOutput, METRICS, type Measurements, type Metric, PLAN_STATUS_LABEL, type PlanItem, type PlanStatus, countOf, latest } from "./rules";
 
 /**
  * The end of the loop (Ben, 08/12, lot 4e): when a week ends, Claude
@@ -20,7 +20,7 @@ export type FinalResult = { key: string; title: string; metric: Metric; target: 
 export function finalResults(objectives: CycleOutput["objectives"], measurements: Measurements): FinalResult[] {
   const counts = latest(measurements);
   return objectives.map((o) => {
-    const actual = counts[o.metric] ?? 0;
+    const actual = countOf(counts, o);
     return { key: o.key, title: o.title, metric: o.metric, target: o.target, actual, reached: actual >= o.target };
   });
 }

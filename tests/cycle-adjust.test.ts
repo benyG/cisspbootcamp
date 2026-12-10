@@ -46,6 +46,11 @@ describe("judgeAdjustment", () => {
     expect(judgeAdjustment({ type: "drop", itemId: "p1", why: "x" }, ctx()).decision).toBe("apply");
   });
 
+  it("never moves a cohort's curve target (audit, 10/12)", () => {
+    const withCurve = [{ key: "curve9", title: "Courbe", metric: "cohort_paid" as const, cohortId: 9, target: 3, why: "" }, ...objectives];
+    expect(judgeAdjustment({ type: "target", objectiveKey: "curve9", target: 1, why: "x" }, ctx({ objectives: withCurve }))).toMatchObject({ decision: "reject", reason: expect.stringContaining("courbe") });
+  });
+
   it("proposes to Ben what is his, or outside the quotas", () => {
     expect(judgeAdjustment({ type: "target", objectiveKey: "a1", target: 8, why: "x" }, ctx()).decision).toBe("propose");
     expect(judgeAdjustment({ type: "move", itemId: "p2", day: 3, why: "x" }, ctx()).decision).toBe("propose");

@@ -16,7 +16,7 @@ import { type AutoMedia, gapChange, testArms } from "./media";
 import type { AutoReview } from "./publish";
 import { loadMemory, saveMemory } from "./memory-server";
 import { type CycleReport, REPORT_JSON_SCHEMA, finalResults, memoryForPrompt, mergeMemory, planOutcome, reportEmail, reportOutputSchema } from "./report";
-import { METRICS, PLAN_KINDS, PLAN_STATUS_LABEL, type PlanItem, cycleDay, cycleWeekKey, latest } from "./rules";
+import { METRICS, PLAN_KINDS, PLAN_STATUS_LABEL, type PlanItem, countOf, cycleDay, cycleWeekKey, latest } from "./rules";
 import { getCycle, loadStrategy } from "./server";
 
 /**
@@ -181,7 +181,7 @@ async function adjustmentEffects(weekKey: string, cycle: NonNullable<Awaited<Ret
     for (const key of keys) {
       const o = cycle.output.objectives.find((x) => x.key === key);
       if (!o) continue;
-      out.push({ adjustment: listed.find((l) => l.id === row.id)?.text ?? a.type, objective: o.title, change: gapChange(o.target, cycle.measurements[thenDay]?.[o.metric] ?? 0, dayThen, end[o.metric] ?? 0, endDay) });
+      out.push({ adjustment: listed.find((l) => l.id === row.id)?.text ?? a.type, objective: o.title, change: gapChange(o.target, countOf(cycle.measurements[thenDay] ?? {}, o), dayThen, countOf(end, o), endDay) });
     }
   }
   return out.slice(0, 20);

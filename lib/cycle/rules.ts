@@ -70,9 +70,55 @@ export const METRICS = {
   paid: "Inscriptions payées",
   visitors: "Visiteurs venus d’un post suivi",
   posts: "Posts publiés",
+  cohort_paid: "Places payées pour la cohorte",
 } as const;
 export type Metric = keyof typeof METRICS;
 export const METRIC_KEYS = Object.keys(METRICS) as [Metric, ...Metric[]];
+
+/** The metrics the model may target: a cohort's seats are set by the code (curveObjectives). */
+export const MODEL_METRIC_KEYS = METRIC_KEYS.filter((k) => k !== "cohort_paid");
+
+/**
+ * Where an objective's count is stored in the measurements: the metric, or
+ * for a cohort's seats (audit, 10/12) the metric and the cohort.
+ */
+export const measureKey = (o: { metric: Metric; cohortId?: number }): string => (o.metric === "cohort_paid" ? `cohort_paid:${o.cohortId ?? 0}` : o.metric);
+
+/** An objective's count in one day's measurements. */
+export const countOf = (counts: Readonly<Record<string, number>>, o: { metric: Metric; cohortId?: number }): number => counts[measureKey(o)] ?? 0;
+
+/** The cohorts the week's objectives count seats for. */
+export const cohortIdsOf = (objectives: ReadonlyArray<{ metric: Metric; cohortId?: number }>): number[] => [...new Set(objectives.flatMap((o) => (o.metric === "cohort_paid" && o.cohortId ? [o.cohortId] : [])))];
+
+// --- The cohorts' curve (audit, 10/12) ----------------------------------------------
+
+/** A cohort in campaign, as the curve sees it this week. */
+export type CurveCohort = { id: number; title: string; goal: number; paid: number; expectedNow: number; expectedSunday: number; open: boolean };
+
+/** Key of a cohort's curve objective. */
+export const curveKey = (cohortId: number) => `curve${cohortId}`;
+
+/**
+ * The objectives the code sets itself, whatever the model writes: for each
+ * cohort in campaign, the seats it must sell by Sunday to stand on its
+ * curve. A global count of paid seats could call a week a success while
+ * one cohort falls behind; this one cannot.
+ */
+export function curveObjectives(cohorts: readonly CurveCohort[]): CycleOutput["objectives"] {
+  return cohorts.flatMap((c) => {
+    const target = Math.min(c.goal - c.paid, Math.max(0, c.expectedSunday - c.paid));
+    if (!c.open || target <= 0) return [];
+    const late = c.expectedNow - c.paid;
+    return [{
+      key: curveKey(c.id),
+      title: `Courbe : ${target} place${target > 1 ? "s" : ""} payée${target > 1 ? "s" : ""} pour ${c.title}`,
+      metric: "cohort_paid" as const,
+      cohortId: c.id,
+      target,
+      why: `${c.paid} payée${c.paid > 1 ? "s" : ""} sur ${c.goal}, ${c.expectedSunday} attendue${c.expectedSunday > 1 ? "s" : ""} dimanche sur la courbe${late > 0 ? ` (déjà ${late} de retard)` : ""}. Objectif fixé par le code, non négociable.`,
+    }];
+  });
+}
 
 // --- What Claude answers --------------------------------------------------------
 
@@ -107,6 +153,8 @@ export const cycleOutputSchema = z.object({
     key: z.string().max(24),
     title: z.string().max(160),
     metric: z.enum(METRIC_KEYS),
+    /** For « cohort_paid » only: the cohort counted. Set by the code (curveObjectives). */
+    cohortId: z.number().int().min(0).optional(),
     target: z.number().int().min(0).max(10_000),
     why: z.string().max(400),
   })).max(MAX_OBJECTIVES),
@@ -160,7 +208,7 @@ export const CYCLE_JSON_SCHEMA = {
         type: "object",
         additionalProperties: false,
         required: ["key", "title", "metric", "target", "why"],
-        properties: { key: { type: "string" }, title: { type: "string" }, metric: { type: "string", enum: METRIC_KEYS }, target: { type: "integer" }, why: { type: "string" } },
+        properties: { key: { type: "string" }, title: { type: "string" }, metric: { type: "string", enum: MODEL_METRIC_KEYS }, target: { type: "integer" }, why: { type: "string" } },
       },
     },
     strategy: {
@@ -205,12 +253,17 @@ export const CYCLE_JSON_SCHEMA = {
  * a starting status. Anything that touches money or a price is Ben's,
  * whatever the model said.
  */
-export function normalizeCycle(output: CycleOutput): { output: CycleOutput; plan: PlanItem[] } {
-  const seen = new Set<string>();
-  const objectives = output.objectives
-    .map((o, i) => ({ ...o, key: (o.key.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "") || `o${i + 1}`).slice(0, 24) }))
-    .filter((o) => (seen.has(o.key) ? false : (seen.add(o.key), true)))
-    .slice(0, MAX_OBJECTIVES);
+export function normalizeCycle(output: CycleOutput, curve: CycleOutput["objectives"] = []): { output: CycleOutput; plan: PlanItem[] } {
+  const seen = new Set<string>(curve.map((o) => o.key));
+  // The cohorts' seats are the code's objectives (curveObjectives): the model's own are dropped, the code's come first.
+  const objectives = [
+    ...curve,
+    ...output.objectives
+      .filter((o) => o.metric !== "cohort_paid")
+      .map((o, i) => ({ ...o, key: (o.key.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "") || `o${i + 1}`).slice(0, 24) }))
+      .filter((o) => (seen.has(o.key) ? false : (seen.add(o.key), true)))
+      .slice(0, MAX_OBJECTIVES),
+  ];
   const keys = new Set(objectives.map((o) => o.key));
   const money = /prix|tarif|promo|remise|réduction|paiement|rembours/i;
   const items: CycleOutput["plan"] = output.plan
@@ -229,7 +282,8 @@ export function normalizeCycle(output: CycleOutput): { output: CycleOutput; plan
 
 // --- Progress --------------------------------------------------------------------
 
-export type Measurements = Record<string, Partial<Record<Metric, number>>>;
+/** Day → counts, keyed by measureKey (a metric, or « cohort_paid:<id> »). */
+export type Measurements = Record<string, Record<string, number>>;
 export type ProgressState = "ahead" | "on_track" | "behind" | "reached";
 export const PROGRESS_LABEL: Record<ProgressState, string> = { reached: "Atteint", ahead: "En avance", on_track: "Dans les temps", behind: "En retard" };
 
@@ -248,7 +302,7 @@ export function progressOf(target: number, actual: number, day: number): { expec
 }
 
 /** The latest measurement of each metric in a cycle. */
-export function latest(measurements: Measurements): Partial<Record<Metric, number>> {
+export function latest(measurements: Measurements): Record<string, number> {
   const days = Object.keys(measurements).sort();
   return days.length ? measurements[days[days.length - 1]!]! : {};
 }

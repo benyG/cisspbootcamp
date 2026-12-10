@@ -217,6 +217,7 @@ function validate(a: Adjustment, ctx: Pick<JudgeContext, "plan" | "objectives" |
   if (a.type === "target") {
     const o = ctx.objectives.find((x) => x.key === a.objectiveKey);
     if (!o) return `Objectif inconnu : ${a.objectiveKey}.`;
+    if (o.metric === "cohort_paid") return "La cible d’une cohorte vient de sa courbe : elle ne s’ajuste pas.";
     return o.target === a.target ? "Cible inchangée." : null;
   }
   if (a.type === "add") {

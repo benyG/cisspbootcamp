@@ -8,6 +8,8 @@ import { reportIntegrationError } from "@/lib/integration-alerts-server";
 import { MARKETING_MODEL } from "@/lib/marketing/ai";
 import { type Dimension, counted, resultsBy } from "@/lib/marketing/attribution";
 import { postResults } from "@/lib/marketing/data";
+import { pilot } from "@/lib/pilotage";
+import { cohortTitle, loadPilotCohorts } from "@/lib/pilotage-server";
 import { CHANNELS as POST_CHANNELS, type Channel } from "@/lib/marketing/plan";
 import { draftPlannedPost } from "@/lib/marketing/rhythm";
 
@@ -21,6 +23,7 @@ import {
   type CycleMode,
   type CycleOutput,
   type CycleSettings,
+  type CurveCohort,
   MAX_OBJECTIVES,
   MAX_PLAN_ITEMS,
   METRICS,
@@ -31,6 +34,9 @@ import {
   STRATEGY_KEY,
   type Strategy,
   applyPlanPatch,
+  cohortIdsOf,
+  countOf,
+  curveObjectives,
   cycleDay,
   cycleOutputSchema,
   dueForBen,
@@ -61,8 +67,9 @@ const SYSTEM = `Tu es le stratège d'une petite entreprise de formation francoph
 
 Ce que tu reçois : le CADRE de Ben (ses objectifs stratégiques, ses contraintes, ses priorités, son temps et son budget pub), la PHOTO de la semaine (cohortes, tunnel, posts, pubs : des comptes, jamais une personne), CE QUI RAMÈNE DES PROSPECTS (par support, format, canal, pilier, sur 90 jours), le CYCLE PRÉCÉDENT (objectifs, résultats mesurés, plan et son état, son bilan) et la MÉMOIRE du système (les leçons des semaines passées : appuie-toi dessus, surtout celles que Ben a épinglées).
 
-Objectifs (${MAX_OBJECTIVES} au plus) :
-- Chacun porte sur un indicateur mesurable de la liste fournie, avec une cible entière pour la semaine.
+Objectifs :
+- Les OBJECTIFS DE COURBE fournis sont fixés par le code (les places payées qu'il faut à chaque cohorte d'ici dimanche pour tenir sa courbe) : ils passent avant les tiens, ne les réécris pas, et relie-leur les actions de rattrapage (objectiveKeys = leur clé).
+- Les tiens (${MAX_OBJECTIVES} au plus) portent chacun sur un indicateur mesurable de la liste fournie, avec une cible entière pour la semaine.
 - Les cibles partent des chiffres réels de la PHOTO et du cycle précédent : ambitieuses mais atteignables. Pas de cible tirée d'une moyenne de marché.
 - Relie chaque objectif à l'objectif stratégique qu'il sert (dans « why »), en une phrase.
 
@@ -160,7 +167,7 @@ export function cycleProgress(cycle: CycleView, now = new Date()) {
   const counts = latest(cycle.measurements);
   const day = cycleWeekKey(now) === cycle.weekKey ? cycleDay(now) : 6;
   return cycle.output.objectives.map((o) => {
-    const actual = counts[o.metric] ?? 0;
+    const actual = countOf(counts, o);
     return { ...o, actual, ...progressOf(o.target, actual, day) };
   });
 }
@@ -186,10 +193,26 @@ async function previousCycle(weekKey: string) {
   return {
     semaine: cycle.weekKey,
     resume: cycle.output.summary,
-    objectifs: cycle.output.objectives.map((o) => ({ objectif: o.title, indicateur: o.metric, cible: o.target, mesure: counts[o.metric] ?? 0 })),
+    objectifs: cycle.output.objectives.map((o) => ({ objectif: o.title, indicateur: o.metric, cible: o.target, mesure: countOf(counts, o) })),
     plan: cycle.plan.map((p) => ({ action: p.title, type: p.kind, etat: p.status })),
     ...(report ? { bilan: { verdict: report.verdict, ceQuiAMarche: report.worked, ceQuiNaPasMarche: report.didNot, recommandations: report.next } } : {}),
   };
+}
+
+/** Each cohort in campaign, today and on Sunday, as its curve expects (audit, 10/12). */
+export async function curveCohorts(now: Date): Promise<CurveCohort[]> {
+  const sunday = new Date(`${cycleWeekKey(now)}T23:59:59Z`);
+  sunday.setUTCDate(sunday.getUTCDate() + 6);
+  const cohorts = await loadPilotCohorts(now);
+  return cohorts.map((c) => ({
+    id: c.id,
+    title: cohortTitle(c),
+    goal: c.pilot.goal,
+    paid: c.pilot.paid,
+    expectedNow: c.pilot.expected,
+    expectedSunday: pilot(c.input, sunday).expected,
+    open: c.pilot.state !== "not_open",
+  }));
 }
 
 export type CycleResult = { ok: true; weekKey: string; objectives: number; actions: number; drafts: number; warning?: string } | { ok: false; error: string };
@@ -207,10 +230,12 @@ export async function generateCycle(now = new Date(), mode?: CycleMode): Promise
   const gate = await aiBudgetGate("cycle", now);
   if (!gate.ok) return { ok: false, error: gate.error };
 
-  const [frame, snapshot, works, previous, memory] = await Promise.all([loadStrategy(), buildSnapshot(now), whatWorks(now), previousCycle(weekKey), loadMemory()]);
+  const [frame, snapshot, works, previous, memory, curve] = await Promise.all([loadStrategy(), buildSnapshot(now), whatWorks(now), previousCycle(weekKey), loadMemory(), curveCohorts(now).then(curveObjectives)]);
   const prompt = [
     `Semaine du lundi ${weekKey}. Nous sommes le ${now.toISOString().slice(0, 10)} (jour ${cycleDay(now)} du cycle : s'il est déjà avancé, planifie à partir d'aujourd'hui).`,
-    `Indicateurs mesurables (metric) : ${Object.entries(METRICS).map(([k, v]) => `${k} = ${v}`).join(" ; ")}.`,
+    `Indicateurs mesurables (metric) : ${Object.entries(METRICS).filter(([k]) => k !== "cohort_paid").map(([k, v]) => `${k} = ${v}`).join(" ; ")}.`,
+    "",
+    curve.length ? `OBJECTIFS DE COURBE, fixés par le code (JSON) :\n${JSON.stringify(curve.map((o) => ({ cle: o.key, objectif: o.title, cible: o.target, pourquoi: o.why })), null, 1)}` : "OBJECTIFS DE COURBE : aucun, aucune cohorte n'a de place à rattraper cette semaine.",
     `Types d'action (kind) : ${Object.entries(PLAN_KINDS).map(([k, v]) => `${k} = ${v}`).join(" ; ")}.`,
     "",
     `CADRE de Ben (JSON) :\n${JSON.stringify(frame, null, 1)}`,
@@ -255,8 +280,8 @@ export async function generateCycle(now = new Date(), mode?: CycleMode): Promise
     return { ok: false, error: "L'écriture du cycle a échoué. Réessayez." };
   }
 
-  const clean = normalizeCycle(output);
-  const measurements: Measurements = { [now.toISOString().slice(0, 10)]: await measureWeek(weekKey, now) };
+  const clean = normalizeCycle(output, curve);
+  const measurements: Measurements = { [now.toISOString().slice(0, 10)]: await measureWeek(weekKey, now, cohortIdsOf(clean.output.objectives)) };
   const data = {
     mode: current,
     status: "active",
@@ -339,9 +364,10 @@ export async function draftCycleContent(weekKey: string, now = new Date(), only?
  */
 export async function measureCycle(now = new Date()): Promise<boolean> {
   const weekKey = cycleWeekKey(now);
-  const row = await prisma.weeklyCycle.findUnique({ where: { weekKey }, select: { measurements: true, plan: true } });
+  const row = await prisma.weeklyCycle.findUnique({ where: { weekKey }, select: { measurements: true, plan: true, output: true } });
   if (!row) return false;
-  const measurements = { ...((row.measurements as unknown as Measurements) ?? {}), [now.toISOString().slice(0, 10)]: await measureWeek(weekKey, now) };
+  const objectives = (row.output as unknown as CycleOutput | null)?.objectives ?? [];
+  const measurements = { ...((row.measurements as unknown as Measurements) ?? {}), [now.toISOString().slice(0, 10)]: await measureWeek(weekKey, now, cohortIdsOf(objectives)) };
   const plan = (row.plan as unknown as PlanItem[]) ?? [];
   const postIds = plan.flatMap((p) => p.postIds ?? []);
   const published = postIds.length ? new Set((await prisma.marketingPost.findMany({ where: { id: { in: postIds }, OR: [{ publishedAt: { not: null } }, { linkedinUrn: { not: null } }] }, select: { id: true } })).map((p) => p.id)) : new Set<number>();
