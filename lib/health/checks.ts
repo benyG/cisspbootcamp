@@ -182,12 +182,6 @@ export const CHECKS: Check[] = [
     },
   },
   {
-    id: "meta",
-    name: "Facebook / Instagram (Meta)",
-    role: "Publication sur Facebook",
-    run: async () => ({ status: "off", detail: "Pas encore branché : en attente de la validation de l’application par Meta. Publication à la main en attendant." }),
-  },
-  {
     id: "minimax",
     name: "Images et vidéos (MiniMax)",
     role: "Visuels et vidéos du Studio",
