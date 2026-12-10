@@ -72,6 +72,9 @@ export function brandKit(kind: MarketingKind = "cert"): BrandKit {
  */
 const OPENING_STYLE = "Cinematic documentary look with energy: one decisive camera move (tracking, dolly in, orbit or whip pan as written), a visible action in the very first second, natural motion with rhythm, shallow depth of field, cool night-blue shadows and warm light on skin, a single small touch of emerald green in the scene, no text, no logo, no subtitles on screen.";
 
+/** A filmed plan in the foreground of a staged video (Ben, 10/12): the gesture or the reaction carries it, without speech. */
+const PERFORMANCE_STYLE = "Cinematic short-film look: the action or the facial reaction described is the whole point, readable in the first second and held long enough to land; natural acting, no talking and no lip movement toward the camera, a motivated camera (static for a reaction, a short push in for a realisation), shallow depth of field, cool night-blue shadows and warm light on skin, a single small touch of emerald green, no text, no logo, no subtitles on screen.";
+
 const VIDEO_STYLE = "Cinematic documentary look: slow, steady camera moves, discreet handheld feel, shallow depth of field, cool night-blue shadows and warm light on skin, a single small touch of emerald green in the scene, realistic motion, no text, no logo, no subtitles on screen.";
 
 /** Longest prompt MiniMax accepts for an image (characters). */
@@ -102,9 +105,9 @@ export function showsPeople(shot: string): boolean {
 }
 
 /** A clip prompt; role "background" (under an animation's text: calm) or "opening" (alone, at the start of a TikTok: livelier). Camera moves in brackets kept as Ben wrote them) with the brand's film rules; the people's description only when the shot shows people. */
-export function brandedVideoPrompt(prompt: string, kind: MarketingKind = "cert", role: "background" | "opening" = "background"): string {
+export function brandedVideoPrompt(prompt: string, kind: MarketingKind = "cert", role: "background" | "opening" | "performance" = "background"): string {
   const kit = brandKit(kind);
-  const fixed = [role === "opening" ? OPENING_STYLE : VIDEO_STYLE, kind === "ia" ? MEDIA_IA_SCENE : null, showsPeople(prompt) ? kit.videoPeople : null, kit.avoid].filter(Boolean).join(" ");
+  const fixed = [role === "opening" ? OPENING_STYLE : role === "performance" ? PERFORMANCE_STYLE : VIDEO_STYLE, kind === "ia" ? MEDIA_IA_SCENE : null, showsPeople(prompt) ? kit.videoPeople : null, kit.avoid].filter(Boolean).join(" ");
   const room = VIDEO_PROMPT_MAX - fixed.length - 2;
   return `${clip(prompt.trim(), room)}\n\n${fixed}`;
 }

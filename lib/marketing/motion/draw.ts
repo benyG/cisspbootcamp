@@ -1,6 +1,6 @@
 import { BRAND_COLORS as C } from "../brand";
 import { CISSP_DOMAINS, type Risk, type Scene, type Storyboard, type Trend } from "./storyboard";
-import { type Accent, type Entrance, type SceneStyle, type Transition, type VideoStyle, planStyle, rng, seedOf } from "./style";
+import { type Accent, type Entrance, type SceneStyle, type Transition, type VideoStyle, rng, stagedStyle } from "./style";
 import { clamp01, countUp, easeOut, paceFor, sceneAt, stagger, wrapWords } from "./timeline";
 
 /**
@@ -23,7 +23,7 @@ type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 type Word = { text: string; green: boolean };
 type Box = { x: number; y: number; w: number; h: number };
 /** What every scene template receives. */
-type Frame = { box: Box; u: number; local: number; duration: number; w: number; h: number; k: number; st: SceneStyle; t: number; fitted?: boolean; still?: boolean };
+type Frame = { box: Box; u: number; local: number; duration: number; w: number; h: number; k: number; st: SceneStyle; t: number; fitted?: boolean; still?: boolean; clip?: ClipFrame | null };
 
 const GREEN_SOFT = "rgba(23,184,144,";
 const PAPER_SOFT = "rgba(247,248,246,";
@@ -1878,8 +1878,56 @@ function sceneInbox(ctx: Ctx, scene: Extract<Scene, { type: "inbox" }>, f: Frame
   drawCaption(ctx, f, cap, cy + cardH + 40 * u, f.still ? 0 : Math.min(f.duration - 1, goneAt(n - 1) + 0.4));
 }
 
+/**
+ * A filmed plan in the foreground (Ben, 10/12): the MiniMax clip fills the
+ * frame, lit as shot, with at most one short line as a subtitle. Without its
+ * clip yet (not generated, or a draft), a clearly marked placeholder says
+ * what the plan must show, so the cut can be judged before paying for it.
+ */
+function sceneShot(ctx: Ctx, scene: Extract<Scene, { type: "shot" }>, f: Frame) {
+  const { u, local, w, h, k } = f;
+  if (f.clip) {
+    const scale = Math.max(w / f.clip.width, h / f.clip.height) * (1 + 0.04 * clamp01(local / Math.max(1, f.duration)));
+    const dw = f.clip.width * scale;
+    const dh = f.clip.height * scale;
+    ctx.drawImage(f.clip.source, (w - dw) / 2, (h - dh) / 2, dw, dh);
+  } else {
+    ctx.save();
+    ctx.fillStyle = "#0b2238";
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = PAPER_SOFT + "0.35)";
+    ctx.lineWidth = 3 * u;
+    ctx.setLineDash([18 * u, 14 * u]);
+    ctx.strokeRect(60 * u, 160 * u, w - 120 * u, h - 420 * u);
+    ctx.setLineDash([]);
+    font(ctx, 800, 30 * u, TEXT_FONT);
+    ctx.fillStyle = C.green;
+    ctx.fillText("PLAN FILMÉ À GÉNÉRER", 100 * u, 230 * u);
+    ctx.fillStyle = PAPER_SOFT + "0.85)";
+    const lines = paragraph(ctx, scene.beat?.action || scene.shot || "Plan filmé", 40 * u, w - 200 * u, 600);
+    fillLines(ctx, lines.slice(0, 8), 100 * u, 270 * u, 40 * u, 1.3);
+    ctx.restore();
+  }
+  // A soft shade under the subtitle, so it reads on any image.
+  const shade = ctx.createLinearGradient(0, h * 0.55, 0, h);
+  shade.addColorStop(0, "rgba(7,26,51,0)");
+  shade.addColorStop(1, "rgba(7,26,51,0.78)");
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, h * 0.55, w, h * 0.45);
+  if (!scene.caption) return;
+  const box = { x: 70 * u, y: h * 0.66, w: w - 140 * u, h: h * 0.14 };
+  const c = fit(ctx, plain(scene.caption), 0.058 * w * k, box.w, box.h, 700, TEXT_FONT, 1.18);
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,0.55)";
+  ctx.shadowBlur = 18 * u;
+  drawText(ctx, c.lines, c.size, box.x, box.y, 1.18, local, { weight: 700, family: TEXT_FONT, align: "center", width: box.w, delay: 0.15, step: 0.05, entrance: "rise", accent: "color" });
+  ctx.restore();
+}
+
 function drawScene(ctx: Ctx, scene: Scene, f: Frame) {
   switch (scene.type) {
+    case "shot":
+      return sceneShot(ctx, scene, f);
     case "hook":
     case "statement":
       return sceneHeadline(ctx, scene, f);
@@ -1976,6 +2024,33 @@ function applyIn(ctx: Ctx, kind: Transition, p: number, w: number, h: number, u:
       ctx.clip();
       return null;
     }
+    case "cut":
+      return null;
+    case "whip": {
+      // A fast swipe: the plan arrives from the right with streaks across it.
+      ctx.translate((1 - p) * w * 0.9, 0);
+      return () => {
+        ctx.globalAlpha = (1 - p) * 0.5;
+        ctx.fillStyle = C.paper;
+        for (let i = 0; i < 9; i++) ctx.fillRect(0, h * ((i * 0.113 + 0.04) % 1), w, 3 * u);
+        ctx.globalAlpha = 1;
+      };
+    }
+    case "rewind": {
+      // A step back in time: the plan slides in from the left under scan lines and a « ◀◀ ».
+      ctx.translate(-(1 - p) * w * 0.35, 0);
+      ctx.globalAlpha *= 0.4 + 0.6 * p;
+      return () => {
+        ctx.globalAlpha = (1 - p) * 0.35;
+        ctx.fillStyle = C.night;
+        for (let y = 0; y < h; y += 9 * u) ctx.fillRect(0, y, w, 3 * u);
+        ctx.globalAlpha = 1 - p;
+        font(ctx, 800, 64 * u, DISPLAY_FONT);
+        ctx.fillStyle = C.paper;
+        ctx.fillText("◀◀", w - 200 * u, 150 * u);
+        ctx.globalAlpha = 1;
+      };
+    }
     case "flash":
       ctx.globalAlpha *= p;
       return () => {
@@ -1993,9 +2068,11 @@ function applyIn(ctx: Ctx, kind: Transition, p: number, w: number, h: number, u:
 
 /** How a scene goes out (p: 1 → 0), in the direction the next scene comes in. */
 function applyOut(ctx: Ctx, kind: Transition | undefined, p: number, w: number, h: number, u: number) {
-  if (p >= 1) return;
+  if (p >= 1 || kind === "cut") return;
   const q = 1 - p;
   if (kind === "pushLeft") ctx.translate(-q * w * 0.4, 0);
+  else if (kind === "whip") ctx.translate(-q * w * 0.9, 0);
+  else if (kind === "rewind") ctx.translate(q * w * 0.35, 0);
   else if (kind === "pushUp") ctx.translate(0, -q * h * 0.22);
   else if (kind === "zoom") {
     ctx.translate(w / 2, h / 2);
@@ -2010,7 +2087,7 @@ const styles = new WeakMap<Storyboard, VideoStyle>();
 export function videoStyle(storyboard: Storyboard): VideoStyle {
   let vs = styles.get(storyboard);
   if (!vs) {
-    vs = planStyle(storyboard.scenes.map((s) => s.type), seedOf(storyboard));
+    vs = stagedStyle(storyboard);
     styles.set(storyboard, vs);
   }
   return vs;
@@ -2054,10 +2131,12 @@ export function drawFrame(ctx: Ctx, storyboard: Storyboard, kit: MotionKit, widt
   ctx.save();
   ctx.textAlign = "left";
   drawBackground(ctx, width, height, t, clock.progress, vs);
-  const clip = storyboard.scenes[clock.index]?.clip ? clipFrame?.(clock.index) : null;
-  if (clip) drawClip(ctx, clip, width, height, Math.min(clamp01(clock.local / 0.35), easeOut(clock.exit) * 0.6 + 0.4));
-  drawFooter(ctx, kit, width, height, u, clock.progress);
   const scene = storyboard.scenes[clock.index];
+  const foreground = scene?.type === "shot";
+  const clip = scene?.clip ? clipFrame?.(clock.index) ?? null : null;
+  // A background clip sits under the brand veil; a filmed plan is drawn by its scene, in the foreground.
+  if (clip && !foreground) drawClip(ctx, clip, width, height, Math.min(clamp01(clock.local / 0.35), easeOut(clock.exit) * 0.6 + 0.4));
+  if (!foreground) drawFooter(ctx, kit, width, height, u, clock.progress);
   const st = vs.scenes[clock.index];
   if (scene && st) {
     const pad = 80 * u;
@@ -2068,8 +2147,9 @@ export function drawFrame(ctx: Ctx, storyboard: Storyboard, kit: MotionKit, widt
     const overlay = clock.index === 0 ? null : applyIn(ctx, st.transition, easeOut(clock.local / 0.55), width, height, u);
     applyOut(ctx, vs.scenes[clock.index + 1]?.transition, easeOut(clock.exit), width, height, u);
     applyCamera(ctx, st.camera, clock.duration ? clock.local / clock.duration : 0, width, height, u);
-    drawScene(ctx, scene, { box, u, local: clock.local, duration: clock.duration, w: width, h: height, k: height >= width * 1.5 ? 1.18 : 1, st, t });
+    drawScene(ctx, scene, { box, u, local: clock.local, duration: clock.duration, w: width, h: height, k: height >= width * 1.5 ? 1.18 : 1, st, t, clip });
     ctx.restore();
+    if (foreground) drawFooter(ctx, kit, width, height, u, clock.progress);
     if (overlay) {
       ctx.save();
       overlay();

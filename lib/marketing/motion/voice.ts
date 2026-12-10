@@ -21,6 +21,8 @@ function spoken(scene: Scene): string[] {
       return [`${scene.value} ${scene.label}`];
     case "cta":
       return [scene.text];
+    case "shot":
+      return scene.caption ? [scene.caption] : [];
     case "product":
       return [scene.title, scene.caption];
     case "messages":
@@ -42,8 +44,44 @@ function spoken(scene: Scene): string[] {
   }
 }
 
-/** What the voice reads: the scenes' words, as sentences, within the video's length. */
+const sentence = (t: string) => {
+  const v = t.replace(/\s+/g, " ").trim();
+  return !v ? "" : /[.!?…:]$/.test(v) ? v : `${v}.`;
+};
+const words = (t: string) => (t ? t.split(" ").length : 0);
+/** MiniMax's pause mark, in seconds (0.01 to 99.99). */
+const pause = (seconds: number) => (seconds >= 0.1 ? `<#${Math.min(99.99, seconds).toFixed(2)}#>` : "");
+
+/**
+ * The staged narration (Ben, 10/12): each plan says its own line, then the
+ * voice waits for the next plan; a plan staged in silence is a pause of its
+ * whole length. MiniMax reads the pause marks, so the voice falls on its
+ * plans and stays quiet over the silent ones. Pure, tested.
+ */
+export function stagedNarration(storyboard: Pick<Storyboard, "scenes">, delay = 0.3): string {
+  const out: string[] = [];
+  let lag = -delay;
+  for (const scene of storyboard.scenes) {
+    const line = scene.audio ? (scene.audio.silence ? "" : sentence(scene.audio.line)) : sentence(spoken(scene).join(" "));
+    // A line longer than its plan is cut at the plan's length.
+    const fit = line ? line.split(" ").slice(0, Math.max(1, Math.floor(scene.seconds * WORDS_PER_SECOND))).join(" ") : "";
+    const said = fit && fit !== line ? `${fit.replace(/[,;:]$/, "")}…` : fit;
+    const spokenSeconds = words(said) / WORDS_PER_SECOND;
+    const rest = scene.seconds - spokenSeconds + lag;
+    lag = 0;
+    if (said) out.push(said);
+    if (rest > 0) out.push(pause(rest));
+    else lag = rest;
+  }
+  return out.filter(Boolean).join(" ").replace(/\s*(<#[\d.]+#>)\s*$/, "").trim();
+}
+
+/** Whether a storyboard says, plan by plan, what is heard. */
+export const isStaged = (storyboard: Pick<Storyboard, "scenes">) => storyboard.scenes.some((s) => s.audio);
+
+/** What the voice reads: the scenes' words, as sentences, within the video's length; a staged video, plan by plan. */
 export function narration(storyboard: Pick<Storyboard, "scenes">): string {
+  if (isStaged(storyboard)) return stagedNarration(storyboard);
   const max = Math.floor(totalSeconds(storyboard) * WORDS_PER_SECOND);
   const sentences = storyboard.scenes.flatMap(spoken).map((t) => t.replace(/\s+/g, " ").trim()).filter(Boolean).map((t) => (/[.!?…:]$/.test(t) ? t : `${t}.`));
   const out: string[] = [];
