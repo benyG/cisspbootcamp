@@ -11,7 +11,6 @@ import { CALL_OUTCOMES, type OpResult, appendLeadNote, markLeadLost, markUnfinis
 import { createPartnerCode, createReferralCodes, setPromoActive } from "@/lib/admin-ops/promos";
 import { AD_CHANNEL_IDS, AD_DESTINATIONS } from "@/lib/ads";
 import { analystWeekKey } from "@/lib/analyst/rules";
-import { generateAnalysis } from "@/lib/analyst/server";
 import { MANUAL_COHORT_STATUSES } from "@/lib/cohorts";
 import { prisma } from "@/lib/db";
 import { sendAdminTestEmail } from "@/lib/health/test-email";
@@ -317,15 +316,10 @@ export const setPlaybookMode = defineTool({
 export const analystDecision = defineTool({
   name: "analyst",
   title: "Décisions de l'analyste",
-  description: "Retient (keep : l'orientation va dans la file d'actions), écarte (drop) ou efface la décision (clear) d'une orientation de l'analyste (week, rank ; voir analyst_report), la marque faite (done), ou relance l'analyse de la semaine (run : environ une minute, remet les décisions de la semaine à zéro).",
+  description: "Retient (keep : l'orientation va dans la file d'actions), écarte (drop) ou efface la décision (clear) d'une orientation de l'analyste (week, rank ; voir analyst_report), la marque faite (done), pour les analyses archivées. L'analyse de la semaine est désormais faite par le cycle (weekly_cycle).",
   level: "write",
-  input: z.object({ action: z.enum(["keep", "drop", "clear", "done", "run"]), week: day.optional().describe("Lundi de la semaine ; vide = semaine en cours"), rank: z.number().int().min(1).max(3).optional() }),
+  input: z.object({ action: z.enum(["keep", "drop", "clear", "done"]), week: day.optional().describe("Lundi de la semaine ; vide = semaine en cours"), rank: z.number().int().min(1).max(3).optional() }),
   run: async ({ action, week, rank }, { now }) => {
-    if (action === "run") {
-      const r = await generateAnalysis(now);
-      if (!r.ok) throw new ToolError(r.error);
-      return { ok: true, message: `Analyse faite : ${r.bets} orientation(s). Lisez-la avec analyst_report.`, semaine: r.weekKey, chiffresRetires: r.removed };
-    }
     if (!rank) throw new ToolError("rank requis.");
     const key = week ?? analystWeekKey(now);
     if (action === "done") return done(await markBetDone(key, rank));

@@ -15,7 +15,7 @@ vi.mock("@anthropic-ai/sdk", () => {
 });
 
 import { type AnalystOutput, analystWeekKey, delta, groundOutput, isAnalystDay, numbersIn, rate, readDecisions, reportParagraph } from "@/lib/analyst/rules";
-import { generateAnalysis, runAnalyst } from "@/lib/analyst/server";
+import { generateAnalysis } from "@/lib/analyst/server";
 
 const bet = (over: Partial<AnalystOutput["bets"][number]> = {}) => ({ title: "Rappeler les analyses prêtes sans appel", confidence: "solid" as const, facts: [{ label: "Résultats vus", value: "23" }, { label: "Appels réservés", value: "1 (4 la semaine d’avant)" }], action: "Un message à chacun depuis la file.", watch: { metric: "appels réservés", target: "4 ou plus" }, ...over });
 const reply = (output: unknown, stop = "end_turn") => ({ stop_reason: stop, content: [{ type: "text", text: JSON.stringify(output) }] });
@@ -82,17 +82,5 @@ describe("analyst run", () => {
     ai.create.mockResolvedValueOnce(reply({ nope: 1 }));
     expect((await generateAnalysis()).ok).toBe(false);
     expect(db.analystReport.upsert).not.toHaveBeenCalled();
-  });
-
-  it("runs from the cron on Sundays only, once a week, when on", async () => {
-    const sunday = new Date("2026-11-08T05:30:00Z");
-    expect(await runAnalyst(new Date("2026-11-09T05:30:00Z"), "on")).toBe("not_today");
-    expect(await runAnalyst(sunday, "trial")).toBe("trial");
-    expect(await runAnalyst(sunday, "off")).toBe("off");
-    db.analystReport.findUnique.mockResolvedValueOnce({ id: 1 });
-    expect(await runAnalyst(sunday, "on")).toBe("already");
-    ai.create.mockResolvedValueOnce(reply({ diagnosis: "ok", bets: [bet()], review: [] }));
-    expect(await runAnalyst(sunday, "on")).toBe("done");
-    expect(ai.create).toHaveBeenCalledTimes(1);
   });
 });

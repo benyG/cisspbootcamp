@@ -156,11 +156,10 @@ export type CycleReport = Omit<ReportOutput, "memory"> & {
 };
 
 /** Ben's e-mail: short, the figures first, then what to do. */
-export function reportEmail(weekKey: string, report: CycleReport, appUrl: string): { subject: string; text: string } {
+/** The body of a week's report, without its heading nor its link: the e-mail and the Monday report share it. */
+export function reportLines(report: CycleReport): string[] {
   const reached = report.results.filter((r) => r.reached).length;
   const lines = [
-    `Bilan de la semaine du ${weekKey}`,
-    "",
     report.verdict,
     "",
     `Objectifs : ${reached} atteint${reached > 1 ? "s" : ""} sur ${report.results.length}`,
@@ -177,6 +176,41 @@ export function reportEmail(weekKey: string, report: CycleReport, appUrl: string
   if (report.test?.length) lines.push("", `Test entre visuels : ${report.test.map((a) => `${a.media === "photo" ? "photo" : a.media === "carousel" ? "carrousel" : "vidéo animée"} ${a.leads} prospect(s) et ${a.visitors} visiteur(s) pour ${a.published} post(s) publié(s)`).join(" ; ")}.`);
   const m = report.memoryChanges;
   if (m.added + m.updated + m.dropped) lines.push("", `Mémoire : ${m.added} leçon(s) ajoutée(s), ${m.updated} mise(s) à jour, ${m.dropped} oubliée(s).`);
-  lines.push("", `Le détail : ${appUrl}/admin/cycle?s=${weekKey}`);
+  return lines;
+}
+
+export function reportEmail(weekKey: string, report: CycleReport, appUrl: string): { subject: string; text: string } {
+  const reached = report.results.filter((r) => r.reached).length;
+  const lines = [`Bilan de la semaine du ${weekKey}`, "", ...reportLines(report), "", `Le détail : ${appUrl}/admin/cycle?s=${weekKey}`];
   return { subject: `Bilan de la semaine : ${reached}/${report.results.length} objectifs atteints`, text: lines.join("\n") };
+}
+
+/**
+ * The cycle's part of the Monday report (audit, 10/12): the analyst is
+ * merged into the cycle, so Ben reads one e-mail a week. Last week's
+ * report, then this week's diagnosis, objectives and what is his.
+ */
+export function mondayCycleLines(input: { last: { weekKey: string; report: CycleReport } | null; current: { weekKey: string; output: CycleOutput; plan: readonly PlanItem[] } | null; appUrl: string }): string[] {
+  const base = input.appUrl.replace(/\/$/, "");
+  const out: string[] = [];
+  if (input.last) out.push(`Bilan de la semaine dernière (cycle du ${input.last.weekKey}) :`, ...reportLines(input.last.report), "");
+  if (input.current) {
+    const c = input.current.output;
+    const ben = input.current.plan.filter((p) => p.status === "waiting_ben");
+    out.push(
+      "Cette semaine (cycle écrit ce matin) :",
+      c.summary,
+      "",
+      `Diagnostic : ${c.strategy.diagnosis}`,
+      "",
+      "Objectifs :",
+      ...c.objectives.map((o) => `- ${o.title} : ${o.target} (${METRICS[o.metric]})`),
+      "",
+      `Message clé : ${c.communication.keyMessage}`,
+      ...(ben.length ? ["", `À vous cette semaine (${ben.length}) :`, ...ben.map((p) => `- ${["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"][p.day]} : ${p.title}`)] : []),
+      `Le plan complet : ${base}/admin/cycle`,
+      "",
+    );
+  }
+  return out;
 }

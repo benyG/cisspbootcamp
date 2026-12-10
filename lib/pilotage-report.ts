@@ -23,8 +23,8 @@ export type ReportInput = {
   posts: Array<{ channel: string; topic: string; visitors: number; leads?: number; calls?: number; paid?: number }>;
   /** Active paid campaigns (lot 8): one line each, from real counts. */
   ads?: Array<{ name: string; verdict: string; text: string }>;
-  /** The analyst's paragraph of the week (lib/analyst/rules.ts reportParagraph), if any. */
-  analyst?: string[];
+  /** The weekly cycle's part (lib/cycle/report.ts mondayCycleLines): last week's report and this week's plan. */
+  cycle?: string[];
   /** The market watch of the week (lib/watch.ts watchParagraph), if any. */
   watch?: string[];
   appUrl: string;
@@ -77,7 +77,7 @@ export function mondayReport(input: ReportInput): { subject: string; text: strin
     ...(weekLines.length ? weekLines : ["- Aucune visite mesurée."]),
     "",
     ...(postLines.length ? ["Les publications qui ont rapporté le plus (places payées, puis appels, prospects et visites) :", ...postLines, ""] : []),
-    ...(input.analyst ?? []),
+    ...(input.cycle ?? []),
     ...(input.watch ?? []),
     ...(input.ads?.length ? ["Pub payante :", ...input.ads.map((a) => `- ${a.name} (${a.verdict}) : ${a.text}`), `  Saisir la dépense : ${base}/admin/publicite`, ""] : []),
     `Le pilotage : ${base}/admin/pilotage`,

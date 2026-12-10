@@ -74,7 +74,7 @@ Objectifs :
 - Relie chaque objectif à l'objectif stratégique qu'il sert (dans « why »), en une phrase.
 
 Stratégie :
-- Un diagnostic court, lu dans les chiffres (ce qui marche, ce qui bloque, l'écart à la courbe de chaque cohorte).
+- Un diagnostic court, lu dans les chiffres (ce qui marche, ce qui bloque, l'écart à la courbe de chaque cohorte). C'est l'analyse de la semaine que Ben lit dans son rapport du lundi : chaque constat appuyé sur un chiffre fourni.
 - Au plus 5 priorités, classées par effet attendu sur les places payées.
 - Les canaux, le mélange de contenus (formats et supports, d'après ce qui ramène des prospects), le budget (0 si le budget pub est 0), les risques.
 

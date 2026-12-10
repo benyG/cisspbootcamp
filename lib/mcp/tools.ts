@@ -273,7 +273,7 @@ export const adsAndPromos = defineTool({
 
 export const analystReportTool = defineTool({
   name: "analyst_report",
-  title: "Rapport de l'analyste",
+  title: "Rapport de l'analyste (archive)",
   description: "Le rapport de l'analyste business (le plus récent, ou celui d'une semaine donnée) : diagnostic, jusqu'à 3 orientations classées avec leurs chiffres et l'action proposée, ce que Ben a retenu ou écarté, et le bilan des orientations de la semaine d'avant.",
   level: "read",
   input: z.object({ week: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("Lundi de la semaine (AAAA-MM-JJ) ; vide = la plus récente") }),

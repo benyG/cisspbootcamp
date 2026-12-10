@@ -23,8 +23,9 @@ import { getCycle, loadStrategy } from "./server";
  * The end of the loop (Ben, 08/12, lot 4e), server side. When a week ends
  * (Sunday from REPORT_HOUR_UTC, or any later tick), Claude writes its
  * report from what the code measured, and rewrites the system's memory;
- * the cycle closes and Ben gets the report by e-mail. The next cycle and
- * the daily reviews read that memory.
+ * the cycle closes. Ben reads the report in Monday's report, with the new
+ * cycle (audit, 10/12: one e-mail a week); the next cycle and the daily
+ * reviews read that memory.
  */
 
 /** On Sunday, the week's report is written from this hour (UTC). */
@@ -201,7 +202,8 @@ export async function closeDueCycle(now = new Date()): Promise<string | null> {
     select: { weekKey: true },
   });
   if (!due) return null;
-  const r = await closeCycle(due.weekKey, now);
+  // The report goes out in Monday's report (audit, 10/12): one e-mail a week, not two.
+  const r = await closeCycle(due.weekKey, now, { email: false });
   if (!r.ok) { console.error("[cycle-report]", r.error); return null; }
   return due.weekKey;
 }
