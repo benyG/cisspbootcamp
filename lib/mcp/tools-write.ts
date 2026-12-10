@@ -12,12 +12,13 @@ import { createPartnerCode, createReferralCodes, setPromoActive } from "@/lib/ad
 import { AD_CHANNEL_IDS, AD_DESTINATIONS } from "@/lib/ads";
 import { analystWeekKey } from "@/lib/analyst/rules";
 import { MANUAL_COHORT_STATUSES } from "@/lib/cohorts";
+import { produceAndSchedule } from "@/lib/cycle/produce-server";
 import { prisma } from "@/lib/db";
 import { sendAdminTestEmail } from "@/lib/health/test-email";
 import { ALL_DESTINATIONS, ALL_PILLARS, CHANNELS, FORMATS } from "@/lib/marketing/plan";
 import { MUSIC_KEYS } from "@/lib/marketing/motion/music";
 import { MOTION_FORMAT_KEYS, SCENE_TYPES } from "@/lib/marketing/motion/storyboard";
-import { type AnimationView, createAnimation, expireStaleRenders, generateShots, getAnimation, headlessRenderEnabled, listAnimations, requestRender, restyleAnimation, updateAnimation, animationVersions } from "@/lib/marketing/motion/server";
+import { type AnimationView, addVoiceover, createAnimation, expireStaleRenders, generateShots, getAnimation, headlessRenderEnabled, listAnimations, requestRender, restyleAnimation, updateAnimation, animationVersions } from "@/lib/marketing/motion/server";
 import { planPost, scheduleDay } from "@/lib/marketing/schedule";
 import { env } from "@/lib/env";
 import { draftLeadFollowup, generateStudioPosts, topicIdeas } from "@/lib/marketing/studio";
@@ -199,15 +200,63 @@ export const editPost = defineTool({
 
 export const schedulePost = defineTool({
   name: "schedule_post",
-  title: "Programmer un post LinkedIn",
-  description: "Programme un post LinkedIn (brouillon ou post gardé) pour un jour : la tâche quotidienne le publie ce jour-là sur le profil de Ben. day vide ou null le retire du planning. Annulable jusqu'au jour J. Ne programmer que ce que Ben a relu et approuvé.",
+  title: "Programmer un post, avec son visuel",
+  description: [
+    "Programme un post (brouillon ou post gardé) pour un jour : la tâche quotidienne le publie ce jour-là sur son réseau (LinkedIn sur le profil de Ben, Facebook sur la Page, Instagram sur le compte lié ; le canal est celui du post). day null le retire du planning. Annulable jusqu'au jour J.",
+    "Le visuel part avec le post : imageId (une photo générée pour ce post, marketing_posts › generate_visual), ou animationId (une vidéo prête de ce post, animations) ; carousel: true publie le carrousel PDF de cette vidéo au lieu de la vidéo (LinkedIn seulement). Sans visuel, le post part en texte seul : à éviter (tout post est illustré).",
+    "Ne programmer que ce que Ben a relu et approuvé ; sinon, produce_and_schedule fait relire par Claude et respecte l'autonomie réglée dans la Tour de contrôle.",
+  ].join(" "),
   level: "write",
-  input: z.object({ postId: z.number().int().positive(), day: day.nullable().describe("AAAA-MM-JJ, aujourd'hui ou plus tard ; null pour déprogrammer") }),
-  run: async ({ postId, day: value }, { now }) => {
+  input: z.object({
+    postId: z.number().int().positive(),
+    day: day.nullable().describe("AAAA-MM-JJ, aujourd'hui ou plus tard ; null pour déprogrammer"),
+    imageId: z.number().int().positive().optional().describe("Photo du post à publier avec lui"),
+    animationId: z.number().int().positive().optional().describe("Vidéo prête du post à publier avec lui"),
+    carousel: z.boolean().optional().describe("Avec animationId : le carrousel PDF au lieu de la vidéo (LinkedIn)"),
+  }),
+  run: async ({ postId, day: value, imageId, animationId, carousel }, { now }) => {
     if (value === null) return done(await planPost(postId, null));
     const at = scheduleDay(value, now);
     if (!at) throw new ToolError("Date passée ou invalide.");
-    return done(await planPost(postId, at));
+    if (imageId && animationId) throw new ToolError("Un seul visuel : imageId ou animationId.");
+    if (carousel && !animationId) throw new ToolError("carousel demande animationId (le carrousel est fait au rendu de la vidéo).");
+    if (carousel) {
+      const [post, anim] = await Promise.all([
+        prisma.marketingPost.findUnique({ where: { id: postId }, select: { channel: true } }),
+        prisma.marketingAnimation.findFirst({ where: { id: animationId, postId }, select: { carouselPathname: true } }),
+      ]);
+      if (post?.channel !== "linkedin") throw new ToolError("Le carrousel est un document LinkedIn : ailleurs, publiez la vidéo.");
+      if (!anim?.carouselPathname) throw new ToolError("Cette vidéo n'a pas de carrousel : relancez son rendu (animations › render).");
+    }
+    const r = await planPost(postId, at, imageId ?? null, animationId ?? null);
+    // The publication reads the post's medium to send the carousel rather than the video (lib/marketing/schedule.ts).
+    if (r.ok && (imageId || animationId)) await prisma.marketingPost.update({ where: { id: postId }, data: { media: carousel ? "carousel" : animationId ? "animation" : "photo" } });
+    return done(r);
+  },
+});
+
+export const produceAndScheduleTool = defineTool({
+  name: "produce_and_schedule",
+  title: "Produire le visuel et publier un post",
+  description: [
+    "Le circuit complet d'un post, comme l'agent interne du cycle : contrôles fixes, relecture par Claude, choix et fabrication du visuel (photo de marque MiniMax, vidéo animée avec voix off et musique, ou carrousel LinkedIn), puis programmation du post avec ce visuel le jour donné sur son réseau (LinkedIn, Facebook ou Instagram).",
+    "media (photo, animation, carousel) impose le support ; sans lui, le choix suit ce qui ramène le plus de prospects. voice (vrai par défaut, selon le réglage) : voix off de la vidéo.",
+    "Une vidéo ou un carrousel prend quelques minutes : la réponse est « rendering » ; rappelez l'outil avec le même postId quand animations › get la dit prête, il termine.",
+    "Autonomie : le post n'est programmé seul que si Ben l'a permis dans la Tour de contrôle (publication Active, public autorisé, quota de la semaine). Sinon le post est rendu complet et attend Ben (« made ») : dites-le-lui. WhatsApp : prêt pour Ben, jamais publié seul. Ben reçoit un e-mail pour chaque post programmé et peut le retirer jusqu'au jour J.",
+  ].join(" "),
+  level: "write",
+  input: z.object({
+    postId: z.number().int().positive(),
+    day: day.describe("AAAA-MM-JJ, aujourd'hui ou plus tard"),
+    media: z.enum(["photo", "animation", "carousel"]).optional(),
+    voice: z.boolean().optional(),
+  }),
+  run: async ({ postId, day: value, media, voice }, { clientName, now }) => {
+    const at = scheduleDay(value, now);
+    if (!at) throw new ToolError("Date passée ou invalide.");
+    const r = await produceAndSchedule({ postId, day: at, media, voice, clientName: `mcp:${clientName}` }, now);
+    if (!r.ok) throw new ToolError(r.error);
+    return r;
   },
 });
 
@@ -349,17 +398,18 @@ export const animations = defineTool({
   name: "animations",
   title: "Vidéos animées (motion design)",
   description: [
-    "Vidéos animées aux couleurs de la marque (CISSP Bootcamp ou Bâtisseur IA, selon la cohorte) : textes, schémas et éléments du produit en mouvement, sans personnes ni voix. Chaque vidéo a son propre style (fond animé, transitions, apparition des textes, mise en page) tiré de sa graine : deux vidéos ne se ressemblent pas.",
+    "Vidéos animées aux couleurs de la marque (CISSP Bootcamp ou Bâtisseur IA, selon la cohorte) : textes, schémas et éléments du produit en mouvement, sans personnes, avec voix off si on la demande. Chaque vidéo a son propre style (fond animé, transitions, apparition des textes, mise en page) tiré de sa graine : deux vidéos ne se ressemblent pas.",
     "create : l'IA de rédaction écrit le scénario à partir d'un post (postId) ou d'une consigne (brief + cohortId, destination facultative) ; format vertical (TikTok, statuts), square (groupes) ou portrait (LinkedIn) ; footage: true = « Les deux » : Claude décrit aussi un plan MiniMax (une personne, un lieu, un détail ou un objet, selon le sujet) derrière 1 à 3 scènes et les clips sont lancés aussitôt (chacun facturé par MiniMax) ; render: true lance aussi le rendu MP4 (refusé tant que les clips ne sont pas prêts, 2 à 5 minutes).",
     "shots : lance les clips MiniMax des scènes qui décrivent un plan (champ shot) et n'ont pas de clip, ou des scènes sceneIndexes ; 3 au plus par appel. Dans edit, sceneFields peut changer shot (anglais) ou clip (n° d'un clip prêt, voir get › available ; null = fond de la marque).",
     `edit : remplace le titre, le format, la musique (music : calme, dynamique, inspirant ou none ; libre de droits, composée par l'application) ou toutes les scènes (scenes, 3 à 8, la dernière de type cta, 2 à 6 s chacune, 40 s en tout) ; ou change une scène (sceneIndex + sceneFields). Types : ${Object.entries(SCENE_TYPES).map(([k, v]) => `${k} (${v})`).join(" ; ")}. Champs : hook et statement {text, keyword} ; figure {value, label} ; list {title, items[]} ; product {title, caption, heading, rows[], button} ; steps {title, items[] (3 à 5)} ; messages {title, items[] (2 à 4)} ; beforeafter {title, items[] (avant), rows[] (après)} ; riskmatrix {title, cells[] ({label, likelihood 1-3, impact 1-3}, 1 à 3), caption} ; chart {title, items[] (repères, 3 à 6), trend (up, down, plateau, dip), caption} ; compare {title, label, heading, items[], rows[]} ; timeline {title, items[] (moments), rows[] (repères dans le temps)} ; decision {title (question), items[] (options), rows[] (conséquences), answer (n° de la bonne option)} ; domains {title, answer (domaine CISSP 1-8), caption} ; flow {title, items[] (3 à 5 étapes), caption} ; dashboard {title, items[] (3 ou 4 tâches), caption} ; inbox {title, items[] (3 à 5 messages), caption} ; cta {text, button, url} ; tous {type, seconds}. Un rendu existant redevient brouillon.`,
     "restyle : même texte, nouveau style (nouvelle graine) ; un rendu existant redevient brouillon. versions (id, count 1 à 3, 2 par défaut) : crée des copies avec les mêmes textes et des styles nettement différents (autre fond, autre entrée), en brouillon sur le même post.",
     "render : fabrique le MP4 sans personne (navigateur sans écran, 2 à 5 minutes) ; suivre avec get. get / list (postId facultatif) : scénario, statut (draft, rendering, ready, failed), lien de l'éditeur et du MP4 (session admin).",
-    "Rien n'est publié : Ben publie la vidéo lui-même.",
+    "voice (id) : ajoute la voix off (MiniMax lit les textes des scènes, mixée sous la musique au rendu) ; à faire avant render, ou relancer render ensuite. Une modification des scènes (edit) retire la voix : relancez voice. create accepte aussi voice: true (voix off avant le rendu).",
+    "Le rendu produit aussi le carrousel (PDF, une page par scène) pour LinkedIn. Rien n'est publié ici : pour publier la vidéo ou le carrousel avec son post, schedule_post (animationId, carousel) ou produce_and_schedule.",
   ].join(" "),
   level: "write",
   input: z.object({
-    action: z.enum(["create", "edit", "render", "get", "list", "shots", "restyle", "versions"]),
+    action: z.enum(["create", "edit", "render", "get", "list", "shots", "restyle", "versions", "voice"]),
     count: z.number().int().min(1).max(3).optional().describe("versions : nombre de copies (2 par défaut)"),
     id: z.number().int().positive().optional().describe("Animation (edit, restyle, render, get)"),
     postId: z.number().int().positive().optional(),
@@ -369,6 +419,7 @@ export const animations = defineTool({
     format: z.enum(MOTION_FORMAT_KEYS).optional(),
     render: z.boolean().optional().describe("create : lancer aussi le rendu MP4"),
     footage: z.boolean().optional().describe("create : « Les deux », clips MiniMax en fond"),
+    voice: z.boolean().optional().describe("create : ajouter la voix off avant le rendu"),
     sceneIndexes: z.array(z.number().int().min(0).max(9)).max(3).optional().describe("shots : scènes dont lancer le clip, à partir de 0"),
     title: z.string().trim().min(1).max(120).optional(),
     scenes: z.array(z.record(z.string(), z.unknown())).max(8).optional().describe("edit : toutes les scènes, dans l'ordre"),
@@ -377,7 +428,7 @@ export const animations = defineTool({
     music: z.enum(MUSIC_KEYS).optional().describe("edit : musique libre de droits composée par l'application (calme, dynamique, inspirant) ou none"),
     sfx: z.boolean().optional().describe("edit : bruitages calés sur l'animation (souffle aux transitions, clic à l'arrivée d'un point, carillon à la révélation), sous la musique ; activés par défaut à la création"),
   }),
-  run: async ({ action, id, postId, cohortId, brief, destination, format, render, footage, sceneIndexes, title, scenes, sceneIndex, sceneFields, music, count, sfx }, { clientName, now }) => {
+  run: async ({ action, id, postId, cohortId, brief, destination, format, render, footage, voice, sceneIndexes, title, scenes, sceneIndex, sceneFields, music, count, sfx }, { clientName, now }) => {
     if (action === "list") {
       await expireStaleRenders(now);
       return { animations: (await listAnimations({ postId })).map((a) => ({ id: a.id, postId: a.postId, titre: a.title, format: a.format, statut: a.status, scenes: a.storyboard.scenes.length })), renduAutomatique: headlessRenderEnabled() };
@@ -385,8 +436,10 @@ export const animations = defineTool({
     if (action === "create") {
       const r = await createAnimation({ postId, cohortId, brief, destination, format, footage, createdBy: `mcp:${clientName}` });
       if (!r.ok) throw new ToolError(r.error);
+      // The voice-over goes in before the render, which mixes it (lot 6).
+      const spoken = voice ? await addVoiceover(r.animation.id) : null;
       const rendered = render ? await requestRender(r.animation.id, now) : null;
-      return { animation: animationLinks(r.animation), ...(r.warning ? { clips: r.warning } : {}), rendu: rendered ? (rendered.ok ? rendered.message : rendered.error) : "Pas encore rendue : action render quand le scénario convient." };
+      return { animation: animationLinks(r.animation), ...(r.warning ? { clips: r.warning } : {}), ...(spoken ? { voixOff: spoken.ok ? `${spoken.seconds} s` : spoken.error } : {}), rendu: rendered ? (rendered.ok ? rendered.message : rendered.error) : "Pas encore rendue : action render quand le scénario convient." };
     }
     if (!id) throw new ToolError("id requis.");
     if (action === "shots") {
@@ -409,6 +462,13 @@ export const animations = defineTool({
       const r = await restyleAnimation(id);
       if (!r.ok) throw new ToolError(r.error);
       return { ok: true, animation: animationLinks(r.animation) };
+    }
+    if (action === "voice") {
+      const before = await getAnimation(id);
+      if (!before) throw new ToolError(`Aucune animation n°${id}.`);
+      const r = await addVoiceover(id);
+      if (!r.ok) throw new ToolError(r.error);
+      return { ok: true, voixOff: `${r.seconds} s`, suite: before.status === "ready" ? "La vidéo était déjà rendue : relancez render pour l'entendre." : "Elle sera mixée au rendu (action render)." };
     }
     if (action === "render") {
       const r = await requestRender(id, now);
@@ -488,4 +548,4 @@ export const cyclePlan = defineTool({
   },
 });
 
-export const WRITE_TOOLS: readonly ToolDef[] = [updateLead, recordCallOutcomeTool, markFollowupDone, seatHold, draftFollowupTool, suggestPostTopics, writerSettings, generatePosts, editPost, schedulePost, promoCodes, adCampaigns, cohorts, setPlaybookMode, analystDecision, sendTestEmail, animations, cyclePlan];
+export const WRITE_TOOLS: readonly ToolDef[] = [updateLead, recordCallOutcomeTool, markFollowupDone, seatHold, draftFollowupTool, suggestPostTopics, writerSettings, generatePosts, editPost, schedulePost, produceAndScheduleTool, promoCodes, adCampaigns, cohorts, setPlaybookMode, analystDecision, sendTestEmail, animations, cyclePlan];
