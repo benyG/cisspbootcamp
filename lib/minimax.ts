@@ -80,7 +80,7 @@ export function mapStatus(status: string | undefined): "queued" | "processing" |
  * prompt (lib/marketing/brand.ts); a first frame, when given, is one of the
  * post's generated photographs, so the clip opens on the brand's image.
  */
-export async function startVideo(owner: { postId?: number | null; animationId?: number | null }, prompt: string, firstFrame?: { bytes: Uint8Array; type: string } | null, kind: MarketingKind = "cert"): Promise<{ ok: true; id: number } | { ok: false; error: string }> {
+export async function startVideo(owner: { postId?: number | null; animationId?: number | null }, prompt: string, firstFrame?: { bytes: Uint8Array; type: string } | null, kind: MarketingKind = "cert", role?: "background" | "opening" | "performance"): Promise<{ ok: true; id: number } | { ok: false; error: string }> {
   if (!minimaxEnabled()) return { ok: false, error: "La clé MINIMAX_API_KEY n'est pas configurée sur Vercel." };
   const { model, resolution } = config();
   try {
@@ -89,7 +89,7 @@ export async function startVideo(owner: { postId?: number | null; animationId?: 
       body: JSON.stringify({
         model,
         // Under an animation's text the clip stays calm; alone at the opening of a TikTok it may move more.
-        prompt: brandedVideoPrompt(prompt, kind, owner.animationId ? "background" : "opening"),
+        prompt: brandedVideoPrompt(prompt, kind, role ?? (owner.animationId ? "background" : "opening")),
         duration: CLIP_SECONDS,
         resolution,
         ...(firstFrame ? { first_frame_image: `data:${firstFrame.type};base64,${Buffer.from(firstFrame.bytes).toString("base64")}` } : {}),

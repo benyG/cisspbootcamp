@@ -56,6 +56,16 @@ export function stagger(local: number, delay: number, length = ENTER_SECONDS): n
   return easeOut((local - delay) / length);
 }
 
+/**
+ * The draft scene's clock (Ben, 10/12): the reply types itself in, then the
+ * status badge lands. Shared by the drawing and the sound cue. Pure.
+ */
+export function draftTiming(chars: number, duration: number): { typeFrom: number; typeTo: number; badgeAt: number } {
+  const typeFrom = 0.55;
+  const typeTo = Math.min(typeFrom + Math.max(0.8, chars * 0.03), Math.max(typeFrom + 0.6, duration - 1.4));
+  return { typeFrom, typeTo, badgeAt: Math.min(typeTo + 0.25, Math.max(0, duration - 0.9)) };
+}
+
 /** Number of frames for a total length. */
 export const frameCount = (totalSeconds: number, fps: number) => Math.max(1, Math.round(totalSeconds * fps));
 

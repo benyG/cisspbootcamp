@@ -1,0 +1,108 @@
+{
+  "title": "Le trombone absent",
+  "storyboard": {
+    "scenes": [
+      {
+        "type": "shot",
+        "seconds": 2,
+        "shot": "[Static shot] Awa, a West African woman in her thirties with short natural hair, wearing a navy-blue shirt, at a bright small-office desk with a laptop and a coffee cup. She reads an email, then slowly leans toward the screen, eyebrows raised.",
+        "beat": {
+          "action": "Awa lit un e-mail, puis se penche lentement vers l'écran.",
+          "reveal": "Quelque chose cloche dans ce message.",
+          "cut": "reveal"
+        },
+        "audio": {
+          "line": "",
+          "silence": true
+        },
+        "caption": ""
+      },
+      {
+        "type": "messages",
+        "seconds": 3.5,
+        "beat": {
+          "action": "Le message à l'écran, et la ligne des pièces jointes : vide.",
+          "reveal": "Il n'y a pas de pièce jointe.",
+          "cut": "reaction"
+        },
+        "audio": {
+          "line": "",
+          "silence": true
+        },
+        "title": "Nouveau message",
+        "items": [
+          "Bonjour, voici ma demande de devis.",
+          "Tout est dans la pièce jointe.",
+          "Pièces jointes : aucune"
+        ]
+      },
+      {
+        "type": "shot",
+        "seconds": 1.5,
+        "shot": "[Static shot] Close-up of Awa, a West African woman in her thirties with short natural hair, wearing a navy-blue shirt, at a bright small-office desk with a laptop and a coffee cup. She lifts her eyes from the screen and stares into the room, deadpan, without a word.",
+        "beat": {
+          "action": "Gros plan : Awa relève les yeux, impassible.",
+          "reveal": "Elle connaît la scène par cœur.",
+          "cut": "rupture"
+        },
+        "audio": {
+          "line": "",
+          "silence": true
+        },
+        "caption": ""
+      },
+      {
+        "type": "draft",
+        "seconds": 4.5,
+        "beat": {
+          "action": "La réponse s'écrit, puis le badge « À valider » se pose.",
+          "reveal": "L'outil a repéré l'oubli et préparé la relance.",
+          "cut": "match"
+        },
+        "audio": {
+          "line": "L'oubli est repéré, la relance est écrite.",
+          "silence": false
+        },
+        "title": "Cette fois, c'est déjà prêt",
+        "text": "Bonjour, pourriez-vous nous envoyer la pièce jointe ?",
+        "label": "À valider",
+        "caption": "Rien n'est parti."
+      },
+      {
+        "type": "shot",
+        "seconds": 2,
+        "shot": "[Push in] Awa, a West African woman in her thirties with short natural hair, wearing a navy-blue shirt, at a bright small-office desk with a laptop and a coffee cup. She clicks once on the trackpad, then takes a sip of coffee with a small smile.",
+        "beat": {
+          "action": "Awa valide d'un clic et boit une gorgée de café.",
+          "reveal": "C'est elle qui décide de l'envoi.",
+          "cut": "breathe"
+        },
+        "audio": {
+          "line": "Vous relisez, vous envoyez.",
+          "silence": false
+        },
+        "caption": ""
+      },
+      {
+        "type": "cta",
+        "seconds": 3,
+        "beat": {
+          "action": "",
+          "reveal": "La question revient au spectateur."
+        },
+        "audio": {
+          "line": "Le diagnostic est gratuit.",
+          "silence": false
+        },
+        "text": "Et chez vous, qu'est-ce qui arrive toujours incomplet ?",
+        "button": "Faire le diagnostic",
+        "url": "batisseur-ia.com/diagnostic"
+      }
+    ],
+    "concept": {
+      "treatment": "Une situation jouée : on tient un silence sur la pièce jointe qui n'existe pas, puis on voit la réponse que l'outil a préparée, en attente de la validation d'Awa.",
+      "tone": "drole"
+    },
+    "music": "dynamique"
+  }
+}

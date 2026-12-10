@@ -5,8 +5,9 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { auth } from "@/auth";
-import { MOTION_FORMAT_KEYS } from "@/lib/marketing/motion/storyboard";
-import { type AnimationView, animationVersions, createAnimation, deleteAnimation, generateShots, getAnimation, listAnimations, requestRender, updateAnimation } from "@/lib/marketing/motion/server";
+import { MAX_SCENES, MOTION_FORMAT_KEYS } from "@/lib/marketing/motion/storyboard";
+import { type AnimationView, animationVersions, createAnimation, deleteAnimation, generateShots, getAnimation, listAnimations, proposeTreatments, requestRender, stageTreatment, updateAnimation } from "@/lib/marketing/motion/server";
+import type { StoredTreatment } from "@/lib/marketing/motion/staging";
 
 async function requireAdmin() {
   const session = await auth();
@@ -48,7 +49,7 @@ export async function refreshAnimation(input: { id: number }): Promise<Animation
 /** « Les deux »: MiniMax clips for the scenes given (their described shot), put on the scenes at once. */
 export async function generateSceneShots(input: { id: number; scenes: number[] }): Promise<{ ok: true; message: string; animation: AnimationView | null } | { ok: false; error: string }> {
   await requireAdmin();
-  const parsed = z.object({ id, scenes: z.array(z.number().int().min(0).max(7)).min(1).max(3) }).safeParse(input);
+  const parsed = z.object({ id, scenes: z.array(z.number().int().min(0).max(MAX_SCENES - 1)).min(1).max(3) }).safeParse(input);
   if (!parsed.success) return { ok: false, error: "Demande invalide." };
   const r = await generateShots(parsed.data.id, parsed.data.scenes);
   if (!r.ok) return r;
@@ -75,4 +76,26 @@ export async function makeAnimationVersions(input: { id: number }): Promise<{ ok
   if (!r.ok) return r;
   revalidatePath("/admin/marketing");
   return { ok: true, ids: r.animations.map((a) => a.id) };
+}
+
+/** The Studio's staging: 1 to 3 treatments of a post, kept on the post (one AI call, nothing published). */
+export async function proposePostTreatments(input: { postId: number; count?: number; brief?: string }): Promise<{ ok: true; treatments: StoredTreatment[] } | { ok: false; error: string }> {
+  await requireAdmin();
+  const parsed = z.object({ postId: id, count: z.number().int().min(1).max(3).optional(), brief: z.string().trim().max(1200).optional() }).safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Demande invalide." };
+  const r = await proposeTreatments(parsed.data);
+  if (!r.ok) return r;
+  revalidatePath("/admin/marketing");
+  return { ok: true, treatments: r.treatments };
+}
+
+/** « Monter ce découpage »: the chosen treatment becomes an animation draft as written. */
+export async function mountTreatment(input: { postId: number; index: number; format?: string }): Promise<{ ok: true; id: number } | { ok: false; error: string }> {
+  await requireAdmin();
+  const parsed = z.object({ postId: id, index: z.number().int().min(0).max(2), format: format.optional() }).safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Demande invalide." };
+  const r = await stageTreatment({ ...parsed.data, createdBy: "admin" });
+  if (!r.ok) return r;
+  revalidatePath("/admin/marketing");
+  return { ok: true, id: r.animation.id };
 }
