@@ -31,7 +31,8 @@ export async function saveFrameAction(formData: FormData) {
     constraints: String(formData.get("constraints") ?? ""),
     priorities: String(formData.get("priorities") ?? ""),
     hoursPerWeek: int(formData.get("hoursPerWeek")),
-    adsBudgetUsd: int(formData.get("adsBudgetUsd")),
+    // The ad budget is no longer typed here (audit, 10/12): it comes from the cohorts' campaign budgets.
+    adsBudgetUsd: before.frame.adsBudgetUsd,
   });
   if (!r.ok) back("erreur", r.error);
   const mode = String(formData.get("mode") ?? "trial");

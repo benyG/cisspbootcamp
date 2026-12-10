@@ -36,7 +36,7 @@ export default async function EnterpriseRequestPage({ params, searchParams }: { 
   return (
     <main className={`${iaFontVariables} mx-auto w-full max-w-7xl flex-1 px-5 py-8 print:p-0`}>
       <div className="print:hidden">
-        <Link href="/admin/entreprises" className="text-sm text-muted">← Entreprises IA</Link>
+        <Link href="/admin/demandes?programme=ia" className="text-sm text-muted">← Demandes entreprises</Link>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           <h1 className="flex items-center gap-2 text-2xl font-bold"><Bot className="size-6 text-accent" aria-hidden />{r.organization}</h1>
           <span className="rounded-full bg-paper px-2.5 py-0.5 text-xs font-bold">{STATUSES[status] ?? r.status}</span>

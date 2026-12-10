@@ -116,3 +116,30 @@ export const VERDICT_LABEL: Record<AdVerdict, string> = { too_early: "Trop tôt"
 export function adTotals(rows: AdCounts[]): AdCounts {
   return rows.reduce((t, r) => ({ spentCents: t.spentCents + r.spentCents, visits: t.visits + r.visits, leads: t.leads + r.leads, paid: t.paid + r.paid, revenueCents: t.revenueCents + r.revenueCents }), { spentCents: 0, visits: 0, leads: 0, paid: 0, revenueCents: 0 });
 }
+
+// --- One ad budget (audit, 10/12) -----------------------------------------------
+
+/** A cohort in campaign, as its ad budget reads: the budget Ben set in its campaign, what its ads have spent. */
+export type CohortAdBudget = { cohortId: number; name: string; startsAt: Date; budgetUsd: number | null; spentCents: number; plannedUsd: number };
+
+export type AdBudgetLine = CohortAdBudget & { remainingCents: number; weeksLeft: number; weeklyCents: number; overPlanned: boolean };
+
+const WEEK_MS = 7 * 86_400_000;
+
+/**
+ * The single ad budget: each cohort's campaign budget (set once, in its
+ * campaign) is the source. What remains of it, spread over the weeks left
+ * before the cohort starts, is what the weekly cycle may plan. Ad campaigns
+ * declared in Pub payante spend it; their own planned budgets are flagged
+ * when they add up to more than the cohort's.
+ */
+export function adBudget(cohorts: readonly CohortAdBudget[], now: Date): { weeklyUsd: number; lines: AdBudgetLine[] } {
+  const lines = cohorts
+    .filter((c) => (c.budgetUsd ?? 0) > 0 && c.startsAt.getTime() > now.getTime())
+    .map((c) => {
+      const remainingCents = Math.max(0, c.budgetUsd! * 100 - c.spentCents);
+      const weeksLeft = Math.max(1, Math.ceil((c.startsAt.getTime() - now.getTime()) / WEEK_MS));
+      return { ...c, remainingCents, weeksLeft, weeklyCents: Math.floor(remainingCents / weeksLeft), overPlanned: c.plannedUsd > c.budgetUsd! };
+    });
+  return { weeklyUsd: Math.floor(lines.reduce((n, l) => n + l.weeklyCents, 0) / 100), lines };
+}

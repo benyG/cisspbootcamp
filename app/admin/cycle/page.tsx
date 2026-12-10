@@ -2,6 +2,7 @@ import { RefreshCw } from "lucide-react";
 import Link from "next/link";
 
 import { SeeAlso } from "@/components/admin/SeeAlso";
+import { loadAdBudget } from "@/lib/ads-server";
 import { automationState } from "@/lib/guardrails";
 import { loadGuardrails } from "@/lib/guardrails-server";
 import { ADJUSTMENT_TYPES, ADJUST_MODE_LABEL } from "@/lib/cycle/adjust";
@@ -45,7 +46,7 @@ const dayFmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long",
 export default async function CyclePage({ searchParams }: { searchParams: Promise<{ s?: string; ok?: string; erreur?: string }> }) {
   const { s, ok, erreur } = await searchParams;
   const [frame, settings, weeks, guardrails, adjust] = await Promise.all([loadStrategy(), loadCycleSettings(), listCycles(), loadGuardrails(), loadAdjustSettings()]);
-  const [memory, publish, linkedin] = await Promise.all([loadMemory(), loadPublishSettings(), linkedinStatus()]);
+  const [memory, publish, linkedin, ads] = await Promise.all([loadMemory(), loadPublishSettings(), linkedinStatus(), loadAdBudget()]);
   const publishing = automationState(guardrails, "autoPublish");
   const thisWeek = cycleWeekKey(new Date());
   const weekKey = s && weeks.some((w) => w.weekKey === s) ? s : weeks[0]?.weekKey ?? thisWeek;
@@ -74,7 +75,7 @@ export default async function CyclePage({ searchParams }: { searchParams: Promis
           <label className="grid gap-1"><span className="font-medium">Priorités du moment (facultatif)</span><textarea name="priorities" rows={2} maxLength={1000} defaultValue={frame.priorities} className={field} /></label>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="grid gap-1"><span className="font-medium">Vos heures disponibles par semaine</span><input name="hoursPerWeek" type="number" min={0} max={80} defaultValue={frame.hoursPerWeek} className={field} /></label>
-            <label className="grid gap-1"><span className="font-medium">Budget pub par semaine (USD, 0 = aucun)</span><input name="adsBudgetUsd" type="number" min={0} max={5000} defaultValue={frame.adsBudgetUsd} className={field} /></label>
+            <div className="grid gap-1"><span className="font-medium">Budget pub de la semaine</span><p><b>{ads.weeklyUsd} USD</b> <span className="text-xs text-muted">déduit des budgets de campagne de vos cohortes (reste à dépenser ÷ semaines restantes). <Link href="/admin/publicite" className="underline">Pub payante</Link></span></p></div>
           </div>
           {/* The mode is set in the control tower only (audit, 10/12): kept as it is when the frame is saved. */}
           <input type="hidden" name="mode" value={settings.mode} />

@@ -23,7 +23,7 @@ export default async function EnterpriseRequestsPage({ searchParams }: { searchP
 
   return (
     <main className="mx-auto w-full max-w-5xl flex-1 px-5 py-8">
-      <Link href="/admin" className="text-sm text-muted">← Aujourd&apos;hui</Link>
+      <Link href="/admin/demandes?programme=ia" className="text-sm text-muted">← Demandes entreprises</Link>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
         <h1 className="flex items-center gap-2 text-2xl font-bold"><Bot className="size-6 text-accent" aria-hidden />Entreprises IA</h1>
         <Link href="/admin/entreprises/offre" className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold"><Settings2 className="size-4 text-accent" aria-hidden />Catalogue et prix</Link>
