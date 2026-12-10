@@ -9,7 +9,7 @@ const db = vi.hoisted(() => ({
     upsert: vi.fn(async ({ create }: { create: Record<string, unknown> }) => { store.cycle = { ...create }; return {}; }),
     update: vi.fn(async ({ data }: { data: Record<string, unknown> }) => { store.cycle = { ...store.cycle, ...data }; return {}; }),
   },
-  cohort: { findFirst: vi.fn(async () => ({ id: 5 })) },
+  cohort: { findFirst: vi.fn(async () => ({ id: 5 })), findMany: vi.fn(async () => [] as unknown[]) },
   marketingPost: { findMany: vi.fn(async () => [] as Array<{ id: number }>) },
   actionLog: { create: vi.fn(async () => ({})) },
 }));
@@ -77,6 +77,22 @@ describe("writing the week's cycle (Ben, 08/12)", () => {
     const cycle = await getCycle("2026-12-07");
     expect(cycle!.plan[0]).toMatchObject({ status: "drafted", postIds: [77] });
     expect(cycle!.plan[1]).toMatchObject({ status: "waiting_ben" });
+  });
+
+  it("sets a curve objective for a late cohort before Claude's own, and measures that cohort's seats", async () => {
+    // A CISSP cohort of 10 starting 3 weeks after the cycle: deep in its campaign, 1 seat paid.
+    db.cohort.findMany.mockResolvedValueOnce([{ id: 9, program: "cissp", name: "Janvier", startsAt: new Date("2026-12-29T00:00:00Z"), capacity: 10, targetSeats: null, registrations: [{ status: "paid", paidAt: new Date("2026-11-20T00:00:00Z"), createdAt: new Date("2026-11-20T00:00:00Z"), lead: { utmSource: null, source: null } }], seatHolds: [] }]);
+    create.mockResolvedValue(reply({ ...answer, objectives: [...answer.objectives, { key: "x", title: "Places", metric: "cohort_paid", target: 1, why: "" }] }));
+    const r = await generateCycle(new Date("2026-12-08T07:00:00Z"));
+    expect(r).toMatchObject({ ok: true, objectives: 2 });
+    const request = create.mock.calls[0]![0];
+    expect(request.messages[0].content).toContain("OBJECTIFS DE COURBE, fixés par le code");
+    expect(request.messages[0].content).toContain("curve9");
+    const cycle = await getCycle("2026-12-07");
+    expect(cycle!.output.objectives.map((o) => o.key)).toEqual(["curve9", "a1"]);
+    expect(cycle!.output.objectives[0]).toMatchObject({ metric: "cohort_paid", cohortId: 9 });
+    const { measureWeek } = await import("@/lib/cycle/measure");
+    expect(measureWeek).toHaveBeenCalledWith("2026-12-07", expect.any(Date), [9]);
   });
 
   it("says why when Claude refuses, or when the cycle is off", async () => {

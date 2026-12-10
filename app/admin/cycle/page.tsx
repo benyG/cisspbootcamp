@@ -59,7 +59,7 @@ export default async function CyclePage({ searchParams }: { searchParams: Promis
     <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-8">
       <Link href="/admin/pilotage" className="text-sm text-muted">← Pilotage</Link>
       <h1 className="mt-3 flex items-center gap-2 text-2xl font-bold"><RefreshCw className="size-6 shrink-0 text-accent" aria-hidden />Cycle de la semaine</h1>
-      <SeeAlso links={[{ href: "/admin/pilotage", label: "Pilotage des cohortes" }, { href: "/admin/analyste", label: "Analyste" }, { href: "/admin/controle", label: "Tour de contrôle" }, { href: "/admin/marketing/calendrier", label: "Calendrier de communication" }]} className="mt-2" />
+      <SeeAlso links={[{ href: "/admin/pilotage", label: "Pilotage des cohortes" }, { href: "/admin/controle", label: "Tour de contrôle" }, { href: "/admin/marketing/calendrier", label: "Calendrier de communication" }]} className="mt-2" />
       <p className="mt-1 text-sm text-muted">Chaque lundi, Claude fixe les objectifs de la semaine à partir de votre cadre, choisit la stratégie et écrit le plan ; ChatGPT écrit les contenus du plan ; chaque matin, le pilote automatique exécute les actions du système et rend compte de chacune ; les indicateurs sont mesurés chaque heure. Vous gardez le cadre, les arbitrages et les décisions sensibles.</p>
       {ok && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{ok}</p>}
       {erreur && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{erreur}</p>}
@@ -186,7 +186,7 @@ export default async function CyclePage({ searchParams }: { searchParams: Promis
                 ))}
                 <p className="mt-2 text-xs text-muted">Écrit le {new Date(cycle.report.writtenAt).toLocaleString("fr-FR", { timeZone: "UTC" })} UTC.</p>
               </>
-            ) : <p className="mt-2 text-muted">Le bilan s’écrit dimanche à partir de 18 h UTC : Claude compare les résultats aux objectifs, en tire des leçons pour la mémoire du système et vous l’envoie par e-mail.</p>}
+            ) : <p className="mt-2 text-muted">Le bilan s’écrit dimanche à partir de 18 h UTC : Claude compare les résultats aux objectifs, en tire des leçons pour la mémoire du système ; vous le recevez lundi matin dans le rapport du lundi, avec le nouveau cycle.</p>}
             <form action={writeReportAction} className="mt-3"><input type="hidden" name="weekKey" value={cycle.weekKey} /><button className={button}>{cycle.report ? "Réécrire le bilan" : "Écrire le bilan maintenant"}</button></form>
           </section>
 
