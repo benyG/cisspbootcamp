@@ -1,5 +1,6 @@
 import { MessageCircleQuestion, ShieldCheck, BellRing, Lightbulb, Bot, Building2, Rocket, CalendarCheck, Clapperboard, CalendarPlus, Flame, GraduationCap, LayoutDashboard, type LucideIcon, Megaphone, MessageSquareText, PhoneCall, RefreshCw, Timer, Users, Wallet } from "lucide-react";
 import Link from "next/link";
+import { heatColor } from "@/lib/scoring";
 
 import { auth } from "@/auth";
 import { AdminNav } from "@/components/admin/AdminNav";
@@ -373,7 +374,7 @@ function Row({ name, meta, heat, late, leadId, href, note, children }: { name: s
           <Link href={href ?? `/admin/leads/${leadId}`} className="font-bold hover:underline">{name}</Link>
           <p className="text-sm text-muted">{meta}</p>
         </div>
-        {heat !== undefined && <span className="shrink-0 rounded-full px-2.5 py-0.5 text-sm font-black text-white" style={{ background: heat >= 60 ? "#b91c1c" : heat >= 30 ? "#c2410c" : "#64748b" }}>{heat}</span>}
+        {heat !== undefined && <span className="shrink-0 rounded-full px-2.5 py-0.5 text-sm font-black text-white" style={{ background: heatColor(heat) }}>{heat}</span>}
       </div>
       {note && <details className="mt-2 text-sm text-ink-2"><summary className="cursor-pointer text-muted">Voir le message</summary><p className="mt-1 whitespace-pre-line rounded-lg bg-slate-50 p-2">{note}</p></details>}
       <div className="mt-3 flex flex-wrap items-center gap-2">{children}</div>

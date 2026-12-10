@@ -28,6 +28,14 @@ export const HEAT_POINTS = {
 /** A lead at or above this score jumps into the coach's hot queue (SPECS A6). */
 export const HOT_LEAD_THRESHOLD = 60;
 
+/** From this score a lead is "tiède" (warm): shown in orange in the admin. */
+export const WARM_LEAD_THRESHOLD = 30;
+
+/** The badge colour of a heat score, the same on every admin page. */
+export function heatColor(heatScore: number): string {
+  return heatScore >= HOT_LEAD_THRESHOLD ? "#b91c1c" : heatScore >= WARM_LEAD_THRESHOLD ? "#c2410c" : "#64748b";
+}
+
 /** At or below this level on the 1-to-5 scale, English lengthens preparation. */
 export const LOW_ENGLISH_MAX_LEVEL = 2;
 

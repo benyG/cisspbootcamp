@@ -5,7 +5,7 @@ import type { ProfileAnalysis } from "@/lib/analysis";
 import { prisma } from "@/lib/db";
 import { formatUsdCents } from "@/lib/pricing";
 import { CERTIFICATION_LABELS, DOMAIN_LABELS } from "@/lib/scanner/questions";
-import type { ScannerAnswers } from "@/lib/scoring";
+import { HOT_LEAD_THRESHOLD, type ScannerAnswers } from "@/lib/scoring";
 
 import { ReviewForm } from "./review-form";
 
@@ -67,7 +67,7 @@ export default async function DiagnosisReviewPage({
           </p>
         </div>
         <div className="shrink-0 text-right">
-          <p className="text-4xl font-black" style={{ color: analysis.heatScore >= 60 ? "#b91c1c" : "#0f172a" }}>
+          <p className="text-4xl font-black" style={{ color: analysis.heatScore >= HOT_LEAD_THRESHOLD ? "#b91c1c" : "#0f172a" }}>
             {analysis.heatScore}
           </p>
           <p className="text-xs text-[var(--color-muted)]">chaleur / 100</p>
