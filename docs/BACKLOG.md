@@ -7,8 +7,8 @@ Idées et demandes notées pour plus tard (CLAUDE.md : « Si une idée V2 surgit
 Rapport : 12 pistes classées. Ordre décidé par Ben :
 
 - **Lot A** (livré le 10/12) : pistes 4, 6, 8, 9 et 10. Chaleur des leads dans l'instantané et seuil unique ; une seule mesure des posts ; une seule source d'alertes de santé ; bulletin du matin complet ; navigation (fiche cohorte carrefour, liens « Voir aussi », Connexions, Documents et bibliothèque en onglets, Diagnostics IA au menu).
-- **Lot B** (en cours) : pistes 1 et 2. Objectif « places en retard sur la courbe » par cohorte dans le Cycle ; Analyste fusionné dans le Cycle, un seul rapport le lundi.
-- **Lot C** : pistes 3 et 5. Un seul tableau d'autonomie (Tour de contrôle) ; un seul générateur de contenu.
+- **Lot B** (livré le 10/12) : pistes 1 et 2. Objectif « places en retard sur la courbe » par cohorte dans le Cycle ; Analyste fusionné dans le Cycle, un seul rapport le lundi.
+- **Lot C** (en cours) : pistes 3 et 5. Un seul tableau d'autonomie (Tour de contrôle) ; un seul générateur de contenu.
 - **Lot D** (en dernier) : pistes 7, 11 et 12. Témoignages et résultats aux tests dans les contenus ; Devis et Entreprises IA fusionnés en une boîte « Demandes entreprises » avec un seul éditeur d'offre ; un seul budget pub, déduit des campagnes.
 
 ## Cap fixé par Ben (28/11/2026) : une plateforme pilotée par son agent IA
