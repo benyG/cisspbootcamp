@@ -50,8 +50,8 @@ export const PLAYBOOKS: Record<PlaybookId, { title: string; trigger: string; act
     defaultMode: "on",
   },
   content: {
-    title: "Rythme de contenu",
-    trigger: "Une cohorte en campagne sur LinkedIn a moins de 3 publications cette semaine",
+    title: "Rythme de contenu (secours)",
+    trigger: "Une cohorte en campagne sur LinkedIn a moins de 3 publications cette semaine, et le cycle ne produit pas les contenus (il n’est pas en Actif)",
     action: "Le Studio écrit 3 propositions sur le pilier le moins traité ; elles attendent dans Marketing que vous les relisiez et leur donniez un jour de publication",
     // Each run calls the AI: Ben switches it on.
     defaultMode: "trial",
