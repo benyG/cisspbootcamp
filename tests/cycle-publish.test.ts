@@ -85,10 +85,9 @@ const minimaxEnabled = vi.hoisted(() => vi.fn(() => true));
 vi.mock("@/lib/minimax", () => ({ minimaxEnabled }));
 vi.mock("@/lib/marketing/data", () => ({ postResults: vi.fn(async () => []) }));
 const headlessRenderEnabled = vi.hoisted(() => vi.fn(() => false));
-const createAnimation = vi.hoisted(() => vi.fn(async () => ({ ok: true as const, animation: { id: 90 } })));
-const requestRender = vi.hoisted(() => vi.fn(async (id: number) => { store.animations[id] = { status: "rendering", blobPathname: null, renderRequestedAt: new Date("2026-12-08T06:10:00Z") }; return { ok: true as const, message: "" }; }));
-const addVoiceover = vi.hoisted(() => vi.fn(async () => ({ ok: true as const, seconds: 12 })));
-vi.mock("@/lib/marketing/motion/server", () => ({ RENDER_GIVE_UP_MINUTES: 30, addVoiceover, createAnimation, requestRender, headlessRenderEnabled }));
+// « Produire la vidéo finale » (11/12): storyboard, shots, voice and render chained by the app.
+const produceFinalVideo = vi.hoisted(() => vi.fn(async (input: { postId: number; voice?: boolean; footage?: boolean }) => { void input; store.animations[90] = { status: "rendering", blobPathname: null, renderRequestedAt: new Date("2026-12-08T06:10:00Z") }; return { ok: true as const, animation: { id: 90 }, state: "rendering" as const, message: "" }; }));
+vi.mock("@/lib/marketing/motion/server", () => ({ RENDER_GIVE_UP_MINUTES: 30, produceFinalVideo, headlessRenderEnabled }));
 const planPost = vi.hoisted(() => vi.fn(async (id: number, day: Date) => { store.posts[id] = { ...store.posts[id], scheduledFor: day }; return { ok: true as const, message: "ok" }; }));
 vi.mock("@/lib/marketing/schedule", () => ({ planPost }));
 const sendEmail = vi.hoisted(() => vi.fn(async () => ({ sent: true, id: "e" })));
@@ -179,10 +178,8 @@ describe("runAutoPublish", () => {
     store.cycle!.plan = [item({ id: "p1", day: 3, postIds: [7], media: "animation" })];
     const first = await runAutoPublish(NOW);
     expect(first).toMatchObject({ scheduled: 0, producing: 1 });
-    expect(createAnimation).toHaveBeenCalledWith(expect.objectContaining({ postId: 7, format: "portrait" }));
-    // The voice-over is made before the render.
-    expect(addVoiceover).toHaveBeenCalledWith(90);
-    expect(addVoiceover.mock.invocationCallOrder[0]!).toBeLessThan(requestRender.mock.invocationCallOrder[0]!);
+    // The same chain as « Produire la vidéo finale », with the voice-over.
+    expect(produceFinalVideo).toHaveBeenCalledWith(expect.objectContaining({ postId: 7, format: "portrait", voice: true }));
     expect(store.posts[7]!.autoReview).toMatchObject({ decision: "producing", animationId: 90, media: "animation", mediaWhy: expect.stringContaining("Choix éditorial") });
     // Still rendering an hour later... no, 10 minutes later: it waits.
     expect(await runAutoPublish(new Date("2026-12-08T06:20:00Z"))).toMatchObject({ producing: 1, scheduled: 0 });
@@ -203,7 +200,8 @@ describe("runAutoPublish", () => {
     expect(store.posts[7]!.autoReview).toMatchObject({ decision: "producing", media: "carousel" });
     // No carousel outside LinkedIn: the WhatsApp post gets a video or a photo instead.
     expect((store.posts[11]!.autoReview as { media: string }).media).not.toBe("carousel");
-    expect(addVoiceover).toHaveBeenCalledTimes(1);
+    // A voice for the video only: the carousel is read, not heard.
+    expect(produceFinalVideo.mock.calls.map((c) => c[0].voice).filter(Boolean)).toHaveLength(1);
     store.animations[90] = { status: "ready", blobPathname: "motion/90.mp4", renderRequestedAt: null, carouselPathname: "motion/90.pdf" } as never;
     await runAutoPublish(new Date("2026-12-08T07:10:00Z"));
     expect(store.posts[7]!).toMatchObject({ media: "carousel", autoReview: { decision: "scheduled", media: "carousel" } });

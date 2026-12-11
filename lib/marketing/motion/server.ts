@@ -17,6 +17,7 @@ import { writeStoryboard, writeTreatments } from "./ai";
 import type { MotionKit } from "./draw";
 import { distinctSeeds, newSeed, seedOf } from "./style";
 import { WORDS_PER_SECOND, narration } from "./voice";
+import { clipsStillComing, settleClips } from "./final";
 import { studioCut, treatmentsOf, type StoredTreatment, withTreatments } from "./staging";
 import { MAX_SHOTS, MOTION_FORMATS, type MotionFormat, type Storyboard, clipIds, displayUrl, formatForChannel, storyboardSchema } from "./storyboard";
 
@@ -53,6 +54,8 @@ export type AnimationView = {
   createdBy: string;
   createdAt: string;
   renderedAt: string | null;
+  /** « Produire la vidéo finale »: the app mounts and renders on its own once the clips are ready. */
+  auto: boolean;
   /** « Les deux »: the MiniMax clips the scenes play, and those ready to pick (the post's and the animation's). */
   clips: ClipView[];
   available: ClipView[];
@@ -76,6 +79,7 @@ export function toView(row: Row): AnimationView {
     createdBy: row.createdBy,
     createdAt: row.createdAt.toISOString(),
     renderedAt: row.renderedAt?.toISOString() ?? null,
+    auto: Boolean(row.autoRender) && row.status === "draft",
     clips: [],
     available: [],
   };
@@ -496,4 +500,64 @@ export async function addVoiceover(id: number): Promise<Result<{ seconds: number
   const seconds = speech.seconds ?? Math.round((text.split(" ").length / WORDS_PER_SECOND) * 10) / 10;
   await prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify({ ...parsed.data, voice: { pathname: file.pathname, seconds } }) } });
   return { ok: true, seconds };
+}
+
+/**
+ * « Produire la vidéo finale » (Ben, 11/12): one click, the finished MP4.
+ * The writing AI writes the storyboard (with 1 to 3 MiniMax shots when
+ * MiniMax is configured), the clips are launched, and the app mounts the
+ * video on its own once they are ready (advanceFinalVideo, from the page and
+ * every 15 minutes): failed clips are left out, the voice-over is read, the
+ * render is asked. Nothing is published.
+ */
+export async function produceFinalVideo(
+  input: { postId: number; format?: MotionFormat; brief?: string; voice?: boolean; footage?: boolean; createdBy: string },
+  now = new Date(),
+): Promise<Result<{ animation: AnimationView; state: FinalState; message: string }>> {
+  if (!headlessRenderEnabled()) return { ok: false, error: "Le montage automatique demande GITHUB_RENDER_TOKEN sur Vercel (page Santé)." };
+  const made = await createAnimation({ postId: input.postId, format: input.format, brief: input.brief, footage: input.footage ?? minimaxEnabled(), createdBy: input.createdBy });
+  if (!made.ok) return made;
+  await prisma.marketingAnimation.update({ where: { id: made.animation.id }, data: { autoRender: input.voice === false ? "silent" : "voice" } });
+  const step = await advanceFinalVideo(made.animation.id, now);
+  return { ok: true, animation: (await getAnimation(made.animation.id))!, state: step.state, message: step.message };
+}
+
+export type FinalState = "filming" | "rendering" | "failed" | "idle";
+
+/** One step of a final video: waits for its clips, or settles the storyboard, reads the voice and asks the render. */
+export async function advanceFinalVideo(id: number, now = new Date()): Promise<{ state: FinalState; message: string }> {
+  const row = await prisma.marketingAnimation.findUnique({ where: { id } });
+  if (!row || (row.autoRender !== "voice" && row.autoRender !== "silent") || row.status !== "draft") return { state: "idle", message: "" };
+  const view = await withClips(row, true);
+  const coming = clipsStillComing(view.storyboard, view.clips);
+  if (coming.length) return { state: "filming", message: `Plans filmés en préparation chez MiniMax (n° ${coming.join(", ")}) : le montage final partira tout seul dès qu'ils seront prêts.` };
+  // One caller mounts it (the page and the 15-minute tick may arrive together).
+  const claimed = await prisma.marketingAnimation.updateMany({ where: { id, status: "draft", autoRender: row.autoRender }, data: { autoRender: "mounting" } });
+  if (!claimed.count) return { state: "idle", message: "" };
+  const settled = settleClips(view.storyboard, new Set(view.clips.filter((c) => c.ready).map((c) => c.id)));
+  if (!settled) {
+    await failRender(id, "Les plans filmés ont échoué et la vidéo ne tient plus sans eux : relancez « Produire la vidéo finale ».");
+    return { state: "failed", message: "Les plans filmés ont échoué : relancez la production." };
+  }
+  const before = view.storyboard.scenes;
+  const reshaped = settled.scenes.length !== before.length || settled.scenes.some((sc, i) => sc.type !== before[i]!.type || (sc.clip ?? null) !== (before[i]!.clip ?? null));
+  if (reshaped) {
+    // Scenes changed: a voice read on the old ones would no longer match.
+    await prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify({ ...settled, voice: undefined }) } });
+  }
+  const hasVoice = !reshaped && Boolean(settled.voice);
+  if (row.autoRender === "voice" && !hasVoice && minimaxEnabled()) await addVoiceover(id).catch(() => undefined);
+  const render = await requestRender(id, now);
+  if (!render.ok) {
+    await failRender(id, render.error);
+    return { state: "failed", message: render.error };
+  }
+  return { state: "rendering", message: "Montage final lancé : la vidéo MP4 sera prête dans 2 à 5 minutes." };
+}
+
+/** Every 15 minutes: the final videos still waiting for their clips (the last 6 hours). */
+export async function advancePendingFinalVideos(now = new Date()): Promise<number> {
+  const rows = await prisma.marketingAnimation.findMany({ where: { autoRender: { in: ["voice", "silent"] }, status: "draft", createdAt: { gt: new Date(now.getTime() - 6 * 3_600_000) } }, select: { id: true }, take: 10 });
+  for (const r of rows) await advanceFinalVideo(r.id, now).catch((e: unknown) => console.error("[motion] vidéo finale", r.id, e));
+  return rows.length;
 }

@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { auth } from "@/auth";
 import { MAX_SCENES, MOTION_FORMAT_KEYS } from "@/lib/marketing/motion/storyboard";
-import { type AnimationView, animationVersions, createAnimation, deleteAnimation, generateShots, getAnimation, listAnimations, proposeTreatments, requestRender, stageTreatment, updateAnimation } from "@/lib/marketing/motion/server";
+import { type AnimationView, advanceFinalVideo, animationVersions, createAnimation, deleteAnimation, produceFinalVideo, generateShots, getAnimation, listAnimations, proposeTreatments, requestRender, stageTreatment, updateAnimation } from "@/lib/marketing/motion/server";
 import type { StoredTreatment } from "@/lib/marketing/motion/staging";
 
 async function requireAdmin() {
@@ -28,6 +28,17 @@ export async function createPostAnimation(input: { postId: number; format?: stri
   return { ok: true, id: r.animation.id };
 }
 
+/** « Produire la vidéo finale »: storyboard, clips, voice and render in one click. */
+export async function produceFinalPostVideo(input: { postId: number; format?: string; brief?: string }): Promise<{ ok: true; id: number } | { ok: false; error: string }> {
+  await requireAdmin();
+  const parsed = z.object({ postId: id, format: format.optional(), brief: z.string().trim().max(1200).optional() }).safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Demande invalide." };
+  const r = await produceFinalVideo({ ...parsed.data, createdBy: "admin" });
+  if (!r.ok) return r;
+  revalidatePath("/admin/marketing");
+  return { ok: true, id: r.animation.id };
+}
+
 export async function saveAnimation(input: { id: number; title: string; format: string; storyboard: unknown }): Promise<{ ok: true; animation: AnimationView } | { ok: false; error: string }> {
   await requireAdmin();
   const parsed = z.object({ id, title: z.string().trim().min(1).max(120), format }).safeParse(input);
@@ -43,7 +54,10 @@ export async function renderAnimation(input: { id: number }): Promise<{ ok: true
 
 export async function refreshAnimation(input: { id: number }): Promise<AnimationView | null> {
   await requireAdmin();
-  return getAnimation(id.parse(input.id), { sync: true });
+  const animationId = id.parse(input.id);
+  // A final video mounts itself as soon as its clips are ready, page open or not.
+  await advanceFinalVideo(animationId).catch(() => undefined);
+  return getAnimation(animationId, { sync: true });
 }
 
 /** « Les deux »: MiniMax clips for the scenes given (their described shot), put on the scenes at once. */

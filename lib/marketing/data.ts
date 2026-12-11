@@ -337,7 +337,7 @@ export async function recentPosts(now = new Date(), kind: MarketingKind = "cert"
 
 /** Saved posts with what their tracked link brought in. */
 export async function libraryWithResults(cohortId: number) {
-  const posts = await prisma.marketingPost.findMany({ where: { cohortId }, orderBy: { createdAt: "desc" }, take: 40, include: { videos: { orderBy: { createdAt: "desc" }, take: 12 }, images: { orderBy: { createdAt: "desc" }, take: 12 }, animations: { orderBy: { createdAt: "desc" }, take: 12, select: { id: true, title: true, status: true, blobPathname: true } } } });
+  const posts = await prisma.marketingPost.findMany({ where: { cohortId }, orderBy: { createdAt: "desc" }, take: 40, include: { videos: { orderBy: { createdAt: "desc" }, take: 12 }, images: { orderBy: { createdAt: "desc" }, take: 12 }, animations: { orderBy: { createdAt: "desc" }, take: 12, select: { id: true, title: true, status: true, blobPathname: true, autoRender: true } } } });
   if (posts.length === 0) return [];
   const codes = posts.map((p) => p.code);
   const [leads, tests, visits] = await Promise.all([

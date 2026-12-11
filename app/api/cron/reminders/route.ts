@@ -4,6 +4,7 @@ import { sendBalanceReminders } from "@/lib/balance-reminders";
 import { sendDueReminders } from "@/lib/booking";
 import { sendSessionReminders } from "@/lib/cohort-sessions-send";
 import { syncCohortStatuses } from "@/lib/cohorts-admin";
+import { advancePendingFinalVideos } from "@/lib/marketing/motion/server";
 import { syncPendingVideos } from "@/lib/minimax";
 import { sendPersonalReminders } from "@/lib/personal-schedule-send";
 import { syncReplays } from "@/lib/replays-server";
@@ -53,7 +54,8 @@ export async function GET(request: NextRequest) {
     sweepPendingTests(),
     guarded(g, "resultReminders", () => sendResultReminders()),
     guarded(g, "sessionReminders", () => sendSessionReminders()),
-    syncPendingVideos(),
+    // Clips first, then the final videos waiting for them (« Produire la vidéo finale »).
+    syncPendingVideos().then(async (n) => { await advancePendingFinalVideos().catch(() => 0); return n; }),
     syncCohortStatuses(new Date(), { revalidate: true }),
     guarded(g, "personalReminders", () => sendPersonalReminders()),
     guarded(g, "replays", () => syncReplays()),

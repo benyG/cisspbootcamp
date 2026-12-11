@@ -89,10 +89,18 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
 
   // While the headless render runs, or MiniMax clips are being made, check every 15 seconds.
   useEffect(() => {
-    if (animation.status !== "rendering" && !clipsPending) return;
-    const timer = window.setInterval(() => { refreshAnimation({ id: animation.id }).then((a) => a && setAnimation(a)).catch(() => undefined); }, 15_000);
+    if (animation.status !== "rendering" && !clipsPending && !animation.auto) return;
+    const auto = animation.auto;
+    const timer = window.setInterval(() => {
+      refreshAnimation({ id: animation.id }).then((a) => {
+        if (!a) return;
+        setAnimation(a);
+        // « Produire la vidéo finale »: the app may have left out a failed plan; the editor shows what is mounted.
+        if (auto) setScenes(a.storyboard.scenes);
+      }).catch(() => undefined);
+    }, 15_000);
     return () => window.clearInterval(timer);
-  }, [animation.status, animation.id, clipsPending]);
+  }, [animation.status, animation.id, animation.auto, clipsPending]);
 
   const patch = (i: number, change: Partial<Scene>) => setScenes((all) => all.map((s, j) => (j === i ? ({ ...s, ...change } as Scene) : s)));
   const move = (i: number, by: number) => setScenes((all) => {
@@ -164,6 +172,7 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
           })}>
             <GalleryHorizontal className="size-4" aria-hidden />Carrousel LinkedIn (PDF, une page par scène)
           </button>
+          {animation.auto && <p className="rounded bg-accent-soft px-2 py-1.5 text-sm text-accent-ink">Production automatique : dès que les plans filmés sont prêts, l’application ajoute la voix off et lance le montage. Le MP4 arrive ici tout seul ; vous pouvez fermer la page.</p>}
           {waitingClips.length > 0 && <p className="text-xs text-muted">Plans MiniMax en préparation (n° {waitingClips.join(", ")}) : l&apos;export s&apos;ouvre quand ils sont prêts, en 2 à 5 minutes. Vous pouvez quitter la page.</p>}
           {exportable === false && <p className="text-xs text-muted">Ce navigateur ne sait pas encoder la vidéo : ouvrez cette page dans Chrome ou Edge{headless ? ", ou lancez le rendu automatique" : ""}.</p>}
           {headless && (

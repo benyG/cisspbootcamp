@@ -10,7 +10,7 @@ import { CHANNELS, type Channel } from "@/lib/marketing/plan";
 import { HEADLINE_MAX } from "@/lib/marketing/brand";
 import { postResults } from "@/lib/marketing/data";
 import { planPost } from "@/lib/marketing/schedule";
-import { RENDER_GIVE_UP_MINUTES, addVoiceover, createAnimation, headlessRenderEnabled, requestRender } from "@/lib/marketing/motion/server";
+import { RENDER_GIVE_UP_MINUTES, headlessRenderEnabled, produceFinalVideo } from "@/lib/marketing/motion/server";
 import { formatForChannel } from "@/lib/marketing/motion/storyboard";
 import { minimaxEnabled } from "@/lib/minimax";
 import { sendEmail } from "@/lib/messaging/email";
@@ -241,16 +241,12 @@ export async function pickVisual(postId: number, brief: string, item: Pick<PlanI
   // Never a post without its visual (Ben, 08/12): nothing to make, it waits for him.
   if (!pick) return { ok: false, error: minimaxEnabled() ? "Pas de scène décrite pour la photo, et pas de rendu vidéo automatique" : "Ni MiniMax ni rendu vidéo automatique configurés : aucun visuel possible" };
   if (pick.media === "animation" || pick.media === "carousel") {
-    // One storyboard, one render: the video and the carousel's pages come out together.
-    const made = await createAnimation({ postId, format: formatForChannel(channel), createdBy: "Cycle de la semaine" }).catch(() => ({ ok: false as const, error: "storyboard interrompu" }));
-    if (made.ok) {
-      // The voice-over (lot 6) before the render; without it, the video still has its music.
-      if (voice && pick.media === "animation") await addVoiceover(made.animation.id).catch(() => undefined);
-      const render = await requestRender(made.animation.id).catch(() => ({ ok: false as const, error: "rendu non lancé" }));
-      if (render.ok) return { ok: true, kind: "rendering", pick, animationId: made.animation.id };
-    }
+    // One storyboard, one render: the video and the carousel's pages come out together. The same chain as
+    // « Produire la vidéo finale » (11/12): a video gets its MiniMax shots and its voice, then mounts itself.
+    const made = await produceFinalVideo({ postId, format: formatForChannel(channel), voice: Boolean(voice) && pick.media === "animation", footage: pick.media === "animation" && minimaxEnabled(), createdBy: "Cycle de la semaine" }).catch(() => ({ ok: false as const, error: "storyboard interrompu" }));
+    if (made.ok && made.state !== "failed") return { ok: true, kind: "rendering", pick, animationId: made.animation.id };
     // The video could not start: a photo, if one can be made, rather than nothing.
-    if (!available.includes("photo")) return { ok: false, error: `Vidéo impossible (${made.ok ? "rendu non lancé" : made.error})` };
+    if (!available.includes("photo")) return { ok: false, error: `Vidéo impossible (${made.ok ? made.message : made.error})` };
     return pickPhoto(postId, scene, headline, { media: "photo", why: "La vidéo n’a pas pu être lancée : photo de marque à la place.", test: false });
   }
   return pickPhoto(postId, scene, headline, pick);
