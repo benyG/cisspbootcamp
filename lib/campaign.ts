@@ -75,13 +75,13 @@ export function buildCampaignPlan(cohort: { program: string; startsAt: Date; end
   const seats = (share: number) => { const n = Math.round(goal * share); return `${n} place${n > 1 ? "s" : ""}`; };
 
   add({ key: "opening", day: -CAMPAIGN_DAYS, kind: "auto", by: "Playbook Ouverture", text: channels.email ? "Ouverture : « les inscriptions sont ouvertes » aux prospects consentants du programme (ou un rappel pour ouvrir les inscriptions)" : "Ouverture : un rappel si les inscriptions ne sont pas ouvertes" });
-  if (social) add({ key: "content-plan", day: -CAMPAIGN_DAYS, kind: "validate", by: "Studio marketing", href: "/admin/marketing", text: `Préparer le plan de contenu des 8 semaines (${social})` });
+  if (social) add({ key: "content-plan", day: -CAMPAIGN_DAYS, kind: "validate", by: "Studio marketing", href: "/admin/marketing?onglet=creer", text: `Préparer le plan de contenu des 8 semaines (${social})` });
   if (promo.early) add({ key: "early-start", day: -CAMPAIGN_DAYS, kind: "auto", by: "Paiement par carte", text: `Tarif de lancement : -${promo.early.percent} % jusqu’au ${dayMonth(promo.early.until)}`, note: "appliqué au paiement par carte en une fois ; le mobile money reste au prix plein" });
   if (promo.partners) add({ key: "partners", day: -CAMPAIGN_DAYS, kind: "validate", by: "Codes promo", href: "/admin/promos", text: "Créer un code par partenaire et le leur envoyer", note: "chaque inscription par code est suivie" });
   add({ key: "monday", day: -56, kind: "auto", by: "Rapport du lundi", text: "Chaque lundi : où en est la cohorte, ce qui a marché, qui appeler (e-mail)" });
   add({ key: "playbooks", day: -56, kind: "auto", by: "Playbooks", text: "En continu : inscriptions non finalisées, retard sur la courbe, cohorte pleine", note: channels.whatsapp ? "les relances personnelles arrivent dans votre file avec un message WhatsApp prêt" : undefined });
   if (social) {
-    for (let d = -56; d < close; d += 7) add({ key: `posts${d}`, day: d, kind: "validate", by: "Studio marketing", href: "/admin/marketing", text: `Valider les publications de la semaine (${social})` });
+    for (let d = -56; d < close; d += 7) add({ key: `posts${d}`, day: d, kind: "validate", by: "Studio marketing", href: "/admin/marketing?onglet=publications", text: `Valider les publications de la semaine (${social})` });
   }
   if (promo.referral) add({ key: "referral", day: -45, kind: "validate", by: "Codes promo", href: "/admin/promos", text: "Créer les codes de parrainage des anciens et les leur envoyer", note: "remise pour la personne recommandée" });
   if (channels.ads) {

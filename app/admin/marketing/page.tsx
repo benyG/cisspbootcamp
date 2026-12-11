@@ -16,6 +16,7 @@ import { MEDIA, type Media } from "@/lib/marketing/attribution";
 import { WhatWorks } from "@/components/admin/marketing/WhatWorks";
 import { MediaPicker } from "@/components/admin/marketing/MediaPicker";
 import { CohortPicker } from "@/components/admin/CohortPicker";
+import { Tabs, pickTab } from "@/components/admin/Tabs";
 import { CANVAS, defaultKeyword } from "@/lib/marketing/brand";
 import { formatForChannel } from "@/lib/marketing/motion/storyboard";
 import { headlessRenderEnabled } from "@/lib/marketing/motion/server";
@@ -33,8 +34,12 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 /** Cohort marketing (Ben, 28/09): where the cohort stands, content to publish, people to follow up. */
-export default async function MarketingPage({ searchParams }: { searchParams: Promise<{ cohorte?: string }> }) {
-  const { cohorte } = await searchParams;
+const TABS = ["cohorte", "creer", "publications", "relances"] as const;
+type MarketingTab = (typeof TABS)[number];
+
+export default async function MarketingPage({ searchParams }: { searchParams: Promise<{ cohorte?: string; onglet?: string }> }) {
+  const { cohorte, onglet } = await searchParams;
+  const tab: MarketingTab = pickTab(TABS, onglet);
   const cohorts = await marketingCohorts();
   const selected = cohorts.find((c) => String(c.id) === cohorte) ?? cohorts.find((c) => c.status === "open") ?? cohorts[0];
 
@@ -59,8 +64,18 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
   const pillars = activePillars(line);
   const label = (k: string) => line.pillars[k]?.label ?? ALL_PILLARS[k as keyof typeof ALL_PILLARS]?.label ?? k;
   const destinations = destinationsFor(kind);
-  const [cp, segments, library, recent, linkedin, results] = await Promise.all([cockpit(facts, threshold), followupSegments(facts.program, threshold), libraryWithResults(facts.id), recentPosts(new Date(), kind), linkedinStatus(), postResults(kind)]);
-  const balance = editorialBalance(recent, kind, line.pillars);
+  // Only the open tab's data is read: the page stays quick however much it holds.
+  const onPublications = tab === "publications";
+  const [cp, segments, library, recent, linkedin, results] = await Promise.all([
+    tab === "cohorte" ? cockpit(facts, threshold) : null,
+    tab === "relances" ? followupSegments(facts.program, threshold) : null,
+    onPublications ? libraryWithResults(facts.id) : null,
+    onPublications ? recentPosts(new Date(), kind) : null,
+    onPublications ? linkedinStatus() : null,
+    onPublications ? postResults(kind) : null,
+  ]);
+  const balance = recent ? editorialBalance(recent, kind, line.pillars) : null;
+  const tabHref = (t: MarketingTab) => `/admin/marketing?cohorte=${selected.id}${t === "cohorte" ? "" : `&onglet=${t}`}`;
   const fmt = (d: Date) => d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
 
   return (
@@ -69,10 +84,21 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
       <h1 className="mt-3 flex items-center gap-2 text-2xl font-bold"><Megaphone className="size-6 text-accent" aria-hidden />{ia ? "Marketing du Bâtisseur IA" : "Marketing de la cohorte"}</h1>
       <Link href={`/admin/marketing/calendrier?cohorte=${selected.id}`} className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-1.5 text-sm font-semibold"><CalendarDays className="size-4 text-accent" aria-hidden />Calendrier de communication</Link>
 
-      <CohortPicker cohorts={cohorts.map((c) => ({ id: c.id, name: c.name, group: PROGRAMS[c.program].name.split(" ")[0] }))} selected={selected.id} href="/admin/marketing?cohorte=__ID__" />
+      <CohortPicker cohorts={cohorts.map((c) => ({ id: c.id, name: c.name, group: PROGRAMS[c.program].name.split(" ")[0] }))} selected={selected.id} href={`/admin/marketing?cohorte=__ID__${tab === "cohorte" ? "" : `&onglet=${tab}`}`} />
+
+      <Tabs
+        label="Marketing"
+        active={tab}
+        tabs={[
+          { key: "cohorte", label: ia ? "L’entrée" : "Cohorte", href: tabHref("cohorte") },
+          { key: "creer", label: "Créer", href: tabHref("creer") },
+          { key: "publications", label: "Publications", href: tabHref("publications") },
+          { key: "relances", label: "Relances", href: tabHref("relances") },
+        ]}
+      />
 
       {/* 1. Cockpit */}
-      <section className="mt-5 rounded-xl border border-line bg-white p-4">
+      {tab === "cohorte" && cp && (<section className="mt-5 rounded-xl border border-line bg-white p-4">
         <h2 className={h2}><BarChart3 className="size-4 text-accent" aria-hidden />{ia ? "Où en est l’entrée" : "Où en est la cohorte"}</h2>
         <p className="mt-2 text-sm text-muted">{facts.name} · démarre le {fmt(facts.startsAt)} · admissions jusqu&apos;au {fmt(facts.admissionClosesAt)}</p>
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -100,10 +126,10 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
             <ul className="mt-1 grid gap-1 text-sm">{cp.todo.map((t) => <li key={t}>• {t}</li>)}</ul>
           </div>
         )}
-      </section>
+      </section>)}
 
       {/* 2. Studio */}
-      <section className="mt-6 rounded-xl border border-line bg-white p-4">
+      {tab === "creer" && (<section className="mt-6 rounded-xl border border-line bg-white p-4">
         <h2 className={h2}><Sparkles className="size-4 text-accent" aria-hidden />Studio de contenu</h2>
         <p className="mt-1 mb-3 text-sm text-muted">
           Les idées et les posts suivent votre ligne éditoriale : {pillars.map((p) => `${p.label} ${p.share} %`).join(" · ")}. <Link href={`/admin/marketing/ligne-editoriale?public=${kind}`} className="font-semibold underline">Modifier la ligne éditoriale</Link>
@@ -118,10 +144,10 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
           formats={Object.entries(FORMATS).map(([value, f]) => ({ value, label: f.label, channels: f.channels }))}
           destinations={Object.entries(destinations).filter(([k]) => testOn || k !== "test").map(([value, d]) => ({ value, label: d.label }))}
         />
-      </section>
+      </section>)}
 
       {/* 3. Library and results */}
-      <section className="mt-6 rounded-xl border border-line bg-white p-4">
+      {onPublications && library && recent && linkedin && results && balance && (<section className="mt-6 rounded-xl border border-line bg-white p-4">
         <h2 className={h2}><BookMarked className="size-4 text-accent" aria-hidden />Bibliothèque et résultats</h2>
         {linkedin.state !== "connected" ? (
           <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-sm">Publication LinkedIn directe : {linkedin.state === "expired" ? "connexion expirée, " : ""}<Link href="/admin/parametres/linkedin" className="underline">{linkedin.state === "not_configured" ? "à configurer" : "connecter LinkedIn"}</Link>.</p>
@@ -178,10 +204,10 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
             ))}
           </ul>
         )}
-      </section>
+      </section>)}
 
       {/* 4. Follow-ups */}
-      <section className="mt-6 rounded-xl border border-line bg-white p-4">
+      {tab === "relances" && segments && (<section className="mt-6 rounded-xl border border-line bg-white p-4">
         <h2 className={h2}><Users className="size-4 text-accent" aria-hidden />Relances ciblées</h2>
         <p className="mt-1 text-sm text-muted">
           {ia
@@ -210,7 +236,7 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
             </details>
           ))}
         </div>
-      </section>
+      </section>)}
     </main>
   );
 }
