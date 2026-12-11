@@ -12,7 +12,7 @@ const db = vi.hoisted(() => ({
 const settings = vi.hoisted(() => new Map<string, unknown>());
 const spend = vi.hoisted(() => ({ spentUsd: 0, budgetUsd: 30 }));
 vi.mock("@/lib/ai-usage-server", () => ({ aiSpendThisMonth: vi.fn(async () => ({ ...spend, month: "2026-12", byFeature: {}, calls: 0 })) }));
-const speech = vi.hoisted(() => ({ generateSpeech: vi.fn(async (...args: [string]) => (void args, { ok: true, bytes: new Uint8Array(1), seconds: 0.5 }) as { ok: true; bytes: Uint8Array; seconds: number } | { ok: false; error: string }) }));
+const speech = vi.hoisted(() => ({ frenchVoices: vi.fn(async () => ["French_MaleNarrator", "French_FemaleAnchor"]), generateSpeech: vi.fn(async (...args: [string]) => (void args, { ok: true, bytes: new Uint8Array(1), seconds: 0.5 }) as { ok: true; bytes: Uint8Array; seconds: number } | { ok: false; error: string }) }));
 vi.mock("@/lib/minimax", () => speech);
 const alerts = vi.hoisted(() => ({ reportIntegrationSuccess: vi.fn(async () => undefined) }));
 vi.mock("@/lib/integration-alerts-server", () => alerts);
@@ -141,10 +141,17 @@ describe("santé des intégrations", () => {
     speech.generateSpeech.mockResolvedValueOnce({ ok: false, error: "Clé MiniMax refusée : vérifiez MINIMAX_API_KEY sur Vercel." });
     expect(await check("voice")).toMatchObject({ status: "fail", cause: "invalid_key" });
 
+    // The key works but the voice does not exist: the French voices of the account are listed.
+    settings.clear();
+    speech.generateSpeech.mockResolvedValueOnce({ ok: false, error: "MiniMax : voice id not exist" });
+    const r = await check("voice");
+    expect(r).toMatchObject({ status: "fail", detail: expect.stringContaining("MINIMAX_VOICE_ID") });
+    expect(r.fix!.join(" ")).toContain("French_MaleNarrator · French_FemaleAnchor");
+
     settings.clear();
     process.env.MINIMAX_VOICE_PROBE = "off";
     expect((await check("voice")).status).toBe("off");
-    expect(speech.generateSpeech).toHaveBeenCalledTimes(2);
+    expect(speech.generateSpeech).toHaveBeenCalledTimes(3);
   });
 
   it("LinkedIn : alerte 7 jours avant l'expiration", async () => {

@@ -313,7 +313,12 @@ export const CHECKS: Check[] = [
         if (r.ok) await (await import("@/lib/integration-alerts-server")).reportIntegrationSuccess("voice", undefined, now);
       }
       if (!probe || probe.ok === null) return { status: "ok", detail: "Test de la voix en cours." };
-      if (!probe.ok) return { status: "fail", cause: /refus/i.test(probe.error ?? "") ? "invalid_key" : /solde|balance|crédit|quota/i.test(probe.error ?? "") ? "no_credit" : "provider_down", detail: `La voix ne répond pas (test ${ago(probe.at, now)}) : ${probe.error}`, fix: ["minimax.io › Platform : vérifiez la clé et le solde du compte.", vercelEnv(["MINIMAX_API_KEY", "MINIMAX_VOICE_ID", "MINIMAX_SPEECH_MODEL"]), "Le test se refait une fois par jour ; vous recevrez un e-mail « rétabli »."] };
+      if (!probe.ok && /voice id/i.test(probe.error ?? "")) {
+        // The key works; the voice identifier does not exist on this account: list the French ones it has.
+        const voices = await (await import("@/lib/minimax")).frenchVoices().catch(() => [] as string[]);
+        return { status: "fail", cause: "provider_down", detail: `La clé MiniMax fonctionne, mais l’identifiant de voix MINIMAX_VOICE_ID n’existe pas sur ce compte (test ${ago(probe.at, now)}).`, fix: [voices.length ? `Voix françaises de votre compte : ${voices.join(" · ")}. Copiez l’un de ces identifiants tel quel (sans espace).` : "minimax.io › Audio › Voice Library : copiez l’identifiant (voice_id) d’une voix française, pas son nom affiché.", vercelEnv(["MINIMAX_VOICE_ID"]) + " Ou supprimez la variable : la voix française par défaut est alors utilisée.", "Le test se refait chaque heure tant qu’il échoue ; vous recevrez un e-mail « rétabli »."] };
+      }
+      if (!probe.ok) return { status: "fail", cause: /refus/i.test(probe.error ?? "") ? "invalid_key" : /solde|balance|crédit|quota/i.test(probe.error ?? "") ? "no_credit" : "provider_down", detail: `La voix ne répond pas (test ${ago(probe.at, now)}) : ${probe.error}`, fix: ["minimax.io › Platform : vérifiez la clé et le solde du compte.", vercelEnv(["MINIMAX_API_KEY", "MINIMAX_VOICE_ID", "MINIMAX_SPEECH_MODEL"]), "Le test se refait chaque heure tant qu’il échoue ; vous recevrez un e-mail « rétabli »."] };
       return { status: "ok", detail: `Voix testée ${ago(probe.at, now)} (une phrase courte, une fois par jour au plus).` };
     },
   },
