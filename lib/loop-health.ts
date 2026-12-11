@@ -223,7 +223,8 @@ export function resolveVoiceProbe(raw: unknown): VoiceProbe | null {
 /** At most one voice test per UTC day; a test stuck « running » for an hour may be redone. */
 export function voiceProbeDue(last: VoiceProbe | null, now: Date): boolean {
   if (!last || last.day !== dayKey(now)) return true;
-  return last.ok === null && now.getTime() - Date.parse(last.at) > HOUR;
+  // A failure is tried again each hour (Ben fixes the setting, the page turns green without waiting for tomorrow).
+  return last.ok !== true && now.getTime() - Date.parse(last.at) > HOUR;
 }
 
 /** The AI budget of the month: warn from 80 %, fail at 100 % (calls are then blocked). */

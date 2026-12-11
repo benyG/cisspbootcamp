@@ -48,11 +48,14 @@ describe("réveil automatique", () => {
 });
 
 describe("contrôle à blanc", () => {
-  it("tests the voice at most once a day", () => {
+  it("tests a working voice once a day, a failing one again each hour", () => {
     const now = at("2026-12-09T10:00:00Z");
     expect(voiceProbeDue(null, now)).toBe(true);
     expect(voiceProbeDue({ day: "2026-12-08", at: "2026-12-08T10:00:00Z", ok: true, error: null }, now)).toBe(true);
-    expect(voiceProbeDue({ day: "2026-12-09", at: "2026-12-09T07:00:00Z", ok: false, error: "x" }, now)).toBe(false);
+    expect(voiceProbeDue({ day: "2026-12-09", at: "2026-12-09T07:00:00Z", ok: true, error: null }, now)).toBe(false);
+    // A failure is tried again after an hour, so a fixed setting turns green the same day.
+    expect(voiceProbeDue({ day: "2026-12-09", at: "2026-12-09T07:00:00Z", ok: false, error: "x" }, now)).toBe(true);
+    expect(voiceProbeDue({ day: "2026-12-09", at: "2026-12-09T09:30:00Z", ok: false, error: "x" }, now)).toBe(false);
     // A test that died while running is redone after an hour, not before.
     expect(voiceProbeDue({ day: "2026-12-09", at: "2026-12-09T09:30:00Z", ok: null, error: null }, now)).toBe(false);
     expect(voiceProbeDue({ day: "2026-12-09", at: "2026-12-09T08:30:00Z", ok: null, error: null }, now)).toBe(true);

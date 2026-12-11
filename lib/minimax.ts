@@ -184,6 +184,19 @@ export async function generatePhoto(scene: string, aspectRatio: string, kind: Ma
 }
 
 /**
+ * The French voices this MiniMax account may use (its system voices and the
+ * ones it cloned or designed), for the Santé page when the configured voice
+ * is refused: Ben copies one identifier into MINIMAX_VOICE_ID.
+ */
+export async function frenchVoices(): Promise<string[]> {
+  if (!minimaxEnabled()) return [];
+  type Voice = { voice_id?: string; voice_name?: string };
+  const r = await call<{ system_voice?: Voice[]; voice_cloning?: Voice[]; voice_generation?: Voice[]; base_resp?: BaseResp }>("/v1/get_voice", { method: "POST", body: JSON.stringify({ voice_type: "all" }) }, 15_000);
+  const all = [...(r.voice_cloning ?? []), ...(r.voice_generation ?? []), ...(r.system_voice ?? [])];
+  return [...new Set(all.filter((v) => /french|fran[cç]ais/i.test(`${v.voice_id ?? ""} ${v.voice_name ?? ""}`)).map((v) => v.voice_id!).filter(Boolean))].slice(0, 12);
+}
+
+/**
  * A voice-over (lot 6): MiniMax's speech synthesis reads a French text.
  * The voice and the model are set on Vercel (MINIMAX_VOICE_ID,
  * MINIMAX_SPEECH_MODEL) without a code change. Returns the MP3 and its
@@ -199,12 +212,13 @@ export async function generateSpeech(text: string): Promise<{ ok: true; bytes: U
       {
         method: "POST",
         body: JSON.stringify({
-          model: process.env.MINIMAX_SPEECH_MODEL ?? "speech-02-hd",
+          // Trimmed: a value pasted into Vercel with a space or a line break is refused (« voice id not exist »).
+          model: process.env.MINIMAX_SPEECH_MODEL?.trim() || "speech-02-hd",
           text: body,
           stream: false,
           language_boost: "French",
           output_format: "hex",
-          voice_setting: { voice_id: process.env.MINIMAX_VOICE_ID ?? "French_MaleNarrator", speed: 1, vol: 1, pitch: 0 },
+          voice_setting: { voice_id: process.env.MINIMAX_VOICE_ID?.trim() || "French_MaleNarrator", speed: 1, vol: 1, pitch: 0 },
           audio_setting: { sample_rate: 32000, bitrate: 128000, format: "mp3", channel: 1 },
         }),
       },
