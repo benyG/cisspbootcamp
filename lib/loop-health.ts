@@ -88,7 +88,7 @@ export function ago(iso: string | Date | null, now: Date): string {
 
 /** The exact steps to restart the 15-minute tick (French, for Ben). */
 export const WAKE_FIX = [
-  "github.com › dépôt cisspbootcamp › Settings › Secrets and variables › Actions › New repository secret : APP_URL = https://cisspbootcamp.online",
+  "github.com › dépôt cisspbootcamp › Settings › Secrets and variables › Actions › New repository secret : APP_URL = https://www.cisspbootcamp.online",
   "Même endroit : CRON_SECRET = exactement la même valeur que la variable CRON_SECRET sur Vercel (Vercel › projet cisspbootcamp › Settings › Environment Variables).",
   "github.com › dépôt cisspbootcamp › Actions › reminders : si un bandeau indique que le workflow est désactivé (GitHub le met en pause après 60 jours sans commit), cliquez « Enable workflow ».",
   "Toujours dans Actions › reminders › Run workflow : lancez-le une fois à la main ; l’étape doit être verte.",

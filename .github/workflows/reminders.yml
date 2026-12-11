@@ -8,7 +8,7 @@
 # Settings → Secrets and variables → Actions, « Secrets » or « Variables » tab
 # (either works; a secret is better for CRON_SECRET):
 #   CRON_SECRET   the same value as the CRON_SECRET environment variable on Vercel
-#   APP_URL       optional, defaults to https://cisspbootcamp.online
+#   APP_URL       optional, defaults to https://www.cisspbootcamp.online
 #
 # GitHub pauses scheduled workflows after 60 days without a push; a commit
 # re-enables them.
@@ -31,7 +31,7 @@ jobs:
     steps:
       - name: Call /api/cron/reminders
         env:
-          APP_URL: ${{ secrets.APP_URL || vars.APP_URL || 'https://cisspbootcamp.online' }}
+          APP_URL: ${{ secrets.APP_URL || vars.APP_URL || 'https://www.cisspbootcamp.online' }}
           CRON_SECRET: ${{ secrets.CRON_SECRET || vars.CRON_SECRET }}
         run: |
           if [ -z "$CRON_SECRET" ]; then
@@ -44,7 +44,7 @@ jobs:
             "$APP_URL/api/cron/reminders?source=github"
       - name: Poll pending mobile-money payments
         env:
-          APP_URL: ${{ secrets.APP_URL || vars.APP_URL || 'https://cisspbootcamp.online' }}
+          APP_URL: ${{ secrets.APP_URL || vars.APP_URL || 'https://www.cisspbootcamp.online' }}
           CRON_SECRET: ${{ secrets.CRON_SECRET || vars.CRON_SECRET }}
         run: |
           curl --fail --silent --show-error --max-time 120 \
