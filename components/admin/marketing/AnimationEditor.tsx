@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, CheckCircle2, Clapperboard, Cloud, Copy, Download, Film, GalleryHorizontal, ImageIcon, Mic, Plus, Save, SearchCheck, Shuffle, Trash2, Undo2, XCircle } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Clapperboard, Cloud, Copy, Download, Film, GalleryHorizontal, ImageIcon, Mic, Plus, Save, SearchCheck, Shuffle, Trash2, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useState, useTransition } from "react";
 
 import { auditAnimationAction, generateSceneShots, makeAnimationVersions, refreshAnimation, renderAnimation, saveAnimation, voiceAnimation } from "@/app/admin/marketing/animations/actions";
@@ -229,22 +229,27 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
             })}><SearchCheck className="size-4" aria-hidden />{pending && !audit ? "ChatGPT relit la vidéo…" : "Audit et correction"}</button>
             {beforeAudit && <button type="button" className={ghost} onClick={() => { setScenes(beforeAudit); setBeforeAudit(null); }}><Undo2 className="size-4" aria-hidden />Annuler la correction</button>}
           </div>
-          {!audit && <p className="text-xs text-muted">ChatGPT note les textes sur les 10 critères de la marque (accroche, compréhension sans le post, valeur, offre, appel à l’action, honnêteté…) et réécrit ceux qui ne portent pas. Les plans et la mise en scène ne bougent pas ; rien n’est enregistré sans vous.</p>}
+          {!audit && <p className="text-xs text-muted">ChatGPT note les textes sur 4 groupes de critères (accroche et clarté, valeur et démonstration, offre et appel à l’action, confiance et ton), avant et après sa correction, et réécrit les plans qui ne portent pas. Les plans et la mise en scène ne bougent pas ; rien n’est enregistré sans vous.</p>}
           {audit && (
             <div className="flex flex-col gap-2">
-              <p><b className="text-lg">{audit.score}/10</b> <span className="text-muted">· version d’origine</span> — {audit.verdict}</p>
-              <ul className="grid gap-1 sm:grid-cols-2">
-                {audit.criteria.map((c) => (
-                  <li key={c.key} className="flex gap-1.5 text-xs">
-                    {c.ok ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-accent" aria-label="Réussi" /> : <XCircle className="mt-0.5 size-4 shrink-0 text-red-600" aria-label="À corriger" />}
-                    <span><b>{c.label}</b>{c.note && <> : {c.note}</>}</span>
-                  </li>
-                ))}
-              </ul>
+              <p className="flex flex-wrap items-baseline gap-x-2"><span className="text-muted">Note</span><b className="text-lg">{audit.before}/10</b>{audit.changed > 0 && <><span aria-hidden>→</span><b className="text-lg text-accent">{audit.after}/10</b><span className="text-xs text-muted">après correction</span></>}</p>
+              {audit.verdict && <p className="text-sm">{audit.verdict}</p>}
+              <table className="w-full text-xs">
+                <thead><tr className="text-left text-muted"><th className="py-1 font-normal">Critères</th><th className="w-14 py-1 text-center font-normal">Avant</th>{audit.changed > 0 && <th className="w-14 py-1 text-center font-normal">Après</th>}</tr></thead>
+                <tbody>
+                  {audit.groups.map((g) => (
+                    <tr key={g.key} className="border-t border-line align-top">
+                      <td className="py-1.5 pr-2"><b>{g.label}</b>{g.note && <span className="block text-muted">{g.note}</span>}</td>
+                      <td className={`py-1.5 text-center font-semibold ${g.before < 6 ? "text-red-700" : ""}`}>{g.before}</td>
+                      {audit.changed > 0 && <td className={`py-1.5 text-center font-semibold ${g.after > g.before ? "text-accent" : ""}`}>{g.after}</td>}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
               {audit.changed > 0 ? (
                 <div className="rounded bg-accent-soft px-2 py-1.5 text-xs text-accent-ink">
-                  <p className="font-semibold">{audit.changed} plan{audit.changed > 1 ? "s" : ""} corrigé{audit.changed > 1 ? "s" : ""} dans l’éditeur, pas encore enregistré{audit.changed > 1 ? "s" : ""} : relisez, puis « Enregistrer » (la voix off sera relue) ou « Annuler la correction ».</p>
-                  <ul className="mt-1 list-disc pl-4">{audit.changes.map((c) => <li key={c}>{c}</li>)}</ul>
+                  <p className="font-semibold">{audit.changed} plan{audit.changed > 1 ? "s" : ""} réécrit{audit.changed > 1 ? "s" : ""} dans l’éditeur, pas encore enregistré{audit.changed > 1 ? "s" : ""} : relisez, puis « Enregistrer » (la voix off sera relue) ou « Annuler la correction ».</p>
+                  <ul className="mt-1 list-disc pl-4">{audit.plans.map((p) => <li key={p.index}>Plan {p.index + 1}{p.why && <> : {p.why}</>}</li>)}</ul>
                 </div>
               ) : <p className="text-xs text-muted">Aucune correction nécessaire : les textes tiennent.</p>}
             </div>

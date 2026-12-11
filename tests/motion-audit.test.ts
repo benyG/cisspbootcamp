@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { AUDIT_CRITERIA, AUDIT_SCHEMA, applyCorrections, auditBrief } from "@/lib/marketing/motion/audit";
+import { AUDIT_CRITERIA, AUDIT_GROUPS, AUDIT_SCHEMA, applyCorrections, auditBrief } from "@/lib/marketing/motion/audit";
 import type { Storyboard } from "@/lib/marketing/motion/storyboard";
 import { narration, voiceDue } from "@/lib/marketing/motion/voice";
 
@@ -17,9 +17,11 @@ const sb: Storyboard = {
 const empty = { text: "", keyword: "", value: "", label: "", title: "", items: [], caption: "", heading: "", rows: [], button: "", voice: "" };
 
 describe("« Audit et correction » (Ben, 11/12)", () => {
-  it("names the ten criteria and asks one verdict per criterion", () => {
+  it("puts each of the ten criteria in exactly one of four groups, scored before and after", () => {
     expect(AUDIT_CRITERIA).toHaveLength(10);
-    expect(AUDIT_SCHEMA.properties.criteria.items.properties.key.enum).toEqual(AUDIT_CRITERIA.map((c) => c.key));
+    expect(AUDIT_GROUPS.flatMap((g) => g.criteria).sort()).toEqual(AUDIT_CRITERIA.map((c) => c.key).sort());
+    expect(AUDIT_SCHEMA.properties.groups.items.properties.key.enum).toEqual(AUDIT_GROUPS.map((g) => g.key));
+    expect(AUDIT_SCHEMA.required).toEqual(["before", "after", "verdict", "groups", "scenes"]);
   });
 
   it("gives the model each plan's type and words, with its voice line", () => {
@@ -36,6 +38,7 @@ describe("« Audit et correction » (Ben, 11/12)", () => {
       { ...empty, index: 3, text: "Et vous, que contrôlez-vous ?", button: "Je fais le point", ...({ url: "ailleurs.example" } as object) },
     ]);
     expect(changed).toBe(3);
+    expect(applyCorrections(sb, [{ ...empty, index: 0, text: "Un compte rétabli ouvre une faille" }]).applied).toEqual([0]);
     expect(storyboard.scenes[0]).toMatchObject({ type: "hook", seconds: 3, text: "Un compte rétabli ouvre une faille", keyword: "faille" });
     expect(storyboard.scenes[1]).toEqual(sb.scenes[1]);
     expect(storyboard.scenes[2]).toMatchObject({ type: "shot", clip: 7, caption: "Un geste, un enjeu", audio: { line: "Ce geste touche aux accès.", silence: false } });
