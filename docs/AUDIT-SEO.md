@@ -117,3 +117,17 @@ Règles pour ces pages : une question = une page, la réponse dans les deux prem
 1. **Lot 1, technique (P1 + P2), une demi-journée de code** : domaine CISSP unique, canoniques, sitemaps, `noindex` des pages de confirmation, icônes Bâtisseur IA, JSON-LD, métadonnées de partage, titres et descriptions. Plus un test qui vérifie que chaque URL des sitemaps est indexable et sans redirection.
 2. **Lot 2, Search Console et vitesse (P4)** : action de Ben, 30 minutes.
 3. **Lot 3, contenu (P3)** : à ouvrir avec la brique blog de la V2, en commençant par 3 pages CISSP et 2 pages Bâtisseur IA.
+
+## Suivi
+
+**11/12/2026 — lot 1 (technique) fait**, branche `claude/admin-menu-categories` :
+- domaine CISSP unique en `www` : `NEXT_PUBLIC_APP_URL=https://www.cisspbootcamp.online` sur Vercel (production et aperçus), `.env.example` et le workflow des rappels alignés ;
+- canonique, titre et image de partage propres à chaque page publique (`lib/seo.ts`) ;
+- `noindex` sur `/inscription` et les pages de confirmation ;
+- sitemap CISSP : `/scanner` ajouté, `/test` quand ExamBoot est branché ; sitemap Bâtisseur IA : `/guide` retiré ;
+- Bâtisseur IA : favicon et icône Apple à lui sur son domaine, carte de partage sur Diagnostic et Entreprises ;
+- JSON-LD : `Organization`, `Course` (avec prochaine session et prix), `Service`, `FAQPage` ;
+- titres et descriptions raccourcis sous les limites de Google ;
+- `tests/seo.test.ts` : chaque adresse des sitemaps existe, n'est ni bloquée ni en `noindex`.
+
+Reste à faire par Ben : ajouter les URI `https://www.cisspbootcamp.online/api/google/callback` (Google Cloud) et `https://www.cisspbootcamp.online/api/linkedin/callback` (LinkedIn Developers) avant de reconnecter Google Agenda ou LinkedIn ; vérifier le secret GitHub `APP_URL` s'il existe ; puis P4.
