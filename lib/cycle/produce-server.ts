@@ -84,8 +84,9 @@ export async function produceAndSchedule(input: ProduceInput, now = new Date()):
   }
 
   // A video already under way for this post: wait for it rather than start another.
-  const rendering = await prisma.marketingAnimation.findFirst({ where: { postId: post.id, status: "rendering" }, orderBy: { id: "desc" }, select: { id: true } });
-  if (rendering) return { ok: true, state: "rendering", animationId: rendering.id, message: `Vidéo n°${rendering.id} en cours de rendu. Rappelez produce_and_schedule avec ce post quand animations › get la dit prête.` };
+  // A final video still waiting for its MiniMax shots counts as under way too.
+  const rendering = await prisma.marketingAnimation.findFirst({ where: { postId: post.id, OR: [{ status: "rendering" }, { status: "draft", autoRender: { not: null } }] }, orderBy: { id: "desc" }, select: { id: true } });
+  if (rendering) return { ok: true, state: "rendering", animationId: rendering.id, message: `Vidéo n°${rendering.id} en production (plans filmés, voix off, montage). Rappelez produce_and_schedule avec ce post quand animations › get la dit prête.` };
 
   const visual = await pickVisual(post.id, post.visualBrief, { audience, media: input.media ?? "none" }, post.channel, 0, new Map(), { voice: input.voice ?? settings.voice });
   if (!visual.ok) return { ok: false, error: `${visual.error} : jamais de post sans visuel.` };

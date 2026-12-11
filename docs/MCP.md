@@ -67,7 +67,7 @@ Les outils appellent les mêmes fonctions que l'admin, avec la même validation 
 | `set_playbook_mode` | Actif, essai ou arrêté | Playbooks |
 | `analyst` | Retenir, écarter, effacer, marquer fait, relancer l'analyse | Analyste |
 | `send_test_email` | E-mail de test à Ben uniquement | Santé des intégrations |
-| `animations` | Vidéos animées : scénario (IA) depuis un post ou une consigne, option « Les deux » (clips MiniMax en fond de 1 à 3 scènes), modification des scènes, voix off (`voice`), rendu MP4 sans personne (avec le carrousel PDF), statut et liens. Rien n'est publié ici : `schedule_post` ou `produce_and_schedule` | Marketing › Animation |
+| `animations` | Vidéos animées : scénario (IA) depuis un post ou une consigne, option « Les deux » (clips MiniMax en fond de 1 à 3 scènes), modification des scènes, voix off (`voice`), rendu MP4 sans personne (avec le carrousel PDF), statut et liens. `create` avec `postId` et `render: true` = « Produire la vidéo finale » : plans MiniMax, voix off et montage enchaînés par l'application, MP4 prêt en 5 à 10 minutes (suivre avec `get`). Rien n'est publié ici : `schedule_post` ou `produce_and_schedule` | Marketing › Animation |
 
 Les outils et les boutons de l'admin appellent le même code (`lib/admin-ops/`, `lib/marketing/studio.ts`, `lib/marketing/schedule.ts`).
 

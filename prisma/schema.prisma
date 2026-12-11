@@ -898,6 +898,8 @@ model MarketingAnimation {
   carouselPathname  String?          @map("carousel_pathname") @db.VarChar(255)
   renderRequestedAt DateTime?        @map("render_requested_at")
   renderedAt        DateTime?        @map("rendered_at")
+  /// « Produire la vidéo finale » (11/12): voice | silent while the app waits for the clips, then mounts and renders on its own.
+  autoRender        String?          @map("auto_render") @db.VarChar(16)
   /// admin, or mcp:<client name> when an agent ordered it.
   createdBy         String           @default("admin") @map("created_by") @db.VarChar(80)
   clips             MarketingVideo[]
