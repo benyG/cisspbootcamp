@@ -82,13 +82,15 @@ export function periodTitle(view: CalendarView, day: string): string {
 
 // --- Events ---------------------------------------------------------------
 
-export const EVENT_KINDS = ["post_published", "post_failed", "post_planned", "plan_validate", "plan_auto", "plan_measure", "milestone"] as const;
+export const EVENT_KINDS = ["post_published", "post_failed", "post_planned", "blog_published", "blog_planned", "plan_validate", "plan_auto", "plan_measure", "milestone"] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 
 export const EVENT_LABEL: Record<EventKind, string> = {
   post_published: "Publié",
   post_failed: "Publication refusée",
   post_planned: "Post programmé",
+  blog_published: "Article en ligne",
+  blog_planned: "Article prévu",
   plan_validate: "À valider par vous",
   plan_auto: "Automatique",
   plan_measure: "Point de mesure",
@@ -107,6 +109,20 @@ export type CalendarEvent = {
   /** A plan action Ben ticked, or a post that went out. */
   done?: boolean;
 };
+
+/** A blog article with a day (lib/blog.ts): online, programmed, or planned while still a draft. */
+export type CalendarArticle = { id: number; title: string; status: string; publishAt: Date | null; site: string };
+
+const ARTICLE_STATUS: Record<string, string> = { draft: "brouillon", review: "à relire", scheduled: "programmé", published: "publié" };
+
+/** The blog articles of the period (Ben, 11/12: the blog is part of the communication plan). */
+export function articleEvents(articles: readonly CalendarArticle[], now: Date): CalendarEvent[] {
+  return articles.flatMap((a) => {
+    if (!a.publishAt) return [];
+    const online = (a.status === "scheduled" || a.status === "published") && a.publishAt.getTime() <= now.getTime();
+    return [{ key: `blog-${a.id}`, day: isoDay(a.publishAt), kind: online ? ("blog_published" as const) : ("blog_planned" as const), title: a.title, by: "Blog", detail: online ? undefined : `Article ${ARTICLE_STATUS[a.status] ?? a.status}`, href: `/admin/blog/${a.id}`, done: online || undefined }];
+  });
+}
 
 export type CalendarPost = { id: number; channel: string; topic: string | null; text: string; scheduledFor: Date | null; publishedAt: Date | null; publishError: string | null; linkedinUrn: string | null };
 

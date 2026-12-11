@@ -1,7 +1,12 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// The sitemaps list the online articles: one CISSP article here, none on the IA blog.
+vi.mock("@/lib/db", () => ({
+  prisma: { blogPost: { findMany: async ({ where }: { where: { site: string } }) => (where.site === "cissp" ? [{ slug: "combien-coute-le-cissp", updatedAt: new Date("2026-12-01") }] : []) } },
+}));
 
 import robots from "@/app/robots";
 import sitemap from "@/app/sitemap";
@@ -16,8 +21,11 @@ function pageFile(path: string, ia = false): string | null {
   const base = ia ? resolve(APP, "ia") : APP;
   const direct = resolve(base, ...parts, "page.tsx");
   if (existsSync(direct)) return direct;
-  const dynamic = resolve(base, ...parts.slice(0, -1), "[code]", "page.tsx");
-  return existsSync(dynamic) ? dynamic : null;
+  for (const param of ["[code]", "[slug]"]) {
+    const dynamic = resolve(base, ...parts.slice(0, -1), param, "page.tsx");
+    if (existsSync(dynamic)) return dynamic;
+  }
+  return null;
 }
 
 describe("métadonnées des pages (audit SEO, 11/12)", () => {
@@ -64,9 +72,9 @@ describe("données structurées", () => {
 describe("sitemaps et robots.txt", () => {
   const disallowed = (rules: string[], path: string) => rules.some((r) => path.startsWith(r));
 
-  it("CISSP : chaque adresse existe, est unique, sur le domaine du site, et n'est pas bloquée", () => {
+  it("CISSP : chaque adresse existe, est unique, sur le domaine du site, et n'est pas bloquée", async () => {
     const base = process.env.NEXT_PUBLIC_APP_URL!;
-    const urls = sitemap().map((e) => e.url);
+    const urls = (await sitemap()).map((e) => e.url);
     expect(new Set(urls).size).toBe(urls.length);
     const rule = robots().rules;
     const blocked = (Array.isArray(rule) ? rule : [rule]).flatMap((r) => (Array.isArray(r.disallow) ? r.disallow : r.disallow ? [r.disallow] : []));
@@ -80,10 +88,12 @@ describe("sitemaps et robots.txt", () => {
       expect(readFileSync(file!, "utf8"), path).not.toMatch(/robots:\s*(NOINDEX|\{\s*index:\s*false)/);
     }
     expect(urls).toContain(`${base}/scanner`);
+    expect(urls).toContain(`${base}/blog`);
+    expect(urls).toContain(`${base}/blog/combien-coute-le-cissp`);
   });
 
   it("Bâtisseur IA : chaque adresse existe, n'est ni bloquée ni en noindex", async () => {
-    const xml = await iaSitemap().text();
+    const xml = await (await iaSitemap()).text();
     const robotsTxt = await iaRobots().text();
     const blocked = robotsTxt.split("\n").filter((l) => l.startsWith("Disallow: ")).map((l) => l.slice(10));
     const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]).pathname);

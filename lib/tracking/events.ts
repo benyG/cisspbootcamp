@@ -36,6 +36,8 @@ export const EVENT_NAMES = [
   "enterprise_view",
   "enterprise_request",
   "enterprise_won",
+  "blog_view",
+  "blog_article_view",
 ] as const;
 
 export type EventName = (typeof EVENT_NAMES)[number];
@@ -61,6 +63,8 @@ export const CLIENT_EVENTS: readonly EventName[] = [
   "test_page_view",
   "ia_view",
   "ia_diagnostic_start",
+  "blog_view",
+  "blog_article_view",
 ];
 
 /** The seven steps of the weekly funnel, in order, with their public wording. */

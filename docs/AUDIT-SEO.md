@@ -131,3 +131,5 @@ Règles pour ces pages : une question = une page, la réponse dans les deux prem
 - `tests/seo.test.ts` : chaque adresse des sitemaps existe, n'est ni bloquée ni en `noindex`.
 
 Les retours OAuth de Google Agenda et LinkedIn gardent l'adresse sans `www` déjà enregistrée (`lib/oauth-origin.ts`) : rien à changer dans les consoles. Reste à faire par Ben : vérifier le secret GitHub `APP_URL` s'il existe ; puis P4.
+
+**11/12/2026 — blog, étape 1** : `/blog` sur les deux domaines (liste, articles, `BlogPosting` et fil d'Ariane en JSON-LD, sitemaps), admin Marketing › Blog, calendrier de communication, outils de l'agent. Suite dans `docs/BACKLOG.md`.

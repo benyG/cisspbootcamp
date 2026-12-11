@@ -22,6 +22,7 @@ import {
 } from "@/lib/marketing/calendar";
 import { loadCohortCalendar } from "@/lib/marketing/calendar-server";
 import { PROGRAMS } from "@/lib/programs";
+import { CohortPicker } from "@/components/admin/CohortPicker";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +30,8 @@ const CHIP: Record<EventKind, string> = {
   post_published: "border-emerald-200 bg-emerald-50 text-emerald-900",
   post_failed: "border-red-200 bg-red-50 text-red-800",
   post_planned: "border-violet-200 bg-violet-50 text-violet-900",
+  blog_published: "border-teal-300 bg-teal-50 text-teal-900",
+  blog_planned: "border-dashed border-teal-300 bg-white text-teal-900",
   plan_validate: "border-amber-200 bg-amber-50 text-amber-900",
   plan_auto: "border-slate-200 bg-slate-100 text-slate-700",
   plan_measure: "border-sky-200 bg-sky-50 text-sky-900",
@@ -38,6 +41,8 @@ const DOT: Record<EventKind, string> = {
   post_published: "bg-emerald-500",
   post_failed: "bg-red-500",
   post_planned: "bg-violet-500",
+  blog_published: "bg-teal-600",
+  blog_planned: "bg-teal-300",
   plan_validate: "bg-amber-500",
   plan_auto: "bg-slate-400",
   plan_measure: "bg-sky-500",
@@ -84,15 +89,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       <Link href="/admin/marketing" className="text-sm text-muted">← Marketing</Link>
       <h1 className="mt-3 flex items-center gap-2 text-2xl font-bold"><CalendarDays className="size-6 text-accent" aria-hidden />Calendrier de communication</h1>
 
-      {cohorts.length > 1 && (
-        <nav className="mt-3 flex flex-wrap gap-2 text-sm" aria-label="Cohorte">
-          {cohorts.map((c) => (
-            <Link key={c.id} href={`/admin/marketing/calendrier?cohorte=${c.id}&vue=${view}&date=${anchor}`} className={"rounded-full border px-3 py-1 font-semibold " + (c.id === selected.id ? "border-ink bg-ink text-white" : "border-line bg-white")}>
-              {c.name} · {PROGRAMS[c.program].name.split(" ")[0]}
-            </Link>
-          ))}
-        </nav>
-      )}
+      <CohortPicker cohorts={cohorts.map((c) => ({ id: c.id, name: c.name, group: PROGRAMS[c.program].name.split(" ")[0] }))} selected={selected.id} href={`/admin/marketing/calendrier?cohorte=__ID__&vue=${view}&date=${anchor}`} />
 
       {/* Toolbar: previous, today, next, the period, and the view */}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">

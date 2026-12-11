@@ -130,6 +130,38 @@ export function faqLd(items: ReadonlyArray<{ q: string; a: string }>): JsonLd | 
   };
 }
 
+/** A blog article (lib/blog.ts): its author, its dates, its image. */
+export function articleLd(input: {
+  title: string;
+  description: string;
+  url: string;
+  image?: string | null;
+  publishedAt: Date;
+  updatedAt: Date;
+  author: { type: "Person" | "Organization"; name: string; jobTitle?: string };
+  publisher: { name: string; url: string; logo: string };
+}): JsonLd {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    headline: input.title,
+    description: input.description,
+    url: input.url,
+    mainEntityOfPage: input.url,
+    inLanguage: "fr",
+    datePublished: input.publishedAt.toISOString(),
+    dateModified: (input.updatedAt > input.publishedAt ? input.updatedAt : input.publishedAt).toISOString(),
+    ...(input.image ? { image: [input.image] } : {}),
+    author: { "@type": input.author.type, name: input.author.name, ...(input.author.jobTitle ? { jobTitle: input.author.jobTitle } : {}) },
+    publisher: { "@type": "Organization", name: input.publisher.name, url: input.publisher.url, logo: { "@type": "ImageObject", url: input.publisher.logo } },
+  };
+}
+
+/** The trail Google shows above a result: Accueil › Blog › Article. */
+export function breadcrumbLd(items: ReadonlyArray<{ name: string; url: string }>): JsonLd {
+  return { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: items.map((i, n) => ({ "@type": "ListItem", position: n + 1, name: i.name, item: i.url })) };
+}
+
 /**
  * The script body: JSON with "<" escaped so a value can never close the
  * script tag (FAQ answers are edited by Ben in the admin).

@@ -1,5 +1,7 @@
 import { MessageCircleQuestion, ShieldCheck, BellRing, Lightbulb, Bot, Building2, Rocket, CalendarCheck, Clapperboard, CalendarPlus, Flame, GraduationCap, LayoutDashboard, type LucideIcon, Megaphone, MessageSquareText, PhoneCall, RefreshCw, Timer, Users, Wallet } from "lucide-react";
 import Link from "next/link";
+
+import { ShortList } from "@/components/admin/ShortList";
 import { heatColor } from "@/lib/scoring";
 
 import { auth } from "@/auth";
@@ -363,7 +365,7 @@ function Kpi({ icon: Icon, label, value }: { icon: LucideIcon; label: string; va
 
 function Group({ icon: Icon, title, count, children }: { icon: LucideIcon; title: string; count: number; children: React.ReactNode }) {
   if (count === 0) return null;
-  return <section className="mt-7"><h2 className="mb-2 flex items-center justify-between text-sm font-extrabold tracking-[.06em] text-muted uppercase"><span className="flex items-center gap-2"><Icon className="size-4 text-accent" aria-hidden />{title}</span><span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs">{count}</span></h2><ul className="grid gap-2">{children}</ul></section>;
+  return <section className="mt-7"><h2 className="mb-2 flex items-center justify-between text-sm font-extrabold tracking-[.06em] text-muted uppercase"><span className="flex items-center gap-2"><Icon className="size-4 text-accent" aria-hidden />{title}</span><span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs">{count}</span></h2><ShortList>{children}</ShortList></section>;
 }
 
 function Row({ name, meta, heat, late, leadId, href, note, children }: { name: string; meta: string; heat?: number; late?: boolean; leadId?: number; href?: string; note?: string | null; children: React.ReactNode }) {

@@ -31,7 +31,8 @@ Les outils appellent les mêmes fonctions que l'admin, avec la même validation 
 
 | Outil | Ce qu'il donne |
 |---|---|
-| `communication_calendar` | Ce que la campagne planifie, jour par jour (jour, semaine ou mois) : posts programmés, publiés ou refusés, étapes du plan de campagne | Marketing › Calendrier de communication |
+| `communication_calendar` | Ce que la campagne planifie, jour par jour (jour, semaine ou mois) : posts programmés, publiés ou refusés, articles du blog, étapes du plan de campagne | Marketing › Calendrier de communication |
+| `blog_posts` | Les articles des deux blogs (CISSP, Bâtisseur IA) : état, jour, question et mot-clé ; avec `id`, le texte complet | Marketing › Blog |
 | `pilot_overview` | Cohortes en campagne : places payées / objectif, état sur la courbe, prévision, inscriptions en cours, origine des payés |
 | `action_queue` | La file d'actions du jour (analyses à valider, appels, relances, paiements à confirmer, soldes…) et les indicateurs de la semaine |
 | `search_leads` | Chercher des prospects : nom, e-mail, statut, programme, chaleur minimale |
@@ -137,6 +138,7 @@ Règle de Ben : tout ce que l'admin fait, un agent peut le demander. Chaque outi
 |---|---|---|
 | `site_content` | (lecture) Visuels et clips d'un post, ligne éditoriale, seuil du test, textes de la page d'accueil, gabarits, documents | Marketing, Ligne éditoriale, Site, Gabarits, Documents |
 | `marketing_posts` | Marquer un post publié ou non, seuil du « test réussi », visuel ou clip MiniMax (facturé), suivi des clips | Marketing |
+| `blog_draft` | Préparer un article en brouillon ou à relire, avec son jour prévu (visible dans le calendrier) ; jamais mis en ligne : Ben programme ou publie | Marketing › Blog |
 | `editorial_line` | Modifier ou remettre par défaut la ligne éditoriale, avec retour à la version précédente | Ligne éditoriale |
 | `participant_documents` | Désactiver un document de préparation | Documents |
 | `request_document_activation` | Activer un document : il part avec chaque envoi aux participants | Documents |

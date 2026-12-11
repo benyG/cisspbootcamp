@@ -1,4 +1,5 @@
 import type { ToolDef } from "./protocol";
+import { BLOG_TOOLS } from "./tools-blog";
 import { MCP_TOOLS } from "./tools";
 import { COHORTS_TOOLS } from "./tools-cohorts";
 import { CONTENT_TOOLS } from "./tools-content";
@@ -12,7 +13,7 @@ import { WRITE_TOOLS as CORE_WRITE_TOOLS } from "./tools-write";
  * lot 3 (requests Ben validates), then the domains added for MCP parity
  * (Ben, 28/11: everything the admin does, an agent can ask for).
  */
-export const ALL_TOOLS: readonly ToolDef[] = [...MCP_TOOLS, ...CORE_WRITE_TOOLS, ...CORE_REQUEST_TOOLS, ...COHORTS_TOOLS, ...OFFERS_TOOLS, ...CONTENT_TOOLS, ...OPS_TOOLS];
+export const ALL_TOOLS: readonly ToolDef[] = [...MCP_TOOLS, ...CORE_WRITE_TOOLS, ...CORE_REQUEST_TOOLS, ...COHORTS_TOOLS, ...OFFERS_TOOLS, ...CONTENT_TOOLS, ...BLOG_TOOLS, ...OPS_TOOLS];
 
 /** The same tools by level, for the admin page. */
 export const READ_TOOLS = ALL_TOOLS.filter((t) => t.level === "read");

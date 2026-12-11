@@ -1552,3 +1552,35 @@ model CycleAdjustment {
   @@index([weekKey, status])
   @@map("cycle_adjustments")
 }
+
+/// A blog article (Ben, 11/12/2026, docs/AUDIT-SEO.md P3): one engine, two
+/// blogs. `site` decides the domain; an article is online once it is
+/// scheduled or published and its publishAt has passed.
+model BlogPost {
+  id          Int       @id @default(autoincrement())
+  /// cissp (www.cisspbootcamp.online/blog, CISSP and CC) | ia (batisseur-ia.com/blog)
+  site        String    @db.VarChar(8)
+  slug        String    @db.VarChar(120)
+  title       String    @db.VarChar(120)
+  /// The search snippet, 160 characters at most.
+  description String    @db.VarChar(200)
+  /// The search question the article answers, and its main keyword.
+  question    String?   @db.VarChar(240)
+  keyword     String?   @db.VarChar(120)
+  /// Markdown; raw HTML is never rendered.
+  body        String    @db.Text
+  imageUrl    String?   @map("image_url") @db.VarChar(500)
+  imageAlt    String?   @map("image_alt") @db.VarChar(200)
+  /// draft | review | scheduled | published (lib/blog.ts STATUSES)
+  status      String    @default("draft") @db.VarChar(16)
+  /// When it goes (or went) online.
+  publishAt   DateTime? @map("publish_at")
+  /// Who started it: ben | agent. The agent drafts; only Ben publishes.
+  origin      String    @default("ben") @db.VarChar(16)
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  @@unique([site, slug])
+  @@index([site, status, publishAt])
+  @@map("blog_posts")
+}
