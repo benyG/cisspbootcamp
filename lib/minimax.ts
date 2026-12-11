@@ -55,7 +55,9 @@ async function call<T extends { base_resp?: BaseResp }>(path: string, init: Requ
     // MiniMax answers 200 with its own codes: 1004 key refused, 1008 balance empty, 1002 rate limit.
     const code = data.base_resp?.status_code;
     await reportIntegrationError("minimax", { status: code === 1004 ? 401 : code === 1008 ? 402 : code === 1002 ? 429 : response.status, message: msg });
-    throw new MinimaxError(response.status === 401 || data.base_resp?.status_code === 1004 ? "Clé MiniMax refusée : vérifiez MINIMAX_API_KEY sur Vercel." : `MiniMax : ${msg}`);
+    // MiniMax's own words stay in the message (11/12): « clé refusée » alone hid what really failed, and where.
+    const step = path.split("?")[0];
+    throw new MinimaxError(response.status === 401 || code === 1004 ? `Clé MiniMax refusée sur ${step} (code ${code ?? response.status} : ${msg}) : vérifiez MINIMAX_API_KEY sur Vercel.` : `MiniMax : ${msg}`);
   }
   return data;
 }
@@ -108,7 +110,8 @@ export async function syncVideo(id: number, now = new Date()): Promise<void> {
   const row = await prisma.marketingVideo.findUnique({ where: { id } });
   if (!row || row.status === "done" || row.status === "failed") return;
   if (now.getTime() - row.createdAt.getTime() > GIVE_UP_MINUTES * 60_000) {
-    await prisma.marketingVideo.update({ where: { id }, data: { status: "failed", error: "Pas de résultat après une heure : relancez la génération." } });
+    // The last reason MiniMax gave, if any, says why (a key, a balance, a refused prompt).
+    await prisma.marketingVideo.update({ where: { id }, data: { status: "failed", error: (row.error ? `${row.error.replace(/^Suivi en attente : /, "")} (abandonné après une heure)` : "Pas de résultat après une heure : relancez la génération.").slice(0, 300) } });
     return;
   }
   try {
@@ -131,10 +134,9 @@ export async function syncVideo(id: number, now = new Date()): Promise<void> {
     await prisma.marketingVideo.update({ where: { id }, data: { status: "done", blobPathname: blob.pathname, error: null } });
   } catch (error) {
     console.error("[minimax] suivi", row.id, error);
-    // A transient error leaves the clip pending; the next check retries.
-    if (error instanceof MinimaxError && /Clé MiniMax/.test(error.message)) {
-      await prisma.marketingVideo.update({ where: { id }, data: { status: "failed", error: error.message.slice(0, 300) } });
-    }
+    // Any error while following a clip leaves it pending, with MiniMax's reason shown; the next check retries until
+    // GIVE_UP_MINUTES. The key launched this clip, so a refusal here is not final (11/12).
+    if (error instanceof MinimaxError) await prisma.marketingVideo.update({ where: { id }, data: { error: `Suivi en attente : ${error.message}`.slice(0, 300) } });
   }
 }
 
