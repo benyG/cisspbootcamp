@@ -2,6 +2,16 @@
 
 Idées et demandes notées pour plus tard (CLAUDE.md : « Si une idée V2 surgit, la noter dans `docs/BACKLOG.md` et continuer »). Les plus récentes en haut.
 
+## Blog et moteur de contenu SEO (Ben, 11/12/2026)
+
+Étape 1 faite : deux blogs sur leur propre domaine (`/blog`), admin Marketing › Blog, articles dans le calendrier de communication, outils `blog_posts` et `blog_draft` pour l'agent (brouillons seulement, Ben programme ou publie). Suite décidée par Ben :
+
+- **Étape 2, rédaction** : les articles sont rédigés par l'API ChatGPT, via `lib/ai/writer.ts` (nouvelle fonctionnalité `blog` dans `AI_FEATURES`, comptée dans le budget IA). Du sujet au brouillon « à relire » : question, plan, texte Markdown d'au moins 800 mots, description, mot-clé ; jamais publié sans Ben.
+- **Étape 2, sujets** : Google Search Console (requêtes réelles, pages à renforcer) une fois les deux domaines ajoutés ; plus tard, une API de volumes (DataForSEO) si Ben ouvre un compte.
+- **Étape 2, images** : illustration générée (clé OpenAI en place), servie par une route publique `/blog/image/…` (le stockage Blob est privé), avec texte alternatif.
+- **Étape 2, planification automatique** : le cycle (`lib/cycle`) propose chaque semaine un ou deux sujets par blog et les place au calendrier en brouillon daté ; l'agent déclenche la rédaction.
+- **Étape 3, diffusion** : post LinkedIn préparé à la mise en ligne, e-mail aux inscrits consentants, IndexNow pour Bing, mesure par article (visites, scanners, inscriptions via `utm_content`).
+
 ## Audit d'intégration de l'admin (10/12/2026)
 
 Rapport : 12 pistes classées. Ordre décidé par Ben :
