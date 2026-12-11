@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Clapperboard, Cloud, Copy, Download, Film, GalleryHorizontal, ImageIcon, Plus, Save, Shuffle, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Clapperboard, Cloud, Copy, Download, Film, GalleryHorizontal, ImageIcon, Plus, Save, Shuffle, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState, useTransition } from "react";
 
 import { generateSceneShots, makeAnimationVersions, refreshAnimation, renderAnimation, saveAnimation } from "@/app/admin/marketing/animations/actions";
@@ -103,12 +103,22 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
   }, [animation.status, animation.id, animation.auto, clipsPending]);
 
   const patch = (i: number, change: Partial<Scene>) => setScenes((all) => all.map((s, j) => (j === i ? ({ ...s, ...change } as Scene) : s)));
-  const move = (i: number, by: number) => setScenes((all) => {
-    const next = [...all];
-    const [s] = next.splice(i, 1);
-    next.splice(i + by, 0, s!);
-    return next;
-  });
+  // Each plan folds (Ben, 11/12): a long video stays easy to scan. Folded plans are kept by position.
+  const [folded, setFolded] = useState<Set<number>>(() => new Set());
+  const toggleFold = (i: number) => setFolded((f) => { const n = new Set(f); if (n.has(i)) n.delete(i); else n.add(i); return n; });
+  const move = (i: number, by: number) => {
+    setScenes((all) => {
+      const next = [...all];
+      const [s] = next.splice(i, 1);
+      next.splice(i + by, 0, s!);
+      return next;
+    });
+    setFolded((f) => { const n = new Set(f); const a = n.has(i), b = n.has(i + by); if (b) n.add(i); else n.delete(i); if (a) n.add(i + by); else n.delete(i + by); return n; });
+  };
+  const removeScene = (i: number) => {
+    setScenes((all) => all.filter((_, j) => j !== i));
+    setFolded((f) => new Set([...f].filter((j) => j !== i).map((j) => (j > i ? j - 1 : j))));
+  };
 
   async function save(): Promise<AnimationView | null> {
     const r = await saveAnimation({ id: animation.id, title, format, storyboard: { scenes, ...(music !== "none" ? { music } : {}), ...(seed !== undefined ? { seed } : {}), ...(sfx ? { sfx } : {}), ...(concept ? { concept } : {}), ...(animation.storyboard.voice ? { voice: animation.storyboard.voice } : {}) } });
@@ -219,7 +229,12 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
               </select></label>
           </div>
         )}
-        <p className="text-sm text-muted">{scenes.length} plans · {totalSeconds({ scenes })} s</p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-muted">{scenes.length} plans · {totalSeconds({ scenes })} s</p>
+          <button type="button" className="text-sm font-semibold text-accent underline-offset-2 hover:underline" onClick={() => setFolded(folded.size >= scenes.length ? new Set() : new Set(scenes.map((_, j) => j)))}>
+            {folded.size >= scenes.length ? "Tout déplier" : "Tout replier"}
+          </button>
+        </div>
         {check.success && stagingWarnings(check.data).length > 0 && (
           <ul className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
             <li className="font-semibold">Une information n’apparaît qu’une fois :</li>
@@ -230,7 +245,11 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
           {scenes.map((scene, i) => (
             <li key={i} className="min-w-0 rounded-xl border border-line bg-white p-3 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-semibold">{i + 1}. {SCENE_LABEL[scene.type]}</span>
+                <button type="button" onClick={() => toggleFold(i)} aria-expanded={!folded.has(i)} className="flex min-w-0 flex-1 items-center gap-1.5 text-left">
+                  {folded.has(i) ? <ChevronRight className="size-4 shrink-0" aria-hidden /> : <ChevronDown className="size-4 shrink-0" aria-hidden />}
+                  <span className="font-semibold">{i + 1}. {SCENE_LABEL[scene.type]}</span>
+                  {folded.has(i) && <span className="min-w-0 truncate text-xs text-muted">{sceneSummary(scene)}</span>}
+                </button>
                 <div className="flex items-center gap-1">
                   <label className="flex items-center gap-1 text-xs text-muted">Durée
                     <input type="number" min={SCENE_MIN_SECONDS} max={SCENE_MAX_SECONDS} step={0.5} value={scene.seconds} onChange={(e) => patch(i, { seconds: Number(e.target.value) })} className="w-16 rounded border border-line px-2 py-1 text-sm" /> s</label>
@@ -238,11 +257,12 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
                     <>
                       <button type="button" disabled={i === 0} onClick={() => move(i, -1)} className="rounded p-1.5 hover:bg-slate-100 disabled:opacity-30" aria-label="Monter"><ArrowUp className="size-4" aria-hidden /></button>
                       <button type="button" disabled={i >= scenes.length - 2} onClick={() => move(i, 1)} className="rounded p-1.5 hover:bg-slate-100 disabled:opacity-30" aria-label="Descendre"><ArrowDown className="size-4" aria-hidden /></button>
-                      <button type="button" onClick={() => setScenes((all) => all.filter((_, j) => j !== i))} className="rounded p-1.5 hover:bg-slate-100" aria-label="Supprimer la scène"><Trash2 className="size-4" aria-hidden /></button>
+                      <button type="button" onClick={() => removeScene(i)} className="rounded p-1.5 hover:bg-slate-100" aria-label="Supprimer la scène"><Trash2 className="size-4" aria-hidden /></button>
                     </>
                   )}
                 </div>
               </div>
+              {!folded.has(i) && <>
               <SceneFields scene={scene} onChange={(c) => patch(i, c)} />
               <SceneStaging scene={scene} previous={i > 0 ? scenes[i - 1] : undefined} last={i === scenes.length - 1} onChange={(c) => patch(i, c)} />
               {animation.postId && check.success && scene.type !== "shot" && (
@@ -266,6 +286,7 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
                   setMessage({ ok: true, text: r.message });
                 })} />
               )}
+              </>}
             </li>
           ))}
         </ol>
@@ -276,6 +297,8 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
           <button type="button" className={ghost} onClick={() => {
             const type = (document.getElementById("add-scene") as HTMLSelectElement).value as SceneType;
             setScenes((all) => [...all.slice(0, -1), blank(type), ...all.slice(-1)]);
+            // The new plan goes before the call to action, which moves down one place (folded or not).
+            setFolded((f) => new Set([...f].map((j) => (j === scenes.length - 1 ? j + 1 : j))));
           }}><Plus className="size-4" aria-hidden />Ajouter une scène</button>
           <button type="button" disabled={pending || !dirty} className={primary} onClick={() => run(async () => { await save(); })}><Save className="size-4" aria-hidden />Enregistrer</button>
         </div>
@@ -407,4 +430,11 @@ function SceneStaging({ scene, previous, last, onChange }: { scene: Scene; previ
       </div>
     </details>
   );
+}
+
+/** A folded plan's one line: its first words on screen, or what happens in it. */
+function sceneSummary(scene: Scene): string {
+  const s = scene as Record<string, unknown>;
+  const first = [s.text, s.title, s.caption, s.value, scene.beat?.action, scene.audio?.line].find((v) => typeof v === "string" && v.trim());
+  return `${(first as string | undefined) ?? ""}${scene.clip ? ` · plan n° ${scene.clip}` : ""}`;
 }
