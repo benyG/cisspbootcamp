@@ -86,17 +86,21 @@ l'agenda (voir étape 6), que tu passeras une seule fois.
    https://cisspbootcamp.online
    http://localhost:3000
    ```
-5. **URI de redirection autorisés** → Ajouter un URI, **quatre fois**,
+5. **URI de redirection autorisés** → Ajouter un URI, **cinq fois**,
    exactement ceci (pas de slash final, `http` pour localhost) :
    ```
+   https://www.cisspbootcamp.online/api/auth/callback/google
    https://cisspbootcamp.online/api/auth/callback/google
    https://cisspbootcamp.online/api/google/callback
    http://localhost:3000/api/auth/callback/google
    http://localhost:3000/api/google/callback
    ```
-   Les deux premiers servent en production, les deux autres à tes tests
-   locaux. `/api/auth/callback/google` = connexion admin ;
-   `/api/google/callback` = autorisation de l'agenda.
+   Les trois premiers servent en production, les deux autres à tes tests
+   locaux. `/api/auth/callback/google` = connexion admin : elle reprend
+   l'adresse affichée dans le navigateur, donc `www` (le site principal).
+   `/api/google/callback` = autorisation de l'agenda : elle garde l'adresse
+   **sans `www`** (`lib/oauth-origin.ts`), qui redirige ensuite vers `www`.
+   Même règle pour LinkedIn : `https://cisspbootcamp.online/api/linkedin/callback`.
 6. **Créer**. Une fenêtre affiche **ID client** et **Code secret du client**.
    Copie-les tout de suite — le secret ne se réaffiche pas. Tu peux aussi
    télécharger le JSON.
