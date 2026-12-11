@@ -28,43 +28,57 @@ export type AuditKey = (typeof AUDIT_CRITERIA)[number]["key"];
 const WORD_FIELDS = ["text", "keyword", "value", "label", "title", "items", "caption", "heading", "rows", "button"] as const;
 type WordField = (typeof WORD_FIELDS)[number];
 
-export type CorrectedScene = { [K in WordField]: K extends "items" | "rows" ? string[] : string } & { index: number; voice: string };
+export type CorrectedScene = { [K in WordField]: K extends "items" | "rows" ? string[] : string } & { index: number; voice: string; why?: string };
+
+/** The ten criteria in four groups, each scored before and after the correction (Ben, 11/12). */
+export const AUDIT_GROUPS = [
+  { key: "clarte", label: "Accroche et clarté", criteria: ["autonome", "accroche", "sans_son"] },
+  { key: "valeur", label: "Valeur et démonstration", criteria: ["valeur", "montrer", "progression"] },
+  { key: "action", label: "Offre et appel à l'action", criteria: ["offre", "cta"] },
+  { key: "confiance", label: "Confiance et ton", criteria: ["honnetete", "ton"] },
+] as const satisfies ReadonlyArray<{ key: string; label: string; criteria: readonly AuditKey[] }>;
 
 export type AuditResult = {
-  score: number;
+  before: number;
+  after: number;
   verdict: string;
-  criteria: Array<{ key: string; label: string; ok: boolean; note: string }>;
-  changes: string[];
+  groups: Array<{ key: string; label: string; before: number; after: number; note: string }>;
+  /** Each corrected plan and why, in one line. */
+  plans: Array<{ index: number; why: string }>;
   storyboard: Storyboard;
   changed: number;
 };
 
+const score = (what: string) => ({ type: "integer", description: `Note de 0 à 10 ${what}.` });
+
 export const AUDIT_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["score", "verdict", "criteria", "changes", "scenes"],
+  required: ["before", "after", "verdict", "groups", "scenes"],
   properties: {
-    score: { type: "integer", description: "Note de 0 à 10 : la capacité de la version d'origine à susciter un fort intérêt et à faire agir." },
-    verdict: { type: "string", description: "Deux phrases au plus, pour Ben : ce qui porte et ce qui freine." },
-    criteria: {
+    before: score("de la version d'origine : sa capacité à susciter un fort intérêt et à faire agir"),
+    after: score("de la version corrigée (égale à before si rien n'est corrigé)"),
+    verdict: { type: "string", description: "Une phrase pour Ben : ce qui freinait, ce que la correction change." },
+    groups: {
       type: "array",
+      description: "Les quatre groupes de critères, une fois chacun.",
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["key", "ok", "note"],
-        properties: { key: { type: "string", enum: AUDIT_CRITERIA.map((c) => c.key) }, ok: { type: "boolean" }, note: { type: "string", description: "Une phrase : le constat, avec le plan concerné." } },
+        required: ["key", "before", "after", "note"],
+        properties: { key: { type: "string", enum: AUDIT_GROUPS.map((g) => g.key) }, before: score("avant"), after: score("après"), note: { type: "string", description: "Quelques mots : le constat principal." } },
       },
     },
-    changes: { type: "array", items: { type: "string" }, description: "Chaque réécriture en une ligne : « Plan 2 : … », et pourquoi. [] si rien n'est à changer." },
     scenes: {
       type: "array",
-      description: "Tous les plans, dans le même ordre, avec leurs textes corrigés (ou inchangés).",
+      description: "Seulement les plans corrigés (index = numéro du plan), avec tous leurs mots dans leur nouvelle version ; [] si rien n'est à corriger.",
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["index", ...WORD_FIELDS, "voice"],
+        required: ["index", "why", ...WORD_FIELDS, "voice"],
         properties: {
           index: { type: "integer" },
+          why: { type: "string", description: "Pourquoi ce plan est réécrit, en quelques mots." },
           ...Object.fromEntries(WORD_FIELDS.map((f) => [f, f === "items" || f === "rows" ? { type: "array", items: { type: "string" } } : { type: "string" }])),
           voice: { type: "string", description: "La phrase de la voix off sur ce plan ; \"\" s'il n'y en a pas." },
         },
@@ -89,8 +103,8 @@ export function auditBrief(storyboard: Storyboard): string {
  * words break its limits keeps its old ones; the whole storyboard must stay
  * valid, otherwise nothing changes.
  */
-export function applyCorrections(storyboard: Storyboard, corrected: ReadonlyArray<Partial<CorrectedScene>>): { storyboard: Storyboard; changed: number } {
-  let changed = 0;
+export function applyCorrections(storyboard: Storyboard, corrected: ReadonlyArray<Partial<CorrectedScene>>): { storyboard: Storyboard; changed: number; applied: number[] } {
+  const applied: number[] = [];
   const scenes = storyboard.scenes.map((scene, i): Scene => {
     const fix = corrected.find((c) => c.index === i);
     if (!fix) return scene;
@@ -104,9 +118,9 @@ export function applyCorrections(storyboard: Storyboard, corrected: ReadonlyArra
     if (voice && !scene.audio?.silence) next.audio = { line: voice, silence: false };
     const parsed = sceneSchema.safeParse(next);
     if (!parsed.success) return scene;
-    if (JSON.stringify(parsed.data) !== JSON.stringify(sceneSchema.parse(scene))) changed++;
+    if (JSON.stringify(parsed.data) !== JSON.stringify(sceneSchema.parse(scene))) applied.push(i);
     return parsed.data;
   });
   const whole = storyboardSchema.safeParse({ ...storyboard, scenes });
-  return whole.success ? { storyboard: whole.data, changed } : { storyboard, changed: 0 };
+  return whole.success ? { storyboard: whole.data, changed: applied.length, applied } : { storyboard, changed: 0, applied: [] };
 }
