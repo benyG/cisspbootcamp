@@ -13,7 +13,8 @@ import { generateSpeech, minimaxEnabled, startVideo, syncVideo } from "@/lib/min
 import { safeEquals } from "@/lib/tokens";
 
 import { PROGRESS_DOTS, SIGNATURE } from "../brand";
-import { writeStoryboard, writeTreatments } from "./ai";
+import { auditStoryboard, writeStoryboard, writeTreatments } from "./ai";
+import type { AuditResult } from "./audit";
 import type { MotionKit } from "./draw";
 import { distinctSeeds, newSeed, seedOf } from "./style";
 import { WORDS_PER_SECOND, narration } from "./voice";
@@ -560,4 +561,26 @@ export async function advancePendingFinalVideos(now = new Date()): Promise<numbe
   const rows = await prisma.marketingAnimation.findMany({ where: { autoRender: { in: ["voice", "silent"] }, status: "draft", createdAt: { gt: new Date(now.getTime() - 6 * 3_600_000) } }, select: { id: true }, take: 10 });
   for (const r of rows) await advanceFinalVideo(r.id, now).catch((e: unknown) => console.error("[motion] vidéo finale", r.id, e));
   return rows.length;
+}
+
+/**
+ * « Audit et correction » (Ben, 11/12): the editor's current words (saved or
+ * not) judged by ChatGPT against the brand's criteria, with a corrected
+ * version. Nothing is saved: Ben keeps the correction or undoes it.
+ */
+export async function auditAnimation(id: number, draft: unknown): Promise<Result<{ audit: AuditResult }>> {
+  const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { kind: true, postId: true } });
+  if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
+  const parsed = storyboardSchema.safeParse(draft);
+  if (!parsed.success) return { ok: false, error: `Scénario incomplet : ${parsed.error.issues[0]?.message ?? "corrigez les plans signalés"}.` };
+  const kind: MarketingKind = row.kind === "ia" ? "ia" : "cert";
+  const ctx = row.postId ? await postContext(row.postId) : null;
+  const editorial = editorialForModel(await loadEditorial(ctx?.ok ? ctx.kind : kind));
+  const r = await auditStoryboard({
+    kind: ctx?.ok ? ctx.kind : kind,
+    storyboard: parsed.data,
+    editorial,
+    ...(ctx?.ok ? { facts: factsForModel(ctx.facts), post: ctx.post.text, destination: { forModel: ALL_DESTINATIONS[ctx.destination].forModel, url: displayUrl(destinationUrl(ctx.destination)) } } : {}),
+  });
+  return r.ok ? { ok: true, audit: r.result } : r;
 }
