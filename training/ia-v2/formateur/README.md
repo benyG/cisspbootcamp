@@ -1,0 +1,2 @@
+# Supports formateur V2 — version pilote
+Six guides alignés sur le programme directeur, le référentiel et les ateliers. Ils constituent des supports de conduite de séance, pas des présentations PowerPoint finalisées. Les supports historiques restent en service jusqu’à recette. Les exemples Kofi et support interne sont fictifs.

@@ -1,12 +1,15 @@
-import { MessageCircleQuestion, ShieldCheck, BellRing, Lightbulb, Bot, Building2, Rocket, CalendarCheck, Clapperboard, CalendarPlus, Flame, GraduationCap, LayoutDashboard, type LucideIcon, Megaphone, MessageSquareText, PhoneCall, Timer, Users, Wallet } from "lucide-react";
+import { MessageCircleQuestion, ShieldCheck, BellRing, Lightbulb, Bot, Building2, Rocket, CalendarCheck, Clapperboard, CalendarPlus, Flame, GraduationCap, LayoutDashboard, type LucideIcon, Megaphone, MessageSquareText, PhoneCall, RefreshCw, Timer, Users, Wallet } from "lucide-react";
 import Link from "next/link";
+import { heatColor } from "@/lib/scoring";
 
 import { auth } from "@/auth";
 import { AdminNav } from "@/components/admin/AdminNav";
+import { IncidentsBanner } from "@/components/admin/health/IncidentsBanner";
 import { loadQueue } from "@/lib/action-queue";
 import { calendarHealth } from "@/lib/calendar/google";
 import { prisma } from "@/lib/db";
 import { loadGuardrails } from "@/lib/guardrails-server";
+import { loadOpenIncidents } from "@/lib/integration-alerts-server";
 import { waMeLink } from "@/lib/messaging/templates";
 import { formatUsdCents } from "@/lib/pricing";
 import { balanceUrl } from "@/lib/registration";
@@ -14,6 +17,7 @@ import { balanceUrl } from "@/lib/registration";
 import { markQuestionAnswered, confirmBalancePayment, confirmManualPayment, unfinishedHandled, followupPostpone, followupSent, inviteToBook, markCallOutcome, releaseHoldAction } from "./actions";
 import { markCampaignDone } from "./cohortes/actions";
 import { markBetDone } from "./analyste/actions";
+import { adjustmentAction, closePlanItemAction } from "./cycle/actions";
 import { markSessionOutcome, remindSessionBooking } from "./conseil/actions";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +30,7 @@ const READINESS: Record<string, string> = { ready: "Éligible", conditional: "As
  */
 export default async function AdminHomePage() {
   const soon = new Date(Date.now() + 3 * 86_400_000);
-  const [session, { items, kpis }, agenda, guardrails, adminDue] = await Promise.all([
+  const [session, { items, kpis }, agenda, guardrails, adminDue, incidents] = await Promise.all([
     auth(),
     loadQueue(),
     calendarHealth(),
@@ -35,6 +39,7 @@ export default async function AdminHomePage() {
       prisma.adminDeadline.count({ where: { doneAt: null, dueAt: { lte: soon } } }),
       prisma.privacyRequest.count({ where: { doneAt: null, dueAt: { lte: new Date(Date.now() + 7 * 86_400_000) } } }),
     ]).catch(() => [0, 0] as const),
+    loadOpenIncidents(),
   ]);
   const questions = await prisma.siteQuestion.findMany({ where: { answeredAt: null }, orderBy: { createdAt: "asc" }, take: 20 }).catch(() => []);
   const groups = {
@@ -46,6 +51,9 @@ export default async function AdminHomePage() {
     unfinished: items.filter((i) => i.kind === "unfinished"),
     campaign: items.filter((i) => i.kind === "campaign"),
     analyst: items.filter((i) => i.kind === "analyst"),
+    cycle: items.filter((i) => i.kind === "cycle"),
+    adjust: items.filter((i) => i.kind === "cycle_adjust"),
+    ready: items.filter((i) => i.kind === "ready_post"),
     mcp: items.filter((i) => i.kind === "mcp"),
     drafts: items.filter((i) => i.kind === "drafts"),
     hot: items.filter((i) => i.kind === "hot"),
@@ -63,6 +71,8 @@ export default async function AdminHomePage() {
         <h1 className="flex items-center gap-2 text-2xl font-bold"><LayoutDashboard className="size-6 text-accent" aria-hidden />Aujourd&apos;hui</h1>
         <span className="text-xs text-muted">{session?.user?.email}</span>
       </div>
+
+      <IncidentsBanner incidents={incidents} />
 
       {guardrails.stopped && (
         <p role="alert" className="mt-4 rounded-xl border border-red-300 bg-red-50 p-3.5 text-sm text-red-900">
@@ -183,6 +193,53 @@ export default async function AdminHomePage() {
           <li key={`d${i.cohortId}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-white px-3.5 py-3">
             <span className="text-sm"><b>{i.count} publication{i.count > 1 ? "s" : ""} LinkedIn proposée{i.count > 1 ? "s" : ""}</b><span className="block text-xs text-muted">{i.cohortName} · gardez-en une, donnez-lui un jour, supprimez les autres</span></span>
             <Link href={`/admin/marketing?cohorte=${i.cohortId}`} className={primary}>Relire</Link>
+          </li>
+        ))}
+      </Group>
+
+      <Group icon={RefreshCw} title="Plan de la semaine : à vous" count={groups.cycle.length}>
+        {groups.cycle.map((i) => i.kind === "cycle" && (
+          <li key={`c${i.itemId}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-white px-3.5 py-3">
+            <span className="min-w-0 text-sm"><b>{i.title}</b><span className="block text-xs text-muted">Prévu {i.dayLabel} · {i.details}</span>{i.note && <span className="block text-xs text-amber-900">{i.note}</span>}</span>
+            <span className="flex gap-1.5">
+              <Link href="/admin/cycle" className={ghost}>Ouvrir</Link>
+              <form action={closePlanItemAction}>
+                <input type="hidden" name="itemId" value={i.itemId} />
+                <input type="hidden" name="from" value="queue" />
+                <button className={primary}>Fait</button>
+              </form>
+            </span>
+          </li>
+        ))}
+      </Group>
+
+      <Group icon={RefreshCw} title="Posts prêts à publier (WhatsApp)" count={groups.ready.length}>
+        {groups.ready.map((i) => i.kind === "ready_post" && (
+          <li key={`r${i.postId}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-white px-3.5 py-3">
+            <span className="min-w-0 text-sm"><b>{i.firstLine}</b><span className="block text-xs text-muted">{i.channel === "whatsapp_status" ? "Statut WhatsApp" : "Groupe WhatsApp"} · prévu le {i.day.split("-").reverse().slice(0, 2).join("/")} · {i.media === "photo" ? "texte et photo prêts" : i.media === "carousel" ? "texte et carrousel prêts" : "texte et vidéo prêts"}</span></span>
+            <Link href={`/admin/marketing${i.cohortId ? `?cohorte=${i.cohortId}` : ""}`} className={primary}>Copier et publier</Link>
+          </li>
+        ))}
+      </Group>
+
+      <Group icon={RefreshCw} title="Ajustements du plan : à décider" count={groups.adjust.length}>
+        {groups.adjust.map((i) => i.kind === "cycle_adjust" && (
+          <li key={`ca${i.id}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-white px-3.5 py-3">
+            <span className="min-w-0 text-sm"><b>{i.text}</b><span className="block text-xs text-muted">{i.why}</span><span className="block text-xs text-muted">{i.reason}</span></span>
+            <span className="flex gap-1.5">
+              <form action={adjustmentAction}>
+                <input type="hidden" name="id" value={i.id} />
+                <input type="hidden" name="what" value="refuse" />
+                <input type="hidden" name="from" value="queue" />
+                <button className={ghost}>Refuser</button>
+              </form>
+              <form action={adjustmentAction}>
+                <input type="hidden" name="id" value={i.id} />
+                <input type="hidden" name="what" value="apply" />
+                <input type="hidden" name="from" value="queue" />
+                <button className={primary}>Appliquer</button>
+              </form>
+            </span>
           </li>
         ))}
       </Group>
@@ -317,7 +374,7 @@ function Row({ name, meta, heat, late, leadId, href, note, children }: { name: s
           <Link href={href ?? `/admin/leads/${leadId}`} className="font-bold hover:underline">{name}</Link>
           <p className="text-sm text-muted">{meta}</p>
         </div>
-        {heat !== undefined && <span className="shrink-0 rounded-full px-2.5 py-0.5 text-sm font-black text-white" style={{ background: heat >= 60 ? "#b91c1c" : heat >= 30 ? "#c2410c" : "#64748b" }}>{heat}</span>}
+        {heat !== undefined && <span className="shrink-0 rounded-full px-2.5 py-0.5 text-sm font-black text-white" style={{ background: heatColor(heat) }}>{heat}</span>}
       </div>
       {note && <details className="mt-2 text-sm text-ink-2"><summary className="cursor-pointer text-muted">Voir le message</summary><p className="mt-1 whitespace-pre-line rounded-lg bg-slate-50 p-2">{note}</p></details>}
       <div className="mt-3 flex flex-wrap items-center gap-2">{children}</div>

@@ -8,6 +8,10 @@ import { analystReport } from "@/lib/analyst/server";
 import { listSlots } from "@/lib/booking";
 import { admissionClosesAt } from "@/lib/cohorts";
 import { listCohortsWithGauge } from "@/lib/cohorts-admin";
+import { METRICS, PLAN_STATUS_LABEL, PROGRESS_LABEL, cycleDay, cycleWeekKey, dueForAgent, dueForBen } from "@/lib/cycle/rules";
+import { cycleReviews, listAdjustments } from "@/lib/cycle/adjust-server";
+import { loadMemory } from "@/lib/cycle/memory-server";
+import { cycleProgress, getCycle, loadCycleSettings, loadStrategy } from "@/lib/cycle/server";
 import { prisma } from "@/lib/db";
 import { loadCohortCalendar } from "@/lib/marketing/calendar-server";
 import { EVENT_LABEL, VIEWS, parseDay, periodTitle } from "@/lib/marketing/calendar";
@@ -269,7 +273,7 @@ export const adsAndPromos = defineTool({
 
 export const analystReportTool = defineTool({
   name: "analyst_report",
-  title: "Rapport de l'analyste",
+  title: "Rapport de l'analyste (archive)",
   description: "Le rapport de l'analyste business (le plus récent, ou celui d'une semaine donnée) : diagnostic, jusqu'à 3 orientations classées avec leurs chiffres et l'action proposée, ce que Ben a retenu ou écarté, et le bilan des orientations de la semaine d'avant.",
   level: "read",
   input: z.object({ week: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("Lundi de la semaine (AAAA-MM-JJ) ; vide = la plus récente") }),
@@ -336,4 +340,35 @@ export const communicationCalendar = defineTool({
   },
 });
 
-export const MCP_TOOLS: readonly ToolDef[] = [pilotOverview, actionQueue, searchLeads, getLead, listCohorts, upcomingCalls, freeSlots, paymentsOverview, funnelReport, marketingOverview, adsAndPromos, analystReportTool, healthCheck, pilotRuns, communicationCalendar];
+export const weeklyCycle = defineTool({
+  name: "weekly_cycle",
+  title: "Cycle de la semaine",
+  description: "Le cycle de la semaine (lot 4) : le cadre stratégique de Ben, les objectifs opérationnels de la semaine avec leur cible, le compte mesuré et l'écart à ce qui était attendu à ce jour, la stratégie, la communication et le plan daté avec l'état de chaque action. weekKey (lundi AAAA-MM-JJ) facultatif : la semaine en cours par défaut. Le point de départ pour savoir quoi faire aujourd'hui et pourquoi : aFaireAujourdhui liste les actions du système dues (à exécuter puis à rapporter avec cycle_plan), chezBen celles qui l'attendent. pointsDuJour et ajustements : le point de chaque matin (Claude) et les ajustements du plan, appliqués par le système dans son périmètre ou en attente de Ben (lot 4d). bilan : le bilan de fin de semaine ; memoire : les leçons des semaines passées (lot 4e).",
+  level: "read",
+  input: z.object({ weekKey: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }),
+  run: async ({ weekKey }, { now }) => {
+    const key = weekKey ?? cycleWeekKey(now);
+    const [cycle, frame, settings] = await Promise.all([getCycle(key), loadStrategy(), loadCycleSettings()]);
+    const [adjustments, reviews] = cycle ? await Promise.all([listAdjustments(key, cycle), cycleReviews(key)]) : [[], []];
+    const memoire = (await loadMemory()).map((l) => ({ id: l.id, lecon: l.text, preuve: l.evidence, confiance: l.confidence, semaine: l.weekKey, epinglee: l.pinned }));
+    if (!cycle) return { semaine: key, mode: settings.mode, cadre: frame, cycle: null, memoire, message: "Pas encore de cycle pour cette semaine." };
+    return {
+      semaine: cycle.weekKey,
+      mode: cycle.mode,
+      cadre: frame,
+      resume: cycle.output.summary,
+      objectifs: cycleProgress(cycle, now).map((o) => ({ cle: o.key, objectif: o.title, indicateur: METRICS[o.metric], cible: o.target, mesure: o.actual, attenduACeJour: o.expected, etat: PROGRESS_LABEL[o.state], pourquoi: o.why })),
+      strategie: cycle.output.strategy,
+      communication: cycle.output.communication,
+      aFaireAujourdhui: dueForAgent(cycle.plan, cycleDay(now)).map((p) => p.id),
+      chezBen: dueForBen(cycle.plan, cycleDay(now)).map((p) => p.id),
+      plan: cycle.plan.map((p) => ({ id: p.id, jour: p.day, action: p.title, type: p.kind, public: p.audience, canal: p.channel, objectifs: p.objectiveKeys, autonomie: p.autonomy, priorite: p.priority, details: p.details, sujet: p.topic, etat: PLAN_STATUS_LABEL[p.status], posts: p.postIds ?? [], note: p.note ?? null })),
+      pointsDuJour: reviews.map((r) => ({ jour: r.day, diagnostic: r.diagnosis, declencheurs: r.reasons })),
+      ajustements: adjustments.map((a) => ({ id: a.id, jour: a.day, ajustement: a.text, pourquoi: a.why, etat: a.status, perimetre: a.reason })),
+      bilan: cycle.report ? { verdict: cycle.report.verdict, resultats: cycle.report.results.map((r) => ({ objectif: r.title, cible: r.target, mesure: r.actual, atteint: r.reached })), ceQuiAMarche: cycle.report.worked, ceQuiNaPasMarche: cycle.report.didNot, recommandations: cycle.report.next, aDeciderParBen: cycle.report.forBen } : null,
+      memoire,
+    };
+  },
+});
+
+export const MCP_TOOLS: readonly ToolDef[] = [pilotOverview, actionQueue, searchLeads, getLead, listCohorts, upcomingCalls, freeSlots, paymentsOverview, funnelReport, marketingOverview, adsAndPromos, analystReportTool, healthCheck, pilotRuns, communicationCalendar, weeklyCycle];

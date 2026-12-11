@@ -37,13 +37,29 @@ export async function planByToken(token: string) {
   return { plan, seats, held, days };
 }
 
+/** A current paid registration in the cohort is required even with a valid calendar token. */
+export async function canDownloadIaSkills(token: string) {
+  if (process.env.IA_SKILLS_PILOT !== "1" || !validToken(token)) return false;
+  const plan = await prisma.iaPlan.findUnique({
+    where: { token },
+    select: { leadId: true, cohortId: true },
+  });
+  if (!plan) return false;
+  return hasPaidRegistration(plan);
+}
+
+async function hasPaidRegistration(plan: { leadId: number; cohortId: number }) {
+  return (await prisma.registration.count({
+    where: { leadId: plan.leadId, cohortId: plan.cohortId, status: "paid" },
+  })) > 0;
+}
+
 /** Takes the seats picked on the calendar page, under a row lock so two people never get the last place. */
 export async function pickJournees(token: string, wanted: Picks, now = new Date()): Promise<PlanResult> {
   if (!validToken(token)) return { ok: false, error: "Lien invalide." };
   const plan = await prisma.iaPlan.findUnique({ where: { token }, include: { lead: true } });
   if (!plan) return { ok: false, error: "Lien invalide." };
-  const paid = await prisma.registration.count({ where: { leadId: plan.leadId, cohortId: plan.cohortId, status: "paid" } });
-  if (!paid) return { ok: false, error: "Ce calendrier s’ouvre une fois l’inscription payée." };
+  if (!(await hasPaidRegistration(plan))) return { ok: false, error: "Ce calendrier s’ouvre une fois l’inscription payée." };
 
   let added: Array<{ journee: number; day: IaDay }> = [];
   try {

@@ -7,7 +7,7 @@ const DAYS = [1, 2, 3, 4, 5, 6];
 describe("library", () => {
   it("reads every document kept in content/library, with its front matter", () => {
     const docs = listLibrary();
-    expect(docs.map((d) => d.slug).sort()).toEqual([...DAYS.map((n) => `batisseur-ia-j${n}`), "fiches-reflexes-batisseur-ia", "guide-exploitation", "ia-privee-souveraine", "offre-entreprises", "programme-batisseur-ia"]);
+    expect(docs.map((d) => d.slug).sort()).toEqual([...DAYS.map((n) => `batisseur-ia-j${n}`), "fiches-reflexes-batisseur-ia", "guide-exploitation", "ia-privee-souveraine", "ia-v2-evaluation", "ia-v2-protocole-pedagogique", "offre-entreprises", "programme-batisseur-ia"]);
     for (const d of docs) {
       expect(d.title.length).toBeGreaterThan(5);
       expect(d.updated).toMatch(/^\d{4}-\d{2}-\d{2}$/);

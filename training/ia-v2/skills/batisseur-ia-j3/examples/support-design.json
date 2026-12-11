@@ -1,0 +1,145 @@
+{
+  "schema_version": "1.0",
+  "project_id": "support-interne-demo",
+  "day": 3,
+  "revision": 1,
+  "status": "validated",
+  "upstream": [
+    {
+      "day": 2,
+      "revision": 1
+    }
+  ],
+  "decisions": [
+    {
+      "id": "DEC-003",
+      "proposal": "Valider le périmètre de conception fictif",
+      "rationale": "Exemple pédagogique de transfert",
+      "status": "approved",
+      "source": "scénario fictif support interne"
+    }
+  ],
+  "assumptions": [
+    "Données synthétiques ; aucun test fonctionnel exécuté."
+  ],
+  "open_questions": [
+    "Confirmer les conditions de passage au réel après formation."
+  ],
+  "artifacts": [],
+  "evidence": [
+    {
+      "id": "E-003",
+      "test": "Réalisation fonctionnelle de la journée",
+      "status": "not_run",
+      "observation": "",
+      "reference": ""
+    }
+  ],
+  "validation": {
+    "confirmed": true,
+    "note": "Validation fictive de conception pour test du contrat uniquement."
+  },
+  "payload": {
+    "resources": [
+      {
+        "id": "R-001",
+        "description": "Procédures fictives",
+        "references": [
+          "P-001"
+        ],
+        "details": {
+          "kind": "knowledge",
+          "source": "documents locaux",
+          "access": "read"
+        }
+      },
+      {
+        "id": "R-002",
+        "description": "Tickets synthétiques",
+        "references": [
+          "P-001"
+        ],
+        "details": {
+          "kind": "structured",
+          "source": "registre local",
+          "access": "sandbox"
+        }
+      }
+    ],
+    "data_models": [
+      {
+        "id": "DM-001",
+        "description": "Ticket",
+        "references": [
+          "R-002"
+        ],
+        "details": {
+          "fields": [
+            "ticket_id",
+            "category",
+            "description",
+            "status"
+          ],
+          "unique": "ticket_id"
+        }
+      }
+    ],
+    "tools": [
+      {
+        "id": "T-001",
+        "description": "Lire procédure",
+        "references": [
+          "R-001"
+        ],
+        "details": {
+          "mode": "read",
+          "input": "category",
+          "output": "procedure"
+        }
+      },
+      {
+        "id": "T-002",
+        "description": "Enregistrer brouillon",
+        "references": [
+          "R-002",
+          "REQ-001"
+        ],
+        "details": {
+          "mode": "sandbox_write",
+          "input": "ticket_id, draft",
+          "output": "draft_id"
+        }
+      }
+    ],
+    "interfaces": [
+      {
+        "id": "I-001",
+        "description": "File support",
+        "references": [
+          "R-002"
+        ],
+        "details": {
+          "type": "tableau local"
+        }
+      }
+    ],
+    "integration_plan": [
+      {
+        "id": "IP-001",
+        "description": "Lecture et écriture simulées",
+        "references": [
+          "T-001",
+          "T-002"
+        ],
+        "details": {
+          "steps": [
+            "snapshot",
+            "lecture",
+            "brouillon",
+            "restauration"
+          ]
+        }
+      }
+    ]
+  }
+}

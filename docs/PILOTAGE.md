@@ -193,11 +193,14 @@ Prototype validé par Ben le 08/11.
   orientations au plus (chiffres, confiance, action, indicateur à suivre) et le
   bilan des orientations retenues. `lib/analyst/rules.ts` retire tout chiffre
   absent de la photo, et toute orientation restée sans chiffre.
-- Chaque dimanche (playbook « Analyste de la semaine », actif par défaut),
-  `/api/cron/analyst` est lancé après la tâche quotidienne ; le rapport du lundi
-  reprend le diagnostic et les orientations.
-- `/admin/analyste` : Retenir (l'orientation va dans la file d'actions pendant
-  14 jours, jusqu'à « Fait ») ou Écarter ; « Lancer l'analyse maintenant ».
+- **Fusionné dans le Cycle de la semaine le 10/12/2026** (audit d'intégration,
+  lot B) : l'analyste du dimanche ne tourne plus ; le diagnostic de la semaine
+  est celui du cycle (`lib/cycle/server.ts`, qui lit la même photo), et le
+  rapport du lundi porte le bilan de la semaine passée et le nouveau cycle
+  (`mondayCycleLines`) au lieu de deux e-mails. Le rapport attend le cycle
+  du lundi jusqu'à midi UTC.
+- `/admin/analyste` reste une archive : les orientations déjà retenues restent
+  dans la file d'actions jusqu'à « Fait ».
 - Pas encore branché : impressions LinkedIn, Search Console, ouvertures des
   e-mails, dépense Meta en direct.
 

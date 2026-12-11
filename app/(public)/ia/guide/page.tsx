@@ -9,7 +9,7 @@ import { iaPath } from "@/lib/ia-domain";
 
 export const metadata: Metadata = {
   title: "Préparer sa J1 · Bâtisseur IA",
-  description: "Les comptes à créer et l’installation de Claude Code avant la première journée du Bâtisseur IA.",
+  description: "La fiche projet, les données de test et les outils à préparer avant la première journée du Bâtisseur IA.",
   robots: { index: false, follow: true },
   openGraph: { title: "Préparer sa J1 · Bâtisseur IA", siteName: "Bâtisseur IA" },
 };
@@ -30,7 +30,7 @@ export default async function IaGuidePage() {
       <main className={shell + " grid max-w-[720px] grid-cols-[minmax(0,1fr)] gap-5 pt-2 pb-16"}>
         <div className={eyebrow + " w-fit"}>Avant la J1 · 30 minutes</div>
         <h1 className="display text-[clamp(1.9rem,4vw,2.8rem)] leading-[1.03] font-black tracking-[-.05em]">Préparer votre première journée.</h1>
-        <p className="-mt-2 text-ink-2">Trois comptes à créer, puis Claude Code à ouvrir. Faites-le deux ou trois jours avant la J1 : si quelque chose bloque, on a le temps de le régler. La J1 commence directement par votre projet.</p>
+        <p className="-mt-2 text-ink-2">Préparez votre fiche projet et vérifiez vos outils deux ou trois jours avant la J1. Vous commencerez avec un processus précis et des exemples que vous pourrez utiliser en atelier.</p>
 
         <Step n={1} title="Un abonnement Claude">
           <p>Sur <Ext href="https://claude.ai">claude.ai</Ext>, créez votre compte puis choisissez une offre payante : le plan gratuit ne donne pas accès à Claude Code.</p>
@@ -41,13 +41,13 @@ export default async function IaGuidePage() {
           <p className="mt-2 text-muted">Un mois d’abonnement couvre les 6 journées si vous les prenez sur des week-ends rapprochés.</p>
         </Step>
 
-        <Step n={2} title="Un compte GitHub, gratuit">
-          <p>Sur <Ext href="https://github.com/signup">github.com</Ext>, créez votre compte avec votre e-mail habituel. C’est là que vivra le code de votre application, avec tout son historique.</p>
+        <Step n={2} title="GitHub pour les projets qui l’utilisent">
+          <p>Sur <Ext href="https://github.com/signup">github.com</Ext>, créez votre compte avec votre e-mail habituel. Vous y conservez le code et l’historique si votre projet en utilise. Le formateur vous indique quand ce compte est utile.</p>
         </Step>
 
-        <Step n={3} title="Un compte Vercel, gratuit">
+        <Step n={3} title="Vercel si votre projet doit être hébergé">
           <p>Sur <Ext href="https://vercel.com/signup">vercel.com</Ext>, inscrivez-vous en choisissant <b>« Continue with GitHub »</b>. C’est Vercel qui met votre application en ligne à chaque changement.</p>
-          <p className="mt-2 text-muted">Le plan gratuit (Hobby) suffit pour le bootcamp. Le jour où votre application encaisse de l’argent, Vercel demande le plan Pro (20 USD par mois) : on en parle à la J3.</p>
+          <p className="mt-2 text-muted">Le socle des ateliers se fait en bac à sable. Vérifiez les conditions de l’hébergeur avant une mise en service commerciale.</p>
         </Step>
 
         <Step n={4} title="Ouvrir Claude Code">
@@ -77,7 +77,7 @@ export default async function IaGuidePage() {
         </Step>
 
         <Step n={5} title="Votre fiche projet">
-          <p>Sur votre calendrier personnel (le lien est dans l’e-mail de confirmation de votre place), remplissez la fiche projet : votre activité, les trois tâches à automatiser en premier, vos données. L’équipe la lit avant la J1 pour que vous démarriez sur votre vrai projet.</p>
+          <p>Sur votre calendrier personnel (le lien est dans l’e-mail de confirmation de votre place), remplissez la fiche projet : décrivez votre activité, un résultat mesurable et le premier processus à améliorer. Rassemblez trois à cinq documents fictifs ou dont vous avez l’autorisation d’usage.</p>
         </Step>
 
         <section className="rounded-[18px] border border-line bg-white p-5">
@@ -85,8 +85,7 @@ export default async function IaGuidePage() {
           <ul className="mt-2 grid gap-1.5 text-ink-2">
             <li>L’invitation avec le lien de la visio est dans votre agenda ; le rappel arrive la veille par e-mail.</li>
             <li>Ordinateur chargé et branché, connexion stable, casque ou écouteurs.</li>
-            <li>Connecté à Claude, GitHub et Vercel avant de commencer.</li>
-            <li>Un nom de domaine (environ 10 à 20 USD par an) peut attendre : votre application est d’abord en ligne à une adresse gratuite en .vercel.app.</li>
+            <li>Votre environnement de travail est ouvert et vos fichiers de test sont accessibles.</li>
           </ul>
         </section>
 

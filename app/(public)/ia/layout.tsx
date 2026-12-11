@@ -6,8 +6,8 @@ import { iaOrigin } from "@/lib/ia-domain";
 
 import { iaFontVariables } from "./fonts";
 
-const TITLE = "Bâtisseur IA : bâtissez votre entreprise autonome avec l’IA";
-const DESCRIPTION = "Formation bootcamp en direct, en français, le week-end : en 6 journées, construisez vous-même le système qui fait tourner votre entreprise. Sans savoir coder.";
+const TITLE = "Bâtisseur IA : construisez et pilotez un système IA";
+const DESCRIPTION = "En 6 journées, choisissez un processus, testez des actions IA supervisées et mesurez les résultats. En direct, en français, sans prérequis en programmation.";
 
 /**
  * Share cards and canonical links of the IA pages point to their own domain

@@ -2,11 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => ({
   cohort: { findMany: vi.fn() },
-  marketingPost: { findMany: vi.fn(async () => []) },
+  marketingPost: { findMany: vi.fn(async () => [] as unknown[]) },
+  lead: { findMany: vi.fn(async () => [] as unknown[]) },
+  weeklyCycle: { findUnique: vi.fn(async () => ({ id: 1 }) as unknown), findMany: vi.fn(async () => [] as unknown[]) },
   siteSetting: { findUnique: vi.fn(), upsert: vi.fn(async () => ({})) },
   $queryRaw: vi.fn(async () => [] as unknown[]),
 }));
 vi.mock("@/lib/db", () => ({ prisma: db }));
+vi.mock("@/lib/guardrails-server", () => ({ loadGuardrails: vi.fn(async () => ({ stopped: false, stoppedAt: null, off: [], aiBudgetUsd: 30, pressurePerWeek: 2 })) }));
 const mail = vi.hoisted(() => ({ sendEmail: vi.fn<(input: { to: string; subject: string; text: string }) => Promise<{ sent: boolean; id: null; reason?: string }>>(async () => ({ sent: true, id: null })) }));
 vi.mock("@/lib/messaging/email", () => mail);
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_APP_URL: "https://x.test", ADMIN_EMAIL: "ben@x.test" } }));
@@ -90,6 +93,32 @@ describe("sending the Monday report", () => {
     vi.clearAllMocks();
     db.cohort.findMany.mockResolvedValue([]);
     db.siteSetting.findUnique.mockResolvedValue(null);
+    db.weeklyCycle.findUnique.mockResolvedValue({ id: 1 });
+    db.weeklyCycle.findMany.mockResolvedValue([]);
+  });
+
+  it("waits for the week's cycle until midday, then leaves without it (audit, 10/12)", async () => {
+    db.weeklyCycle.findUnique.mockResolvedValue(null);
+    expect(await sendMondayReport(monday)).toBe("waiting");
+    expect(mail.sendEmail).not.toHaveBeenCalled();
+    expect(await sendMondayReport(new Date("2026-11-09T12:05:00Z"))).toBe("sent");
+  });
+
+  it("carries last week's report and this week's cycle: one e-mail a week", async () => {
+    const report = { verdict: "Semaine moyenne.", objectives: [], worked: ["Les carrousels"], didNot: [], next: [], forBen: ["Valider le prix de février"], results: [{ key: "curve9", title: "Courbe : 2 places payées pour Janvier", metric: "cohort_paid", target: 2, actual: 1, reached: false }], plan: { counts: { done: 3 }, total: 4, doneShare: 0.75 }, adjustments: { applied: 0, proposed: 0, refused: 0, reverted: 0 }, memoryChanges: { added: 0, updated: 0, dropped: 0 }, writtenAt: "" };
+    const output = { summary: "Janvier d'abord.", objectives: [{ key: "curve9", title: "Courbe : 1 place payée pour Janvier", metric: "cohort_paid", cohortId: 9, target: 1, why: "" }], strategy: { diagnosis: "Les appels convertissent.", priorities: [], channels: [], contentMix: "", budget: "0", risks: [] }, communication: { keyMessage: "Décider en manager", themes: [] }, plan: [] };
+    db.weeklyCycle.findMany.mockResolvedValue([
+      { weekKey: "2026-11-09", status: "active", output, plan: [{ id: "p2", day: 1, title: "Appeler les 3 leads chauds", status: "waiting_ben" }], report: null },
+      { weekKey: "2026-11-02", status: "closed", output, plan: [], report },
+    ]);
+    expect(await sendMondayReport(monday)).toBe("sent");
+    const text = mail.sendEmail.mock.calls[0]![0].text;
+    expect(text).toContain("Bilan de la semaine dernière (cycle du 2026-11-02) :");
+    expect(text).toContain("- ✗ Courbe : 2 places payées pour Janvier : 1 / 2 (Places payées pour la cohorte)");
+    expect(text).toContain("- Valider le prix de février");
+    expect(text).toContain("Diagnostic : Les appels convertissent.");
+    expect(text).toContain("- mardi : Appeler les 3 leads chauds");
+    expect(text).not.toContain("analyste");
   });
 
   it("sends on Mondays only, once per week, to the admin", async () => {
@@ -109,5 +138,23 @@ describe("sending the Monday report", () => {
     mail.sendEmail.mockResolvedValueOnce({ sent: false, id: null, reason: "Resend down" });
     expect(await sendMondayReport(monday)).toBe("failed");
     expect(db.siteSetting.upsert).not.toHaveBeenCalled();
+  });
+});
+
+describe("ranking the posts of the week", () => {
+  it("puts paid seats and calls before visitors, as Marketing does", async () => {
+    const { topPosts } = await import("@/lib/pilotage-server");
+    db.$queryRaw.mockResolvedValueOnce([{ code: "busy", visitors: 120 }, { code: "sold", visitors: 9 }]);
+    db.lead.findMany.mockResolvedValueOnce([
+      { utmContent: "sold", bookings: [{ id: 1 }], registrations: [{ id: 1 }] },
+      { utmContent: "busy", bookings: [], registrations: [] },
+    ]);
+    db.marketingPost.findMany.mockResolvedValueOnce([
+      { code: "busy", channel: "linkedin", topic: "Beaucoup de vues", angle: "a" },
+      { code: "sold", channel: "facebook", topic: null, angle: "Une place vendue" },
+    ]);
+    const top = await topPosts(new Date("2026-12-01T00:00:00Z"), new Date("2026-12-08T00:00:00Z"));
+    expect(top.map((p) => p.code)).toEqual(["sold", "busy"]);
+    expect(top[0]).toMatchObject({ topic: "Une place vendue", visitors: 9, leads: 1, calls: 1, paid: 1 });
   });
 });

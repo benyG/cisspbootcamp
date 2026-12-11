@@ -1,7 +1,9 @@
 import { z } from "zod/v4";
 
 import { loadWriterSettings, saveWriterSettings } from "@/lib/ai/writer";
-import { CLAUDE_WRITER_MODELS, OPENAI_MODEL_PATTERN, WRITER_PROVIDERS, chooseWriter } from "@/lib/ai/writer-settings";
+import { OPENAI_MODEL_PATTERN, chooseWriter } from "@/lib/ai/writer-settings";
+import { cycleWeekKey } from "@/lib/cycle/rules";
+import { draftCycleContent, updatePlanItem } from "@/lib/cycle/server";
 import { createAdCampaign, setAdActive, setAdSpend } from "@/lib/admin-ops/ads";
 import { markBetDone, setBetDecision } from "@/lib/admin-ops/analyst";
 import { createCohort, markCampaignDone, updateCohort } from "@/lib/admin-ops/cohorts";
@@ -9,14 +11,15 @@ import { CALL_OUTCOMES, type OpResult, appendLeadNote, markLeadLost, markUnfinis
 import { createPartnerCode, createReferralCodes, setPromoActive } from "@/lib/admin-ops/promos";
 import { AD_CHANNEL_IDS, AD_DESTINATIONS } from "@/lib/ads";
 import { analystWeekKey } from "@/lib/analyst/rules";
-import { generateAnalysis } from "@/lib/analyst/server";
 import { MANUAL_COHORT_STATUSES } from "@/lib/cohorts";
+import { produceAndSchedule } from "@/lib/cycle/produce-server";
 import { prisma } from "@/lib/db";
 import { sendAdminTestEmail } from "@/lib/health/test-email";
 import { ALL_DESTINATIONS, ALL_PILLARS, CHANNELS, FORMATS } from "@/lib/marketing/plan";
 import { MUSIC_KEYS } from "@/lib/marketing/motion/music";
 import { MOTION_FORMAT_KEYS, SCENE_TYPES } from "@/lib/marketing/motion/storyboard";
-import { type AnimationView, createAnimation, expireStaleRenders, generateShots, getAnimation, headlessRenderEnabled, listAnimations, requestRender, updateAnimation } from "@/lib/marketing/motion/server";
+import { minimaxEnabled } from "@/lib/minimax";
+import { type AnimationView, addVoiceover, createAnimation, expireStaleRenders, produceFinalVideo, generateShots, getAnimation, headlessRenderEnabled, listAnimations, requestRender, restyleAnimation, updateAnimation, animationVersions } from "@/lib/marketing/motion/server";
 import { planPost, scheduleDay } from "@/lib/marketing/schedule";
 import { env } from "@/lib/env";
 import { draftLeadFollowup, generateStudioPosts, topicIdeas } from "@/lib/marketing/studio";
@@ -198,15 +201,63 @@ export const editPost = defineTool({
 
 export const schedulePost = defineTool({
   name: "schedule_post",
-  title: "Programmer un post LinkedIn",
-  description: "Programme un post LinkedIn (brouillon ou post gardé) pour un jour : la tâche quotidienne le publie ce jour-là sur le profil de Ben. day vide ou null le retire du planning. Annulable jusqu'au jour J. Ne programmer que ce que Ben a relu et approuvé.",
+  title: "Programmer un post, avec son visuel",
+  description: [
+    "Programme un post (brouillon ou post gardé) pour un jour : la tâche quotidienne le publie ce jour-là sur son réseau (LinkedIn sur le profil de Ben, Facebook sur la Page, Instagram sur le compte lié ; le canal est celui du post). day null le retire du planning. Annulable jusqu'au jour J.",
+    "Le visuel part avec le post : imageId (une photo générée pour ce post, marketing_posts › generate_visual), ou animationId (une vidéo prête de ce post, animations) ; carousel: true publie le carrousel PDF de cette vidéo au lieu de la vidéo (LinkedIn seulement). Sans visuel, le post part en texte seul : à éviter (tout post est illustré).",
+    "Ne programmer que ce que Ben a relu et approuvé ; sinon, produce_and_schedule fait relire par Claude et respecte l'autonomie réglée dans la Tour de contrôle.",
+  ].join(" "),
   level: "write",
-  input: z.object({ postId: z.number().int().positive(), day: day.nullable().describe("AAAA-MM-JJ, aujourd'hui ou plus tard ; null pour déprogrammer") }),
-  run: async ({ postId, day: value }, { now }) => {
+  input: z.object({
+    postId: z.number().int().positive(),
+    day: day.nullable().describe("AAAA-MM-JJ, aujourd'hui ou plus tard ; null pour déprogrammer"),
+    imageId: z.number().int().positive().optional().describe("Photo du post à publier avec lui"),
+    animationId: z.number().int().positive().optional().describe("Vidéo prête du post à publier avec lui"),
+    carousel: z.boolean().optional().describe("Avec animationId : le carrousel PDF au lieu de la vidéo (LinkedIn)"),
+  }),
+  run: async ({ postId, day: value, imageId, animationId, carousel }, { now }) => {
     if (value === null) return done(await planPost(postId, null));
     const at = scheduleDay(value, now);
     if (!at) throw new ToolError("Date passée ou invalide.");
-    return done(await planPost(postId, at));
+    if (imageId && animationId) throw new ToolError("Un seul visuel : imageId ou animationId.");
+    if (carousel && !animationId) throw new ToolError("carousel demande animationId (le carrousel est fait au rendu de la vidéo).");
+    if (carousel) {
+      const [post, anim] = await Promise.all([
+        prisma.marketingPost.findUnique({ where: { id: postId }, select: { channel: true } }),
+        prisma.marketingAnimation.findFirst({ where: { id: animationId, postId }, select: { carouselPathname: true } }),
+      ]);
+      if (post?.channel !== "linkedin") throw new ToolError("Le carrousel est un document LinkedIn : ailleurs, publiez la vidéo.");
+      if (!anim?.carouselPathname) throw new ToolError("Cette vidéo n'a pas de carrousel : relancez son rendu (animations › render).");
+    }
+    const r = await planPost(postId, at, imageId ?? null, animationId ?? null);
+    // The publication reads the post's medium to send the carousel rather than the video (lib/marketing/schedule.ts).
+    if (r.ok && (imageId || animationId)) await prisma.marketingPost.update({ where: { id: postId }, data: { media: carousel ? "carousel" : animationId ? "animation" : "photo" } });
+    return done(r);
+  },
+});
+
+export const produceAndScheduleTool = defineTool({
+  name: "produce_and_schedule",
+  title: "Produire le visuel et publier un post",
+  description: [
+    "Le circuit complet d'un post, comme l'agent interne du cycle : contrôles fixes, relecture par Claude, choix et fabrication du visuel (photo de marque MiniMax, vidéo animée avec voix off et musique, ou carrousel LinkedIn), puis programmation du post avec ce visuel le jour donné sur son réseau (LinkedIn, Facebook ou Instagram).",
+    "media (photo, animation, carousel) impose le support ; sans lui, le choix suit ce qui ramène le plus de prospects. voice (vrai par défaut, selon le réglage) : voix off de la vidéo.",
+    "Une vidéo ou un carrousel prend quelques minutes : la réponse est « rendering » ; rappelez l'outil avec le même postId quand animations › get la dit prête, il termine.",
+    "Autonomie : le post n'est programmé seul que si Ben l'a permis dans la Tour de contrôle (publication Active, public autorisé, quota de la semaine). Sinon le post est rendu complet et attend Ben (« made ») : dites-le-lui. WhatsApp : prêt pour Ben, jamais publié seul. Ben reçoit un e-mail pour chaque post programmé et peut le retirer jusqu'au jour J.",
+  ].join(" "),
+  level: "write",
+  input: z.object({
+    postId: z.number().int().positive(),
+    day: day.describe("AAAA-MM-JJ, aujourd'hui ou plus tard"),
+    media: z.enum(["photo", "animation", "carousel"]).optional(),
+    voice: z.boolean().optional(),
+  }),
+  run: async ({ postId, day: value, media, voice }, { clientName, now }) => {
+    const at = scheduleDay(value, now);
+    if (!at) throw new ToolError("Date passée ou invalide.");
+    const r = await produceAndSchedule({ postId, day: at, media, voice, clientName: `mcp:${clientName}` }, now);
+    if (!r.ok) throw new ToolError(r.error);
+    return r;
   },
 });
 
@@ -315,15 +366,10 @@ export const setPlaybookMode = defineTool({
 export const analystDecision = defineTool({
   name: "analyst",
   title: "Décisions de l'analyste",
-  description: "Retient (keep : l'orientation va dans la file d'actions), écarte (drop) ou efface la décision (clear) d'une orientation de l'analyste (week, rank ; voir analyst_report), la marque faite (done), ou relance l'analyse de la semaine (run : environ une minute, remet les décisions de la semaine à zéro).",
+  description: "Retient (keep : l'orientation va dans la file d'actions), écarte (drop) ou efface la décision (clear) d'une orientation de l'analyste (week, rank ; voir analyst_report), la marque faite (done), pour les analyses archivées. L'analyse de la semaine est désormais faite par le cycle (weekly_cycle).",
   level: "write",
-  input: z.object({ action: z.enum(["keep", "drop", "clear", "done", "run"]), week: day.optional().describe("Lundi de la semaine ; vide = semaine en cours"), rank: z.number().int().min(1).max(3).optional() }),
+  input: z.object({ action: z.enum(["keep", "drop", "clear", "done"]), week: day.optional().describe("Lundi de la semaine ; vide = semaine en cours"), rank: z.number().int().min(1).max(3).optional() }),
   run: async ({ action, week, rank }, { now }) => {
-    if (action === "run") {
-      const r = await generateAnalysis(now);
-      if (!r.ok) throw new ToolError(r.error);
-      return { ok: true, message: `Analyse faite : ${r.bets} orientation(s). Lisez-la avec analyst_report.`, semaine: r.weekKey, chiffresRetires: r.removed };
-    }
     if (!rank) throw new ToolError("rank requis.");
     const key = week ?? analystWeekKey(now);
     if (action === "done") return done(await markBetDone(key, rank));
@@ -353,17 +399,20 @@ export const animations = defineTool({
   name: "animations",
   title: "Vidéos animées (motion design)",
   description: [
-    "Vidéos animées aux couleurs de la marque (CISSP Bootcamp ou Bâtisseur IA, selon la cohorte) : textes et éléments du produit en mouvement, sans personnes ni voix, MP4 muet.",
-    "create : Claude écrit le scénario à partir d'un post (postId) ou d'une consigne (brief + cohortId, destination facultative) ; format vertical (TikTok, statuts), square (groupes) ou portrait (LinkedIn) ; footage: true = « Les deux » : Claude décrit aussi un plan MiniMax (une personne, un lieu, un détail ou un objet, selon le sujet) derrière 1 à 3 scènes et les clips sont lancés aussitôt (chacun facturé par MiniMax) ; render: true lance aussi le rendu MP4 (refusé tant que les clips ne sont pas prêts, 2 à 5 minutes).",
+    "Vidéos animées aux couleurs de la marque (CISSP Bootcamp ou Bâtisseur IA, selon la cohorte) : textes, schémas et éléments du produit en mouvement, sans personnes, avec voix off si on la demande. Chaque vidéo a son propre style (fond animé, transitions, apparition des textes, mise en page) tiré de sa graine : deux vidéos ne se ressemblent pas.",
+    "create : l'IA de rédaction écrit le scénario à partir d'un post (postId) ou d'une consigne (brief + cohortId, destination facultative) ; format vertical (TikTok, statuts), square (groupes) ou portrait (LinkedIn) ; footage: true = « Les deux » : Claude décrit aussi un plan MiniMax (une personne, un lieu, un détail ou un objet, selon le sujet) derrière 1 à 3 scènes et les clips sont lancés aussitôt (chacun facturé par MiniMax) ; render: true avec un postId = « Produire la vidéo finale » : l'application enchaîne seule les plans MiniMax (footage, par défaut si MiniMax est configuré), la voix off (voice, par défaut), puis le montage MP4 dès que les plans sont prêts (5 à 10 minutes, un plan raté est laissé de côté) ; suivre avec get jusqu'au statut ready. Sans postId, render lance le rendu (refusé tant que les clips ne sont pas prêts).",
     "shots : lance les clips MiniMax des scènes qui décrivent un plan (champ shot) et n'ont pas de clip, ou des scènes sceneIndexes ; 3 au plus par appel. Dans edit, sceneFields peut changer shot (anglais) ou clip (n° d'un clip prêt, voir get › available ; null = fond de la marque).",
-    `edit : remplace le titre, le format, la musique (music : calme, dynamique, inspirant ou none ; libre de droits, composée par l'application) ou toutes les scènes (scenes, 3 à 8, la dernière de type cta, 2 à 6 s chacune, 40 s en tout) ; ou change une scène (sceneIndex + sceneFields). Types : ${Object.entries(SCENE_TYPES).map(([k, v]) => `${k} (${v})`).join(" ; ")}. Champs : hook et statement {text, keyword} ; figure {value, label} ; list {title, items[]} ; product {title, caption, heading, rows[], button} ; cta {text, button, url} ; tous {type, seconds}. Un rendu existant redevient brouillon.`,
+    `edit : remplace le titre, le format, la musique (music : calme, dynamique, inspirant ou none ; libre de droits, composée par l'application) ou toutes les scènes (scenes, 3 à 8, la dernière de type cta, 1 à 10 s chacune (10 s pour un plan chargé en texte), 40 s en tout) ; ou change une scène (sceneIndex + sceneFields). Types : ${Object.entries(SCENE_TYPES).map(([k, v]) => `${k} (${v})`).join(" ; ")}. Champs : hook et statement {text, keyword} ; figure {value, label} ; list {title, items[]} ; product {title, caption, heading, rows[], button} ; steps {title, items[] (3 à 5)} ; messages {title, items[] (2 à 4)} ; beforeafter {title, items[] (avant), rows[] (après)} ; riskmatrix {title, cells[] ({label, likelihood 1-3, impact 1-3}, 1 à 3), caption} ; chart {title, items[] (repères, 3 à 6), trend (up, down, plateau, dip), caption} ; compare {title, label, heading, items[], rows[]} ; timeline {title, items[] (moments), rows[] (repères dans le temps)} ; decision {title (question), items[] (options), rows[] (conséquences), answer (n° de la bonne option)} ; domains {title, answer (domaine CISSP 1-8), caption} ; flow {title, items[] (3 à 5 étapes), caption} ; dashboard {title, items[] (3 ou 4 tâches), caption} ; inbox {title, items[] (3 à 5 messages), caption} ; cta {text, button, url} ; tous {type, seconds}. Un rendu existant redevient brouillon.`,
+    "restyle : même texte, nouveau style (nouvelle graine) ; un rendu existant redevient brouillon. versions (id, count 1 à 3, 2 par défaut) : crée des copies avec les mêmes textes et des styles nettement différents (autre fond, autre entrée), en brouillon sur le même post.",
     "render : fabrique le MP4 sans personne (navigateur sans écran, 2 à 5 minutes) ; suivre avec get. get / list (postId facultatif) : scénario, statut (draft, rendering, ready, failed), lien de l'éditeur et du MP4 (session admin).",
-    "Rien n'est publié : Ben publie la vidéo lui-même.",
+    "voice (id) : ajoute la voix off (MiniMax lit les textes des scènes, mixée sous la musique au rendu) ; à faire avant render, ou relancer render ensuite. La voix off est aussi lue automatiquement quand les textes changent (edit) et avant chaque rendu, sauf si le scénario porte noVoice: true. create accepte aussi voice: true (voix off avant le rendu).",
+    "Le rendu produit aussi le carrousel (PDF, une page par scène) pour LinkedIn. Rien n'est publié ici : pour publier la vidéo ou le carrousel avec son post, schedule_post (animationId, carousel) ou produce_and_schedule.",
   ].join(" "),
   level: "write",
   input: z.object({
-    action: z.enum(["create", "edit", "render", "get", "list", "shots"]),
-    id: z.number().int().positive().optional().describe("Animation (edit, render, get)"),
+    action: z.enum(["create", "edit", "render", "get", "list", "shots", "restyle", "versions", "voice"]),
+    count: z.number().int().min(1).max(3).optional().describe("versions : nombre de copies (2 par défaut)"),
+    id: z.number().int().positive().optional().describe("Animation (edit, restyle, render, get)"),
     postId: z.number().int().positive().optional(),
     cohortId: z.number().int().positive().optional(),
     brief: z.string().trim().max(1200).optional(),
@@ -371,23 +420,33 @@ export const animations = defineTool({
     format: z.enum(MOTION_FORMAT_KEYS).optional(),
     render: z.boolean().optional().describe("create : lancer aussi le rendu MP4"),
     footage: z.boolean().optional().describe("create : « Les deux », clips MiniMax en fond"),
-    sceneIndexes: z.array(z.number().int().min(0).max(7)).max(3).optional().describe("shots : scènes dont lancer le clip, à partir de 0"),
+    voice: z.boolean().optional().describe("create : ajouter la voix off avant le rendu"),
+    sceneIndexes: z.array(z.number().int().min(0).max(9)).max(3).optional().describe("shots : scènes dont lancer le clip, à partir de 0"),
     title: z.string().trim().min(1).max(120).optional(),
     scenes: z.array(z.record(z.string(), z.unknown())).max(8).optional().describe("edit : toutes les scènes, dans l'ordre"),
-    sceneIndex: z.number().int().min(0).max(7).optional().describe("edit : numéro de la scène à changer, à partir de 0"),
+    sceneIndex: z.number().int().min(0).max(9).optional().describe("edit : numéro de la scène à changer, à partir de 0"),
     sceneFields: z.record(z.string(), z.unknown()).optional().describe("edit : champs de la scène sceneIndex à remplacer"),
     music: z.enum(MUSIC_KEYS).optional().describe("edit : musique libre de droits composée par l'application (calme, dynamique, inspirant) ou none"),
+    sfx: z.boolean().optional().describe("edit : bruitages calés sur l'animation (souffle aux transitions, clic à l'arrivée d'un point, carillon à la révélation), sous la musique ; activés par défaut à la création"),
   }),
-  run: async ({ action, id, postId, cohortId, brief, destination, format, render, footage, sceneIndexes, title, scenes, sceneIndex, sceneFields, music }, { clientName, now }) => {
+  run: async ({ action, id, postId, cohortId, brief, destination, format, render, footage, voice, sceneIndexes, title, scenes, sceneIndex, sceneFields, music, count, sfx }, { clientName, now }) => {
     if (action === "list") {
       await expireStaleRenders(now);
       return { animations: (await listAnimations({ postId })).map((a) => ({ id: a.id, postId: a.postId, titre: a.title, format: a.format, statut: a.status, scenes: a.storyboard.scenes.length })), renduAutomatique: headlessRenderEnabled() };
     }
+    if (action === "create" && render && postId) {
+      // One call, the finished MP4 (11/12): shots, voice-over and render chained by the app, as « Produire la vidéo finale ».
+      const r = await produceFinalVideo({ postId, format, brief, footage: footage ?? minimaxEnabled(), voice: voice ?? true, createdBy: `mcp:${clientName}` }, now);
+      if (!r.ok) throw new ToolError(r.error);
+      return { animation: animationLinks(r.animation), production: r.message, suite: "Suivre avec get (statut ready = MP4 prêt), puis schedule_post (animationId) ou produce_and_schedule pour le publier." };
+    }
     if (action === "create") {
       const r = await createAnimation({ postId, cohortId, brief, destination, format, footage, createdBy: `mcp:${clientName}` });
       if (!r.ok) throw new ToolError(r.error);
+      // The voice-over goes in before the render, which mixes it (lot 6).
+      const spoken = voice ? await addVoiceover(r.animation.id) : null;
       const rendered = render ? await requestRender(r.animation.id, now) : null;
-      return { animation: animationLinks(r.animation), ...(r.warning ? { clips: r.warning } : {}), rendu: rendered ? (rendered.ok ? rendered.message : rendered.error) : "Pas encore rendue : action render quand le scénario convient." };
+      return { animation: animationLinks(r.animation), ...(r.warning ? { clips: r.warning } : {}), ...(spoken ? { voixOff: spoken.ok ? `${spoken.seconds} s` : spoken.error } : {}), rendu: rendered ? (rendered.ok ? rendered.message : rendered.error) : "Pas encore rendue : action render quand le scénario convient." };
     }
     if (!id) throw new ToolError("id requis.");
     if (action === "shots") {
@@ -400,6 +459,23 @@ export const animations = defineTool({
       const a = await getAnimation(id, { sync: true });
       if (!a) throw new ToolError(`Aucune animation n°${id}.`);
       return animationLinks(a);
+    }
+    if (action === "versions") {
+      const r = await animationVersions(id, count ?? 2);
+      if (!r.ok) throw new ToolError(r.error);
+      return { ok: true, versions: r.animations.map(animationLinks) };
+    }
+    if (action === "restyle") {
+      const r = await restyleAnimation(id);
+      if (!r.ok) throw new ToolError(r.error);
+      return { ok: true, animation: animationLinks(r.animation) };
+    }
+    if (action === "voice") {
+      const before = await getAnimation(id);
+      if (!before) throw new ToolError(`Aucune animation n°${id}.`);
+      const r = await addVoiceover(id);
+      if (!r.ok) throw new ToolError(r.error);
+      return { ok: true, voixOff: `${r.seconds} s`, suite: before.status === "ready" ? "La vidéo était déjà rendue : relancez render pour l'entendre." : "Elle sera mixée au rendu (action render)." };
     }
     if (action === "render") {
       const r = await requestRender(id, now);
@@ -417,8 +493,9 @@ export const animations = defineTool({
       nextScenes = all;
     }
     const nextMusic = music ?? current.storyboard.music ?? "none";
-    const next = nextScenes || music ? { scenes: nextScenes ?? current.storyboard.scenes, ...(nextMusic !== "none" ? { music: nextMusic } : {}) } : undefined;
-    if (next === undefined && !title && !format) throw new ToolError("Rien à changer : scenes, sceneIndex + sceneFields, music, title ou format.");
+    const nextSfx = sfx ?? Boolean(current.storyboard.sfx);
+    const next = nextScenes || music || sfx !== undefined ? { scenes: nextScenes ?? current.storyboard.scenes, ...(nextMusic !== "none" ? { music: nextMusic } : {}), ...(current.storyboard.seed !== undefined ? { seed: current.storyboard.seed } : {}), ...(nextSfx ? { sfx: true } : {}) } : undefined;
+    if (next === undefined && !title && !format) throw new ToolError("Rien à changer : scenes, sceneIndex + sceneFields, music, sfx, title ou format.");
     const r = await updateAnimation(id, { storyboard: next, title, format });
     if (!r.ok) throw new ToolError(r.error);
     return { ok: true, animation: animationLinks(r.animation) };
@@ -427,18 +504,16 @@ export const animations = defineTool({
 
 export const writerSettings = defineTool({
   name: "writer_settings",
-  title: "IA de rédaction : Claude ou ChatGPT",
-  description: "Lit, ou change, l'IA qui écrit les posts, les idées de sujets, les relances et les brouillons automatiques : Claude (modèle au choix) ou ChatGPT (modèle OpenAI au choix). Sans argument : l'état actuel, et si la clé ChatGPT est ajoutée sur Vercel. Change seulement ce qui est donné. Réversible ; la clé OPENAI_API_KEY ne s'ajoute que sur Vercel, jamais ici.",
+  title: "Rédaction des communications : modèle ChatGPT",
+  description: "Les communications (posts, idées de sujets, relances, animations, brouillons automatiques) s'écrivent toujours avec ChatGPT (Ben, 08/12) ; l'analyse stratégique reste sur Claude. Lit, ou change, le modèle OpenAI utilisé. Sans argument : l'état actuel, et si la clé ChatGPT est ajoutée sur Vercel. Réversible ; la clé OPENAI_API_KEY ne s'ajoute que sur Vercel, jamais ici.",
   level: "write",
   input: z.object({
-    provider: z.enum(WRITER_PROVIDERS).optional(),
-    claudeModel: z.enum(CLAUDE_WRITER_MODELS).optional(),
     openaiModel: z.string().trim().max(64).regex(OPENAI_MODEL_PATTERN).or(z.literal("")).optional().describe("Nom exact du modèle OpenAI ; vide = la variable OPENAI_MODEL"),
   }),
   run: async (args) => {
     const before = await loadWriterSettings();
-    const changed = args.provider !== undefined || args.claudeModel !== undefined || args.openaiModel !== undefined;
-    const next = changed ? await saveWriterSettings({ ...before, ...Object.fromEntries(Object.entries(args).filter(([, v]) => v !== undefined)) }) : before;
+    const changed = args.openaiModel !== undefined;
+    const next = changed ? await saveWriterSettings({ ...before, provider: "openai", openaiModel: args.openaiModel }) : before;
     const choice = chooseWriter(next, process.env);
     return {
       ok: true,
@@ -451,4 +526,33 @@ export const writerSettings = defineTool({
   },
 });
 
-export const WRITE_TOOLS: readonly ToolDef[] = [updateLead, recordCallOutcomeTool, markFollowupDone, seatHold, draftFollowupTool, suggestPostTopics, writerSettings, generatePosts, editPost, schedulePost, promoCodes, adCampaigns, cohorts, setPlaybookMode, analystDecision, sendTestEmail, animations];
+export const cyclePlan = defineTool({
+  name: "cycle_plan",
+  title: "Plan de la semaine : exécution",
+  description: [
+    "Tenir le plan du cycle de la semaine (voir weekly_cycle) pendant qu'on l'exécute.",
+    "update (itemId, status, note, postIds) : rend compte d'une action du système : done (faite), requested (demande request_* préparée, en validation), waiting_ben (il faut Ben, dire pourquoi dans note), skipped (plus utile, dire pourquoi), failed (échec, dire pourquoi), drafted (contenu écrit, avec postIds). Les actions « ben » ne se ferment pas ici : on peut seulement y ajouter une note.",
+    "draft (itemId) : fait écrire par ChatGPT le post prévu par cette action (brouillon dans Marketing, rien n'est publié) ; l'action passe à « drafted » avec le n° du post.",
+  ].join(" "),
+  level: "write",
+  input: z.object({
+    action: z.enum(["update", "draft"]),
+    itemId: z.string().trim().max(8),
+    status: z.enum(["drafted", "requested", "done", "waiting_ben", "skipped", "failed"]).optional(),
+    note: z.string().trim().max(300).optional().describe("Une phrase pour Ben : ce qui a été fait, ou pourquoi pas"),
+    postIds: z.array(z.number().int().positive()).max(6).optional(),
+  }),
+  run: async ({ action, itemId, status, note, postIds }, { now }) => {
+    if (action === "draft") {
+      const r = await draftCycleContent(cycleWeekKey(now), now, [itemId]);
+      if (!r.drafted) throw new ToolError(r.errors[0] ?? "Rien à écrire pour cette action (pas un post du système encore prévu, ou sans sujet).");
+      return { ok: true, message: "Post écrit avec ChatGPT : brouillon dans Marketing, à publier par une demande ou par Ben." };
+    }
+    if (!status && note === undefined && !postIds?.length) throw new ToolError("Donnez status, note ou postIds.");
+    const r = await updatePlanItem(itemId, { status, note, postIds }, "agent", now);
+    if (!r.ok) throw new ToolError(r.error);
+    return { ok: true, action: { id: r.item.id, titre: r.item.title, etat: r.item.status, note: r.item.note ?? null, posts: r.item.postIds ?? [] } };
+  },
+});
+
+export const WRITE_TOOLS: readonly ToolDef[] = [updateLead, recordCallOutcomeTool, markFollowupDone, seatHold, draftFollowupTool, suggestPostTopics, writerSettings, generatePosts, editPost, schedulePost, produceAndScheduleTool, promoCodes, adCampaigns, cohorts, setPlaybookMode, analystDecision, sendTestEmail, animations, cyclePlan];

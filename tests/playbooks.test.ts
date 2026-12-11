@@ -18,8 +18,8 @@ const calendar = vi.hoisted(() => ({ calendarHealth: vi.fn(async () => "ok" as s
 vi.mock("@/lib/calendar/google", () => calendar);
 
 import { pressureReached } from "@/lib/guardrails";
-import { catchUpPack, healthProblems, lateAlertDue, mayContact, resolveModes, unfinishedCallDue, unfinishedDue } from "@/lib/playbooks/rules";
-import { planHealth, planLate, planUnfinished, resumeUrl, runPlaybooks } from "@/lib/playbooks/server";
+import { catchUpPack, lateAlertDue, mayContact, resolveModes, unfinishedCallDue, unfinishedDue } from "@/lib/playbooks/rules";
+import { planLate, planUnfinished, resumeUrl, runPlaybooks } from "@/lib/playbooks/server";
 
 const DAY = 86_400_000;
 const now = new Date("2026-11-10T06:00:00Z");
@@ -27,7 +27,7 @@ const ago = (days: number) => new Date(now.getTime() - days * DAY);
 
 describe("rules", () => {
   it("defaults: alerts on, the prospect e-mail in trial until Ben reads it", () => {
-    const defaults = { health: "on", unfinished: "trial", late: "on", opening: "trial", hot: "trial", last_call: "trial", full: "on", wrapup: "on", content: "trial", analyst: "on" };
+    const defaults = { unfinished: "trial", late: "on", opening: "trial", hot: "trial", last_call: "trial", full: "on", wrapup: "on", content: "trial" };
     expect(resolveModes(null)).toEqual(defaults);
     expect(resolveModes({ unfinished: "on", late: "nope" })).toEqual(defaults);
     expect(resolveModes({ unfinished: "on" })).toEqual({ ...defaults, unfinished: "on" });
@@ -49,13 +49,6 @@ describe("rules", () => {
     expect(unfinishedDue(ago(8), now)).toBe(false);
     expect(unfinishedCallDue(ago(2), now)).toBe(false);
     expect(unfinishedCallDue(ago(3), now)).toBe(true);
-  });
-
-  it("reports the calendar, e-mail and LinkedIn problems with their fix", () => {
-    const problems = healthProblems({ calendar: "revoked", emailConfigured: false, linkedinExpiresAt: new Date(now.getTime() + 3 * DAY) }, now, "https://x.test/");
-    expect(problems.map((p) => p.code)).toEqual(["calendar", "email", "linkedin"]);
-    expect(problems[0]!.fix).toBe("https://x.test/admin/parametres/google");
-    expect(healthProblems({ calendar: "ok", emailConfigured: true, linkedinExpiresAt: new Date(now.getTime() + 30 * DAY) }, now, "https://x.test")).toEqual([]);
   });
 
   it("re-alerts a late cohort weekly, or as soon as it falls further behind", () => {
@@ -130,17 +123,6 @@ describe("Inscription non finalisée", () => {
 
 describe("Santé technique and En retard sur la courbe", () => {
   beforeEach(() => { vi.clearAllMocks(); db.actionLog.findMany.mockResolvedValue([]); delete process.env.RESEND_API_KEY; });
-
-  it("alerts the admin once per day per problem", async () => {
-    process.env.RESEND_API_KEY = "re_x";
-    calendar.calendarHealth.mockResolvedValueOnce("revoked");
-    const [step] = await planHealth(now);
-    expect(step!.email.to).toBe("ben@x.test");
-    expect(step!.email.subject).toBe("Alerte : Google a déconnecté votre agenda");
-    calendar.calendarHealth.mockResolvedValueOnce("revoked");
-    db.actionLog.findMany.mockResolvedValueOnce([{ payload: { codes: ["calendar"] } }]);
-    expect(await planHealth(now)).toEqual([]);
-  });
 
   it("alerts on a late cohort with its catch-up pack", async () => {
     db.cohort.findMany.mockResolvedValue([{ id: 3, program: "cissp", name: "Cohorte de décembre", startsAt: new Date("2026-12-14T00:00:00Z"), capacity: 10, targetSeats: null, registrations: [{ status: "paid", paidAt: ago(15), createdAt: ago(15), lead: { utmSource: null, source: null } }], seatHolds: [] }]);

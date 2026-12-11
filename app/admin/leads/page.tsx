@@ -1,5 +1,6 @@
 import { Users } from "lucide-react";
 import Link from "next/link";
+import { heatColor } from "@/lib/scoring";
 
 import { prisma } from "@/lib/db";
 
@@ -26,7 +27,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
           <li key={l.id}>
             <Link href={`/admin/leads/${l.id}`} className="flex items-center justify-between gap-3 px-4 py-3">
               <span className="min-w-0"><span className="block truncate font-semibold">{l.firstName} {l.lastName}</span><span className="text-sm text-muted">{l.country} · {STATUS[l.status]}{l.unsubscribedAt ? " · désinscrit" : ""}</span></span>
-              <span className="shrink-0 rounded-full px-2.5 py-0.5 text-sm font-black text-white" style={{ background: l.heatScore >= 60 ? "#b91c1c" : l.heatScore >= 30 ? "#c2410c" : "#64748b" }}>{l.heatScore}</span>
+              <span className="shrink-0 rounded-full px-2.5 py-0.5 text-sm font-black text-white" style={{ background: heatColor(l.heatScore) }}>{l.heatScore}</span>
             </Link>
           </li>
         ))}

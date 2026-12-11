@@ -2,6 +2,7 @@ import { STUB_CREDENTIAL, calendarStubEnabled, stubEvent } from "@/lib/calendar/
 import { decrypt, encrypt, loadKey } from "@/lib/crypto";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
+import { reportIntegrationError } from "@/lib/integration-alerts-server";
 
 /**
  * Google Calendar over plain fetch — three endpoints, no `googleapis` (the
@@ -114,8 +115,9 @@ export async function accessToken(): Promise<{ token: string; calendarId: string
   const response = await fetch(TOKEN_URL, { method: "POST", body });
   if (!response.ok) {
     // 400/401 = the authorisation was revoked or expired: only Ben reconnecting fixes it.
-    if (response.status === 400 || response.status === 401) throw new CalendarAuthError(response.status);
-    throw new Error(`Google n'a pas renouvelé l'accès à l'agenda (${response.status}).`);
+    const error = response.status === 400 || response.status === 401 ? new CalendarAuthError(response.status) : new Error(`Google n'a pas renouvelé l'accès à l'agenda (${response.status}).`);
+    await reportIntegrationError("calendar", response.status >= 500 ? { status: response.status } : error);
+    throw error;
   }
   const data = (await response.json()) as TokenResponse;
 

@@ -23,6 +23,8 @@ export async function sendEmail(input: {
   fromName?: string;
   /** Where "Reply" goes: the visitor of a hand-over question, for Ben. */
   replyTo?: string;
+  /** false for the integration alerts themselves: a Resend failure there is recorded by the caller. */
+  report?: boolean;
 }): Promise<EmailResult> {
   const apiKey = process.env.RESEND_API_KEY;
   const from = withSenderName(process.env.EMAIL_FROM ?? "CISSP Bootcamp <bonjour@cisspbootcamp.online>", input.fromName);
@@ -33,6 +35,8 @@ export async function sendEmail(input: {
   }
 
   const resend = new Resend(apiKey);
+  // Loaded lazily: the alerts module needs the database and env, which plain e-mail sending does not.
+  const alerts = () => (input.report === false ? null : import("@/lib/integration-alerts-server").catch(() => null));
   const { data, error } = await resend.emails.send({
     from,
     to: input.to,
@@ -45,9 +49,11 @@ export async function sendEmail(input: {
 
   if (error) {
     console.error("[email] échec Resend", error);
+    await (await alerts())?.reportIntegrationError("email", error);
     return { sent: false, reason: error.message };
   }
 
+  await (await alerts())?.reportIntegrationSuccess("email");
   return { sent: true, id: data?.id ?? null };
 }
 

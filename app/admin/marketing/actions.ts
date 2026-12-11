@@ -7,7 +7,8 @@ import { auth } from "@/auth";
 import { loadWriterSettings, saveWriterSettings } from "@/lib/ai/writer";
 import { writerSettingsSchema } from "@/lib/ai/writer-settings";
 import { prisma } from "@/lib/db";
-import { type ImageRow, type VideoRow, deletePostCore, generatePostVisual, refreshPostVideos, setPostPublished, setTestThreshold, startPostVideo } from "@/lib/admin-ops/content";
+import { MEDIA_KEYS } from "@/lib/marketing/attribution";
+import { type ImageRow, type VideoRow, deletePostCore, generatePostVisual, refreshPostVideos, setPostMedia, setPostPublished, setTestThreshold, startPostVideo } from "@/lib/admin-ops/content";
 import { MAX_IMAGE_BYTES } from "@/lib/linkedin";
 import { publishPostNow, sendLeadEmail } from "@/lib/admin-ops/sensitive";
 import { planPost, scheduleDay } from "@/lib/marketing/schedule";
@@ -63,6 +64,15 @@ export async function draftFollowupFor(input: Parameters<typeof draftLeadFollowu
 export async function togglePublished(formData: FormData): Promise<void> {
   await requireAdmin();
   await setPostPublished(id.parse(formData.get("postId")));
+  revalidatePath("/admin/marketing");
+}
+
+/** « Publié avec »: what the post went out with. */
+export async function savePostMedia(input: { postId: number; media: string | null }): Promise<void> {
+  await requireAdmin();
+  const parsed = z.object({ postId: id, media: z.enum(MEDIA_KEYS).nullable() }).safeParse(input);
+  if (!parsed.success) return;
+  await setPostMedia(parsed.data.postId, parsed.data.media);
   revalidatePath("/admin/marketing");
 }
 

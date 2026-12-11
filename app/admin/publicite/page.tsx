@@ -1,9 +1,10 @@
 import { BadgeDollarSign } from "lucide-react";
 import Link from "next/link";
 
+import { SeeAlso } from "@/components/admin/SeeAlso";
 import { CopyLink } from "@/components/admin/CopyLink";
 import { AD_CHANNELS, AD_DESTINATIONS, type AdVerdict, VERDICT_LABEL, adLink, adMetrics, adTotals, usdCents, verdictText } from "@/lib/ads";
-import { loadAdCampaigns } from "@/lib/ads-server";
+import { loadAdBudget, loadAdCampaigns } from "@/lib/ads-server";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { PROGRAMS, type ProgramCode } from "@/lib/programs";
@@ -31,8 +32,9 @@ const VERDICT_STYLE: Record<AdVerdict, string> = {
 export default async function AdsPage({ searchParams }: { searchParams: Promise<{ ok?: string; erreur?: string; c?: string }> }) {
   const { ok, erreur, c } = await searchParams;
   const now = new Date();
-  const [rows, cohorts] = await Promise.all([
+  const [rows, budget, cohorts] = await Promise.all([
     loadAdCampaigns(),
+    loadAdBudget(now),
     prisma.cohort.findMany({ where: { startsAt: { gte: now }, status: { in: ["planned", "open", "full"] } }, orderBy: { startsAt: "asc" }, take: 12, select: { id: true, name: true, program: true } }),
   ]);
   const totals = adMetrics(adTotals(rows.map((r) => r.metrics)));
@@ -42,9 +44,28 @@ export default async function AdsPage({ searchParams }: { searchParams: Promise<
     <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-8">
       <Link href="/admin" className="text-sm text-muted">← Administration</Link>
       <h1 className="mt-3 flex items-center gap-2 text-2xl font-bold"><BadgeDollarSign className="size-6 shrink-0 text-accent" aria-hidden />Pub payante</h1>
+      <SeeAlso links={[{ href: "/admin/pilotage", label: "Pilotage des cohortes" }, { href: "/admin/marketing", label: "Marketing" }, { href: "/admin/promos", label: "Codes promo" }]} className="mt-2" />
       <p className="mt-1 text-sm text-muted">Vous lancez la publicité dans Meta, LinkedIn ou Google. Ici : son lien suivi, ce que vous avez dépensé, et ce qu’elle rapporte. Un prospect compte pour la campagne par laquelle il est arrivé la première fois.</p>
       {ok && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{ok}</p>}
       {erreur && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{erreur}</p>}
+
+      {/* One ad budget (audit, 10/12): each cohort's campaign budget is the source; the cycle plans from it. */}
+      <section className="mt-5 rounded-xl border border-line bg-white p-4 text-sm">
+        <h2 className="font-bold">Budget des cohortes</h2>
+        {budget.lines.length ? (
+          <>
+            <ul className="mt-2 grid gap-1.5">
+              {budget.lines.map((l) => (
+                <li key={l.cohortId} className="flex flex-wrap items-baseline justify-between gap-x-3">
+                  <Link href={`/admin/cohortes/${l.cohortId}#campagne`} className="font-semibold hover:underline">{l.name}</Link>
+                  <span className="text-ink-2">{usdCents(l.spentCents)} dépensés sur {l.budgetUsd} USD · reste {usdCents(l.remainingCents)}, soit {usdCents(l.weeklyCents)} par semaine{l.overPlanned ? <b className="text-amber-900"> · campagnes prévues au-delà du budget ({l.plannedUsd} USD)</b> : null}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-muted">Le cycle de la semaine planifie avec <b className="text-ink">{budget.weeklyUsd} USD</b> au plus. Le budget se règle dans la campagne de chaque cohorte.</p>
+          </>
+        ) : <p className="mt-1 text-muted">Aucune cohorte à venir n’a de budget pub : le cycle ne prévoit aucune dépense. Le budget se règle dans la campagne de la cohorte (canal « Pub payante »).</p>}
+      </section>
 
       {rows.length > 0 && (
         <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">

@@ -1,20 +1,25 @@
 import { z } from "zod";
 
 import { MUSIC_KEYS } from "./music";
+import { TRANSITIONS } from "./style";
 
 /**
- * The motion-design engine's storyboard (Ben, 28/11): Claude writes the
+ * The motion-design engine's storyboard (Ben, 28/11): the AI writes the
  * content of 3 to 8 scenes, the app animates them with templates locked to
- * the brand (lib/marketing/motion/draw.ts). The model chooses the words,
- * never the style. Pure, so the limits are tested and Ben can retune them.
+ * the brand (lib/marketing/motion/draw.ts) and a style drawn from the
+ * video's seed (style.ts). The model chooses the words and the kinds of
+ * scene, never the look. Pure, so the limits are tested and Ben can retune them.
  */
 
 /** Frames per second of the exported MP4. */
 export const FPS = 30;
 export const MIN_SCENES = 3;
-export const MAX_SCENES = 8;
-export const SCENE_MIN_SECONDS = 2;
-export const SCENE_MAX_SECONDS = 6;
+/** Up to 10 plans (Ben, 10/12): a staged video cuts more often than an infographic. */
+export const MAX_SCENES = 10;
+/** A reaction or a beat of silence can last one second. */
+export const SCENE_MIN_SECONDS = 1;
+/** Up to 10 s (Ben, 11/12): a plan with much to read leaves the time to read it. */
+export const SCENE_MAX_SECONDS = 10;
 /** Longest animation, in seconds (TikTok and statuses: short wins). */
 export const MAX_TOTAL_SECONDS = 40;
 
@@ -29,7 +34,7 @@ export const MOTION_FORMAT_KEYS = Object.keys(MOTION_FORMATS) as [MotionFormat, 
 
 /** The format that suits a post's channel. */
 export function formatForChannel(channel: string): MotionFormat {
-  if (channel === "linkedin") return "portrait";
+  if (channel === "linkedin" || channel === "facebook") return "portrait";
   if (channel === "whatsapp_group") return "square";
   return "vertical";
 }
@@ -41,8 +46,61 @@ export const SCENE_TYPES = {
   list: "Liste : un titre et 2 à 4 points qui apparaissent l'un après l'autre",
   product: "Élément du produit : une carte d'écran stylisée (titre, lignes, bouton) et une légende",
   statement: "Affirmation : une phrase plus longue, un mot en vert",
+  steps: "Parcours : un titre et 3 à 5 étapes courtes reliées par une ligne qui se trace (un processus, un parcours, une méthode de décision)",
+  messages: "Messages : un en-tête (qui écrit, ou l'application) et 2 à 4 messages ou notifications qui arrivent comme sur un téléphone",
+  beforeafter: "Avant / après : un titre, 2 ou 3 points « avant » et 2 ou 3 points « après », révélés par un volet",
+  riskmatrix: "Matrice des risques : un titre, 1 à 3 risques placés selon leur probabilité et leur impact (1 à 3), et la décision en légende",
+  chart: "Courbe : un titre, 3 à 6 repères sur l'axe du temps, une tendance (up, down, plateau, dip) qui se dessine, sans valeurs inventées, et une légende",
+  compare: "Comparaison : un titre, deux colonnes avec leur en-tête (label à gauche, heading à droite) et 2 à 4 points de chaque côté",
+  timeline: "Frise : un titre, 3 à 5 moments (items) et leur repère dans le temps (rows : « Semaine 1 », « J-30 », « Jour 3 »)",
+  decision: "Arbre de décision : la question en titre, 2 ou 3 options, la conséquence de chacune (rows) et la bonne option (answer, à partir de 1)",
+  domains: "Roue des 8 domaines du CISSP : un titre, le domaine mis en lumière (answer, 1 à 8) et une légende",
+  flow: "Flux : un titre et 3 à 5 étapes (items) qu'un signal parcourt l'une après l'autre (un accès : personne, contrôle, ressource ; le circuit d'un agent : demande, devis, paiement, relance) et une légende",
+  dashboard: "Tableau de suivi : le nom de l’outil en titre, 3 ou 4 étapes qui progressent, et une légende",
+  inbox: "Boîte de réception qui se vide : un titre, 3 à 5 objets de messages traités un à un, et une légende",
+  draft: "Brouillon à valider : l'objet que l'outil a préparé (une seule réponse lisible, title = de quoi il s'agit), puis son état dans un badge distinct (label, ex. « À valider ») ; caption facultative",
+  shot: "Plan filmé au premier plan : un plan MiniMax plein cadre où un geste ou une réaction porte la scène, avec au plus une courte ligne à l'écran (caption)",
   cta: "Appel à l'action : la phrase, le bouton et l'adresse du site (toujours la dernière scène)",
 } as const;
+
+/**
+ * Staging (Ben, 10/12, « mise en scène ») : the reasons a plan ends where
+ * it ends. The reason picks the transition (style.ts transitionForCut), so
+ * a cut tells something instead of being drawn at random.
+ */
+export const CUT_REASONS = {
+  reveal: "Révélation : on découvre ce qui était caché",
+  reaction: "Réaction : on coupe sur un visage ou un geste",
+  rupture: "Rupture : changement brusque de ton ou de lieu",
+  accelerate: "Accélération : on enchaîne vite",
+  flashback: "Retour en arrière : on remonte à l'origine",
+  breathe: "Respiration : on laisse un temps",
+  match: "Raccord : une forme ou un objet passe d'un plan à l'autre",
+} as const;
+export type CutReason = keyof typeof CUT_REASONS;
+export const CUT_KEYS = Object.keys(CUT_REASONS) as [CutReason, ...CutReason[]];
+
+/** The tone a video is staged in, chosen from the subject. */
+export const TONES = { drole: "Drôle", tendu: "Tendu", chaleureux: "Chaleureux", sobre: "Très sobre" } as const;
+export type Tone = keyof typeof TONES;
+export const TONE_KEYS = Object.keys(TONES) as [Tone, ...Tone[]];
+
+/** The 8 domains of the CISSP CBK, short labels for the wheel (domains scene). */
+export const CISSP_DOMAINS = [
+  "Sécurité et gestion des risques",
+  "Sécurité des actifs",
+  "Architecture et ingénierie",
+  "Réseaux et communications",
+  "Identités et accès",
+  "Évaluation et tests",
+  "Opérations de sécurité",
+  "Sécurité du développement",
+] as const;
+
+/** The shapes a chart can draw: never values, only a direction (no invented figures). */
+export const TRENDS = ["up", "down", "plateau", "dip"] as const;
+export type Trend = (typeof TRENDS)[number];
+export const TREND_LABEL: Record<Trend, string> = { up: "Monte", down: "Descend", plateau: "Monte puis se stabilise", dip: "Baisse puis remonte" };
 export type SceneType = keyof typeof SCENE_TYPES;
 
 const text = (max: number) => z.string().trim().min(1, "Texte vide.").max(max, `${max} caractères au plus.`);
@@ -56,11 +114,38 @@ export const SHOT_MAX = 600;
  * and carry the English description of the shot to generate (shot).
  * Without a clip, the scene stands on the brand's night-blue background.
  */
+/** What happens in a plan and why it ends there (staging, Ben 10/12). Optional: older videos have none. */
+export const beatSchema = z.object({
+  /** What happens on screen. */
+  action: z.string().trim().max(200).default(""),
+  /** What the viewer discovers. */
+  reveal: z.string().trim().max(160).default(""),
+  /** Why we cut at the end of this plan. */
+  cut: z.enum(CUT_KEYS).optional(),
+});
+export type Beat = z.infer<typeof beatSchema>;
+
+/** What the viewer hears over a plan: the voice's line, or a true silence (no voice, music lowered). */
+export const audioSchema = z.object({
+  line: z.string().trim().max(200).default(""),
+  silence: z.boolean().default(false),
+});
+export type PlanAudio = z.infer<typeof audioSchema>;
+
 const base = {
   seconds: z.number().min(SCENE_MIN_SECONDS).max(SCENE_MAX_SECONDS),
   clip: z.number().int().positive().nullable().optional(),
   shot: z.string().trim().max(SHOT_MAX).optional(),
+  beat: beatSchema.optional(),
+  /** How this plan comes in, when set by hand; otherwise from the previous plan's cut reason, then from the seed. */
+  transition: z.enum(TRANSITIONS).optional(),
+  audio: audioSchema.optional(),
 };
+
+/** One risk on the matrix: its name, its likelihood and its impact, from 1 (low) to 3 (high). */
+const level = z.number().int().min(1).max(3);
+export const riskSchema = z.object({ label: text(24), likelihood: level, impact: level });
+export type Risk = z.infer<typeof riskSchema>;
 
 export const sceneSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("hook"), ...base, text: text(70), keyword: z.string().trim().max(40).default("") }),
@@ -68,6 +153,20 @@ export const sceneSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("list"), ...base, title: text(45), items: z.array(text(42)).min(2).max(4) }),
   z.object({ type: z.literal("product"), ...base, title: text(45), caption: text(80), heading: text(32), rows: z.array(text(34)).min(2).max(4), button: text(22) }),
   z.object({ type: z.literal("statement"), ...base, text: text(110), keyword: z.string().trim().max(40).default("") }),
+  z.object({ type: z.literal("steps"), ...base, title: text(45), items: z.array(text(28)).min(3).max(5) }),
+  z.object({ type: z.literal("messages"), ...base, title: text(32), items: z.array(text(70)).min(2).max(4) }),
+  z.object({ type: z.literal("beforeafter"), ...base, title: text(45), items: z.array(text(36)).min(2).max(3), rows: z.array(text(36)).min(2).max(3) }),
+  z.object({ type: z.literal("riskmatrix"), ...base, title: text(45), cells: z.array(riskSchema).min(1).max(3), caption: text(80) }),
+  z.object({ type: z.literal("chart"), ...base, title: text(45), items: z.array(text(14)).min(3).max(6), trend: z.enum(TRENDS), caption: text(80) }),
+  z.object({ type: z.literal("compare"), ...base, title: text(45), label: text(24), heading: text(24), items: z.array(text(32)).min(2).max(4), rows: z.array(text(32)).min(2).max(4) }),
+  z.object({ type: z.literal("timeline"), ...base, title: text(45), items: z.array(text(30)).min(3).max(5), rows: z.array(text(14)).min(3).max(5) }),
+  z.object({ type: z.literal("decision"), ...base, title: text(70), items: z.array(text(28)).min(2).max(3), rows: z.array(text(40)).min(2).max(3), answer: z.number().int().min(1).max(3) }),
+  z.object({ type: z.literal("domains"), ...base, title: text(45), answer: z.number().int().min(1).max(8), caption: text(80) }),
+  z.object({ type: z.literal("flow"), ...base, title: text(45), items: z.array(text(22)).min(3).max(5), caption: text(80) }),
+  z.object({ type: z.literal("dashboard"), ...base, title: text(32), items: z.array(text(34)).min(3).max(4), caption: text(80) }),
+  z.object({ type: z.literal("inbox"), ...base, title: text(45), items: z.array(text(40)).min(3).max(5), caption: text(80) }),
+  z.object({ type: z.literal("draft"), ...base, title: text(45), text: text(160), label: text(24), caption: z.string().trim().max(80).default("") }),
+  z.object({ type: z.literal("shot"), ...base, caption: z.string().trim().max(60).default("") }),
   z.object({ type: z.literal("cta"), ...base, text: text(70), button: text(26), url: text(48) }),
 ]);
 export type Scene = z.infer<typeof sceneSchema>;
@@ -77,6 +176,20 @@ export const storyboardSchema = z
     scenes: z.array(sceneSchema).min(MIN_SCENES, `${MIN_SCENES} scènes au moins.`).max(MAX_SCENES, `${MAX_SCENES} scènes au plus.`),
     /** Royalty-free music composed by the app (lib/marketing/motion/music.ts); absent = none. */
     music: z.enum(MUSIC_KEYS).optional(),
+    /**
+     * The video's style seed (Ben, 05/12): it draws the background, the
+     * transitions, the text entrances and the variants of every scene, so no
+     * two videos share a pattern. Absent on older videos: drawn from the text.
+     */
+    seed: z.number().int().min(0).max(2_147_483_647).optional(),
+    /** Sound cues on the animation's events (Ben, 08/12: whooshes, ticks, a chime), mixed under the music. Absent = none. */
+    sfx: z.boolean().optional(),
+    /** The voice-over (lot 6): an MP3 in private storage, read by the render and mixed over the music. Absent = none. */
+    voice: z.object({ pathname: z.string().max(255), seconds: z.number().min(0).max(120), text: z.string().max(4000).optional() }).optional(),
+    /** « Sans voix off » (Ben, 11/12): otherwise the voice is read automatically from the words, and read again when they change. */
+    noVoice: z.boolean().optional(),
+    /** The staging idea (Ben, 10/12): the treatment in one sentence and the tone. Absent on older videos. */
+    concept: z.object({ treatment: z.string().trim().min(1).max(200), tone: z.enum(TONE_KEYS) }).optional(),
   })
   .refine((s) => s.scenes[s.scenes.length - 1]?.type === "cta", { message: "La dernière scène est toujours l'appel à l'action." })
   .refine((s) => s.scenes.filter((x) => x.type === "cta").length === 1, { message: "Un seul appel à l'action, à la fin." })
@@ -103,19 +216,29 @@ export function displayUrl(url: string): string {
  * every field), turned here into the typed scene. Lengths are clipped and
  * the CTA forced last, so a slightly long answer still makes a valid video.
  */
-export type RawScene = { type: string; seconds: number; text: string; keyword: string; value: string; label: string; title: string; items: string[]; caption: string; heading: string; rows: string[]; button: string; url: string; shot?: string };
+export type RawScene = { type: string; seconds: number; text: string; keyword: string; value: string; label: string; title: string; items: string[]; caption: string; heading: string; rows: string[]; button: string; url: string; cells?: Array<{ label: string; likelihood: number; impact: number }>; trend?: string; answer?: number; shot?: string; action?: string; reveal?: string; cut?: string; voice?: string; silence?: boolean; transition?: string };
 
 const cut = (value: string | undefined, max: number) => {
   const v = (value ?? "").trim().replace(/\s+/g, " ");
   return v.length <= max ? v : v.slice(0, max - 1).trimEnd() + "…";
 };
 const clampSeconds = (n: number) => Math.min(SCENE_MAX_SECONDS, Math.max(SCENE_MIN_SECONDS, Math.round((Number.isFinite(n) ? n : 3) * 2) / 2));
-const list = (items: string[] | undefined, max: number) => (items ?? []).map((i) => cut(i, max)).filter(Boolean).slice(0, 4);
+const list = (items: string[] | undefined, max: number, most = 4) => (items ?? []).map((i) => cut(i, max)).filter(Boolean).slice(0, most);
+const lvl = (n: number) => Math.min(3, Math.max(1, Math.round(Number.isFinite(n) ? n : 2)));
 
 export function normalizeScene(raw: RawScene, fallbackUrl: string): Scene | null {
   const scene = typedScene(raw, fallbackUrl);
+  if (!scene) return null;
   const shot = cut(raw.shot, SHOT_MAX);
-  return scene && shot ? { ...scene, shot } : scene;
+  const out: Scene = shot ? { ...scene, shot } : scene;
+  // Staging, when the model wrote it: kept word for word (clipped to the limits).
+  const action = cut(raw.action, 200);
+  const reveal = cut(raw.reveal, 160);
+  const reason = (CUT_KEYS as readonly string[]).includes(raw.cut ?? "") ? (raw.cut as CutReason) : undefined;
+  if (action || reveal || reason) out.beat = { action, reveal, ...(reason ? { cut: reason } : {}) };
+  if (raw.voice !== undefined || raw.silence) out.audio = { line: raw.silence ? "" : cut(raw.voice, 200), silence: Boolean(raw.silence) };
+  if ((TRANSITIONS as readonly string[]).includes(raw.transition ?? "")) out.transition = raw.transition as Scene["transition"];
+  return out;
 }
 
 function typedScene(raw: RawScene, fallbackUrl: string): Scene | null {
@@ -137,6 +260,66 @@ function typedScene(raw: RawScene, fallbackUrl: string): Scene | null {
         ? { type: "product", seconds, title: cut(raw.title, 45), caption: cut(raw.caption || raw.text, 80) || cut(raw.title, 80), heading: cut(raw.heading, 32), rows, button: cut(raw.button, 22) || "Commencer" }
         : null;
     }
+    case "steps": {
+      const items = list(raw.items, 28, 5);
+      return raw.title?.trim() && items.length >= 3 ? { type: "steps", seconds, title: cut(raw.title, 45), items } : null;
+    }
+    case "messages": {
+      const items = list(raw.items, 70);
+      return items.length >= 2 ? { type: "messages", seconds, title: cut(raw.title || raw.label, 32) || "Notifications", items } : null;
+    }
+    case "beforeafter": {
+      const before = list(raw.items, 36, 3);
+      const after = list(raw.rows, 36, 3);
+      return raw.title?.trim() && before.length >= 2 && after.length >= 2 ? { type: "beforeafter", seconds, title: cut(raw.title, 45), items: before, rows: after } : null;
+    }
+    case "riskmatrix": {
+      const cells = (raw.cells ?? []).filter((c) => c?.label?.trim()).slice(0, 3).map((c) => ({ label: cut(c.label, 24), likelihood: lvl(c.likelihood), impact: lvl(c.impact) }));
+      return raw.title?.trim() && cells.length ? { type: "riskmatrix", seconds, title: cut(raw.title, 45), cells, caption: cut(raw.caption || raw.text, 80) || "On traite d'abord le risque le plus élevé." } : null;
+    }
+    case "chart": {
+      const items = list(raw.items, 14, 6);
+      const trend = (TRENDS as readonly string[]).includes(raw.trend ?? "") ? (raw.trend as Trend) : "up";
+      return raw.title?.trim() && items.length >= 3 ? { type: "chart", seconds, title: cut(raw.title, 45), items, trend, caption: cut(raw.caption || raw.text, 80) || cut(raw.title, 80) } : null;
+    }
+    case "compare": {
+      const left = list(raw.items, 32);
+      const right = list(raw.rows, 32);
+      return raw.title?.trim() && left.length >= 2 && right.length >= 2
+        ? { type: "compare", seconds, title: cut(raw.title, 45), label: cut(raw.label, 24) || "Avant", heading: cut(raw.heading, 24) || "Après", items: left, rows: right }
+        : null;
+    }
+    case "timeline": {
+      const items = list(raw.items, 30, 5);
+      const rows = items.map((_, i) => cut(raw.rows?.[i], 14) || `Étape ${i + 1}`);
+      return raw.title?.trim() && items.length >= 3 ? { type: "timeline", seconds, title: cut(raw.title, 45), items, rows } : null;
+    }
+    case "decision": {
+      const items = list(raw.items, 28, 3);
+      const rows = items.map((_, i) => cut(raw.rows?.[i], 40) || "—");
+      const answer = Math.min(items.length, Math.max(1, Math.round(Number(raw.answer) || 1)));
+      return (raw.title || raw.text)?.trim() && items.length >= 2 ? { type: "decision", seconds, title: cut(raw.title || raw.text, 70), items, rows, answer } : null;
+    }
+    case "domains": {
+      const answer = Math.min(8, Math.max(1, Math.round(Number(raw.answer) || 1)));
+      return { type: "domains", seconds, title: cut(raw.title, 45) || "Les 8 domaines du CISSP", answer, caption: cut(raw.caption || raw.text, 80) || CISSP_DOMAINS[answer - 1]! };
+    }
+    case "flow": {
+      const items = list(raw.items, 22, 5);
+      return raw.title?.trim() && items.length >= 3 ? { type: "flow", seconds, title: cut(raw.title, 45), items, caption: cut(raw.caption || raw.text, 80) || cut(raw.title, 80) } : null;
+    }
+    case "dashboard": {
+      const items = list(raw.items, 34);
+      return items.length >= 3 ? { type: "dashboard", seconds, title: cut(raw.title || raw.heading, 32) || "Suivi des actions", items, caption: cut(raw.caption || raw.text, 80) || "Suivez les étapes et contrôlez les résultats." } : null;
+    }
+    case "inbox": {
+      const items = list(raw.items, 40, 5);
+      return items.length >= 3 ? { type: "inbox", seconds, title: cut(raw.title, 45) || "Boîte de réception", items, caption: cut(raw.caption || raw.text, 80) || "Les demandes sont triées pour traitement." } : null;
+    }
+    case "shot":
+      return { type: "shot", seconds, caption: cut(raw.caption || raw.text, 60) };
+    case "draft":
+      return raw.text?.trim() ? { type: "draft", seconds, title: cut(raw.title, 45) || "Réponse préparée", text: cut(raw.text, 160), label: cut(raw.label, 24) || "À valider", caption: cut(raw.caption, 80) } : null;
     case "cta":
       return { type: "cta", seconds, text: cut(raw.text, 70) || "Faites le premier pas", button: cut(raw.button, 26) || "Je commence", url: cut(raw.url || fallbackUrl, 48) };
     default:
@@ -145,14 +328,16 @@ function typedScene(raw: RawScene, fallbackUrl: string): Scene | null {
 }
 
 /** The model's scenes as a valid storyboard: known types only, one CTA last, within the limits. */
-export function normalizeStoryboard(raw: RawScene[], fallbackUrl: string, cta?: { text: string; button: string }): Storyboard | null {
+export function normalizeStoryboard(raw: RawScene[], fallbackUrl: string, cta?: { text: string; button: string }, concept?: { treatment: string; tone: string }): Storyboard | null {
   const scenes = raw.map((s) => normalizeScene(s, fallbackUrl)).filter((s): s is Scene => s !== null);
   const body = scenes.filter((s) => s.type !== "cta").slice(0, MAX_SCENES - 1);
   const last = scenes.find((s) => s.type === "cta") ?? { type: "cta" as const, seconds: 3, text: cta?.text ?? "Faites le premier pas", button: cta?.button ?? "Je commence", url: cut(fallbackUrl, 48) };
   const out: Scene[] = [...body, last];
   // Trim the body until the whole fits the length limit.
   while (totalSeconds({ scenes: out }) > MAX_TOTAL_SECONDS && out.length > MIN_SCENES) out.splice(out.length - 2, 1);
-  const parsed = storyboardSchema.safeParse({ scenes: out });
+  const tone = (TONE_KEYS as readonly string[]).includes(concept?.tone ?? "") ? (concept!.tone as Tone) : null;
+  const treatment = cut(concept?.treatment, 200);
+  const parsed = storyboardSchema.safeParse({ scenes: out, ...(tone && treatment ? { concept: { treatment, tone } } : {}) });
   return parsed.success ? parsed.data : null;
 }
 

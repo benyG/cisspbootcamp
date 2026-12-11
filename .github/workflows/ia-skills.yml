@@ -1,0 +1,49 @@
+name: Batisseur IA skills — pilot packages
+on:
+  pull_request:
+    paths:
+      - 'training/ia-v2/**'
+      - 'content/library/files/Batisseur-IA-J*.pptx'
+      - '.github/workflows/ia-skills.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'training/ia-v2/**'
+      - 'content/library/files/Batisseur-IA-J*.pptx'
+      - '.github/workflows/ia-skills.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install schema validator
+        run: python -m pip install jsonschema==4.23.0
+      - name: Validate JSON schemas and examples
+        run: python training/ia-v2/validate-schemas.py
+      - name: Check inter-day references
+        run: node training/ia-v2/validate-chain.mjs
+      - name: Check simulated learner deliverables
+        run: |
+          python training/ia-v2/fixtures/simulations/validate-simulations.py
+          node --test training/ia-v2/fixtures/simulations/test-simulations.mjs
+      - name: Test the operational lab
+        run: |
+          node training/ia-v2/fixtures/operations/test-lab.mjs
+          node training/ia-v2/fixtures/operations/test-support.mjs
+          node training/ia-v2/fixtures/operations/rehearse-workshops.mjs
+      - name: Check PowerPoint relationships and notes
+        run: python training/ia-v2/presentations/validate.py
+      - name: Build and verify archives
+        run: |
+          node training/ia-v2/package-skills.mjs
+          python training/ia-v2/package-skills.py

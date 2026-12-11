@@ -59,14 +59,15 @@ Les outils appellent les mêmes fonctions que l'admin, avec la même validation 
 | `suggest_post_topics` | Dix fiches de sujet (IA) : public, scène d’ouverture, idée à retenir, offre, appel à l’action, canal, format, lien ; actualité en option | Studio |
 | `generate_posts` | Trois variantes (IA) écrites d’après la fiche du sujet (champ `sheet`), rangées en brouillons à valider | Studio |
 | `edit_post` | Modifier un post non publié (le lien suivi reste) | Studio |
-| `schedule_post` | Programmer ou déprogrammer un post LinkedIn | Studio › Programmer |
+| `schedule_post` | Programmer ou déprogrammer un post (LinkedIn, Facebook ou Instagram, selon son canal) avec son visuel : `imageId` (photo), `animationId` (vidéo) ou `carousel` (le PDF de la vidéo, LinkedIn) | Studio › Programmer |
+| `produce_and_schedule` | Le circuit complet d'un post, comme l'agent interne du cycle : contrôles, relecture par Claude, visuel choisi et fabriqué (photo, vidéo avec voix off et musique, carrousel), programmation. Programme seul seulement dans l'autonomie réglée dans la Tour de contrôle ; sinon le post est rendu complet et attend Ben. Vidéo : rappeler l'outil quand le rendu est prêt | Cycle › Publication autonome |
 | `promo_codes` | Code partenaire, codes de parrainage, activer / désactiver | Codes promo |
 | `ad_campaigns` | Créer une campagne suivie, dépense, terminer / réactiver | Pub payante |
 | `cohorts` | Créer, modifier, cocher une étape de campagne | Cohortes |
 | `set_playbook_mode` | Actif, essai ou arrêté | Playbooks |
 | `analyst` | Retenir, écarter, effacer, marquer fait, relancer l'analyse | Analyste |
 | `send_test_email` | E-mail de test à Ben uniquement | Santé des intégrations |
-| `animations` | Vidéos animées : scénario (IA) depuis un post ou une consigne, option « Les deux » (clips MiniMax en fond de 1 à 3 scènes), modification des scènes, rendu MP4 sans personne, statut et liens. Rien n'est publié | Marketing › Animation |
+| `animations` | Vidéos animées : scénario (IA) depuis un post ou une consigne, option « Les deux » (clips MiniMax en fond de 1 à 3 scènes), modification des scènes, voix off (`voice`), rendu MP4 sans personne (avec le carrousel PDF), statut et liens. `create` avec `postId` et `render: true` = « Produire la vidéo finale » : plans MiniMax, voix off et montage enchaînés par l'application, MP4 prêt en 5 à 10 minutes (suivre avec `get`). Rien n'est publié ici : `schedule_post` ou `produce_and_schedule` | Marketing › Animation |
 
 Les outils et les boutons de l'admin appellent le même code (`lib/admin-ops/`, `lib/marketing/studio.ts`, `lib/marketing/schedule.ts`).
 

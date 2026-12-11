@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { forecastSentence, stateLabel } from "@/lib/pilotage";
 import { cohortTitle, loadPilotCohorts, programFunnels, topPosts } from "@/lib/pilotage-server";
 import { PROGRAMS } from "@/lib/programs";
+import { HOT_LEAD_THRESHOLD, WARM_LEAD_THRESHOLD } from "@/lib/scoring";
 import { tunnelReport } from "@/lib/tracking/report";
 
 import { type AnalystOutput, KEEP_DAYS, delta, rate, readDecisions } from "./rules";
@@ -22,7 +23,8 @@ export type Snapshot = Awaited<ReturnType<typeof buildSnapshot>>;
 export async function buildSnapshot(now = new Date()) {
   const since = new Date(now.getTime() - 7 * DAY_MS);
   const before = new Date(since.getTime() - 7 * DAY_MS);
-  const [cohorts, tunnel, iaWeek, iaBefore, posts, ads, promoUses, logs, leadsWeek, leadsBefore, previous] = await Promise.all([
+  const open = { unsubscribedAt: null, status: { notIn: ["registered" as const, "lost" as const] } };
+  const [cohorts, tunnel, iaWeek, iaBefore, posts, ads, promoUses, logs, leadsWeek, leadsBefore, previous, hotNoCall, hotOpen, warmOpen, overdue, toConfirm, unfinished] = await Promise.all([
     loadPilotCohorts(now),
     tunnelReport(now),
     programFunnels(since, now),
@@ -34,6 +36,13 @@ export async function buildSnapshot(now = new Date()) {
     prisma.lead.count({ where: { createdAt: { gte: since } } }),
     prisma.lead.count({ where: { createdAt: { gte: before, lt: since } } }),
     prisma.analystReport.findFirst({ where: { createdAt: { lt: new Date(now.getTime() - DAY_MS), gte: new Date(now.getTime() - KEEP_DAYS * DAY_MS) } }, orderBy: { createdAt: "desc" }, select: { output: true, decisions: true, snapshot: true } }),
+    // The warm demand waiting on Ben (audit, 10/12): the same rules as the action queue.
+    prisma.lead.count({ where: { heatScore: { gte: HOT_LEAD_THRESHOLD }, unsubscribedAt: null, status: { in: ["new", "contacted"] }, bookings: { none: { status: { in: ["scheduled", "done"] } } } } }),
+    prisma.lead.count({ where: { ...open, heatScore: { gte: HOT_LEAD_THRESHOLD } } }),
+    prisma.lead.count({ where: { ...open, heatScore: { gte: WARM_LEAD_THRESHOLD, lt: HOT_LEAD_THRESHOLD } } }),
+    prisma.lead.count({ where: { ...open, nextFollowupAt: { lte: now } } }),
+    prisma.registration.count({ where: { status: "pending_manual" } }),
+    prisma.registration.count({ where: { status: "pending" } }),
   ]);
 
   const step = (name: string) => tunnel.funnel.find((f) => f.name === name);
@@ -85,8 +94,17 @@ export async function buildSnapshot(now = new Date()) {
       tauxDiagnosticSurVisite: rate(ia(iaWeek, 1), ia(iaWeek, 0)),
     },
     prospects: { nouveauxCetteSemaine: leadsWeek, semainePrecedente: leadsBefore, evolution: delta(leadsWeek, leadsBefore) },
+    demandeEnAttente: {
+      seuilChaud: HOT_LEAD_THRESHOLD,
+      chaudsSansAppel: hotNoCall,
+      chaudsOuverts: hotOpen,
+      tiedesOuverts: warmOpen,
+      relancesEnRetard: overdue,
+      paiementsAConfirmer: toConfirm,
+      inscriptionsNonFinalisees: unfinished,
+    },
     sources: tunnel.sources.slice(0, 8).map((s) => `${s.source} : ${s.visits} visites, ${s.submitted} analyses, ${s.paid} payés`),
-    publications: posts.map((p) => `« ${p.topic} » (${p.channel}) : ${p.visitors} visites`),
+    publications: posts.map((p) => `« ${p.topic} » (${p.channel}) : ${p.paid} payés, ${p.calls} appels, ${p.leads} prospects, ${p.visitors} visites`),
     pubPayante: ads.map((a) => ({
       campagne: a.name,
       canal: AD_CHANNELS[a.channel]?.label ?? a.channel,

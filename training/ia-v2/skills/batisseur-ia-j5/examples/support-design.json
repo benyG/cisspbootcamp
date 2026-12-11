@@ -1,0 +1,113 @@
+{
+  "schema_version": "1.0",
+  "project_id": "support-interne-demo",
+  "day": 5,
+  "revision": 1,
+  "status": "validated",
+  "upstream": [
+    {
+      "day": 2,
+      "revision": 1
+    },
+    {
+      "day": 3,
+      "revision": 1
+    },
+    {
+      "day": 4,
+      "revision": 1
+    }
+  ],
+  "decisions": [
+    {
+      "id": "DEC-005",
+      "proposal": "Valider le périmètre de conception fictif",
+      "rationale": "Exemple pédagogique de transfert",
+      "status": "approved",
+      "source": "scénario fictif support interne"
+    }
+  ],
+  "assumptions": [
+    "Données synthétiques ; aucun test fonctionnel exécuté."
+  ],
+  "open_questions": [
+    "Confirmer les conditions de passage au réel après formation."
+  ],
+  "artifacts": [],
+  "evidence": [
+    {
+      "id": "E-005",
+      "test": "Réalisation fonctionnelle de la journée",
+      "status": "not_run",
+      "observation": "",
+      "reference": ""
+    }
+  ],
+  "validation": {
+    "confirmed": true,
+    "note": "Validation fictive de conception pour test du contrat uniquement."
+  },
+  "payload": {
+    "agents": [
+      {
+        "id": "A-002",
+        "description": "Agent de réponse",
+        "references": [
+          "A-001",
+          "T-002"
+        ],
+        "details": {
+          "mission": "Préparer réponse sourcée",
+          "permissions": [
+            "sandbox_write"
+          ]
+        }
+      }
+    ],
+    "workflows": [
+      {
+        "id": "W-001",
+        "description": "Tri puis réponse",
+        "references": [
+          "A-001",
+          "A-002"
+        ],
+        "details": {
+          "pattern": "sequential",
+          "end": "validation humaine"
+        }
+      }
+    ],
+    "handoffs": [
+      {
+        "id": "H-001",
+        "description": "Transfert de la classification",
+        "references": [
+          "A-001",
+          "A-002"
+        ],
+        "details": {
+          "required": [
+            "ticket_id",
+            "category",
+            "source"
+          ]
+        }
+      }
+    ],
+    "recovery": [
+      {
+        "id": "REC-001",
+        "description": "Reprise sans doublon",
+        "references": [
+          "W-001",
+          "T-002"
+        ],
+        "details": {
+          "key": "ticket_id",
+          "max_retries": 1
+        }
+      }
+    ]
+  }
+}

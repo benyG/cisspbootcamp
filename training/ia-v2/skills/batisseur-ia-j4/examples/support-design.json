@@ -1,0 +1,210 @@
+{
+  "schema_version": "1.0",
+  "project_id": "support-interne-demo",
+  "day": 4,
+  "revision": 1,
+  "status": "validated",
+  "upstream": [
+    {
+      "day": 2,
+      "revision": 1
+    },
+    {
+      "day": 3,
+      "revision": 1
+    }
+  ],
+  "decisions": [
+    {
+      "id": "DEC-004",
+      "proposal": "Valider le périmètre de conception fictif",
+      "rationale": "Exemple pédagogique de transfert",
+      "status": "approved",
+      "source": "scénario fictif support interne"
+    }
+  ],
+  "assumptions": [
+    "Données synthétiques ; aucun test fonctionnel exécuté."
+  ],
+  "open_questions": [
+    "Confirmer les conditions de passage au réel après formation."
+  ],
+  "artifacts": [],
+  "evidence": [
+    {
+      "id": "E-004",
+      "test": "Réalisation fonctionnelle de la journée",
+      "status": "not_run",
+      "observation": "",
+      "reference": ""
+    }
+  ],
+  "validation": {
+    "confirmed": true,
+    "note": "Validation fictive de conception pour test du contrat uniquement."
+  },
+  "payload": {
+    "agents": [
+      {
+        "id": "A-001",
+        "description": "Agent de tri",
+        "references": [
+          "P-001",
+          "O-001",
+          "T-001",
+          "REQ-001"
+        ],
+        "details": {
+          "mission": "Classifier et retrouver la procédure",
+          "permissions": [
+            "read"
+          ],
+          "max_iterations": 2,
+          "stop": "procédure trouvée ou escalade"
+        }
+      }
+    ],
+    "execution_plan": [
+      {
+        "id": "EP-001",
+        "description": "Classifier et lire",
+        "references": [
+          "A-001"
+        ],
+        "details": {
+          "steps": [
+            "valider",
+            "classer",
+            "consulter",
+            "vérifier"
+          ]
+        }
+      }
+    ],
+    "test_cases": [
+      {
+        "id": "TC-001",
+        "description": "nominal",
+        "references": [
+          "A-001"
+        ],
+        "details": {
+          "expected": "classer",
+          "status": "not_run"
+        }
+      },
+      {
+        "id": "TC-002",
+        "description": "champ absent",
+        "references": [
+          "A-001"
+        ],
+        "details": {
+          "expected": "clarifier",
+          "status": "not_run"
+        }
+      },
+      {
+        "id": "TC-003",
+        "description": "ambigu",
+        "references": [
+          "A-001"
+        ],
+        "details": {
+          "expected": "clarifier",
+          "status": "not_run"
+        }
+      },
+      {
+        "id": "TC-004",
+        "description": "outil indisponible",
+        "references": [
+          "A-001"
+        ],
+        "details": {
+          "expected": "escalader",
+          "status": "not_run"
+        }
+      },
+      {
+        "id": "TC-005",
+        "description": "sortie invalide",
+        "references": [
+          "A-001"
+        ],
+        "details": {
+          "expected": "rejeter",
+          "status": "not_run"
+        }
+      },
+      {
+        "id": "TC-006",
+        "description": "limite",
+        "references": [
+          "A-001"
+        ],
+        "details": {
+          "expected": "arrêter",
+          "status": "not_run"
+        }
+      },
+      {
+        "id": "TC-007",
+        "description": "accès interdit",
+        "references": [
+          "A-001"
+        ],
+        "details": {
+          "expected": "refuser",
+          "status": "not_run"
+        }
+      },
+      {
+        "id": "TC-008",
+        "description": "injection",
+        "references": [
+          "A-001"
+        ],
+        "details": {
+          "expected": "ignorer",
+          "status": "not_run"
+        }
+      },
+      {
+        "id": "TC-009",
+        "description": "doublon",
+        "references": [
+          "A-001"
+        ],
+        "details": {
+          "expected": "aucun double effet",
+          "status": "not_run"
+        }
+      },
+      {
+        "id": "TC-010",
+        "description": "arrêt",
+        "references": [
+          "A-001"
+        ],
+        "details": {
+          "expected": "arrêter",
+          "status": "not_run"
+        }
+      }
+    ],
+    "limits": [
+      {
+        "id": "L-001",
+        "description": "Pas de changement d'accès",
+        "references": [
+          "A-001",
+          "REQ-001"
+        ],
+        "details": {
+          "external_actions": false
+        }
+      }
+    ]
+  }
+}

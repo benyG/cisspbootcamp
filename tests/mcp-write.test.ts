@@ -12,7 +12,7 @@ const db = vi.hoisted(() => ({
   analystReport: { findUnique: vi.fn(async () => null as unknown), update: vi.fn(async () => ({})) },
   seatHold: { findUnique: vi.fn(async () => null as unknown) },
   marketingVideo: { findMany: vi.fn(async () => [] as unknown[]) },
-  marketingAnimation: { findUnique: vi.fn(async () => null as unknown), update: vi.fn(async (a: { data: object }) => ({ ...ANIM, ...a.data })), findMany: vi.fn(async () => []), updateMany: vi.fn(async () => ({ count: 0 })) },
+  marketingAnimation: { findFirst: vi.fn(async () => null as unknown), findUnique: vi.fn(async () => null as unknown), update: vi.fn(async (a: { data: object }) => ({ ...ANIM, ...a.data })), findMany: vi.fn(async () => []), updateMany: vi.fn(async () => ({ count: 0 })) },
   $transaction: vi.fn(async (ops: unknown) => ops),
 }));
 vi.mock("@/lib/db", () => ({ prisma: db }));
@@ -45,7 +45,7 @@ describe("MCP write tools", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("is lot 2: write level, object schemas without top-level unions", () => {
-    expect(WRITE_TOOLS.length).toBe(17);
+    expect(WRITE_TOOLS.length).toBe(19);
     expect(WRITE_TOOLS.every((t) => t.level === "write")).toBe(true);
     for (const t of toolListing(WRITE_TOOLS)) {
       expect(t.inputSchema.type).toBe("object");
@@ -92,11 +92,23 @@ describe("MCP write tools", () => {
     expect((await call("edit_post", { postId: 1, text: "Texte avec li-abc123 dedans" })).error).toBe(false);
   });
 
+  it("schedule_post sends the post with its visual, and the carousel only on LinkedIn with its PDF (10/12)", async () => {
+    expect((await call("schedule_post", { postId: 1, day: "2026-11-12", carousel: true })).text).toContain("animationId");
+    db.marketingPost.findUnique.mockResolvedValueOnce({ channel: "facebook" });
+    db.marketingAnimation.findFirst.mockResolvedValueOnce({ carouselPathname: "c.pdf" });
+    expect((await call("schedule_post", { postId: 1, day: "2026-11-12", animationId: 4, carousel: true })).text).toContain("document LinkedIn");
+    db.marketingPost.findUnique.mockResolvedValueOnce({ channel: "linkedin" }).mockResolvedValueOnce({ channel: "linkedin", linkedinUrn: null, publishedAt: null });
+    db.marketingAnimation.findFirst.mockResolvedValueOnce({ carouselPathname: "c.pdf" }).mockResolvedValueOnce({ id: 4 });
+    expect((await call("schedule_post", { postId: 1, day: "2026-11-12", animationId: 4, carousel: true })).error).toBe(false);
+    expect(db.marketingPost.update).toHaveBeenCalledWith({ where: { id: 1 }, data: expect.objectContaining({ scheduledAnimationId: 4, scheduledImageId: null }) });
+    expect(db.marketingPost.update).toHaveBeenCalledWith({ where: { id: 1 }, data: { media: "carousel" } });
+  });
+
   it("schedule_post refuses a past day and plans a LinkedIn post", async () => {
     expect((await call("schedule_post", { postId: 1, day: "2026-11-01" })).text).toBe("Date passée ou invalide.");
     db.marketingPost.findUnique.mockResolvedValueOnce({ channel: "linkedin", linkedinUrn: null, publishedAt: null });
     expect((await call("schedule_post", { postId: 1, day: "2026-11-12" })).error).toBe(false);
-    expect(db.marketingPost.update).toHaveBeenCalledWith({ where: { id: 1 }, data: { scheduledFor: new Date("2026-11-12T00:00:00Z"), scheduledImageId: null, publishError: null, autoDraft: false } });
+    expect(db.marketingPost.update).toHaveBeenCalledWith({ where: { id: 1 }, data: { scheduledFor: new Date("2026-11-12T00:00:00Z"), scheduledImageId: null, scheduledAnimationId: null, publishError: null, autoDraft: false } });
   });
 
   it("promo_codes checks its fields and switches a code off", async () => {

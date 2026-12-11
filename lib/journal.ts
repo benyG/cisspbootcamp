@@ -71,8 +71,25 @@ export const JOURNAL_LABELS: Record<string, string> = {
   mcp_delegation_saved: "Délégation de l’agent modifiée",
   pilot_run: "Passage du pilote automatique",
   pilot_settings_saved: "Pilote automatique réglé",
+  cycle_written: "Cycle de la semaine écrit (Claude)",
+  cycle_content: "Contenus du cycle écrits (ChatGPT)",
+  cycle_plan_update: "Action du plan mise à jour",
+  cycle_settings_saved: "Cadre stratégique modifié",
+  cycle_adjusted: "Point du jour : plan ajusté",
+  cycle_adjustment_decided: "Ajustement du plan accepté ou refusé",
+  cycle_adjustment_reverted: "Ajustement du plan annulé",
+  cycle_adjust_settings_saved: "Périmètre des ajustements modifié",
+  cycle_closed: "Bilan de la semaine écrit (Claude)",
+  cycle_memory_edited: "Mémoire du système modifiée",
+  cycle_autopublish: "Publication autonome : post programmé ou laissé à Ben",
+  cycle_publish_settings_saved: "Publication autonome réglée",
+  meta_connected: "Facebook et Instagram connectés",
+  meta_disconnected: "Facebook et Instagram déconnectés",
+  control_level_set: "Autonomie réglée (tour de contrôle)",
   admin_reminder: "Rappel administratif envoyé",
   morning_digest: "E-mail du matin envoyé",
+  integration_alert: "Alerte : un service externe est en erreur",
+  integration_recovered: "Service externe rétabli",
 };
 
 export const JOURNAL_CATEGORIES = {
@@ -80,8 +97,8 @@ export const JOURNAL_CATEGORIES = {
   sales: { label: "Ventes", match: (t: string) => /^(registration|registered|payment|balance|seat|service|moved|call_|scanner)/.test(t) },
   playbooks: { label: "Playbooks", match: (t: string) => t.startsWith("playbook_") || t === "campaign_done" },
   ai: { label: "IA", match: (t: string) => t.startsWith("ai_") || t === "market_watch" || t === "analyst_done" },
-  mcp: { label: "Claude (MCP)", match: (t: string) => t.startsWith("mcp_") || t.startsWith("pilot_") },
-  admin: { label: "Administratif", match: (t: string) => t.startsWith("admin_") || t === "morning_digest" },
+  mcp: { label: "Claude (MCP)", match: (t: string) => t.startsWith("mcp_") || t.startsWith("pilot_") || t.startsWith("cycle_") },
+  admin: { label: "Administratif", match: (t: string) => t.startsWith("admin_") || t.startsWith("integration_") || t === "morning_digest" },
 } as const;
 export type JournalCategory = keyof typeof JOURNAL_CATEGORIES;
 

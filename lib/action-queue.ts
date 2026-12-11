@@ -10,6 +10,11 @@ import { HOT_LEAD_THRESHOLD, REVIEW_SLA_HOURS, hoursSince } from "@/lib/followup
 import { BALANCE_ALERT_DAYS, balanceAlert, firstDueUsd } from "@/lib/installments";
 import { leadVars, loadTemplate, renderTemplate, waMeLink } from "@/lib/messaging/templates";
 import { KEEP_DAYS, outputSchema, readDecisions } from "@/lib/analyst/rules";
+import { adjustmentsWaiting } from "@/lib/cycle/adjust-server";
+import { readyPosts } from "@/lib/cycle/publish-server";
+import { benItemsDue } from "@/lib/cycle/server";
+
+const CYCLE_DAYS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
 import { buildCampaignPlan, dueActions, readCampaign } from "@/lib/campaign";
 import { unfinishedCallDue } from "@/lib/playbooks/rules";
 import { countryLabel, quoteSummary } from "@/lib/quotes";
@@ -29,6 +34,9 @@ export type QueueItem =
   | { kind: "drafts"; cohortId: number; cohortName: string; count: number }
   | { kind: "campaign"; cohortId: number; key: string; cohortName: string; text: string; by: string; href: string | null; dueLabel: string }
   | { kind: "analyst"; week: string; rank: number; title: string; action: string; watch: string }
+  | { kind: "cycle"; itemId: string; title: string; details: string; dayLabel: string; note: string | null }
+  | { kind: "cycle_adjust"; id: number; text: string; why: string; reason: string }
+  | { kind: "ready_post"; postId: number; cohortId: number | null; channel: string; day: string; firstLine: string; media: string }
   | { kind: "mcp"; count: number; oldest: Date }
   | { kind: "balance"; registrationId: number; leadId: number; name: string; reference: string; balanceUsd: number; cohortName: string; startsAt: Date; started: boolean; whatsapp: string | null }
   | { kind: "hot"; leadId: number; name: string; heat: number; readiness: string | null; waLink: string | null; email: string; inviteBody: string }
@@ -135,6 +143,12 @@ export async function loadQueue(now = new Date()): Promise<{ items: QueueItem[];
   // Campaign plans (lot 5): the actions to validate whose date has come.
   for (const c of await campaignActions(now)) items.push(c);
   for (const a of await analystActions(now).catch(() => [])) items.push(a);
+  // The week's plan (lot 4c): what is Ben's, due today or before.
+  for (const p of await benItemsDue(now).catch(() => [])) items.push({ kind: "cycle", itemId: p.id, title: p.title, details: p.details, dayLabel: CYCLE_DAYS[p.day] ?? "", note: p.note ?? null });
+  // Complete posts for WhatsApp (lot 5b): text and visual made, Ben posts them in one gesture.
+  for (const p of await readyPosts(now).catch(() => [])) items.push({ kind: "ready_post", ...p });
+  // The closed loop (lot 4d): adjustments outside the system's perimeter, waiting for Ben.
+  for (const a of await adjustmentsWaiting(now).catch(() => [])) items.push({ kind: "cycle_adjust", id: a.id, text: a.text, why: a.why, reason: a.reason });
 
   // Playbook "inscription non finalisée" (lot 3): e-mailed 3 days ago, still unpaid: Ben calls.
   for (const u of await unfinishedCalls(now)) items.push(u);

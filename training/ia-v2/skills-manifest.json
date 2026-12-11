@@ -1,0 +1,37 @@
+[
+  {
+    "day": 2,
+    "version": "1.0.0-rc.4",
+    "file": "batisseur-ia-j2-1.0.0-rc.4.zip",
+    "sha256": "73cc74ab5ac4880fc82c91b2f9412c3ee5cbf25f3b7f981d953035d2b78edd16",
+    "bytes": 30867
+  },
+  {
+    "day": 3,
+    "version": "1.0.0-rc.4",
+    "file": "batisseur-ia-j3-1.0.0-rc.4.zip",
+    "sha256": "1986d9de2a4addd3185cbba8de385f7cf107d8cb228572326830696758283246",
+    "bytes": 28056
+  },
+  {
+    "day": 4,
+    "version": "1.0.0-rc.4",
+    "file": "batisseur-ia-j4-1.0.0-rc.4.zip",
+    "sha256": "1e29c5a5d87514abde0563d4f88c94cf084bb82c55b8f081adb6411b472d7e78",
+    "bytes": 29784
+  },
+  {
+    "day": 5,
+    "version": "1.0.0-rc.4",
+    "file": "batisseur-ia-j5-1.0.0-rc.4.zip",
+    "sha256": "00e1122b5a444b12d06ba59aba13832bdffe55d3dc838bca8ba59f644e999522",
+    "bytes": 25367
+  },
+  {
+    "day": 6,
+    "version": "1.0.0-rc.4",
+    "file": "batisseur-ia-j6-1.0.0-rc.4.zip",
+    "sha256": "a185dae80d1ee616829962a6c13c6f851a3a0b418c22a9ae02bcc74b004b9e8c",
+    "bytes": 32586
+  }
+]

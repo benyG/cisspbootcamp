@@ -6,7 +6,10 @@ import { decrypt, loadKey } from "@/lib/crypto";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { iaDomain } from "@/lib/ia-domain";
-import { linkedinConfigured } from "@/lib/linkedin";
+import type { AlertCause } from "@/lib/integration-alerts";
+import { EXPIRY_WARNING_DAYS, linkedinConfigured } from "@/lib/linkedin";
+import { BUDGET_WARN_SHARE, VOICE_PROBE_KEY, VOICE_PROBE_TEXT, WAKE_FIX, WAKE_KEY, ago, budgetVerdict, resolveVoiceProbe, resolveWake, voiceProbeDue, wakeVerdict } from "@/lib/loop-health";
+import { metaConfigured } from "@/lib/meta";
 import { MARKETING_MODEL } from "@/lib/marketing/ai";
 
 /**
@@ -18,7 +21,12 @@ import { MARKETING_MODEL } from "@/lib/marketing/ai";
  */
 
 export type Status = "ok" | "warn" | "fail" | "off";
-export type CheckResult = { id: string; name: string; role: string; status: Status; detail: string; fix?: string[]; href?: string; ms?: number };
+/**
+ * `alert`: a warning that must still e-mail Ben through the incident system
+ * (lib/integration-alerts-server.ts), e.g. LinkedIn expiring within 7 days.
+ * `cause`: the incident's cause when the detail's words would not say it.
+ */
+export type CheckResult = { id: string; name: string; role: string; status: Status; detail: string; fix?: string[]; href?: string; ms?: number; alert?: boolean; cause?: AlertCause };
 type Check = { id: string; name: string; role: string; href?: string; run: () => Promise<Omit<CheckResult, "id" | "name" | "role">> };
 
 const TIMEOUT_MS = 8_000;
@@ -139,7 +147,25 @@ export const CHECKS: Check[] = [
       if (res.status === 401) return { status: "fail", detail: "LinkedIn refuse l’accès enregistré.", fix: ["Admin › Paramètres › LinkedIn › Reconnecter."] };
       if (!res.ok) return { status: "warn", detail: `LinkedIn a répondu ${res.status}.` };
       const days = Math.floor((credential.expiresAt.getTime() - Date.now()) / DAY_MS);
-      return days < 7 ? { status: "warn", detail: `Connecté (${credential.name}), expire dans ${days} jour${days > 1 ? "s" : ""}.`, fix: ["Admin › Paramètres › LinkedIn › Reconnecter dès maintenant."] } : { status: "ok", detail: `Connecté (${credential.name}), encore ${days} jours.` };
+      return days < EXPIRY_WARNING_DAYS ? { status: "warn", alert: true, cause: "reconnect", detail: `Connecté (${credential.name}), expire dans ${days} jour${days > 1 ? "s" : ""} : les publications programmées échoueront ensuite.`, fix: ["Admin › Paramètres › LinkedIn › Reconnecter dès maintenant (LinkedIn limite la connexion à 60 jours)."] } : { status: "ok", detail: `Connecté (${credential.name}), encore ${days} jours.` };
+    },
+  },
+  {
+    id: "meta",
+    name: "Facebook et Instagram",
+    role: "Publication sur la Page Facebook et le compte Instagram (lot 8)",
+    href: "/admin/parametres/meta",
+    run: async () => {
+      if (!metaConfigured()) return { status: "off", detail: "Application Meta non configurée : rien ne se publie sur Facebook ni Instagram.", fix: ["Suivez docs/SETUP-META.md (30 à 45 minutes).", vercelEnv(["META_APP_ID", "META_APP_SECRET"])] };
+      const credential = await prisma.metaCredential.findUnique({ where: { id: 1 } });
+      if (!credential) return { status: "warn", detail: "Aucune Page connectée : rien ne se publie seul.", fix: ["Admin › Paramètres › Facebook et Instagram › Connecter."] };
+      const token = decrypt(credential.pageTokenSealed, loadKey(env.GOOGLE_TOKEN_ENCRYPTION_KEY));
+      const res = await timed(`https://graph.facebook.com/${env.META_GRAPH_VERSION}/${credential.pageId}?${new URLSearchParams({ fields: "id,name", access_token: token })}`);
+      if (res.status === 400 || res.status === 401 || res.status === 403) return { status: "fail", detail: "Meta refuse l’accès enregistré à la Page.", fix: ["Admin › Paramètres › Facebook et Instagram › Reconnecter, en acceptant toutes les autorisations."] };
+      if (!res.ok) return { status: "warn", detail: `Meta a répondu ${res.status}.` };
+      return credential.igUserId
+        ? { status: "ok", detail: `Page « ${credential.pageName} » et Instagram @${credential.igUsername ?? "lié"} connectés.` }
+        : { status: "warn", detail: `Page « ${credential.pageName} » connectée, mais aucun compte Instagram professionnel lié : Instagram ne reçoit rien.`, fix: ["Liez le compte Instagram à la Page (docs/SETUP-META.md, étape 1), puis Reconnecter."] };
     },
   },
   {
@@ -147,19 +173,13 @@ export const CHECKS: Check[] = [
     name: "IA de rédaction ChatGPT (OpenAI)",
     role: "Rédaction du Studio : posts, fiches, relances, animations (ChatGPT par défaut)",
     run: async () => {
-      if (!set("OPENAI_API_KEY")) return { status: "fail", detail: "OPENAI_API_KEY manquant : le Studio écrit avec ChatGPT par défaut et ne peut rien rédiger. Ajoutez la clé, ou choisissez Claude dans le Studio.", fix: ["platform.openai.com › API keys : créez une clé.", vercelEnv(["OPENAI_API_KEY", "OPENAI_MODEL"])] };
+      if (!set("OPENAI_API_KEY")) return { status: "fail", detail: "OPENAI_API_KEY manquant : toutes les communications s'écrivent avec ChatGPT, rien ne peut être rédigé. Ajoutez la clé.", fix: ["platform.openai.com › API keys : créez une clé.", vercelEnv(["OPENAI_API_KEY", "OPENAI_MODEL"])] };
       const base = (process.env.OPENAI_BASE_URL ?? "https://api.openai.com").replace(/\/$/, "");
       const res = await timed(`${base}/v1/models`, { headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}` } });
       if (res.status === 401) return { status: "fail", detail: "OpenAI refuse la clé.", fix: ["platform.openai.com › API keys : créez une nouvelle clé.", vercelEnv(["OPENAI_API_KEY"])] };
       if (!res.ok) return { status: "warn", detail: `OpenAI a répondu ${res.status}.` };
       return { status: "ok", detail: "Clé acceptée. Le modèle se choisit dans le Studio (ou OPENAI_MODEL)." };
     },
-  },
-  {
-    id: "meta",
-    name: "Facebook / Instagram (Meta)",
-    role: "Publication sur Facebook",
-    run: async () => ({ status: "off", detail: "Pas encore branché : en attente de la validation de l’application par Meta. Publication à la main en attendant." }),
   },
   {
     id: "minimax",
@@ -237,6 +257,72 @@ export const CHECKS: Check[] = [
       if (res.status === 401) return { status: "fail", detail: "GitHub refuse le jeton (expiré ou révoqué).", fix: steps };
       if (!res.ok) return { status: "fail", detail: `GitHub ne trouve pas le workflow de rendu (HTTP ${res.status}) : jeton sans accès au dépôt ${repo}, ou workflow absent de main.`, fix: steps };
       return { status: "ok", detail: `Workflow de rendu accessible sur ${repo}.` };
+    },
+  },
+  {
+    id: "wake",
+    name: "Réveil automatique",
+    role: "Fait tourner la boucle : cycle, point du jour, pilote, publication, rappels, e-mail du matin",
+    run: async () => {
+      // Every pass of /api/cron/reminders is recorded with its source (lot 7a, lib/loop-health-server.ts).
+      const row = await prisma.siteSetting.findUnique({ where: { key: WAKE_KEY } });
+      const wake = resolveWake(row?.value);
+      const now = new Date();
+      const { verdict, lastFrequentAt } = wakeVerdict(wake, now);
+      if (verdict === "ok") return { status: "ok", detail: `Passage toutes les 15 min (GitHub), dernier ${ago(lastFrequentAt, now)}. Passage quotidien Vercel : ${ago(wake.lastVercelAt, now)}.` };
+      if (verdict === "warn") return { status: "warn", alert: true, cause: "stalled", detail: `Seul le passage quotidien de Vercel arrive (${ago(wake.lastVercelAt, now)}) ; passage GitHub toutes les 15 min : ${ago(lastFrequentAt, now)}. La boucle ne tourne qu’une fois par jour et les rappels partent en retard.`, fix: WAKE_FIX };
+      return { status: "fail", cause: "stalled", detail: wake.lastAt ? `Aucun passage depuis ${ago(wake.lastAt, now).replace("il y a ", "")} : rien ne tourne seul.` : "Aucun passage enregistré : rien ne tourne seul.", fix: [...WAKE_FIX, "Vercel › projet cisspbootcamp › Settings › Cron Jobs : vérifiez que les tâches sont activées (passage quotidien de secours, 07:05 UTC)."] };
+    },
+  },
+  {
+    id: "ai_budget",
+    name: "Budget IA du mois",
+    role: "Cycle, point du jour, pilote, rédaction : tout appel IA s’arrête au plafond",
+    href: "/admin/garde-fous",
+    run: async () => {
+      const { aiSpendThisMonth } = await import("@/lib/ai-usage-server");
+      const spend = await aiSpendThisMonth();
+      const { verdict, pct } = budgetVerdict(spend.spentUsd, spend.budgetUsd);
+      const line = `${spend.spentUsd.toFixed(2)} USD sur ${spend.budgetUsd} USD (${pct} %)`;
+      const fix = ["Admin › Garde-fous › Budget IA du mois : relevez le plafond, ou attendez le 1er du mois."];
+      if (verdict === "fail") return { status: "fail", cause: "budget", detail: `Plafond atteint : ${line}. Plus aucun appel IA ne part, la boucle est à l’arrêt.`, fix };
+      if (verdict === "warn") return { status: "warn", detail: `${line} : plus de ${Math.round(BUDGET_WARN_SHARE * 100)} % consommés.`, fix };
+      return { status: "ok", detail: line + "." };
+    },
+  },
+  {
+    id: "voice",
+    name: "Voix off (MiniMax)",
+    role: "Voix des vidéos animées",
+    run: async () => {
+      if (!set("MINIMAX_API_KEY")) return { status: "off", detail: "MiniMax non configuré : vidéos sans voix." };
+      if (process.env.MINIMAX_VOICE_PROBE === "off") return { status: "off", detail: "Test quotidien de la voix désactivé (MINIMAX_VOICE_PROBE=off)." };
+      // One very short sentence a day at most (lot 7b): the only check that spends, a fraction of a cent.
+      const now = new Date();
+      const save = (value: object) => prisma.siteSetting.upsert({ where: { key: VOICE_PROBE_KEY }, create: { key: VOICE_PROBE_KEY, value }, update: { value } });
+      let probe = resolveVoiceProbe((await prisma.siteSetting.findUnique({ where: { key: VOICE_PROBE_KEY } }))?.value);
+      // The voice and model in use (same defaults as lib/minimax.ts): a change is tested at once, not after an hour.
+      const setting = `${process.env.MINIMAX_VOICE_ID?.trim() || "French_MaleNarrator"}|${process.env.MINIMAX_SPEECH_MODEL?.trim() || "speech-02-hd"}`;
+      if (voiceProbeDue(probe, now, setting)) {
+        const day = now.toISOString().slice(0, 10);
+        await save({ day, at: now.toISOString(), ok: null, error: null, setting });
+        const { generateSpeech } = await import("@/lib/minimax");
+        // Bounded: the hourly watch must not wait on a slow synthesis.
+        const r = await Promise.race([generateSpeech(VOICE_PROBE_TEXT), new Promise<{ ok: false; error: string }>((resolve) => setTimeout(() => resolve({ ok: false, error: "pas de réponse en 25 s" }), 25_000))]);
+        probe = { day, at: new Date().toISOString(), ok: r.ok, error: r.ok ? (r.fellBack ? `fallback:${r.fellBack}` : null) : r.error.slice(0, 200), setting };
+        await save(probe);
+        // A voice that works again closes its alert, whatever the cause (« crédit épuisé » included).
+        if (r.ok) await (await import("@/lib/integration-alerts-server")).reportIntegrationSuccess("voice", undefined, now);
+      }
+      if (!probe || probe.ok === null) return { status: "ok", detail: "Test de la voix en cours." };
+      if (!probe.ok && /voice id/i.test(probe.error ?? "")) {
+        // The key works; the voice identifier does not exist on this account: list the French ones it has.
+        const voices = await (await import("@/lib/minimax")).frenchVoices().catch(() => [] as string[]);
+        return { status: "fail", cause: "provider_down", detail: `La clé MiniMax fonctionne, mais l’identifiant de voix MINIMAX_VOICE_ID n’existe pas sur ce compte (test ${ago(probe.at, now)}).`, fix: [voices.length ? `Voix françaises de votre compte : ${voices.join(" · ")}. Copiez l’un de ces identifiants tel quel (sans espace).` : "minimax.io › Audio › Voice Library : copiez l’identifiant (voice_id) d’une voix française, pas son nom affiché.", vercelEnv(["MINIMAX_VOICE_ID"]) + " Ou supprimez la variable : la voix française par défaut est alors utilisée.", "Le test se refait chaque heure tant qu’il échoue ; vous recevrez un e-mail « rétabli »."] };
+      }
+      if (!probe.ok) return { status: "fail", cause: /refus/i.test(probe.error ?? "") ? "invalid_key" : /solde|balance|crédit|quota/i.test(probe.error ?? "") ? "no_credit" : "provider_down", detail: `La voix ne répond pas (test ${ago(probe.at, now)}) : ${probe.error}`, fix: ["minimax.io › Platform : vérifiez la clé et le solde du compte.", vercelEnv(["MINIMAX_API_KEY", "MINIMAX_VOICE_ID", "MINIMAX_SPEECH_MODEL"]), "Le test se refait chaque heure tant qu’il échoue ; vous recevrez un e-mail « rétabli »."] };
+      if (probe.error?.startsWith("fallback:")) return { status: "warn", detail: `La voix « ${probe.error.slice(9)} » n’existe pas sur ce compte MiniMax : la voix française par défaut est utilisée à la place (test ${ago(probe.at, now)}). Les vidéos ont bien leur voix off.`, fix: ["Pour garder la voix par défaut : supprimez MINIMAX_VOICE_ID sur Vercel. Pour une autre voix : copiez un identifiant de la page MiniMax (voice_id), puis Redeploy."] };
+      return { status: "ok", detail: `Voix testée ${ago(probe.at, now)} (une phrase courte, une fois par jour au plus).` };
     },
   },
   {

@@ -48,15 +48,15 @@ describe("buildPrompt", () => {
 });
 
 describe("draftSalesMessage", () => {
-  it("retombe sur le gabarit sans clé API, sans appel réseau", async () => {
-    const saved = process.env.ANTHROPIC_API_KEY;
-    delete process.env.ANTHROPIC_API_KEY;
+  it("retombe sur le gabarit sans clé ChatGPT, sans appel réseau", async () => {
+    const saved = process.env.OPENAI_API_KEY;
+    delete process.env.OPENAI_API_KEY;
     try {
       const result = await draftSalesMessage(input);
       expect(result.source).toBe("template");
       expect(result.text).toMatch(/^Bonjour Awa,/);
     } finally {
-      if (saved) process.env.ANTHROPIC_API_KEY = saved;
+      if (saved) process.env.OPENAI_API_KEY = saved;
     }
   });
 });

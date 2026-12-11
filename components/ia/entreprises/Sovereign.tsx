@@ -8,9 +8,9 @@ import { useZone } from "./zone";
 
 /** Where the data goes in each mode (Ben, 24/11): the arrow to the provider disappears on site. */
 const MODES: Record<Hosting, { flow: [boolean, boolean]; out: string; text: string; fit: string }> = {
-  cloud: { flow: [true, true], out: "Réduites au nécessaire, transfert déclaré", text: "Les meilleurs modèles hébergés, sur vos comptes, avec un plafond de dépense.", fit: "PME, service client, ventes, pilotage" },
-  hybrid: { flow: [true, false], out: "Aucune donnée sensible", text: "Un modèle installé chez vous pour le sensible ; les modèles hébergés pour le reste.", fit: "Cabinets, finance, ressources humaines" },
-  onsite: { flow: [false, false], out: "Aucune", text: "Un modèle ouvert sur votre serveur, dans votre réseau. Il fonctionne même sans internet.", fit: "Santé, banque, assurance, administration" },
+  cloud: { flow: [true, true], out: "Selon les flux et exigences applicables", text: "Des modèles hébergés sélectionnés selon vos usages et vos contraintes de coûts.", fit: "PME, service client, ventes, pilotage" },
+  hybrid: { flow: [true, false], out: "Selon la séparation des données définie", text: "Des traitements locaux et hébergés répartis selon la sensibilité des données.", fit: "Cabinets, finance, ressources humaines" },
+  onsite: { flow: [false, false], out: "Aucune pour les traitements isolés", text: "Un modèle ouvert sur votre serveur, dans votre réseau. Un fonctionnement hors ligne est possible selon les intégrations retenues.", fit: "Santé, banque, assurance, administration" },
 };
 
 export function HostingModes() {

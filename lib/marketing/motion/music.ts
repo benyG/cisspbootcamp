@@ -6,6 +6,8 @@
  * the browser so the preview and the MP4 carry the same sound.
  */
 
+import type { Cue } from "./sfx";
+
 export const MUSIC = {
   none: { label: "Sans musique" },
   calme: { label: "Calme (nappes douces)" },
@@ -75,12 +77,18 @@ export function masterGain(t: number, seconds: number, rise: boolean): number {
   return MASTER * fadeIn * fadeOut * build;
 }
 
-/** Renders the music in the browser (OfflineAudioContext), stereo, exactly `seconds` long. */
-export async function renderMusic(key: MusicKey, seconds: number, sampleRate = MUSIC_SAMPLE_RATE): Promise<AudioBuffer | null> {
-  if (key === "none" || typeof OfflineAudioContext === "undefined") return null;
-  const m = MOODS[key];
+/** Renders the music in the browser (OfflineAudioContext), stereo, exactly `seconds` long, with the sound cues if any. */
+export async function renderMusic(key: MusicKey, seconds: number, sampleRate = MUSIC_SAMPLE_RATE, cues: readonly Cue[] = []): Promise<AudioBuffer | null> {
+  if ((key === "none" && !cues.length) || typeof OfflineAudioContext === "undefined") return null;
   const length = Math.ceil(seconds * sampleRate);
   const ctx = new OfflineAudioContext(2, length, sampleRate);
+  const noise = ctx.createBuffer(1, Math.ceil(0.6 * sampleRate), sampleRate);
+  const data = noise.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  // Alone, the cues can be louder; under music they stay behind it.
+  if (cues.length) playCues(ctx, noise, cues, seconds, key === "none" ? SFX_ALONE : SFX_LEVEL);
+  if (key === "none") return ctx.startRendering();
+  const m = MOODS[key];
 
   const master = ctx.createGain();
   master.gain.setValueAtTime(0, 0);
@@ -95,10 +103,6 @@ export async function renderMusic(key: MusicKey, seconds: number, sampleRate = M
   delay.connect(feedback).connect(delay);
   delay.connect(wet).connect(master);
   master.connect(ctx.destination);
-
-  const noise = ctx.createBuffer(1, Math.ceil(0.1 * sampleRate), sampleRate);
-  const data = noise.getChannelData(0);
-  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
 
   for (const n of score(key, seconds)) {
     const end = Math.min(n.at + n.dur, seconds);
@@ -157,4 +161,84 @@ export async function renderMusic(key: MusicKey, seconds: number, sampleRate = M
     o.stop(end + 0.05);
   }
   return ctx.startRendering();
+}
+
+/** Level of the sound cues: under the picture, never in front of the music. */
+const SFX_LEVEL = 0.32;
+/** Without music, the cues are the whole soundtrack. */
+const SFX_ALONE = 1.6;
+
+/** A pentatonic step above E5 for ticks in a series: each item lands a note higher. */
+const TICK_MIDI = [76, 79, 81, 83, 86, 88];
+
+/** Synthesised cues: filtered noise for the moves, short sines for the landings, two bells for a reveal. */
+function playCues(ctx: OfflineAudioContext, noise: AudioBuffer, cues: readonly Cue[], seconds: number, level: number) {
+  const bus = ctx.createGain();
+  bus.gain.value = level;
+  bus.connect(ctx.destination);
+  const pan = (x: number) => {
+    const p = ctx.createStereoPanner();
+    p.pan.value = x;
+    p.connect(bus);
+    return p;
+  };
+  const tone = (at: number, from: number, to: number, dur: number, level: number, type: OscillatorType, out: AudioNode) => {
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(from, at);
+    if (to !== from) o.frequency.exponentialRampToValueAtTime(to, at + dur * 0.8);
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(level, at + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    o.connect(g).connect(out);
+    o.start(at);
+    o.stop(at + dur + 0.02);
+  };
+  const air = (at: number, dur: number, from: number, to: number, level: number, out: AudioNode, type: BiquadFilterType = "bandpass") => {
+    const s = ctx.createBufferSource();
+    s.buffer = noise;
+    const f = ctx.createBiquadFilter();
+    f.type = type;
+    f.Q.value = 0.9;
+    f.frequency.setValueAtTime(from, at);
+    f.frequency.exponentialRampToValueAtTime(to, at + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(level, at + dur * 0.45);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    s.connect(f).connect(g).connect(out);
+    s.start(at);
+    s.stop(at + dur + 0.02);
+  };
+  cues.forEach((c, i) => {
+    const at = Math.max(0.01, c.at);
+    if (at > seconds - 0.05) return;
+    const side = pan(i % 2 ? 0.25 : -0.25);
+    switch (c.kind) {
+      case "whoosh":
+        air(Math.max(0.01, at - 0.18), 0.42, 350, 2800, 0.5, side);
+        break;
+      case "swipe":
+        air(Math.max(0.01, at - 0.06), 0.22, 1200, 5200, 0.35, side);
+        break;
+      case "shimmer":
+        air(at, 0.45, 5000, 9000, 0.22, side, "highpass");
+        tone(at, 1760, 1760, 0.5, 0.08, "sine", side);
+        break;
+      case "tick":
+        tone(at, freq(TICK_MIDI[c.step % TICK_MIDI.length]!), freq(TICK_MIDI[c.step % TICK_MIDI.length]!), 0.07, 0.35, "sine", side);
+        break;
+      case "pop":
+        tone(at, 520, 880, 0.09, 0.4, "sine", side);
+        break;
+      case "drop":
+        tone(at, 620, 190, 0.16, 0.45, "triangle", side);
+        break;
+      case "chime":
+        tone(at, freq(88), freq(88), 0.9, 0.22, "sine", bus);
+        tone(at + 0.07, freq(95), freq(95), 0.8, 0.16, "sine", bus);
+        break;
+    }
+  });
 }

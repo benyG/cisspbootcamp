@@ -1,6 +1,5 @@
 import type { Prisma } from "@prisma/client";
 
-import { calendarHealth } from "@/lib/calendar/google";
 import { formatAdmissionDeadline, isAdmissionOpen } from "@/lib/cohorts";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
@@ -10,7 +9,7 @@ import { sendEmail } from "@/lib/messaging/email";
 import { forecastSentence, stateLabel } from "@/lib/pilotage";
 import { cohortTitle, loadPilotCohorts } from "@/lib/pilotage-server";
 import { leadsUnderPressure } from "@/lib/guardrails-server";
-import { HEALTH_REPEAT_HOURS, MAX_PROSPECT_EMAILS_PER_RUN, type Mode, PLAYBOOK_IDS, PLAYBOOKS, type PlaybookId, UNFINISHED_MAX_DAYS, catchUpPack, healthProblems, lateAlertDue, mayContact, resolveModes, unfinishedDue } from "@/lib/playbooks/rules";
+import { MAX_PROSPECT_EMAILS_PER_RUN, type Mode, PLAYBOOK_IDS, PLAYBOOKS, type PlaybookId, UNFINISHED_MAX_DAYS, catchUpPack, lateAlertDue, mayContact, resolveModes, unfinishedDue } from "@/lib/playbooks/rules";
 import { planContent } from "@/lib/playbooks/content";
 import { planFull, planHot, planLastCall, planOpening, planWrapup } from "@/lib/playbooks/cycle";
 import { PROGRAMS, type ProgramCode } from "@/lib/programs";
@@ -25,7 +24,6 @@ import { PROGRAMS, type ProgramCode } from "@/lib/programs";
  */
 
 const DAY_MS = 86_400_000;
-const HOUR_MS = 3_600_000;
 const MODES_KEY = "playbooks";
 
 export type Step = {
@@ -46,29 +44,6 @@ export async function loadModes(): Promise<Record<PlaybookId, Mode>> {
 export async function saveMode(id: PlaybookId, mode: Mode): Promise<void> {
   const modes = { ...(await loadModes()), [id]: mode };
   await prisma.siteSetting.upsert({ where: { key: MODES_KEY }, create: { key: MODES_KEY, value: modes }, update: { value: modes } });
-}
-
-/* ---------- Santé technique ---------- */
-
-export async function planHealth(now: Date): Promise<Step[]> {
-  const [calendar, linkedin, recent] = await Promise.all([
-    calendarHealth().catch(() => "unreachable" as const),
-    prisma.linkedinCredential.findUnique({ where: { id: 1 }, select: { expiresAt: true } }).catch(() => null),
-    prisma.actionLog.findMany({ where: { type: "playbook_health", createdAt: { gte: new Date(now.getTime() - HEALTH_REPEAT_HOURS * HOUR_MS) } }, select: { payload: true } }),
-  ]);
-  const announced = new Set(recent.flatMap((r) => ((r.payload as { codes?: string[] } | null)?.codes ?? [])));
-  const problems = healthProblems({ calendar, emailConfigured: !!process.env.RESEND_API_KEY, linkedinExpiresAt: linkedin?.expiresAt ?? null }, now, env.NEXT_PUBLIC_APP_URL).filter((p) => !announced.has(p.code));
-  if (!problems.length) return [];
-  return [{
-    playbook: "health",
-    summary: `Alerte : ${problems.map((p) => p.text.split(" :")[0]).join(" ; ")}`,
-    email: {
-      to: env.ADMIN_EMAIL,
-      subject: problems.length === 1 ? `Alerte : ${problems[0]!.text.split(" :")[0]}` : `Alerte : ${problems.length} problèmes techniques`,
-      text: ["Bonjour Ben,", "", ...problems.flatMap((p) => [`• ${p.text}`, `  Pour régler : ${p.fix}`, ""]), "Cette alerte revient chaque jour tant que le problème dure."].join("\n"),
-    },
-    log: { type: "playbook_health", leadId: null, payload: { codes: problems.map((p) => p.code) } },
-  }];
 }
 
 /* ---------- Inscription non finalisée ---------- */
@@ -218,7 +193,7 @@ export async function planLate(now: Date): Promise<Step[]> {
 
 /* ---------- Runner ---------- */
 
-const PLANNERS: Record<PlaybookId, (now: Date) => Promise<Step[]>> = { health: planHealth, unfinished: planUnfinished, late: planLate, opening: planOpening, hot: planHot, last_call: planLastCall, full: planFull, wrapup: planWrapup, content: planContent, analyst: async () => [] };
+const PLANNERS: Record<PlaybookId, (now: Date) => Promise<Step[]>> = { unfinished: planUnfinished, late: planLate, opening: planOpening, hot: planHot, last_call: planLastCall, full: planFull, wrapup: planWrapup, content: planContent };
 
 /** What every playbook would do now, whatever its mode. Writes nothing. */
 export async function planAll(now = new Date()): Promise<Record<PlaybookId, Step[]>> {
@@ -240,8 +215,6 @@ export async function runPlaybooks(now = new Date()): Promise<Record<PlaybookId,
     if (modes[id] !== "on") { out[id] = modes[id]; continue; }
     // The content rhythm calls the AI: it runs in its own function (/api/cron/content).
     if (id === "content") { out[id] = "on"; continue; }
-    // The analyst calls the AI on Sundays: /api/cron/analyst.
-    if (id === "analyst") { out[id] = "on"; continue; }
     const steps = await PLANNERS[id](now).catch((error) => { console.error(`[playbook] ${id}`, error); return [] as Step[]; });
     let done = 0;
     for (const step of steps) {

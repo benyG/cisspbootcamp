@@ -1,10 +1,11 @@
-import { Clapperboard, FileText, GraduationCap, Send, Trash2, Video } from "lucide-react";
+import { BadgeDollarSign, CalendarDays, Clapperboard, ClipboardCheck, FileText, Gauge, GraduationCap, Megaphone, Send, TicketPercent, Trash2, Video } from "lucide-react";
 import { PARTICIPANTS } from "@/lib/documents";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { CampaignPlan } from "@/components/admin/campaign/CampaignPlan";
 import { CampaignWizard } from "@/components/admin/campaign/CampaignWizard";
+import { SeeAlso } from "@/components/admin/SeeAlso";
 import { CohortGauge } from "@/components/cohorts/CohortGauge";
 import { DEFAULT_CAMPAIGN, buildCampaignPlan, readCampaign } from "@/lib/campaign";
 import { COHORT_STATUS_LABEL as STATUS_LABEL, MANUAL_COHORT_STATUSES, buildGauge, cohortHasStarted } from "@/lib/cohorts";
@@ -94,6 +95,17 @@ export default async function CohortPage({
       {envoi && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{envoi}</p>}
 
       <div className="mt-4"><CohortGauge gauge={gauge} /></div>
+      <SeeAlso
+        title="Pour cette cohorte"
+        links={[
+          { href: `/admin/pilotage?c=${cohort.id}`, label: "Pilotage et courbe", icon: Gauge },
+          { href: `/admin/marketing?cohorte=${cohort.id}`, label: "Marketing", icon: Megaphone },
+          { href: `/admin/marketing/calendrier?cohorte=${cohort.id}`, label: "Calendrier", icon: CalendarDays },
+          { href: `/admin/publicite?c=${cohort.id}`, label: "Pub payante", icon: BadgeDollarSign },
+          { href: "/admin/promos", label: "Codes promo", icon: TicketPercent },
+          { href: "/admin/evaluations", label: "Évaluations", icon: ClipboardCheck },
+        ]}
+      />
 
       <form action={updateCohort} className="mt-6 grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-white p-4">
         <input type="hidden" name="id" value={cohort.id} />

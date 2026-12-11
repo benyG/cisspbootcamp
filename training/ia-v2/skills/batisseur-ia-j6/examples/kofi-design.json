@@ -1,0 +1,194 @@
+{
+  "schema_version": "1.0",
+  "project_id": "kofi-demo",
+  "day": 6,
+  "revision": 1,
+  "status": "validated",
+  "upstream": [
+    {
+      "day": 2,
+      "revision": 1
+    },
+    {
+      "day": 3,
+      "revision": 1
+    },
+    {
+      "day": 4,
+      "revision": 1
+    },
+    {
+      "day": 5,
+      "revision": 1
+    }
+  ],
+  "decisions": [
+    {
+      "id": "DEC-006",
+      "proposal": "Valider le périmètre de conception fictif",
+      "rationale": "Exemple pédagogique de transfert",
+      "status": "approved",
+      "source": "scénario fictif Kofi"
+    }
+  ],
+  "assumptions": [
+    "Toutes les données et validations sont fictives ; aucun test réel exécuté."
+  ],
+  "open_questions": [
+    "Confirmer les conditions de passage au réel après formation."
+  ],
+  "artifacts": [],
+  "evidence": [
+    {
+      "id": "E-006",
+      "test": "Réalisation fonctionnelle de la journée",
+      "status": "not_run",
+      "observation": "",
+      "reference": ""
+    }
+  ],
+  "validation": {
+    "confirmed": true,
+    "note": "Validation fictive de conception pour test du contrat uniquement."
+  },
+  "payload": {
+    "objectives": [
+      {
+        "id": "OW-001",
+        "description": "Cible hebdomadaire",
+        "references": [
+          "O-001"
+        ],
+        "details": {
+          "baseline": 4,
+          "target": 10,
+          "gap": 6,
+          "unit": "demandes qualifiées"
+        }
+      }
+    ],
+    "analysis": [
+      {
+        "id": "AN-001",
+        "description": "Écart initial de six demandes",
+        "references": [
+          "OW-001"
+        ],
+        "details": {
+          "observed": 4,
+          "expected": 10,
+          "assumption": "La rapidité de traitement pourrait contribuer à l'écart ; non démontré"
+        }
+      }
+    ],
+    "strategy": [
+      {
+        "id": "ST-001",
+        "description": "Prioriser qualification et préparation de réponses",
+        "references": [
+          "AN-001",
+          "W-001"
+        ],
+        "details": {
+          "alternatives": [
+            "améliorer la rapidité de traitement",
+            "augmenter l'acquisition"
+          ],
+          "choice_reason": "Première option testable avec les outils existants"
+        }
+      }
+    ],
+    "action_plan": [
+      {
+        "id": "ACT-001",
+        "description": "Qualifier deux demandes fictives",
+        "references": [
+          "ST-001",
+          "A-001"
+        ],
+        "details": {
+          "owner": "A-001",
+          "deadline": "jour 1",
+          "approval": "sandbox"
+        }
+      },
+      {
+        "id": "ACT-002",
+        "description": "Préparer deux réponses fictives",
+        "references": [
+          "ACT-001",
+          "A-002"
+        ],
+        "details": {
+          "owner": "A-002",
+          "deadline": "jour 1",
+          "approval": "validation avant envoi"
+        }
+      }
+    ],
+    "communication_plan": [
+      {
+        "id": "COM-001",
+        "description": "Préparer une réponse aux prospects fictifs",
+        "references": [
+          "ACT-002"
+        ],
+        "details": {
+          "audience": "prospects fictifs",
+          "channel": "brouillon local",
+          "message": "Merci pour votre demande. Nous vérifions les disponibilités.",
+          "send": false
+        }
+      }
+    ],
+    "execution_log": [
+      {
+        "id": "LOG-001",
+        "description": "Exécution à réaliser en atelier",
+        "references": [
+          "ACT-001",
+          "ACT-002"
+        ],
+        "details": {
+          "status": "not_run",
+          "observed": null
+        }
+      }
+    ],
+    "report": [
+      {
+        "id": "REP-001",
+        "description": "Rapport pré-exécution",
+        "references": [
+          "OW-001",
+          "LOG-001"
+        ],
+        "details": {
+          "baseline": 4,
+          "target": 10,
+          "actual": null,
+          "adjustment": "Attendre résultats observés avant de conclure"
+        }
+      }
+    ],
+    "roadmap": [
+      {
+        "id": "ROAD-001",
+        "description": "Stabiliser le workflow",
+        "references": [
+          "W-001",
+          "REP-001"
+        ],
+        "details": {
+          "weeks": [
+            "tests",
+            "nouveau scénario",
+            "intégration choisie",
+            "revue de risques"
+          ],
+          "budget": "à confirmer avant usage réel"
+        }
+      }
+    ]
+  }
+}

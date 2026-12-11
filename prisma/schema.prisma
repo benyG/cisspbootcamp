@@ -554,6 +554,21 @@ model LinkedinCredential {
   @@map("linkedin_credentials")
 }
 
+/// Lot 8: the Facebook Page (and its Instagram professional account) the system publishes on.
+model MetaCredential {
+  id               Int      @id @default(1)
+  pageId           String   @map("page_id") @db.VarChar(40)
+  pageName         String   @map("page_name") @db.VarChar(180)
+  /// Page access token, AES-256-GCM (lib/crypto.ts); derived from a long-lived user token, it does not expire on its own.
+  pageTokenSealed  String   @map("page_token_sealed") @db.Text
+  /// The Instagram professional account linked to the Page, if any.
+  igUserId         String?  @map("ig_user_id") @db.VarChar(40)
+  igUsername       String?  @map("ig_username") @db.VarChar(80)
+  connectedAt      DateTime @default(now()) @map("connected_at")
+
+  @@map("meta_credentials")
+}
+
 model GoogleCredential {
   id                 Int    @id @default(1)
   /// Account that completed the OAuth consent — may differ from ADMIN_EMAIL.
@@ -879,8 +894,12 @@ model MarketingAnimation {
   error             String?          @db.VarChar(300)
   /// Private Blob pathname of the MP4 once rendered.
   blobPathname      String?          @map("blob_pathname") @db.VarChar(255)
+  /// Lot 6: the LinkedIn carousel (PDF, one page per scene), made by the same render.
+  carouselPathname  String?          @map("carousel_pathname") @db.VarChar(255)
   renderRequestedAt DateTime?        @map("render_requested_at")
   renderedAt        DateTime?        @map("rendered_at")
+  /// « Produire la vidéo finale » (11/12): voice | silent while the app waits for the clips, then mounts and renders on its own.
+  autoRender        String?          @map("auto_render") @db.VarChar(16)
   /// admin, or mcp:<client name> when an agent ordered it.
   createdBy         String           @default("admin") @map("created_by") @db.VarChar(80)
   clips             MarketingVideo[]
@@ -946,15 +965,21 @@ model MarketingPost {
   video       String? @db.Text
 
   publishedAt DateTime? @map("published_at")
+  /// What the post went out with (lib/marketing/attribution.ts MEDIA): text | photo | scheme | animation | carousel | video.
+  media       String?   @db.VarChar(16)
   createdAt   DateTime  @default(now()) @map("created_at")
 
   /// Lot 7: LinkedIn publication planned for this day (the daily cron publishes it), with its generated image.
   scheduledFor     DateTime? @map("scheduled_for")
   scheduledImageId Int?      @map("scheduled_image_id")
+  /// Lot 6: or the rendered animation (MP4) it goes out with.
+  scheduledAnimationId Int?  @map("scheduled_animation_id")
   /// Why the planned publication failed; it waits for Ben then.
   publishError     String?   @map("publish_error") @db.VarChar(300)
   /// Proposed by the content rhythm playbook, not yet validated by Ben.
   autoDraft        Boolean   @default(false) @map("auto_draft")
+  /// Lot 5a: what the autonomous publication decided for this post (lib/cycle/publish.ts AutoReview); null = never looked at.
+  autoReview       Json?     @map("auto_review")
 
   @@index([cohortId, createdAt])
   @@index([scheduledFor])
@@ -1431,4 +1456,99 @@ model PilotRun {
 
   @@index([startedAt])
   @@map("pilot_runs")
+}
+
+/// The week's cycle (Ben, 08/12, lot 4): objectives, strategy, plan and
+/// communication written by Claude from Ben's strategic frame, measured
+/// every day by code. One row per week (its Monday).
+model WeeklyCycle {
+  id           Int      @id @default(autoincrement())
+  /// The Monday of the week (YYYY-MM-DD).
+  weekKey      String   @unique @map("week_key") @db.VarChar(10)
+  /// trial | on: the mode the cycle was written in.
+  mode         String   @db.VarChar(8)
+  /// active | closed
+  status       String   @default("active") @db.VarChar(10)
+  /// Ben's strategic frame as it was when the cycle was written.
+  frame        Json
+  /// summary, objectives, strategy, communication (lib/cycle/rules.ts).
+  output       Json
+  /// The dated plan: PlanItem[] with their status.
+  plan         Json
+  /// { "YYYY-MM-DD": { metric: count } }: the week's counts, day by day.
+  measurements Json
+  /// { "YYYY-MM-DD": { diagnosis, reasons, applied, proposed, rejected } }: the daily reviews (lot 4d).
+  reviews      Json?
+  /// The end-of-week report (lot 4e, lib/cycle/report.ts CycleReport); set when the cycle closes.
+  report       Json?
+  model        String   @db.VarChar(64)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@map("weekly_cycles")
+}
+
+/// Integration error alerts (Ben, 08/12): one row per problem of one
+/// outside service (Stripe, Resend, Claude…) and one cause, from its first
+/// error to its recovery. Drives the anti-spam (one e-mail, then a reminder
+/// every 24 h) and the « rétabli » e-mail. No secret is ever stored here.
+model IntegrationIncident {
+  id           Int       @id @default(autoincrement())
+  /// "service:cause" while open, null once resolved: one open row per pair.
+  openKey      String?   @unique @map("open_key") @db.VarChar(64)
+  /// A lib/health/checks.ts id: stripe, email, anthropic, calendar…
+  service      String    @db.VarChar(32)
+  /// invalid_key | no_credit | reconnect | rate_limit | provider_down | webhook_signature | rejected | config
+  cause        String    @db.VarChar(32)
+  /// call (a real call failed) | check (the hourly Santé check failed)
+  source       String    @db.VarChar(8)
+  firstSeenAt  DateTime  @map("first_seen_at")
+  lastSeenAt   DateTime  @map("last_seen_at")
+  occurrences  Int       @default(1)
+  /// The last error, cleaned of keys, tokens and addresses.
+  detail       String?   @db.VarChar(255)
+  /// The Santé check's steps (French), when it saw the problem.
+  fix          Json?
+  /// Last alert e-mail attempt (the reminder clock); emailCount counts attempts.
+  lastEmailAt  DateTime? @map("last_email_at")
+  emailCount   Int       @default(0) @map("email_count")
+  /// An alert that could not leave (Resend down): told in the next e-mail that does.
+  missedEmail  Boolean   @default(false) @map("missed_email")
+  resolvedAt   DateTime? @map("resolved_at")
+  /// auto | manual
+  resolvedBy   String?   @map("resolved_by") @db.VarChar(8)
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  @@index([service, resolvedAt])
+  @@index([resolvedAt])
+  @@map("integration_incidents")
+}
+
+/// One adjustment of the week's plan (lot 4d): proposed by Claude's daily
+/// review, applied by the system inside its perimeter or waiting for Ben,
+/// always reversible.
+model CycleAdjustment {
+  id         Int       @id @default(autoincrement())
+  weekKey    String    @map("week_key") @db.VarChar(10)
+  /// The review day (YYYY-MM-DD).
+  day        String    @db.VarChar(10)
+  /// add | move | priority | topic | drop | target
+  type       String    @db.VarChar(10)
+  /// The adjustment itself (lib/cycle/adjust.ts, Adjustment).
+  change     Json
+  /// What it changed, to undo it; null until applied.
+  before     Json?
+  /// The plan item it added, for an « add ».
+  itemId     String?   @map("item_id") @db.VarChar(8)
+  /// applied | proposed | rejected | refused | reverted
+  status     String    @db.VarChar(10)
+  /// Why it landed there (the perimeter's answer), in French.
+  reason     String    @db.VarChar(300)
+  /// agent | ben: who applied, refused or reverted it.
+  decidedBy  String?   @map("decided_by") @db.VarChar(8)
+  decidedAt  DateTime? @map("decided_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  @@index([weekKey, status])
+  @@map("cycle_adjustments")
 }

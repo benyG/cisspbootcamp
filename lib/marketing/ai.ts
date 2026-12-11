@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 
 import { writeText } from "@/lib/ai/writer";
 import { aiBudgetGate, recordAiUsage } from "@/lib/ai-usage-server";
+import { reportIntegrationError } from "@/lib/integration-alerts-server";
 
 import { CADRAGE_ENTREES, POST_PROGRAMME, PROMPT_POST_COMMUN, PROMPT_RELANCE, PROMPT_SUJETS_COMMUN, SUJETS_PROGRAMME, type TopicSheet, sheetForModel } from "./instructions";
 import { ALL_DESTINATIONS, ALL_PILLARS, ANGLES, ART_DIRECTION, type Angle, CHANNELS, type Channel, type Destination, FORMATS, type Format, IA_ART_DIRECTION, type MarketingKind, type Pillar, destinationsFor, formatRule, pillarsFor } from "./plan";
@@ -38,13 +39,13 @@ ${PROMPT_POST_COMMUN}
 ${ART_DIRECTION}
 
 Pour chaque variante, donne un brief visuel court et concret qui respecte strictement cette direction artistique : ce qu'on voit, le texte à l'écran (5 à 8 mots, un mot ou un chiffre fort à mettre en vert), le cadrage, et la description en anglais de la photographie seule pour le générateur d'images (personnes fictives : jamais Ben, jamais un élève présenté comme réel).
-Pour TikTok : un storyboard de 3 à 6 plans (durée, image, voix off, texte à l'écran) pour 15 à 30 secondes, et un prompt texte-vers-vidéo en anglais pour MiniMax (un seul plan de 6 secondes, le plan d'ouverture, avec les mouvements de caméra entre crochets comme [Push in] ou [Tracking shot], sans texte à l'écran, sans logo). Pour les autres canaux : storyboard vide et prompt vide.`;
+Pour TikTok : un storyboard de 3 à 6 plans (durée, image, voix off, texte à l'écran) pour 15 à 30 secondes, et un prompt texte-vers-vidéo en anglais pour MiniMax (un seul plan de 6 secondes, le plan d'ouverture : il est seul à l'écran, il doit arrêter le défilement, avec un mouvement de caméra marqué entre crochets comme [Tracking shot], [Dolly in] ou [Whip pan] et une action visible dès la première seconde, sans texte à l'écran, sans logo). Pour les autres canaux : storyboard vide et prompt vide.`;
 
 /** Bâtisseur IA (Ben, 04/11): business owners, not IT people; the same honesty, no gain promised. */
 const IA_HONESTY = [
   HONESTY.split("\n").filter((l) => !l.includes("examen") && !l.includes("score")).join("\n"),
   "- Aucun gain chiffré promis : ni heures gagnées, ni chiffre d'affaires, ni « sans effort ». On parle de ce que le système fait, pas de ce qu'il rapporte.",
-  "- « Entreprise autonome » ne veut jamais dire « sans humains » ni « sans travail » : les tâches qui reviennent tournent seules selon les règles de l'entrepreneur, qui garde les décisions, les prix et tout ce qui est public. Aucune prévision chiffrée (Gartner ou autre) : seule la définition fournie dans les FAITS peut être citée, avec sa source.",
+  "- La formation porte sur un processus que l’on conçoit, teste et évalue en bac à sable. L’automatisation reste bornée par les droits, la validation et l’arrêt. Une application web, des paiements réels, des publications automatiques ou un déploiement ne sont pas des livrables garantis. N’annonce pas la disponibilité du kit pilote. Ces règles priment sur les modèles, sujets et lignes éditoriales enregistrés.",
   "- Claude et Claude Code sont des outils d'Anthropic : ne laisse jamais croire à un partenariat ou à une certification Anthropic.",
   "- Pas de jargon : si un mot technique est nécessaire (GitHub, Vercel, base de données), il s'explique en une demi-phrase.",
 ].join("\n");
@@ -63,13 +64,15 @@ ${PROMPT_POST_COMMUN}
 ${IA_ART_DIRECTION}
 
 Pour chaque variante, donne un brief visuel court et concret qui respecte strictement cette direction artistique : ce qu'on voit, le texte à l'écran (5 à 8 mots, un mot ou un chiffre fort à mettre en vert), le cadrage, et la description en anglais de la photographie seule pour le générateur d'images (personnes fictives : jamais Ben ni une personne réelle, jamais un participant présenté comme réel). Le Bâtisseur IA parle au nom d'ExamBoot et de son équipe : ne nomme jamais Ben, ni aucun formateur.
-Pour TikTok : un storyboard de 3 à 6 plans (durée, image, voix off, texte à l'écran) pour 15 à 30 secondes, et un prompt texte-vers-vidéo en anglais pour MiniMax (un seul plan de 6 secondes, le plan d'ouverture, avec les mouvements de caméra entre crochets comme [Push in] ou [Tracking shot], sans texte à l'écran, sans logo). Pour les autres canaux : storyboard vide et prompt vide.`;
+Pour TikTok : un storyboard de 3 à 6 plans (durée, image, voix off, texte à l'écran) pour 15 à 30 secondes, et un prompt texte-vers-vidéo en anglais pour MiniMax (un seul plan de 6 secondes, le plan d'ouverture : il est seul à l'écran, il doit arrêter le défilement, avec un mouvement de caméra marqué entre crochets comme [Tracking shot], [Dolly in] ou [Whip pan] et une action visible dès la première seconde, sans texte à l'écran, sans logo). Pour les autres canaux : storyboard vide et prompt vide.`;
 
 const CHANNEL_RULES: Record<Channel, string> = {
   linkedin: "LinkedIn : 120 à 220 mots. Dans les deux premières lignes, le sujet et son enjeu sont identifiables. Paragraphes courts, CTA final et [LIEN]. Trois à cinq hashtags pertinents en fin.",
   whatsapp_status: "Statut WhatsApp : 25 à 60 mots, lisible sur téléphone. Une situation ou un bénéfice clair, le nom de l'offre, puis le CTA et [LIEN]. Aucun hashtag.",
   whatsapp_group: "Groupe WhatsApp : 60 à 120 mots. Présente d'emblée ce que le sujet concerne et pourquoi il mérite l'attention du groupe. Apporte une idée utile, nomme l'offre, termine par le CTA et [LIEN]. Aucun hashtag.",
   tiktok: "TikTok : montre ou dis le sujet et l'enjeu dans les deux premières secondes. Le storyboard présente l'offre et l'action. Légende autonome de 20 à 50 mots avec le CTA et [LIEN]. Trois à cinq hashtags pertinents en fin.",
+  facebook: "Page Facebook : 60 à 150 mots. La première phrase donne le sujet et son enjeu. Paragraphes courts, ton direct, CTA final et [LIEN]. Un à trois hashtags au plus.",
+  instagram: "Instagram : légende de 60 à 150 mots ; la première ligne accroche (elle seule est visible avant « plus »). Les liens ne sont pas cliquables dans une légende : termine par le CTA, puis [LIEN] sur sa propre ligne. Trois à huit hashtags pertinents en fin.",
 };
 
 export type Variant = {
@@ -400,6 +403,7 @@ export async function searchNews(kind: MarketingKind = "cert"): Promise<{ ok: tr
     const items = parseNews(text);
     return items.length ? { ok: true, items } : { ok: false, error: "Aucune actualité exploitable trouvée." };
   } catch (error) {
+    await reportIntegrationError("anthropic", error);
     if (error instanceof Anthropic.APIError) {
       console.error(`[marketing] Claude API ${error.status}: ${error.message}`);
       return { ok: false, error: `La recherche web a répondu ${error.status}.` };

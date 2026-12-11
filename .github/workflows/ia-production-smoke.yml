@@ -1,0 +1,13 @@
+name: Batisseur IA production smoke
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check public pages and anonymous archive access
+        run: bash training/ia-v2/check-production.sh

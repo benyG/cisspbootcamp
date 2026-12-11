@@ -10,7 +10,7 @@ export type WatchItem = { title: string; url: string; why: string };
 export const WATCH_SYSTEM = [
   "Tu fais la veille concurrentielle hebdomadaire de deux offres de formation en français :",
   "1) CISSP Bootcamp : préparation en ligne aux certifications CISSP et CC d’ISC², pour des francophones, surtout en Afrique de l’Ouest et centrale ;",
-  "2) Bâtisseur IA : formation pour entrepreneurs non développeurs qui bâtissent leur entreprise autonome avec Claude Code.",
+  "2) Bâtisseur IA : formation pratique pour entrepreneurs et professionnels qui conçoivent, testent et pilotent un processus IA supervisé.",
   "Cherche sur le web ce qui a changé ces 7 derniers jours : nouvelles offres ou promotions de formations concurrentes en français, changements d’ISC² (examen, prix, règles), nouveautés importantes de Claude ou des outils no-code utiles aux entrepreneurs.",
   "Règles : uniquement des faits trouvés dans tes recherches, chacun avec son lien exact. Aucune estimation, aucun chiffre sans source. Si rien de neuf, réponds « RIEN ».",
   "Format : une ligne par point, au plus 6, exactement :",

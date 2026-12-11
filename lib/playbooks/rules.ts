@@ -6,18 +6,12 @@ import { z } from "zod";
  * runner (cron), the Playbooks page and the tests. Constants are Ben's.
  */
 
-export const PLAYBOOK_IDS = ["health", "unfinished", "late", "opening", "hot", "last_call", "full", "wrapup", "content", "analyst"] as const;
+export const PLAYBOOK_IDS = ["unfinished", "late", "opening", "hot", "last_call", "full", "wrapup", "content"] as const;
 export type PlaybookId = (typeof PLAYBOOK_IDS)[number];
 export const MODES = ["on", "trial", "off"] as const;
 export type Mode = (typeof MODES)[number];
 
 export const PLAYBOOKS: Record<PlaybookId, { title: string; trigger: string; action: string; defaultMode: Mode }> = {
-  health: {
-    title: "Santé technique",
-    trigger: "Agenda Google déconnecté, envoi d’e-mails coupé, LinkedIn qui expire",
-    action: "Vous alerte par e-mail, une fois par jour tant que le problème dure",
-    defaultMode: "on",
-  },
   unfinished: {
     title: "Inscription non finalisée",
     trigger: "Paiement commencé, non réglé depuis 24 h, admissions encore ouvertes",
@@ -40,7 +34,7 @@ export const PLAYBOOKS: Record<PlaybookId, { title: string; trigger: string; act
   hot: {
     title: "Prospect chaud (Bâtisseur IA)",
     trigger: "Diagnostic fait il y a 2 à 7 jours, sans inscription",
-    action: "Un e-mail avec la première tâche à mettre en pilote automatique et la prochaine date d’entrée (le CISSP a déjà sa relance après l’analyse de profil)",
+    action: "Un e-mail avec un premier cas à examiner et la prochaine date d’entrée (le CISSP a déjà sa relance après l’analyse de profil)",
     defaultMode: "trial",
   },
   last_call: {
@@ -56,17 +50,11 @@ export const PLAYBOOKS: Record<PlaybookId, { title: string; trigger: string; act
     defaultMode: "on",
   },
   content: {
-    title: "Rythme de contenu",
-    trigger: "Une cohorte en campagne sur LinkedIn a moins de 3 publications cette semaine",
+    title: "Rythme de contenu (secours)",
+    trigger: "Une cohorte en campagne sur LinkedIn a moins de 3 publications cette semaine, et le cycle ne produit pas les contenus (il n’est pas en Actif)",
     action: "Le Studio écrit 3 propositions sur le pilier le moins traité ; elles attendent dans Marketing que vous les relisiez et leur donniez un jour de publication",
     // Each run calls the AI: Ben switches it on.
     defaultMode: "trial",
-  },
-  analyst: {
-    title: "Analyste de la semaine",
-    trigger: "Chaque dimanche, pour le rapport du lundi",
-    action: "Lit les chiffres de la semaine (comptes et taux, jamais une personne) et propose 3 orientations chiffrées ; vous les retenez ou les écartez dans Analyste",
-    defaultMode: "on",
   },
   wrapup: {
     title: "Fin de cohorte",
@@ -124,29 +112,11 @@ export function unfinishedCallDue(emailedAt: Date, now: Date): boolean {
   return now.getTime() - emailedAt.getTime() >= UNFINISHED_CALL_AFTER_DAYS * DAY_MS;
 }
 
-/* ---------- Santé technique ---------- */
-
-/** The same problem is announced again after this many hours if it lasts. */
-export const HEALTH_REPEAT_HOURS = 24;
-/** LinkedIn is flagged this many days before its token expires. */
-export const LINKEDIN_WARN_DAYS = 7;
-
-export type HealthProblem = { code: "calendar" | "email" | "linkedin"; text: string; fix: string };
-
-export function healthProblems(input: { calendar: "ok" | "not_connected" | "revoked" | "unreachable"; emailConfigured: boolean; linkedinExpiresAt: Date | null }, now: Date, appUrl: string): HealthProblem[] {
-  const base = appUrl.replace(/\/$/, "");
-  const out: HealthProblem[] = [];
-  if (input.calendar !== "ok") {
-    const what = input.calendar === "revoked" ? "Google a déconnecté votre agenda" : input.calendar === "not_connected" ? "L’agenda Google n’est pas connecté" : "L’agenda Google ne répond pas";
-    out.push({ code: "calendar", text: `${what} : la prise de rendez-vous est fermée sur le site.`, fix: `${base}/admin/parametres/google` });
-  }
-  if (!input.emailConfigured) out.push({ code: "email", text: "L’envoi d’e-mails n’est pas configuré : aucun e-mail ne part.", fix: `${base}/admin/sante` });
-  if (input.linkedinExpiresAt && input.linkedinExpiresAt.getTime() - now.getTime() < LINKEDIN_WARN_DAYS * DAY_MS) {
-    const expired = input.linkedinExpiresAt.getTime() <= now.getTime();
-    out.push({ code: "linkedin", text: expired ? "La connexion LinkedIn a expiré : plus de publication depuis l’admin." : "La connexion LinkedIn expire dans moins d’une semaine.", fix: `${base}/admin/parametres/linkedin` });
-  }
-  return out;
-}
+/* ---------- Santé technique ----------
+ * Retired (audit, 10/12): the hourly integration monitor
+ * (lib/integration-alerts-server.ts) already e-mails Ben about the agenda,
+ * the e-mails and LinkedIn, with every other service. One alert, not two.
+ */
 
 /* ---------- En retard sur la courbe ---------- */
 

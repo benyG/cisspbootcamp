@@ -1,17 +1,19 @@
-import Anthropic from "@anthropic-ai/sdk";
-
 import { type AiFeature, type UsageLike } from "@/lib/ai-usage";
 import { aiBudgetGate, recordAiUsage } from "@/lib/ai-usage-server";
 import { prisma } from "@/lib/db";
+import { reportIntegrationError } from "@/lib/integration-alerts-server";
 
 import { WRITER_KEY, type WriterSettings, chooseWriter, resolveWriterSettings } from "./writer-settings";
 
 /**
- * The one place the Studio's texts are written (posts, subject ideas,
- * follow-ups): with Claude or with ChatGPT, as Ben chose (Ben, 30/11). The
- * callers give the instructions and the schema; they read back a text and
- * say what a refusal or a cut answer means for them. Every call is priced
- * and counted in the monthly AI budget, whichever provider answers.
+ * The one place the communications are written (posts, subject ideas,
+ * follow-ups, animation storyboards, the week's content): always with
+ * ChatGPT (Ben, 08/12: « la production de contenu des communications doit
+ * toujours se faire avec l'API ChatGPT et l'analyse stratégique avec
+ * l'API de Claude »). Strategy (cycle, analyst, pilot) calls Claude
+ * directly. The callers give the instructions and the schema; they read
+ * back a text and say what a refusal or a cut answer means for them. Every
+ * call is priced and counted in the monthly AI budget.
  */
 
 export type WriteInput = {
@@ -27,7 +29,7 @@ export type WriteInput = {
 };
 
 export type WriteResult =
-  | { ok: true; text: string; provider: "claude" | "openai"; model: string }
+  | { ok: true; text: string; provider: "openai"; model: string }
   | { ok: false; kind: "config" | "budget" | "refusal" | "max_tokens" | "api"; error: string };
 
 export async function loadWriterSettings(): Promise<WriterSettings> {
@@ -46,34 +48,7 @@ export async function writeText(input: WriteInput): Promise<WriteResult> {
   if (!choice.ok) return { ok: false, kind: "config", error: choice.error };
   const gate = await aiBudgetGate(input.feature);
   if (!gate.ok) return { ok: false, kind: "budget", error: gate.error };
-  return choice.provider === "claude" ? writeWithClaude(input, choice.model) : writeWithOpenai(input, choice.model);
-}
-
-async function writeWithClaude(input: WriteInput, model: string): Promise<WriteResult> {
-  try {
-    const client = new Anthropic();
-    const response = await client.beta.messages.create({
-      model,
-      max_tokens: input.maxTokens,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      system: [{ type: "text", text: input.system, cache_control: { type: "ephemeral" } }],
-      output_config: { effort: input.effort, ...(input.json ? { format: { type: "json_schema" as const, schema: input.json.schema } } : {}) },
-      messages: [{ role: "user", content: input.prompt }],
-    });
-    await recordAiUsage(input.feature, response);
-    if (response.stop_reason === "refusal") return { ok: false, kind: "refusal", error: "Le modèle a refusé cette demande." };
-    if (response.stop_reason === "max_tokens") return { ok: false, kind: "max_tokens", error: "Réponse coupée. Réessayez." };
-    const text = response.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text").map((b) => b.text).join("");
-    return { ok: true, text, provider: "claude", model };
-  } catch (error) {
-    if (error instanceof Anthropic.APIError) {
-      console.error(`[writer] Claude API ${error.status}: ${error.message}`);
-      return { ok: false, kind: "api", error: `Le service d'IA a répondu ${error.status}. Réessayez dans un instant.` };
-    }
-    console.error("[writer]", error);
-    return { ok: false, kind: "api", error: input.failure };
-  }
+  return writeWithOpenai(input, choice.model);
 }
 
 const OPENAI_BASE = (process.env.OPENAI_BASE_URL ?? "https://api.openai.com").replace(/\/$/, "");
@@ -94,7 +69,7 @@ export function openaiUsage(usage: OpenaiResponse["usage"]): UsageLike {
 /** What a refused OpenAI call means for Ben, without ever echoing the key. Pure, tested. */
 export function openaiErrorMessage(status: number, body: OpenaiResponse | null): string {
   if (status === 401) return "OpenAI refuse la clé : vérifiez OPENAI_API_KEY sur Vercel.";
-  if (status === 429 && body?.error?.code === "insufficient_quota") return "OpenAI : plus de crédit sur ce compte. Ajoutez du solde sur platform.openai.com › Billing, ou choisissez Claude.";
+  if (status === 429 && body?.error?.code === "insufficient_quota") return "OpenAI : plus de crédit sur ce compte. Ajoutez du solde sur platform.openai.com › Billing.";
   if (status === 429) return "OpenAI : trop de demandes à la fois. Réessayez dans une minute.";
   if (status === 404 || body?.error?.code === "model_not_found") return "OpenAI ne trouve pas ce modèle : vérifiez son nom (Studio › Rédaction, ou OPENAI_MODEL).";
   if (status === 400) return `OpenAI a refusé la demande : ${(body?.error?.message ?? "requête invalide").slice(0, 160)}`;
@@ -117,6 +92,7 @@ async function writeWithOpenai(input: WriteInput, model: string): Promise<WriteR
     const body = (await res.json().catch(() => null)) as OpenaiResponse | null;
     if (!res.ok) {
       console.error(`[writer] OpenAI ${res.status}: ${body?.error?.code ?? body?.error?.type ?? ""}`);
+      await reportIntegrationError("openai", { status: res.status, code: body?.error?.code, type: body?.error?.type });
       return { ok: false, kind: "api", error: openaiErrorMessage(res.status, body) };
     }
     await recordAiUsage(input.feature, { model, usage: openaiUsage(body?.usage) });

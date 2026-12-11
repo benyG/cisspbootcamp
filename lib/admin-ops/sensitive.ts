@@ -156,16 +156,18 @@ export async function publishPostNow(postId: number, image: { upload: { bytes: U
   if (post.channel !== "linkedin") return { ok: false, error: "Ce post n'est pas un post LinkedIn." };
   const brief = (() => { try { return (JSON.parse(post.visualBrief) as { onScreenText?: string }).onScreenText ?? ""; } catch { return ""; } })();
   let picture: { bytes: Uint8Array; type: string; alt: string } | null = null;
+  let visual: "photo" | "scheme" = "photo";
   if (image && "upload" in image) picture = { ...image.upload, alt: brief || "Visuel CISSP Bootcamp" };
   else if (image) {
     const row = await prisma.marketingImage.findFirst({ where: { id: image.imageId, postId: post.id } });
     const bytes = row ? await readBytes(row.imagePathname) : null;
     if (!row || !bytes) return { ok: false, error: "Image générée introuvable." };
     picture = { bytes, type: "image/png", alt: row.headline || brief || "Visuel CISSP Bootcamp" };
+    if (row.model === "scene") visual = "scheme";
   }
   try {
     const published = await publishOnLinkedin({ text: post.text, image: picture });
-    await prisma.marketingPost.update({ where: { id: post.id }, data: { linkedinUrn: published.urn || null, publishedAt: new Date(), autoDraft: false, scheduledFor: null } });
+    await prisma.marketingPost.update({ where: { id: post.id }, data: { linkedinUrn: published.urn || null, publishedAt: new Date(), autoDraft: false, scheduledFor: null, media: post.media ?? (picture ? visual : "text") } });
     return { ok: true, url: published.url, message: `Publié sur LinkedIn : ${published.url}` };
   } catch (error) {
     console.error("[linkedin] publication", error);

@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { loadGuardrails } from "@/lib/guardrails-server";
+import { reportIntegrationSuccess } from "@/lib/integration-alerts-server";
 import { sendEmail } from "@/lib/messaging/email";
 
 import { type AiFeature, type UsageLike, AI_FEATURES, budgetMonth, costUsd, crossedLevels, monthStart } from "./ai-usage";
@@ -55,6 +56,9 @@ export async function recordAiUsage(feature: AiFeature, response: { model?: stri
         payload: { feature, model: response.model ?? "inconnu", usd, input: response.usage?.input_tokens ?? 0, output: response.usage?.output_tokens ?? 0, cacheRead: response.usage?.cache_read_input_tokens ?? 0, cacheWrite: response.usage?.cache_creation_input_tokens ?? 0, searches: response.usage?.server_tool_use?.web_search_requests ?? 0 },
       },
     });
+    // A call that worked closes an open « clé refusée » or « crédit épuisé » alert of its provider.
+    const provider = /^claude/i.test(response.model ?? "") ? "anthropic" : /^(gpt|o\d|chatgpt)/i.test(response.model ?? "") ? "openai" : null;
+    if (provider) await reportIntegrationSuccess(provider, undefined, now);
     for (const level of crossedLevels(before.spentUsd, before.spentUsd + usd, before.budgetUsd)) {
       const month = budgetMonth(now);
       const already = await prisma.actionLog.findFirst({ where: { type: "ai_budget_alert", payload: { path: "$.key", equals: `${month}:${level}` } }, select: { id: true } });

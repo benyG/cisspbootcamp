@@ -1,0 +1,48 @@
+{
+  "schema_version": "1.0",
+  "project_id": "kofi-demo",
+  "day": 5,
+  "revision": 1,
+  "status": "draft",
+  "upstream": [
+    {
+      "day": 2,
+      "revision": 1
+    },
+    {
+      "day": 3,
+      "revision": 1
+    },
+    {
+      "day": 4,
+      "revision": 1
+    }
+  ],
+  "decisions": [],
+  "assumptions": [
+    "Scénario fictif à compléter pendant l'atelier."
+  ],
+  "open_questions": [
+    "Valider le périmètre avec le participant."
+  ],
+  "artifacts": [],
+  "evidence": [
+    {
+      "id": "E-001",
+      "test": "Deux agents coordonnés, transfert validé, échec et répétition testés.",
+      "status": "not_run",
+      "observation": "",
+      "reference": ""
+    }
+  ],
+  "validation": {
+    "confirmed": false,
+    "note": ""
+  },
+  "payload": {
+    "agents": [],
+    "workflows": [],
+    "handoffs": [],
+    "recovery": []
+  }
+}

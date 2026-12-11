@@ -47,3 +47,28 @@ describe("paid campaigns", () => {
     expect(adCampaignSchema.safeParse({ name: "R", channel: "x", destination: "scanner" }).success).toBe(false);
   });
 });
+
+import { adBudget } from "@/lib/ads";
+
+describe("one ad budget (audit, 10/12)", () => {
+  const now = new Date("2026-12-10T00:00:00Z");
+  const cohort = (over: Partial<Parameters<typeof adBudget>[0][number]> = {}) => ({ cohortId: 9, name: "CISSP Bootcamp — Janvier", startsAt: new Date("2027-01-07T00:00:00Z"), budgetUsd: 400, spentCents: 0, plannedUsd: 0, ...over });
+
+  it("spreads what remains of each cohort's campaign budget over the weeks left", () => {
+    const b = adBudget([cohort({ spentCents: 8_000 })], now);
+    expect(b.lines[0]).toMatchObject({ remainingCents: 32_000, weeksLeft: 4, weeklyCents: 8_000, overPlanned: false });
+    expect(b.weeklyUsd).toBe(80);
+  });
+
+  it("adds up the cohorts, and ignores those without a budget or already started", () => {
+    const b = adBudget([cohort(), cohort({ cohortId: 10, budgetUsd: 70, startsAt: new Date("2026-12-15T00:00:00Z") }), cohort({ cohortId: 11, budgetUsd: null }), cohort({ cohortId: 12, startsAt: new Date("2026-12-01T00:00:00Z") })], now);
+    expect(b.lines.map((l) => l.cohortId)).toEqual([9, 10]);
+    expect(b.weeklyUsd).toBe(100 + 70);
+  });
+
+  it("never plans beyond what is left, and flags ads planned over the cohort's budget", () => {
+    const b = adBudget([cohort({ spentCents: 50_000, plannedUsd: 600 })], now);
+    expect(b.lines[0]).toMatchObject({ remainingCents: 0, weeklyCents: 0, overPlanned: true });
+    expect(b.weeklyUsd).toBe(0);
+  });
+});

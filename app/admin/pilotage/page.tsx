@@ -1,6 +1,7 @@
 import { Gauge as GaugeIcon } from "lucide-react";
 import Link from "next/link";
 
+import { SeeAlso } from "@/components/admin/SeeAlso";
 import { PilotChart } from "@/components/admin/pilotage/PilotChart";
 import { VERDICT_LABEL, adMetrics, adTotals, usdCents, verdictText } from "@/lib/ads";
 import { type AdRow, loadAdCampaigns } from "@/lib/ads-server";
@@ -44,6 +45,7 @@ export default async function PilotagePage({ searchParams }: { searchParams: Pro
     <main className="mx-auto w-full max-w-5xl flex-1 px-5 py-8">
       <Link href="/admin" className="text-sm text-muted">← Administration</Link>
       <h1 className="mt-3 flex items-center gap-2 text-2xl font-bold"><GaugeIcon className="size-6 shrink-0 text-accent" aria-hidden />Pilotage</h1>
+      <SeeAlso links={[{ href: "/admin/cycle", label: "Cycle de la semaine" }, { href: "/admin/controle", label: "Tour de contrôle" }, { href: "/admin/tunnel", label: "Tunnel détaillé" }, { href: "/admin/marketing", label: "Marketing" }]} className="mt-2" />
       <p className="mt-1 text-sm text-muted">Chaque cohorte face à son objectif : la courbe cible va de l’ouverture de la campagne (J-60) à 100 % à la fermeture des admissions.</p>
 
       {!current ? (
@@ -120,7 +122,7 @@ function Detail({ cohort, funnel, now }: { cohort: PilotCohort; funnel: Array<{ 
           <span><i className="mr-1.5 inline-block h-[3px] w-4 rounded bg-[var(--color-accent)] align-middle opacity-50" />Prévision à ce rythme</span>
         </p>
         <p className="mt-3 text-sm text-ink-2">{forecastSentence(p)}</p>
-        <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm"><Link href={`/admin/cohortes/${cohort.id}#campagne`} className="font-semibold underline">Plan de campagne de cette cohorte</Link><Link href="/admin/analyste" className="font-semibold underline">Ce qu’en dit l’analyste</Link></p>
+        <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm"><Link href={`/admin/cohortes/${cohort.id}#campagne`} className="font-semibold underline">Plan de campagne de cette cohorte</Link><Link href="/admin/cycle" className="font-semibold underline">Ce qu’en dit le cycle de la semaine</Link></p>
       </section>
 
       <div className="grid content-start gap-5">

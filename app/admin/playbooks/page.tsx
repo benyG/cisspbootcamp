@@ -1,6 +1,8 @@
 import { Workflow } from "lucide-react";
 import Link from "next/link";
 
+import { SeeAlso } from "@/components/admin/SeeAlso";
+import { cycleProducesContent } from "@/lib/cycle/producing";
 import { prisma } from "@/lib/db";
 import { loadGuardrails } from "@/lib/guardrails-server";
 import { MODE_LABEL, MODES, PLAYBOOK_IDS, PLAYBOOKS, type PlaybookId } from "@/lib/playbooks/rules";
@@ -36,17 +38,16 @@ const JOURNAL: Record<string, string> = {
 export default async function PlaybooksPage() {
   const now = new Date();
   const since = new Date(now.getTime() - 7 * DAY_MS);
-  const [modes, plans, logs, converted, guardrails] = await Promise.all([
+  const [modes, plans, logs, converted, guardrails, cycleWrites] = await Promise.all([
     loadModes(),
     planAll(now),
     prisma.actionLog.findMany({ where: { type: { startsWith: "playbook_" }, createdAt: { gte: since } }, orderBy: { createdAt: "desc" }, take: 40, include: { lead: { select: { id: true, firstName: true, lastName: true } } } }),
     unfinishedConverted(since),
     loadGuardrails(),
+    cycleProducesContent(),
   ]);
   const count = (type: string) => logs.filter((l) => l.type === type).length;
-  const lastAnalysis = await prisma.analystReport.findFirst({ orderBy: { weekKey: "desc" }, select: { weekKey: true } }).catch(() => null);
   const week: Record<PlaybookId, string> = {
-    health: count("playbook_health") ? `${count("playbook_health")} alerte(s)` : "Aucune alerte",
     unfinished: count("playbook_unfinished") ? `${count("playbook_unfinished")} e-mail(s) · ${converted} inscription(s) finalisée(s) ensuite` : "Aucun e-mail",
     late: count("playbook_late") ? `${count("playbook_late")} alerte(s)` : "Aucune alerte",
     opening: count("playbook_opening") ? `${count("playbook_opening")} e-mail(s)` : count("playbook_opening_admin") ? "Rappel d’ouverture envoyé" : "Rien",
@@ -55,13 +56,13 @@ export default async function PlaybooksPage() {
     full: count("playbook_full") ? `${count("playbook_full")} cohorte(s) pleine(s)` : "Rien",
     wrapup: count("playbook_wrapup") ? `${count("playbook_wrapup")} fin(s) de cohorte` : "Rien",
     content: count("playbook_content") ? `${count("playbook_content")} série(s) de propositions` : "Rien",
-    analyst: lastAnalysis ? `Dernière analyse : semaine du ${lastAnalysis.weekKey.split("-").reverse().join("/")}` : "Pas encore d’analyse",
   };
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-8">
       <Link href="/admin" className="text-sm text-muted">← Administration</Link>
       <h1 className="mt-3 flex items-center gap-2 text-2xl font-bold"><Workflow className="size-6 shrink-0 text-accent" aria-hidden />Playbooks</h1>
+      <SeeAlso links={[{ href: "/admin/controle", label: "Tour de contrôle" }, { href: "/admin/garde-fous", label: "Garde-fous" }, { href: "/admin/journal", label: "Journal" }]} className="mt-2" />
       <p className="mt-1 text-sm text-muted">Ils tournent chaque jour. <b>Actif</b> : il agit. <b>Essai</b> : il montre ce qu’il ferait, sans rien envoyer. <b>Arrêté</b> : rien.</p>
 
       <ul className="mt-6 grid gap-3">
@@ -76,13 +77,19 @@ export default async function PlaybooksPage() {
                   <p className="text-sm text-muted">{p.trigger}</p>
                   <p className="mt-0.5 text-sm text-ink-2">{p.action}</p>
                 </div>
+                {id === "content" ? (
+                  // The content rhythm is a domain of the control tower (audit, 10/12): set there only.
+                  <Link href="/admin/controle" className="shrink-0 text-right text-sm"><b>{MODE_LABEL[modes[id]]}</b><span className="block text-xs text-muted underline">Tour de contrôle</span></Link>
+                ) : (
                 <form action={setPlaybookMode} className="flex overflow-hidden rounded-lg border border-line text-sm">
                   <input type="hidden" name="id" value={id} />
                   {MODES.map((m) => (
                     <button key={m} name="mode" value={m} aria-pressed={modes[id] === m} className={"px-3 py-1.5 font-semibold " + (modes[id] === m ? (m === "trial" ? "bg-[#2f6fb5] text-white" : m === "off" ? "bg-slate-500 text-white" : "bg-ink text-white") : "bg-white text-muted hover:text-ink") + (m !== "on" ? " border-l border-line" : "")}>{MODE_LABEL[m]}</button>
                   ))}
                 </form>
+                )}
               </div>
+              {id === "content" && cycleWrites && <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-sm text-ink-2">En pause : le <Link href="/admin/cycle" className="underline">cycle de la semaine</Link> est en Actif et écrit lui-même les posts de son plan. Un seul générateur de contenu à la fois.</p>}
               <div className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
                 <div>
                   <h3 className="text-xs font-extrabold tracking-[.06em] text-muted uppercase">{modes[id] === "on" ? "Au prochain passage" : modes[id] === "trial" ? "Ce qu’il ferait maintenant" : "S’il était actif"}</h3>

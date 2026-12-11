@@ -88,15 +88,18 @@ describe("pilot agent", () => {
     expect(calls.act).toBe(1);
     expect(r.actions.every((a) => a.ok)).toBe(true);
     expect(db.actionLog.create).toHaveBeenCalledWith({ data: { type: "mcp_call", payload: { tool: "act", ok: true, client: "Pilote automatique", clientId: "pilot" } } });
-    const first = model.create.mock.calls[0]![0] as { messages: Array<{ content: string }> };
+    const first = model.create.mock.calls[0]![0] as { messages: Array<{ content: string }>; system: Array<{ text: string }> };
     expect(first.messages[0]!.content).toContain("Priorité janvier");
+    // Lot 4c: the week's plan is the pilot's roadmap, and it reports on each item.
+    expect(first.system[0]!.text).toContain("weekly_cycle");
+    expect(first.system[0]!.text).toContain("cycle_plan update");
   });
 
   it("stops at the action limit and asks for the report without tools", async () => {
     model.create.mockResolvedValue(toolTurn);
     model.create.mockImplementation(async (args: { tool_choice: { type: string } }) => (args.tool_choice.type === "none" ? reportTurn : toolTurn));
     const r = await runPilotAgent({ mode: "on", brief: "", now });
-    expect(r.actions.length).toBeLessThanOrEqual(16);
+    expect(r.actions.length).toBeLessThanOrEqual(24);
     expect(r.report).toContain("Fait");
     expect(r.status).toBe("stopped");
   });

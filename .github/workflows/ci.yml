@@ -18,7 +18,9 @@ concurrency:
 
 jobs:
   checks:
-    runs-on: ubuntu-latest
+    # Pinned: Playwright's --with-deps installs Ubuntu packages by name, and
+    # ubuntu-latest moving to 26.04 dropped some of its fonts (12/2026).
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
 
     services:

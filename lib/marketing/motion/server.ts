@@ -1,5 +1,7 @@
 import { createHmac } from "node:crypto";
 
+import { put } from "@vercel/blob";
+
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { IA_JOURNEES } from "@/lib/ia-days";
@@ -7,12 +9,17 @@ import { iaDomain, iaUrl } from "@/lib/ia-domain";
 import { cohortFacts, factsForModel } from "@/lib/marketing/data";
 import { editorialForModel, loadEditorial } from "@/lib/marketing/editorial";
 import { ALL_DESTINATIONS, type Destination, type MarketingKind, destinationsFor, marketingKind } from "@/lib/marketing/plan";
-import { minimaxEnabled, startVideo, syncVideo } from "@/lib/minimax";
+import { generateSpeech, minimaxEnabled, startVideo, syncVideo } from "@/lib/minimax";
 import { safeEquals } from "@/lib/tokens";
 
 import { PROGRESS_DOTS, SIGNATURE } from "../brand";
-import { writeStoryboard } from "./ai";
+import { auditStoryboard, writeStoryboard, writeTreatments } from "./ai";
+import type { AuditResult } from "./audit";
 import type { MotionKit } from "./draw";
+import { distinctSeeds, newSeed, seedOf } from "./style";
+import { WORDS_PER_SECOND, fitPlansToVoice, lengthenLastPlan, narration, voiceDue } from "./voice";
+import { clipsStillComing, settleClips } from "./final";
+import { studioCut, treatmentsOf, type StoredTreatment, withTreatments } from "./staging";
 import { MAX_SHOTS, MOTION_FORMATS, type MotionFormat, type Storyboard, clipIds, displayUrl, formatForChannel, storyboardSchema } from "./storyboard";
 
 /**
@@ -48,6 +55,8 @@ export type AnimationView = {
   createdBy: string;
   createdAt: string;
   renderedAt: string | null;
+  /** « Produire la vidéo finale »: the app mounts and renders on its own once the clips are ready. */
+  auto: boolean;
   /** « Les deux »: the MiniMax clips the scenes play, and those ready to pick (the post's and the animation's). */
   clips: ClipView[];
   available: ClipView[];
@@ -71,6 +80,7 @@ export function toView(row: Row): AnimationView {
     createdBy: row.createdBy,
     createdAt: row.createdAt.toISOString(),
     renderedAt: row.renderedAt?.toISOString() ?? null,
+    auto: Boolean(row.autoRender) && row.status === "draft",
     clips: [],
     available: [],
   };
@@ -119,9 +129,9 @@ type Result<T> = ({ ok: true } & T) | { ok: false; error: string };
 /** Writes the storyboard with Claude and keeps it as a draft. Nothing is published. */
 export async function createAnimation(input: CreateInput): Promise<Result<{ animation: AnimationView; warning?: string }>> {
   let cohortId = input.cohortId ?? null;
-  let post: { id: number; text: string; topic: string | null; destination: string; channel: string } | null = null;
+  let post: { id: number; text: string; topic: string | null; destination: string; channel: string; video: string | null } | null = null;
   if (input.postId) {
-    const row = await prisma.marketingPost.findUnique({ where: { id: input.postId }, select: { id: true, text: true, topic: true, destination: true, channel: true, cohortId: true } });
+    const row = await prisma.marketingPost.findUnique({ where: { id: input.postId }, select: { id: true, text: true, topic: true, destination: true, channel: true, cohortId: true, video: true } });
     if (!row) return { ok: false, error: `Aucun post n°${input.postId}.` };
     post = row;
     cohortId = row.cohortId ?? cohortId;
@@ -144,6 +154,8 @@ export async function createAnimation(input: CreateInput): Promise<Result<{ anim
     brief: input.brief?.trim() || undefined,
     destination: { forModel: ALL_DESTINATIONS[destination].forModel, url: displayUrl(destinationUrl(destination)) },
     footage: Boolean(input.footage),
+    // The post's TikTok cut, when the Studio wrote one: the animation follows it (it used to be ignored).
+    cut: studioCut(post?.video) ?? undefined,
   });
   if (!written.ok) return written;
   const row = await prisma.marketingAnimation.create({
@@ -152,7 +164,8 @@ export async function createAnimation(input: CreateInput): Promise<Result<{ anim
       kind,
       format: input.format ?? formatForChannel(post?.channel ?? "tiktok"),
       title: written.title,
-      storyboard: JSON.stringify(written.storyboard),
+      // A fresh seed: this video's own look (style.ts).
+      storyboard: JSON.stringify({ ...written.storyboard, seed: newSeed(), sfx: true }),
       createdBy: input.createdBy.slice(0, 80),
     },
   });
@@ -161,6 +174,74 @@ export async function createAnimation(input: CreateInput): Promise<Result<{ anim
     const animation = await getAnimation(row.id);
     return { ok: true, animation: animation!, ...(shots.ok ? {} : { warning: shots.error }) };
   }
+  return { ok: true, animation: await withClips(row) };
+}
+
+/** What a post's treatments need: the post, its facts and its destination. */
+async function postContext(postId: number) {
+  const post = await prisma.marketingPost.findUnique({ where: { id: postId }, select: { id: true, text: true, topic: true, destination: true, channel: true, cohortId: true, video: true } });
+  if (!post) return { ok: false as const, error: `Aucun post n°${postId}.` };
+  if (!post.cohortId) return { ok: false as const, error: "Ce post n'est lié à aucune cohorte : les faits manquent." };
+  const facts = await cohortFacts(post.cohortId);
+  if (!facts) return { ok: false as const, error: `Aucune cohorte n°${post.cohortId}.` };
+  const kind = marketingKind(facts.program);
+  const destination = post.destination as Destination;
+  if (!(destination in destinationsFor(kind))) return { ok: false as const, error: "La destination du post ne correspond pas à ce programme." };
+  return { ok: true as const, post, facts, kind, destination };
+}
+
+/**
+ * The Studio's staging (Ben, 10/12): 1 to 3 treatments of a post, each an
+ * idea of staging cut plan by plan, kept on the post. Nothing is created
+ * in the library and nothing is published; Ben picks one and mounts it.
+ */
+export async function proposeTreatments(input: { postId: number; count?: number; brief?: string }): Promise<Result<{ treatments: StoredTreatment[] }>> {
+  const ctx = await postContext(input.postId);
+  if (!ctx.ok) return ctx;
+  const line = await loadEditorial(ctx.kind);
+  const written = await writeTreatments({
+    kind: ctx.kind,
+    facts: factsForModel(ctx.facts),
+    editorial: editorialForModel(line),
+    post: ctx.post.text,
+    topic: ctx.post.topic ?? undefined,
+    brief: input.brief?.trim() || undefined,
+    cut: studioCut(ctx.post.video) ?? undefined,
+    destination: { forModel: ALL_DESTINATIONS[ctx.destination].forModel, url: displayUrl(destinationUrl(ctx.destination)) },
+    count: input.count ?? 3,
+  });
+  if (!written.ok) return written;
+  await prisma.marketingPost.update({ where: { id: ctx.post.id }, data: { video: withTreatments(ctx.post.video, written.treatments) } });
+  return { ok: true, treatments: written.treatments };
+}
+
+/** The treatments kept on a post (Studio). */
+export async function postTreatments(postId: number): Promise<StoredTreatment[]> {
+  const post = await prisma.marketingPost.findUnique({ where: { id: postId }, select: { video: true } });
+  return treatmentsOf(post?.video);
+}
+
+/**
+ * « Monter ce découpage » (Ben, 10/12): the chosen treatment becomes an
+ * animation draft exactly as written, plan for plan, with its staging; no
+ * new generation. It opens in the editor, where durations, cuts,
+ * transitions and silences stay adjustable.
+ */
+export async function stageTreatment(input: { postId: number; index: number; format?: MotionFormat; createdBy: string }): Promise<Result<{ animation: AnimationView }>> {
+  const post = await prisma.marketingPost.findUnique({ where: { id: input.postId }, select: { id: true, channel: true, cohortId: true, cohort: { select: { program: true } }, video: true } });
+  if (!post) return { ok: false, error: `Aucun post n°${input.postId}.` };
+  const chosen = treatmentsOf(post.video)[input.index];
+  if (!chosen) return { ok: false, error: "Ce découpage n'existe plus : proposez de nouvelles mises en scène." };
+  const row = await prisma.marketingAnimation.create({
+    data: {
+      postId: post.id,
+      kind: marketingKind(post.cohort?.program ?? "cissp"),
+      format: input.format ?? formatForChannel(post.channel),
+      title: chosen.title,
+      storyboard: JSON.stringify({ ...chosen.storyboard, seed: chosen.storyboard.seed ?? newSeed(), sfx: chosen.storyboard.sfx ?? true }),
+      createdBy: input.createdBy.slice(0, 80),
+    },
+  });
   return { ok: true, animation: await withClips(row) };
 }
 
@@ -184,17 +265,75 @@ export async function generateShots(id: number, sceneIndexes?: number[]): Promis
   const started: number[] = [];
   const errors: string[] = [];
   for (const { sc, i } of wanted) {
-    const r = await startVideo({ postId: row.postId, animationId: row.id }, sc.shot!, null, view.kind);
+    // A filmed plan in the foreground is a performance (a gesture, a reaction); behind text, a calm shot.
+    const r = await startVideo({ postId: row.postId, animationId: row.id }, sc.shot!, null, view.kind, sc.type === "shot" ? "performance" : "background");
     if (r.ok) {
       scenes[i]!.clip = r.id;
       started.push(r.id);
     } else errors.push(`scène ${i + 1} : ${r.error}`);
   }
   if (started.length) {
-    await prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify({ scenes }), status: "draft", error: null, blobPathname: null, renderedAt: null } });
+    await prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify({ ...view.storyboard, scenes }), status: "draft", error: null, blobPathname: null, renderedAt: null } });
   }
   if (!started.length) return { ok: false, error: errors.join(" · ") };
   return { ok: true, started, message: `${started.length} plan${started.length > 1 ? "s" : ""} MiniMax lancé${started.length > 1 ? "s" : ""} (2 à 5 minutes)${errors.length ? ` ; échec : ${errors.join(" · ")}` : ""}.` };
+}
+
+/** « Changer de style » (Ben, 05/12): same words, a new seed, so a new look. A rendered MP4 goes stale. */
+export async function restyleAnimation(id: number): Promise<Result<{ animation: AnimationView }>> {
+  const row = await prisma.marketingAnimation.findUnique({ where: { id } });
+  if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
+  const view = toView(row);
+  const updated = await prisma.marketingAnimation.update({
+    where: { id },
+    data: { storyboard: JSON.stringify({ ...view.storyboard, seed: newSeed() }), status: "draft", error: null, blobPathname: null, renderedAt: null },
+  });
+  return { ok: true, animation: await withClips(updated) };
+}
+
+/**
+ * « 3 versions » (Ben, 08/12): copies of an animation with the same words
+ * and other styles, so Ben keeps the best one or posts each on a channel
+ * without them looking alike. The copies are drafts on the same post.
+ */
+export async function animationVersions(id: number, count = 2): Promise<Result<{ animations: AnimationView[] }>> {
+  const row = await prisma.marketingAnimation.findUnique({ where: { id } });
+  if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
+  const view = toView(row);
+  const types = view.storyboard.scenes.map((s) => s.type);
+  const current = seedOf(view.storyboard);
+  const seeds = distinctSeeds(types, Math.min(3, Math.max(1, count)), [current]);
+  const base = view.title.replace(/ · style \d+$/, "").slice(0, 100);
+  const made: AnimationView[] = [];
+  for (const [i, seed] of seeds.entries()) {
+    const copy = await prisma.marketingAnimation.create({
+      data: { postId: row.postId, kind: row.kind, format: row.format, title: `${base} · style ${i + 2}`, storyboard: JSON.stringify({ ...view.storyboard, seed }), createdBy: row.createdBy },
+    });
+    made.push(await withClips(copy));
+  }
+  return { ok: true, animations: made };
+}
+
+const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+/**
+ * A scene drawn as a still (Ben, 08/12) becomes a visual of the animation's
+ * post, next to the generated photos: it can be scheduled or published on
+ * LinkedIn the same way. model « scene » tells it apart from a photo.
+ */
+export async function saveSceneVisual(id: number, sceneIndex: number, png: Uint8Array): Promise<Result<{ imageId: number }>> {
+  const row = await prisma.marketingAnimation.findUnique({ where: { id } });
+  if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
+  if (!row.postId) return { ok: false, error: "Cette animation n'est liée à aucun post : le visuel n'a pas où aller." };
+  const scene = toView(row).storyboard.scenes[sceneIndex];
+  if (!scene) return { ok: false, error: `Pas de scène ${sceneIndex + 1}.` };
+  if (png.length < 100 || png.length > 4_000_000 || !PNG.every((b, i) => png[i] === b)) return { ok: false, error: "Image PNG invalide ou trop lourde." };
+  const headline = ("text" in scene ? scene.text : "title" in scene ? scene.title : "value" in scene ? `${scene.value} ${scene.label}` : "Schéma").slice(0, 120);
+  const stored = await put(`marketing-images/post-${row.postId}-scene.png`, Buffer.from(png), { access: "private", contentType: "image/png", addRandomSuffix: true });
+  const image = await prisma.marketingImage.create({
+    data: { postId: row.postId, scene: `Scène ${sceneIndex + 1} (${scene.type}) de l'animation n°${id}`, headline, keyword: "", model: "scene", photoPathname: stored.pathname, imagePathname: stored.pathname },
+  });
+  return { ok: true, imageId: image.id };
 }
 
 /** Replaces the storyboard (and optionally the title or format). A rendered MP4 goes stale: back to draft. */
@@ -208,7 +347,10 @@ export async function updateAnimation(id: number, patch: { storyboard?: unknown;
       const issue = parsed.error.issues[0];
       return { ok: false, error: `Scénario refusé : ${issue?.path.length ? `${issue.path.join(".")} : ` : ""}${issue?.message ?? "invalide"}` };
     }
-    storyboard = JSON.stringify(parsed.data);
+    // An edit keeps the video's look unless it brings its own seed.
+    const seed = parsed.data.seed ?? toView(row).storyboard.seed;
+    // « Sans voix off »: the old reading is dropped, so neither the preview nor the MP4 plays it.
+    storyboard = JSON.stringify({ ...parsed.data, ...(seed !== undefined ? { seed } : {}), ...(parsed.data.noVoice ? { voice: undefined } : {}) });
   }
   const updated = await prisma.marketingAnimation.update({
     where: { id },
@@ -222,6 +364,11 @@ export async function updateAnimation(id: number, patch: { storyboard?: unknown;
       renderedAt: null,
     },
   });
+  // Saved words are read aloud at once (Ben, 11/12): the preview plays the voice that the MP4 will carry.
+  if (storyboard && (await ensureVoice(id)).state === "made") {
+    const voiced = await prisma.marketingAnimation.findUnique({ where: { id } });
+    if (voiced) return { ok: true, animation: await withClips(voiced) };
+  }
   return { ok: true, animation: await withClips(updated) };
 }
 
@@ -282,6 +429,8 @@ export async function requestRender(id: number, now = new Date()): Promise<Resul
   }
   const clipsNotReady = await pendingClips(id);
   if (clipsNotReady) return { ok: false, error: clipsNotReady };
+  // The voice-over is never forgotten: read now if missing or out of date.
+  await ensureVoice(id);
   const c = renderConfig();
   if (!c.token || !c.repo) {
     return { ok: false, error: `Rendu automatique non configuré (GITHUB_RENDER_TOKEN manquant sur Vercel). En attendant, ouvrez ${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/admin/marketing/animations/${id} et cliquez « Exporter en MP4 ».` };
@@ -320,6 +469,15 @@ export async function attachRender(id: number, pathname: string, now = new Date(
   return { ok: true };
 }
 
+/** Records the carousel PDF the render made with the MP4 (lot 6). */
+export async function attachCarousel(id: number, pathname: string): Promise<Result<object>> {
+  if (!pathname.startsWith(blobPrefix(id)) || !pathname.endsWith(".pdf")) return { ok: false, error: "Fichier inattendu." };
+  const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { id: true } });
+  if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
+  await prisma.marketingAnimation.update({ where: { id }, data: { carouselPathname: pathname } });
+  return { ok: true };
+}
+
 export async function failRender(id: number, error: string): Promise<void> {
   await prisma.marketingAnimation.updateMany({ where: { id }, data: { status: "failed", error: error.slice(0, 300) } });
 }
@@ -330,4 +488,132 @@ export async function expireStaleRenders(now = new Date()): Promise<void> {
     where: { status: "rendering", renderRequestedAt: { lt: new Date(now.getTime() - RENDER_GIVE_UP_MINUTES * 60_000) } },
     data: { status: "failed", error: "Le rendu n'a pas abouti : relancez-le." },
   });
+}
+
+/**
+ * Gives an animation its voice-over (lot 6): the scenes' words (voice.ts)
+ * read by MiniMax, stored privately and referenced in the storyboard; the
+ * render mixes it over the music. A failure leaves the video without voice,
+ * never without its picture.
+ */
+export async function addVoiceover(id: number): Promise<Result<{ seconds: number }>> {
+  const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { storyboard: true } });
+  if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
+  const parsed = storyboardSchema.safeParse(JSON.parse(row.storyboard));
+  if (!parsed.success) return { ok: false, error: "Storyboard illisible." };
+  // Plans too short for their lines are lengthened first (Ben, 11/12): the voice is heard whole.
+  const fitted = fitPlansToVoice(parsed.data);
+  const text = narration(fitted);
+  if (!text) return { ok: false, error: "Rien à lire dans cette vidéo." };
+  const speech = await generateSpeech(text);
+  if (!speech.ok) return speech;
+  const file = await put(`marketing/voices/animation-${id}.mp3`, Buffer.from(speech.bytes), { access: "private", contentType: "audio/mpeg", addRandomSuffix: true });
+  const seconds = speech.seconds ?? Math.round((text.split(" ").length / WORDS_PER_SECOND) * 10) / 10;
+  // The real reading longer than the video: the last plan lasts until it ends, within its 10 s and the 40 s;
+  // beyond, the preview and the MP4 still wait for the voice (withVoiceRoom).
+  const end = lengthenLastPlan(fitted, seconds + 0.8);
+  // The words it was read from: when they change, the voice is read again (ensureVoice).
+  await prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify({ ...end, voice: { pathname: file.pathname, seconds, text } }) } });
+  return { ok: true, seconds };
+}
+
+/**
+ * The voice-over without a button (Ben, 11/12): read by MiniMax as soon as
+ * the words are saved, and again whenever they change; skipped with
+ * « Sans voix off ». A failure leaves the video with its music.
+ */
+export async function ensureVoice(id: number): Promise<{ state: "fresh" | "made" | "off" | "failed"; error?: string }> {
+  if (!minimaxEnabled()) return { state: "off" };
+  const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { storyboard: true } });
+  const parsed = row ? storyboardSchema.safeParse(JSON.parse(row.storyboard)) : null;
+  if (!parsed?.success) return { state: "failed", error: "Storyboard illisible." };
+  if (parsed.data.noVoice) return { state: "off" };
+  if (!voiceDue(parsed.data)) return { state: "fresh" };
+  const r = await addVoiceover(id).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : "voix off interrompue" }));
+  return r.ok ? { state: "made" } : { state: "failed", error: r.error };
+}
+
+/**
+ * « Produire la vidéo finale » (Ben, 11/12): one click, the finished MP4.
+ * The writing AI writes the storyboard (with 1 to 3 MiniMax shots when
+ * MiniMax is configured), the clips are launched, and the app mounts the
+ * video on its own once they are ready (advanceFinalVideo, from the page and
+ * every 15 minutes): failed clips are left out, the voice-over is read, the
+ * render is asked. Nothing is published.
+ */
+export async function produceFinalVideo(
+  input: { postId: number; format?: MotionFormat; brief?: string; voice?: boolean; footage?: boolean; createdBy: string },
+  now = new Date(),
+): Promise<Result<{ animation: AnimationView; state: FinalState; message: string }>> {
+  if (!headlessRenderEnabled()) return { ok: false, error: "Le montage automatique demande GITHUB_RENDER_TOKEN sur Vercel (page Santé)." };
+  const made = await createAnimation({ postId: input.postId, format: input.format, brief: input.brief, footage: input.footage ?? minimaxEnabled(), createdBy: input.createdBy });
+  if (!made.ok) return made;
+  await prisma.marketingAnimation.update({ where: { id: made.animation.id }, data: { autoRender: input.voice === false ? "silent" : "voice" } });
+  const step = await advanceFinalVideo(made.animation.id, now);
+  return { ok: true, animation: (await getAnimation(made.animation.id))!, state: step.state, message: step.message };
+}
+
+export type FinalState = "filming" | "rendering" | "failed" | "idle";
+
+/** One step of a final video: waits for its clips, or settles the storyboard, reads the voice and asks the render. */
+export async function advanceFinalVideo(id: number, now = new Date()): Promise<{ state: FinalState; message: string }> {
+  const row = await prisma.marketingAnimation.findUnique({ where: { id } });
+  if (!row || (row.autoRender !== "voice" && row.autoRender !== "silent") || row.status !== "draft") return { state: "idle", message: "" };
+  const view = await withClips(row, true);
+  const coming = clipsStillComing(view.storyboard, view.clips);
+  if (coming.length) return { state: "filming", message: `Plans filmés en préparation chez MiniMax (n° ${coming.join(", ")}) : le montage final partira tout seul dès qu'ils seront prêts.` };
+  // One caller mounts it (the page and the 15-minute tick may arrive together).
+  const claimed = await prisma.marketingAnimation.updateMany({ where: { id, status: "draft", autoRender: row.autoRender }, data: { autoRender: "mounting" } });
+  if (!claimed.count) return { state: "idle", message: "" };
+  const settled = settleClips(view.storyboard, new Set(view.clips.filter((c) => c.ready).map((c) => c.id)));
+  if (!settled) {
+    await failRender(id, "Les plans filmés ont échoué et la vidéo ne tient plus sans eux : relancez « Produire la vidéo finale ».");
+    return { state: "failed", message: "Les plans filmés ont échoué : relancez la production." };
+  }
+  const before = view.storyboard.scenes;
+  const reshaped = settled.scenes.length !== before.length || settled.scenes.some((sc, i) => sc.type !== before[i]!.type || (sc.clip ?? null) !== (before[i]!.clip ?? null));
+  if (reshaped) {
+    // Scenes changed: a voice read on the old ones would no longer match.
+    await prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify({ ...settled, voice: undefined }) } });
+  }
+  // The render reads the voice-over (ensureVoice) unless the video was asked silent.
+  if (row.autoRender === "silent") {
+    const current = await prisma.marketingAnimation.findUnique({ where: { id }, select: { storyboard: true } });
+    if (current) await prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify({ ...JSON.parse(current.storyboard), noVoice: true, voice: undefined }) } });
+  }
+  const render = await requestRender(id, now);
+  if (!render.ok) {
+    await failRender(id, render.error);
+    return { state: "failed", message: render.error };
+  }
+  return { state: "rendering", message: "Montage final lancé : la vidéo MP4 sera prête dans 2 à 5 minutes." };
+}
+
+/** Every 15 minutes: the final videos still waiting for their clips (the last 6 hours). */
+export async function advancePendingFinalVideos(now = new Date()): Promise<number> {
+  const rows = await prisma.marketingAnimation.findMany({ where: { autoRender: { in: ["voice", "silent"] }, status: "draft", createdAt: { gt: new Date(now.getTime() - 6 * 3_600_000) } }, select: { id: true }, take: 10 });
+  for (const r of rows) await advanceFinalVideo(r.id, now).catch((e: unknown) => console.error("[motion] vidéo finale", r.id, e));
+  return rows.length;
+}
+
+/**
+ * « Audit et correction » (Ben, 11/12): the editor's current words (saved or
+ * not) judged by ChatGPT against the brand's criteria, with a corrected
+ * version. Nothing is saved: Ben keeps the correction or undoes it.
+ */
+export async function auditAnimation(id: number, draft: unknown): Promise<Result<{ audit: AuditResult }>> {
+  const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { kind: true, postId: true } });
+  if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
+  const parsed = storyboardSchema.safeParse(draft);
+  if (!parsed.success) return { ok: false, error: `Scénario incomplet : ${parsed.error.issues[0]?.message ?? "corrigez les plans signalés"}.` };
+  const kind: MarketingKind = row.kind === "ia" ? "ia" : "cert";
+  const ctx = row.postId ? await postContext(row.postId) : null;
+  const editorial = editorialForModel(await loadEditorial(ctx?.ok ? ctx.kind : kind));
+  const r = await auditStoryboard({
+    kind: ctx?.ok ? ctx.kind : kind,
+    storyboard: parsed.data,
+    editorial,
+    ...(ctx?.ok ? { facts: factsForModel(ctx.facts), post: ctx.post.text, destination: { forModel: ALL_DESTINATIONS[ctx.destination].forModel, url: displayUrl(destinationUrl(ctx.destination)) } } : {}),
+  });
+  return r.ok ? { ok: true, audit: r.result } : r;
 }

@@ -24,15 +24,14 @@ describe("choix de l'IA de rédaction", () => {
     expect(resolveWriterSettings({ provider: "gemini" }).provider).toBe("openai");
   });
 
-  it("Claude exige sa clé ; ChatGPT exige sa clé puis un modèle (réglage, sinon variable)", () => {
+  it("les communications s'écrivent toujours avec ChatGPT : un ancien réglage « claude » est ignoré (Ben, 08/12)", () => {
     const claude = resolveWriterSettings({ provider: "claude", claudeModel: "claude-sonnet-5-5" });
-    expect(chooseWriter(claude, {})).toMatchObject({ ok: false });
-    expect(chooseWriter(claude, { ANTHROPIC_API_KEY: "k" })).toEqual({ ok: true, provider: "claude", model: "claude-sonnet-5-5" });
+    expect(chooseWriter(claude, { ANTHROPIC_API_KEY: "k" })).toMatchObject({ ok: false, error: expect.stringContaining("OPENAI_API_KEY") });
+    expect(chooseWriter(claude, { OPENAI_API_KEY: "k", OPENAI_MODEL: "gpt-x" })).toEqual({ ok: true, provider: "openai", model: "gpt-x" });
     const openai = resolveWriterSettings({ provider: "openai" });
-    expect(chooseWriter(openai, {})).toMatchObject({ ok: false, error: expect.stringContaining("OPENAI_API_KEY") });
+    expect(chooseWriter(openai, {})).toMatchObject({ ok: false });
     expect(chooseWriter(openai, { OPENAI_API_KEY: "k" })).toMatchObject({ ok: false, error: expect.stringContaining("modèle") });
-    expect(chooseWriter(openai, { OPENAI_API_KEY: "k", OPENAI_MODEL: "gpt-x" })).toEqual({ ok: true, provider: "openai", model: "gpt-x" });
-    expect(chooseWriter({ ...openai, openaiModel: "mon-modele" }, { OPENAI_API_KEY: "k", OPENAI_MODEL: "gpt-x" })).toMatchObject({ model: "mon-modele" });
+    expect(chooseWriter({ ...openai, openaiModel: "gpt-choisi" }, { OPENAI_API_KEY: "k", OPENAI_MODEL: "gpt-var" })).toEqual({ ok: true, provider: "openai", model: "gpt-choisi" });
   });
 
   it("refuse un nom de modèle qui n'en est pas un", () => {

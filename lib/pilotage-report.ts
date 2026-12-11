@@ -3,7 +3,7 @@ import { type Pilot, CAMPAIGN_DAYS, forecastSentence, stateLabel } from "@/lib/p
 /**
  * The Monday report (lot 2): one e-mail to Ben, every Monday, with where
  * each cohort stands, last week's funnel and the posts that brought the most
- * visitors. Pure: the cron sends it, the Pilotage page previews it. No clock
+ * seats, calls and prospects. Pure: the cron sends it, the Pilotage page previews it. No clock
  * times, no invented figure: every number comes from the database.
  */
 
@@ -20,11 +20,11 @@ export type ReportInput = {
   cohorts: ReportCohort[];
   /** Programme name → last week's funnel steps. */
   week: Array<{ program: string; steps: Array<{ unit: string; count: number }> }>;
-  posts: Array<{ channel: string; topic: string; visitors: number }>;
+  posts: Array<{ channel: string; topic: string; visitors: number; leads?: number; calls?: number; paid?: number }>;
   /** Active paid campaigns (lot 8): one line each, from real counts. */
   ads?: Array<{ name: string; verdict: string; text: string }>;
-  /** The analyst's paragraph of the week (lib/analyst/rules.ts reportParagraph), if any. */
-  analyst?: string[];
+  /** The weekly cycle's part (lib/cycle/report.ts mondayCycleLines): last week's report and this week's plan. */
+  cycle?: string[];
   /** The market watch of the week (lib/watch.ts watchParagraph), if any. */
   watch?: string[];
   appUrl: string;
@@ -62,7 +62,10 @@ export function mondayReport(input: ReportInput): { subject: string; text: strin
   const weekLines = input.week
     .filter((w) => w.steps.some((s) => s.count > 0))
     .map((w) => `- ${w.program} : ${w.steps.map((s) => `${s.count.toLocaleString("fr-FR")} ${s.unit}`).join(", ")}`);
-  const postLines = input.posts.map((p) => `- « ${p.topic} » (${CHANNEL[p.channel] ?? p.channel}) : ${plural(p.visitors, "visite")}`);
+  const postLines = input.posts.map((p) => {
+    const parts = [p.paid ? plural(p.paid, "place payée", "places payées") : "", p.calls ? plural(p.calls, "appel") : "", p.leads ? plural(p.leads, "prospect") : "", plural(p.visitors, "visite")].filter(Boolean);
+    return `- « ${p.topic} » (${CHANNEL[p.channel] ?? p.channel}) : ${parts.join(", ")}`;
+  });
 
   const text = [
     "Bonjour Ben,",
@@ -73,8 +76,8 @@ export function mondayReport(input: ReportInput): { subject: string; text: strin
     "La semaine dernière :",
     ...(weekLines.length ? weekLines : ["- Aucune visite mesurée."]),
     "",
-    ...(postLines.length ? ["Les publications qui ont amené le plus de visites :", ...postLines, ""] : []),
-    ...(input.analyst ?? []),
+    ...(postLines.length ? ["Les publications qui ont rapporté le plus (places payées, puis appels, prospects et visites) :", ...postLines, ""] : []),
+    ...(input.cycle ?? []),
     ...(input.watch ?? []),
     ...(input.ads?.length ? ["Pub payante :", ...input.ads.map((a) => `- ${a.name} (${a.verdict}) : ${a.text}`), `  Saisir la dépense : ${base}/admin/publicite`, ""] : []),
     `Le pilotage : ${base}/admin/pilotage`,

@@ -30,7 +30,7 @@ const CERT_INTENTS: Record<string, { intent: string; weight: number }> = {
 const IA_INTENTS: Record<string, { intent: string; weight: number }> = {
   ia_decouverte: { intent: "Une notion de l'IA ou du numérique expliquée simplement (agent, API, base de données, automatisation), avec un exemple d'entreprise, pour piquer la curiosité.", weight: 25 },
   cas_usage: { intent: "Une tâche concrète qu'une petite entreprise peut confier à l'IA, et ce que ça change au quotidien. Sans gain chiffré.", weight: 20 },
-  autonome: { intent: "L'idée d'entreprise autonome : ce qui tourne seul, ce que l'entrepreneur garde.", weight: 10 },
+  autonome: { intent: "Les étapes que l’on peut déléguer, les décisions que l’on garde et les résultats que l’on vérifie.", weight: 10 },
   ia_tendances: { intent: "Ce qui bouge dans l'IA et le numérique pour les petites entreprises, avec sa source quand c'est une actualité.", weight: 15 },
   ia_pourquoi: { intent: "Pourquoi apprendre à construire soi-même plutôt que tout acheter ou tout déléguer.", weight: 10 },
   ia_bootcamp: { intent: "Pourquoi apprendre en bootcamp, en construisant son propre projet avec d'autres entrepreneurs. Sans détailler la méthode.", weight: 5 },
@@ -52,7 +52,7 @@ const IA_TEXT = {
   convictions: "- L'IA sert l'entrepreneur, elle ne le remplace pas : il garde les décisions, les prix et ce qui est public.\n- Ne pas savoir coder n'empêche plus de construire ses propres outils.\n- Commencer petit, une tâche à la fois, et garder la main.",
   tone: "Une équipe qui explique simplement, avec des exemples tirés de la vie d'une petite entreprise (boutique, atelier, cabinet). Pas de jargon sans explication. Une seule idée par post. On parle au nom d'ExamBoot et de son équipe, jamais d'une personne.",
   avoid: "- La méthode de la formation (déroulé des journées, Claude Code étape par étape, fiches réflexes) : c'est pour les participants.\n- Les gains chiffrés (heures, chiffre d'affaires) et les promesses.\n- Les robots, le futurisme, le vocabulaire de science-fiction.",
-  models: "C'est quoi, au juste, un agent IA ?\n\nUn assistant qui ne se contente pas de répondre : il agit. Il lit une demande de devis, prépare le devis, l'envoie pour validation, et relance si le client ne répond pas.\n\nLa différence avec un simple chatbot ? Il a des outils (votre catalogue, votre agenda, votre paiement) et des règles : ce qu'il fait seul, ce qu'il vous laisse décider.\n\nConstruire vos propres agents, pour votre activité, sans savoir coder : c'est le Bâtisseur IA. [LIEN]",
+  models: "Un devis incomplet arrive. Que peut-on confier à l’IA ?\n\nElle peut vérifier les informations, relever ce qui manque et préparer un brouillon à partir du catalogue. L’équipe garde la décision d’envoyer et peut examiner la source du prix.\n\nDans Bâtisseur IA, vous choisissez un processus de votre activité. Vous fixez ce que l’IA peut faire, testez ses actions et mesurez le résultat. Découvrez comment se déroulent les six journées. [LIEN]",
 };
 
 function defaults(kind: MarketingKind): EditorialLine {

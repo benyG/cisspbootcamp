@@ -20,8 +20,8 @@ export const FOLLOWUP_DAYS = {
 
 export type FollowupTrack = keyof typeof FOLLOWUP_DAYS;
 
-/** Leads at or above this heat, with no call, go to the "hot" queue. */
-export const HOT_LEAD_THRESHOLD = 60;
+/** Leads at or above this heat, with no call, go to the "hot" queue. One threshold, kept in lib/scoring.ts. */
+export { HOT_LEAD_THRESHOLD } from "@/lib/scoring";
 
 /** A pending sales message older than this is flagged. */
 export const REVIEW_SLA_HOURS = 24;

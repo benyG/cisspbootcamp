@@ -1,0 +1,8 @@
+{
+  "scenario": "Kofi fictif",
+  "period": "semaine exemple",
+  "baseline_qualified": 4,
+  "target_qualified": 10,
+  "actual_after_execution": null,
+  "notes": "Les deux demandes de test ne sont pas des résultats commerciaux."
+}

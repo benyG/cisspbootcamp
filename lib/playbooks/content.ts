@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 
 import { readCampaign } from "@/lib/campaign";
+import { cycleProducesContent } from "@/lib/cycle/producing";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { generateRhythmDrafts, RHYTHM_EVERY_DAYS, RHYTHM_POSTS_PER_WEEK } from "@/lib/marketing/rhythm";
@@ -18,6 +19,8 @@ import type { Step } from "@/lib/playbooks/server";
 const DAY_MS = 86_400_000;
 
 export async function planContent(now: Date): Promise<Step[]> {
+  // The cycle drafts the week's posts itself: the rhythm is only its fallback.
+  if (await cycleProducesContent()) return [];
   const cohorts = await prisma.cohort.findMany({
     where: { startsAt: { gt: now }, status: { in: ["open", "planned"] }, campaign: { not: Prisma.DbNull } },
     orderBy: { startsAt: "asc" },

@@ -6,7 +6,7 @@ import { factsForModel } from "@/lib/marketing/data";
 import { paceFor } from "@/lib/marketing/plan";
 
 describe("faits donnés au studio pour une entrée IA (Ben, 04/11)", () => {
-  it("parle d'entrepreneurs et de Claude Code, jamais d'examen ni de test", () => {
+  it("présente le parcours supervisé, ses limites et les modalités de l’entrée", () => {
     const startsAt = new Date("2027-01-23T15:00:00Z");
     const closes = new Date("2027-01-16T15:00:00Z");
     const facts = factsForModel({
@@ -16,8 +16,10 @@ describe("faits donnés au studio pour une entrée IA (Ben, 04/11)", () => {
     expect(facts).toContain("J1 a lieu le 23 janvier 2027");
     expect(facts).toContain("8 encore libres");
     expect(facts).toContain("590 $");
-    expect(facts).toContain("Claude Code");
-    expect(facts).toContain("abonnement Claude");
+    expect(facts).toContain("actions autorisées");
+    expect(facts).toContain("bac à sable");
+    expect(facts).toContain("Le kit pilote est en qualification");
+    expect(facts).toContain("L’hébergement et le nom de domaine sont facultatifs");
     expect(facts).not.toMatch(/CISSP|ISC²|examen|test d'entraînement/);
   });
 });

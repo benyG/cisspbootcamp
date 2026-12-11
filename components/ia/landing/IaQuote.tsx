@@ -45,15 +45,15 @@ export function IaQuote({ tiers, prices, rates, hours, days, capacity }: Props) 
     return {
       price: formatUsdCents(row.amountUsd),
       local: local === null ? null : formatLocal(local, currency),
-      twice: row.installmentUsd ? `Ou en deux fois : 2 × ${formatUsdCents(row.installmentUsd)}, le second avant votre J1.` : null,
+      twice: row.installmentUsd ? `Ou en deux fois : 2 × ${formatUsdCents(row.installmentUsd)}, le second avant votre première journée.` : null,
     };
   }, [country, tiers, prices, rates]);
 
   return (
     <div className="devis">
-      <span className="stamp">prix fixe</span>
+      <span className="stamp">Votre investissement</span>
       <div className="devis-head">
-        <strong>Bootcamp Bâtisseur IA</strong>
+        <strong>Formation Bâtisseur IA</strong>
         <label className="country" htmlFor="ia-quote-country">
           <span className="label">Votre pays</span>
           <select
@@ -73,12 +73,13 @@ export function IaQuote({ tiers, prices, rates, hours, days, capacity }: Props) 
         <>
           <table className="lines">
             <tbody>
-              <tr><td>Formation : {days} journées en direct, {hours} h, en groupe de {capacity}</td><td>{quote.price}</td></tr>
-              <tr><td>Supports, calendrier personnel, fiche projet</td><td>inclus</td></tr>
-              <tr><td>30 jours de suivi après la J{days}</td><td>inclus</td></tr>
+              <tr><td>{hours} h de formation pratique en direct · {days} journées · groupe de {capacity}</td><td>{quote.price}</td></tr>
+              <tr><td>Supports, fiche projet et calendrier personnel</td><td>inclus</td></tr>
+              <tr><td>Ateliers guidés sur votre propre projet</td><td>inclus</td></tr>
+              <tr><td>30 jours de suivi après la formation</td><td>inclus</td></tr>
               <tr className="sub"><td>À régler chez les fournisseurs : abonnement Claude pendant le mois</td><td>20 à 100 USD</td></tr>
               <tr className="sub"><td>Nom de domaine de votre application</td><td>10 à 20 USD / an</td></tr>
-              <tr className="sub"><td>Images générées pour vos publications (J4)</td><td>quelques centimes / image</td></tr>
+              <tr className="sub"><td>Images générées pour vos publications, si nécessaire</td><td>quelques centimes / image</td></tr>
             </tbody>
           </table>
           <div className="total"><div><small>Total formation</small><b>{quote.price}</b></div>{quote.local && <small>≈ {quote.local}, montant indicatif</small>}</div>

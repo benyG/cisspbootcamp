@@ -2,6 +2,8 @@ import type { Channel, MarketingKind } from "./plan";
 import { IA_JOURNEES } from "@/lib/ia-days";
 import { MEDIA_IA_SCENE } from "@/lib/marketing/instructions";
 
+import { type ImageLook, lookForPrompt } from "./image-look";
+
 /**
  * The brand kit for generated media (Ben, 03/10): every MiniMax image and
  * clip must read as cisspbootcamp.online. Two locks, so the brand does not
@@ -37,7 +39,6 @@ const PHOTO_STYLE = [
   "People: Black African francophone cybersecurity professionals, aged 30 to 45, women and men, smart business attire, focused on their work, not posing.",
   "Place: a credible, tidy modern African workplace (office, meeting room, security operations room, server room).",
   "Colour: warm light on skin, deep night-blue shadows (#071A33), off-white, one small touch of emerald green (#17B890); no other strong colour.",
-  "Composition: calm, negative space, subject off-centre, lower third dark and quiet for a headline.",
 ].join(" ");
 
 const AVOID = "Strictly no text, letters, numbers, logos or watermarks. Avoid: hooded hacker, Matrix code, padlocks, glowing shields, digital globes, handshakes, stock smiles at camera, neon, holograms.";
@@ -52,7 +53,6 @@ const IA_PHOTO_STYLE = [
   MEDIA_IA_SCENE,
   "People, when they appear: Black African francophone women and men, aged 25 to 55, fictional, smart casual clothes, focused, not posing, in a West or Central African city.",
   "Colour: warm light on skin, deep night-blue shadows (#071A33), off-white, one small touch of emerald green (#17B890); no other strong colour.",
-  "Composition: calm, negative space, subject off-centre, lower third dark and quiet for a headline.",
 ].join(" ");
 
 const IA_AVOID = "Strictly no text, letters, numbers, logos or watermarks; screens blurred and unreadable. Avoid: robots, humanoids, glowing brains, circuit faces, robotic hands, Matrix code, holograms, neon, stock smiles at camera.";
@@ -66,6 +66,15 @@ export function brandKit(kind: MarketingKind = "cert"): BrandKit {
     : { photoStyle: PHOTO_STYLE, avoid: AVOID, videoPeople: "People: Black African francophone cybersecurity professionals aged 30 to 45 in a credible workplace.", dots: PROGRESS_DOTS, signature: SIGNATURE };
 }
 
+/**
+ * An opening clip plays alone on screen (Ben, 07/12): it can move more than
+ * a clip under animated text, to stop the scroll in the first second.
+ */
+const OPENING_STYLE = "Cinematic documentary look with energy: one decisive camera move (tracking, dolly in, orbit or whip pan as written), a visible action in the very first second, natural motion with rhythm, shallow depth of field, cool night-blue shadows and warm light on skin, a single small touch of emerald green in the scene, no text, no logo, no subtitles on screen.";
+
+/** A filmed plan in the foreground of a staged video (Ben, 10/12): the gesture or the reaction carries it, without speech. */
+const PERFORMANCE_STYLE = "Cinematic short-film look: the action or the facial reaction described is the whole point, readable in the first second and held long enough to land; natural acting, no talking and no lip movement toward the camera, a motivated camera (static for a reaction, a short push in for a realisation), shallow depth of field, cool night-blue shadows and warm light on skin, a single small touch of emerald green, no text, no logo, no subtitles on screen.";
+
 const VIDEO_STYLE = "Cinematic documentary look: slow, steady camera moves, discreet handheld feel, shallow depth of field, cool night-blue shadows and warm light on skin, a single small touch of emerald green in the scene, realistic motion, no text, no logo, no subtitles on screen.";
 
 /** Longest prompt MiniMax accepts for an image (characters). */
@@ -78,9 +87,10 @@ function clip(text: string, max: number): string {
 }
 
 /** The scene Ben asked for, wrapped in the brand's photography rules. */
-export function brandedImagePrompt(scene: string, kind: MarketingKind = "cert"): string {
+export function brandedImagePrompt(scene: string, kind: MarketingKind = "cert", look?: Pick<ImageLook, "layout" | "framing" | "light">): string {
   const kit = brandKit(kind);
-  const fixed = `${kit.photoStyle} ${kit.avoid}`;
+  // The framing, the light and the quiet zone change with the visual's look (image-look.ts).
+  const fixed = `${kit.photoStyle} ${lookForPrompt(look)} ${kit.avoid}`;
   return `${clip(scene.trim(), IMAGE_PROMPT_MAX - fixed.length - 2)}\n\n${fixed}`;
 }
 
@@ -94,10 +104,10 @@ export function showsPeople(shot: string): boolean {
   return /\b(person|people|man|men|woman|women|girl|boy|professional|professionals|entrepreneur|entrepreneurs|freelancer|owner|founder|engineer|analyst|manager|colleague|colleagues|team|student|worker|developer|trader|seller|shopkeeper|expert|consultant|speaker|hands?|fingers?|face|silhouette)\b/i.test(shot);
 }
 
-/** A clip prompt (camera moves in brackets kept as Ben wrote them) with the brand's film rules; the people's description only when the shot shows people. */
-export function brandedVideoPrompt(prompt: string, kind: MarketingKind = "cert"): string {
+/** A clip prompt; role "background" (under an animation's text: calm) or "opening" (alone, at the start of a TikTok: livelier). Camera moves in brackets kept as Ben wrote them) with the brand's film rules; the people's description only when the shot shows people. */
+export function brandedVideoPrompt(prompt: string, kind: MarketingKind = "cert", role: "background" | "opening" | "performance" = "background"): string {
   const kit = brandKit(kind);
-  const fixed = [VIDEO_STYLE, kind === "ia" ? MEDIA_IA_SCENE : null, showsPeople(prompt) ? kit.videoPeople : null, kit.avoid].filter(Boolean).join(" ");
+  const fixed = [role === "opening" ? OPENING_STYLE : role === "performance" ? PERFORMANCE_STYLE : VIDEO_STYLE, kind === "ia" ? MEDIA_IA_SCENE : null, showsPeople(prompt) ? kit.videoPeople : null, kit.avoid].filter(Boolean).join(" ");
   const room = VIDEO_PROMPT_MAX - fixed.length - 2;
   return `${clip(prompt.trim(), room)}\n\n${fixed}`;
 }
@@ -111,6 +121,8 @@ export const CANVAS: Record<Channel, { width: number; height: number; aspectRati
   whatsapp_status: { width: 1080, height: 1920, aspectRatio: "9:16" },
   whatsapp_group: { width: 1080, height: 1080, aspectRatio: "1:1" },
   tiktok: { width: 1080, height: 1920, aspectRatio: "9:16" },
+  facebook: { width: 1080, height: 1350, aspectRatio: "3:4" },
+  instagram: { width: 1080, height: 1350, aspectRatio: "3:4" },
 };
 
 /** Longest headline the layout carries (the charter asks for 5 to 8 words). */

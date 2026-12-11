@@ -1,8 +1,10 @@
 import { ShieldAlert } from "lucide-react";
 import Link from "next/link";
 
+import { SeeAlso } from "@/components/admin/SeeAlso";
 import { AI_FEATURES, type AiFeature } from "@/lib/ai-usage";
 import { aiSpendThisMonth } from "@/lib/ai-usage-server";
+import { DOMAINS } from "@/lib/control";
 import { AUTOMATION_KEYS, AUTOMATIONS, automationState } from "@/lib/guardrails";
 import { loadGuardrails } from "@/lib/guardrails-server";
 
@@ -12,6 +14,9 @@ export const dynamic = "force-dynamic";
 
 const at = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Abidjan" });
 const usd = (n: number) => `${n.toFixed(2)} USD`;
+
+/** The automations whose switch belongs to a domain of the control tower. */
+const TOWER_KEYS = new Set<string>(Object.values(DOMAINS).flatMap((d) => (d.guardrail ? [d.guardrail] : [])));
 
 /**
  * Garde-fous (lot A): what the Bâtisseur IA teaches, applied to our own
@@ -27,6 +32,7 @@ export default async function GuardrailsPage() {
     <main className="mx-auto w-full max-w-2xl flex-1 px-5 py-8">
       <Link href="/admin" className="text-sm text-muted">← Administration</Link>
       <h1 className="mt-3 flex items-center gap-2 text-2xl font-bold"><ShieldAlert className="size-6 shrink-0 text-accent" aria-hidden />Garde-fous</h1>
+      <SeeAlso links={[{ href: "/admin/controle", label: "Tour de contrôle" }, { href: "/admin/cycle", label: "Cycle de la semaine" }, { href: "/admin/pilote", label: "Pilote automatique" }, { href: "/admin/playbooks", label: "Playbooks" }]} className="mt-2" />
       <p className="mt-1 text-sm text-muted">Ce qui tourne seul, ce qui peut s’arrêter, et jusqu’où.</p>
 
       <section className={"mt-6 rounded-xl border p-4 " + (g.stopped ? "border-red-300 bg-red-50" : "border-line bg-white")}>
@@ -82,11 +88,16 @@ export default async function GuardrailsPage() {
                   <span className="block text-xs text-muted">{a.detail}</span>
                   {state === "stopped" && <span className="block text-xs font-semibold text-red-800">Suspendu par l’arrêt général</span>}
                 </span>
-                <form action={setAutomation}>
-                  <input type="hidden" name="key" value={key} />
-                  <input type="hidden" name="on" value={on ? "0" : "1"} />
-                  <button aria-pressed={on} className={"w-24 rounded-lg px-3 py-1.5 text-sm font-semibold " + (on ? "bg-ink text-white" : "border border-line text-muted")}>{on ? "Activée" : "Arrêtée"}</button>
-                </form>
+                {TOWER_KEYS.has(key) ? (
+                  // The autonomous loop is set in the control tower only (audit, 10/12).
+                  <Link href="/admin/controle" className="w-24 shrink-0 text-right text-xs text-muted underline"><b className={on ? "text-ink" : ""}>{on ? "Activée" : "Arrêtée"}</b><span className="block">Tour de contrôle</span></Link>
+                ) : (
+                  <form action={setAutomation}>
+                    <input type="hidden" name="key" value={key} />
+                    <input type="hidden" name="on" value={on ? "0" : "1"} />
+                    <button aria-pressed={on} className={"w-24 rounded-lg px-3 py-1.5 text-sm font-semibold " + (on ? "bg-ink text-white" : "border border-line text-muted")}>{on ? "Activée" : "Arrêtée"}</button>
+                  </form>
+                )}
               </li>
             );
           })}

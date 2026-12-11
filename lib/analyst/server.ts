@@ -4,10 +4,10 @@ import { aiBudgetGate, recordAiUsage } from "@/lib/ai-usage-server";
 import type { Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/db";
+import { reportIntegrationError } from "@/lib/integration-alerts-server";
 import { MARKETING_MODEL } from "@/lib/marketing/ai";
-import { type Mode, resolveModes } from "@/lib/playbooks/rules";
 
-import { type AnalystOutput, CONFIDENCE, MAX_BETS, MIN_SAMPLE, MIN_SPEND_CENTS, OUTPUT_JSON_SCHEMA, analystWeekKey, groundOutput, isAnalystDay, outputSchema } from "./rules";
+import { type AnalystOutput, CONFIDENCE, MAX_BETS, MIN_SAMPLE, MIN_SPEND_CENTS, OUTPUT_JSON_SCHEMA, analystWeekKey, groundOutput, outputSchema } from "./rules";
 import { buildSnapshot } from "./snapshot";
 
 /**
@@ -58,6 +58,7 @@ export async function generateAnalysis(now = new Date()): Promise<AnalystResult>
     if (!parsed.success) return { ok: false, error: "Réponse de l’analyste illisible. Relancez l’analyse." };
     output = parsed.data;
   } catch (error) {
+    await reportIntegrationError("anthropic", error);
     if (error instanceof Anthropic.APIError) {
       console.error(`[analyst] Claude API ${error.status}: ${error.message}`);
       return { ok: false, error: `Le service d’IA a répondu ${error.status}. Réessayez dans un instant.` };
@@ -71,16 +72,6 @@ export async function generateAnalysis(now = new Date()): Promise<AnalystResult>
   // A new analysis for the same week starts the decisions over.
   await prisma.analystReport.upsert({ where: { weekKey }, create: { weekKey, ...data, decisions: {} }, update: { ...data, decisions: {} } });
   return { ok: true, weekKey, bets: grounded.output.bets.length, removed: grounded.removed };
-}
-
-/** From the daily cron: on Sundays, once per week, when the playbook is on. */
-export async function runAnalyst(now = new Date(), mode?: Mode): Promise<"off" | "trial" | "not_today" | "already" | "done" | "failed"> {
-  const current = mode ?? resolveModes((await prisma.siteSetting.findUnique({ where: { key: "playbooks" } }).catch(() => null))?.value).analyst;
-  if (current !== "on") return current === "off" ? "off" : "trial";
-  if (!isAnalystDay(now)) return "not_today";
-  if (await prisma.analystReport.findUnique({ where: { weekKey: analystWeekKey(now) }, select: { id: true } })) return "already";
-  const result = await generateAnalysis(now);
-  return result.ok ? "done" : "failed";
 }
 
 /** The report of a week, read back. */

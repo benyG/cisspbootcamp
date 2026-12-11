@@ -11,6 +11,8 @@ export const CHANNELS = {
   whatsapp_status: { label: "Statut WhatsApp", utmSource: "whatsapp", format: "Statut WhatsApp, visuel vertical 1080 × 1920 (9:16)" },
   whatsapp_group: { label: "Groupe WhatsApp", utmSource: "whatsapp", format: "Message de groupe WhatsApp, visuel carré 1080 × 1080" },
   tiktok: { label: "TikTok (vidéo)", utmSource: "tiktok", format: "Vidéo TikTok verticale 9:16, 15 à 30 secondes" },
+  facebook: { label: "Facebook (Page)", utmSource: "facebook", format: "Post de Page Facebook, visuel 1080 × 1350 (4:5) ou vidéo" },
+  instagram: { label: "Instagram", utmSource: "instagram", format: "Post Instagram, visuel 1080 × 1350 (4:5) ou Reel vertical 9:16 ; légende courte, lien en bio" },
 } as const;
 export type Channel = keyof typeof CHANNELS;
 
@@ -71,8 +73,8 @@ export const DESTINATIONS = {
 
 /** Where a Bâtisseur IA post sends people (Ben, 04/11). */
 export const IA_DESTINATIONS = {
-  ia_diagnostic: { label: "Diagnostic IA", path: "/ia/diagnostic", forModel: "le diagnostic d'autonomie gratuit (5 questions, 3 minutes), pour une activité ou un projet : où en est l'entreprise (projet, manuel, assisté) et les trois tâches à mettre en pilote automatique d'abord" },
-  ia_page: { label: "Page Bâtisseur IA", path: "/ia", forModel: "la page du Bâtisseur IA : bâtir son entreprise autonome avec l'IA, programme des 6 journées le week-end (chacune met une fonction de l'entreprise en pilote automatique), prix selon le pays, prochaines dates d'entrée" },
+  ia_diagnostic: { label: "Diagnostic IA", path: "/ia/diagnostic", forModel: "le diagnostic d'autonomie gratuit (5 questions, 3 minutes), pour une activité ou un projet : où en est l'activité (projet, manuel, assisté) et jusqu'à trois tâches à examiner en priorité" },
+  ia_page: { label: "Page Bâtisseur IA", path: "/ia", forModel: "la page du Bâtisseur IA : concevoir un processus IA supervisé en 6 journées le week-end, prix selon le pays, prochaines dates d'entrée" },
   ia_inscription: { label: "Inscription IA", path: "/ia/inscription", forModel: "l'inscription au Bâtisseur IA : choix de la date d'entrée (J1), paiement par carte bancaire" },
   ia_devis: { label: "Demande de devis (entreprises)", path: "/ia/entreprises", forModel: "la page Bâtisseur IA Entreprises : l'équipe met l'IA au travail dans l'entreprise, un processus après l'autre (diagnostic, pilote, déploiement, suivi), avec une demande de devis et un appel de 30 minutes" },
 } as const;
@@ -114,8 +116,8 @@ export const PILLARS = {
 /** Bâtisseur IA pillars (Ben, 04/11; rewritten 27/11 in the same spirit): curiosity and interest first, the offer about one post in ten. */
 export const IA_PILLARS = {
   ia_decouverte: { label: "Le saviez-vous ? (IA)", destination: "ia_page", examples: ["C'est quoi un agent IA, en une phrase ?", "Comment une IA peut répondre à partir de vos propres documents", "Une API expliquée avec l'exemple d'une boutique"] },
-  cas_usage: { label: "Cas d'usage", destination: "ia_page", examples: ["Relancer ses prospects sans y penser", "Savoir qui a payé, sans chercher", "Des devis et factures en un clic"] },
-  autonome: { label: "L'entreprise autonome", destination: "ia_page", examples: ["Une entreprise autonome, ce n'est pas une entreprise sans humains", "Manuel, assisté, autonome : où en est votre entreprise ?", "Ce qu'une entreprise peut confier à l'IA, et ce qu'elle garde"] },
+  cas_usage: { label: "Cas d'usage", destination: "ia_page", examples: ["Identifier les devis à relancer avant de préparer un message", "Repérer les paiements à vérifier", "Préparer un brouillon de devis à partir du catalogue"] },
+  autonome: { label: "L’autonomie sous contrôle", destination: "ia_page", examples: ["Quelles étapes confier à un agent et lesquelles faire valider ?", "Comment savoir si un processus s’améliore ?", "Que faire quand une donnée manque ?"] },
   ia_tendances: { label: "Tendances IA et entreprise", destination: "ia_page", examples: ["Ce que les nouveaux modèles d'IA changent pour une petite entreprise", "Paiement en ligne et mobile money : ce qui s'automatise", "Ce qu'une petite entreprise peut automatiser aujourd'hui"] },
   ia_pourquoi: { label: "Pourquoi bâtir soi-même", destination: "ia_page", examples: ["Agence, logiciel du marché ou sur mesure : comparer honnêtement", "Ne pas savoir coder n'empêche plus de construire", "Garder la main sur son propre système"] },
   ia_bootcamp: { label: "Pourquoi un bootcamp", destination: "ia_page", examples: ["Apprendre en construisant son propre projet", "Six journées le week-end : pourquoi ce format", "Avancer en groupe, avec d'autres entrepreneurs"] },
@@ -140,12 +142,12 @@ export function destinationsFor(kind: MarketingKind): Record<string, { label: st
 
 /** Post formats, with what the model must produce and where they fit. */
 export const FORMATS = {
-  standard: { label: "Post classique", channels: ["linkedin", "whatsapp_status", "whatsapp_group", "tiktok"], rule: "Choisis l’ouverture adaptée au sujet : annonce claire, observation, récit bref ou comparaison. Donne la valeur du sujet et termine par le CTA lié." },
-  notion: { label: "« C'est quoi… ? »", channels: ["linkedin", "whatsapp_status", "whatsapp_group", "tiktok"], rule: "Ouvre sur une situation où connaître la notion change une décision. Donne ensuite le terme, une explication accessible et un exemple. Le CTA correspond à la destination." },
-  le_saviez_vous: { label: "Le saviez-vous ?", channels: ["linkedin", "whatsapp_status", "whatsapp_group", "tiktok"], rule: "Un fait surprenant mais vrai et vérifiable du domaine (une origine, une règle méconnue, une idée reçue corrigée), puis pourquoi il compte, en quelques phrases. Aucun chiffre qui ne soit pas fourni ou établi." },
-  cas: { label: "Mini-cas : une décision", channels: ["linkedin", "whatsapp_group", "tiktok"], rule: "Présente une décision de cybersécurité et son enjeu. Donne au moins un critère pour décider, ou montre un arbitrage et sa conséquence. Une question ouverte peut enrichir le cas. Termine par le CTA lié." },
-  mythe: { label: "Mythe ou réalité", channels: ["linkedin", "whatsapp_status", "whatsapp_group", "tiktok"], rule: "Une idée reçue répandue, puis la réalité, expliquée simplement." },
-  erreur: { label: "Erreur fréquente", channels: ["linkedin", "whatsapp_group", "tiktok"], rule: "Une erreur fréquente des candidats ou des professionnels, pourquoi elle coûte, comment l'éviter." },
+  standard: { label: "Post classique", channels: ["linkedin", "whatsapp_status", "whatsapp_group", "tiktok", "facebook", "instagram"], rule: "Choisis l’ouverture adaptée au sujet : annonce claire, observation, récit bref ou comparaison. Donne la valeur du sujet et termine par le CTA lié." },
+  notion: { label: "« C'est quoi… ? »", channels: ["linkedin", "whatsapp_status", "whatsapp_group", "tiktok", "facebook", "instagram"], rule: "Ouvre sur une situation où connaître la notion change une décision. Donne ensuite le terme, une explication accessible et un exemple. Le CTA correspond à la destination." },
+  le_saviez_vous: { label: "Le saviez-vous ?", channels: ["linkedin", "whatsapp_status", "whatsapp_group", "tiktok", "facebook", "instagram"], rule: "Un fait surprenant mais vrai et vérifiable du domaine (une origine, une règle méconnue, une idée reçue corrigée), puis pourquoi il compte, en quelques phrases. Aucun chiffre qui ne soit pas fourni ou établi." },
+  cas: { label: "Mini-cas : une décision", channels: ["linkedin", "whatsapp_group", "tiktok", "facebook", "instagram"], rule: "Présente une décision de cybersécurité et son enjeu. Donne au moins un critère pour décider, ou montre un arbitrage et sa conséquence. Une question ouverte peut enrichir le cas. Termine par le CTA lié." },
+  mythe: { label: "Mythe ou réalité", channels: ["linkedin", "whatsapp_status", "whatsapp_group", "tiktok", "facebook", "instagram"], rule: "Une idée reçue répandue, puis la réalité, expliquée simplement." },
+  erreur: { label: "Erreur fréquente", channels: ["linkedin", "whatsapp_group", "tiktok", "facebook", "instagram"], rule: "Une erreur fréquente des candidats ou des professionnels, pourquoi elle coûte, comment l'éviter." },
   comparatif: { label: "Comparatif", channels: ["linkedin", "whatsapp_group"], rule: "Deux options côte à côte (certifications, parcours, méthodes) : pour qui, ce que ça demande, ce que ça apporte. Honnête, sans dénigrer." },
   checklist: { label: "Checklist en 5 points", channels: ["linkedin", "whatsapp_status", "whatsapp_group"], rule: "Cinq points courts et concrets, numérotés." },
   carrousel: { label: "Carrousel LinkedIn", channels: ["linkedin"], rule: "Le texte du post, puis le contenu de 6 à 8 diapositives dans le brief visuel (une idée par diapositive, titre de 6 mots au plus)." },
@@ -234,7 +236,7 @@ export const POST_CODE_PATTERN = /^[a-z]{2}-[a-f0-9]{6}$/;
 
 /** A short, unique code for utm_content: channel prefix and random letters. */
 export function newPostCode(channel: Channel, random = randomBytes(4)): string {
-  const prefix = { linkedin: "li", whatsapp_status: "ws", whatsapp_group: "wg", tiktok: "tt" }[channel];
+  const prefix = { linkedin: "li", whatsapp_status: "ws", whatsapp_group: "wg", tiktok: "tt", facebook: "fb", instagram: "ig" }[channel];
   return `${prefix}-${random.toString("hex").slice(0, 6)}`;
 }
 

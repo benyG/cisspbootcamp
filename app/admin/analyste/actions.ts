@@ -5,7 +5,6 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { auth } from "@/auth";
-import { generateAnalysis } from "@/lib/analyst/server";
 import { markBetDone as markDone, toggleBetDecision } from "@/lib/admin-ops/analyst";
 import { MAX_BETS } from "@/lib/analyst/rules";
 
@@ -28,16 +27,6 @@ export async function decideBet(formData: FormData): Promise<void> {
   revalidatePath("/admin/analyste");
   revalidatePath("/admin");
   redirect(`/admin/analyste?s=${week}#o${rank}`);
-}
-
-/** Runs the analysis now (the Sunday run does it on its own). Starts this week's decisions over. */
-export async function runAnalysisNow(): Promise<void> {
-  await requireAdmin();
-  const result = await generateAnalysis();
-  revalidatePath("/admin/analyste");
-  if (!result.ok) back(null, result.error);
-  const r = result as { weekKey: string; bets: number; removed: number };
-  back(r.weekKey, `Analyse faite : ${r.bets} orientation${r.bets > 1 ? "s" : ""}.${r.removed ? ` ${r.removed} chiffre${r.removed > 1 ? "s" : ""} sans source retiré${r.removed > 1 ? "s" : ""}.` : ""}`, true);
 }
 
 /** From the action queue: a kept orientation is done. */

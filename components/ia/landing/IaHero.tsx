@@ -23,16 +23,16 @@ export function IaHero({ days, capacity, book, bookLabel, next, diagnostic }: { 
     <div className="hero">
       <div className={"wrap hero-grid" + (IA_HERO_PHOTO ? " with-photo" : "")}>
         <div>
-          <div className="kicker"><span>Formation bootcamp</span><span>en direct</span><span>en français</span></div>
-          <h1>Bâtissez votre entreprise <em>autonome</em> avec l’IA.</h1>
-          <p className="lede">Une formation pratique, le week-end, pour apprendre à <b>automatiser</b>, <b>structurer</b> et <b>faire évoluer</b> votre activité avec l’intelligence artificielle : en {days} journées, vous construisez vous-même le système qui fait tourner votre entreprise. Une formation {IA_COMPANY}.</p>
+          <div className="kicker"><span>Formation intensive</span><span>en direct</span><span>en français</span></div>
+          <h1>Apprenez à bâtir un système IA <em>que vous pilotez</em>.</h1>
+          <p className="lede">Choisissez un processus à améliorer. <b>Construisez des agents qui agissent selon vos règles</b>, testez leurs actions et mesurez les résultats. Une formation pratique {IA_COMPANY}, en direct le week-end.</p>
           <ul className="facts">
             {facts.map(({ Icon, text }, i) => <li key={i}><Icon className="fact-icon" aria-hidden />{text}</li>)}
           </ul>
           <div className="hero-cta" id="reserver">
             <Link className="btn btn-go btn-big" href={book}>{bookLabel} →</Link>
             {next && <span className="next-group">Prochain groupe : {next.day} · <b>{next.left} place{next.left > 1 ? "s" : ""} sur {next.capacity}</b></span>}
-            <p className="soft">Vous hésitez encore ? <Link href={diagnostic}>Mesurez l’autonomie de votre entreprise</Link> en 3 minutes.</p>
+            <p className="soft">Vous hésitez encore ? <Link href={diagnostic}>Évaluez le potentiel d’automatisation de votre activité ou projet</Link> en 3 minutes.</p>
           </div>
         </div>
         <div className={"hero-visual" + (IA_HERO_PHOTO ? " has-photo" : "")}>

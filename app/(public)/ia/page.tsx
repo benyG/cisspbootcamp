@@ -18,9 +18,10 @@ import { PROGRAMS } from "@/lib/programs";
 import { loadRates } from "@/lib/registration";
 
 import "./landing.css";
+import "./formation-commercial.css";
 
-const TITLE = "Bâtisseur IA : bâtissez votre entreprise autonome avec l’IA";
-const DESCRIPTION = "Formation bootcamp en direct, en français, le week-end : en 6 journées, construisez vous-même le système qui fait tourner votre entreprise. Sans savoir coder.";
+const TITLE = "Bâtisseur IA : construisez et pilotez un système IA";
+const DESCRIPTION = "En six journées pratiques, construisez sur votre projet un système IA supervisé qui transforme un objectif hebdomadaire en actions contrôlées, puis mesure les résultats. En direct, en français, sans prérequis en programmation.";
 export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
@@ -64,22 +65,54 @@ export default async function IaPage() {
     <div className="ial">
       <TrackView name="ia_view" />
       <IaTopbar />
-      <main>
+      <main className="ia-training">
         <IaHero days={program.days} capacity={IA_DEFAULT_CAPACITY} book={book} bookLabel={bookLabel} next={first ? { day: firstDay, left: first.left, capacity: first.capacity } : null} diagnostic={diagnostic} />
 
-        <div className="audiences" aria-label="Pour qui">
-          <div className="wrap">
-            <p><b>Vous avez une activité</b><span>Elle tourne sans vous à chaque étape.</span></p>
-            <p><b>Vous lancez la vôtre</b><span>Elle démarre déjà organisée.</span></p>
-          </div>
-        </div>
-
-        <section className="block" style={{ paddingBottom: 0 }} aria-labelledby="journee-type">
+        <section className="block" aria-labelledby="transformation"><div className="wrap"><div className="sec-head"><span className="label">Votre transformation</span><h2 id="transformation">Passez d’utilisateur à bâtisseur de solutions IA.</h2><p>Générer du contenu ou poser une question n’est qu’un début. Apprenez à créer des systèmes capables de travailler avec vos ressources et vos outils.</p></div><div className="training-compare"><div className="training-compare-head"><span>Utiliser l’IA</span><span>Construire avec l’IA</span></div><div className="training-compare-row"><span>Poser des questions à l’IA</span><span>Concevoir des assistants et agents adaptés à vos besoins</span></div><div className="training-compare-row"><span>Répéter les mêmes instructions</span><span>Créer des méthodes réutilisables avec des skills</span></div><div className="training-compare-row"><span>Copier des informations entre outils</span><span>Connecter vos données, documents et applications</span></div><div className="training-compare-row"><span>Exécuter chaque étape à la main</span><span>Automatiser des processus avec règles et validations</span></div><div className="training-compare-row"><span>Dépendre de solutions toutes faites</span><span>Tester, corriger et faire évoluer vos systèmes</span></div></div><div className="again"><Link className="btn btn-go" href={book}>{bookLabel}</Link><a className="btn btn-line" href="#programme">Découvrir le programme</a></div></div></section>
+        <section className="block" aria-labelledby="autonome">
           <div className="wrap">
             <div className="sec-head">
-              <span className="label">Une journée de formation</span>
-              <h2 id="journee-type">On vous montre. Vous construisez. On vérifie ensemble.</h2>
-              <p>Une étape montrée en direct, puis vous la refaites sur votre projet, avec quelqu’un pour vous débloquer.</p>
+              <span className="label">L’entreprise autonome</span>
+              <h2 id="autonome">Une activité qui gagne progressivement en autonomie.</h2>
+            </div>
+            <div className="autonomy">
+              <div>
+                <blockquote>{GARTNER.text}</blockquote>
+                <cite>{GARTNER.source} · <a href={GARTNER.url} target="_blank" rel="noopener">gartner.com</a> · traduction libre</cite>
+              </div>
+              <div className="levels" aria-label="Trois niveaux d’autonomie">
+                {AUTONOMY_LEVELS.map((l, i) => <div key={l.name} className={`l${i + 1}`}><b>{l.name}</b><span>{l.text}</span></div>)}
+              </div>
+            </div>
+            <div className="hesitate" id="diagnostic">
+              <p>Où en est votre entreprise, ou votre projet ?<span>5 questions, 3 minutes : votre niveau et jusqu’à trois tâches à examiner en priorité.</span></p>
+              <Link className="btn btn-line" href={diagnostic}>Faire le diagnostic gratuit</Link>
+            </div>
+          </div>
+        </section>
+
+        <section className="block training-tint" aria-labelledby="audiences-title"><div className="wrap"><div className="sec-head"><span className="label">À qui s’adresse cette formation ?</span><h2 id="audiences-title">Votre projet est votre terrain d’apprentissage.</h2><p>Pas besoin d’être développeur ni de posséder déjà une entreprise. Venez avec une idée, un besoin concret ou une activité à transformer.</p></div><ul className="training-cards"><li><h3>Entrepreneurs et dirigeants</h3><p>Structurez vos opérations et développez votre capacité à servir vos clients.</p></li><li><h3>Porteurs de projets</h3><p>Posez les fondations de votre activité, même sans données réelles.</p></li><li><h3>Professionnels et managers</h3><p>Construisez un assistant ou un outil interne pour améliorer vos méthodes de travail.</p></li><li><h3>Consultants et indépendants</h3><p>Développez une méthode pour concevoir des solutions adaptées à des besoins métiers variés.</p></li></ul></div></section>
+        <section className="block" aria-labelledby="skills-title"><div className="wrap"><div className="sec-head"><span className="label">Vos nouvelles compétences</span><h2 id="skills-title">Comprendre. Construire. Automatiser. Piloter.</h2><p>Apprenez à combiner les composantes de l’IA dans un système opérationnel.</p></div><ul className="training-cards"><li><h3>Comprendre</h3><p>Maîtrisez les modèles, le contexte, le RAG, les skills, les agents et les outils.</p></li><li><h3>Construire</h3><p>Créez une application, structurez ses données et connectez-la à vos ressources.</p></li><li><h3>Automatiser</h3><p>Développez des agents capables d’exécuter des actions selon vos règles.</p></li><li><h3>Piloter</h3><p>Testez vos systèmes, gérez les permissions et les coûts, diagnostiquez les erreurs et faites-les évoluer.</p></li></ul><figure className="training-system"><figcaption>Le système que vous apprenez à concevoir</figcaption><div className="training-system-layer training-owner"><b>Vous</b><span>Objectifs · règles métiers · décisions</span></div><div className="training-system-arrow" aria-hidden="true">↓</div><div className="training-system-layer training-agents"><b>Vos agents IA</b><span>Relation client · communication · opérations · analyse</span></div><div className="training-system-arrow" aria-hidden="true">↕</div><div className="training-system-layer"><b>Les capacités des agents</b><span>Skills · mémoire · RAG · outils · connecteurs MCP</span></div><div className="training-system-arrow" aria-hidden="true">↕</div><div className="training-system-layer"><b>Votre environnement</b><span>Documents · données · applications · services</span></div><p>Architecture illustrative : vous choisissez les agents et intégrations utiles à votre projet, avec les permissions et validations appropriées.</p></figure></div></section>
+        <section className="block" aria-labelledby="programme-title" id="programme">
+          <div className="wrap">
+            <div className="sec-head">
+              <span className="label">Le programme</span>
+              <h2 id="programme-title">Six journées pour construire votre propre système IA.</h2>
+              <p>Explorez deux projets fictifs et les réalisations visées à chaque journée. En bleu : les éléments à construire ; en blanc : les éléments déjà construits dans la simulation.</p>
+            </div>
+            <BuildScrubber days={days} />
+            <p className="dayplan-note">L’objectif : présenter votre réalisation, comprendre ce qui fonctionne, identifier ce qui reste à faire et disposer d’une feuille de route pour les 30 jours de suivi.</p>
+            <div className="again"><Link className="btn btn-go" href={book}>{bookLabel}</Link>{first && <span className="next-group">Démarrage le {firstDay}</span>}</div>
+          </div>
+        </section>
+
+        <section className="block training-tint" aria-labelledby="difference-title"><div className="wrap"><div className="sec-head"><span className="label">La différence Bâtisseur IA</span><h2 id="difference-title">Une formation qui ne s’arrête pas aux prompts.</h2><p>Une démarche de construction complète, du besoin métier à la réalisation testée.</p></div><ul className="training-cards"><li><h3>Un projet qui vous appartient</h3><p>Appliquez chaque étape à votre activité, association ou projet professionnel.</p></li><li><h3>Une méthode, pas une collection d’outils</h3><p>Associez modèles, données, applications, agents et règles métiers.</p></li><li><h3>Une pratique accompagnée</h3><p>Démonstrations en direct, ateliers guidés, tests et revues collectives.</p></li><li><h3>Des réflexes pour continuer seul</h3><p>Planifiez, protégez vos secrets, vérifiez les changements et apprenez à revenir en arrière.</p></li></ul></div></section>
+        <section className="block" aria-labelledby="journee-type">
+          <div className="wrap">
+            <div className="sec-head">
+              <span className="label">Notre pédagogie en action</span>
+              <h2 id="journee-type">Vous n’assistez pas simplement à une formation. Vous construisez.</h2>
+              <p>Chaque journée alterne démonstration, réalisation sur votre projet et validation collective.</p>
             </div>
             <div className="dayplan">
               {DAY_PLAN.map((s) => (
@@ -94,59 +127,19 @@ export default async function IaPage() {
           </div>
         </section>
 
-        <section className="block" aria-labelledby="programme-title" id="programme">
-          <div className="wrap">
-            <div className="sec-head">
-              <span className="label">Le programme</span>
-              <h2 id="programme-title">Chaque journée, une fonction de plus tourne seule.</h2>
-              <p>En bleu : ce qui reste à construire. En blanc : ce qui tourne déjà.</p>
-            </div>
-            <BuildScrubber days={days} />
-            <p className="dayplan-note">À la fin, vous ne dépendez de personne : vous savez faire évoluer votre système et le réparer.</p>
-            <div className="again"><Link className="btn btn-go" href={book}>{bookLabel}</Link>{first && <span className="next-group">Démarrage le {firstDay}</span>}</div>
-          </div>
-        </section>
-
-        <section className="block" style={{ paddingTop: 0 }} aria-labelledby="autonome">
-          <div className="wrap">
-            <div className="sec-head">
-              <span className="label">L’entreprise autonome</span>
-              <h2 id="autonome">Elle agit seule. Vous décidez.</h2>
-            </div>
-            <div className="autonomy">
-              <div>
-                <blockquote>{GARTNER.text}</blockquote>
-                <cite>{GARTNER.source} · <a href={GARTNER.url} target="_blank" rel="noopener">gartner.com</a> · traduction libre</cite>
-              </div>
-              <div className="levels" aria-label="Trois niveaux d’autonomie">
-                {AUTONOMY_LEVELS.map((l, i) => <div key={l.name} className={`l${i + 1}`}><b>{l.name}</b><span>{l.text}</span></div>)}
-              </div>
-            </div>
-            <div className="hesitate" id="diagnostic">
-              <p>Où en est votre entreprise, ou votre projet ?<span>5 questions, 3 minutes : votre niveau et les 3 tâches à automatiser d’abord.</span></p>
-              <Link className="btn btn-line" href={diagnostic}>Faire le diagnostic gratuit</Link>
-            </div>
-          </div>
-        </section>
-
+        <section className="block" aria-labelledby="team-title"><div className="wrap"><div className="sec-head"><span className="label">Votre accompagnement</span><h2 id="team-title">Apprenez avec l’équipe qui met ces systèmes en pratique.</h2><p>Une formation portée par ExamBoot et l’équipe Bâtisseur IA, organisée autour de votre propre projet.</p></div><ul className="training-cards"><li><h3>Avant la formation</h3><p>Une fiche projet pour préciser vos objectifs et préparer les ressources.</p></li><li><h3>Pendant les ateliers</h3><p>Un accompagnement en direct pour construire, tester et comprendre vos solutions.</p></li><li><h3>Après la formation</h3><p>30 jours de suivi pour faire mûrir votre réalisation selon votre feuille de route.</p></li></ul></div></section>
         <section className="block proof" aria-labelledby="preuve">
           <div className="wrap">
             <div className="sec-head">
               <span className="label">Notre preuve</span>
-              <h2 id="preuve">Notre propre entreprise tourne déjà ainsi.</h2>
-              <p>Ce site a été construit avec Claude Code par l’équipe qui vous forme, sans agence. Il pilote seul nos cohortes.</p>
-            </div>
-            <div className="tallies">
-              <div><b>21 sept.</b><span>premier jour en ligne</span></div>
-              <div><b>120+</b><span>changements livrés depuis</span></div>
-              <div><b>500+</b><span>tests automatiques à chaque livraison</span></div>
-              <div><b>0</b><span>agence, 0 développeur salarié</span></div>
+              <h2 id="preuve">Nous enseignons ce que nous mettons en pratique.</h2>
+              <p>Notre propre activité utilise des automatisations pour suivre les inscriptions, les paiements et les objectifs, préparer les contenus et assister le pilotage.</p>
             </div>
             <div className="runs">
-              <div><h3>Il fait seul</h3><ul>{SITE_RUNS.alone.map((t) => <li key={t}>{t}</li>)}</ul></div>
-              <div className="hand"><h3>Il nous laisse</h3><ul>{SITE_RUNS.ours.map((t) => <li key={t}>{t}</li>)}</ul></div>
+              <div><h3>Les systèmes prennent en charge</h3><ul>{SITE_RUNS.alone.map((t) => <li key={t}>{t}</li>)}</ul></div>
+              <div className="hand"><h3>Notre équipe conserve la décision</h3><ul>{SITE_RUNS.ours.map((t) => <li key={t}>{t}</li>)}</ul></div>
             </div>
-            <p className="proof-foot">Chiffres tirés de l’historique réel du code de ce site.</p>
+            <p className="proof-foot">Ces exemples concernent notre propre organisation et ne constituent pas une garantie de résultats pour chaque projet.</p>
           </div>
         </section>
 
@@ -154,7 +147,7 @@ export default async function IaPage() {
           <div className="wrap">
             <div className="sec-head">
               <span className="label">Prix et prochains groupes</span>
-              <h2 id="prix">Choisissez votre J1. Réservez votre place.</h2>
+              <h2 id="prix">Investissez dans votre capacité à construire avec l’IA.</h2><p>{program.hours} heures en direct, un projet personnel, des supports et 30 jours de suivi. Consultez le tarif applicable à votre pays et choisissez votre prochaine session.</p>
             </div>
             <div className="quote-grid">
               <IaQuote
@@ -166,14 +159,14 @@ export default async function IaPage() {
                 capacity={IA_DEFAULT_CAPACITY}
               />
               <div>
-                <span className="label">Prochains groupes : votre J1</span>
+                <span className="label">Choisissez votre prochaine session</span>
                 <div className="open-dates" style={{ marginTop: 10 }}>
                   {entries.length ? entries.map((e) => {
                     const d = new Date(`${e.date}T12:00:00Z`);
                     return (
                       <Link key={e.cohortId} href={iaPath(`/ia/inscription?entree=${e.cohortId}`)} className="date" style={{ textDecoration: "none" }}>
                         <div className="d"><b>{d.getUTCDate()}</b><span>{d.toLocaleDateString("fr-FR", { month: "short", timeZone: "UTC" })}</span></div>
-                        <p><span className="first-letter:uppercase">{shortDate(e.date)}</span><small>puis vos J2 à J6 aux week-ends suivants</small></p>
+                        <p><span className="first-letter:uppercase">{shortDate(e.date)}</span><small>puis choisissez les cinq journées suivantes selon les disponibilités</small></p>
                         <span className="left">{e.left} place{e.left > 1 ? "s" : ""}</span>
                       </Link>
                     );
@@ -190,7 +183,7 @@ export default async function IaPage() {
 
         <section className="block" style={{ paddingTop: 0 }} aria-labelledby="questions">
           <div className="wrap">
-            <div className="sec-head"><span className="label">Avant de vous inscrire</span><h2 id="questions">Les questions qu’on nous pose.</h2></div>
+            <div className="sec-head"><span className="label">Avant de vous inscrire</span><h2 id="questions">Vos questions avant de vous inscrire.</h2></div>
             <div className="faq">
               {IA_FAQ.map((f, i) => <details key={f.q} open={i === 0}><summary>{f.q}</summary><p>{f.a}</p></details>)}
               <details>

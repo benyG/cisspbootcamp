@@ -1,7 +1,9 @@
 import { get, put } from "@vercel/blob";
 
 import { prisma } from "@/lib/db";
+import { reportIntegrationError } from "@/lib/integration-alerts-server";
 import { brandedImagePrompt, brandedVideoPrompt } from "@/lib/marketing/brand";
+import type { ImageLook } from "@/lib/marketing/image-look";
 import type { MarketingKind } from "@/lib/marketing/plan";
 
 /**
@@ -50,7 +52,12 @@ async function call<T extends { base_resp?: BaseResp }>(path: string, init: Requ
   }
   if (!response.ok || (data.base_resp?.status_code ?? 0) !== 0) {
     const msg = data.base_resp?.status_msg ?? text.slice(0, 200);
-    throw new MinimaxError(response.status === 401 || data.base_resp?.status_code === 1004 ? "Clé MiniMax refusée : vérifiez MINIMAX_API_KEY sur Vercel." : `MiniMax : ${msg}`);
+    // MiniMax answers 200 with its own codes: 1004 key refused, 1008 balance empty, 1002 rate limit.
+    const code = data.base_resp?.status_code;
+    await reportIntegrationError("minimax", { status: code === 1004 ? 401 : code === 1008 ? 402 : code === 1002 ? 429 : response.status, message: msg });
+    // MiniMax's own words stay in the message (11/12): « clé refusée » alone hid what really failed, and where.
+    const step = path.split("?")[0];
+    throw new MinimaxError(response.status === 401 || code === 1004 ? `Clé MiniMax refusée sur ${step} (code ${code ?? response.status} : ${msg}) : vérifiez MINIMAX_API_KEY sur Vercel.` : `MiniMax : ${msg}`);
   }
   return data;
 }
@@ -75,7 +82,7 @@ export function mapStatus(status: string | undefined): "queued" | "processing" |
  * prompt (lib/marketing/brand.ts); a first frame, when given, is one of the
  * post's generated photographs, so the clip opens on the brand's image.
  */
-export async function startVideo(owner: { postId?: number | null; animationId?: number | null }, prompt: string, firstFrame?: { bytes: Uint8Array; type: string } | null, kind: MarketingKind = "cert"): Promise<{ ok: true; id: number } | { ok: false; error: string }> {
+export async function startVideo(owner: { postId?: number | null; animationId?: number | null }, prompt: string, firstFrame?: { bytes: Uint8Array; type: string } | null, kind: MarketingKind = "cert", role?: "background" | "opening" | "performance"): Promise<{ ok: true; id: number } | { ok: false; error: string }> {
   if (!minimaxEnabled()) return { ok: false, error: "La clé MINIMAX_API_KEY n'est pas configurée sur Vercel." };
   const { model, resolution } = config();
   try {
@@ -83,7 +90,8 @@ export async function startVideo(owner: { postId?: number | null; animationId?: 
       method: "POST",
       body: JSON.stringify({
         model,
-        prompt: brandedVideoPrompt(prompt, kind),
+        // Under an animation's text the clip stays calm; alone at the opening of a TikTok it may move more.
+        prompt: brandedVideoPrompt(prompt, kind, role ?? (owner.animationId ? "background" : "opening")),
         duration: CLIP_SECONDS,
         resolution,
         ...(firstFrame ? { first_frame_image: `data:${firstFrame.type};base64,${Buffer.from(firstFrame.bytes).toString("base64")}` } : {}),
@@ -97,12 +105,30 @@ export async function startVideo(owner: { postId?: number | null; animationId?: 
   }
 }
 
+/**
+ * The download link of a finished clip. The key alone is enough (MiniMax's current API); a MINIMAX_GROUP_ID that
+ * does not match the key made this step fail with « token not match group » although the clip was ready (11/12),
+ * so the GroupId is only tried when the call without it is refused.
+ */
+async function retrieveFile(fileId: string): Promise<{ file?: { download_url?: string } }> {
+  type File = { file?: { download_url?: string }; base_resp?: BaseResp };
+  const path = `/v1/files/retrieve?file_id=${encodeURIComponent(fileId)}`;
+  const { groupId } = config();
+  try {
+    return await call<File>(path);
+  } catch (error) {
+    if (!groupId.trim()) throw error;
+    return call<File>(`${path}&GroupId=${encodeURIComponent(groupId.trim())}`);
+  }
+}
+
 /** Checks one pending clip; when MiniMax is done, copies the file to Blob. */
 export async function syncVideo(id: number, now = new Date()): Promise<void> {
   const row = await prisma.marketingVideo.findUnique({ where: { id } });
   if (!row || row.status === "done" || row.status === "failed") return;
   if (now.getTime() - row.createdAt.getTime() > GIVE_UP_MINUTES * 60_000) {
-    await prisma.marketingVideo.update({ where: { id }, data: { status: "failed", error: "Pas de résultat après une heure : relancez la génération." } });
+    // The last reason MiniMax gave, if any, says why (a key, a balance, a refused prompt).
+    await prisma.marketingVideo.update({ where: { id }, data: { status: "failed", error: (row.error ? `${row.error.replace(/^Suivi en attente : /, "")} (abandonné après une heure)` : "Pas de résultat après une heure : relancez la génération.").slice(0, 300) } });
     return;
   }
   try {
@@ -116,8 +142,7 @@ export async function syncVideo(id: number, now = new Date()): Promise<void> {
       if (status !== row.status) await prisma.marketingVideo.update({ where: { id }, data: { status } });
       return;
     }
-    const { groupId } = config();
-    const file = await call<{ file?: { download_url?: string }; base_resp?: BaseResp }>(`/v1/files/retrieve?file_id=${encodeURIComponent(task.file_id)}${groupId ? `&GroupId=${encodeURIComponent(groupId)}` : ""}`);
+    const file = await retrieveFile(task.file_id);
     if (!file.file?.download_url) throw new MinimaxError("MiniMax n'a pas donné de lien de téléchargement.");
     const download = await fetch(file.file.download_url, { signal: AbortSignal.timeout(60_000) });
     if (!download.ok) throw new MinimaxError(`Téléchargement de la vidéo refusé (${download.status}).`);
@@ -125,10 +150,9 @@ export async function syncVideo(id: number, now = new Date()): Promise<void> {
     await prisma.marketingVideo.update({ where: { id }, data: { status: "done", blobPathname: blob.pathname, error: null } });
   } catch (error) {
     console.error("[minimax] suivi", row.id, error);
-    // A transient error leaves the clip pending; the next check retries.
-    if (error instanceof MinimaxError && /Clé MiniMax/.test(error.message)) {
-      await prisma.marketingVideo.update({ where: { id }, data: { status: "failed", error: error.message.slice(0, 300) } });
-    }
+    // Any error while following a clip leaves it pending, with MiniMax's reason shown; the next check retries until
+    // GIVE_UP_MINUTES. The key launched this clip, so a refusal here is not final (11/12).
+    if (error instanceof MinimaxError) await prisma.marketingVideo.update({ where: { id }, data: { error: `Suivi en attente : ${error.message}`.slice(0, 300) } });
   }
 }
 
@@ -157,10 +181,10 @@ export async function readBytes(pathname: string): Promise<Uint8Array | null> {
  * seconds to a minute). MiniMax's own prompt rewriting stays off, so the
  * brand rules reach the model as written.
  */
-export async function generatePhoto(scene: string, aspectRatio: string, kind: MarketingKind = "cert"): Promise<{ ok: true; bytes: Uint8Array; type: string; prompt: string; model: string } | { ok: false; error: string }> {
+export async function generatePhoto(scene: string, aspectRatio: string, kind: MarketingKind = "cert", look?: ImageLook): Promise<{ ok: true; bytes: Uint8Array; type: string; prompt: string; model: string } | { ok: false; error: string }> {
   if (!minimaxEnabled()) return { ok: false, error: "La clé MINIMAX_API_KEY n'est pas configurée sur Vercel." };
   const { imageModel } = config();
-  const prompt = brandedImagePrompt(scene, kind);
+  const prompt = brandedImagePrompt(scene, kind, look);
   try {
     const result = await call<{ data?: { image_base64?: string[] }; metadata?: { failed_count?: string | number }; base_resp?: BaseResp }>(
       "/v1/image_generation",
@@ -174,5 +198,75 @@ export async function generatePhoto(scene: string, aspectRatio: string, kind: Ma
   } catch (error) {
     console.error("[minimax] image", error);
     return { ok: false, error: error instanceof Error ? error.message : "La génération de l'image a échoué." };
+  }
+}
+
+/**
+ * The French voices this MiniMax account may use (its system voices and the
+ * ones it cloned or designed), for the Santé page when the configured voice
+ * is refused: Ben copies one identifier into MINIMAX_VOICE_ID.
+ */
+export async function frenchVoices(): Promise<string[]> {
+  if (!minimaxEnabled()) return [];
+  type Voice = { voice_id?: string; voice_name?: string };
+  const r = await call<{ system_voice?: Voice[]; voice_cloning?: Voice[]; voice_generation?: Voice[]; base_resp?: BaseResp }>("/v1/get_voice", { method: "POST", body: JSON.stringify({ voice_type: "all" }) }, 15_000);
+  const all = [...(r.voice_cloning ?? []), ...(r.voice_generation ?? []), ...(r.system_voice ?? [])];
+  return [...new Set(all.filter((v) => /french|fran[cç]ais/i.test(`${v.voice_id ?? ""} ${v.voice_name ?? ""}`)).map((v) => v.voice_id!).filter(Boolean))].slice(0, 12);
+}
+
+/**
+ * A voice-over (lot 6): MiniMax's speech synthesis reads a French text.
+ * The voice and the model are set on Vercel (MINIMAX_VOICE_ID,
+ * MINIMAX_SPEECH_MODEL) without a code change. Returns the MP3 and its
+ * length when MiniMax gives it.
+ */
+/** The voice used when none is set, or when the one set does not exist on the account. */
+export const DEFAULT_VOICE_ID = "French_MaleNarrator";
+export const DEFAULT_SPEECH_MODEL = "speech-02-hd";
+
+/** The voice and model in use, as one string (the Santé test retests when it changes). */
+export const speechSetting = () => `${process.env.MINIMAX_VOICE_ID?.trim() || DEFAULT_VOICE_ID}|${process.env.MINIMAX_SPEECH_MODEL?.trim() || DEFAULT_SPEECH_MODEL}`;
+
+export async function generateSpeech(text: string): Promise<{ ok: true; bytes: Uint8Array; seconds: number | null; fellBack?: string } | { ok: false; error: string }> {
+  if (!minimaxEnabled()) return { ok: false, error: "La clé MINIMAX_API_KEY n'est pas configurée sur Vercel." };
+  const configured = process.env.MINIMAX_VOICE_ID?.trim() || DEFAULT_VOICE_ID;
+  const first = await speak(text, configured);
+  // Ben's rule (11/12): a voice that does not exist on the account falls back to the default one, never to no voice.
+  if (!first.ok && configured !== DEFAULT_VOICE_ID && /voice id/i.test(first.error)) {
+    const again = await speak(text, DEFAULT_VOICE_ID);
+    return again.ok ? { ...again, fellBack: configured } : again;
+  }
+  return first;
+}
+
+async function speak(text: string, voiceId: string): Promise<{ ok: true; bytes: Uint8Array; seconds: number | null } | { ok: false; error: string }> {
+  const body = text.trim().slice(0, 3000);
+  if (!body) return { ok: false, error: "Rien à lire." };
+  try {
+    const result = await call<{ data?: { audio?: string }; extra_info?: { audio_length?: number }; base_resp?: BaseResp }>(
+      "/v1/t2a_v2",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          // Trimmed: a value pasted into Vercel with a space or a line break is refused (« voice id not exist »).
+          model: process.env.MINIMAX_SPEECH_MODEL?.trim() || DEFAULT_SPEECH_MODEL,
+          text: body,
+          stream: false,
+          language_boost: "French",
+          output_format: "hex",
+          voice_setting: { voice_id: voiceId, speed: 1, vol: 1, pitch: 0 },
+          audio_setting: { sample_rate: 32000, bitrate: 128000, format: "mp3", channel: 1 },
+        }),
+      },
+      60_000,
+    );
+    const hex = result.data?.audio ?? "";
+    if (!hex || hex.length % 2 !== 0 || !/^[0-9a-f]+$/i.test(hex.slice(0, 64))) return { ok: false, error: "MiniMax n'a pas renvoyé d'audio." };
+    const bytes = new Uint8Array(Buffer.from(hex, "hex"));
+    const ms = result.extra_info?.audio_length;
+    return { ok: true, bytes, seconds: typeof ms === "number" && ms > 0 ? ms / 1000 : null };
+  } catch (error) {
+    console.error("[minimax] voix", error);
+    return { ok: false, error: error instanceof MinimaxError ? error.message : "La synthèse vocale a échoué." };
   }
 }

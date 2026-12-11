@@ -1,0 +1,135 @@
+{
+  "schema_version": "1.0",
+  "project_id": "support-interne-demo",
+  "day": 2,
+  "revision": 1,
+  "status": "validated",
+  "upstream": [],
+  "decisions": [
+    {
+      "id": "DEC-002",
+      "proposal": "Valider le périmètre de conception fictif",
+      "rationale": "Exemple pédagogique de transfert",
+      "status": "approved",
+      "source": "scénario fictif support interne"
+    }
+  ],
+  "assumptions": [
+    "Données synthétiques ; aucun test fonctionnel exécuté."
+  ],
+  "open_questions": [
+    "Confirmer les conditions de passage au réel après formation."
+  ],
+  "artifacts": [],
+  "evidence": [
+    {
+      "id": "E-002",
+      "test": "Réalisation fonctionnelle de la journée",
+      "status": "not_run",
+      "observation": "",
+      "reference": ""
+    }
+  ],
+  "validation": {
+    "confirmed": true,
+    "note": "Validation fictive de conception pour test du contrat uniquement."
+  },
+  "payload": {
+    "objectives": [
+      {
+        "id": "O-001",
+        "description": "Traiter 12 demandes d'assistance interne en une semaine",
+        "references": [],
+        "details": {
+          "baseline": 5,
+          "target": 12,
+          "unit": "demandes clôturées",
+          "period": "semaine fictive",
+          "measurement": "Demandes résolues et validées"
+        }
+      }
+    ],
+    "processes": [
+      {
+        "id": "P-001",
+        "description": "Traiter une demande interne",
+        "references": [
+          "O-001"
+        ],
+        "details": {
+          "trigger": "ticket",
+          "actors": [
+            "collaborateur",
+            "support"
+          ],
+          "inputs": [
+            "ticket_id",
+            "catégorie",
+            "description"
+          ],
+          "steps": [
+            "recevoir",
+            "classifier",
+            "consulter procédure",
+            "préparer réponse",
+            "valider"
+          ],
+          "exceptions": [
+            "accès sensible",
+            "procédure absente"
+          ],
+          "output": "réponse ou escalade"
+        }
+      }
+    ],
+    "priorities": [
+      {
+        "id": "PR-001",
+        "description": "Classification et réponse documentaire",
+        "references": [
+          "P-001"
+        ],
+        "details": {
+          "value": 3,
+          "feasibility": 3,
+          "risk": 2,
+          "rationale": "Réduire les délais sans accorder de droits"
+        }
+      }
+    ],
+    "architecture": [
+      {
+        "id": "AR-001",
+        "description": "File interne et deux rôles IA",
+        "references": [
+          "P-001",
+          "PR-001"
+        ],
+        "details": {
+          "components": [
+            "registre",
+            "base de procédures",
+            "agent tri",
+            "agent réponse"
+          ],
+          "human": [
+            "validation des demandes d'accès"
+          ]
+        }
+      }
+    ],
+    "requirements": [
+      {
+        "id": "REQ-001",
+        "description": "Aucun changement de droits",
+        "references": [
+          "AR-001"
+        ],
+        "details": {
+          "mode": "sandbox",
+          "approval": "responsable support"
+        }
+      }
+    ]
+  }
+}

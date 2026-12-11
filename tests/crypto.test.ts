@@ -22,8 +22,15 @@ describe("encrypt / decrypt", () => {
 
   it("refuse une valeur altérée", () => {
     const sealed = encrypt("secret", KEY);
-    const tampered = sealed.slice(0, -2) + (sealed.endsWith("A") ? "BB" : "AA");
-    expect(() => decrypt(tampered, KEY)).toThrow();
+    // Flip a real bit of the tag: editing its last base64 characters can leave the bytes unchanged
+    // (a 16-byte tag uses only the top 2 bits of its last character), which made this test fail now and then.
+    const [iv, ciphertext, tag] = sealed.split(".") as [string, string, string];
+    const bytes = Buffer.from(tag, "base64url");
+    bytes[0] = bytes[0]! ^ 0x01;
+    expect(() => decrypt([iv, ciphertext, bytes.toString("base64url")].join("."), KEY)).toThrow();
+    const body = Buffer.from(ciphertext, "base64url");
+    body[0] = body[0]! ^ 0x01;
+    expect(() => decrypt([iv, body.toString("base64url"), tag].join("."), KEY)).toThrow();
   });
 
   it("refuse une autre clé", () => {

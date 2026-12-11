@@ -2,7 +2,9 @@
 
 import type { ClipLibrary } from "./clips";
 import { type MotionKit, DISPLAY_FONT, TEXT_FONT, drawFrame } from "./draw";
-import { MUSIC_SAMPLE_RATE, renderMusic } from "./music";
+import { MUSIC_SAMPLE_RATE } from "./music";
+import { renderSoundtrack } from "./soundtrack";
+import { withVoiceRoom } from "./voice";
 import { FPS, MOTION_FORMATS, type MotionFormat, type Storyboard, clipIds, totalSeconds } from "./storyboard";
 import { frameCount, sceneAt } from "./timeline";
 
@@ -74,7 +76,9 @@ async function encodeMusic(buffer: AudioBuffer, codec: AudioCodec, addChunk: (ch
 }
 
 /** `clips`: the background clips (« Les deux »); every clip the storyboard plays must load. */
-export async function exportMp4(storyboard: Storyboard, kit: MotionKit, format: MotionFormat, onProgress?: (share: number) => void, clips?: ClipLibrary): Promise<Mp4> {
+export async function exportMp4(board: Storyboard, kit: MotionKit, format: MotionFormat, onProgress?: (share: number) => void, clips?: ClipLibrary, voiceUrl?: string): Promise<Mp4> {
+  // The video lasts until its voice has finished (Ben, 11/12): never a sentence cut at the end.
+  const storyboard = voiceUrl ? withVoiceRoom(board) : board;
   await loadMotionFonts();
   const ids = clipIds(storyboard);
   if (ids.length && !clips) throw new Error("Plans vidéo indisponibles.");
@@ -88,9 +92,10 @@ export async function exportMp4(storyboard: Storyboard, kit: MotionKit, format: 
   const ctx = canvas.getContext("2d", { alpha: false });
   if (!ctx) throw new Error("Canvas indisponible.");
 
-  const music = storyboard.music && storyboard.music !== "none" ? await renderMusic(storyboard.music, totalSeconds(storyboard)) : null;
+  // The music, the sound cues, the voice-over (soundtrack.ts).
+  const music = await renderSoundtrack(storyboard, undefined, voiceUrl);
   const codec = music ? await audioCodec() : null;
-  if (music && !codec) throw new Error("Ce navigateur ne sait pas encoder le son : choisissez « Sans musique » ou utilisez Chrome.");
+  if (music && !codec) throw new Error("Ce navigateur ne sait pas encoder le son : choisissez « Sans musique » et sans bruitages, ou utilisez Chrome.");
   const muxer = new Muxer({
     target: new ArrayBufferTarget(),
     video: { codec: "avc", width, height, frameRate: FPS },
@@ -143,6 +148,19 @@ export async function uploadMp4(id: number, file: Blob, token?: string): Promise
     multipart: file.size > 8_000_000,
   });
   const response = await fetch(`/api/marketing/animations/${id}/rendu`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pathname: blob.pathname, t: token ?? null }) });
+  if (!response.ok) throw new Error((await response.json().catch(() => null))?.error ?? `Enregistrement refusé (${response.status}).`);
+}
+
+/** Uploads the carousel PDF the render made (lot 6) and records it on the animation. */
+export async function uploadCarousel(id: number, file: Blob, token?: string): Promise<void> {
+  const { upload } = await import("@vercel/blob/client");
+  const blob = await upload(`marketing/animations/${id}-${Date.now()}.pdf`, file, {
+    access: "private",
+    contentType: "application/pdf",
+    handleUploadUrl: "/api/marketing/animations/upload",
+    clientPayload: JSON.stringify({ id, t: token ?? null }),
+  });
+  const response = await fetch(`/api/marketing/animations/${id}/rendu`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ carousel: blob.pathname, t: token ?? null }) });
   if (!response.ok) throw new Error((await response.json().catch(() => null))?.error ?? `Enregistrement refusé (${response.status}).`);
 }
 

@@ -1,12 +1,14 @@
 import { Download, FileText, Library, Presentation } from "lucide-react";
 import Link from "next/link";
 
+import { DocumentTabs } from "@/components/admin/DocumentTabs";
 import { UploadForm } from "@/app/admin/documents/UploadForm";
 import { deleteDocument } from "@/app/admin/documents/actions";
 import { prisma } from "@/lib/db";
 import { INTERNAL, extension, formatBytes } from "@/lib/documents";
 import { LIBRARY_CATEGORIES, type LibraryCategory, formatUpdated, listLibrary } from "@/lib/library";
 import { PROGRAMS } from "@/lib/programs";
+import skillManifest from "@/training/ia-v2/skills-manifest.json";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +26,7 @@ export default async function LibraryPage() {
     <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-8">
       <Link href="/admin" className="text-sm text-muted">← Aujourd&apos;hui</Link>
       <h1 className="mt-3 flex items-center gap-2 text-2xl font-bold"><Library className="size-6 shrink-0 text-accent" aria-hidden />Bibliothèque</h1>
+      <DocumentTabs current="bibliotheque" />
       <p className="mt-1 text-sm text-muted">Les documents de l&apos;entreprise, toujours à jour : chaque correction est faite ici. Ouvrez-en un pour le lire ou l&apos;enregistrer en PDF. Les documents envoyés aux inscrits restent dans <Link href="/admin/documents" className="underline">Documents de préparation</Link>.</p>
 
       {categories.map((c) => (
@@ -45,6 +48,24 @@ export default async function LibraryPage() {
           </ul>
         </section>
       ))}
+
+      <section className="mt-8" aria-labelledby="ia-skill-archives">
+        <h2 id="ia-skill-archives" className="mb-2 font-extrabold">Bâtisseur IA · Archives de recette Claude</h2>
+        <p className="mb-3 text-sm text-muted">Téléchargements réservés à l’administration. L’accès du pilote participant se règle séparément.</p>
+        <ul className="grid gap-2">
+          {skillManifest.map((skill) => (
+            <li key={skill.day} className="rounded-xl border border-line bg-white px-4 py-3">
+              <a href={`/admin/bibliotheque/skill/${skill.day}`} className="inline-flex items-center gap-2 font-semibold underline underline-offset-4">
+                <Download className="size-4" aria-hidden /> Télécharger la skill J{skill.day} · {skill.version}
+              </a>
+              <details className="mt-1 text-sm text-muted">
+                <summary>Empreinte SHA-256</summary>
+                <code className="break-all">{skill.sha256}</code>
+              </details>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       <section className="mt-8">
         <h2 className="mb-1 text-sm font-extrabold tracking-[.06em] text-muted uppercase">Vos fichiers : diapositives, fichiers du formateur</h2>

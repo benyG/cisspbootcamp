@@ -1,0 +1,2 @@
+# Bâtisseur IA Skills V1 — candidat pilote
+Cinq skills méthodologiques J2–J6, non publiées. Chaque dossier contient SKILL.md, références, gabarits, schéma et exemple. Lire SKILL.md comme méthode manuelle si l'import natif n'est pas disponible. L'environnement IA doit disposer de fonctions de fichiers et d'outils adaptées ; une skill seule ne déclenche aucune action ni tâche planifiée. Les contrats et exemples doivent être validés avant distribution. Version 1.0.0-rc.4. Aucun secret ni télémétrie.
