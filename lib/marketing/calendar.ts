@@ -137,7 +137,7 @@ export function postEvents(posts: readonly CalendarPost[]): { events: CalendarEv
   let undated = 0;
   for (const p of posts) {
     const title = p.topic?.split("\n")[0]?.trim() || firstLine(p.text);
-    const common = { by: channelName(p.channel), href: "/admin/marketing", detail: firstLine(p.text) !== title ? firstLine(p.text) : undefined };
+    const common = { by: channelName(p.channel), href: "/admin/marketing?onglet=publications", detail: firstLine(p.text) !== title ? firstLine(p.text) : undefined };
     if (p.publishedAt || p.linkedinUrn) {
       const when = p.publishedAt ?? p.scheduledFor;
       if (when) events.push({ key: `post-${p.id}`, day: isoDay(when), kind: "post_published", title, done: true, ...common });

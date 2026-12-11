@@ -157,7 +157,7 @@ export default async function CyclePage({ searchParams }: { searchParams: Promis
                           <p className="mt-0.5 text-xs text-muted">{PLAN_KINDS[p.kind]} · {p.audience === "ia" ? "Bâtisseur IA" : "CISSP / CC"}{p.channel !== "none" ? ` · ${p.channel}` : ""} · {p.autonomy === "ben" ? "à vous" : "système"}{p.objectiveKeys.length ? ` · sert : ${p.objectiveKeys.map((k) => titles.get(k) ?? k).join(", ")}` : ""}</p>
                           <p className="mt-1">{p.details}</p>
                           {p.topic && <p className="mt-1 text-xs text-muted">Sujet : {p.topic}</p>}
-                          {p.postIds?.length ? <p className="mt-1 text-xs"><Link href="/admin/marketing" className="font-semibold underline">Brouillon{p.postIds.length > 1 ? "s" : ""} dans Marketing (n° {p.postIds.join(", ")})</Link></p> : null}
+                          {p.postIds?.length ? <p className="mt-1 text-xs"><Link href="/admin/marketing?onglet=publications" className="font-semibold underline">Brouillon{p.postIds.length > 1 ? "s" : ""} dans Marketing (n° {p.postIds.join(", ")})</Link></p> : null}
                           {p.note && <p className="mt-1 text-xs text-amber-900">{p.note}</p>}
                           {weekKey === thisWeek && isOpen(p) && (
                             <div className="mt-2 flex gap-1.5">

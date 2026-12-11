@@ -39,7 +39,7 @@ export async function planContent(now: Date): Promise<Step[]> {
     if (week >= RHYTHM_POSTS_PER_WEEK) continue;
     if (lastDraft && now.getTime() - lastDraft.createdAt.getTime() < RHYTHM_EVERY_DAYS * DAY_MS) continue;
     const title = cohortTitle(c);
-    const link = `${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/admin/marketing?cohorte=${c.id}`;
+    const link = `${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/admin/marketing?cohorte=${c.id}&onglet=publications`;
     steps.push({
       playbook: "content",
       summary: `3 publications LinkedIn à proposer pour ${title} (${week} cette semaine)`,

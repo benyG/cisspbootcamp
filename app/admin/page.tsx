@@ -194,7 +194,7 @@ export default async function AdminHomePage() {
         {groups.drafts.map((i) => i.kind === "drafts" && (
           <li key={`d${i.cohortId}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-white px-3.5 py-3">
             <span className="text-sm"><b>{i.count} publication{i.count > 1 ? "s" : ""} LinkedIn proposée{i.count > 1 ? "s" : ""}</b><span className="block text-xs text-muted">{i.cohortName} · gardez-en une, donnez-lui un jour, supprimez les autres</span></span>
-            <Link href={`/admin/marketing?cohorte=${i.cohortId}`} className={primary}>Relire</Link>
+            <Link href={`/admin/marketing?cohorte=${i.cohortId}&onglet=publications`} className={primary}>Relire</Link>
           </li>
         ))}
       </Group>
@@ -219,7 +219,7 @@ export default async function AdminHomePage() {
         {groups.ready.map((i) => i.kind === "ready_post" && (
           <li key={`r${i.postId}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-white px-3.5 py-3">
             <span className="min-w-0 text-sm"><b>{i.firstLine}</b><span className="block text-xs text-muted">{i.channel === "whatsapp_status" ? "Statut WhatsApp" : "Groupe WhatsApp"} · prévu le {i.day.split("-").reverse().slice(0, 2).join("/")} · {i.media === "photo" ? "texte et photo prêts" : i.media === "carousel" ? "texte et carrousel prêts" : "texte et vidéo prêts"}</span></span>
-            <Link href={`/admin/marketing${i.cohortId ? `?cohorte=${i.cohortId}` : ""}`} className={primary}>Copier et publier</Link>
+            <Link href={`/admin/marketing?${i.cohortId ? `cohorte=${i.cohortId}&` : ""}onglet=publications`} className={primary}>Copier et publier</Link>
           </li>
         ))}
       </Group>
