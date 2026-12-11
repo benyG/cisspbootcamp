@@ -13,10 +13,11 @@ import { generateSpeech, minimaxEnabled, startVideo, syncVideo } from "@/lib/min
 import { safeEquals } from "@/lib/tokens";
 
 import { PROGRESS_DOTS, SIGNATURE } from "../brand";
-import { writeStoryboard, writeTreatments } from "./ai";
+import { auditStoryboard, writeStoryboard, writeTreatments } from "./ai";
+import type { AuditResult } from "./audit";
 import type { MotionKit } from "./draw";
 import { distinctSeeds, newSeed, seedOf } from "./style";
-import { WORDS_PER_SECOND, narration } from "./voice";
+import { WORDS_PER_SECOND, narration, voiceDue } from "./voice";
 import { clipsStillComing, settleClips } from "./final";
 import { studioCut, treatmentsOf, type StoredTreatment, withTreatments } from "./staging";
 import { MAX_SHOTS, MOTION_FORMATS, type MotionFormat, type Storyboard, clipIds, displayUrl, formatForChannel, storyboardSchema } from "./storyboard";
@@ -348,7 +349,8 @@ export async function updateAnimation(id: number, patch: { storyboard?: unknown;
     }
     // An edit keeps the video's look unless it brings its own seed.
     const seed = parsed.data.seed ?? toView(row).storyboard.seed;
-    storyboard = JSON.stringify({ ...parsed.data, ...(seed !== undefined ? { seed } : {}) });
+    // « Sans voix off »: the old reading is dropped, so neither the preview nor the MP4 plays it.
+    storyboard = JSON.stringify({ ...parsed.data, ...(seed !== undefined ? { seed } : {}), ...(parsed.data.noVoice ? { voice: undefined } : {}) });
   }
   const updated = await prisma.marketingAnimation.update({
     where: { id },
@@ -362,6 +364,11 @@ export async function updateAnimation(id: number, patch: { storyboard?: unknown;
       renderedAt: null,
     },
   });
+  // Saved words are read aloud at once (Ben, 11/12): the preview plays the voice that the MP4 will carry.
+  if (storyboard && (await ensureVoice(id)).state === "made") {
+    const voiced = await prisma.marketingAnimation.findUnique({ where: { id } });
+    if (voiced) return { ok: true, animation: await withClips(voiced) };
+  }
   return { ok: true, animation: await withClips(updated) };
 }
 
@@ -422,6 +429,8 @@ export async function requestRender(id: number, now = new Date()): Promise<Resul
   }
   const clipsNotReady = await pendingClips(id);
   if (clipsNotReady) return { ok: false, error: clipsNotReady };
+  // The voice-over is never forgotten: read now if missing or out of date.
+  await ensureVoice(id);
   const c = renderConfig();
   if (!c.token || !c.repo) {
     return { ok: false, error: `Rendu automatique non configuré (GITHUB_RENDER_TOKEN manquant sur Vercel). En attendant, ouvrez ${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/admin/marketing/animations/${id} et cliquez « Exporter en MP4 ».` };
@@ -498,8 +507,25 @@ export async function addVoiceover(id: number): Promise<Result<{ seconds: number
   if (!speech.ok) return speech;
   const file = await put(`marketing/voices/animation-${id}.mp3`, Buffer.from(speech.bytes), { access: "private", contentType: "audio/mpeg", addRandomSuffix: true });
   const seconds = speech.seconds ?? Math.round((text.split(" ").length / WORDS_PER_SECOND) * 10) / 10;
-  await prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify({ ...parsed.data, voice: { pathname: file.pathname, seconds } }) } });
+  // The words it was read from: when they change, the voice is read again (ensureVoice).
+  await prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify({ ...parsed.data, voice: { pathname: file.pathname, seconds, text } }) } });
   return { ok: true, seconds };
+}
+
+/**
+ * The voice-over without a button (Ben, 11/12): read by MiniMax as soon as
+ * the words are saved, and again whenever they change; skipped with
+ * « Sans voix off ». A failure leaves the video with its music.
+ */
+export async function ensureVoice(id: number): Promise<{ state: "fresh" | "made" | "off" | "failed"; error?: string }> {
+  if (!minimaxEnabled()) return { state: "off" };
+  const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { storyboard: true } });
+  const parsed = row ? storyboardSchema.safeParse(JSON.parse(row.storyboard)) : null;
+  if (!parsed?.success) return { state: "failed", error: "Storyboard illisible." };
+  if (parsed.data.noVoice) return { state: "off" };
+  if (!voiceDue(parsed.data)) return { state: "fresh" };
+  const r = await addVoiceover(id).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : "voix off interrompue" }));
+  return r.ok ? { state: "made" } : { state: "failed", error: r.error };
 }
 
 /**
@@ -545,8 +571,11 @@ export async function advanceFinalVideo(id: number, now = new Date()): Promise<{
     // Scenes changed: a voice read on the old ones would no longer match.
     await prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify({ ...settled, voice: undefined }) } });
   }
-  const hasVoice = !reshaped && Boolean(settled.voice);
-  if (row.autoRender === "voice" && !hasVoice && minimaxEnabled()) await addVoiceover(id).catch(() => undefined);
+  // The render reads the voice-over (ensureVoice) unless the video was asked silent.
+  if (row.autoRender === "silent") {
+    const current = await prisma.marketingAnimation.findUnique({ where: { id }, select: { storyboard: true } });
+    if (current) await prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify({ ...JSON.parse(current.storyboard), noVoice: true, voice: undefined }) } });
+  }
   const render = await requestRender(id, now);
   if (!render.ok) {
     await failRender(id, render.error);
@@ -560,4 +589,26 @@ export async function advancePendingFinalVideos(now = new Date()): Promise<numbe
   const rows = await prisma.marketingAnimation.findMany({ where: { autoRender: { in: ["voice", "silent"] }, status: "draft", createdAt: { gt: new Date(now.getTime() - 6 * 3_600_000) } }, select: { id: true }, take: 10 });
   for (const r of rows) await advanceFinalVideo(r.id, now).catch((e: unknown) => console.error("[motion] vidéo finale", r.id, e));
   return rows.length;
+}
+
+/**
+ * « Audit et correction » (Ben, 11/12): the editor's current words (saved or
+ * not) judged by ChatGPT against the brand's criteria, with a corrected
+ * version. Nothing is saved: Ben keeps the correction or undoes it.
+ */
+export async function auditAnimation(id: number, draft: unknown): Promise<Result<{ audit: AuditResult }>> {
+  const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { kind: true, postId: true } });
+  if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
+  const parsed = storyboardSchema.safeParse(draft);
+  if (!parsed.success) return { ok: false, error: `Scénario incomplet : ${parsed.error.issues[0]?.message ?? "corrigez les plans signalés"}.` };
+  const kind: MarketingKind = row.kind === "ia" ? "ia" : "cert";
+  const ctx = row.postId ? await postContext(row.postId) : null;
+  const editorial = editorialForModel(await loadEditorial(ctx?.ok ? ctx.kind : kind));
+  const r = await auditStoryboard({
+    kind: ctx?.ok ? ctx.kind : kind,
+    storyboard: parsed.data,
+    editorial,
+    ...(ctx?.ok ? { facts: factsForModel(ctx.facts), post: ctx.post.text, destination: { forModel: ALL_DESTINATIONS[ctx.destination].forModel, url: displayUrl(destinationUrl(ctx.destination)) } } : {}),
+  });
+  return r.ok ? { ok: true, audit: r.result } : r;
 }

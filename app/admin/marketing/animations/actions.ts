@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { auth } from "@/auth";
 import { MAX_SCENES, MOTION_FORMAT_KEYS } from "@/lib/marketing/motion/storyboard";
-import { type AnimationView, advanceFinalVideo, animationVersions, createAnimation, deleteAnimation, produceFinalVideo, generateShots, getAnimation, listAnimations, proposeTreatments, requestRender, stageTreatment, updateAnimation } from "@/lib/marketing/motion/server";
+import { type AnimationView, advanceFinalVideo, animationVersions, auditAnimation, ensureVoice, createAnimation, deleteAnimation, produceFinalVideo, generateShots, getAnimation, listAnimations, proposeTreatments, requestRender, stageTreatment, updateAnimation } from "@/lib/marketing/motion/server";
 import type { StoredTreatment } from "@/lib/marketing/motion/staging";
 
 async function requireAdmin() {
@@ -37,6 +37,21 @@ export async function produceFinalPostVideo(input: { postId: number; format?: st
   if (!r.ok) return r;
   revalidatePath("/admin/marketing");
   return { ok: true, id: r.animation.id };
+}
+
+/** « Audit et correction »: ChatGPT judges the editor's words and proposes corrected ones; nothing is saved. */
+export async function auditAnimationAction(input: { id: number; storyboard: unknown }) {
+  await requireAdmin();
+  return auditAnimation(id.parse(input.id), input.storyboard);
+}
+
+/** The voice-over, read again now (when the automatic reading failed). */
+export async function voiceAnimation(input: { id: number }): Promise<{ ok: true; animation: AnimationView | null } | { ok: false; error: string }> {
+  await requireAdmin();
+  const animationId = id.parse(input.id);
+  const r = await ensureVoice(animationId);
+  if (r.state === "failed") return { ok: false, error: `Voix off non produite : ${r.error ?? "réessayez"}` };
+  return { ok: true, animation: await getAnimation(animationId) };
 }
 
 export async function saveAnimation(input: { id: number; title: string; format: string; storyboard: unknown }): Promise<{ ok: true; animation: AnimationView } | { ok: false; error: string }> {
