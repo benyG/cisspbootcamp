@@ -85,6 +85,15 @@ describe("MiniMax (Ben, 03/10)", () => {
     expect(db.marketingVideo.update).toHaveBeenCalledWith({ where: { id: 9 }, data: { status: "done", blobPathname: "marketing-videos/post-3-video-9-x.mp4", error: null } });
   });
 
+  it("keeps a clip pending, with MiniMax's own words, when following it is refused (11/12)", async () => {
+    db.marketingVideo.findUnique.mockResolvedValueOnce({ id: 9, postId: 3, taskId: "t1", status: "processing", createdAt: new Date() });
+    fetchMock.mockResolvedValueOnce(json({ base_resp: { status_code: 1004, status_msg: "login fail" } }));
+    await syncVideo(9);
+    const data = (db.marketingVideo.update.mock.calls[0] as unknown as [{ data: Record<string, unknown> }])[0].data;
+    expect(data.status).toBeUndefined();
+    expect(data.error).toContain("/v1/query/video_generation (code 1004 : login fail)");
+  });
+
   it("abandonne après une heure sans résultat", async () => {
     db.marketingVideo.findUnique.mockResolvedValueOnce({ id: 9, postId: 3, taskId: "t1", status: "queued", createdAt: new Date(Date.now() - (GIVE_UP_MINUTES + 1) * 60_000) });
     await syncVideo(9);
