@@ -56,6 +56,9 @@ describe("contrôle à blanc", () => {
     // A failure is tried again after an hour, so a fixed setting turns green the same day.
     expect(voiceProbeDue({ day: "2026-12-09", at: "2026-12-09T07:00:00Z", ok: false, error: "x" }, now)).toBe(true);
     expect(voiceProbeDue({ day: "2026-12-09", at: "2026-12-09T09:30:00Z", ok: false, error: "x" }, now)).toBe(false);
+    // A changed voice or model is tested at once (11/12).
+    expect(voiceProbeDue({ day: "2026-12-09", at: "2026-12-09T09:50:00Z", ok: false, error: "x", setting: "Old|speech-02-hd" }, now, "French_MaleNarrator|speech-02-hd")).toBe(true);
+    expect(voiceProbeDue({ day: "2026-12-09", at: "2026-12-09T09:50:00Z", ok: true, error: null, setting: "French_MaleNarrator|speech-02-hd" }, now, "French_MaleNarrator|speech-02-hd")).toBe(false);
     // A test that died while running is redone after an hour, not before.
     expect(voiceProbeDue({ day: "2026-12-09", at: "2026-12-09T09:30:00Z", ok: null, error: null }, now)).toBe(false);
     expect(voiceProbeDue({ day: "2026-12-09", at: "2026-12-09T08:30:00Z", ok: null, error: null }, now)).toBe(true);

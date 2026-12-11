@@ -301,13 +301,15 @@ export const CHECKS: Check[] = [
       const now = new Date();
       const save = (value: object) => prisma.siteSetting.upsert({ where: { key: VOICE_PROBE_KEY }, create: { key: VOICE_PROBE_KEY, value }, update: { value } });
       let probe = resolveVoiceProbe((await prisma.siteSetting.findUnique({ where: { key: VOICE_PROBE_KEY } }))?.value);
-      if (voiceProbeDue(probe, now)) {
+      // The voice and model in use (same defaults as lib/minimax.ts): a change is tested at once, not after an hour.
+      const setting = `${process.env.MINIMAX_VOICE_ID?.trim() || "French_MaleNarrator"}|${process.env.MINIMAX_SPEECH_MODEL?.trim() || "speech-02-hd"}`;
+      if (voiceProbeDue(probe, now, setting)) {
         const day = now.toISOString().slice(0, 10);
-        await save({ day, at: now.toISOString(), ok: null, error: null });
+        await save({ day, at: now.toISOString(), ok: null, error: null, setting });
         const { generateSpeech } = await import("@/lib/minimax");
         // Bounded: the hourly watch must not wait on a slow synthesis.
         const r = await Promise.race([generateSpeech(VOICE_PROBE_TEXT), new Promise<{ ok: false; error: string }>((resolve) => setTimeout(() => resolve({ ok: false, error: "pas de réponse en 25 s" }), 25_000))]);
-        probe = { day, at: new Date().toISOString(), ok: r.ok, error: r.ok ? null : r.error.slice(0, 200) };
+        probe = { day, at: new Date().toISOString(), ok: r.ok, error: r.ok ? (r.fellBack ? `fallback:${r.fellBack}` : null) : r.error.slice(0, 200), setting };
         await save(probe);
         // A voice that works again closes its alert, whatever the cause (« crédit épuisé » included).
         if (r.ok) await (await import("@/lib/integration-alerts-server")).reportIntegrationSuccess("voice", undefined, now);
@@ -319,6 +321,7 @@ export const CHECKS: Check[] = [
         return { status: "fail", cause: "provider_down", detail: `La clé MiniMax fonctionne, mais l’identifiant de voix MINIMAX_VOICE_ID n’existe pas sur ce compte (test ${ago(probe.at, now)}).`, fix: [voices.length ? `Voix françaises de votre compte : ${voices.join(" · ")}. Copiez l’un de ces identifiants tel quel (sans espace).` : "minimax.io › Audio › Voice Library : copiez l’identifiant (voice_id) d’une voix française, pas son nom affiché.", vercelEnv(["MINIMAX_VOICE_ID"]) + " Ou supprimez la variable : la voix française par défaut est alors utilisée.", "Le test se refait chaque heure tant qu’il échoue ; vous recevrez un e-mail « rétabli »."] };
       }
       if (!probe.ok) return { status: "fail", cause: /refus/i.test(probe.error ?? "") ? "invalid_key" : /solde|balance|crédit|quota/i.test(probe.error ?? "") ? "no_credit" : "provider_down", detail: `La voix ne répond pas (test ${ago(probe.at, now)}) : ${probe.error}`, fix: ["minimax.io › Platform : vérifiez la clé et le solde du compte.", vercelEnv(["MINIMAX_API_KEY", "MINIMAX_VOICE_ID", "MINIMAX_SPEECH_MODEL"]), "Le test se refait chaque heure tant qu’il échoue ; vous recevrez un e-mail « rétabli »."] };
+      if (probe.error?.startsWith("fallback:")) return { status: "warn", detail: `La voix « ${probe.error.slice(9)} » n’existe pas sur ce compte MiniMax : la voix française par défaut est utilisée à la place (test ${ago(probe.at, now)}). Les vidéos ont bien leur voix off.`, fix: ["Pour garder la voix par défaut : supprimez MINIMAX_VOICE_ID sur Vercel. Pour une autre voix : copiez un identifiant de la page MiniMax (voice_id), puis Redeploy."] };
       return { status: "ok", detail: `Voix testée ${ago(probe.at, now)} (une phrase courte, une fois par jour au plus).` };
     },
   },
