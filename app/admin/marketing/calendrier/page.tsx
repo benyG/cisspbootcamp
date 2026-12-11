@@ -22,6 +22,7 @@ import {
 } from "@/lib/marketing/calendar";
 import { loadCohortCalendar } from "@/lib/marketing/calendar-server";
 import { PROGRAMS } from "@/lib/programs";
+import { CohortPicker } from "@/components/admin/CohortPicker";
 
 export const dynamic = "force-dynamic";
 
@@ -88,15 +89,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       <Link href="/admin/marketing" className="text-sm text-muted">← Marketing</Link>
       <h1 className="mt-3 flex items-center gap-2 text-2xl font-bold"><CalendarDays className="size-6 text-accent" aria-hidden />Calendrier de communication</h1>
 
-      {cohorts.length > 1 && (
-        <nav className="mt-3 flex flex-wrap gap-2 text-sm" aria-label="Cohorte">
-          {cohorts.map((c) => (
-            <Link key={c.id} href={`/admin/marketing/calendrier?cohorte=${c.id}&vue=${view}&date=${anchor}`} className={"rounded-full border px-3 py-1 font-semibold " + (c.id === selected.id ? "border-ink bg-ink text-white" : "border-line bg-white")}>
-              {c.name} · {PROGRAMS[c.program].name.split(" ")[0]}
-            </Link>
-          ))}
-        </nav>
-      )}
+      <CohortPicker cohorts={cohorts.map((c) => ({ id: c.id, name: c.name, group: PROGRAMS[c.program].name.split(" ")[0] }))} selected={selected.id} href={`/admin/marketing/calendrier?cohorte=__ID__&vue=${view}&date=${anchor}`} />
 
       {/* Toolbar: previous, today, next, the period, and the view */}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">

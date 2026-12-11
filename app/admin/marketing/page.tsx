@@ -15,6 +15,7 @@ import { cockpit, cohortFacts, followupSegments, libraryWithResults, marketingCo
 import { MEDIA, type Media } from "@/lib/marketing/attribution";
 import { WhatWorks } from "@/components/admin/marketing/WhatWorks";
 import { MediaPicker } from "@/components/admin/marketing/MediaPicker";
+import { CohortPicker } from "@/components/admin/CohortPicker";
 import { CANVAS, defaultKeyword } from "@/lib/marketing/brand";
 import { formatForChannel } from "@/lib/marketing/motion/storyboard";
 import { headlessRenderEnabled } from "@/lib/marketing/motion/server";
@@ -68,15 +69,7 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
       <h1 className="mt-3 flex items-center gap-2 text-2xl font-bold"><Megaphone className="size-6 text-accent" aria-hidden />{ia ? "Marketing du Bâtisseur IA" : "Marketing de la cohorte"}</h1>
       <Link href={`/admin/marketing/calendrier?cohorte=${selected.id}`} className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-1.5 text-sm font-semibold"><CalendarDays className="size-4 text-accent" aria-hidden />Calendrier de communication</Link>
 
-      {cohorts.length > 1 && (
-        <nav className="mt-3 flex flex-wrap gap-2 text-sm">
-          {cohorts.map((c) => (
-            <Link key={c.id} href={`/admin/marketing?cohorte=${c.id}`} className={"rounded-full border px-3 py-1 font-semibold " + (c.id === selected.id ? "border-ink bg-ink text-white" : "border-line bg-white")}>
-              {c.name} · {PROGRAMS[c.program].name.split(" ")[0]}
-            </Link>
-          ))}
-        </nav>
-      )}
+      <CohortPicker cohorts={cohorts.map((c) => ({ id: c.id, name: c.name, group: PROGRAMS[c.program].name.split(" ")[0] }))} selected={selected.id} href="/admin/marketing?cohorte=__ID__" />
 
       {/* 1. Cockpit */}
       <section className="mt-5 rounded-xl border border-line bg-white p-4">
