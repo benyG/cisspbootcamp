@@ -6,11 +6,13 @@ import { TrackView } from "@/components/tracking/TrackView";
 import { loadServices } from "@/lib/consulting";
 import { groupByFormat } from "@/lib/services";
 import { SITE_DEFAULTS, loadSiteSettings } from "@/lib/site-settings";
+import { cisspMeta } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = cisspMeta({
   title: "Conseil carrière cybersécurité — CISSP Bootcamp",
-  description: "Conseil carrière cybersécurité à toutes les étapes, avec un coach CISSP certifié : bilan, évolution vers le management ou le RSSI, repositionnement, reconversion, certifications, mentorat.",
-};
+  description: "Avec un coach CISSP certifié : bilan de carrière, évolution vers le RSSI, repositionnement, reconversion, choix de certification, mentorat.",
+  path: "/conseil",
+});
 export const dynamic = "force-dynamic";
 
 /**

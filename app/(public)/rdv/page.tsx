@@ -9,10 +9,13 @@ import { prisma } from "@/lib/db";
 import { groupByFormat, parseFormatKey } from "@/lib/services";
 
 import { bookWithResultToken, holdConsultingFormatSlot, holdSlotThenProfile } from "./actions";
+import { cisspMeta } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Prendre rendez-vous avec Ben — Coach CISSP",
-};
+export const metadata: Metadata = cisspMeta({
+  title: "Prendre rendez-vous avec Ben, coach CISSP — CISSP Bootcamp",
+  description: "Un appel de 15 minutes, gratuit, pour parler de votre préparation au CISSP ou au CC. Choisissez un créneau à votre heure locale.",
+  path: "/rdv",
+});
 export const dynamic = "force-dynamic";
 
 /**

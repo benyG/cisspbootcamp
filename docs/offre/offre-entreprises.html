@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Bâtisseur IA Entreprises · Offre de service</title>
+<style>
+@font-face { font-family: "Display"; src: url("../../app/fonts/barlow-condensed-800-latin.woff2") format("woff2"); font-weight: 800; }
+@font-face { font-family: "Body"; src: url("../../app/fonts/barlow-400-latin.woff2") format("woff2"); font-weight: 400; }
+@font-face { font-family: "Body"; src: url("../../app/fonts/barlow-600-latin.woff2") format("woff2"); font-weight: 600; }
+@font-face { font-family: "Mono"; src: url("../../app/fonts/jetbrains-mono-latin.woff2") format("woff2"); font-weight: 400 600; }
+
+:root {
+  --paper: #F3F5F2; --sheet: #FFFFFF; --ink: #071A33; --ink-2: #33465E; --muted: #5E6E80; --line: #D7DED8;
+  --green: #17B890; --green-ink: #0B6E56; --green-soft: #E3F6EF; --plan: #2F6FB5; --plan-soft: #E6EEF8;
+  --tape: #F5B700; --night: #071A33; --night-2: #0B2440; --on-night: #E3EAF1; --on-night-2: #9FB2C6;
+  --grid: rgba(47,111,181,.09);
+}
+@page { size: A4; margin: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font: 400 10pt/1.42 "Body", "Segoe UI", sans-serif; color: var(--ink); background: #8a96a3; }
+.page { width: 210mm; height: 297mm; margin: 0 auto 10mm; background: var(--sheet); position: relative; overflow: hidden; display: flex; flex-direction: column; }
+@media print { body { background: none; } .page { margin: 0; page-break-after: always; } }
+
+h1, h2, h3, .display { font-family: "Display", "Arial Narrow", sans-serif; font-weight: 800; letter-spacing: -.01em; line-height: 1; }
+.mono, .label { font-family: "Mono", monospace; }
+.label { font-size: 7pt; letter-spacing: .14em; text-transform: uppercase; color: var(--plan); font-weight: 600; }
+b { font-weight: 600; }
+.pad { padding: 0 15mm; }
+
+/* ── Page 1 hero ─────────────────────────────── */
+.hero { background: var(--night); color: var(--on-night); padding: 10mm 15mm 8mm; position: relative;
+  background-image: linear-gradient(rgba(159,178,198,.08) 1px, transparent 1px), linear-gradient(90deg, rgba(159,178,198,.08) 1px, transparent 1px);
+  background-size: 6mm 6mm; }
+.brand { display: flex; justify-content: space-between; align-items: center; font-family: "Mono", monospace; font-size: 7.5pt; letter-spacing: .14em; text-transform: uppercase; color: var(--on-night-2); }
+.logo { display: flex; align-items: center; gap: 2.5mm; color: #fff; font-family: "Display", sans-serif; font-size: 15pt; letter-spacing: .02em; text-transform: none; }
+.logo i { width: 7mm; height: 7mm; border-radius: 1.6mm; background: var(--green); display: grid; place-items: center; }
+.hero h1 { font-size: 33pt; color: #fff; margin-top: 7mm; max-width: 175mm; text-transform: uppercase; }
+.hero h1 em { font-style: normal; color: var(--green); display: block; }
+.hero .lede { font-size: 10.8pt; line-height: 1.42; max-width: 165mm; margin-top: 4mm; color: var(--on-night); }
+.hero .lede b { color: #fff; }
+.steps-kicker .tape { margin-left: auto; border: 0; border-radius: 0; color: var(--ink); transform: rotate(-3deg); background: var(--tape); color: var(--ink); font-family: "Mono", monospace; font-weight: 600; font-size: 7.5pt; letter-spacing: .1em; text-transform: uppercase; padding: 2mm 4mm; box-shadow: 0 1mm 2mm rgba(0,0,0,.25); }
+.steps-kicker { display: flex; gap: 2mm; margin-top: 4.5mm; flex-wrap: wrap; align-items: center; }
+.steps-kicker span { font-family: "Mono", monospace; font-size: 7pt; letter-spacing: .1em; text-transform: uppercase; border: .3mm solid rgba(159,178,198,.45); color: var(--on-night); padding: 1.2mm 2.6mm; border-radius: 10mm; }
+
+/* ── sections ─────────────────────────────────── */
+.sec { margin-top: 5.5mm; }
+.sec h2 { font-size: 18pt; text-transform: uppercase; margin-top: 1.5mm; }
+.sec h2 span { color: var(--green-ink); }
+.sec .intro { color: var(--ink-2); margin-top: 1.5mm; max-width: 165mm; }
+
+.pains { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm; margin-top: 3mm; }
+.pain { border: .3mm solid var(--line); border-radius: 2.5mm; padding: 3mm; background: var(--paper); }
+.pain svg { width: 5mm; height: 5mm; stroke: var(--plan); }
+.pain b { display: block; font-family: "Display", sans-serif; font-size: 11pt; text-transform: uppercase; margin-top: 1.5mm; line-height: 1.05; }
+.pain p { font-size: 8.2pt; color: var(--ink-2); margin-top: 1.2mm; line-height: 1.35; }
+
+/* before/after map */
+.duo { display: grid; grid-template-columns: 1.3fr 1fr; gap: 5mm; margin-top: 3mm; align-items: stretch; }
+.map { border: .3mm solid var(--line); border-radius: 3mm; overflow: hidden; background: var(--sheet);
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 5mm 5mm; }
+.map-head { display: grid; grid-template-columns: 1fr 22mm 6mm 22mm; align-items: center; gap: 1mm; padding: 2.4mm 4mm; background: var(--night); color: var(--on-night-2); font-family: "Mono", monospace; font-size: 6.8pt; letter-spacing: .1em; text-transform: uppercase; }
+.map-head span:nth-child(n+2) { text-align: center; }
+.map-head .now { color: #fff; }
+.row { display: grid; grid-template-columns: 1fr 22mm 6mm 22mm; align-items: center; gap: 1mm; padding: 1.7mm 4mm; border-top: .3mm solid var(--line); background: rgba(255,255,255,.88); }
+.row b { display: block; font-size: 9.2pt; }
+.row small { display: block; font-size: 7.4pt; color: var(--muted); }
+.arrow { text-align: center; color: var(--muted); font-size: 9pt; }
+.pill { font-family: "Mono", monospace; font-size: 6.6pt; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; text-align: center; padding: 1.1mm 0; border-radius: 10mm; }
+.pill.manual { background: #EEF1F4; color: var(--muted); }
+.pill.assist { background: var(--plan-soft); color: var(--plan); }
+.pill.auto { background: var(--green-soft); color: var(--green-ink); }
+.map-foot { padding: 2.5mm 4mm; font-size: 7.6pt; color: var(--muted); border-top: .3mm solid var(--line); background: var(--paper); }
+
+.wins { display: flex; flex-direction: column; gap: 3mm; }
+.win { flex: 1; display: grid; grid-template-columns: 21mm 1fr; gap: 3mm; align-items: center; border-left: 1.2mm solid var(--green); background: var(--paper); padding: 2.5mm 3.5mm; border-radius: 0 2.5mm 2.5mm 0; }
+.win .big { font-family: "Display", sans-serif; font-size: 23pt; line-height: .9; color: var(--ink); }
+.win .big small { font-size: 10pt; display: block; letter-spacing: .02em; color: var(--green-ink); }
+.win p { font-size: 8.6pt; color: var(--ink-2); line-height: 1.35; }
+.win p b { color: var(--ink); display: block; font-size: 9.4pt; }
+
+.catalog { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm; margin-top: 4mm; }
+.fn { border-top: .6mm solid var(--ink); padding-top: 2mm; }
+.fn b { font-family: "Display", sans-serif; text-transform: uppercase; font-size: 11pt; }
+.fn p { font-size: 8.4pt; color: var(--ink-2); line-height: 1.35; margin-top: .6mm; }
+
+.never { margin-top: 5.5mm; display: grid; grid-template-columns: 38mm 1fr; gap: 4mm; align-items: center; border: .3mm dashed #E0A9A0; background: #FDF4F2; border-radius: 2.5mm; padding: 3mm 4mm; font-size: 8.4pt; color: var(--ink-2); line-height: 1.35; }
+.never b { font-family: "Display", sans-serif; font-size: 12pt; text-transform: uppercase; color: #9A3412; line-height: 1; }
+.foot { margin-top: auto; padding: 4mm 15mm; display: flex; justify-content: space-between; font-family: "Mono", monospace; font-size: 6.8pt; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); border-top: .3mm solid var(--line); }
+
+/* ── Page 2 ───────────────────────────────────── */
+.top2 { padding: 9mm 15mm 0; display: flex; justify-content: space-between; align-items: center; }
+.top2 .logo { color: var(--ink); }
+.top2 .mono { font-size: 7pt; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+
+.ladder { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2.4mm; margin-top: 5mm; align-items: stretch; }
+.stepc { border: .3mm solid var(--line); border-radius: 2.5mm; padding: 3mm; background: var(--sheet); display: flex; flex-direction: column; position: relative; }
+.stepc:nth-child(1) { margin-top: 8mm; } .stepc:nth-child(2) { margin-top: 6mm; } .stepc:nth-child(3) { margin-top: 4mm; } .stepc:nth-child(4) { margin-top: 2mm; }
+.stepc .n { font-family: "Mono", monospace; font-size: 6.8pt; color: var(--plan); letter-spacing: .1em; }
+.stepc h3 { font-size: 11.5pt; text-transform: uppercase; margin-top: .6mm; line-height: 1; }
+.stepc .dur { font-family: "Mono", monospace; font-size: 6.6pt; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin-top: 1mm; }
+.stepc ul { list-style: none; margin-top: 1.6mm; font-size: 7.4pt; color: var(--ink-2); line-height: 1.3; }
+.stepc li { padding-left: 2.6mm; position: relative; margin-bottom: .8mm; }
+.stepc li::before { content: ""; position: absolute; left: 0; top: 1.5mm; width: 1.2mm; height: 1.2mm; background: var(--green); border-radius: 50%; }
+.stepc .out { margin-top: auto; font-size: 7.4pt; line-height: 1.25; font-weight: 600; color: var(--ink); border-top: .3mm dashed var(--line); padding-top: 1.6mm; }
+.stepc .price { font-family: "Display", sans-serif; font-size: 12.5pt; color: var(--green-ink); margin-top: 1mm; }
+.stepc.feat { background: var(--night); color: var(--on-night); border-color: var(--night); }
+.stepc.feat h3, .stepc.feat .out { color: #fff; } .stepc.feat ul { color: var(--on-night); } .stepc.feat .price { color: var(--green); } .stepc.feat .n { color: var(--on-night-2); } .stepc.feat .out { border-color: rgba(159,178,198,.4); }
+.stepc .flag { position: absolute; top: -3mm; right: 2mm; background: var(--tape); color: var(--ink); font-family: "Mono", monospace; font-size: 6pt; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; padding: .8mm 2mm; }
+.rules { display: flex; gap: 5mm; flex-wrap: wrap; margin-top: 3mm; font-size: 7.8pt; color: var(--ink-2); }
+.rules span::before { content: "✓ "; color: var(--green-ink); font-weight: 600; }
+
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; margin-top: 5mm; }
+.box { border-radius: 3mm; padding: 3.8mm; }
+.sov { background: var(--plan-soft); border: .3mm solid #C9D9EE; }
+.sov h3 { font-size: 15pt; text-transform: uppercase; margin-top: 1.5mm; }
+.sov p { font-size: 8.3pt; color: var(--ink-2); margin-top: 1.5mm; line-height: 1.38; }
+.modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2mm; margin-top: 3mm; }
+.modes div { background: #fff; border-radius: 2mm; padding: 2mm; font-size: 7.4pt; color: var(--ink-2); line-height: 1.3; }
+.modes b { display: block; font-family: "Mono", monospace; font-size: 6.8pt; text-transform: uppercase; color: var(--plan); letter-spacing: .06em; margin-bottom: .6mm; }
+.sov .from { font-size: 7.8pt; margin-top: 2.5mm; color: var(--ink); }
+
+.guards h3 { font-size: 15pt; text-transform: uppercase; margin-top: 1.5mm; }
+.guards ul { list-style: none; margin-top: 2mm; display: grid; gap: 1.5mm; }
+.guards li { display: grid; grid-template-columns: 9mm 1fr; gap: 2mm; align-items: center; font-size: 8.2pt; color: var(--ink-2); line-height: 1.3; }
+.guards li b { color: var(--ink); }
+.toggle { width: 8mm; height: 4.4mm; border-radius: 3mm; background: var(--green); position: relative; }
+.toggle::after { content: ""; position: absolute; right: .5mm; top: .5mm; width: 3.4mm; height: 3.4mm; border-radius: 50%; background: #fff; }
+
+.proof { margin-top: 5mm; background: var(--night); color: var(--on-night); border-radius: 3mm; padding: 4.5mm; display: grid; grid-template-columns: 1fr 1.05fr; gap: 6mm; align-items: center;
+  background-image: linear-gradient(rgba(159,178,198,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(159,178,198,.07) 1px, transparent 1px); background-size: 5mm 5mm; }
+.proof .label { color: var(--green); }
+.proof blockquote { font-family: "Display", sans-serif; font-size: 19pt; text-transform: uppercase; color: #fff; line-height: 1; margin-top: 2mm; }
+.proof blockquote span { color: var(--green); }
+.proof p { font-size: 8.4pt; color: var(--on-night-2); margin-top: 2.5mm; line-height: 1.38; }
+.runs { list-style: none; display: grid; gap: 1.6mm; }
+.runs li { display: flex; justify-content: space-between; align-items: center; gap: 3mm; background: rgba(255,255,255,.05); border: .3mm solid rgba(159,178,198,.2); border-radius: 2mm; padding: 1.4mm 2.6mm; font-size: 8pt; }
+.runs .pill { width: 19mm; flex: none; }
+
+.cta { margin-top: 5mm; display: grid; grid-template-columns: 1fr auto; gap: 6mm; align-items: center; border: .6mm solid var(--ink); border-radius: 3mm; padding: 5mm; }
+.cta h2 { font-size: 21pt; text-transform: uppercase; }
+.cta h2 span { color: var(--green-ink); }
+.cta ol { list-style: none; counter-reset: s; margin-top: 2mm; display: grid; gap: 1mm; font-size: 8.6pt; color: var(--ink-2); }
+.cta li { counter-increment: s; display: flex; gap: 2mm; }
+.cta li::before { content: counter(s); font-family: "Mono", monospace; font-weight: 600; font-size: 7pt; background: var(--green); color: #fff; border-radius: 50%; width: 4.2mm; height: 4.2mm; display: grid; place-items: center; flex: none; margin-top: .4mm; }
+.cta .url { font-family: "Mono", monospace; font-weight: 600; font-size: 9pt; margin-top: 3mm; color: var(--ink); }
+.qr { text-align: center; font-family: "Mono", monospace; font-size: 6.4pt; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.qr img { width: 27mm; height: 27mm; display: block; margin-bottom: 1.5mm; }
+</style>
+</head>
+<body>
+
+<!-- ═════════════ PAGE 1 : la valeur ═════════════ -->
+<section class="page">
+  <header class="hero">
+    <div class="brand">
+      <span class="logo"><i><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#071A33" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V10l7-6 7 6v11M9 21v-6h6v6"/></svg></i>Bâtisseur IA</span>
+      <span>Entreprises · Offre de service</span>
+    </div>
+    <h1>Vos processus tournent avec l’IA. <em>Vous gardez la main.</em></h1>
+    <p class="lede">Nous mettons l’IA au travail <b>dans votre entreprise</b> : service client sur WhatsApp, relances, devis, factures, chiffres du mois. <b>Un processus après l’autre</b>, mesuré avant et après, avec vos règles et un interrupteur sur chaque automatisation.</p>
+    <div class="steps-kicker"><span>Diagnostic</span><span>Pilote 30 jours</span><span>Déploiement</span><span>Suivi mensuel</span><span class="tape">Appel de cadrage gratuit</span></div>
+  </header>
+
+  <div class="pad">
+    <div class="sec">
+      <span class="label">Ce qui reste manuel</span>
+      <h2>Le temps part dans <span>ce qui se répète.</span></h2>
+      <div class="pains">
+        <div class="pain"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><b>Les mêmes questions</b><p>Prix, délais, disponibilités : répondues une à une, souvent tard le soir.</p></div>
+        <div class="pain"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5"/></svg><b>Les relances oubliées</b><p>Un devis envoyé, puis plus rien. Le client signe ailleurs.</p></div>
+        <div class="pain"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg><b>Les documents ressaisis</b><p>Factures, bons de commande, pièces : tapés à la main dans le tableur.</p></div>
+        <div class="pain"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg><b>Les chiffres en retard</b><p>Le point du mois arrive le 15, quand il est trop tard pour agir.</p></div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <span class="label">Ce que ça change</span>
+      <h2>Avant, après : <span>processus par processus.</span></h2>
+      <div class="duo">
+        <div class="map">
+          <div class="map-head"><span>PME · 40 pers.</span><span>Aujourd’hui</span><span></span><span class="now">À 3 mois</span></div>
+          <div class="row"><span><b>Questions des clients</b><small>WhatsApp, téléphone, e-mail</small></span><span class="pill manual">Manuel</span><span class="arrow">→</span><span class="pill auto">Autonome</span></div>
+          <div class="row"><span><b>Devis et relances</b><small>Prospects qui ne répondent pas</small></span><span class="pill manual">Manuel</span><span class="arrow">→</span><span class="pill assist">Assisté</span></div>
+          <div class="row"><span><b>Factures fournisseurs</b><small>Saisie dans le tableur</small></span><span class="pill manual">Manuel</span><span class="arrow">→</span><span class="pill assist">Assisté</span></div>
+          <div class="row"><span><b>Paiements reçus</b><small>Carte, virement, mobile money</small></span><span class="pill assist">Assisté</span><span class="arrow">→</span><span class="pill auto">Autonome</span></div>
+          <div class="row"><span><b>Chiffres du mois</b><small>Ventes, impayés, stock</small></span><span class="pill manual">Manuel</span><span class="arrow">→</span><span class="pill auto">Autonome</span></div>
+          <div class="row"><span><b>Prix et remises</b><small>Décision de la direction</small></span><span class="pill manual">Manuel</span><span class="arrow">→</span><span class="pill manual">Manuel</span></div>
+          <p class="map-foot"><b>Assisté</b> : l’IA prépare, une personne valide. <b>Autonome</b> : elle agit seule, selon vos règles, sous plafond, et tout est noté.</p>
+        </div>
+        <div class="wins">
+          <div class="win"><span class="big">30<small>jours</small></span><p><b>Un premier processus en service</b>Indicateurs fixés avant de commencer, mesure et décision à J30.</p></div>
+          <div class="win"><span class="big">J14<small>point d’arrêt</small></span><p><b>Vous ne payez pas pour espérer</b>Si la piste ne tient pas, on change de processus ou on arrête.</p></div>
+          <div class="win"><span class="big">100 %<small>à votre nom</small></span><p><b>Aucune dépendance à nous</b>Comptes, clés, code et documentation vous appartiennent. Votre équipe est formée pour reprendre.</p></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="never"><b>Ce que nous refusons</b><span>Une décision automatique sur une personne (recrutement, crédit), l’envoi en masse non sollicité, la collecte de contacts, des données sensibles confiées à une IA sans base légale.</span></div>
+  </div>
+
+  <footer class="foot"><span>Bâtisseur IA · ExamBoot</span><span>batisseur-ia.com/entreprises</span><span>1 / 2</span></footer>
+</section>
+
+<!-- ═════════════ PAGE 2 : comment, preuve, appel ═════════════ -->
+<section class="page">
+  <div class="top2">
+    <span class="logo"><i style="width:7mm;height:7mm;border-radius:1.6mm;background:var(--green);display:grid;place-items:center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#071A33" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V10l7-6 7 6v11M9 21v-6h6v6"/></svg></i>Bâtisseur IA</span>
+    <span class="mono">Entreprises · Offre de service</span>
+  </div>
+
+  <div class="pad">
+    <div class="sec" style="margin-top:6mm">
+      <span class="label">Le parcours</span>
+      <h2>Cinq marches. <span>Vous vous arrêtez quand vous voulez.</span></h2>
+      <div class="ladder">
+        <div class="stepc"><span class="n">01</span><h3>Diagnostic IA</h3><span class="dur">2 semaines</span><ul><li>4 à 6 entretiens</li><li>8 à 12 processus cartographiés</li><li>3 cas d’usage chiffrés</li></ul><p class="out">Une feuille de route sur 90 jours</p><span class="price">1 500 USD</span></div>
+        <div class="stepc"><span class="n">02</span><h3>Feuille de route</h3><span class="dur">3 à 4 semaines</span><ul><li>Atelier de direction</li><li>Priorités valeur × faisabilité</li><li>Charte IA, budget, architecture</li></ul><p class="out">Un plan sur 12 mois validé par la direction</p><span class="price">4 500 USD</span></div>
+        <div class="stepc feat"><span class="flag">Le plus demandé</span><span class="n">03</span><h3>Pilote 30 jours</h3><span class="dur">30 jours</span><ul><li>Un processus mis en service</li><li>Indicateurs fixés avant</li><li>Point d’arrêt à J14</li></ul><p class="out">Un processus en service, mesuré à J30</p><span class="price">4 000 USD</span></div>
+        <div class="stepc"><span class="n">04</span><h3>Déploiement</h3><span class="dur">2 à 3 mois</span><ul><li>3 à 5 processus connectés</li><li>CRM, compta, paiements</li><li>Équipe formée pour reprendre</li></ul><p class="out">Un système en service, à votre nom</p><span class="price">dès 10 000 USD</span></div>
+        <div class="stepc"><span class="n">05</span><h3>Pilote auto&shy;matique</h3><span class="dur">Abonnement · 3 mois min.</span><ul><li>Surveillance et ajustements</li><li>8 h d’évolutions par mois</li><li>Rapport mensuel</li></ul><p class="out">Vos automatisations suivies chaque mois</p><span class="price">800 USD / mois</span></div>
+      </div>
+      <div class="rules"><span>Prix fixes : un résultat, jamais des journées</span><span>50 % à la commande, 50 % à la livraison</span><span>Coûts d’IA sur vos comptes, plafonnés</span></div>
+    </div>
+
+    <div class="two">
+      <div class="box sov">
+        <span class="label">IA privée et souveraine</span>
+        <h3>Vos données ne sortent pas.</h3>
+        <p>Santé, juridique, finance : nous installons un modèle d’IA <b>dans vos locaux</b>, sur un serveur à votre nom, testé sur vos documents avant tout achat.</p>
+        <div class="modes">
+          <div><b>Cloud</b>Les meilleurs modèles hébergés.</div>
+          <div><b>Hybride</b>Le sensible reste chez vous.</div>
+          <div><b>Sur site</b>Rien ne quitte votre réseau.</div>
+        </div>
+        <p class="from"><b>Étude</b> 2 500 USD · <b>Déploiement sur site</b> dès 15 000 USD</p>
+      </div>
+      <div class="box guards" style="border:.3mm solid var(--line)">
+        <span class="label">Vous gardez la main</span>
+        <h3>Écrit au contrat.</h3>
+        <ul>
+          <li><span class="toggle"></span><span><b>Validation humaine</b> avant ce qui part vers un client, tout paiement, toute décision sur une personne.</span></li>
+          <li><span class="toggle"></span><span><b>Un interrupteur</b> par automatisation et un arrêt général&nbsp;: le manuel reprend en un clic.</span></li>
+          <li><span class="toggle"></span><span><b>Plafonds</b> de dépense IA mensuels, alerte à 80&nbsp;% et 100&nbsp;%.</span></li>
+          <li><span class="toggle"></span><span><b>Journal et conformité</b> : chaque action notée, déclarations ARTCI, CDP, APDP faites.</span></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="proof">
+      <div>
+        <span class="label">La preuve</span>
+        <blockquote>Notre propre entreprise <span>tourne déjà ainsi.</span></blockquote>
+        <p>Nos ventes et notre administration tournent avec les automatisations que nous vous proposons, sous les mêmes garde-fous. Démonstration en direct pendant l’appel.</p>
+      </div>
+      <ul class="runs">
+        <li><span>Suivi des inscriptions face à l’objectif</span><span class="pill auto">Autonome</span></li>
+        <li><span>Paiements commencés relancés</span><span class="pill auto">Autonome</span></li>
+        <li><span>Publications de la semaine</span><span class="pill assist">Assisté</span></li>
+        <li><span>Prix, dates, appels clients</span><span class="pill manual">Manuel</span></li>
+      </ul>
+    </div>
+
+    <div class="cta">
+      <div>
+        <span class="label">Prochaine étape</span>
+        <h2>30 minutes <span>pour cadrer.</span></h2>
+        <ol>
+          <li>Vous décrivez votre organisation en 2 minutes et choisissez un créneau.</li>
+          <li>Pendant l’appel, nous repérons avec vous les processus à traiter d’abord.</li>
+          <li>Vous recevez une proposition numérotée, avec le prix. Gratuit et sans engagement.</li>
+        </ol>
+        <p class="url">→ batisseur-ia.com/entreprises</p>
+      </div>
+      <div class="qr"><img src="qr-entreprises.svg" alt="QR code vers batisseur-ia.com/entreprises">Scannez pour réserver</div>
+    </div>
+  </div>
+
+  <footer class="foot"><span>Bâtisseur IA · ExamBoot</span><span>Prix zone Afrique francophone, en USD, valables 30 jours</span><span>2 / 2</span></footer>
+</section>
+</body>
+</html>

@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
+import { cisspMeta } from "@/lib/seo";
 
-export const metadata: Metadata = { title: "Politique de confidentialité — CISSP Bootcamp" };
+export const metadata: Metadata = cisspMeta({
+  title: "Politique de confidentialité — CISSP Bootcamp",
+  description: "Ce que CISSP Bootcamp et Bâtisseur IA collectent, pourquoi, et comment le consulter ou le supprimer.",
+  path: "/confidentialite",
+});
 
 /**
  * Written from what the application actually does. Ben should have it

@@ -4,12 +4,13 @@ import { ScannerWizard } from "@/components/scanner/ScannerWizard";
 import { formatWhen } from "@/lib/booking";
 import { readPendingSlot } from "@/lib/pending-slot";
 import { loadScannerContext } from "@/lib/scanner/context";
+import { cisspMeta } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Êtes-vous prêt pour le CISSP ? — Analyse de profil",
-  description:
-    "11 questions, 3 minutes. Ben, coach CISSP, analyse votre profil et vous dit honnêtement où vous en êtes.",
-};
+export const metadata: Metadata = cisspMeta({
+  title: "Êtes-vous prêt pour le CISSP ? Analyse de profil gratuite",
+  description: "11 questions, 3 minutes : éligibilité ISC², domaines à renforcer, délai réaliste jusqu’à l’examen. Un coach CISSP vous dit honnêtement où vous en êtes.",
+  path: "/scanner",
+});
 
 export const dynamic = "force-dynamic";
 

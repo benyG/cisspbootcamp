@@ -114,7 +114,7 @@ describe("santé des intégrations", () => {
     const warn = await check("wake");
     expect(warn).toMatchObject({ status: "warn", alert: true, cause: "stalled" });
     const steps = warn.fix!.join(" ");
-    expect(steps).toContain("APP_URL = https://cisspbootcamp.online");
+    expect(steps).toContain("APP_URL = https://www.cisspbootcamp.online");
     expect(steps).toContain("CRON_SECRET");
     expect(steps).toContain("60 jours");
   });

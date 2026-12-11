@@ -3,13 +3,16 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { Footer, Topbar, eyebrow, shell } from "@/components/landing/sections";
+import { JsonLd } from "@/components/seo/JsonLd";
 import { TrackView } from "@/components/tracking/TrackView";
 import { buildServiceOffer } from "@/lib/consulting";
 import { prisma } from "@/lib/db";
+import { env } from "@/lib/env";
 import { MOBILE_MONEY_ENABLED, mobileMoneyAvailable } from "@/lib/payments/netticket";
 import { CardOnlyNote } from "@/components/payment/CardOnlyNote";
 import { COUNTRIES } from "@/lib/scanner/questions";
-import { isServiceCode } from "@/lib/services";
+import { CISSP_SITE, cisspMeta, serviceLd } from "@/lib/seo";
+import { SERVICE_CATALOGUE, isServiceCode } from "@/lib/services";
 import { SITE_DEFAULTS, loadSiteSettings } from "@/lib/site-settings";
 
 import { SlotPicker } from "@/components/booking/SlotPicker";
@@ -18,7 +21,13 @@ import { readPendingSlot } from "@/lib/pending-slot";
 
 import { forgetConsultingSlot, holdConsultingSlot, payServiceByCard, payServiceByMobileMoney } from "../actions";
 
-export const metadata: Metadata = { title: "Réserver une séance de conseil — CISSP Bootcamp" };
+/** One service, its own title and description (SERVICE_CATALOGUE: the seeded names). */
+export async function generateMetadata({ params }: { params: Promise<{ code: string }> }): Promise<Metadata> {
+  const { code } = await params;
+  const service = SERVICE_CATALOGUE.find((s) => s.code === code);
+  if (!service) return { title: "Conseil carrière cybersécurité — CISSP Bootcamp" };
+  return cisspMeta({ title: `${service.name} — CISSP Bootcamp`, description: service.tagline, path: `/conseil/${service.code}` });
+}
 export const dynamic = "force-dynamic";
 
 /**
@@ -56,6 +65,7 @@ export default async function ServiceOrderPage({
 
   return (
     <>
+      <JsonLd data={serviceLd({ name: service.name, description: service.tagline, url: `${env.NEXT_PUBLIC_APP_URL}/conseil/${service.code}`, provider: { name: CISSP_SITE, url: env.NEXT_PUBLIC_APP_URL } })} />
       <TrackView name="service_view" label={service.code} />
       <Topbar />
       <main className={shell + " pb-16 sm:pb-20"}>

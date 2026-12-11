@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -5,6 +6,10 @@ import { PracticeTestBox } from "@/components/examboot/PracticeTestBox";
 import { formatWhen } from "@/lib/booking";
 import { examBootEnabled } from "@/lib/examboot/client";
 import { prisma } from "@/lib/db";
+import { NOINDEX } from "@/lib/seo";
+
+/** A confirmation step: kept out of search results (docs/AUDIT-SEO.md). */
+export const metadata: Metadata = { title: "Rendez-vous confirmé — CISSP Bootcamp", robots: NOINDEX };
 
 export const dynamic = "force-dynamic";
 

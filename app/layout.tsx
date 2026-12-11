@@ -4,6 +4,7 @@ import localFont from "next/font/local";
 import { type ReactNode, Suspense } from "react";
 
 import { ActivityFeedback } from "@/components/ui/ActivityFeedback";
+import { CISSP_HOME_DESCRIPTION, CISSP_HOME_TITLE, CISSP_SHARE_TITLE } from "@/lib/seo";
 
 import "./globals.css";
 
@@ -26,10 +27,6 @@ const interTight = localFont({
   variable: "--font-inter-tight",
 });
 
-const DESCRIPTION =
-  "Préparez le CISSP en français : 40 h de sessions live sur 15 jours, 8 domaines, questions d’entraînement " +
-  "et accompagnement jusqu’à l’examen. Analysez votre profil gratuitement.";
-
 /**
  * Share card and icons (Ben, 04/10): app/opengraph-image.tsx, twitter-image,
  * icon.svg, apple-icon.png and favicon.ico are picked up by Next; the base
@@ -37,17 +34,17 @@ const DESCRIPTION =
  */
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "https://www.cisspbootcamp.online"),
-  title: "Bootcamp CISSP en français | Préparation intensive CISSP",
-  description: DESCRIPTION,
+  title: CISSP_HOME_TITLE,
+  description: CISSP_HOME_DESCRIPTION,
   applicationName: "CISSP Bootcamp",
   openGraph: {
     type: "website",
     locale: "fr_FR",
     siteName: "CISSP Bootcamp",
-    title: "Bootcamp CISSP en français, avec un coach",
-    description: DESCRIPTION,
+    title: CISSP_SHARE_TITLE,
+    description: CISSP_HOME_DESCRIPTION,
   },
-  twitter: { card: "summary_large_image", title: "Bootcamp CISSP en français, avec un coach", description: DESCRIPTION },
+  twitter: { card: "summary_large_image", title: CISSP_SHARE_TITLE, description: CISSP_HOME_DESCRIPTION },
 };
 
 export const viewport: Viewport = {

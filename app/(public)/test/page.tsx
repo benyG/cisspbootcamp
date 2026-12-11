@@ -6,11 +6,13 @@ import { PracticeTestBox } from "@/components/examboot/PracticeTestBox";
 import { TrackView } from "@/components/tracking/TrackView";
 import { examBootEnabled } from "@/lib/examboot/client";
 import { POST_CODE_PATTERN } from "@/lib/marketing/plan";
+import { cisspMeta } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Testez votre raisonnement CISSP — 5 questions d’entraînement",
+export const metadata: Metadata = cisspMeta({
+  title: "Test CISSP gratuit : 5 questions d’entraînement corrigées",
   description: "Cinq questions d’entraînement originales, au niveau et dans l’esprit du CISSP, corrigées. Sans compte, en dix minutes.",
-};
+  path: "/test",
+});
 
 export const dynamic = "force-dynamic";
 

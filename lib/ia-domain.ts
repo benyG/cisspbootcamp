@@ -34,7 +34,10 @@ export function iaOrigin(appUrl: string, domain: string | null = iaDomain()): st
 }
 
 /** Pages served as-is on both domains: payment returns, receipts, unsubscribe, privacy, the API. */
-const SHARED = [/^\/api\//, /^\/_next\//, /^\/inscription\/(merci|solde\/|recu\/)/, /^\/desinscription\//, /^\/confidentialite$/, /^\/favicon\.ico$/, /^\/icon\.svg$/, /^\/apple-icon\.png$/];
+const SHARED = [/^\/api\//, /^\/_next\//, /^\/inscription\/(merci|solde\/|recu\/)/, /^\/desinscription\//, /^\/confidentialite$/, /^\/icon\.svg$/];
+
+/** The IA domain has its own icons (public/ia/): never the CISSP ones in its browser tab or search results. */
+const IA_ICONS: Record<string, string> = { "/favicon.ico": "/ia/favicon.ico", "/apple-icon.png": "/ia/apple-icon.png" };
 
 export type IaRoute = { kind: "next" } | { kind: "rewrite"; path: string } | { kind: "redirect"; url: string };
 
@@ -56,6 +59,7 @@ export function iaRoute(input: { host: string; pathname: string; search: string 
     if (pathname.startsWith("/admin")) return { kind: "redirect", url: `${main.origin}${pathname}${search}` };
     if (pathname === "/robots.txt") return { kind: "rewrite", path: "/api/ia/robots" };
     if (pathname === "/sitemap.xml") return { kind: "rewrite", path: "/api/ia/sitemap" };
+    if (IA_ICONS[pathname]) return { kind: "rewrite", path: IA_ICONS[pathname] };
     if (/^\/ia(?=$|\/)/.test(pathname) || SHARED.some((r) => r.test(pathname))) return { kind: "next" };
     return { kind: "rewrite", path: pathname === "/" ? "/ia" : `/ia${pathname}` };
   }
