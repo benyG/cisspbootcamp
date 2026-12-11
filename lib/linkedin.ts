@@ -2,6 +2,7 @@ import { decrypt, encrypt, loadKey } from "@/lib/crypto";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { reportIntegrationError } from "@/lib/integration-alerts-server";
+import { oauthOrigin } from "@/lib/oauth-origin";
 
 /**
  * Publishing marketing posts on Ben's LinkedIn profile (Ben, 03/10), over
@@ -27,7 +28,7 @@ export function linkedinConfigured(): boolean {
 }
 
 export function linkedinRedirectUri(): string {
-  return `${env.NEXT_PUBLIC_APP_URL}${LINKEDIN_REDIRECT_PATH}`;
+  return `${oauthOrigin(env.NEXT_PUBLIC_APP_URL)}${LINKEDIN_REDIRECT_PATH}`;
 }
 
 export function linkedinConsentUrl(state: string): string {

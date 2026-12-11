@@ -130,4 +130,4 @@ Règles pour ces pages : une question = une page, la réponse dans les deux prem
 - titres et descriptions raccourcis sous les limites de Google ;
 - `tests/seo.test.ts` : chaque adresse des sitemaps existe, n'est ni bloquée ni en `noindex`.
 
-Reste à faire par Ben : ajouter les URI `https://www.cisspbootcamp.online/api/google/callback` (Google Cloud) et `https://www.cisspbootcamp.online/api/linkedin/callback` (LinkedIn Developers) avant de reconnecter Google Agenda ou LinkedIn ; vérifier le secret GitHub `APP_URL` s'il existe ; puis P4.
+Les retours OAuth de Google Agenda et LinkedIn gardent l'adresse sans `www` déjà enregistrée (`lib/oauth-origin.ts`) : rien à changer dans les consoles. Reste à faire par Ben : vérifier le secret GitHub `APP_URL` s'il existe ; puis P4.

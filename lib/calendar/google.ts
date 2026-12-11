@@ -3,6 +3,7 @@ import { decrypt, encrypt, loadKey } from "@/lib/crypto";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { reportIntegrationError } from "@/lib/integration-alerts-server";
+import { oauthOrigin } from "@/lib/oauth-origin";
 
 /**
  * Google Calendar over plain fetch — three endpoints, no `googleapis` (the
@@ -25,7 +26,7 @@ export const REDIRECT_PATH = "/api/google/callback";
 export const STATE_COOKIE = "google_oauth_state";
 
 export function redirectUri(): string {
-  return `${env.NEXT_PUBLIC_APP_URL}${REDIRECT_PATH}`;
+  return `${oauthOrigin(env.NEXT_PUBLIC_APP_URL)}${REDIRECT_PATH}`;
 }
 
 /** Consent URL; `state` is checked on return to bind the flow to the admin session. */
