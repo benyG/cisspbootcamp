@@ -58,7 +58,7 @@ export const AUDIT_SCHEMA = {
     changes: { type: "array", items: { type: "string" }, description: "Chaque réécriture en une ligne : « Plan 2 : … », et pourquoi. [] si rien n'est à changer." },
     scenes: {
       type: "array",
-      description: "Tous les plans, dans le même ordre, avec leurs textes corrigés (ou inchangés).",
+      description: "Seulement les plans corrigés (index = numéro du plan), avec tous leurs mots dans leur nouvelle version ; [] si rien n'est à corriger.",
       items: {
         type: "object",
         additionalProperties: false,
