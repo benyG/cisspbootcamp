@@ -19,11 +19,16 @@ import { confirmBalancePayment, holdSeatAction, releaseHoldAction } from "@/app/
 import { balanceDeadline } from "@/lib/registration";
 
 import { formatBytes, PARTICIPANTS } from "@/lib/documents";
+import { Tabs, pickTab } from "@/components/admin/Tabs";
 import { planStart } from "@/lib/reading-plan/page";
 
 import { deleteLead, markLost, registerDirectly, scheduleFollowup, sendOnboarding, updateLead } from "../actions";
 
 export const dynamic = "force-dynamic";
+
+/** The sheet's tabs (Ben, 11/12/2026): one subject at a time, the header and quick actions always on top. */
+const LEAD_TABS = ["profil", "inscription", "activite", "historique"] as const;
+type LeadTab = (typeof LEAD_TABS)[number];
 
 const STATUS: Record<string, string> = { new: "Nouveau", contacted: "Contacté", booked: "RDV pris", called: "Appelé", registered: "Inscrit", nurture: "À recontacter", lost: "Perdu" };
 const READINESS: Record<string, string> = { ready: "Éligible", conditional: "Associate", not_yet: "Fondations (CC)" };
@@ -39,9 +44,11 @@ const LOG: Record<string, string> = {
 };
 
 /** Lead sheet (SPECS A7): timeline, scanner, notes, status, tags, actions. */
-export default async function LeadPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ onboarding?: string; inscription?: string }> }) {
+export default async function LeadPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ onboarding?: string; inscription?: string; onglet?: string }> }) {
   const { id } = await params;
-  const { onboarding, inscription } = await searchParams;
+  const { onboarding, inscription, onglet } = await searchParams;
+  // Back from a registration or onboarding action: its result is on the Inscription tab.
+  const tab: LeadTab = onglet ? pickTab(LEAD_TABS, onglet) : inscription || onboarding ? "inscription" : "profil";
   // Scores revealed since the last visit are pulled now, so the sheet is current.
   await syncLeadTests(Number(id));
   const lead = await prisma.lead.findUnique({
@@ -76,6 +83,8 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
     select: { id: true, name: true, program: true, startsAt: true, capacity: true, status: true, _count: { select: { registrations: { where: { status: "paid" } } } } },
   });
   const tags = Array.isArray(lead.tags) ? (lead.tags as string[]) : [];
+  const activity = lead.bookings.length + lead.registrations.length + lead.serviceOrders.length + lead.practiceTests.length + lead.iaPlans.length + lead.iaDiagnostics.length + lead.evaluationRecipients.length;
+  const tabHref = (t: LeadTab) => `/admin/leads/${lead.id}${t === "profil" ? "" : `?onglet=${t}`}`;
   const toLocal = (d: Date | null) => (d ? new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16) : "");
 
   return (
@@ -125,6 +134,14 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
           {inscription.startsWith("ok:") ? inscription.slice(3) : inscription}
         </p>
       )}
+      <Tabs label="Fiche" active={tab} tabs={[
+        { key: "profil", label: "Profil", href: tabHref("profil") },
+        { key: "inscription", label: paidRegistration ? "Inscription" : "Inscrire", href: tabHref("inscription") },
+        { key: "activite", label: "Activité", href: tabHref("activite"), count: activity },
+        { key: "historique", label: "Historique", href: tabHref("historique"), count: lead.actions.length },
+      ]} />
+
+      {tab === "inscription" && (<>
       <details open={!paidRegistration} className="mt-5 rounded-xl border-2 border-accent/40 bg-white p-4 text-sm">
         <summary className="flex cursor-pointer items-center gap-2 font-semibold"><UserCheck className="size-4 text-accent" aria-hidden />{paidRegistration ? "Inscrire dans une autre cohorte" : "Inscrire dans une cohorte"}</summary>
         {cohorts.length === 0 ? (
@@ -183,8 +200,10 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
           <p className="mt-2 text-muted">Ils s&apos;envoient une fois la personne inscrite dans une cohorte, avec le bloc ci-dessus (case « Envoyer aussi les documents de préparation »).</p>
         </section>
       )}
+      </>)}
 
 
+      {tab === "profil" && (<>
       <form action={updateLead} className="mt-5 grid gap-3 rounded-xl border border-line bg-white p-4">
         <input type="hidden" name="leadId" value={lead.id} />
         <div className="grid grid-cols-2 gap-3">
@@ -197,7 +216,9 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
         <label className="flex flex-col gap-1 text-sm"><span className="font-medium">Notes</span><textarea name="notes" rows={4} defaultValue={lead.notes ?? ""} className={input} /></label>
         <div className="flex justify-end"><button className="rounded-lg bg-accent px-4 py-2 font-semibold text-white">Enregistrer</button></div>
       </form>
+      </>)}
 
+      {tab === "activite" && (<>
       {lead.practiceTests.length > 0 && (
         <section className="mt-5 rounded-xl border border-line bg-white p-4 text-sm">
           <h2 className="flex items-center gap-2 text-xs font-extrabold tracking-[.06em] text-muted uppercase"><FlaskConical className="size-4 text-accent" aria-hidden />Tests ExamBoot</h2>
@@ -294,7 +315,9 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
           ))}
         </section>
       )}
+      </>)}
 
+      {tab === "historique" && (<>
       <section className="mt-6">
         <h2 className="flex items-center gap-2 text-sm font-extrabold tracking-[.06em] text-muted uppercase"><History className="size-4 text-accent" aria-hidden />Historique</h2>
         <ol className="mt-2 grid gap-1 text-sm">
@@ -302,12 +325,15 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
           <li className="flex gap-3"><span className="w-32 shrink-0 text-muted">{lead.createdAt.toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}</span><span>Lead créé{lead.source ? ` · ${lead.source}` : ""}{lead.consentAt ? " · consentement donné" : ""}</span></li>
         </ol>
       </section>
+      </>)}
 
+      {tab === "profil" && (<>
       <form action={deleteLead} className="mt-10 border-t border-line pt-4">
         <input type="hidden" name="leadId" value={lead.id} />
         <button className="text-sm text-red-700 underline">Supprimer ce lead et tout son historique</button>
         <p className="mt-1 text-xs text-muted">Irréversible. À utiliser sur demande du prospect (RGPD). S’il a payé, il est anonymisé : ses reçus restent dans la comptabilité, sa place reste comptée. <a href={`/admin/leads/${lead.id}/donnees`} className="underline">Télécharger ses données</a></p>
       </form>
+      </>)}
     </main>
   );
 }
