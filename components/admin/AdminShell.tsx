@@ -3,9 +3,12 @@
 import { ChevronDown, Gauge, Home, Megaphone, Menu, RefreshCw, Search, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
 import { ADMIN_NAV, type AdminNavItem } from "@/lib/admin-nav";
+import { type SearchHit, searchAdmin } from "@/lib/admin-search";
+
+import { PageTools } from "./PageTools";
 
 /** Pages without the menu: the sign-in, and the pages a headless browser renders. */
 const BARE = ["/admin/connexion"];
@@ -41,6 +44,39 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const active = activeHref(pathname);
   const current = ADMIN_NAV.find((c) => c.items.some((i) => i.href === active))?.title ?? null;
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(current ? [current] : []));
+  const page = useRef<HTMLDivElement>(null);
+  const sideSearch = useRef<HTMLInputElement>(null);
+  const [hits, setHits] = useState<SearchHit[]>([]);
+
+  // Beyond the pages: prospects, cohorts, articles, from two letters on.
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 2) {
+      setHits([]);
+      return;
+    }
+    let live = true;
+    const t = setTimeout(() => {
+      searchAdmin(q).then((r) => live && setHits(r)).catch(() => live && setHits([]));
+    }, 250);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [query]);
+
+  // Ctrl+K (or Cmd+K): the search, from any admin page.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (window.matchMedia("(min-width: 1024px)").matches) sideSearch.current?.focus();
+        else setOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   // A new page: close the phone menu, and open the sidebar's section of the page.
   useEffect(() => {
@@ -69,8 +105,25 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const searchBox = (autoFocus: boolean) => (
     <label className="flex items-center gap-2 rounded-lg border border-line bg-white px-2.5 py-1.5 text-sm">
       <Search className="size-4 shrink-0 text-muted" aria-hidden />
-      <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Aller à…" aria-label="Chercher une page" autoFocus={autoFocus} className="w-full bg-transparent outline-none" />
+      <input ref={autoFocus ? undefined : sideSearch} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Page, prospect, cohorte…" aria-label="Chercher une page, un prospect, une cohorte ou un article" autoFocus={autoFocus} className="w-full bg-transparent outline-none" />
+      <kbd className="hidden shrink-0 rounded border border-line px-1 text-[10px] text-muted lg:inline">Ctrl K</kbd>
     </label>
+  );
+
+  const results = hits.length > 0 && (
+    <section className="mt-3" aria-label="Résultats">
+      <h2 className="px-2.5 text-xs font-extrabold tracking-[.05em] text-muted uppercase">Résultats</h2>
+      <ul className="mt-1 grid gap-0.5">
+        {hits.map((h) => (
+          <li key={h.href}>
+            <Link href={h.href} onClick={() => setQuery("")} className="flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-sm text-ink hover:bg-slate-100">
+              <span className="truncate">{h.label}</span>
+              <span className="shrink-0 text-[11px] text-muted">{h.kind}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 
   return (
@@ -80,6 +133,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <Link href="/admin" className="flex items-center gap-2 px-4 pt-4 pb-3 font-bold"><Home className="size-4 text-accent" aria-hidden />Administration</Link>
         <div className="px-3 pb-2">{searchBox(false)}</div>
         <nav className="flex-1 overflow-y-auto px-2 pb-6">
+          {results}
           {filtered.map(({ title, icon: Icon, items }) => {
             const isOpen = query.trim() !== "" || expanded.has(title);
             return (
@@ -96,7 +150,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
         </nav>
       </aside>
 
-      <div className="pb-20 lg:pb-0">{children}</div>
+      <PageTools root={page} />
+      <div ref={page} className="pb-20 lg:pb-0">{children}</div>
 
       {/* Phone: the bottom bar. */}
       <nav aria-label="Navigation rapide" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 backdrop-blur lg:hidden" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
@@ -126,13 +181,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
             <button type="button" onClick={() => setOpen(false)} aria-label="Fermer le menu" className="rounded-lg p-2"><X className="size-5" aria-hidden /></button>
           </div>
           <nav className="flex-1 overflow-y-auto px-3 pt-2 pb-24">
+            {results}
             {filtered.map(({ title, icon: Icon, items }) => (
               <section key={title} className="mt-3">
                 <h2 className="flex items-center gap-2 px-2.5 text-xs font-extrabold tracking-[.05em] text-muted uppercase"><Icon className="size-3.5" aria-hidden />{title}</h2>
                 <ul className="mt-1 grid gap-0.5">{items.map(item)}</ul>
               </section>
             ))}
-            {!filtered.length && <p className="px-2.5 pt-4 text-sm text-muted">Aucune page ne correspond.</p>}
+            {!filtered.length && !hits.length && <p className="px-2.5 pt-4 text-sm text-muted">Rien ne correspond.</p>}
           </nav>
         </div>
       )}

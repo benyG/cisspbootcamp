@@ -117,3 +117,28 @@ h1, h2, h3, .display {
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+/*
+ * Admin blocks that fold (components/admin/PageTools.tsx, Ben 11/12/2026):
+ * the title is the handle, a chevron says the state, a folded block keeps
+ * only its header row.
+ */
+section[data-foldable] { scroll-margin-top: 3.5rem; }
+section[data-foldable] [data-fold-title] { cursor: pointer; user-select: none; }
+section[data-foldable] [data-fold-title]:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; border-radius: 4px; }
+section[data-foldable] [data-fold-title]::after {
+  content: "";
+  display: inline-block;
+  flex: none;
+  width: .45em;
+  height: .45em;
+  margin-inline-start: .6em;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-.15em) rotate(45deg);
+  opacity: .55;
+  transition: transform .15s ease;
+}
+section[data-folded="true"] [data-fold-title]::after { transform: rotate(-45deg); }
+section[data-folded="true"] > :not([data-fold-head]) { display: none !important; }
+section[data-folded="true"] { padding-bottom: .75rem; }
