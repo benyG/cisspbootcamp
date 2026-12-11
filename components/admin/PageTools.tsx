@@ -15,7 +15,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
  */
 
 const STORE = "admin-folded-v1";
-const INTERACTIVE = "a, button, input, select, textarea, label, summary, [role='button']:not([data-fold-title])";
+const INTERACTIVE = "a, button, input, select, textarea, label, summary, [role='button']";
 
 type Block = { id: string; key: string; title: string; folded: boolean };
 
@@ -64,7 +64,6 @@ export function PageTools({ root }: { root: React.RefObject<HTMLDivElement | nul
 
   const apply = useCallback((section: HTMLElement, isFolded: boolean) => {
     section.dataset.folded = isFolded ? "true" : "false";
-    section.querySelector("[data-fold-title]")?.setAttribute("aria-expanded", String(!isFolded));
   }, []);
 
   const scan = useCallback(() => {
@@ -89,8 +88,9 @@ export function PageTools({ root }: { root: React.RefObject<HTMLDivElement | nul
         if (!section.id) section.id = `bloc-${found.length + 1}`;
         t.head.dataset.foldHead = "true";
         t.h2.dataset.foldTitle = "true";
-        t.h2.setAttribute("role", "button");
+        // It stays a heading (page structure, screen readers): reachable with Tab, folded with Enter.
         t.h2.tabIndex = 0;
+        t.h2.title = "Replier ou déplier ce bloc";
         apply(section, Boolean(folded.current[key]));
       }
       found.push({ id: section.id, key, title, folded: section.dataset.folded === "true" });
