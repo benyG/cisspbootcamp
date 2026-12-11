@@ -17,7 +17,7 @@ import { auditStoryboard, writeStoryboard, writeTreatments } from "./ai";
 import type { AuditResult } from "./audit";
 import type { MotionKit } from "./draw";
 import { distinctSeeds, newSeed, seedOf } from "./style";
-import { WORDS_PER_SECOND, narration, voiceDue } from "./voice";
+import { WORDS_PER_SECOND, fitPlansToVoice, lengthenLastPlan, narration, voiceDue } from "./voice";
 import { clipsStillComing, settleClips } from "./final";
 import { studioCut, treatmentsOf, type StoredTreatment, withTreatments } from "./staging";
 import { MAX_SHOTS, MOTION_FORMATS, type MotionFormat, type Storyboard, clipIds, displayUrl, formatForChannel, storyboardSchema } from "./storyboard";
@@ -501,14 +501,19 @@ export async function addVoiceover(id: number): Promise<Result<{ seconds: number
   if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
   const parsed = storyboardSchema.safeParse(JSON.parse(row.storyboard));
   if (!parsed.success) return { ok: false, error: "Storyboard illisible." };
-  const text = narration(parsed.data);
+  // Plans too short for their lines are lengthened first (Ben, 11/12): the voice is heard whole.
+  const fitted = fitPlansToVoice(parsed.data);
+  const text = narration(fitted);
   if (!text) return { ok: false, error: "Rien à lire dans cette vidéo." };
   const speech = await generateSpeech(text);
   if (!speech.ok) return speech;
   const file = await put(`marketing/voices/animation-${id}.mp3`, Buffer.from(speech.bytes), { access: "private", contentType: "audio/mpeg", addRandomSuffix: true });
   const seconds = speech.seconds ?? Math.round((text.split(" ").length / WORDS_PER_SECOND) * 10) / 10;
+  // The real reading longer than the video: the last plan lasts until it ends, within its 10 s and the 40 s;
+  // beyond, the preview and the MP4 still wait for the voice (withVoiceRoom).
+  const end = lengthenLastPlan(fitted, seconds + 0.8);
   // The words it was read from: when they change, the voice is read again (ensureVoice).
-  await prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify({ ...parsed.data, voice: { pathname: file.pathname, seconds, text } }) } });
+  await prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify({ ...end, voice: { pathname: file.pathname, seconds, text } }) } });
   return { ok: true, seconds };
 }
 

@@ -4,6 +4,7 @@ import type { ClipLibrary } from "./clips";
 import { type MotionKit, DISPLAY_FONT, TEXT_FONT, drawFrame } from "./draw";
 import { MUSIC_SAMPLE_RATE } from "./music";
 import { renderSoundtrack } from "./soundtrack";
+import { withVoiceRoom } from "./voice";
 import { FPS, MOTION_FORMATS, type MotionFormat, type Storyboard, clipIds, totalSeconds } from "./storyboard";
 import { frameCount, sceneAt } from "./timeline";
 
@@ -75,7 +76,9 @@ async function encodeMusic(buffer: AudioBuffer, codec: AudioCodec, addChunk: (ch
 }
 
 /** `clips`: the background clips (« Les deux »); every clip the storyboard plays must load. */
-export async function exportMp4(storyboard: Storyboard, kit: MotionKit, format: MotionFormat, onProgress?: (share: number) => void, clips?: ClipLibrary, voiceUrl?: string): Promise<Mp4> {
+export async function exportMp4(board: Storyboard, kit: MotionKit, format: MotionFormat, onProgress?: (share: number) => void, clips?: ClipLibrary, voiceUrl?: string): Promise<Mp4> {
+  // The video lasts until its voice has finished (Ben, 11/12): never a sentence cut at the end.
+  const storyboard = voiceUrl ? withVoiceRoom(board) : board;
   await loadMotionFonts();
   const ids = clipIds(storyboard);
   if (ids.length && !clips) throw new Error("Plans vidéo indisponibles.");

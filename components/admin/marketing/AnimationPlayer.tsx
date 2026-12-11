@@ -1,12 +1,13 @@
 "use client";
 
 import { Pause, Play, Volume2, VolumeX } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { ClipLibrary } from "@/lib/marketing/motion/clips";
 import { type MotionKit, drawFrame } from "@/lib/marketing/motion/draw";
 import { loadMotionFonts } from "@/lib/marketing/motion/export";
 import { renderSoundtrack, soundtrackKey } from "@/lib/marketing/motion/soundtrack";
+import { withVoiceRoom } from "@/lib/marketing/motion/voice";
 import { MOTION_FORMATS, type MotionFormat, type Storyboard, totalSeconds } from "@/lib/marketing/motion/storyboard";
 import { sceneAt } from "@/lib/marketing/motion/timeline";
 
@@ -15,7 +16,9 @@ import { sceneAt } from "@/lib/marketing/motion/timeline";
  * at a lower resolution for the screen, with play, pause and a time bar.
  * With « Les deux », the scene's MiniMax clip plays behind the text.
  */
-export function AnimationPlayer({ storyboard, kit, format, clips, voice }: { storyboard: Storyboard; kit: MotionKit; format: MotionFormat; clips?: ClipLibrary; voice?: string }) {
+export function AnimationPlayer({ storyboard: board, kit, format, clips, voice }: { storyboard: Storyboard; kit: MotionKit; format: MotionFormat; clips?: ClipLibrary; voice?: string }) {
+  // The preview lasts until its voice has finished, as the MP4 will (Ben, 11/12).
+  const storyboard = useMemo(() => (voice ? withVoiceRoom(board) : board), [board, voice]);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [playing, setPlaying] = useState(true);
   const [time, setTime] = useState(0);

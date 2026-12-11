@@ -1,5 +1,5 @@
 import type { Scene, Storyboard } from "./storyboard";
-import { totalSeconds } from "./storyboard";
+import { MAX_TOTAL_SECONDS, SCENE_MAX_SECONDS, totalSeconds } from "./storyboard";
 
 /**
  * The voice-over (Ben, 09/12, lot 6): an animated video reads its own
@@ -57,6 +57,61 @@ const pause = (seconds: number) => (seconds >= 0.1 ? `<#${Math.min(99.99, second
 /** A line may run a quarter over its plan; the next pause absorbs it. */
 export const LINE_TOLERANCE = 1.25;
 
+/** The breath after a line before the plan ends, in seconds. */
+const LINE_MARGIN = 0.4;
+
+/** What a plan says: its staged line (or a silence), else its words on screen. Pure. */
+export function planLine(scene: Scene, staged: boolean): string {
+  if (staged && scene.audio) return scene.audio.silence ? "" : sentence(scene.audio.line);
+  return sentence(spoken(scene).join(" "));
+}
+
+/** The length a line needs to be heard whole, to the half second. Pure. */
+export const secondsFor = (line: string): number => (line ? Math.ceil((words(line) / WORDS_PER_SECOND + LINE_MARGIN) * 2) / 2 : 0);
+
+/**
+ * The plans made long enough for their lines (Ben, 11/12: « si l'audio est
+ * long, ajuste la longueur du plan »): a plan too short for what it says is
+ * lengthened, up to 10 s; beyond that the voice runs on into the next plan.
+ * The whole video stays within its 40 s. Pure, tested.
+ */
+export function fitPlansToVoice<T extends Pick<Storyboard, "scenes">>(storyboard: T): T {
+  const staged = isStaged(storyboard);
+  const wanted = storyboard.scenes.map((s) => Math.max(s.seconds, Math.min(SCENE_MAX_SECONDS, secondsFor(planLine(s, staged)))));
+  const added = wanted.reduce((sum, w, i) => sum + w - storyboard.scenes[i]!.seconds, 0);
+  if (!added) return storyboard;
+  const room = Math.max(0, MAX_TOTAL_SECONDS - totalSeconds(storyboard));
+  const share = added > room ? room / added : 1;
+  const scenes = storyboard.scenes.map((s, i) => {
+    const seconds = Math.floor((s.seconds + (wanted[i]! - s.seconds) * share) * 2) / 2;
+    return seconds > s.seconds ? { ...s, seconds } : s;
+  });
+  return { ...storyboard, scenes };
+}
+
+/** The last plan lengthened so the video lasts `need` seconds, within 10 s a plan and 40 s in all. Pure. */
+export function lengthenLastPlan<T extends Pick<Storyboard, "scenes">>(storyboard: T, need: number): T {
+  const total = totalSeconds(storyboard);
+  const last = storyboard.scenes.length - 1;
+  if (last < 0 || need <= total) return storyboard;
+  const s = storyboard.scenes[last]!;
+  const seconds = Math.min(SCENE_MAX_SECONDS, s.seconds + (MAX_TOTAL_SECONDS - total), Math.ceil((s.seconds + need - total) * 2) / 2);
+  return seconds > s.seconds ? { ...storyboard, scenes: storyboard.scenes.map((x, i) => (i === last ? { ...x, seconds } : x)) } : storyboard;
+}
+
+/**
+ * The video never ends before its voice (Ben, 11/12): when the reading runs
+ * past the last plan, the last plan lasts until the voice has finished.
+ * For the preview and the MP4 only; nothing is saved. Pure.
+ */
+export function withVoiceRoom<T extends Pick<Storyboard, "scenes" | "voice">>(storyboard: T, tail = 0.8): T {
+  const need = (storyboard.voice?.seconds ?? 0) + tail;
+  const total = totalSeconds(storyboard);
+  if (!storyboard.voice || need <= total || !storyboard.scenes.length) return storyboard;
+  const last = storyboard.scenes.length - 1;
+  return { ...storyboard, scenes: storyboard.scenes.map((s, i) => (i === last ? { ...s, seconds: s.seconds + (need - total) } : s)) };
+}
+
 /** A line within `max` words: whole sentences when they fit, else cut with « … ». Pure. */
 export function fitLine(line: string, max: number): string {
   if (!line || words(line) <= max) return line;
@@ -88,8 +143,8 @@ export function stagedNarration(storyboard: Pick<Storyboard, "scenes">, delay = 
     out.push(text);
   };
   for (const scene of storyboard.scenes) {
-    const line = scene.audio ? (scene.audio.silence ? "" : sentence(scene.audio.line)) : sentence(spoken(scene).join(" "));
-    const said = fitLine(line, Math.max(1, Math.floor(scene.seconds * WORDS_PER_SECOND * LINE_TOLERANCE)));
+    // Every line is said whole (Ben, 11/12: never a sentence cut); the plans are fitted to it beforehand.
+    const said = planLine(scene, true);
     const spokenSeconds = words(said) / WORDS_PER_SECOND;
     const rest = scene.seconds - spokenSeconds + lag;
     lag = 0;
@@ -106,17 +161,8 @@ export const isStaged = (storyboard: Pick<Storyboard, "scenes">) => storyboard.s
 /** What the voice reads: the scenes' words, as sentences, within the video's length; a staged video, plan by plan. */
 export function narration(storyboard: Pick<Storyboard, "scenes">): string {
   if (isStaged(storyboard)) return stagedNarration(storyboard);
-  const max = Math.floor(totalSeconds(storyboard) * WORDS_PER_SECOND);
-  const sentences = storyboard.scenes.flatMap(spoken).map((t) => t.replace(/\s+/g, " ").trim()).filter(Boolean).map((t) => (/[.!?…:]$/.test(t) ? t : `${t}.`));
-  const out: string[] = [];
-  let words = 0;
-  for (const s of sentences) {
-    const n = s.split(" ").length;
-    if (words + n > max) break;
-    out.push(s);
-    words += n;
-  }
-  return out.join(" ");
+  // Every sentence, whole (Ben, 11/12): the plans and the end of the video make room for them.
+  return storyboard.scenes.flatMap(spoken).map((t) => t.replace(/\s+/g, " ").trim()).filter(Boolean).map((t) => (/[.!?…:]$/.test(t) ? t : `${t}.`)).join(" ");
 }
 
 /** Where the render (token) or the admin reads an animation's voice-over. */
