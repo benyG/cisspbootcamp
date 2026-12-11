@@ -6,18 +6,23 @@ import { AdmissionCountdown } from "@/components/offer/AdmissionCountdown";
 import { Footer, Topbar, btnPrimary, eyebrow, shell } from "@/components/landing/sections";
 import { ProgramPrice } from "@/components/programs/ProgramPrice";
 import { TrackLink } from "@/components/tracking/TrackLink";
+import { JsonLd } from "@/components/seo/JsonLd";
 import { TrackView } from "@/components/tracking/TrackView";
 import { admissionClosesAt, formatAdmissionDeadline, formatCohortMonth } from "@/lib/cohorts";
 import { publicCohortSummary } from "@/lib/cohorts-admin";
 import { prisma } from "@/lib/db";
+import { env } from "@/lib/env";
 import { CC_DOMAINS, PROGRAMS } from "@/lib/programs";
 import { loadRates } from "@/lib/registration";
+import { CISSP_SITE, cisspMeta, courseLd } from "@/lib/seo";
 import { SITE_DEFAULTS, loadSiteSettings } from "@/lib/site-settings";
 
-export const metadata: Metadata = {
-  title: "15 jours pour votre première certification (CC d’ISC²) — CISSP Bootcamp",
-  description: "Formation en français à la certification Certified in Cybersecurity d’ISC² : 10 h de sessions live sur 15 jours avec un coach CISSP certifié. Aucun prérequis.",
-};
+export const metadata: Metadata = cisspMeta({
+  title: "Certification CC d’ISC² en français, en 15 jours — CISSP Bootcamp",
+  description: "Formation en français à la certification Certified in Cybersecurity d’ISC² : 10 h de live sur 15 jours avec un coach CISSP certifié. Aucun prérequis.",
+  path: "/demarrer",
+  shareTitle: "15 jours pour votre première certification en cybersécurité",
+});
 export const dynamic = "force-dynamic";
 
 /**
@@ -35,10 +40,20 @@ export default async function StartPage({ searchParams }: { searchParams: Promis
     loadRates().catch(() => ({})),
   ]);
   const program = PROGRAMS.cc;
+  const origin = env.NEXT_PUBLIC_APP_URL;
+  const structured = courseLd({
+    name: "Certified in Cybersecurity (CC) d’ISC², en français",
+    description: "Préparation en français à la certification CC d’ISC² : 10 h de live sur 15 jours avec un coach CISSP certifié. Aucun prérequis.",
+    url: `${origin}/demarrer`,
+    provider: { name: CISSP_SITE, url: origin },
+    next: cohort ? { startsAt: cohort.startsAt } : null,
+    pricesUsdCents: prices.map((p) => p.amountUsd),
+  });
   const register = `/demarrer/inscription${t ? `?t=${t}` : ""}`;
 
   return (
     <>
+      <JsonLd data={structured} />
       <TrackView name="program_view" label="cc" />
       <Topbar />
       <main className={shell + " pb-16 sm:pb-20"}>

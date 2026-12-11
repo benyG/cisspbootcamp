@@ -15,8 +15,10 @@ import { MOBILE_MONEY_ENABLED, mobileMoneyAvailable } from "@/lib/payments/netti
 import { CardOnlyNote } from "@/components/payment/CardOnlyNote";
 
 import { leadIdFromToken, payByCard, payByMobileMoney } from "./actions";
+import { NOINDEX } from "@/lib/seo";
 
-export const metadata: Metadata = { title: "S'inscrire au bootcamp — CISSP Bootcamp" };
+/** The registration step, reached from a scanner result: no search value of its own. */
+export const metadata: Metadata = { title: "S'inscrire au bootcamp — CISSP Bootcamp", robots: NOINDEX };
 export const dynamic = "force-dynamic";
 
 export default async function RegistrationPage({

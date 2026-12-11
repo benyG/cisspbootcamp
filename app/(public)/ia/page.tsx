@@ -7,29 +7,27 @@ import { BuildScrubber } from "@/components/ia/landing/BuildScrubber";
 import { Dock } from "@/components/ia/landing/Dock";
 import { IaQuote } from "@/components/ia/landing/IaQuote";
 import { IaHero } from "@/components/ia/landing/IaHero";
+import { JsonLd } from "@/components/seo/JsonLd";
 import { TrackView } from "@/components/tracking/TrackView";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { IA_DEFAULT_CAPACITY, IA_DEFAULT_START, IA_ZONE, JOURNEES, journeeSlot, shortDate } from "@/lib/ia-days";
 import { openIaEntries } from "@/lib/ia-days-server";
-import { iaDomain, iaPath } from "@/lib/ia-domain";
+import { IA_COMPANY } from "@/lib/ia-brand";
+import { iaDomain, iaOrigin, iaPath } from "@/lib/ia-domain";
 import { AUTONOMY_LEVELS, DAY_DEMO, DAY_PLAN, GARTNER, IA_FAQ, SITE_RUNS } from "@/lib/ia-landing";
 import { PROGRAMS } from "@/lib/programs";
 import { loadRates } from "@/lib/registration";
+import { IA_SITE, courseLd, faqLd, iaMeta, organizationLd } from "@/lib/seo";
 
 import "./landing.css";
 import "./formation-commercial.css";
 
-const TITLE = "Bâtisseur IA : construisez et pilotez un système IA";
-const DESCRIPTION = "En six journées pratiques, construisez sur votre projet un système IA supervisé qui transforme un objectif hebdomadaire en actions contrôlées, puis mesure les résultats. En direct, en français, sans prérequis en programmation.";
-export const metadata: Metadata = {
-  title: TITLE,
-  description: DESCRIPTION,
-  alternates: { canonical: iaPath("/ia") },
-  // Not the CISSP card when the link is shared on WhatsApp or LinkedIn.
-  openGraph: { title: TITLE, description: DESCRIPTION, siteName: "Bâtisseur IA", type: "website", locale: "fr_FR" },
-  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
-};
+const TITLE = "Formation IA en français : construisez et pilotez un système IA";
+const SHARE_TITLE = "Bâtisseur IA : construisez et pilotez un système IA";
+const DESCRIPTION = "En 6 journées, construisez sur votre projet un système IA supervisé et mesurez ses résultats. En direct, en français, sans prérequis en programmation.";
+// Not the CISSP card when the link is shared on WhatsApp or LinkedIn: the card is ./opengraph-image.
+export const metadata: Metadata = iaMeta({ title: TITLE, description: DESCRIPTION, path: iaPath("/ia"), shareTitle: SHARE_TITLE });
 export const dynamic = "force-dynamic";
 
 const clock = (d: Date, timeZone: string) => d.toLocaleTimeString("fr-FR", { timeZone, hour: "numeric", minute: "2-digit", hourCycle: "h23" }).replace(":", " h ").replace(" h 00", " h");
@@ -60,9 +58,23 @@ export default async function IaPage() {
   const bookLabel = first ? "Réserver ma place" : "Recevoir la prochaine date";
   const firstDay = first ? shortDate(first.date) : "";
   const days = JOURNEES.map((j, i) => ({ ...j, ...DAY_DEMO[i] }));
+  const origin = iaOrigin(env.NEXT_PUBLIC_APP_URL);
+  const structured = [
+    organizationLd({ name: IA_SITE, url: origin, logo: `${origin}/ia/apple-icon.png`, description: `${IA_SITE}, une formation ${IA_COMPANY}.` }),
+    courseLd({
+      name: "Bâtisseur IA : construire et piloter un système IA",
+      description: DESCRIPTION,
+      url: origin,
+      provider: { name: IA_COMPANY, url: origin },
+      next: first ? { startsAt: new Date(`${first.date}T00:00:00Z`) } : null,
+      pricesUsdCents: prices.map((p) => p.amountUsd),
+    }),
+    faqLd(IA_FAQ),
+  ];
 
   return (
     <div className="ial">
+      <JsonLd data={structured} />
       <TrackView name="ia_view" />
       <IaTopbar />
       <main className="ia-training">

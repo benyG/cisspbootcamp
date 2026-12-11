@@ -9,12 +9,13 @@ import { COUNTRIES } from "@/lib/scanner/questions";
 import { SITE_DEFAULTS, loadSiteSettings } from "@/lib/site-settings";
 import { iaUrl } from "@/lib/ia-domain";
 import { env } from "@/lib/env";
+import { cisspMeta } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Formation CISSP pour les entreprises · CISSP Bootcamp",
-  description: "Formez votre équipe au CISSP ou au CC, sur site ou en ligne, en français. Demandez un devis.",
-  alternates: { canonical: "/entreprises" },
-};
+export const metadata: Metadata = cisspMeta({
+  title: "Formation CISSP pour les entreprises — CISSP Bootcamp",
+  description: "Formez votre équipe au CISSP ou au CC d’ISC², sur site ou en ligne, en français, avec un coach CISSP certifié. Demandez un devis.",
+  path: "/entreprises",
+});
 
 export const dynamic = "force-dynamic";
 

@@ -1,6 +1,11 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 
 import { prisma } from "@/lib/db";
+import { NOINDEX } from "@/lib/seo";
+
+/** A confirmation step: kept out of search results (docs/AUDIT-SEO.md). */
+export const metadata: Metadata = { title: "Merci — CISSP Bootcamp", robots: NOINDEX };
 
 export const dynamic = "force-dynamic";
 

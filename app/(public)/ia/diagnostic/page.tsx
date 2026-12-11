@@ -5,16 +5,11 @@ import { IaFooter, IaTopbar } from "@/components/ia/shell";
 import { eyebrow, shell } from "@/components/landing/sections";
 import { COUNTRIES } from "@/lib/scanner/questions";
 import { iaPath } from "@/lib/ia-domain";
+import { iaMeta } from "@/lib/seo";
 
 const DESCRIPTION = "Cinq questions, trois minutes : où en est l’autonomie de votre entreprise, ou de votre projet, et jusqu’à trois tâches à examiner en priorité.";
 
-export const metadata: Metadata = {
-  title: "Diagnostic d’autonomie · Bâtisseur IA",
-  description: DESCRIPTION,
-  alternates: { canonical: iaPath("/ia/diagnostic") },
-  openGraph: { title: "Diagnostic d’autonomie · Bâtisseur IA", description: DESCRIPTION, siteName: "Bâtisseur IA", type: "website", locale: "fr_FR" },
-  twitter: { card: "summary_large_image", title: "Diagnostic d’autonomie · Bâtisseur IA" },
-};
+export const metadata: Metadata = iaMeta({ title: "Diagnostic IA gratuit pour votre entreprise · Bâtisseur IA", description: DESCRIPTION, path: iaPath("/ia/diagnostic"), shareTitle: "Diagnostic d’autonomie · Bâtisseur IA" });
 
 /** The autonomy diagnostic (Ben, 03/11; 08/11): rules only, result on screen and by e-mail. */
 export default async function IaDiagnosticPage() {

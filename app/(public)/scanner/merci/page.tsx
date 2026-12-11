@@ -1,3 +1,9 @@
+import type { Metadata } from "next";
+import { NOINDEX } from "@/lib/seo";
+
+/** A confirmation step: kept out of search results (docs/AUDIT-SEO.md). */
+export const metadata: Metadata = { title: "Analyse envoyée — CISSP Bootcamp", robots: NOINDEX };
+
 export default function ScannerThanksPage() {
   return (
     <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-5 px-5 py-16">

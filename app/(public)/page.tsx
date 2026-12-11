@@ -1,14 +1,21 @@
+import type { Metadata } from "next";
+
 import { PriceSection } from "@/components/landing/PriceSection";
 import { StickyCta } from "@/components/landing/StickyCta";
 import { Coach, Faq, FinalCta, Footer, Hero, HowItWorks, LadderStrip, PracticeTest, Testimonials, Topbar, Video, eyebrow, shell } from "@/components/landing/sections";
 import { ScannerWizard } from "@/components/scanner/ScannerWizard";
+import { JsonLd } from "@/components/seo/JsonLd";
 import { TrackView } from "@/components/tracking/TrackView";
 import { publicCohortSummary } from "@/lib/cohorts-admin";
 import { loadServices } from "@/lib/consulting";
 import { prisma } from "@/lib/db";
+import { env } from "@/lib/env";
 import { loadRates } from "@/lib/registration";
 import { loadScannerContext } from "@/lib/scanner/context";
+import { CISSP_HOME_DESCRIPTION, CISSP_HOME_TITLE, CISSP_SHARE_TITLE, CISSP_SITE, cisspMeta, courseLd, faqLd, organizationLd } from "@/lib/seo";
 import { SITE_DEFAULTS, loadSiteSettings } from "@/lib/site-settings";
+
+export const metadata: Metadata = cisspMeta({ title: CISSP_HOME_TITLE, description: CISSP_HOME_DESCRIPTION, path: "/", shareTitle: CISSP_SHARE_TITLE });
 
 export const dynamic = "force-dynamic";
 
@@ -33,9 +40,23 @@ export default async function HomePage() {
   ]);
   const tiers = context.tiers;
   const cohortIso = cohort ? { name: cohort.name, startsAt: cohort.startsAt.toISOString(), gauge: cohort.gauge } : null;
+  const origin = env.NEXT_PUBLIC_APP_URL;
+  const structured = [
+    organizationLd({ name: CISSP_SITE, url: origin, logo: `${origin}/apple-icon.png`, description: CISSP_HOME_DESCRIPTION }),
+    courseLd({
+      name: "Bootcamp CISSP en français",
+      description: CISSP_HOME_DESCRIPTION,
+      url: origin,
+      provider: { name: CISSP_SITE, url: origin },
+      next: cohort ? { startsAt: cohort.startsAt } : null,
+      pricesUsdCents: tiers.map((t) => t.amountUsd),
+    }),
+    faqLd(settings.faq),
+  ];
 
   return (
     <>
+      <JsonLd data={structured} />
       <TrackView name="landing_view" />
       <Topbar />
       <main>

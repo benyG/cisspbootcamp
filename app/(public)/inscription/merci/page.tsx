@@ -1,5 +1,10 @@
+import type { Metadata } from "next";
 import { prisma } from "@/lib/db";
 import { formatUsdCents } from "@/lib/pricing";
+import { NOINDEX } from "@/lib/seo";
+
+/** A confirmation step: kept out of search results (docs/AUDIT-SEO.md). */
+export const metadata: Metadata = { title: "Merci pour votre inscription — CISSP Bootcamp", robots: NOINDEX };
 
 export const dynamic = "force-dynamic";
 

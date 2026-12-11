@@ -1,0 +1,98 @@
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+import { describe, expect, it } from "vitest";
+
+import robots from "@/app/robots";
+import sitemap from "@/app/sitemap";
+import { GET as iaRobots } from "@/app/api/ia/robots/route";
+import { GET as iaSitemap } from "@/app/api/ia/sitemap/route";
+import { CISSP_HOME_DESCRIPTION, CISSP_HOME_TITLE, DESCRIPTION_MAX, TITLE_MAX, cisspMeta, courseLd, faqLd, iaMeta, jsonLdScript } from "@/lib/seo";
+
+const APP = resolve(__dirname, "..", "app", "(public)");
+/** The page file behind a public path ("/conseil/bilan" → conseil/[code]/page.tsx). */
+function pageFile(path: string, ia = false): string | null {
+  const parts = path.split("/").filter(Boolean);
+  const base = ia ? resolve(APP, "ia") : APP;
+  const direct = resolve(base, ...parts, "page.tsx");
+  if (existsSync(direct)) return direct;
+  const dynamic = resolve(base, ...parts.slice(0, -1), "[code]", "page.tsx");
+  return existsSync(dynamic) ? dynamic : null;
+}
+
+describe("métadonnées des pages (audit SEO, 11/12)", () => {
+  it("donne à chaque page sa canonique, son titre de partage et son adresse", () => {
+    const m = cisspMeta({ title: "T", description: "D", path: "/conseil", shareTitle: "Partage" });
+    expect(m.alternates?.canonical).toBe("/conseil");
+    expect(m.openGraph).toMatchObject({ title: "Partage", description: "D", url: "/conseil", images: ["/opengraph-image"] });
+    expect(m.twitter).toMatchObject({ title: "Partage", images: ["/opengraph-image"] });
+  });
+
+  it("laisse la carte de partage du Bâtisseur IA à son segment", () => {
+    const m = iaMeta({ title: "T", description: "D", path: "/diagnostic" });
+    expect(m.openGraph).not.toHaveProperty("images");
+    expect(m.openGraph).toMatchObject({ siteName: "Bâtisseur IA", url: "/diagnostic" });
+  });
+
+  it("garde le titre et la description de l'accueil dans ce que Google affiche", () => {
+    expect(CISSP_HOME_TITLE.length).toBeLessThanOrEqual(TITLE_MAX);
+    expect(CISSP_HOME_DESCRIPTION.length).toBeLessThanOrEqual(DESCRIPTION_MAX);
+  });
+});
+
+describe("données structurées", () => {
+  it("décrit un cours avec sa prochaine session et sa fourchette de prix en dollars", () => {
+    const ld = courseLd({ name: "C", description: "D", url: "https://x.test", provider: { name: "P", url: "https://x.test" }, next: { startsAt: new Date("2027-01-12T08:00:00Z") }, pricesUsdCents: [62_500, 120_000, 0] });
+    expect(ld).toMatchObject({ "@type": "Course", inLanguage: "fr", offers: { lowPrice: 625, highPrice: 1200, priceCurrency: "USD", offerCount: 2 } });
+    expect(ld.hasCourseInstance).toMatchObject({ courseMode: "Online", startDate: "2027-01-12" });
+  });
+
+  it("omet la session et les prix inconnus, et la FAQ vide", () => {
+    const ld = courseLd({ name: "C", description: "D", url: "u", provider: { name: "P", url: "u" } });
+    expect(ld).not.toHaveProperty("offers");
+    expect(ld).not.toHaveProperty("hasCourseInstance");
+    expect(faqLd([])).toBeNull();
+  });
+
+  it("ne laisse jamais une réponse de FAQ fermer la balise script", () => {
+    const out = jsonLdScript(faqLd([{ q: "Q", a: "</script><script>alert(1)</script>" }])!);
+    expect(out).not.toContain("</script>");
+    expect(JSON.parse(out).mainEntity[0].acceptedAnswer.text).toBe("</script><script>alert(1)</script>");
+  });
+});
+
+describe("sitemaps et robots.txt", () => {
+  const disallowed = (rules: string[], path: string) => rules.some((r) => path.startsWith(r));
+
+  it("CISSP : chaque adresse existe, est unique, sur le domaine du site, et n'est pas bloquée", () => {
+    const base = process.env.NEXT_PUBLIC_APP_URL!;
+    const urls = sitemap().map((e) => e.url);
+    expect(new Set(urls).size).toBe(urls.length);
+    const rule = robots().rules;
+    const blocked = (Array.isArray(rule) ? rule : [rule]).flatMap((r) => (Array.isArray(r.disallow) ? r.disallow : r.disallow ? [r.disallow] : []));
+    for (const url of urls) {
+      expect(url.startsWith(`${base}/`), url).toBe(true);
+      const path = url.slice(base.length) || "/";
+      expect(disallowed(blocked, path), path).toBe(false);
+      const file = pageFile(path);
+      expect(file, path).not.toBeNull();
+      // A page listed for Google must not ask Google to skip it.
+      expect(readFileSync(file!, "utf8"), path).not.toMatch(/robots:\s*(NOINDEX|\{\s*index:\s*false)/);
+    }
+    expect(urls).toContain(`${base}/scanner`);
+  });
+
+  it("Bâtisseur IA : chaque adresse existe, n'est ni bloquée ni en noindex", async () => {
+    const xml = await iaSitemap().text();
+    const robotsTxt = await iaRobots().text();
+    const blocked = robotsTxt.split("\n").filter((l) => l.startsWith("Disallow: ")).map((l) => l.slice(10));
+    const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]).pathname);
+    expect(locs.length).toBeGreaterThan(0);
+    for (const path of locs) {
+      expect(disallowed(blocked, path), path).toBe(false);
+      const file = pageFile(path.replace(/^\/ia(?=\/|$)/, ""), true);
+      expect(file, path).not.toBeNull();
+      expect(readFileSync(file!, "utf8"), path).not.toMatch(/noindex|index:\s*false/);
+    }
+  });
+});

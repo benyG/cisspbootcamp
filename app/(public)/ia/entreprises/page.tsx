@@ -7,23 +7,22 @@ import { HostingModes } from "@/components/ia/entreprises/Sovereign";
 import { RequestForm } from "@/components/ia/entreprises/RequestForm";
 import { Dock } from "@/components/ia/landing/Dock";
 import { IaFooter, IaTopbar } from "@/components/ia/shell";
+import { JsonLd } from "@/components/seo/JsonLd";
 import { TrackView } from "@/components/tracking/TrackView";
 import { loadOffer } from "@/lib/enterprise-server";
-import { iaPath } from "@/lib/ia-domain";
+import { env } from "@/lib/env";
+import { IA_COMPANY } from "@/lib/ia-brand";
+import { iaOrigin, iaPath } from "@/lib/ia-domain";
 import { COUNTRIES } from "@/lib/scanner/questions";
+import { faqLd, iaMeta, serviceLd } from "@/lib/seo";
 
 import "../landing.css";
 import "./entreprises.css";
 
-const TITLE = "Bâtisseur IA Entreprises | Automatisation intelligente des processus métiers";
-const DESCRIPTION = "Identifiez les opportunités d’automatisation, optimisez vos opérations et augmentez les capacités de votre entreprise avec des solutions IA sur mesure, intégrées à vos outils.";
-export const metadata: Metadata = {
-  title: TITLE,
-  description: DESCRIPTION,
-  alternates: { canonical: iaPath("/ia/entreprises") },
-  openGraph: { title: TITLE, description: DESCRIPTION, siteName: "Bâtisseur IA", type: "website", locale: "fr_FR" },
-  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
-};
+const TITLE = "Automatiser vos processus avec l’IA · Bâtisseur IA Entreprises";
+const SHARE_TITLE = "Bâtisseur IA Entreprises | Automatisation intelligente des processus métiers";
+const DESCRIPTION = "Identifiez ce qui peut être automatisé, puis mettez l’IA au travail dans vos outils : un processus après l’autre, mesuré, avec vos règles.";
+export const metadata: Metadata = iaMeta({ title: TITLE, description: DESCRIPTION, path: iaPath("/ia/entreprises"), shareTitle: SHARE_TITLE });
 export const dynamic = "force-dynamic";
 
 const BENEFITS = [
@@ -92,6 +91,10 @@ export default async function EntreprisesPage() {
 
   return (
     <div className="ial">
+      <JsonLd data={[
+        serviceLd({ name: "Automatisation des processus avec l’IA", description: DESCRIPTION, url: `${iaOrigin(env.NEXT_PUBLIC_APP_URL)}${iaPath("/ia/entreprises")}`, provider: { name: IA_COMPANY, url: iaOrigin(env.NEXT_PUBLIC_APP_URL) }, areaServed: "Afrique francophone" }),
+        faqLd(FAQ.map(([q, a]) => ({ q, a }))),
+      ]} />
       <TrackView name="enterprise_view" />
       <IaTopbar current="entreprises" />
       <main className="ent">
