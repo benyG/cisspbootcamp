@@ -18,7 +18,8 @@ export const MIN_SCENES = 3;
 export const MAX_SCENES = 10;
 /** A reaction or a beat of silence can last one second. */
 export const SCENE_MIN_SECONDS = 1;
-export const SCENE_MAX_SECONDS = 6;
+/** Up to 10 s (Ben, 11/12): a plan with much to read leaves the time to read it. */
+export const SCENE_MAX_SECONDS = 10;
 /** Longest animation, in seconds (TikTok and statuses: short wins). */
 export const MAX_TOTAL_SECONDS = 40;
 
