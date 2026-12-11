@@ -2074,6 +2074,10 @@ function drawScene(ctx: Ctx, scene: Scene, f: Frame) {
 
 // --- Camera and transitions -----------------------------------------------
 
+/** Entrances that uncover the new plan over the previous one, and how long they take to be seen. */
+const MASKING = new Set<Transition>(["wipe", "iris", "slices"]);
+const MASK_SECONDS = 0.8;
+
 function applyCamera(ctx: Ctx, camera: SceneStyle["camera"], x: number, w: number, h: number, u: number) {
   const e = easeInOut(x);
   const zoom = (s: number) => {
@@ -2114,11 +2118,20 @@ function applyIn(ctx: Ctx, kind: Transition, p: number, w: number, h: number, u:
         ctx.fillStyle = C.green;
         ctx.fillRect(w * p - 7 * u, 0, 14 * u, h);
       };
-    case "iris":
+    case "iris": {
+      const r = Math.hypot(w, h) * 0.55 * p;
       ctx.beginPath();
-      ctx.arc(w / 2, h * 0.45, Math.hypot(w, h) * 0.55 * p, 0, Math.PI * 2);
+      ctx.arc(w / 2, h * 0.45, r, 0, Math.PI * 2);
       ctx.clip();
-      return null;
+      // The circle's edge, so the opening reads as one.
+      return () => {
+        ctx.strokeStyle = C.green;
+        ctx.lineWidth = 6 * u;
+        ctx.beginPath();
+        ctx.arc(w / 2, h * 0.45, r, 0, Math.PI * 2);
+        ctx.stroke();
+      };
+    }
     case "slices": {
       const bands = 6;
       ctx.beginPath();
@@ -2174,7 +2187,8 @@ function applyIn(ctx: Ctx, kind: Transition, p: number, w: number, h: number, u:
 
 /** How a scene goes out (p: 1 → 0), in the direction the next scene comes in. */
 function applyOut(ctx: Ctx, kind: Transition | undefined, p: number, w: number, h: number, u: number) {
-  if (p >= 1 || kind === "cut") return;
+  // A masking entrance covers this plan: it stays in place until it is covered.
+  if (p >= 1 || kind === "cut" || (kind && MASKING.has(kind))) return;
   const q = 1 - p;
   if (kind === "pushLeft") ctx.translate(-q * w * 0.4, 0);
   else if (kind === "whip") ctx.translate(-q * w * 0.9, 0);
@@ -2240,20 +2254,44 @@ export function drawFrame(ctx: Ctx, storyboard: Storyboard, kit: MotionKit, widt
   const scene = storyboard.scenes[clock.index];
   const foreground = scene?.type === "shot";
   const clip = scene?.clip ? clipFrame?.(clock.index) ?? null : null;
-  // A background clip sits under the brand veil; a filmed plan is drawn by its scene, in the foreground.
-  if (clip && !foreground) drawClip(ctx, clip, width, height, Math.min(clamp01(clock.local / 0.35), easeOut(clock.exit) * 0.6 + 0.4));
-  if (!foreground) drawFooter(ctx, kit, width, height, u, clock.progress);
   const st = vs.scenes[clock.index];
+  const pad = 80 * u;
+  const top = (height > width ? 200 : 110) * u;
+  const bottom = height - pad - 78 * u - 90 * u;
+  const box = { x: pad, y: top, w: width - 2 * pad, h: bottom - top };
+  const k = height >= width * 1.5 ? 1.18 : 1;
+  // How the plan comes in (Ben, 11/12): the first plan too when its entrance is set by hand. A masking
+  // entrance (circle, shutter, slats) uncovers the new plan over the previous one, held on its last frame.
+  const mask = Boolean(st && MASKING.has(st.transition));
+  const inP = easeOut(clock.local / (mask ? MASK_SECONDS : 0.55));
+  const entering = Boolean(scene && st) && (clock.index > 0 || Boolean(scene?.transition)) && inP < 1;
+  const under = entering && mask && clock.index > 0;
+  if (under) {
+    const prev = storyboard.scenes[clock.index - 1]!;
+    const pst = vs.scenes[clock.index - 1]!;
+    const pclip = prev.clip ? clipFrame?.(clock.index - 1) ?? null : null;
+    if (prev.type !== "shot" || pclip) {
+      ctx.save();
+      if (pclip && prev.type !== "shot") drawClip(ctx, pclip, width, height, 1);
+      drawScene(ctx, prev, { box, u, local: prev.seconds, duration: prev.seconds, w: width, h: height, k, st: pst, t, clip: pclip });
+      ctx.restore();
+    }
+  }
+  // A background clip sits under the brand veil; a filmed plan is drawn by its scene, in the foreground.
+  if (clip && !foreground && !under) drawClip(ctx, clip, width, height, Math.min(clamp01(clock.local / 0.35), easeOut(clock.exit) * 0.6 + 0.4));
+  if (!foreground) drawFooter(ctx, kit, width, height, u, clock.progress);
   if (scene && st) {
-    const pad = 80 * u;
-    const top = (height > width ? 200 : 110) * u;
-    const bottom = height - pad - 78 * u - 90 * u;
-    const box = { x: pad, y: top, w: width - 2 * pad, h: bottom - top };
     ctx.save();
-    const overlay = clock.index === 0 ? null : applyIn(ctx, st.transition, easeOut(clock.local / 0.55), width, height, u);
+    const overlay = entering ? applyIn(ctx, st.transition, inP, width, height, u) : null;
+    // Inside the mask the new plan covers the old one: its own background, clip and footer.
+    if (under) {
+      drawBackground(ctx, width, height, t, clock.progress, vs);
+      if (clip && !foreground) drawClip(ctx, clip, width, height, 1);
+      if (!foreground) drawFooter(ctx, kit, width, height, u, clock.progress);
+    }
     applyOut(ctx, vs.scenes[clock.index + 1]?.transition, easeOut(clock.exit), width, height, u);
     applyCamera(ctx, st.camera, clock.duration ? clock.local / clock.duration : 0, width, height, u);
-    drawScene(ctx, scene, { box, u, local: clock.local, duration: clock.duration, w: width, h: height, k: height >= width * 1.5 ? 1.18 : 1, st, t, clip });
+    drawScene(ctx, scene, { box, u, local: clock.local, duration: clock.duration, w: width, h: height, k, st, t, clip });
     ctx.restore();
     if (foreground) drawFooter(ctx, kit, width, height, u, clock.progress);
     if (overlay) {

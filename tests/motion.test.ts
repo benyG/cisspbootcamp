@@ -27,10 +27,16 @@ describe("storyboard", () => {
 
   it("refuses scenes out of the time limits", () => {
     expect(storyboardSchema.safeParse({ scenes: [
-      { type: "hook", seconds: 10, text: "Trop long", keyword: "" },
+      { type: "hook", seconds: 10.5, text: "Trop long", keyword: "" },
       { type: "hook", seconds: 3, text: "B", keyword: "" },
       { type: "cta", seconds: 3, text: "A", button: "B", url: "c" },
     ] }).success).toBe(false);
+    // Up to 10 s for a plan with much to read (Ben, 11/12).
+    expect(storyboardSchema.safeParse({ scenes: [
+      { type: "list", seconds: 10, title: "Beaucoup à lire", items: ["Un", "Deux", "Trois"] },
+      { type: "hook", seconds: 3, text: "B", keyword: "" },
+      { type: "cta", seconds: 3, text: "A", button: "B", url: "c" },
+    ] }).success).toBe(true);
   });
 
   it("turns the model's flat scenes into a valid storyboard, call to action forced last", () => {

@@ -17,7 +17,7 @@ const FIELDS = "Champs : remplis seulement ceux du type de la scène, laisse les
 
 const RULES = [
   "Tu écris le scénario d'une courte vidéo animée (motion design) : des textes et des éléments du produit qui apparaissent en mouvement, aux couleurs de la marque. Pas de personnes, pas de voix off : tout passe par le texte à l'écran, lisible en une seconde.",
-  `Entre ${MIN_SCENES} et ${MAX_SCENES} scènes, ${SCENE_MIN_SECONDS} à ${SCENE_MAX_SECONDS} secondes chacune, ${MAX_TOTAL_SECONDS} secondes au plus en tout (15 à 25 secondes, c'est l'idéal).`,
+  `Entre ${MIN_SCENES} et ${MAX_SCENES} scènes, ${SCENE_MIN_SECONDS} à ${SCENE_MAX_SECONDS} secondes chacune, ${MAX_TOTAL_SECONDS} secondes au plus en tout (15 à 25 secondes, c'est l'idéal). Au-delà de 6 secondes seulement pour un plan qui a beaucoup à lire : laisse le temps de lire.`,
   "Types de scène disponibles :",
   ...Object.entries(SCENE_TYPES).map(([k, v]) => `- ${k} : ${v}`),
   PROMPT_ANIMATION,
@@ -167,7 +167,7 @@ export const STAGING_RULES = [
   `Le ton se choisit d'après le sujet : ${TONE_KEYS.map((t) => `${t} (${TONES[t]})`).join(", ")}. L'humour est facultatif. Quand il est là, il vient d'une situation que le public reconnaît ; on rit d'une situation, jamais d'une personne, ni du public, ni d'un candidat. Pas de peur, pas de moquerie.`,
   "Chaque plan dit : ce qui se passe à l'image (action), ce que le spectateur découvre (reveal), ce qu'il entend (voice : la phrase de la voix sur ce plan, orale et courte ; silence = true pour un temps sans voix, quand le jeu ou l'image suffit) et pourquoi on coupe à la fin du plan (cut).",
   `Raisons de coupe : ${CUT_KEYS.map((c) => `${c} (${CUT_REASONS[c]})`).join(" ; ")}. La raison choisit la transition vers le plan suivant ; laisse transition vide sauf si un raccord précis l'exige.`,
-  `Durées : ${SCENE_MIN_SECONDS} à ${SCENE_MAX_SECONDS} secondes par plan ; une réaction ou un silence peut durer 1 à 2 secondes ; ${MAX_TOTAL_SECONDS} secondes au plus en tout, 15 à 25 secondes c'est l'idéal ; ${MIN_SCENES} à ${MAX_SCENES} plans.`,
+  `Durées : ${SCENE_MIN_SECONDS} à ${SCENE_MAX_SECONDS} secondes par plan (au-delà de 6 secondes seulement pour un plan qui a beaucoup à lire ; un plan filmé dure 6 secondes au plus, la longueur du clip) ; une réaction ou un silence peut durer 1 à 2 secondes ; ${MAX_TOTAL_SECONDS} secondes au plus en tout, 15 à 25 secondes c'est l'idéal ; ${MIN_SCENES} à ${MAX_SCENES} plans.`,
   "Deux sources d'image. Un plan filmé (type shot) quand un geste ou une réaction porte la scène : il occupe tout l'écran, avec au plus une courte ligne à l'écran (caption). Une scène animée (les autres types) pour une démonstration qui exige des textes lisibles et des états précis (un message, une liste qui se vide, un tableau qui se remplit). La bascule entre les deux suit le récit.",
   `Un plan filmé est généré par MiniMax : écris dans shot, en anglais, un seul moment de jeu en 6 secondes au plus, sans parole ni mouvement des lèvres (un regard, un geste, une pause), avec le mouvement de caméra entre crochets ([Static shot], [Push in], [Tracking shot]). Quand un personnage revient d'un plan à l'autre, recopie mot pour mot sa description (âge, tenue, lieu) pour garder le même personnage. Personnes fictives uniquement. ${MAX_SHOTS} plans filmés au plus par vidéo.`,
   "Une scène animée peut aussi porter un fond filmé calme (shot rempli) quand l'ambiance compte ; sinon laisse shot vide.",
