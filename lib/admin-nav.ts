@@ -15,6 +15,7 @@ import {
   type LucideIcon,
   Mail,
   Megaphone,
+  Newspaper,
   MessageSquareQuote,
   Plug,
   RefreshCw,
@@ -92,11 +93,12 @@ export const ADMIN_NAV: AdminNavCategory[] = [
   },
   {
     title: "Marketing",
-    hint: "Faire venir des prospects : posts, pub, page d'accueil.",
+    hint: "Faire venir des prospects : posts, blog, pub, page d'accueil.",
     icon: Megaphone,
     items: [
       { href: "/admin/marketing", label: "Marketing", icon: Megaphone },
       { href: "/admin/marketing/calendrier", label: "Calendrier de communication", icon: CalendarDays },
+      { href: "/admin/blog", label: "Blog", icon: Newspaper },
       { href: "/admin/publicite", label: "Pub payante", icon: BadgeDollarSign },
       { href: "/admin/temoignages", label: "Témoignages", icon: MessageSquareQuote },
       { href: "/admin/parametres/site", label: "Page d'accueil", icon: Settings2 },
