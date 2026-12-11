@@ -12,7 +12,7 @@ import { stagingWarnings, studioCut, treatmentPlans, treatmentsOf, withTreatment
 import { draftTiming } from "@/lib/marketing/motion/timeline";
 import { type RawScene, type Storyboard, normalizeStoryboard, storyboardSchema } from "@/lib/marketing/motion/storyboard";
 import { CUT_TRANSITION, RANDOM_TRANSITIONS, planStyle, stagedStyle, styleSignature } from "@/lib/marketing/motion/style";
-import { fitLine, narration, stagedNarration } from "@/lib/marketing/motion/voice";
+import { fitLine, fitPlansToVoice, lengthenLastPlan, narration, secondsFor, stagedNarration, withVoiceRoom } from "@/lib/marketing/motion/voice";
 
 const raw = (over: Partial<RawScene>): RawScene => ({ type: "hook", seconds: 3, text: "", keyword: "", value: "", label: "", title: "", items: [], caption: "", heading: "", rows: [], button: "", url: "", ...over });
 
@@ -95,9 +95,24 @@ describe("what is heard", () => {
     expect(text).not.toContain("Tout est dans la pièce jointe");
   });
 
-  it("cuts a line longer than its plan", () => {
-    const sb = { scenes: [{ ...STAGED.scenes[1]!, seconds: 1, audio: { line: "Une phrase beaucoup trop longue pour une seule seconde de plan", silence: false } }] };
-    expect(stagedNarration(sb as Storyboard).split(" ").length).toBeLessThanOrEqual(3);
+  it("never cuts a line: the plan is lengthened for it, up to 10 s (Ben, 11/12)", () => {
+    const line = "Une phrase beaucoup trop longue pour une seule seconde de plan";
+    const sb = { scenes: [{ ...STAGED.scenes[1]!, seconds: 1, audio: { line, silence: false } }] } as Storyboard;
+    expect(stagedNarration(sb)).toBe(`${line}.`);
+    const fitted = fitPlansToVoice(sb);
+    expect(fitted.scenes[0]!.seconds).toBe(secondsFor(`${line}.`));
+    expect(fitted.scenes[0]!.seconds).toBeGreaterThan(4);
+    const huge = { scenes: [{ ...STAGED.scenes[1]!, seconds: 2, audio: { line: Array(60).fill("mot").join(" "), silence: false } }] } as Storyboard;
+    expect(fitPlansToVoice(huge).scenes[0]!.seconds).toBe(10);
+    // A plan long enough is left as it is.
+    expect(fitPlansToVoice(fitted)).toBe(fitted);
+  });
+
+  it("lets the video last until its voice has finished", () => {
+    const sb = { scenes: [{ type: "hook", seconds: 3, text: "Un", keyword: "" }, { type: "cta", seconds: 3, text: "Et vous ?", button: "Go", url: "x.test" }], voice: { pathname: "v.mp3", seconds: 9 } } as Storyboard;
+    expect(withVoiceRoom(sb).scenes[1]!.seconds).toBeCloseTo(6.8);
+    expect(lengthenLastPlan(sb, 9.8).scenes[1]!.seconds).toBe(7);
+    expect(withVoiceRoom({ ...sb, voice: { pathname: "v.mp3", seconds: 4 } }).scenes[1]!.seconds).toBe(3);
   });
 
   it("keeps whole sentences when a line runs over, and never doubles the punctuation", () => {
@@ -158,7 +173,8 @@ describe("one piece of information, once", () => {
     const w = stagingWarnings(sb);
     expect(w).toContain("Plans 1 et 2 : le même texte revient (« vous faites quoi maintenant »).");
     expect(w).toContain("Plan 1 : la voix relit le texte à l'écran.");
-    expect(w).toContain("Plan 2 : la réplique est trop longue pour 1 s, elle sera coupée.");
+    // Lengthened at the reading, not flagged: only a line beyond 10 s is worth a word.
+    expect(w.some((x) => x.includes("réplique"))).toBe(false);
     expect(w).toContain("Plan 2 : ce que le spectateur découvre n'est pas dit.");
   });
 

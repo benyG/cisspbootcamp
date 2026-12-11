@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Storyboard } from "@/lib/marketing/motion/storyboard";
-import { WORDS_PER_SECOND, narration, voiceUrl } from "@/lib/marketing/motion/voice";
+import { narration, voiceUrl } from "@/lib/marketing/motion/voice";
 
 const board = (seconds: number[]): Pick<Storyboard, "scenes"> => ({
   scenes: [
@@ -16,10 +16,11 @@ describe("narration", () => {
   it("reads the scenes' words in order, as sentences", () => {
     expect(narration(board([4, 6, 4, 4]))).toBe("Le risque d’abord. Trois questions avant l’outil. 8 domaines au programme. Testez votre profil.");
   });
-  it("stops at what fits the video's length", () => {
-    const text = narration(board([1, 1, 1, 1]));
-    expect(text.split(" ").length).toBeLessThanOrEqual(Math.floor(4 * WORDS_PER_SECOND));
-    expect(text.startsWith("Le risque d’abord.")).toBe(true);
+  it("reads every sentence whole, even when the video is short (Ben, 11/12)", () => {
+    const short = narration(board([1, 1, 1, 1]));
+    expect(short).toBe(narration(board([6, 6, 6, 6])));
+    expect(short.startsWith("Le risque d’abord.")).toBe(true);
+    expect(short.endsWith(".")).toBe(true);
   });
   it("serves the voice to the admin or with the render token", () => {
     expect(voiceUrl(7)).toBe("/api/marketing/animations/7/voix");

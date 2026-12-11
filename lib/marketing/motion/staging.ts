@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-import { type Storyboard, storyboardSchema } from "./storyboard";
-import { LINE_TOLERANCE, WORDS_PER_SECOND, fitLine } from "./voice";
+import { SCENE_MAX_SECONDS, type Storyboard, storyboardSchema } from "./storyboard";
+import { secondsFor } from "./voice";
 
 /**
  * Staging in the Studio (Ben, 10/12): what travels from a post to its
@@ -120,7 +120,8 @@ export function stagingWarnings(storyboard: Storyboard): string[] {
     const line = s.audio?.line ? norm(s.audio.line) : "";
     if (line && significant(line) && screenTexts(s).some((t) => norm(t) === line || norm(t).includes(line))) warnings.push(`Plan ${i + 1} : la voix relit le texte à l'écran.`);
     const spoken = s.audio && !s.audio.silence ? s.audio.line.trim() : "";
-    if (spoken && fitLine(spoken, Math.max(1, Math.floor(s.seconds * WORDS_PER_SECOND * LINE_TOLERANCE))) !== spoken) warnings.push(`Plan ${i + 1} : la réplique est trop longue pour ${s.seconds} s, elle sera coupée.`);
+    // Plans are lengthened for their lines up to 10 s (fitPlansToVoice); only a longer line is worth a word.
+    if (spoken && secondsFor(spoken) > SCENE_MAX_SECONDS) warnings.push(`Plan ${i + 1} : la réplique demande environ ${secondsFor(spoken)} s, plus que les 10 s d'un plan : la voix continuera sur le plan suivant.`);
     if (s.beat && !s.beat.reveal.trim()) warnings.push(`Plan ${i + 1} : ce que le spectateur découvre n'est pas dit.`);
     const prev = i > 0 ? storyboard.scenes[i - 1]?.beat?.reveal : undefined;
     if (prev && s.beat?.reveal && norm(prev) === norm(s.beat.reveal)) warnings.push(`Plans ${i} et ${i + 1} : ils font découvrir la même chose.`);
