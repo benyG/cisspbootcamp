@@ -37,6 +37,10 @@ describe("domaine séparé du Bâtisseur IA (Ben, 04/11)", () => {
     }
     expect(route("batisseur-ia.com", "/robots.txt")).toEqual({ kind: "rewrite", path: "/api/ia/robots" });
     expect(route("batisseur-ia.com", "/sitemap.xml")).toEqual({ kind: "rewrite", path: "/api/ia/sitemap" });
+    // Its own icons, never the CISSP ones (SEO audit, 11/12).
+    expect(route("batisseur-ia.com", "/favicon.ico")).toEqual({ kind: "rewrite", path: "/ia/favicon.ico" });
+    expect(route("batisseur-ia.com", "/apple-icon.png")).toEqual({ kind: "rewrite", path: "/ia/apple-icon.png" });
+    expect(route("www.cisspbootcamp.online", "/favicon.ico")).toEqual({ kind: "next" });
     expect(route("batisseur-ia.com", "/admin/leads", "?x=1")).toEqual({ kind: "redirect", url: "https://www.cisspbootcamp.online/admin/leads?x=1" });
   });
 
