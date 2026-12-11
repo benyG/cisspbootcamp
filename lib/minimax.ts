@@ -105,6 +105,23 @@ export async function startVideo(owner: { postId?: number | null; animationId?: 
   }
 }
 
+/**
+ * The download link of a finished clip. The key alone is enough (MiniMax's current API); a MINIMAX_GROUP_ID that
+ * does not match the key made this step fail with « token not match group » although the clip was ready (11/12),
+ * so the GroupId is only tried when the call without it is refused.
+ */
+async function retrieveFile(fileId: string): Promise<{ file?: { download_url?: string } }> {
+  type File = { file?: { download_url?: string }; base_resp?: BaseResp };
+  const path = `/v1/files/retrieve?file_id=${encodeURIComponent(fileId)}`;
+  const { groupId } = config();
+  try {
+    return await call<File>(path);
+  } catch (error) {
+    if (!groupId.trim()) throw error;
+    return call<File>(`${path}&GroupId=${encodeURIComponent(groupId.trim())}`);
+  }
+}
+
 /** Checks one pending clip; when MiniMax is done, copies the file to Blob. */
 export async function syncVideo(id: number, now = new Date()): Promise<void> {
   const row = await prisma.marketingVideo.findUnique({ where: { id } });
@@ -125,8 +142,7 @@ export async function syncVideo(id: number, now = new Date()): Promise<void> {
       if (status !== row.status) await prisma.marketingVideo.update({ where: { id }, data: { status } });
       return;
     }
-    const { groupId } = config();
-    const file = await call<{ file?: { download_url?: string }; base_resp?: BaseResp }>(`/v1/files/retrieve?file_id=${encodeURIComponent(task.file_id)}${groupId ? `&GroupId=${encodeURIComponent(groupId)}` : ""}`);
+    const file = await retrieveFile(task.file_id);
     if (!file.file?.download_url) throw new MinimaxError("MiniMax n'a pas donné de lien de téléchargement.");
     const download = await fetch(file.file.download_url, { signal: AbortSignal.timeout(60_000) });
     if (!download.ok) throw new MinimaxError(`Téléchargement de la vidéo refusé (${download.status}).`);

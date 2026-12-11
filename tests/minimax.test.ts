@@ -85,6 +85,35 @@ describe("MiniMax (Ben, 03/10)", () => {
     expect(db.marketingVideo.update).toHaveBeenCalledWith({ where: { id: 9 }, data: { status: "done", blobPathname: "marketing-videos/post-3-video-9-x.mp4", error: null } });
   });
 
+  it("downloads a ready clip without the GroupId, even when a mismatched one is set (11/12)", async () => {
+    process.env.MINIMAX_GROUP_ID = "wrong-group";
+    db.marketingVideo.findUnique.mockResolvedValueOnce({ id: 9, postId: 3, taskId: "t1", status: "processing", createdAt: new Date() });
+    fetchMock
+      .mockResolvedValueOnce(json({ status: "Success", file_id: "f1", ...ok }))
+      .mockResolvedValueOnce(json({ file: { download_url: "https://cdn.example/v.mp4" }, ...ok }))
+      .mockResolvedValueOnce(new Response(new Uint8Array([1, 2, 3])));
+    blob.put.mockResolvedValueOnce({ pathname: "marketing-videos/post-3-video-9-x.mp4" });
+    await syncVideo(9);
+    delete process.env.MINIMAX_GROUP_ID;
+    expect(fetchMock.mock.calls[1][0]).toBe("https://api.minimax.io/v1/files/retrieve?file_id=f1");
+    expect(db.marketingVideo.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: "done" }) }));
+  });
+
+  it("tries the GroupId only when the download link is refused without it", async () => {
+    process.env.MINIMAX_GROUP_ID = "g1";
+    db.marketingVideo.findUnique.mockResolvedValueOnce({ id: 9, postId: 3, taskId: "t1", status: "processing", createdAt: new Date() });
+    fetchMock
+      .mockResolvedValueOnce(json({ status: "Success", file_id: "f1", ...ok }))
+      .mockResolvedValueOnce(json({ base_resp: { status_code: 1004, status_msg: "token not match group" } }))
+      .mockResolvedValueOnce(json({ file: { download_url: "https://cdn.example/v.mp4" }, ...ok }))
+      .mockResolvedValueOnce(new Response(new Uint8Array([1, 2, 3])));
+    blob.put.mockResolvedValueOnce({ pathname: "marketing-videos/post-3-video-9-x.mp4" });
+    await syncVideo(9);
+    delete process.env.MINIMAX_GROUP_ID;
+    expect(fetchMock.mock.calls[2][0]).toBe("https://api.minimax.io/v1/files/retrieve?file_id=f1&GroupId=g1");
+    expect(db.marketingVideo.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: "done" }) }));
+  });
+
   it("keeps a clip pending, with MiniMax's own words, when following it is refused (11/12)", async () => {
     db.marketingVideo.findUnique.mockResolvedValueOnce({ id: 9, postId: 3, taskId: "t1", status: "processing", createdAt: new Date() });
     fetchMock.mockResolvedValueOnce(json({ base_resp: { status_code: 1004, status_msg: "login fail" } }));
