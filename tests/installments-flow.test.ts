@@ -141,12 +141,16 @@ describe("promo au paiement (lot 6 : pourcentage, carte en une fois)", () => {
   });
 
   it("applies the launch price by card in one go, not by mobile money nor in two payments", async () => {
+    // startRegistration reads the real clock: pin it inside the launch window (until 10/12), or the test expires with the promo.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(now);
     await startRegistration({ leadId: 5, method: "stripe", program: "ia", cohortId: 2 });
     expect(db.registration.create.mock.calls[0][0].data).toMatchObject({ amountUsd: 50_100, promoCode: "LANCEMENT", discountUsd: 8_900, amountLocal: null });
     await startRegistration({ leadId: 5, method: "netticket", program: "ia", cohortId: 2 });
     expect(db.registration.create.mock.calls[1][0].data).toMatchObject({ amountUsd: 59_000, promoCode: null, discountUsd: 0 });
     await startRegistration({ leadId: 5, method: "stripe", program: "ia", cohortId: 2, twoPayments: true });
     expect(db.registration.create.mock.calls[2][0].data).toMatchObject({ amountUsd: 62_000, promoCode: null });
+    vi.useRealTimers();
   });
 
   it("takes a better code, and says why a code does not apply", async () => {
