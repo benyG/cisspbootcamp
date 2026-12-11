@@ -92,7 +92,7 @@ export function auditBrief(storyboard: Storyboard): string {
 export function applyCorrections(storyboard: Storyboard, corrected: ReadonlyArray<Partial<CorrectedScene>>): { storyboard: Storyboard; changed: number } {
   let changed = 0;
   const scenes = storyboard.scenes.map((scene, i): Scene => {
-    const fix = corrected.find((c) => c.index === i) ?? corrected[i];
+    const fix = corrected.find((c) => c.index === i);
     if (!fix) return scene;
     const next: Record<string, unknown> = { ...scene };
     for (const f of WORD_FIELDS) {

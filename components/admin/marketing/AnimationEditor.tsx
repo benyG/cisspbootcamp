@@ -1,10 +1,11 @@
 "use client";
 
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Clapperboard, Cloud, Copy, Download, Film, GalleryHorizontal, ImageIcon, Plus, Save, Shuffle, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, CheckCircle2, Clapperboard, Cloud, Copy, Download, Film, GalleryHorizontal, ImageIcon, Mic, Plus, Save, SearchCheck, Shuffle, Trash2, Undo2, XCircle } from "lucide-react";
 import { useEffect, useMemo, useState, useTransition } from "react";
 
-import { generateSceneShots, makeAnimationVersions, refreshAnimation, renderAnimation, saveAnimation } from "@/app/admin/marketing/animations/actions";
-import { voiceUrl } from "@/lib/marketing/motion/voice";
+import { auditAnimationAction, generateSceneShots, makeAnimationVersions, refreshAnimation, renderAnimation, saveAnimation, voiceAnimation } from "@/app/admin/marketing/animations/actions";
+import { narration, voiceDue, voiceUrl } from "@/lib/marketing/motion/voice";
+import type { AuditResult } from "@/lib/marketing/motion/audit";
 import { AnimationPlayer } from "@/components/admin/marketing/AnimationPlayer";
 import { ClipLibrary, clipUrl } from "@/lib/marketing/motion/clips";
 import { MUSIC, MUSIC_KEYS, type MusicKey } from "@/lib/marketing/motion/music";
@@ -63,17 +64,21 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
   const [seed, setSeed] = useState<number | undefined>(initial.storyboard.seed);
   const [sfx, setSfx] = useState<boolean>(Boolean(initial.storyboard.sfx));
   const [concept, setConcept] = useState(initial.storyboard.concept);
+  const [noVoice, setNoVoice] = useState<boolean>(Boolean(initial.storyboard.noVoice));
+  // « Audit et correction » (Ben, 11/12): the verdict, and the words before the correction, to undo it.
+  const [audit, setAudit] = useState<AuditResult | null>(null);
+  const [beforeAudit, setBeforeAudit] = useState<Scene[] | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string; links?: number[] } | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [local, setLocal] = useState<string | null>(null);
   const [exportable, setExportable] = useState<boolean | null>(null);
   const [pending, run] = useTransition();
 
-  const check = useMemo(() => storyboardSchema.safeParse({ scenes, ...(music !== "none" ? { music } : {}), ...(seed !== undefined ? { seed } : {}), ...(sfx ? { sfx } : {}), ...(concept ? { concept } : {}) }), [scenes, music, seed, sfx, concept]);
+  const check = useMemo(() => storyboardSchema.safeParse({ scenes, ...(music !== "none" ? { music } : {}), ...(seed !== undefined ? { seed } : {}), ...(sfx ? { sfx } : {}), ...(concept ? { concept } : {}), ...(noVoice ? { noVoice } : {}) }), [scenes, music, seed, sfx, concept, noVoice]);
   const [preview, setPreview] = useState<Storyboard>(initial.storyboard);
   useEffect(() => { if (check.success) setPreview(check.data); }, [check]);
   useEffect(() => { canExportMp4(format).then(setExportable).catch(() => setExportable(false)); }, [format]);
-  const dirty = JSON.stringify({ title, format, music, seed, sfx, concept, scenes }) !== JSON.stringify({ title: animation.title, format: animation.format, music: animation.storyboard.music ?? "none", seed: animation.storyboard.seed, sfx: Boolean(animation.storyboard.sfx), concept: animation.storyboard.concept, scenes: animation.storyboard.scenes });
+  const dirty = JSON.stringify({ title, format, music, seed, sfx, concept, noVoice, scenes }) !== JSON.stringify({ title: animation.title, format: animation.format, music: animation.storyboard.music ?? "none", seed: animation.storyboard.seed, sfx: Boolean(animation.storyboard.sfx), concept: animation.storyboard.concept, noVoice: Boolean(animation.storyboard.noVoice), scenes: animation.storyboard.scenes });
 
   // « Les deux »: the scenes' MiniMax clips, loaded as they become ready.
   const clips = useMemo(() => new ClipLibrary(clipUrl(initial.id)), [initial.id]);
@@ -121,21 +126,25 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
   };
 
   async function save(): Promise<AnimationView | null> {
-    const r = await saveAnimation({ id: animation.id, title, format, storyboard: { scenes, ...(music !== "none" ? { music } : {}), ...(seed !== undefined ? { seed } : {}), ...(sfx ? { sfx } : {}), ...(concept ? { concept } : {}), ...(animation.storyboard.voice ? { voice: animation.storyboard.voice } : {}) } });
+    const r = await saveAnimation({ id: animation.id, title, format, storyboard: { scenes, ...(music !== "none" ? { music } : {}), ...(seed !== undefined ? { seed } : {}), ...(sfx ? { sfx } : {}), ...(concept ? { concept } : {}), ...(noVoice ? { noVoice } : {}), ...(animation.storyboard.voice ? { voice: animation.storyboard.voice } : {}) } });
     if (!r.ok) { setMessage({ ok: false, text: r.error }); return null; }
     setAnimation(r.animation);
     setScenes(r.animation.storyboard.scenes);
     setSeed(r.animation.storyboard.seed);
     setSfx(Boolean(r.animation.storyboard.sfx));
     setConcept(r.animation.storyboard.concept);
-    setMessage({ ok: true, text: "Enregistré." });
+    setNoVoice(Boolean(r.animation.storyboard.noVoice));
+    setBeforeAudit(null);
+    const voice = r.animation.storyboard.voice;
+    const reread = voice && voice.text !== animation.storyboard.voice?.text;
+    setMessage({ ok: true, text: reread ? `Enregistré. Voix off lue (${Math.round(voice.seconds)} s) : écoutez l’aperçu.` : voiceDue(r.animation.storyboard) && footage ? "Enregistré, mais la voix off n’a pas pu être lue : « Réessayer la voix off »." : "Enregistré." });
     return r.animation;
   }
 
   return (
     <div className="mt-4 grid gap-6 md:grid-cols-[minmax(0,20rem)_1fr]">
       <div className="flex flex-col items-center gap-3 md:sticky md:top-4 md:self-start">
-        <AnimationPlayer storyboard={animation.storyboard.voice ? { ...preview, voice: animation.storyboard.voice } : preview} kit={kit} format={format} clips={clips} voice={animation.storyboard.voice ? voiceUrl(animation.id) : undefined} />
+        <AnimationPlayer storyboard={animation.storyboard.voice && !noVoice ? { ...preview, voice: animation.storyboard.voice } : preview} kit={kit} format={format} clips={clips} voice={animation.storyboard.voice && !noVoice ? voiceUrl(animation.id) : undefined} />
         <button type="button" className={`${ghost} w-full justify-center`} onClick={() => setSeed(newSeed())}><Shuffle className="size-4" aria-hidden />Changer de style (mêmes textes)</button>
         <button type="button" disabled={pending} className={`${ghost} w-full justify-center`} onClick={() => run(async () => {
           setMessage(null);
@@ -208,6 +217,39 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
       </div>
 
       <div className="flex min-w-0 flex-col gap-3">
+        <div className="flex flex-col gap-2 rounded-xl border border-accent/30 bg-white p-3 text-sm">
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" disabled={pending || !check.success} className={primary} onClick={() => run(async () => {
+              setMessage(null);
+              if (!check.success) return;
+              const r = await auditAnimationAction({ id: animation.id, storyboard: check.data });
+              if (!r.ok) { setMessage({ ok: false, text: r.error }); return; }
+              setAudit(r.audit);
+              if (r.audit.changed) { setBeforeAudit(scenes); setScenes(r.audit.storyboard.scenes); }
+            })}><SearchCheck className="size-4" aria-hidden />{pending && !audit ? "ChatGPT relit la vidéo…" : "Audit et correction"}</button>
+            {beforeAudit && <button type="button" className={ghost} onClick={() => { setScenes(beforeAudit); setBeforeAudit(null); }}><Undo2 className="size-4" aria-hidden />Annuler la correction</button>}
+          </div>
+          {!audit && <p className="text-xs text-muted">ChatGPT note les textes sur les 10 critères de la marque (accroche, compréhension sans le post, valeur, offre, appel à l’action, honnêteté…) et réécrit ceux qui ne portent pas. Les plans et la mise en scène ne bougent pas ; rien n’est enregistré sans vous.</p>}
+          {audit && (
+            <div className="flex flex-col gap-2">
+              <p><b className="text-lg">{audit.score}/10</b> <span className="text-muted">· version d’origine</span> — {audit.verdict}</p>
+              <ul className="grid gap-1 sm:grid-cols-2">
+                {audit.criteria.map((c) => (
+                  <li key={c.key} className="flex gap-1.5 text-xs">
+                    {c.ok ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-accent" aria-label="Réussi" /> : <XCircle className="mt-0.5 size-4 shrink-0 text-red-600" aria-label="À corriger" />}
+                    <span><b>{c.label}</b>{c.note && <> : {c.note}</>}</span>
+                  </li>
+                ))}
+              </ul>
+              {audit.changed > 0 ? (
+                <div className="rounded bg-accent-soft px-2 py-1.5 text-xs text-accent-ink">
+                  <p className="font-semibold">{audit.changed} plan{audit.changed > 1 ? "s" : ""} corrigé{audit.changed > 1 ? "s" : ""} dans l’éditeur, pas encore enregistré{audit.changed > 1 ? "s" : ""} : relisez, puis « Enregistrer » (la voix off sera relue) ou « Annuler la correction ».</p>
+                  <ul className="mt-1 list-disc pl-4">{audit.changes.map((c) => <li key={c}>{c}</li>)}</ul>
+                </div>
+              ) : <p className="text-xs text-muted">Aucune correction nécessaire : les textes tiennent.</p>}
+            </div>
+          )}
+        </div>
         <div className="grid gap-2 sm:grid-cols-[1fr_17rem]">
           <label className="flex flex-col gap-1 text-sm font-semibold sm:col-span-2">Titre (pour vous)<input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} className={input} /></label>
           <label className="flex flex-col gap-1 text-sm font-semibold">Musique (libre de droits, composée par l’application)
@@ -219,6 +261,24 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
             <select value={format} onChange={(e) => setFormat(e.target.value as MotionFormat)} className={`${input} bg-white`}>
               {(Object.keys(MOTION_FORMATS) as MotionFormat[]).map((f) => <option key={f} value={f}>{MOTION_FORMATS[f].label}</option>)}
             </select></label>
+        </div>
+        <div className="flex flex-col gap-1.5 rounded-xl border border-line bg-white p-3 text-sm">
+          <p className="flex items-center gap-1.5 font-semibold"><Mic className="size-4" aria-hidden />Voix off</p>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={!noVoice} onChange={(e) => setNoVoice(!e.target.checked)} className="size-4 accent-[#17B890]" />Lue automatiquement par MiniMax, à chaque enregistrement des textes</label>
+          {noVoice ? <p className="text-xs text-muted">Sans voix off : la vidéo garde sa musique et ses bruitages.</p>
+            : !footage ? <p className="text-xs text-muted">MiniMax n’est pas configuré : pas de voix off possible.</p>
+            : animation.storyboard.voice && !voiceDue({ ...animation.storyboard, scenes }) ? <p className="text-xs text-accent-ink">Voix off prête ({Math.round(animation.storyboard.voice.seconds)} s) : elle s’entend dans l’aperçu et sera dans le MP4.</p>
+            : <p className="text-xs text-muted">{dirty ? "Elle sera lue à l’enregistrement (quelques secondes)." : "Pas encore lue."}{!dirty && <button type="button" disabled={pending} className="ml-1.5 font-semibold text-accent underline" onClick={() => run(async () => {
+                setMessage(null);
+                const r = await voiceAnimation({ id: animation.id });
+                if (!r.ok) { setMessage({ ok: false, text: r.error }); return; }
+                if (r.animation) setAnimation(r.animation);
+                setMessage({ ok: true, text: "Voix off lue : écoutez l’aperçu." });
+              })}>Réessayer la voix off</button>}</p>}
+          {!noVoice && check.success && narration(check.data) && (
+            <details className="text-xs"><summary className="cursor-pointer text-muted">Texte lu</summary><p className="mt-1 whitespace-pre-line">{narration(check.data).replace(/<#[\d.]+#>/g, " … ")}</p></details>
+          )}
+          <p className="text-xs text-muted">Le texte lu vient de chaque plan (« Ce qu’il entend », ou ses textes à l’écran) : modifiez-le là, puis enregistrez.</p>
         </div>
         {concept && (
           <div className="grid gap-2 rounded-xl border border-line bg-white p-3 text-sm sm:grid-cols-[1fr_11rem]">

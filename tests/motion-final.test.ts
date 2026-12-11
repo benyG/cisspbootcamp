@@ -49,7 +49,7 @@ const minimax = vi.hoisted(() => ({ minimaxEnabled: vi.fn(() => true), startVide
 vi.mock("@/lib/minimax", () => minimax);
 const fetchMock = vi.fn();
 
-import { advanceFinalVideo } from "@/lib/marketing/motion/server";
+import { advanceFinalVideo, updateAnimation } from "@/lib/marketing/motion/server";
 
 const scenes = [{ type: "hook", seconds: 3, text: "Un compte rétabli", keyword: "" }, { type: "shot", seconds: 4, clip: 7, caption: "Quel enjeu ?" }, { type: "statement", seconds: 4, text: "Les accès d'abord", keyword: "" }, cta];
 const row = (over: Record<string, unknown> = {}) => ({ id: 30, postId: 3, kind: "cert", format: "vertical", title: "T", storyboard: JSON.stringify({ seed: 5, scenes }), status: "draft", error: null, blobPathname: null, carouselPathname: null, renderRequestedAt: null, renderedAt: null, autoRender: "voice", createdBy: "admin", createdAt: new Date(), updatedAt: new Date(), ...over });
@@ -92,5 +92,33 @@ describe("advanceFinalVideo", () => {
     db.marketingAnimation.updateMany.mockResolvedValueOnce({ count: 0 });
     expect(await advanceFinalVideo(30)).toMatchObject({ state: "idle" });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("saving reads the voice-over (Ben, 11/12)", () => {
+  const live = () => {
+    let current = row({ autoRender: null });
+    db.marketingAnimation.findUnique.mockImplementation(async () => current);
+    db.marketingAnimation.update.mockImplementation(async (args: unknown) => { current = { ...current, ...(args as { data: Record<string, unknown> }).data }; return current; });
+    db.marketingVideo.findMany.mockResolvedValue([]);
+    return () => JSON.parse(current.storyboard) as Storyboard;
+  };
+  const words = { seed: 5, scenes: [{ type: "hook", seconds: 3, text: "Un compte rétabli", keyword: "" }, { type: "statement", seconds: 4, text: "Les accès d'abord", keyword: "" }, { type: "statement", seconds: 4, text: "Puis la preuve", keyword: "" }, cta] };
+
+  it("reads new words at once, and not again when they did not change", async () => {
+    const stored = live();
+    await updateAnimation(30, { storyboard: words });
+    expect(minimax.generateSpeech).toHaveBeenCalledTimes(1);
+    expect(stored().voice).toMatchObject({ seconds: 9, text: expect.stringContaining("Un compte rétabli") });
+    await updateAnimation(30, { storyboard: { ...words, voice: stored().voice } });
+    expect(minimax.generateSpeech).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops the voice and reads nothing when « Sans voix off » is chosen", async () => {
+    const stored = live();
+    await updateAnimation(30, { storyboard: { ...words, noVoice: true, voice: { pathname: "old.mp3", seconds: 4, text: "x" } } });
+    expect(minimax.generateSpeech).not.toHaveBeenCalled();
+    expect(stored().voice).toBeUndefined();
+    expect(stored().noVoice).toBe(true);
   });
 });

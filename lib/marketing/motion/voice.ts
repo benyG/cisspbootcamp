@@ -121,3 +121,10 @@ export function narration(storyboard: Pick<Storyboard, "scenes">): string {
 
 /** Where the render (token) or the admin reads an animation's voice-over. */
 export const voiceUrl = (animationId: number, token?: string) => `/api/marketing/animations/${animationId}/voix${token ? `?t=${encodeURIComponent(token)}` : ""}`;
+
+/** Whether the voice-over must be (re)read (Ben, 11/12): absent, or read from other words. Pure. */
+export function voiceDue(storyboard: Pick<Storyboard, "scenes" | "voice" | "noVoice">): boolean {
+  if (storyboard.noVoice) return false;
+  const text = narration(storyboard);
+  return Boolean(text) && storyboard.voice?.text !== text;
+}
