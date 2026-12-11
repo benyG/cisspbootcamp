@@ -202,8 +202,26 @@ export async function frenchVoices(): Promise<string[]> {
  * MINIMAX_SPEECH_MODEL) without a code change. Returns the MP3 and its
  * length when MiniMax gives it.
  */
-export async function generateSpeech(text: string): Promise<{ ok: true; bytes: Uint8Array; seconds: number | null } | { ok: false; error: string }> {
+/** The voice used when none is set, or when the one set does not exist on the account. */
+export const DEFAULT_VOICE_ID = "French_MaleNarrator";
+export const DEFAULT_SPEECH_MODEL = "speech-02-hd";
+
+/** The voice and model in use, as one string (the Santé test retests when it changes). */
+export const speechSetting = () => `${process.env.MINIMAX_VOICE_ID?.trim() || DEFAULT_VOICE_ID}|${process.env.MINIMAX_SPEECH_MODEL?.trim() || DEFAULT_SPEECH_MODEL}`;
+
+export async function generateSpeech(text: string): Promise<{ ok: true; bytes: Uint8Array; seconds: number | null; fellBack?: string } | { ok: false; error: string }> {
   if (!minimaxEnabled()) return { ok: false, error: "La clé MINIMAX_API_KEY n'est pas configurée sur Vercel." };
+  const configured = process.env.MINIMAX_VOICE_ID?.trim() || DEFAULT_VOICE_ID;
+  const first = await speak(text, configured);
+  // Ben's rule (11/12): a voice that does not exist on the account falls back to the default one, never to no voice.
+  if (!first.ok && configured !== DEFAULT_VOICE_ID && /voice id/i.test(first.error)) {
+    const again = await speak(text, DEFAULT_VOICE_ID);
+    return again.ok ? { ...again, fellBack: configured } : again;
+  }
+  return first;
+}
+
+async function speak(text: string, voiceId: string): Promise<{ ok: true; bytes: Uint8Array; seconds: number | null } | { ok: false; error: string }> {
   const body = text.trim().slice(0, 3000);
   if (!body) return { ok: false, error: "Rien à lire." };
   try {
@@ -213,12 +231,12 @@ export async function generateSpeech(text: string): Promise<{ ok: true; bytes: U
         method: "POST",
         body: JSON.stringify({
           // Trimmed: a value pasted into Vercel with a space or a line break is refused (« voice id not exist »).
-          model: process.env.MINIMAX_SPEECH_MODEL?.trim() || "speech-02-hd",
+          model: process.env.MINIMAX_SPEECH_MODEL?.trim() || DEFAULT_SPEECH_MODEL,
           text: body,
           stream: false,
           language_boost: "French",
           output_format: "hex",
-          voice_setting: { voice_id: process.env.MINIMAX_VOICE_ID?.trim() || "French_MaleNarrator", speed: 1, vol: 1, pitch: 0 },
+          voice_setting: { voice_id: voiceId, speed: 1, vol: 1, pitch: 0 },
           audio_setting: { sample_rate: 32000, bitrate: 128000, format: "mp3", channel: 1 },
         }),
       },

@@ -212,17 +212,20 @@ export const VOICE_PROBE_KEY = "voice_probe";
 export const VOICE_PROBE_TEXT = "Test.";
 
 /** The last voice test, as stored. ok null: a test is running. */
-export type VoiceProbe = { day: string; at: string; ok: boolean | null; error: string | null };
+/** `setting`: the voice and model the test was made with; a different setting is tested again at once. */
+export type VoiceProbe = { day: string; at: string; ok: boolean | null; error: string | null; setting?: string };
 
 export function resolveVoiceProbe(raw: unknown): VoiceProbe | null {
   const r = (raw && typeof raw === "object" ? raw : null) as Record<string, unknown> | null;
   if (!r || typeof r.day !== "string" || typeof r.at !== "string") return null;
-  return { day: r.day, at: r.at, ok: typeof r.ok === "boolean" ? r.ok : null, error: typeof r.error === "string" ? r.error : null };
+  return { day: r.day, at: r.at, ok: typeof r.ok === "boolean" ? r.ok : null, error: typeof r.error === "string" ? r.error : null, ...(typeof r.setting === "string" ? { setting: r.setting } : {}) };
 }
 
 /** At most one voice test per UTC day; a test stuck « running » for an hour may be redone. */
-export function voiceProbeDue(last: VoiceProbe | null, now: Date): boolean {
+export function voiceProbeDue(last: VoiceProbe | null, now: Date, setting?: string): boolean {
   if (!last || last.day !== dayKey(now)) return true;
+  // Ben changed the voice or the model: the old result says nothing about the new one (11/12).
+  if (setting !== undefined && last.setting !== setting) return true;
   // A failure is tried again each hour (Ben fixes the setting, the page turns green without waiting for tomorrow).
   return last.ok !== true && now.getTime() - Date.parse(last.at) > HOUR;
 }

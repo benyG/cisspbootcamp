@@ -7,7 +7,7 @@ vi.mock("@/lib/db", () => ({ prisma: db }));
 const blob = vi.hoisted(() => ({ put: vi.fn(), get: vi.fn() }));
 vi.mock("@vercel/blob", () => blob);
 
-import { GIVE_UP_MINUTES, generatePhoto, mapStatus, startVideo, syncVideo } from "@/lib/minimax";
+import { GIVE_UP_MINUTES, generatePhoto, generateSpeech, mapStatus, startVideo, syncVideo } from "@/lib/minimax";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const ok = { base_resp: { status_code: 0, status_msg: "success" } };
@@ -22,6 +22,20 @@ describe("MiniMax (Ben, 03/10)", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     delete process.env.MINIMAX_API_KEY;
+  });
+
+  it("falls back to the default voice when the one set does not exist on the account (11/12)", async () => {
+    process.env.MINIMAX_VOICE_ID = " Narrateur ";
+    try {
+      fetchMock.mockResolvedValueOnce(json({ base_resp: { status_code: 2054, status_msg: "voice id not exist" } }));
+      fetchMock.mockResolvedValueOnce(json({ data: { audio: "fff3" }, extra_info: { audio_length: 1200 }, ...ok }));
+      const r = await generateSpeech("Bonjour");
+      expect(r).toMatchObject({ ok: true, seconds: 1.2, fellBack: "Narrateur" });
+      expect(JSON.parse(fetchMock.mock.calls[0][1].body).voice_setting.voice_id).toBe("Narrateur");
+      expect(JSON.parse(fetchMock.mock.calls[1][1].body).voice_setting.voice_id).toBe("French_MaleNarrator");
+    } finally {
+      delete process.env.MINIMAX_VOICE_ID;
+    }
   });
 
   it("traduit les états de MiniMax", () => {
