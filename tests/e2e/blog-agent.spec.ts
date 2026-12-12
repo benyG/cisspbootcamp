@@ -39,7 +39,7 @@ function mcp(request: APIRequestContext, token: string) {
   const call = async (name: string, args: Record<string, unknown>) => {
     const r = await raw("tools/call", { name, arguments: args });
     const text = r.result?.content?.[0]?.text ?? r.error?.message ?? "";
-    return { isError: Boolean(r.result?.isError || r.error), text, data: r.result?.isError ? null : (JSON.parse(text) as Record<string, any>) };
+    return { isError: Boolean(r.result?.isError || r.error), text, data: r.result?.isError ? null : JSON.parse(text) };
   };
   return { raw, call };
 }
