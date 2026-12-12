@@ -171,8 +171,8 @@ export default async function AdministratifPage({ searchParams }: { searchParams
           ["legalName", "Raison sociale ou nom commercial", 160],
           ["address", "Adresse", 300],
           ["country", "Pays", 60],
-          ["registration", "Immatriculation (RCCM, SIRET…)", 120],
-          ["taxId", "Identifiant fiscal", 80],
+          ["registration", "Immatriculation (NEQ au Québec, RCCM, SIREN…)", 120],
+          ["taxId", "Identifiant fiscal (TPS et TVQ au Québec, NIF, n° de TVA…)", 80],
           ["email", "E-mail de facturation", 180],
         ] as const).map(([name, label, max]) => (
           <label key={name} className="grid gap-1 text-sm"><span className="font-semibold">{label}</span><input name={name} maxLength={max} type={name === "email" ? "email" : "text"} defaultValue={business[name]} className={input} /></label>
