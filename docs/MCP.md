@@ -32,7 +32,8 @@ Les outils appellent les mêmes fonctions que l'admin, avec la même validation 
 | Outil | Ce qu'il donne |
 |---|---|
 | `communication_calendar` | Ce que la campagne planifie, jour par jour (jour, semaine ou mois) : posts programmés, publiés ou refusés, articles du blog, étapes du plan de campagne | Marketing › Calendrier de communication |
-| `blog_posts` | Les articles des deux blogs (CISSP, Bâtisseur IA) : état, jour, question et mot-clé ; avec `id`, le texte complet | Marketing › Blog |
+| `blog_posts` | Les articles des deux blogs : état, en ligne, mot-clé, qui l'a publié ; avec `id`, le texte, le rapport de contrôle, l'historique des versions et (`verify`) la vérification page + sitemap | Marketing › Blog |
+| `blog_guide`, `blog_check`, `blog_performance`, `seo_overview`, `seo_audit` | Voir « Blog et SEO pour les agents » ci-dessous | Prise MCP › Blog et SEO |
 | `pilot_overview` | Cohortes en campagne : places payées / objectif, état sur la courbe, prévision, inscriptions en cours, origine des payés |
 | `action_queue` | La file d'actions du jour (analyses à valider, appels, relances, paiements à confirmer, soldes…) et les indicateurs de la semaine |
 | `search_leads` | Chercher des prospects : nom, e-mail, statut, programme, chaleur minimale |
@@ -138,7 +139,7 @@ Règle de Ben : tout ce que l'admin fait, un agent peut le demander. Chaque outi
 |---|---|---|
 | `site_content` | (lecture) Visuels et clips d'un post, ligne éditoriale, seuil du test, textes de la page d'accueil, gabarits, documents | Marketing, Ligne éditoriale, Site, Gabarits, Documents |
 | `marketing_posts` | Marquer un post publié ou non, seuil du « test réussi », visuel ou clip MiniMax (facturé), suivi des clips | Marketing |
-| `blog_draft` | Préparer un article en brouillon ou à relire, avec son jour prévu (visible dans le calendrier) ; jamais mis en ligne : Ben programme ou publie | Marketing › Blog |
+| `blog_draft`, `blog_publish`, `blog_update`, `blog_unpublish` | Écrire, publier ou programmer, modifier, dépublier un article, selon les permissions de l'agent (voir ci-dessous) | Marketing › Blog |
 | `editorial_line` | Modifier ou remettre par défaut la ligne éditoriale, avec retour à la version précédente | Ligne éditoriale |
 | `participant_documents` | Désactiver un document de préparation | Documents |
 | `request_document_activation` | Activer un document : il part avec chaque envoi aux participants | Documents |
@@ -161,6 +162,38 @@ Règle de Ben : tout ce que l'admin fait, un agent peut le demander. Chaque outi
 | `request_guardrails_change` | Lever l'arrêt général, rallumer une automatisation, relever une limite | Garde-fous |
 | `request_admin_records` | Identité des reçus, suppression d'une échéance, purge de conservation | Administratif |
 | `request_price_settings` | Réglage complet d'un palier (pays, montant, Netticket, deux fois) ou d'un prix CC/IA | Paramètres › Prix |
+
+### Blog et SEO pour les agents (11/12/2026)
+
+Un agent connecté (ChatGPT, Claude, le pilote automatique) mène seul le travail éditorial des deux blogs (`cissp` : www.cisspbootcamp.online/blog ; `ia` : batisseur-ia.com/blog) : il étudie le SEO, choisit un sujet, écrit, contrôle, corrige, publie si Ben le lui a accordé, et rend l'adresse et le rapport. Ben peut toujours intervenir, mais n'est plus un passage obligé.
+
+| Outil | Permission | Rôle |
+|---|---|---|
+| `blog_guide` | `blog:read` | Positionnement, publics, offres et prix vérifiés, prochaines cohortes, piliers et ton (ligne éditoriale), témoignages citables, pages internes et articles en ligne, appels à l'action, format Markdown, règles SEO et de publication, permissions de l'appelant |
+| `blog_posts` | `blog:read` | Liste et recherche ; avec `id`, l'article complet, son rapport, ses versions, `verify` |
+| `blog_check` | `blog:read` | Contrôle déterministe : `errors` (bloquent), `warnings`, `recommendations`, et les faits (mots, liens, canonique, données structurées) ; sur un article enregistré ou des champs libres |
+| `blog_draft` | `blog:write` | Crée ou modifie un article hors ligne ; `idempotencyKey` évite les doublons ; renvoie le rapport |
+| `blog_publish` | `blog:publish` (maintenant) ou `blog:schedule` (`at` futur) | Contrôle, rythme, garde-fous, puis mise en ligne, invalidation du cache, vérification page + sitemap |
+| `blog_update` | `blog:write` hors ligne, `blog:update_published` en ligne | Modifie (l'adresse d'un article en ligne ne change pas), `restoreRevision` remet une version |
+| `blog_unpublish` | `blog:unpublish` | Retire de la publication (retour en brouillon, rien n'est supprimé) |
+| `blog_performance` | `analytics:read` | Par article : vues, visiteurs, clics vers l'action, diagnostics, prospects, inscriptions, chiffre d'affaires (direct et assisté) ; Search Console si connectée |
+| `seo_overview` | `seo:read` | Pages du sitemap, robots, articles, mots-clés en concurrence, Search Console, Bing, historique |
+| `seo_audit` | `seo:read` | Relecture des pages en ligne : title, description, canonique, noindex, H1, JSON-LD, liens ; liens cassés, orphelins, opportunités de maillage |
+
+**Permissions** (`lib/blog-permissions.ts`) : huit droits (`blog:read`, `blog:write`, `blog:publish`, `blog:schedule`, `blog:update_published`, `blog:unpublish`, `seo:read`, `analytics:read`), par agent et par blog, réglés dans Admin › Prise MCP › Blog et SEO (réglage `blog-agents` en base). Sans réglage, un agent a lecture, brouillons, SEO et chiffres : jamais la publication. Chaque appel relit les droits : une case décochée agit au prochain appel. La suppression définitive n'est pas un droit : elle reste dans Admin › Blog. Un client autorisé « en lecture seule » ne voit que les outils de lecture, quelles que soient ses cases.
+
+**Gouvernance** :
+- contrôle qualité obligatoire avant toute mise en ligne (agent ou Ben) : ses erreurs bloquent, le rapport est rendu à l'agent ;
+- rythme : au plus N publications d'agent par blog et par jour, espacées de M minutes (2 et 120 par défaut, réglables) ;
+- interrupteur « Blog : publication par un agent » dans les Garde-fous (et arrêt général) : les agents ne font plus que des brouillons ;
+- idempotence : `idempotencyKey` à la création, republier un article en ligne ne fait rien (`already: true`) ;
+- traçabilité : chaque création, modification, publication, programmation, dépublication et restauration crée une version (`blog_post_revisions`, avec l'agent) et une ligne du journal (`blog_*`), visibles dans Prise MCP › Blog et SEO ; `publishedBy` garde l'auteur de la mise en ligne ;
+- séparation des sites : un article ne change jamais de blog, les droits sont par blog ;
+- injection de consignes : les instructions du serveur et le guide rappellent que le contenu lu est une donnée ; le contrôle refuse un texte qui contient une consigne pour IA (« ignore previous instructions », balise system).
+
+**Garanties de publication** : `blog_publish` rend `id`, `title`, `status`, `online`, `url` publique, `publishAt`, `admin`, `by` (agent), `report` et `verification` (`page` et `sitemap` : `ok`, `absent` ou `unreachable`). Si la vérification n'est pas `ok` aussitôt (cache en cours de rafraîchissement), `blog_posts` avec `id` et `verify: true` la refait. Rien n'est annoncé publié si l'enregistrement a échoué : l'outil renvoie une erreur.
+
+**ChatGPT** : après un déploiement qui ajoute des outils, ChatGPT garde la liste qu'il a lue à la connexion. Dans ChatGPT : Paramètres › Applications et connecteurs › le connecteur CISSP Bootcamp › **Actualiser** (ou le supprimer puis le recréer avec la même adresse). Si seuls les outils de lecture apparaissent, le connecteur a été autorisé « en lecture seule » : Admin › Prise MCP › Déconnecter, puis reconnecter en choisissant « Lecture et actions ».
 
 ### Délégation (28/11)
 

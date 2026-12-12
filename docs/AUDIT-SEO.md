@@ -133,3 +133,20 @@ Règles pour ces pages : une question = une page, la réponse dans les deux prem
 Les retours OAuth de Google Agenda et LinkedIn gardent l'adresse sans `www` déjà enregistrée (`lib/oauth-origin.ts`) : rien à changer dans les consoles. Reste à faire par Ben : vérifier le secret GitHub `APP_URL` s'il existe ; puis P4.
 
 **11/12/2026 — blog, étape 1** : `/blog` sur les deux domaines (liste, articles, `BlogPosting` et fil d'Ariane en JSON-LD, sitemaps), admin Marketing › Blog, calendrier de communication, outils de l'agent. Suite dans `docs/BACKLOG.md`.
+
+**12/12/2026 — agents éditoriaux autonomes** (`docs/MCP.md`, « Blog et SEO pour les agents ») : un agent autorisé étudie le SEO des deux sites (`seo_overview`, `seo_audit`), écrit, contrôle (`blog_check`), publie et mesure (`blog_performance`) sans validation humaine, dans les permissions, le rythme et les garde-fous réglés par Ben.
+
+### Contrôle qualité (`lib/blog-check.ts`)
+
+Déterministe, même rapport pour le même article. Bloquant : titre vide ou > 120 caractères, description hors 50–160, adresse invalide ou déjà prise, H1 dans le texte, intertitre vide, moins de 300 mots, lien interne vers une page absente du sitemap, lien `javascript:`, titre identique à un autre article, nom de Ben sur le blog IA, passage à compléter, formule d'assistant IA, consigne pour IA, image sans texte alternatif ou hors https, adresse bloquée par robots.txt. Avertissements : titre > 65, mot-clé ou question absents, mot-clé hors du titre, intention qui ne colle pas au titre, structure (moins de deux H2, saut de niveau), moins de 700 mots, aucun lien interne, lien http, titre très proche d'un autre, même mot-clé qu'un article en ligne (cannibalisation), montant en dollars absent des prix de l'application, pourcentage sans source. Pas de règle de densité de mot-clé. Les canoniques, Open Graph, `BlogPosting` et l'appel à l'action viennent du gabarit et sont rendus comme faits.
+
+### Attribution des articles (`lib/blog-attribution.ts`)
+
+- **Vues et visiteurs** : événements `blog_article_view` (libellé = adresse de l'article), visiteurs distincts par cookie first-party de 90 jours.
+- **Direct** : après un clic sur l'appel à l'action de l'article (lien `utm_source=blog&utm_content=<adresse>`, mémorisé pour la session) : diagnostics commencés et terminés (`scanner_*`, `ia_diagnostic_*`), prospects créés avec cette origine, inscriptions payées et chiffre d'affaires.
+- **Assisté** : prospect d'une autre origine dont le navigateur avait lu l'article avant de devenir prospect (même visiteur). Compté à part, jamais ajouté au direct.
+- **Limites** : autre appareil, cookies effacés ou bloqueur de publicité ; le libellé est l'adresse, commune si les deux blogs avaient la même (rare, à surveiller).
+
+### Search Console et Bing
+
+Lecture de la Search Console (impressions, clics, taux de clic, position, requêtes, par page) dès que Ben ajoute l'accès dans Paramètres › Google › « Ajouter l'accès Search Console », avec le compte qui gère les propriétés des deux domaines (propriété de domaine recommandée). Sans cela, les outils répondent `available: false` et la raison, jamais des zéros. Bing Webmaster Tools : non branché (backlog).

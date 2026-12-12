@@ -4,7 +4,16 @@ Idées et demandes notées pour plus tard (CLAUDE.md : « Si une idée V2 surgit
 
 ## Blog et moteur de contenu SEO (Ben, 11/12/2026)
 
-Étape 1 faite : deux blogs sur leur propre domaine (`/blog`), admin Marketing › Blog, articles dans le calendrier de communication, outils `blog_posts` et `blog_draft` pour l'agent (brouillons seulement, Ben programme ou publie). Suite décidée par Ben :
+Étape 1 faite : deux blogs sur leur propre domaine (`/blog`), admin Marketing › Blog, articles dans le calendrier de communication.
+
+Fait le 12/12 : agents éditoriaux autonomes (`docs/MCP.md`, « Blog et SEO pour les agents ») : guide, contrôle qualité, publication par permission, versions, audit SEO, attribution, Search Console. Reste :
+
+- **Bing Webmaster Tools** : clé d'API à créer par Ben, puis lecture comme la Search Console ; IndexNow à la publication.
+- **Rapport de contrôle dans l'éditeur admin** : afficher erreurs et avertissements et l'historique des versions à côté du formulaire (aujourd'hui, un refus s'affiche en message).
+- **Événement de vue par blog** : préfixer le libellé de `blog_article_view` par le blog pour lever l'ambiguïté si deux articles partagent une adresse.
+- **Images d'illustration hébergées** : route publique pour servir une image générée (le guide n'accepte pour l'instant que des adresses https existantes).
+
+Suite décidée par Ben :
 
 - **Étape 2, rédaction** : les articles sont rédigés par l'API ChatGPT, via `lib/ai/writer.ts` (nouvelle fonctionnalité `blog` dans `AI_FEATURES`, comptée dans le budget IA). Du sujet au brouillon « à relire » : question, plan, texte Markdown d'au moins 800 mots, description, mot-clé ; jamais publié sans Ben.
 - **Étape 2, sujets** : Google Search Console (requêtes réelles, pages à renforcer) une fois les deux domaines ajoutés ; plus tard, une API de volumes (DataForSEO) si Ben ouvre un compte.
