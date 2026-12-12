@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { attribute } from "@/lib/blog-attribution";
 import { type CheckContext, type CheckInput, checkArticle } from "@/lib/blog-check";
 import { DEFAULT_SCOPES, can, paceProblem, refusal, resolveGrants, scopesOf } from "@/lib/blog-permissions";
-import { propertyFor } from "@/lib/search-console";
+import { accessProblem, propertyFor } from "@/lib/search-console";
 import { auditFindings, internalPath, readPage } from "@/lib/seo-audit";
 
 /** Agents on the blogs (Ben, 11/12/2026): the check, the permissions, the publication rules, the audit and the attribution. */
@@ -343,5 +343,12 @@ describe("Search Console", () => {
     expect(propertyFor("www.cisspbootcamp.online", ["https://www.cisspbootcamp.online/", "sc-domain:cisspbootcamp.online"])).toBe("sc-domain:cisspbootcamp.online");
     expect(propertyFor("batisseur-ia.com", ["https://batisseur-ia.com/"])).toBe("https://batisseur-ia.com/");
     expect(propertyFor("batisseur-ia.com", ["sc-domain:autre.com"])).toBeNull();
+  });
+
+  it("distingue une API non activée d'un accès manquant ou expiré", () => {
+    expect(accessProblem(403, '{"error":{"status":"PERMISSION_DENIED","details":[{"reason":"SERVICE_DISABLED"}]}}')).toMatch(/API Search Console n’est pas activée.*Google Search Console API/);
+    expect(accessProblem(403, '{"error":{"message":"Google Search Console API has not been used in project 123 before or it is disabled."}}')).toMatch(/pas activée/);
+    expect(accessProblem(403, '{"error":{"details":[{"reason":"ACCESS_TOKEN_SCOPE_INSUFFICIENT"}]}}')).toMatch(/n’inclut pas la lecture.*Connexions › Agenda Google/);
+    expect(accessProblem(401, "")).toMatch(/expiré ou été révoquée/);
   });
 });

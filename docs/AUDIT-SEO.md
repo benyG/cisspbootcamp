@@ -149,4 +149,4 @@ Déterministe, même rapport pour le même article. Bloquant : titre vide ou > 1
 
 ### Search Console et Bing
 
-Lecture de la Search Console (impressions, clics, taux de clic, position, requêtes, par page) dès que Ben ajoute l'accès dans Paramètres › Google › « Ajouter l'accès Search Console », avec le compte qui gère les propriétés des deux domaines (propriété de domaine recommandée). Sans cela, les outils répondent `available: false` et la raison, jamais des zéros. Bing Webmaster Tools : non branché (backlog).
+Lecture de la Search Console (impressions, clics, taux de clic, position, requêtes, par page) dès que Ben ajoute l'accès dans Réglages et automatisation › Connexions › Agenda Google › « Ajouter l’accès Search Console » (et l’API « Google Search Console API » activée dans le projet Google Cloud), avec le compte qui gère les propriétés des deux domaines (propriété de domaine recommandée). Sans cela, les outils répondent `available: false` et la raison, jamais des zéros. Bing Webmaster Tools : non branché (backlog).

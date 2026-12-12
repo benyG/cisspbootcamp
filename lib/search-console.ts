@@ -3,7 +3,7 @@ import { accessToken } from "@/lib/calendar/google";
 /**
  * Google Search Console, read only (Ben, 11/12/2026): impressions, clicks,
  * click rate and position per page and per query, for the blog agents.
- * Needs the webmasters.readonly scope, added from Paramètres › Google. When
+ * Needs the webmasters.readonly scope, added from Admin › Connexions › Agenda Google. When
  * it is missing, or when the site is not a property of the connected
  * account, every call answers an explicit « indisponible » with the reason:
  * never zeros that would look like real figures.
@@ -24,6 +24,20 @@ export function propertyFor(host: string, properties: readonly string[]): string
   return properties.find((p) => /^https?:\/\//.test(p) && new URL(p).hostname.replace(/^www\./, "") === bare) ?? null;
 }
 
+const CONNECT = "Admin › Réglages et automatisation › Connexions › Agenda Google › « Ajouter l’accès Search Console »";
+
+/**
+ * Pure: why Google refused, from its error body. A disabled API and a
+ * missing permission both answer 403 but need different fixes.
+ */
+export function accessProblem(status: number, body: string): string {
+  if (/SERVICE_DISABLED|accessNotConfigured|has not been used in project|is disabled/i.test(body)) {
+    return "L’API Search Console n’est pas activée dans le projet Google Cloud de l’application : console.cloud.google.com › API et services › Bibliothèque › « Google Search Console API » › Activer, puis réessayez quelques minutes plus tard.";
+  }
+  if (status === 401) return `La connexion Google a expiré ou été révoquée : reconnectez-la (${CONNECT}).`;
+  return `La connexion Google n’inclut pas la lecture de la Search Console : ${CONNECT}, avec le compte qui gère les deux domaines.`;
+}
+
 const day = (d: Date) => d.toISOString().slice(0, 10);
 
 type ApiRow = { keys?: string[]; clicks: number; impressions: number; ctr: number; position: number };
@@ -41,16 +55,16 @@ export async function searchData(host: string, options: { days?: number; page?: 
   try {
     token = (await accessToken()).token;
   } catch {
-    return { available: false, reason: "Google n’est pas connecté : Ben ajoute l’accès dans l’admin, Paramètres › Google › « Ajouter l’accès Search Console »." };
+    return { available: false, reason: `Google n’est pas connecté : ${CONNECT}.` };
   }
   const headers = { authorization: `Bearer ${token}`, "content-type": "application/json" };
   const sites = await fetchImpl(`${API}/sites`, { headers, signal: AbortSignal.timeout(8000) }).catch(() => null);
   if (!sites) return { available: false, reason: "La Search Console ne répond pas pour le moment." };
-  if (sites.status === 401 || sites.status === 403) return { available: false, reason: "La connexion Google n’inclut pas la Search Console : Paramètres › Google › « Ajouter l’accès Search Console »." };
+  if (sites.status === 401 || sites.status === 403) return { available: false, reason: accessProblem(sites.status, await sites.text().catch(() => "")) };
   if (!sites.ok) return { available: false, reason: `La Search Console a répondu ${sites.status}.` };
   const list = ((await sites.json()) as { siteEntry?: Array<{ siteUrl: string; permissionLevel: string }> }).siteEntry ?? [];
   const property = propertyFor(host, list.filter((s) => s.permissionLevel !== "siteUnverifiedUser").map((s) => s.siteUrl));
-  if (!property) return { available: false, reason: `${host} n’est pas une propriété vérifiée du compte Google connecté : Ben l’ajoute dans la Search Console (propriété de domaine ${host.replace(/^www\./, "")}).` };
+  if (!property) return { available: false, reason: `${host} n’est pas une propriété vérifiée du compte Google connecté : ajoutez-la dans search.google.com/search-console (« Ajouter une propriété » › Domaine ${host.replace(/^www\./, "")}) avec ce même compte.` };
 
   const now = options.now ?? new Date();
   const to = new Date(now.getTime() - 2 * 86_400_000);
