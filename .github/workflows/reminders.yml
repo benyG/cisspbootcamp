@@ -38,10 +38,18 @@ jobs:
             echo "CRON_SECRET manquant : Settings › Secrets and variables › Actions, onglet Secrets (ou Variables), nom exact CRON_SECRET, au niveau du dépôt (Repository), pas d'un environnement." >&2
             exit 1
           fi
-          APP_URL="${APP_URL%/}"
-          curl --fail --silent --show-error --max-time 60 \
+          # Follow the domain's redirects first, without the secret: a bare
+          # cisspbootcamp.online answers 308 to www, and curl does not follow
+          # it, so the call used to end on « Redirecting... » and stay green.
+          BASE=$(curl --silent --location --max-redirs 5 --output /dev/null --write-out '%{url_effective}' --max-time 30 "${APP_URL%/}/")
+          BASE="${BASE%/}"
+          [ "$BASE" != "${APP_URL%/}" ] && echo "APP_URL redirige vers $BASE : mettez cette adresse dans le secret APP_URL."
+          echo "BASE=$BASE" >> "$GITHUB_ENV"
+          CODE=$(curl --silent --show-error --max-time 60 --output body.json --write-out '%{http_code}' \
             -H "Authorization: Bearer $CRON_SECRET" \
-            "$APP_URL/api/cron/reminders?source=github"
+            "$BASE/api/cron/reminders?source=github")
+          cat body.json; echo
+          if [ "$CODE" != "200" ]; then echo "Le site a répondu $CODE au lieu de 200 : le passage n'a pas été compté." >&2; exit 1; fi
       - name: Poll pending mobile-money payments
         env:
           APP_URL: ${{ secrets.APP_URL || vars.APP_URL || 'https://www.cisspbootcamp.online' }}
@@ -49,4 +57,4 @@ jobs:
         run: |
           curl --fail --silent --show-error --max-time 120 \
             -H "Authorization: Bearer $CRON_SECRET" \
-            "$APP_URL/api/cron/netticket"
+            "$BASE/api/cron/netticket"
