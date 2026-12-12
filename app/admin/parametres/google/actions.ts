@@ -34,6 +34,15 @@ export async function startGoogleDriveConnect(): Promise<never> {
   redirect(consentUrl(state, { drive: true }));
 }
 
+/** Same consent, with read access to the Search Console: impressions and clicks for the blog agents (Ben, 11/12/2026). */
+export async function startGoogleSearchConsoleConnect(): Promise<never> {
+  await requireAdmin();
+  const state = createToken();
+  const jar = await cookies();
+  jar.set(STATE_COOKIE, state, { httpOnly: true, sameSite: "lax", secure: true, maxAge: 600, path: "/" });
+  redirect(consentUrl(state, { searchConsole: true }));
+}
+
 export async function disconnectGoogle(): Promise<void> {
   await requireAdmin();
   await prisma.googleCredential.deleteMany({ where: { id: 1 } });

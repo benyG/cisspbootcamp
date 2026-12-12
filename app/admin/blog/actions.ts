@@ -33,7 +33,7 @@ export async function saveArticle(_prev: EditorState, formData: FormData): Promi
   const id = z.coerce.number().int().positive().optional().safeParse(formData.get("id") || undefined);
   const parsed = postSchema.safeParse(values);
   if (!parsed.success || !id.success) return { error: parsed.error?.issues[0]?.message ?? "Formulaire incomplet.", values };
-  const result = await saveBlogPost(parsed.data, { id: id.data, origin: "ben" });
+  const result = await saveBlogPost(parsed.data, { id: id.data });
   if (!result.ok) return { error: result.error, values };
   refresh(result.post.site as "cissp" | "ia", result.post.slug);
   redirect(`/admin/blog/${result.post.id}?ok=1`);

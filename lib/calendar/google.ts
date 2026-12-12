@@ -17,6 +17,8 @@ import { oauthOrigin } from "@/lib/oauth-origin";
 const SCOPES = ["https://www.googleapis.com/auth/calendar.events", "https://www.googleapis.com/auth/calendar.freebusy", "openid", "email"];
 /** Read access to Ben's Drive, asked only when he connects it for the replays (Ben, 12/10). */
 export const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.readonly";
+/** Read access to the Search Console, asked only when Ben connects it for the blog agents (Ben, 11/12/2026). */
+export const SEARCH_CONSOLE_SCOPE = "https://www.googleapis.com/auth/webmasters.readonly";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const API = "https://www.googleapis.com/calendar/v3";
 
@@ -30,12 +32,12 @@ export function redirectUri(): string {
 }
 
 /** Consent URL; `state` is checked on return to bind the flow to the admin session. */
-export function consentUrl(state: string, options: { drive?: boolean } = {}): string {
+export function consentUrl(state: string, options: { drive?: boolean; searchConsole?: boolean } = {}): string {
   const params = new URLSearchParams({
     client_id: env.AUTH_GOOGLE_ID,
     redirect_uri: redirectUri(),
     response_type: "code",
-    scope: [...SCOPES, ...(options.drive ? [DRIVE_SCOPE] : [])].join(" "),
+    scope: [...SCOPES, ...(options.drive ? [DRIVE_SCOPE] : []), ...(options.searchConsole ? [SEARCH_CONSOLE_SCOPE] : [])].join(" "),
     access_type: "offline",
     // Force the consent screen so Google returns a refresh token even when
     // the account already authorised us once.

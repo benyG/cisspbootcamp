@@ -3,7 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
+import { z } from "zod";
+
 import { auth } from "@/auth";
+import { SITE_KEYS, type BlogSite } from "@/lib/blog";
+import { loadGrants, saveGrants } from "@/lib/blog-agent-server";
+import { SCOPE_KEYS } from "@/lib/blog-permissions";
 import { authorizeSchema, redirectWith } from "@/lib/mcp/oauth";
 import { findClient, issueCode, revokeClient } from "@/lib/mcp/oauth-server";
 import { prisma } from "@/lib/db";
@@ -76,4 +81,23 @@ export async function saveDelegationAction(formData: FormData) {
   revalidatePath("/admin/mcp/delegation");
   const delegated = Object.keys(saved.levels).length;
   redirect("/admin/mcp/delegation?ok=" + encodeURIComponent(delegated ? `Délégation enregistrée : ${delegated} type${delegated > 1 ? "s" : ""} de demande délégué${delegated > 1 ? "s" : ""}, ${saved.dailyCap} par jour au plus.` : "Délégation enregistrée : tout passe par vous."));
+}
+
+/** « Blog et SEO » (Ben, 11/12/2026): who may read, write, publish… on which blog. Effective at the agent's next call. */
+export async function saveBlogGrantsAction(formData: FormData) {
+  await requireAdmin();
+  const shown = z.array(z.string().trim().min(1).max(80)).max(50).safeParse(formData.getAll("client").map(String));
+  const limits = z.object({ maxPerDay: z.coerce.number().int().min(0).max(20), minGapMinutes: z.coerce.number().int().min(0).max(1440) }).safeParse({ maxPerDay: formData.get("maxPerDay"), minGapMinutes: formData.get("minGapMinutes") });
+  if (!shown.success || !limits.success) redirect("/admin/mcp/blog?erreur=" + encodeURIComponent("Réglages invalides : limites de 0 à 20 publications par jour et de 0 à 1 440 minutes."));
+  const current = await loadGrants();
+  const clients = { ...current.clients };
+  for (const clientId of shown.data) {
+    const scopes: Record<string, BlogSite[]> = {};
+    for (const scope of SCOPE_KEYS) scopes[scope] = SITE_KEYS.filter((site) => formData.get(`g:${clientId}:${scope}:${site}`) === "on");
+    clients[clientId] = { scopes };
+  }
+  await saveGrants({ clients, ...limits.data });
+  await prisma.actionLog.create({ data: { type: "blog_grants", payload: { clients: shown.data, ...limits.data, by: "ben" } } }).catch(() => undefined);
+  revalidatePath("/admin/mcp/blog");
+  redirect("/admin/mcp/blog?ok=" + encodeURIComponent("Permissions enregistrées : elles s’appliquent dès le prochain appel de chaque agent."));
 }

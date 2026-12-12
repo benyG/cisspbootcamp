@@ -6,6 +6,7 @@ import { prisma } from "@/lib/db";
 
 import {
   startGoogleDriveConnect,
+  startGoogleSearchConsoleConnect,
   addAvailabilityRule,
   disconnectGoogle,
   removeAvailabilityRule,
@@ -84,6 +85,17 @@ export default async function GoogleSettingsPage({
         </p>
         <form action={startGoogleDriveConnect} className="mt-4">
           <button type="submit" className={primary}>{credential ? "Ajouter l’accès Google Drive" : "Connecter Google Calendar et Drive"}</button>
+        </form>
+      </section>
+
+      <section className="mt-6 rounded-xl border border-slate-200 bg-white p-4">
+        <h2 className="font-semibold">Google Search Console (blog et SEO)</h2>
+        <p className="mt-1 text-sm text-[var(--color-muted)]">
+          Pour que les agents voient les impressions, clics, positions et requêtes de vos deux sites, ajoutez la lecture de la Search Console
+          à la connexion Google, avec le compte qui gère les propriétés des deux domaines. L&apos;agenda et Drive restent connectés.
+        </p>
+        <form action={startGoogleSearchConsoleConnect} className="mt-4">
+          <button type="submit" className={primary}>{credential ? "Ajouter l’accès Search Console" : "Connecter Google et la Search Console"}</button>
         </form>
       </section>
 

@@ -1575,12 +1575,36 @@ model BlogPost {
   status      String    @default("draft") @db.VarChar(16)
   /// When it goes (or went) online.
   publishAt   DateTime? @map("publish_at")
-  /// Who started it: ben | agent. The agent drafts; only Ben publishes.
+  /// Who started it: ben | agent.
   origin      String    @default("ben") @db.VarChar(16)
+  /// Who put it online or programmed it: ben, or the MCP client id of an agent (lib/blog-permissions.ts). Paces agent publications.
+  publishedBy String?   @map("published_by") @db.VarChar(64)
+  /// Sent by an agent with its creation: the same key twice returns the same article (no duplicate on a retry).
+  idempotencyKey String? @unique @map("idempotency_key") @db.VarChar(80)
+  revisions   BlogPostRevision[]
   createdAt   DateTime  @default(now()) @map("created_at")
   updatedAt   DateTime  @updatedAt @map("updated_at")
 
   @@unique([site, slug])
   @@index([site, status, publishAt])
   @@map("blog_posts")
+}
+
+/// Every saved state of a blog article (Ben, 11/12/2026): who changed it, how,
+/// and the full content, so any version can be restored.
+model BlogPostRevision {
+  id        Int      @id @default(autoincrement())
+  postId    Int      @map("post_id")
+  post      BlogPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  /// create | update | publish | schedule | unpublish | restore
+  action    String   @db.VarChar(16)
+  /// ben, or the MCP client id of the agent.
+  actor     String   @db.VarChar(64)
+  actorName String?  @map("actor_name") @db.VarChar(120)
+  /// The article as saved: title, slug, description, question, keyword, body, image, status, publishAt.
+  snapshot  Json
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([postId, createdAt])
+  @@map("blog_post_revisions")
 }

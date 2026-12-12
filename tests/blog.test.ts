@@ -5,9 +5,15 @@ import { articleEvents } from "@/lib/marketing/calendar";
 
 const db = vi.hoisted(() => ({
   blogPost: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
+  blogPostRevision: { create: vi.fn(async () => ({})) },
   actionLog: { create: vi.fn(async () => ({})) },
 }));
 vi.mock("@/lib/db", () => ({ prisma: db }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("@/lib/blog-site-server", () => ({
+  siteInfo: vi.fn(async () => ({ origin: "https://www.cisspbootcamp.online", pages: ["/", "/blog", "/scanner"], hosts: ["cisspbootcamp.online"], disallow: ["/admin"], ctaPaths: ["/scanner"] })),
+  checkContext: vi.fn(async () => ({ others: [], knownPaths: ["/", "/blog", "/scanner"], hosts: ["cisspbootcamp.online"], ctaPaths: ["/scanner"], verifiedUsd: [], disallow: ["/admin"], origin: "https://www.cisspbootcamp.online" })),
+}));
 
 const { saveBlogPost } = await import("@/lib/blog-server");
 
@@ -71,34 +77,41 @@ describe("blog : rendu sûr du Markdown", () => {
   });
 });
 
-describe("blog : règles de l'agent", () => {
+describe("blog : enregistrement depuis l'admin", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("laisse l'agent préparer un brouillon, jamais programmer ni publier", async () => {
+  it("enregistre un brouillon de Ben avec sa version et son journal", async () => {
     db.blogPost.findUnique.mockResolvedValue(null);
     db.blogPost.create.mockImplementation(async ({ data }) => ({ id: 7, createdAt: NOW, updatedAt: NOW, ...data }));
-    const ok = await saveBlogPost(input({ status: "review", publishDay: "2026-12-20" }), { origin: "agent", now: NOW });
+    const ok = await saveBlogPost(input({ status: "review", publishDay: "2026-12-20" }), { now: NOW });
     expect(ok.ok).toBe(true);
-    expect(db.blogPost.create.mock.calls[0][0].data).toMatchObject({ origin: "agent", status: "review", slug: "combien-coute-l-examen-cissp" });
-    const refused = await saveBlogPost(input({ status: "published" }), { origin: "agent", now: NOW });
-    expect(refused).toEqual({ ok: false, error: expect.stringMatching(/seul Ben/) });
+    expect(db.blogPost.create.mock.calls[0][0].data).toMatchObject({ origin: "ben", status: "review", slug: "combien-coute-l-examen-cissp" });
+    expect(db.blogPostRevision.create).toHaveBeenCalledWith({ data: expect.objectContaining({ postId: 7, action: "create", actor: "ben" }) });
+    expect(db.actionLog.create).toHaveBeenCalledWith({ data: expect.objectContaining({ type: "blog_create" }) });
   });
 
-  it("refuse à l'agent de toucher un article en ligne, et garde son adresse quand Ben le modifie", async () => {
+  it("bloque la publication par Ben aussi quand le contrôle trouve une erreur", async () => {
+    db.blogPost.findUnique.mockResolvedValue(null);
+    const refused = await saveBlogPost(input({ status: "published", body: `${words(320)} [cassé](/page-inexistante)` }), { now: NOW });
+    expect(refused.ok).toBe(false);
+    expect(refused.ok === false && refused.report?.errors.map((e) => e.code)).toContain("link_broken");
+    expect(db.blogPost.create).not.toHaveBeenCalled();
+  });
+
+  it("garde l'adresse d'un article en ligne quand Ben le modifie", async () => {
     const online = { id: 3, site: "cissp", slug: "ancienne-adresse", status: "published", publishAt: new Date("2026-12-01T07:00:00Z") };
     db.blogPost.findUnique.mockResolvedValue(online);
-    const agent = await saveBlogPost(input({ status: "review" }), { id: 3, origin: "agent", now: NOW });
-    expect(agent.ok).toBe(false);
     db.blogPost.update.mockImplementation(async ({ data }) => ({ ...online, ...data }));
-    const ben = await saveBlogPost(input({ status: "published", title: "Un tout autre titre pour cet article" }), { id: 3, origin: "ben", now: NOW });
+    const ben = await saveBlogPost(input({ status: "published", title: "Un tout autre titre pour cet article" }), { id: 3, now: NOW });
     expect(ben.ok).toBe(true);
     expect(db.blogPost.update.mock.calls[0][0].data.slug).toBe("ancienne-adresse");
+    expect(db.blogPost.update.mock.calls[0][0].data.publishedBy).toBeUndefined();
   });
 
   it("trouve une adresse libre quand le titre est déjà pris", async () => {
     db.blogPost.findUnique.mockImplementation(async ({ where }) => (where.site_slug?.slug === "combien-coute-l-examen-cissp" ? { id: 99 } : null));
     db.blogPost.create.mockImplementation(async ({ data }) => ({ id: 8, ...data }));
-    await saveBlogPost(input(), { origin: "ben", now: NOW });
+    await saveBlogPost(input(), { now: NOW });
     expect(db.blogPost.create.mock.calls[0][0].data.slug).toBe("combien-coute-l-examen-cissp-2");
   });
 });
