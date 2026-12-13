@@ -1278,6 +1278,8 @@ model McpRequest {
   tool       String?   @db.VarChar(64)
   /// How many times its agent amended it while it waited.
   revisions  Int       @default(0)
+  /// A supervisor edited this draft: never execute by automated delegation.
+  humanReviewRequired Boolean @default(false) @map("human_review_required")
   createdAt  DateTime  @default(now()) @map("created_at")
 
   @@index([status, createdAt])
