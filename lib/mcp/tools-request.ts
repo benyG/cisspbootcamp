@@ -1,4 +1,6 @@
-import { followupTextProblems } from "@/lib/marketing/followup-policy";
+import { bookingLinkProblems, followupTextProblems } from "@/lib/marketing/followup-policy";
+import { env } from "@/lib/env";
+import { iaUrl } from "@/lib/ia-domain";
 import { z } from "zod/v4";
 
 import { PAYMENT_MODES } from "@/lib/admin-ops/sensitive";
@@ -105,7 +107,7 @@ export const requestEmail = defineTool({
     const lead = await prisma.lead.findUnique({ where: { id: args.leadId } });
     if (!lead) throw new ToolError(`Aucun prospect n°${args.leadId}.`);
     if (!lead.consentAt || lead.unsubscribedAt) throw new ToolError("Cette personne n'a pas accepté d'être recontactée.");
-    const problems = followupTextProblems(args.text, "submitted");
+    const problems = [...followupTextProblems(args.text, "submitted"), ...bookingLinkProblems(args.text, [`${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/rdv`, iaUrl("/ia/rdv", env.NEXT_PUBLIC_APP_URL)])];
     if (problems.length) throw new ToolError(`Relance à corriger : ${problems.join(" ; ")}`);
     return prepare("email", args, [`À ${fullName(lead)} <${lead.email}>`, `Objet : ${args.subject}`, "", args.text], ctx);
   },
