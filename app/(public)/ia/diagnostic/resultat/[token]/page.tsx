@@ -54,6 +54,7 @@ export default async function IaResultPage({ params }: { params: Promise<{ token
           ) : (
             <Link href={iaPath("/ia#programme")} className={btnPrimary}>Voir le programme et le prix</Link>
           )}
+          <Link href={iaPath(`/ia/rdv?motif=formation&d=${token}`)} className={btnGhost}>Échanger 10 minutes avec nous</Link>
           <Link href={iaPath("/ia/diagnostic")} className={btnGhost}>Refaire le diagnostic</Link>
         </div>
         <p className="text-[.85rem] text-muted">Ce résultat vous a aussi été envoyé par e-mail.{hasEntries ? "" : " Nous vous écrivons dès l’ouverture des inscriptions."}</p>

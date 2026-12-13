@@ -36,6 +36,7 @@ export function IaFooter() {
           <Link href={iaPath("/ia")} className="underline underline-offset-4">La formation</Link>
           <Link href={iaPath("/ia/entreprises")} className="underline underline-offset-4">Entreprises</Link>
           <Link href={iaPath("/ia/diagnostic")} className="underline underline-offset-4">Diagnostic</Link>
+          <Link href={iaPath("/ia/rdv")} className="underline underline-offset-4">Échanger 10 minutes</Link>
           <Link href="/confidentialite" className="underline underline-offset-4">Confidentialité</Link>
         </span>
       </div>

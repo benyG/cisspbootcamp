@@ -174,7 +174,7 @@ export const upcomingCalls = defineTool({
       orderBy: { startsAt: "asc" },
       select: { id: true, kind: true, startsAt: true, endsAt: true, timezone: true, meetUrl: true, lead: { select: { id: true, firstName: true, lastName: true, email: true, whatsapp: true, heatScore: true, readiness: true, goals: true } } },
     });
-    return rows.map((b) => ({ bookingId: b.id, type: b.kind === "discovery" ? "appel découverte" : "séance de conseil", debut: b.startsAt, fin: b.endsAt, fuseauProspect: b.timezone, meet: b.meetUrl, prospect: { id: b.lead.id, nom: fullName(b.lead), email: b.lead.email, whatsapp: b.lead.whatsapp, chaleur: b.lead.heatScore, preparation: b.lead.readiness, objectifs: b.lead.goals } }));
+    return rows.map((b) => ({ bookingId: b.id, type: b.kind === "discovery" ? "appel découverte" : b.kind === "ia_call" ? "échange Bâtisseur IA (10 min)" : b.kind === "enterprise" ? "appel de cadrage Entreprises IA" : "séance de conseil", debut: b.startsAt, fin: b.endsAt, fuseauProspect: b.timezone, meet: b.meetUrl, prospect: { id: b.lead.id, nom: fullName(b.lead), email: b.lead.email, whatsapp: b.lead.whatsapp, chaleur: b.lead.heatScore, preparation: b.lead.readiness, objectifs: b.lead.goals } }));
   },
 });
 
