@@ -88,7 +88,9 @@ Chaque outil vérifie ce qu'il peut, écrit en clair ce qui va se passer et cré
 | `request_cohort_send` | Documents de préparation ou invitations aux séances, aux inscrits payés | Cohorte › Documents, Sessions |
 | `request_price_change` | Change le montant d'un programme pour un palier | Paramètres › Prix |
 | `request_deletion` | Supprime un prospect (RGPD) ou une cohorte vide ou dont les inscrits sont déplacés | Fiche › Supprimer, Cohorte › Supprimer |
-| `list_requests` | (lecture) Les demandes en attente et le résultat des dernières | — |
+| `list_requests` | (lecture) Les demandes en attente et le résultat des dernières ; pour les vôtres encore en attente, l'outil qui les a préparées et leurs arguments actuels (`status: pending` pour ne voir qu'elles) | — |
+
+**Modifier une demande en attente (13/12).** Quand Ben n'est pas d'accord sur un point, l'agent rappelle l'outil qui a préparé la demande avec tous ses arguments corrigés et `replaces: <numéro>`. Les vérifications sont refaites, la demande garde son numéro et sa délégation, son délai repart, et l'admin affiche « modifiée par l'agent ». Seul l'agent qui l'a préparée peut la modifier, et seulement tant qu'elle attend Ben ; `replaces` est refusé sur un outil qui ne prépare pas de demande.
 
 Le statut `paid` ne vient donc jamais de Claude : il vient du clic de Ben sur la demande, qui est sa confirmation manuelle (CLAUDE.md, Paiement).
 

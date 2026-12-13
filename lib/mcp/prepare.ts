@@ -3,7 +3,8 @@ import { PROGRAMS, type ProgramCode } from "@/lib/programs";
 
 import type { ToolContext } from "./protocol";
 import { applyDelegation } from "./delegation-server";
-import { KIND_LABEL, type RequestKind, createRequest } from "./requests";
+import { ToolError } from "./protocol";
+import { KIND_LABEL, type RequestKind, createRequest, reviseRequest } from "./requests";
 
 /**
  * What every request tool returns (lot 3): the request is written, in
@@ -19,12 +20,20 @@ export const REVIEW_URL = () => `${env.NEXT_PUBLIC_APP_URL.replace(/\/+$/, "")}/
 
 export async function prepare(kind: RequestKind, payload: unknown, lines: string[], ctx: ToolContext) {
   const summary = [KIND_LABEL[kind] ?? kind, ...lines].join("\n");
-  const row = await createRequest(kind, payload, summary, ctx.clientName, ctx.now);
+  // `replaces`: the agent amends its own pending request instead of preparing a second one.
+  let row: { id: number; expiresAt: Date };
+  if (ctx.replaces) {
+    const revised = await reviseRequest(ctx.replaces, kind, payload, summary, ctx.clientName, ctx.now, ctx.tool);
+    if (!revised.ok) throw new ToolError(revised.error);
+    row = revised.row;
+  } else row = await createRequest(kind, payload, summary, ctx.clientName, ctx.now, ctx.tool);
+  const amended = ctx.replaces ? { modifiee: true } : {};
   // Ben's delegation for this kind (Admin › Prise MCP › Délégation): it may run now.
   const outcome = await applyDelegation({ id: row.id, kind, summary, payload, clientName: ctx.clientName }, ctx.now);
   if (outcome.by !== "ben") {
     return {
       demande: row.id,
+      ...amended,
       statut: outcome.ok ? "exécutée" : "échec à l'exécution",
       decidePar: outcome.by === "agent" ? "délégation : agent seul" : "délégation : agent validateur",
       resultat: outcome.message,
@@ -34,11 +43,12 @@ export async function prepare(kind: RequestKind, payload: unknown, lines: string
   }
   return {
     demande: row.id,
+    ...amended,
     statut: "en attente de validation par Ben",
     resume: summary,
     ...(outcome.note ? { note: outcome.note } : {}),
     aValider: REVIEW_URL(),
     expire: row.expiresAt,
-    rappel: "Rien n'est fait tant que Ben n'a pas cliqué « Valider ». Suivez-la avec list_requests.",
+    rappel: "Rien n'est fait tant que Ben n'a pas cliqué « Valider ». Suivez-la avec list_requests ; pour la modifier, rappelez le même outil avec replaces: " + row.id + ".",
   };
 }

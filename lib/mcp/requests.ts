@@ -116,15 +116,48 @@ async function execute(kind: string, raw: unknown, now: Date): Promise<OpResult>
   return def.execute(def.payload.parse(raw) as never, now);
 }
 
-export async function createRequest(kind: RequestKind, payload: unknown, summary: string, clientName: string, now = new Date()) {
+export async function createRequest(kind: RequestKind, payload: unknown, summary: string, clientName: string, now = new Date(), tool?: string) {
   const def = REQUEST_REGISTRY[kind];
   if (!def) throw new Error(`Type de demande inconnu : ${kind}`);
   const data = def.payload.parse(payload);
   const row = await prisma.mcpRequest.create({
-    data: { kind, payload: data as object, summary, clientName, expiresAt: new Date(now.getTime() + REQUEST_TTL_DAYS * 86_400_000) },
+    data: { kind, payload: data as object, summary, clientName, tool: tool ?? null, expiresAt: new Date(now.getTime() + REQUEST_TTL_DAYS * 86_400_000) },
     select: { id: true, expiresAt: true },
   });
   return row;
+}
+
+/** Pure: why an agent may not amend this request, or null when it may. */
+export function revisionRefusal(row: { status: string; expiresAt: Date; clientName: string; kind: string; tool: string | null }, kind: string, clientName: string, tool: string | undefined, now: Date): string | null {
+  if (row.status !== "pending" || row.expiresAt <= now) return "Cette demande n'est plus en attente (déjà traitée, refusée ou expirée) : préparez-en une nouvelle, sans replaces.";
+  if (row.clientName !== clientName) return "Cette demande a été préparée par un autre agent : seul son auteur peut la modifier.";
+  if (row.kind !== kind) return `Cette demande est de type « ${KIND_LABEL[row.kind] ?? row.kind} » : rappelez l'outil qui l'a préparée${row.tool ? ` (${row.tool})` : ""}, avec replaces.`;
+  if (row.tool && tool && row.tool !== tool) return `Cette demande a été préparée par l'outil ${row.tool} : rappelez-le, avec replaces.`;
+  return null;
+}
+
+/**
+ * The agent amends its own pending request (Ben, 13/12: « je dois pouvoir lui
+ * demander de modifier ça »): same kind, same checks as a new one, the same
+ * request number, a fresh expiry; Ben sees that it was amended.
+ */
+export async function reviseRequest(id: number, kind: RequestKind, payload: unknown, summary: string, clientName: string, now = new Date(), tool?: string) {
+  const def = REQUEST_REGISTRY[kind];
+  if (!def) throw new Error(`Type de demande inconnu : ${kind}`);
+  const row = await prisma.mcpRequest.findUnique({ where: { id }, select: { status: true, expiresAt: true, clientName: true, kind: true, tool: true, reviewNote: true, revisions: true } });
+  if (!row) return { ok: false as const, error: `Aucune demande n°${id}.` };
+  const refusal = revisionRefusal(row, kind, clientName, tool, now);
+  if (refusal) return { ok: false as const, error: refusal };
+  const data = def.payload.parse(payload);
+  const note = `Modifiée par l'agent ${clientName} le ${now.toISOString().slice(0, 16).replace("T", " ")} UTC (version ${row.revisions + 2}).`;
+  // Claimed on its state: a request Ben decides meanwhile is not rewritten under him.
+  const updated = await prisma.mcpRequest.updateMany({
+    where: { id, status: "pending" },
+    data: { payload: data as object, summary, tool: tool ?? row.tool, revisions: { increment: 1 }, reviewNote: row.reviewNote ? `${row.reviewNote}\n${note}` : note, expiresAt: new Date(now.getTime() + REQUEST_TTL_DAYS * 86_400_000) },
+  });
+  if (!updated.count) return { ok: false as const, error: "Ben vient de traiter cette demande : préparez-en une nouvelle, sans replaces." };
+  await prisma.actionLog.create({ data: { type: "mcp_request_revised", payload: { requestId: id, kind, clientName } } }).catch(() => undefined);
+  return { ok: true as const, row: { id, expiresAt: new Date(now.getTime() + REQUEST_TTL_DAYS * 86_400_000) } };
 }
 
 /**

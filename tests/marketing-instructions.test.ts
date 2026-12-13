@@ -47,7 +47,8 @@ describe("consignes de rédaction (rapport du 03/12)", () => {
   });
 
   it("relance et animation : sans pression, et lisible sans le post", () => {
-    expect(PROMPT_RELANCE).toContain("évite toute pression artificielle");
+    // Reworded with the commercial follow-ups (#182): still no pressure and no artificial urgency.
+    expect(PROMPT_RELANCE).toContain("de pression, d'urgence artificielle");
     expect(PROMPT_ANIMATION).toContain("quelqu’un qui n’a pas lu le post");
   });
 });
