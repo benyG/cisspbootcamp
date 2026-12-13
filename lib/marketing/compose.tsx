@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { ImageResponse } from "next/og";
 
-import { BRAND_COLORS as C, CANVAS, brandKit, headlineParts, headlineSize } from "./brand";
+import { CANVAS, brandKit, headlineParts, headlineSize, paletteFor } from "./brand";
 import { iaDomain } from "@/lib/ia-domain";
 
 import type { ImageLayout } from "./image-look";
@@ -25,10 +25,13 @@ let fonts: Promise<[Buffer, Buffer]> | null = null;
 const loadFonts = () => (fonts ??= Promise.all([readFile(join(FONT_DIR, "inter-tight-800-latin.woff")), readFile(join(FONT_DIR, "inter-600-latin.woff"))]));
 
 /** kind: the Bâtisseur IA visuals carry one dot per journée and their own signature. layout: where the headline sits (image-look.ts). */
-export type ComposeInput = { photo: Uint8Array; photoType: string; channel: Channel; headline: string; keyword: string; kind?: MarketingKind; layout?: ImageLayout };
+export type ComposeInput = { photo: Uint8Array; photoType: string; channel: Channel; headline: string; keyword: string; kind?: MarketingKind; layout?: ImageLayout; size?: { width: number; height: number } };
 
 export async function composeVisual(input: ComposeInput): Promise<Uint8Array> {
-  const { width, height } = CANVAS[input.channel];
+  const { width, height } = input.size ?? CANVAS[input.channel];
+  // The brand's own colours (Ben, 13/12/2026): CISSP green, or Bâtisseur IA green with the tape yellow on lines and dots.
+  const P = paletteFor(input.kind);
+  const C = { night: P.night, night2: P.night2, paper: P.paper, green: P.keyword, greenDeep: P.keywordOnLight, rule: P.rule };
   const [display, sans] = await loadFonts();
   const pad = Math.round(width * 0.074);
   const src = `data:${input.photoType};base64,${Buffer.from(input.photo).toString("base64")}`;
@@ -50,8 +53,8 @@ export async function composeVisual(input: ComposeInput): Promise<Uint8Array> {
     ) : null;
   const dots = (
     <div style={{ display: "flex", position: "relative", alignItems: "center", justifyContent: "space-between", height: dot * 2, marginBottom: Math.round(width * 0.035) }}>
-      <div style={{ position: "absolute", left: 0, right: 0, top: dot - 1, height: 2, backgroundColor: C.green, opacity: 0.55 }} />
-      {Array.from({ length: kit.dots }, (_, i) => <div key={i} style={{ width: dot, height: dot, borderRadius: dot, backgroundColor: C.green }} />)}
+      <div style={{ position: "absolute", left: 0, right: 0, top: dot - 1, height: 2, backgroundColor: C.rule, opacity: 0.55 }} />
+      {Array.from({ length: kit.dots }, (_, i) => <div key={i} style={{ width: dot, height: dot, borderRadius: dot, backgroundColor: C.rule }} />)}
     </div>
   );
   const signature = (
@@ -69,7 +72,7 @@ export async function composeVisual(input: ComposeInput): Promise<Uint8Array> {
       <div style={fill}>
         <div style={{ ...fill, backgroundImage: `linear-gradient(180deg, ${C.night} 0%, rgba(7,26,51,0.86) 26%, rgba(7,26,51,0) 50%, rgba(7,26,51,0) 66%, rgba(7,26,51,0.9) 100%)` }} />
         <div style={{ position: "absolute", left: pad, right: pad, top: pad, display: "flex", flexDirection: "column" }}>
-          <div style={{ display: "flex", width: Math.round(width * 0.12), height: Math.round(width * 0.012), backgroundColor: C.green, marginBottom: Math.round(width * 0.04) }} />
+          <div style={{ display: "flex", width: Math.round(width * 0.12), height: Math.round(width * 0.012), backgroundColor: C.rule, marginBottom: Math.round(width * 0.04) }} />
           {headline(C.paper, 0)}
         </div>
         <div style={{ position: "absolute", left: pad, right: pad, bottom: pad, display: "flex", flexDirection: "column" }}>{dots}{signature}</div>
@@ -80,7 +83,7 @@ export async function composeVisual(input: ComposeInput): Promise<Uint8Array> {
       <div style={fill}>
         <div style={{ position: "absolute", top: 0, left: 0, width: Math.round(width * 0.46), height, display: "flex", backgroundColor: C.night }} />
         <div style={{ position: "absolute", top: 0, left: Math.round(width * 0.46), width: Math.round(width * 0.12), height, display: "flex", backgroundImage: `linear-gradient(90deg, ${C.night} 0%, rgba(7,26,51,0) 100%)` }} />
-        <div style={{ position: "absolute", top: 0, left: Math.round(width * 0.46) - 6, width: 6, height, display: "flex", backgroundColor: C.green }} />
+        <div style={{ position: "absolute", top: 0, left: Math.round(width * 0.46) - 6, width: 6, height, display: "flex", backgroundColor: C.rule }} />
         <div style={{ position: "absolute", left: pad, width: Math.round(width * 0.46) - pad * 1.6, top: pad, bottom: pad, display: "flex", flexDirection: "column", justifyContent: "center" }}>{headline(C.paper, 0)}</div>
         <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: Math.round(height * 0.24), display: "flex", backgroundImage: `linear-gradient(180deg, rgba(7,26,51,0) 0%, rgba(7,26,51,0.9) 65%)` }} />
         <div style={{ position: "absolute", left: pad, right: pad, bottom: pad, display: "flex", flexDirection: "column" }}>{dots}{signature}</div>
@@ -90,7 +93,7 @@ export async function composeVisual(input: ComposeInput): Promise<Uint8Array> {
     overlay = (
       <div style={fill}>
         <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: Math.round(height * 0.42), display: "flex", backgroundColor: C.night }} />
-        <div style={{ position: "absolute", left: 0, right: 0, bottom: Math.round(height * 0.42), height: 6, display: "flex", backgroundColor: C.green }} />
+        <div style={{ position: "absolute", left: 0, right: 0, bottom: Math.round(height * 0.42), height: 6, display: "flex", backgroundColor: C.rule }} />
         <div style={{ position: "absolute", left: pad, right: pad, bottom: pad, top: height - Math.round(height * 0.42) + pad, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
           {headline(C.paper, 0)}
           <div style={{ display: "flex", flexDirection: "column" }}>{dots}{signature}</div>
@@ -102,7 +105,7 @@ export async function composeVisual(input: ComposeInput): Promise<Uint8Array> {
       <div style={fill}>
         <div style={{ ...fill, backgroundImage: `linear-gradient(180deg, rgba(7,26,51,0.3) 0%, rgba(7,26,51,0) 30%, rgba(7,26,51,0) 55%, rgba(7,26,51,0.9) 88%, ${C.night} 100%)` }} />
         <div style={{ position: "absolute", left: pad, right: pad, bottom: pad, display: "flex", flexDirection: "column" }}>
-          <div style={{ display: "flex", flexDirection: "column", alignSelf: "flex-start", maxWidth: Math.round(width * 0.8), backgroundColor: C.paper, borderRadius: Math.round(width * 0.02), padding: `${Math.round(width * 0.045)}px ${Math.round(width * 0.05)}px`, marginBottom: Math.round(width * 0.05), borderLeft: `${Math.round(width * 0.012)}px solid ${C.green}` }}>
+          <div style={{ display: "flex", flexDirection: "column", alignSelf: "flex-start", maxWidth: Math.round(width * 0.8), backgroundColor: C.paper, borderRadius: Math.round(width * 0.02), padding: `${Math.round(width * 0.045)}px ${Math.round(width * 0.05)}px`, marginBottom: Math.round(width * 0.05), borderLeft: `${Math.round(width * 0.012)}px solid ${C.rule}` }}>
             {headline(C.night, 0)}
           </div>
           {dots}{signature}

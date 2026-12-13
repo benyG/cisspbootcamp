@@ -233,7 +233,8 @@ export function checkArticle(input: CheckInput, ctx: CheckContext): CheckReport 
   // Image.
   if (input.imageUrl && !input.imageAlt?.trim()) add("error", "image_alt_missing", "L’image n’a pas de texte alternatif.");
   if (input.imageUrl && !/^https:\/\//.test(input.imageUrl)) add("error", "image_not_https", "L’image doit être servie en https.");
-  if (!input.imageUrl) add("recommendation", "no_image", "Pas d’image de couverture : la carte du site sera utilisée au partage.");
+  // Every article has its image (Ben, 13/12/2026): blog_image makes it in the brand's colours.
+  if (!input.imageUrl) add("error", "no_image", "Pas d’image d’accompagnement : générez-la avec blog_image (scène, texte alternatif), aux couleurs de la marque.");
 
   // Indexability of the address.
   const path = blogPath(input.site, slug);

@@ -3,7 +3,9 @@ import { z } from "zod/v4";
 import { SITES, SITE_KEYS, STATUSES, type BlogSite, type BlogStatus, blogPath, isOnline } from "@/lib/blog";
 import { BlogAgentError, type DraftFields, draftAsAgent, loadGrants, publishAsAgent, requireScope, restoreAsAgent, unpublishAsAgent, updateAsAgent } from "@/lib/blog-agent-server";
 import { can } from "@/lib/blog-permissions";
+import { generateBlogCover } from "@/lib/blog-image-server";
 import { blogPerformance, editorialGuide, seoAudit, seoOverview } from "@/lib/blog-seo-server";
+import { HEADLINE_MAX } from "@/lib/marketing/brand";
 import { type Actor, checkPost, revisionsOf, verifyOnline } from "@/lib/blog-server";
 import { siteInfo } from "@/lib/blog-site-server";
 import { prisma } from "@/lib/db";
@@ -42,7 +44,7 @@ const content = {
   question: z.string().trim().max(240).optional().describe("L’intention de recherche : la question à laquelle l’article répond"),
   keyword: z.string().trim().max(120).optional().describe("Le mot-clé principal, distinct de ceux des articles en ligne"),
   body: z.string().trim().max(60_000).optional().describe("Le texte en Markdown (## et ###, jamais #), voir blog_guide"),
-  imageUrl: z.string().trim().max(500).optional().describe("Image d’illustration, adresse https"),
+  imageUrl: z.string().trim().max(500).optional().describe("Image d’illustration, adresse https ; préférez blog_image, qui la génère aux couleurs de la marque"),
   imageAlt: z.string().trim().max(200).optional().describe("Description de l’image (obligatoire avec une image)"),
 };
 
@@ -149,6 +151,21 @@ export const blogDraft = defineTool({
   run: ({ id: postId, site, idempotencyKey, ...fields }, ctx) => guard(() => draftAsAgent(actorOf(ctx), { id: postId, site, idempotencyKey, ...(fields as DraftFields) }, ctx.now)),
 });
 
+export const blogImage = defineTool({
+  name: "blog_image",
+  title: "Blog : image d’accompagnement",
+  description: `Génère l’image d’un article (obligatoire avant toute publication) : une photographie réaliste décrite par scene, dans les règles et les couleurs de la marque du blog, mise en page dans un des trois modèles validés de cette marque, tiré au hasard (CISSP Bootcamp : panneau nuit, carte blanche, fond vert clair ; Bâtisseur IA : plan de nuit, fiche de plan, photo et ruban), avec le titre (headline, ${HEADLINE_MAX} caractères au plus, le titre de l’article par défaut), un mot en couleur (keyword) et la signature, au format 1200×630. L’image est servie sur le domaine du blog et posée sur l’article avec son texte alternatif (alt). Une à deux minutes. Permission blog:write (blog:update_published si l’article est en ligne).`,
+  level: "write",
+  input: z.object({
+    id,
+    scene: z.string().trim().min(15).max(650).describe("La photo en une ou deux phrases : qui, où, quelle action ; ni texte, ni logo, ni cliché (cadenas, hacker, robot)"),
+    alt: z.string().trim().min(10).max(200).describe("Le texte alternatif : ce que montre l’image, pour les lecteurs d’écran et Google"),
+    headline: z.string().trim().min(3).max(HEADLINE_MAX).optional(),
+    keyword: z.string().trim().max(60).optional().describe("Le mot du titre à mettre en couleur"),
+  }),
+  run: ({ id: postId, scene, alt, headline, keyword }, ctx) => guard(() => generateBlogCover(actorOf(ctx), postId, { scene, alt, headline, keyword }, ctx.now)),
+});
+
 export const blogPublish = defineTool({
   name: "blog_publish",
   title: "Blog : publier ou programmer",
@@ -236,4 +253,4 @@ export const seoAuditTool = defineTool({
     }),
 });
 
-export const BLOG_TOOLS: readonly ToolDef[] = [blogGuide, blogPosts, blogCheck, blogDraft, blogPublish, blogUpdate, blogUnpublish, blogPerformanceTool, seoOverviewTool, seoAuditTool];
+export const BLOG_TOOLS: readonly ToolDef[] = [blogGuide, blogPosts, blogCheck, blogDraft, blogImage, blogPublish, blogUpdate, blogUnpublish, blogPerformanceTool, seoOverviewTool, seoAuditTool];
