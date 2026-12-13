@@ -15,6 +15,7 @@ import { prisma } from "@/lib/db";
 import { DEFAULT_DAILY_CAP, LEVELS, type Level, MAX_DAILY_CAP, chosenLevel } from "@/lib/mcp/delegation";
 import { loadDelegation, saveDelegation } from "@/lib/mcp/delegation-server";
 import { REQUEST_KINDS, decideRequest } from "@/lib/mcp/requests";
+import { editRequest } from "@/lib/mcp/request-edit";
 
 async function requireAdmin() {
   const session = await auth();
@@ -100,4 +101,22 @@ export async function saveBlogGrantsAction(formData: FormData) {
   await prisma.actionLog.create({ data: { type: "blog_grants", payload: { clients: shown.data, ...limits.data, by: "ben" } } }).catch(() => undefined);
   revalidatePath("/admin/mcp/blog");
   redirect("/admin/mcp/blog?ok=" + encodeURIComponent("Permissions enregistrées : elles s’appliquent dès le prochain appel de chaque agent."));
+}
+
+/** « Enregistrer » or « Enregistrer et valider » on a request Ben edited (Ben, 13/12/2026). */
+export async function editMcpRequestAction(formData: FormData) {
+  await requireAdmin();
+  const requestId = Number(formData.get("requestId"));
+  if (!Number.isInteger(requestId) || requestId <= 0) redirect("/admin/mcp/demandes");
+  const values = Object.fromEntries([...formData.entries()].filter(([k]) => k.startsWith("f:")).map(([k, v]) => [k.slice(2), String(v)]));
+  const edited = await editRequest(requestId, values);
+  if (!edited.ok) redirect(`/admin/mcp/demandes?erreur=${encodeURIComponent(`Demande n°${requestId} : ${edited.error}`)}`);
+  if (formData.get("then") !== "approve") {
+    revalidatePath("/admin/mcp/demandes");
+    redirect(`/admin/mcp/demandes?ok=${encodeURIComponent(`Demande n°${requestId} : ${edited.message}`)}`);
+  }
+  const result = await decideRequest(requestId, true);
+  revalidatePath("/admin");
+  revalidatePath("/admin/mcp/demandes");
+  redirect(`/admin/mcp/demandes?${result.ok ? "ok" : "erreur"}=${encodeURIComponent(`Demande n°${requestId} : ${result.ok ? `modifiée puis validée. ${result.message}` : result.error}`)}`);
 }

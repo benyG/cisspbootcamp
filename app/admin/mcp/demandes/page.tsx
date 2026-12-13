@@ -2,9 +2,10 @@ import { ShieldCheck } from "lucide-react";
 import Link from "next/link";
 
 import { prisma } from "@/lib/db";
+import { currentValues, editableFields } from "@/lib/mcp/request-edit";
 import { KIND_LABEL, expireRequests } from "@/lib/mcp/requests";
 
-import { decideMcpRequestAction } from "../actions";
+import { decideMcpRequestAction, editMcpRequestAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 // A validated request may publish on LinkedIn or send a batch of e-mails.
@@ -31,12 +32,13 @@ export default async function McpRequestsPage({ searchParams }: { searchParams: 
     prisma.mcpRequest.findMany({ where: { status: "pending" }, orderBy: { createdAt: "asc" } }),
     prisma.mcpRequest.findMany({ where: { status: { not: "pending" } }, orderBy: { createdAt: "desc" }, take: 15 }),
   ]);
+  const editing = new Map(await Promise.all(pending.filter((r) => editableFields(r.kind, r.payload).length).map(async (r) => [r.id, { fields: editableFields(r.kind, r.payload), values: await currentValues(r.kind, r.payload) }] as const)));
 
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-5 py-8">
       <Link href="/admin/mcp" className="text-sm text-muted">← Prise MCP</Link>
       <h1 className="mt-3 flex items-center gap-2 text-2xl font-bold"><ShieldCheck className="size-6 shrink-0 text-accent" aria-hidden />Demandes de Claude à valider</h1>
-      <p className="mt-1 text-sm text-muted">Paiements, envois, publication immédiate, prix, suppressions : Claude les prépare, rien ne se fait sans votre clic, sauf ce que vous avez délégué (<Link href="/admin/mcp/delegation" className="underline">Délégation</Link>). Une demande non traitée expire au bout de 7 jours.</p>
+      <p className="mt-1 text-sm text-muted">Paiements, envois, publication immédiate, prix, suppressions : Claude les prépare, rien ne se fait sans votre clic, sauf ce que vous avez délégué (<Link href="/admin/mcp/delegation" className="underline">Délégation</Link>). Les e-mails, messages et posts se modifient avant de valider. Une demande non traitée expire au bout de 7 jours.</p>
       {ok && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{ok}</p>}
       {erreur && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{erreur}</p>}
 
@@ -50,7 +52,29 @@ export default async function McpRequestsPage({ searchParams }: { searchParams: 
               <li key={r.id} className="rounded-xl border border-line border-l-4 border-l-amber-400 bg-white p-4">
                 <p className="text-xs font-semibold tracking-wide text-muted uppercase">N°{r.id} · {title} · {r.clientName} · {when.format(r.createdAt)}</p>
                 <p className="mt-2 text-sm whitespace-pre-line break-words">{lines.join("\n")}</p>
-                {r.reviewNote && <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900">{r.reviewNote}</p>}
+                {r.reviewNote && <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs whitespace-pre-line text-amber-900">{r.reviewNote}</p>}
+                {editing.has(r.id) && (
+                  <details className="mt-3 rounded-lg border border-line">
+                    <summary className="cursor-pointer px-3 py-2 text-sm font-semibold">Modifier avant de valider</summary>
+                    <form action={editMcpRequestAction} className="grid gap-2 border-t border-line p-3">
+                      <input type="hidden" name="requestId" value={r.id} />
+                      {editing.get(r.id)!.fields.map((f) => (
+                        <label key={f.key} className="grid gap-1 text-sm">
+                          <span className="font-semibold">{f.label}</span>
+                          {f.rows > 1 ? (
+                            <textarea name={`f:${f.key}`} rows={f.rows} maxLength={f.max} defaultValue={editing.get(r.id)!.values[f.key]} className="rounded-lg border border-line px-3 py-2 text-base" />
+                          ) : (
+                            <input name={`f:${f.key}`} maxLength={f.max} defaultValue={editing.get(r.id)!.values[f.key]} className="rounded-lg border border-line px-3 py-2 text-base" />
+                          )}
+                        </label>
+                      ))}
+                      <div className="flex flex-wrap gap-2">
+                        <button name="then" value="approve" className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Enregistrer et valider</button>
+                        <button name="then" value="save" className="rounded-lg border border-line px-4 py-2 text-sm font-semibold">Enregistrer</button>
+                      </div>
+                    </form>
+                  </details>
+                )}
                 <div className="mt-3 flex flex-wrap gap-2">
                   <form action={decideMcpRequestAction}><input type="hidden" name="requestId" value={r.id} /><input type="hidden" name="decision" value="approve" /><button className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Valider</button></form>
                   <form action={decideMcpRequestAction}><input type="hidden" name="requestId" value={r.id} /><input type="hidden" name="decision" value="reject" /><button className="rounded-lg border border-line px-4 py-2 text-sm font-semibold">Refuser</button></form>

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { headers } from "next/headers";
 
 import { Catalogue } from "@/components/ia/entreprises/Catalogue";
@@ -107,6 +108,7 @@ export default async function EntreprisesPage() {
               <div className="hero-cta" id="cadrage">
                 <a className="btn btn-go btn-big" href="#demande">Échangeons sur vos besoins</a>
                 <a className="btn btn-line" href="#catalogue">Explorer les cas d’usage</a>
+                <Link className="btn btn-line" href={iaPath("/ia/rdv?motif=entreprise")}>Parler 10 minutes</Link>
               </div>
               <p className="hero-note">Premier échange de 30 minutes, gratuit et sans engagement.</p>
             </div>

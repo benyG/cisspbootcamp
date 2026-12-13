@@ -49,6 +49,8 @@ enum BookingKind {
   consulting
   /// The 30-minute scoping call of a Bâtisseur IA company request (Entreprises).
   enterprise
+  /// The 10-minute Bâtisseur IA call (batisseur-ia.com/rdv): a company or a future participant, on the discovery windows.
+  ia_call
 }
 
 /// What a cohort teaches (docs/OFFRES.md §3): the CISSP bootcamp, the

@@ -156,7 +156,7 @@ export async function bookEnterpriseCall(input: { token: string; start: Date; ti
       to: request.email,
       fromName: IA_TEAM,
       subject: `C’est confirmé : ${formatWhen(input.start, input.timezone)} · ${bookingCode(booking.id)}`,
-      text: confirmationText({ firstName: request.lead.firstName, start: input.start, timezone: input.timezone, meetUrl: event.meetUrl, rescheduleToken, unsubscribeToken: request.lead.unsubscribeToken, code: bookingCode(booking.id), what, signature: IA_SIGNATURE }),
+      text: confirmationText({ firstName: request.lead.firstName, start: input.start, timezone: input.timezone, meetUrl: event.meetUrl, rescheduleToken, unsubscribeToken: request.lead.unsubscribeToken, code: bookingCode(booking.id), what, signature: IA_SIGNATURE, ia: true }),
     }),
     sendEmail({
       to: env.ADMIN_EMAIL,

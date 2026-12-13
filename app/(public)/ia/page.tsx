@@ -99,6 +99,7 @@ export default async function IaPage() {
             <div className="hesitate" id="diagnostic">
               <p>Où en est votre entreprise, ou votre projet ?<span>5 questions, 3 minutes : votre niveau et jusqu’à trois tâches à examiner en priorité.</span></p>
               <Link className="btn btn-line" href={diagnostic}>Faire le diagnostic gratuit</Link>
+              <Link className="btn btn-line" href={iaPath("/ia/rdv?motif=formation")}>Échanger 10 minutes</Link>
             </div>
           </div>
         </section>

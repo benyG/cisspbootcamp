@@ -3,7 +3,7 @@
 import Link from "next/link";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { type ReactNode, useEffect, useMemo, useState, useTransition } from "react";
 
 import type { BookResult } from "@/lib/booking";
 import { formatSlotTime, groupSlotsByDay } from "@/lib/calendar/slots";
@@ -19,17 +19,21 @@ type Props = {
   submitLabel?: string;
   /** Shown when no slot is free; defaults to the 14-day discovery wording. */
   emptyMessage?: string;
-  /** Where to go once booked; defaults to the CISSP confirmation page. */
+  /** Where to go once booked ({token} is replaced by the booking's link); defaults to the CISSP confirmation page. */
   doneHref?: string;
+  /** The consent sentence of the contact form (Bâtisseur IA has its own); defaults to the CISSP one. */
+  consentLabel?: ReactNode;
+  /** An optional free question under the slots (Bâtisseur IA call). */
+  askNote?: string;
 };
 
-export type Contact = { firstName: string; lastName: string; email: string; consent: boolean };
+export type Contact = { firstName: string; lastName: string; email: string; consent: boolean; note?: string };
 
 /**
  * Slots in the prospect's own timezone, detected in the browser and shown
  * explicitly (SPECS A3). Chosen slot is re-validated server-side on submit.
  */
-export function SlotPicker({ slots, coachTimeZone, onBook, askContact, submitLabel, emptyMessage, doneHref }: Props) {
+export function SlotPicker({ slots, coachTimeZone, onBook, askContact, submitLabel, emptyMessage, doneHref, consentLabel, askNote }: Props) {
   const router = useRouter();
   const [timezone, setTimezone] = useState(coachTimeZone);
   const [chosen, setChosen] = useState<string | null>(null);
@@ -54,8 +58,8 @@ export function SlotPicker({ slots, coachTimeZone, onBook, askContact, submitLab
     if (!chosen) return;
     setError(null);
     startTransition(async () => {
-      const result = await onBook({ start: chosen, timezone, contact: askContact ? contact : undefined });
-      if (result.ok) router.push(doneHref ?? `/rdv/confirme?t=${result.rescheduleToken}`);
+      const result = await onBook({ start: chosen, timezone, contact: askContact || askNote ? contact : undefined });
+      if (result.ok) router.push(doneHref ? doneHref.replace("{token}", result.rescheduleToken) : `/rdv/confirme?t=${result.rescheduleToken}`);
       else setError(result.error);
     });
   };
@@ -114,11 +118,22 @@ export function SlotPicker({ slots, coachTimeZone, onBook, askContact, submitLab
           <label className="flex items-start gap-3 text-sm">
             <input type="checkbox" checked={contact.consent} onChange={(e) => setContact({ ...contact, consent: e.target.checked })} className="mt-1 size-5 shrink-0 accent-[var(--color-accent)]" />
             <span>
-              J&apos;accepte que Ben utilise ces informations pour organiser cet appel et me recontacter au sujet du bootcamp.{" "}
-              <Link href="/confidentialite" className="underline" target="_blank">Politique de confidentialité</Link>
+              {consentLabel ?? (
+                <>
+                  J&apos;accepte que Ben utilise ces informations pour organiser cet appel et me recontacter au sujet du bootcamp.{" "}
+                  <Link href="/confidentialite" className="underline" target="_blank">Politique de confidentialité</Link>
+                </>
+              )}
             </span>
           </label>
         </div>
+      )}
+
+      {askNote && chosen && (
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="font-semibold">{askNote}</span>
+          <textarea rows={3} maxLength={500} value={contact.note ?? ""} onChange={(e) => setContact({ ...contact, note: e.target.value })} className={input} />
+        </label>
       )}
 
       {error && <p className="text-sm text-red-700">{error}</p>}

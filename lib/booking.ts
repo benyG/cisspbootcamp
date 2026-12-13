@@ -1,4 +1,5 @@
-import { IA_SIGNATURE } from "@/lib/ia-brand";
+import { IA_SIGNATURE, IA_TEAM } from "@/lib/ia-brand";
+import { iaUrl } from "@/lib/ia-domain";
 import { randomUUID } from "node:crypto";
 
 import { CalendarNotConnectedError, cancelCallEvent, createCallEvent, fetchBusy, getCredential, moveCallEvent } from "@/lib/calendar/google";
@@ -30,7 +31,18 @@ export type SlotListing =
   | { available: true; slots: Date[]; coachTimeZone: string }
   | { available: false; reason: "not_connected" | "no_rules" | "calendar_error" };
 
-export type BookingKind = "discovery" | "consulting" | "enterprise";
+export type BookingKind = "discovery" | "consulting" | "enterprise" | "ia_call";
+
+/** The Bâtisseur IA call (Ben, 13/12/2026): 10 minutes, on the discovery windows and their 15-minute grid. */
+export const IA_CALL_MINUTES = 10;
+export const IA_MOTIVES = { entreprise: "Mon entreprise", formation: "La formation" } as const;
+export type IaMotive = keyof typeof IA_MOTIVES;
+
+/** Kinds that belong to Bâtisseur IA: signed by the team, sent under its name, never Ben's. */
+export const isIaKind = (kind: BookingKind) => kind === "enterprise" || kind === "ia_call";
+const ia = (kind: BookingKind) => (isIaKind(kind) ? { fromName: IA_TEAM } : {});
+const signatureOf = (kind: BookingKind) => (isIaKind(kind) ? IA_SIGNATURE : "Ben\nCoach CISSP");
+const lengthOf = (kind: BookingKind) => (kind === "ia_call" ? IA_CALL_MINUTES : SLOT_MINUTES);
 
 /** Which windows and which slot length: the free call, or a paid session of N minutes. */
 export type SlotFamily = { kind: "discovery" } | { kind: "consulting"; sessionMinutes: number };
@@ -77,7 +89,7 @@ export async function listSlots(now = new Date(), family: SlotFamily = DISCOVERY
   if (family.kind === "discovery") {
     // Weeks that already hold the cap of free contacts offer nothing more.
     const booked = await prisma.booking.findMany({
-      where: { kind: "discovery", status: "scheduled", startsAt: { gte: now } },
+      where: { kind: { in: ["discovery", "ia_call"] }, status: "scheduled", startsAt: { gte: now } },
       select: { startsAt: true },
     });
     slots = dropWeeksAtCap(slots, booked.map((b) => b.startsAt), FREE_CONTACT_WEEKLY_CAP, credential.timeZone);
@@ -104,7 +116,7 @@ export async function isSlotBookable(start: Date, now = new Date(), family: Slot
 /** The family a stored booking belongs to, from its kind and its length. */
 export function familyOf(booking: { kind: BookingKind; startsAt: Date; endsAt: Date }): SlotFamily {
   // A company's scoping call takes the consulting windows (Bâtisseur IA Entreprises).
-  if (booking.kind === "discovery") return DISCOVERY;
+  if (booking.kind === "discovery" || booking.kind === "ia_call") return DISCOVERY;
   return { kind: "consulting", sessionMinutes: Math.round((booking.endsAt.getTime() - booking.startsAt.getTime()) / 60_000) };
 }
 
@@ -112,6 +124,7 @@ export function familyOf(booking: { kind: BookingKind; startsAt: Date; endsAt: D
 export function describeBooking(booking: { kind: BookingKind; startsAt: Date; endsAt: Date }): string {
   const minutes = Math.round((booking.endsAt.getTime() - booking.startsAt.getTime()) / 60_000);
   if (booking.kind === "enterprise") return `notre appel de cadrage de ${minutes} minutes`;
+  if (booking.kind === "ia_call") return `notre échange de ${minutes} minutes`;
   return booking.kind === "consulting" ? `notre séance de conseil de ${minutes} minutes` : "notre appel de 15 minutes";
 }
 
@@ -133,7 +146,10 @@ export async function bookCall(input: {
   leadId: number;
   start: Date;
   timezone: string;
+  /** The Bâtisseur IA 10-minute call: why the person comes, and their question. */
+  ia?: { motive: IaMotive; note?: string | null };
 }): Promise<BookResult> {
+  const kind: BookingKind = input.ia ? "ia_call" : "discovery";
   const lead = await prisma.lead.findUnique({ where: { id: input.leadId } });
   if (!lead) return { ok: false, error: "Profil introuvable." };
   if (lead.unsubscribedAt) return { ok: false, error: "Ce profil s'est désinscrit." };
@@ -149,15 +165,18 @@ export async function bookCall(input: {
     return { ok: false, error: "Ce créneau vient d'être pris ou n'est plus disponible. Choisissez-en un autre." };
   }
 
-  const end = addMinutes(input.start, SLOT_MINUTES);
+  const end = addMinutes(input.start, lengthOf(kind));
   const rescheduleToken = createToken();
+  const motive = input.ia ? (input.ia.motive === "entreprise" ? "entreprise" : "formation") : null;
 
   let event;
   try {
     event = await createCallEvent({
-      summary: `Appel découverte CISSP — ${lead.firstName} ${lead.lastName}`,
+      summary: input.ia ? `Échange Bâtisseur IA, ${motive} — ${lead.firstName} ${lead.lastName}` : `Appel découverte CISSP — ${lead.firstName} ${lead.lastName}`,
       description:
-        `Appel de 15 min avec ${lead.firstName} ${lead.lastName} (${lead.country}).\n` +
+        (input.ia
+          ? `Échange de ${IA_CALL_MINUTES} min (${motive}) avec ${lead.firstName} ${lead.lastName} (${lead.country}).${input.ia.note ? `\nSa question : « ${input.ia.note} »` : ""}\n`
+          : `Appel de 15 min avec ${lead.firstName} ${lead.lastName} (${lead.country}).\n`) +
         `Fiche : ${env.NEXT_PUBLIC_APP_URL}/admin/leads/${lead.id}`,
       start: input.start,
       end,
@@ -177,6 +196,7 @@ export async function bookCall(input: {
     const created = await tx.booking.create({
       data: {
         leadId: lead.id,
+        kind,
         googleEventId: event.eventId,
         meetUrl: event.meetUrl,
         startsAt: input.start,
@@ -190,7 +210,7 @@ export async function bookCall(input: {
       data: { status: "booked", nextFollowupAt: null },
     });
     await tx.actionLog.create({
-      data: { leadId: lead.id, type: "call_booked", payload: { bookingId: created.id, startsAt: input.start } },
+      data: { leadId: lead.id, type: "call_booked", payload: { bookingId: created.id, startsAt: input.start, ...(input.ia ? { kind, motive: input.ia.motive, note: input.ia.note ?? null } : {}) } },
     });
     return created;
   });
@@ -201,9 +221,10 @@ export async function bookCall(input: {
     sendEmail({
       to: lead.email,
       subject: `C'est confirmé : ${formatWhen(input.start, input.timezone)} · ${bookingCode(booking.id)}`,
-      text: confirmationText({ firstName: lead.firstName, start: input.start, timezone: input.timezone, meetUrl: event.meetUrl, rescheduleToken, unsubscribeToken: lead.unsubscribeToken, code: bookingCode(booking.id) }),
+      text: confirmationText({ firstName: lead.firstName, start: input.start, timezone: input.timezone, meetUrl: event.meetUrl, rescheduleToken, unsubscribeToken: lead.unsubscribeToken, code: bookingCode(booking.id), ...(input.ia ? { what: `notre échange de ${IA_CALL_MINUTES} minutes`, signature: IA_SIGNATURE, ia: true } : {}) }),
+      ...ia(kind),
     }),
-    notifyCoachOfBooking({ bookingId: booking.id, leadId: lead.id, start: input.start, what: "Premier contact (15 min, gratuit)", meetUrl: event.meetUrl }),
+    notifyCoachOfBooking({ bookingId: booking.id, leadId: lead.id, start: input.start, what: input.ia ? `Échange Bâtisseur IA (${IA_CALL_MINUTES} min, ${motive})` : "Premier contact (15 min, gratuit)", meetUrl: event.meetUrl, note: input.ia?.note ?? null }),
   ]);
 
   return { ok: true, bookingId: booking.id, rescheduleToken };
@@ -214,7 +235,7 @@ export async function bookCall(input: {
  * the profile's verdict, timeline and axes, and the lead sheet, in his inbox
  * the moment a call or a session is booked.
  */
-export async function notifyCoachOfBooking(input: { bookingId: number; leadId: number; start: Date; what: string; meetUrl: string | null }): Promise<void> {
+export async function notifyCoachOfBooking(input: { bookingId: number; leadId: number; start: Date; what: string; meetUrl: string | null; note?: string | null }): Promise<void> {
   const lead = await prisma.lead.findUnique({
     where: { id: input.leadId },
     include: { scannerResponses: { orderBy: { createdAt: "desc" }, take: 1 } },
@@ -238,6 +259,7 @@ export async function notifyCoachOfBooking(input: { bookingId: number; leadId: n
           (analysis.axes ?? []).map((a) => `• ${a.label} : ${a.detail}`).join("\n") +
           "\n"
         : "Pas encore d'analyse de profil.\n") +
+      (input.note ? `\nSa question : « ${input.note} »\n` : "") +
       (lead.goals ? `\nSes objectifs : « ${lead.goals} »\n` : "") +
       (response ? `\nAnalyse complète : ${base}/scanner/resultat/${response.resultToken}` : "") +
       `\nFiche : ${base}/admin/leads/${lead.id}`,
@@ -255,7 +277,7 @@ export async function rescheduleCall(input: { rescheduleToken: string; start: Da
     return { ok: false, error: "Ce créneau n'est plus disponible. Choisissez-en un autre." };
   }
 
-  const end = addMinutes(input.start, family.kind === "consulting" ? family.sessionMinutes : SLOT_MINUTES);
+  const end = addMinutes(input.start, family.kind === "consulting" ? family.sessionMinutes : lengthOf(booking.kind));
   if (booking.googleEventId) {
     try {
       await moveCallEvent(booking.googleEventId, input.start, end);
@@ -278,7 +300,8 @@ export async function rescheduleCall(input: { rescheduleToken: string; start: Da
   await sendEmail({
     to: booking.lead.email,
     subject: `Nouveau créneau : ${formatWhen(input.start, input.timezone)}`,
-    text: confirmationText({ firstName: booking.lead.firstName, start: input.start, timezone: input.timezone, meetUrl: booking.meetUrl, rescheduleToken: booking.rescheduleToken, unsubscribeToken: booking.lead.unsubscribeToken, what: describeBooking({ ...booking, startsAt: input.start, endsAt: end }), ...(booking.kind === "enterprise" ? { signature: IA_SIGNATURE } : {}) }),
+    text: confirmationText({ firstName: booking.lead.firstName, start: input.start, timezone: input.timezone, meetUrl: booking.meetUrl, rescheduleToken: booking.rescheduleToken, unsubscribeToken: booking.lead.unsubscribeToken, what: describeBooking({ ...booking, startsAt: input.start, endsAt: end }), ...(isIaKind(booking.kind) ? { signature: IA_SIGNATURE, ia: true } : {}) }),
+    ...ia(booking.kind),
   });
 
   return { ok: true, bookingId: booking.id, rescheduleToken: booking.rescheduleToken };
@@ -301,7 +324,7 @@ export async function cancelCall(rescheduleToken: string): Promise<{ ok: boolean
     // Back to the follow-up loop: a cancelled call is a lead to re-engage in
     // 2 days. A cancelled consulting session keeps its paid order: the
     // session is simply booked again from the same link.
-    ...(booking.kind === "discovery"
+    ...(booking.kind === "discovery" || booking.kind === "ia_call"
       ? [prisma.lead.update({ where: { id: booking.leadId }, data: { status: "contacted", nextFollowupAt: addMinutes(new Date(), 2 * 24 * 60) } })]
       : []),
     prisma.actionLog.create({ data: { leadId: booking.leadId, type: booking.kind === "consulting" ? "session_cancelled" : booking.kind === "enterprise" ? "enterprise_call_cancelled" : "call_cancelled", payload: { bookingId: booking.id } } }),
@@ -323,14 +346,17 @@ export function confirmationText(input: {
   code?: string;
   /** Who signs: Ben by default; the Bâtisseur IA team for a company's call. */
   signature?: string;
+  /** A Bâtisseur IA booking: its links go to the IA domain. */
+  ia?: boolean;
 }): string {
   const base = env.NEXT_PUBLIC_APP_URL;
+  const change = input.ia ? iaUrl(`/ia/rdv/${input.rescheduleToken}`, base) : `${base}/rdv/${input.rescheduleToken}`;
   const what = input.what ?? "notre appel de 15 minutes";
   return (
     `Bonjour ${input.firstName},\n\n` +
     `${what.charAt(0).toUpperCase()}${what.slice(1)} est fixé${what.includes("séance") ? "e" : ""} au ${formatWhen(input.start, input.timezone)} (heure de ${input.timezone}).${input.code ? ` Code : ${input.code}.` : ""}\n\n` +
-    (input.meetUrl ? `Lien de visio : ${input.meetUrl}\n\n` : "Le lien de visio est dans l'invitation d'agenda.\n\n") +
-    `Un empêchement ? Déplacer ou annuler : ${base}/rdv/${input.rescheduleToken}\n\n` +
+    (input.meetUrl ? `Rejoindre la visio : ${input.meetUrl}\n\n` : "Le lien de visio est dans l'invitation d'agenda.\n\n") +
+    `Déplacer ou annuler : ${change}\n\n` +
     `À très vite,\n${input.signature ?? "Ben\nCoach CISSP"}\n\n—\nPour ne plus recevoir de messages : ${base}/desinscription/${input.unsubscribeToken}`
   );
 }
@@ -364,8 +390,9 @@ export async function sendDueReminders(now = new Date()): Promise<{ sent24h: num
     if (booking.lead.unsubscribedAt) continue;
     const result = await sendEmail({
       to: booking.lead.email,
-      subject: booking.kind === "enterprise" ? "Demain : notre appel de cadrage" : booking.kind === "consulting" ? "Demain : notre séance de conseil" : "Demain : notre appel de 15 minutes",
+      subject: booking.kind === "enterprise" ? "Demain : notre appel de cadrage" : booking.kind === "consulting" ? "Demain : notre séance de conseil" : booking.kind === "ia_call" ? `Demain : notre échange de ${IA_CALL_MINUTES} minutes` : "Demain : notre appel de 15 minutes",
       text: reminderText(booking, "demain"),
+      ...ia(booking.kind),
     });
     if (result.sent) {
       await prisma.booking.update({ where: { id: booking.id }, data: { remindedAt24h: now } });
@@ -378,8 +405,9 @@ export async function sendDueReminders(now = new Date()): Promise<{ sent24h: num
     if (booking.lead.unsubscribedAt) continue;
     const result = await sendEmail({
       to: booking.lead.email,
-      subject: booking.kind === "enterprise" ? "Dans une heure : notre appel de cadrage" : booking.kind === "consulting" ? "Dans une heure : notre séance" : "Dans une heure : notre appel",
+      subject: booking.kind === "enterprise" ? "Dans une heure : notre appel de cadrage" : booking.kind === "consulting" ? "Dans une heure : notre séance" : booking.kind === "ia_call" ? "Dans une heure : notre échange" : "Dans une heure : notre appel",
       text: reminderText(booking, "dans une heure"),
+      ...ia(booking.kind),
     });
     if (result.sent) {
       await prisma.booking.update({ where: { id: booking.id }, data: { remindedAt1h: now } });
@@ -398,12 +426,12 @@ function reminderText(
   return (
     `Bonjour ${booking.lead.firstName},\n\n` +
     `Petit rappel : ${describeBooking(booking)} a lieu ${when}, ${formatWhen(booking.startsAt, booking.timezone)} (heure de ${booking.timezone}).\n\n` +
-    (booking.meetUrl ? `Lien de visio : ${booking.meetUrl}\n\n` : "") +
+    (booking.meetUrl ? `Rejoindre la visio : ${booking.meetUrl}\n\n` : "") +
     (when === "demain" && booking.kind === "discovery" && examBootEnabled()
       ? `Avant l'appel, si vous avez dix minutes : cinq questions d'entraînement CISSP, pour que je cale mes conseils sur votre niveau. ${base}/test-cissp?b=${booking.rescheduleToken}&from=rappel-24h\n\n`
       : "") +
-    `Un empêchement ? ${base}/rdv/${booking.rescheduleToken}\n\n` +
-    `${booking.kind === "enterprise" ? IA_SIGNATURE : "Ben\nCoach CISSP"}\n\n—\nPour ne plus recevoir de messages : ${base}/desinscription/${booking.lead.unsubscribeToken}`
+    `Déplacer ou annuler : ${isIaKind(booking.kind) ? iaUrl(`/ia/rdv/${booking.rescheduleToken}`, base) : `${base}/rdv/${booking.rescheduleToken}`}\n\n` +
+    `${signatureOf(booking.kind)}\n\n—\nPour ne plus recevoir de messages : ${base}/desinscription/${booking.lead.unsubscribeToken}`
   );
 }
 

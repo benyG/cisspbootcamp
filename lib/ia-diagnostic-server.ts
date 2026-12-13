@@ -58,6 +58,10 @@ export function resultEmail(firstName: string, d: IaDiagnosis, token: string, un
         ? "Votre aisance avec l’ordinateur suffit pour démarrer directement à la J1."
         : "Avant la J1, une séance d’accueil d’une heure vous aide à prendre en main les outils.",
       "",
+      "Un échange de 10 minutes, gratuit et en visio, pour vous expliquer ce que la formation vous apprendrait à construire, ou ce que nous pouvons mettre en place pour votre entreprise.",
+      "",
+      `Réserver mes 10 minutes : ${iaUrl(`/ia/rdv?d=${token}`, appUrl())}`,
+      "",
       `Voir votre résultat et découvrir les six journées : ${resultUrl(token)}`,
       "",
       IA_SIGNATURE,

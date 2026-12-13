@@ -1,6 +1,9 @@
 import { Resend } from "resend";
 
 import { withSenderName } from "@/lib/ia-brand";
+import { iaDomain } from "@/lib/ia-domain";
+
+import { brandOf, brandedHtml } from "./branded";
 
 /**
  * Transactional e-mail through Resend (SPECS A8).
@@ -42,7 +45,7 @@ export async function sendEmail(input: {
     to: input.to,
     subject: input.subject,
     text: input.text,
-    html: input.html ?? textToHtml(input.text),
+    html: input.html ?? emailHtml(input),
     attachments: input.attachments?.map((a) => ({ filename: a.filename, content: a.content })),
     ...(input.replyTo ? { replyTo: input.replyTo } : {}),
   });
@@ -55,6 +58,12 @@ export async function sendEmail(input: {
 
   await (await alerts())?.reportIntegrationSuccess("email");
   return { sent: true, id: data?.id ?? null };
+}
+
+/** The charter's HTML for a plain-text e-mail, dressed for its brand (lib/messaging/branded.ts). */
+export function emailHtml(input: { text: string; subject: string; fromName?: string }): string {
+  const brand = brandOf(input.fromName);
+  return brandedHtml({ text: input.text, subject: input.subject, brand, domain: brand === "ia" ? (iaDomain() ?? undefined) : undefined });
 }
 
 /** Minimal, readable HTML for plain-text drafts: paragraphs and line breaks. */
