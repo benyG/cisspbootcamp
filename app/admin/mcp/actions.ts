@@ -16,6 +16,7 @@ import { DEFAULT_DAILY_CAP, LEVELS, type Level, MAX_DAILY_CAP, chosenLevel } fro
 import { loadDelegation, saveDelegation } from "@/lib/mcp/delegation-server";
 import { REQUEST_KINDS, decideRequest } from "@/lib/mcp/requests";
 import { editRequest } from "@/lib/mcp/request-edit";
+import { setEmailSupervisor } from "@/lib/mcp/email-supervision";
 
 async function requireAdmin() {
   const session = await auth();
@@ -119,4 +120,16 @@ export async function editMcpRequestAction(formData: FormData) {
   revalidatePath("/admin");
   revalidatePath("/admin/mcp/demandes");
   redirect(`/admin/mcp/demandes?${result.ok ? "ok" : "erreur"}=${encodeURIComponent(`Demande n°${requestId} : ${result.ok ? `modifiée puis validée. ${result.message}` : result.error}`)}`);
+}
+
+/** Only the authenticated administrator can grant cross-agent email supervision. */
+export async function saveEmailSupervisorAction(formData: FormData) {
+  await requireAdmin();
+  const clientId = String(formData.get("clientId") ?? "");
+  const enabled = formData.get("enabled") === "yes";
+  const client = await prisma.mcpClient.findUnique({ where: { clientId }, select: { authorizedAt: true, readOnly: true } });
+  if (!client?.authorizedAt || client.readOnly) redirect("/admin/mcp?ok=" + encodeURIComponent("Application non autorisée en lecture et actions."));
+  await setEmailSupervisor(clientId, enabled);
+  revalidatePath("/admin/mcp");
+  redirect("/admin/mcp?ok=" + encodeURIComponent(enabled ? "Supervision des courriels accordée." : "Supervision des courriels retirée."));
 }
