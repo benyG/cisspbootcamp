@@ -80,6 +80,8 @@ Diagnostic actionnable proposé (non branché) : `blockedAutomations(automationP
 
 1. *Une demande modifiée par Ben pouvait être réécrite par l'agent puis exécutée par la délégation.* `editRequest` promettait « la délégation ne s'applique plus » (note) sans le garantir : l'agent pouvait appeler le même outil avec `replaces`, écraser le texte de Ben, et si le type était délégué « Agent seul », l'envoi partait sans Ben. Correctif d'une ligne : `humanReviewRequired: true` à l'enregistrement (`lib/mcp/request-edit.ts:82`) ; libellé admin rendu générique (`app/admin/mcp/demandes/page.tsx:55`). Test : `ebos-communications` « verrouillée pour lui ». Les tests existants `mcp-request-edit` restent verts.
 
+**Appliqués ensuite dans ce lot** : 2 (commit `1c1fa67`), 6 et 7 (commit `ba44cc1`, solde déjà conditionnel ; commande de conseil traitée aussi), avec leurs tests. Restent à décider : 3, 4 et 5.
+
 **Patchs proposés (fichiers du lot du responsable ou décision de Ben)**
 
 2. *Confirmation de paiement MCP : la note est stockée comme identifiant de transaction unique.* `lib/mcp/requests.ts:56,58` passe `p.note` (« n° de transaction ou mode », p. ex. « virement ») comme `netticketTransactionId`, colonne `@unique` (`prisma/schema.prisma:442,772`). Deux confirmations notées « virement » : la seconde échoue (« L'action a échoué côté serveur »). Patch : `confirmRegistrationPayment(p.id, null, now)` et `confirmServiceOrder(p.id, null, now)` (la note reste dans la demande et son résumé). Test à ajouter : deux demandes `payment` notées « virement » → `markRegistrationPaid` appelé avec `netticketTransactionId` commençant par `manuel-`.
