@@ -119,4 +119,48 @@ describe("MCP requests keep what Ben read", () => {
     expect(out.ok).toBe(false);
     expect(db.mcpRequest.update).toHaveBeenCalledWith({ where: { id: 12 }, data: { status: "failed", result: expect.stringContaining("Le post a changé") } });
   });
+
+  describe("an agent amends its own pending request (Ben, 13/12)", () => {
+    const lead = { id: 3, firstName: "Awa", lastName: "K.", email: "awa@x.test", consentAt: new Date(), unsubscribedAt: null };
+    const pending = (over: Record<string, unknown> = {}) => ({ status: "pending", expiresAt: new Date("2026-11-16T10:00:00Z"), clientName: "Claude", kind: "email", tool: "request_email", reviewNote: null, revisions: 0, ...over });
+    const args = { type: "followup", leadId: 3, subject: "Votre place, corrigée", text: "Bonjour Awa, voici la suite corrigée de notre échange." };
+
+    it("advertises replaces on every request tool", () => {
+      for (const t of toolListing(REQUEST_TOOLS)) expect(((t.inputSchema as { properties?: Record<string, unknown> }).properties ?? {}).replaces).toBeDefined();
+    });
+
+    it("rewrites the same request with the new words, checked again, and says it was amended", async () => {
+      db.lead.findUnique.mockResolvedValueOnce(lead);
+      db.mcpRequest.findUnique.mockResolvedValueOnce(pending());
+      const out = await call("request_email", { ...args, replaces: 12 });
+      expect(out.error).toBe(false);
+      expect(JSON.parse(out.text)).toMatchObject({ demande: 12, modifiee: true, statut: "en attente de validation par Ben" });
+      expect(db.mcpRequest.create).not.toHaveBeenCalled();
+      const update = (db.mcpRequest.updateMany.mock.calls[0] as unknown as [{ where: object; data: Record<string, unknown> }])[0];
+      expect(update.where).toEqual({ id: 12, status: "pending" });
+      expect(update.data).toMatchObject({ summary: expect.stringContaining("Votre place, corrigée"), revisions: { increment: 1 }, reviewNote: expect.stringContaining("Modifiée par l'agent Claude") });
+      expect(update.data.payload).toMatchObject({ subject: "Votre place, corrigée" });
+    });
+
+    it("refuses another agent's request, a decided one, another kind, and replaces on a tool that prepares nothing", async () => {
+      db.lead.findUnique.mockResolvedValue(lead);
+      db.mcpRequest.findUnique.mockResolvedValueOnce(pending({ clientName: "Autre agent" }));
+      expect((await call("request_email", { ...args, replaces: 12 })).text).toContain("seul son auteur");
+      db.mcpRequest.findUnique.mockResolvedValueOnce(pending({ status: "done" }));
+      expect((await call("request_email", { ...args, replaces: 12 })).text).toContain("n'est plus en attente");
+      db.mcpRequest.findUnique.mockResolvedValueOnce(pending({ kind: "payment", tool: "request_payment_confirmation" }));
+      expect((await call("request_email", { ...args, replaces: 12 })).text).toContain("request_payment_confirmation");
+      expect(db.mcpRequest.updateMany).not.toHaveBeenCalled();
+      const read = await handleMessage({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "list_requests", arguments: { replaces: 12 } } }, ctx, ALL_TOOLS);
+      expect((read?.result as { isError?: boolean }).isError).toBe(true);
+      db.lead.findUnique.mockReset();
+    });
+
+    it("tells the agent that Ben decided it meanwhile", async () => {
+      db.lead.findUnique.mockResolvedValueOnce(lead);
+      db.mcpRequest.findUnique.mockResolvedValueOnce(pending());
+      db.mcpRequest.updateMany.mockResolvedValueOnce({ count: 0 });
+      expect((await call("request_email", { ...args, replaces: 12 })).text).toContain("vient de traiter");
+    });
+  });
 });

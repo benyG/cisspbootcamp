@@ -187,12 +187,25 @@ export const requestDeletion = defineTool({
 export const listRequests = defineTool({
   name: "list_requests",
   title: "Demandes en attente",
-  description: "Les demandes préparées pour Ben : en attente de validation, et les dernières traitées avec leur résultat (fait, échec, refusé, expiré).",
+  description: "Les demandes préparées pour Ben : en attente de validation, et les dernières traitées avec leur résultat (fait, échec, refusé, expiré). Pour chacune de vos demandes encore en attente : l'outil qui l'a préparée et ses arguments actuels (arguments). Pour la modifier quand Ben n'est pas d'accord sur un point, rappelez cet outil avec tous les arguments dans leur nouvelle version et replaces: <numéro de la demande> ; elle garde son numéro.",
   level: "read",
-  input: z.object({ limit: z.number().int().min(1).max(50).default(20) }),
-  run: async ({ limit }) => {
-    const rows = await prisma.mcpRequest.findMany({ orderBy: { createdAt: "desc" }, take: limit, select: { id: true, kind: true, summary: true, status: true, result: true, createdAt: true, decidedAt: true, decidedBy: true, reviewNote: true, expiresAt: true } });
-    return { aValider: REVIEW_URL(), demandes: rows.map((r) => ({ demande: r.id, type: KIND_LABEL[r.kind] ?? r.kind, statut: r.status, resume: r.summary.split("\n").slice(1, 3).join(" · "), resultat: r.result, decidePar: r.decidedBy, note: r.reviewNote, creee: r.createdAt, decidee: r.decidedAt, expire: r.expiresAt })) };
+  input: z.object({ limit: z.number().int().min(1).max(50).default(20), status: z.enum(["pending", "all"]).default("all").describe("pending : seulement celles qui attendent Ben") }),
+  run: async ({ limit, status }, { clientName, now }) => {
+    const rows = await prisma.mcpRequest.findMany({ where: status === "pending" ? { status: "pending", expiresAt: { gt: now } } : {}, orderBy: { createdAt: "desc" }, take: limit, select: { id: true, kind: true, summary: true, payload: true, status: true, result: true, createdAt: true, decidedAt: true, decidedBy: true, reviewNote: true, expiresAt: true, clientName: true, tool: true, revisions: true } });
+    return {
+      aValider: REVIEW_URL(),
+      demandes: rows.map((r) => {
+        const mine = r.clientName === clientName && r.status === "pending" && r.expiresAt > now;
+        return {
+          demande: r.id, type: KIND_LABEL[r.kind] ?? r.kind, statut: r.status, auteur: r.clientName,
+          resume: mine ? r.summary : r.summary.split("\n").slice(1, 3).join(" · "),
+          resultat: r.result, decidePar: r.decidedBy, note: r.reviewNote, creee: r.createdAt, decidee: r.decidedAt, expire: r.expiresAt,
+          ...(r.revisions ? { modifications: r.revisions } : {}),
+          // What the agent needs to amend its own pending request.
+          ...(mine ? { modifiable: true, outil: r.tool, arguments: r.payload } : {}),
+        };
+      }),
+    };
   },
 });
 
