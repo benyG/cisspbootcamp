@@ -56,6 +56,8 @@ describe("MCP OAuth storage", () => {
   it("registers a public client and refuses a foreign http redirect", async () => {
     const out = await registerClient({ redirect_uris: ["https://claude.ai/api/mcp/auth_callback"], client_name: "Claude" }, now);
     expect(out).toMatchObject({ client_name: "Claude", token_endpoint_auth_method: "none" });
+    // The pilot's name is reserved (EBOS audit).
+    expect(await registerClient({ redirect_uris: ["https://claude.ai/api/mcp/auth_callback"], client_name: "Pilote automatique" }, now)).toMatchObject({ client_name: "Pilote automatique (application MCP)" });
     expect("client_secret" in out).toBe(false);
     expect(await registerClient({ redirect_uris: ["http://evil.example/cb"] }, now)).toMatchObject({ error: "invalid_redirect_uri" });
     db.mcpClient.count.mockResolvedValueOnce(30);

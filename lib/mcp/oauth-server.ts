@@ -23,7 +23,9 @@ export async function registerClient(body: unknown, now = new Date()) {
   const clientId = `mcp_${newSecret(18)}`;
   const confidential = parsed.data.token_endpoint_auth_method !== "none";
   const secret = confidential ? newSecret() : null;
-  const name = parsed.data.client_name || "Application MCP";
+  // The in-process pilot's name is reserved (EBOS audit): an app may not pass for it in the requests and journal.
+  const asked = parsed.data.client_name || "Application MCP";
+  const name = asked.trim().toLowerCase() === "pilote automatique" ? `${asked} (application MCP)` : asked;
   await prisma.mcpClient.create({ data: { clientId, name, redirectUris: parsed.data.redirect_uris, secretHash: secret ? sha256(secret) : null } });
   return {
     client_id: clientId,

@@ -32,6 +32,8 @@ const db = vi.hoisted(() => ({
     update: vi.fn(async () => ({})),
   },
   actionLog: { create: vi.fn(async () => ({})) },
+  // The registered MCP clients: « Claude » is the test agent (ctx.clientId mcp_x).
+  mcpClient: { findMany: vi.fn(async () => [{ clientId: "mcp_x" }] as Array<{ clientId: string }>) },
 }));
 vi.mock("@/lib/db", () => ({ prisma: db }));
 // Delegation is tested in tests/mcp-delegation.test.ts: here every request waits for Ben.
@@ -181,6 +183,20 @@ describe("MCP requests keep what Ben read", () => {
       expect(db.mcpRequest.updateMany).not.toHaveBeenCalled();
       const read = await handleMessage({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "list_requests", arguments: { replaces: 12 } } }, ctx, ALL_TOOLS);
       expect((read?.result as { isError?: boolean }).isError).toBe(true);
+      db.lead.findUnique.mockReset();
+    });
+
+    it("refuses when the author cannot be told apart: a shared name, or an app posing as the pilot (EBOS audit)", async () => {
+      db.lead.findUnique.mockResolvedValue(lead);
+      db.mcpRequest.findUnique.mockResolvedValueOnce(pending());
+      db.mcpClient.findMany.mockResolvedValueOnce([{ clientId: "mcp_x" }, { clientId: "mcp_y" }]);
+      expect((await call("request_email", { ...args, replaces: 12 })).text).toContain("Auteur non vérifiable");
+      // An app registered as « Pilote automatique » does not amend the pilot's requests.
+      db.mcpRequest.findUnique.mockResolvedValueOnce(pending({ clientName: "Pilote automatique" }));
+      db.mcpClient.findMany.mockResolvedValueOnce([{ clientId: "mcp_x" }]);
+      const res = await handleMessage({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "request_email", arguments: { ...args, replaces: 12 } } }, { ...ctx, clientName: "Pilote automatique" }, REQUEST_TOOLS);
+      expect((res?.result as { content: Array<{ text: string }> }).content[0]!.text).toContain("Auteur non vérifiable");
+      expect(db.mcpRequest.updateMany).not.toHaveBeenCalled();
       db.lead.findUnique.mockReset();
     });
 

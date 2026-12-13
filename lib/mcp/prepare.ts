@@ -23,7 +23,7 @@ export async function prepare(kind: RequestKind, payload: unknown, lines: string
   // `replaces`: the agent amends its own pending request instead of preparing a second one.
   let row: { id: number; expiresAt: Date; duplicate?: true };
   if (ctx.replaces) {
-    const revised = await reviseRequest(ctx.replaces, kind, payload, summary, ctx.clientName, ctx.now, ctx.tool);
+    const revised = await reviseRequest(ctx.replaces, kind, payload, summary, ctx.clientName, ctx.now, ctx.tool, ctx.clientId);
     if (!revised.ok) throw new ToolError(revised.error);
     row = revised.row;
   } else {

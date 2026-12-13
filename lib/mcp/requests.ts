@@ -188,7 +188,25 @@ export function revisionRefusal(row: { status: string; expiresAt: Date; clientNa
  * demander de modifier ça »): same kind, same checks as a new one, the same
  * request number, a fresh expiry; Ben sees that it was amended.
  */
-export async function reviseRequest(id: number, kind: RequestKind, payload: unknown, summary: string, clientName: string, now = new Date(), tool?: string) {
+/** The in-process pilot (lib/pilot/agent.ts PILOT_CLIENT): it has no registered MCP client. */
+const PILOT_CLIENT_ID = "pilot";
+const PILOT_CLIENT_NAME = "Pilote automatique";
+
+/**
+ * Whether the caller is really the author (EBOS audit): a request keeps its
+ * author's name, not its client id, and names are not unique (« Application
+ * MCP » by default, and anyone may register as « Pilote automatique »). The
+ * pilot's requests are amended only by the pilot; an MCP client only when it
+ * is the one client bearing that name.
+ */
+async function sameAuthor(clientName: string, clientId: string | undefined): Promise<boolean> {
+  if (!clientId) return false;
+  if (clientName === PILOT_CLIENT_NAME || clientId === PILOT_CLIENT_ID) return clientName === PILOT_CLIENT_NAME && clientId === PILOT_CLIENT_ID;
+  const bearers = await prisma.mcpClient.findMany({ where: { name: clientName }, select: { clientId: true }, take: 2 });
+  return bearers.length === 1 && bearers[0]!.clientId === clientId;
+}
+
+export async function reviseRequest(id: number, kind: RequestKind, payload: unknown, summary: string, clientName: string, now = new Date(), tool?: string, clientId?: string) {
   const def = REQUEST_REGISTRY[kind];
   if (!def) throw new Error(`Type de demande inconnu : ${kind}`);
   const row = await prisma.mcpRequest.findUnique({ where: { id }, select: { status: true, expiresAt: true, clientName: true, kind: true, tool: true, reviewNote: true, revisions: true, humanReviewRequired: true } });
@@ -196,6 +214,7 @@ export async function reviseRequest(id: number, kind: RequestKind, payload: unkn
   if (row.humanReviewRequired) return { ok: false as const, error: "Demande verrouillée pour Ben (modifiée par lui ou supervisée) : un superviseur peut la corriger avec edit_pending_email ; sinon, demandez à Ben de la refuser, puis préparez-en une nouvelle." };
   const refusal = revisionRefusal(row, kind, clientName, tool, now);
   if (refusal) return { ok: false as const, error: refusal };
+  if (!(await sameAuthor(clientName, clientId))) return { ok: false as const, error: "Auteur non vérifiable : plusieurs applications portent ce nom. Demandez à Ben de refuser la demande, puis préparez-en une nouvelle ; donnez à votre application un nom qui lui est propre." };
   const data = def.payload.parse(payload);
   const note = `Modifiée par l'agent ${clientName} le ${now.toISOString().slice(0, 16).replace("T", " ")} UTC (version ${row.revisions + 2}).`;
   // Claimed on its state: a request Ben decides meanwhile is not rewritten under him.
