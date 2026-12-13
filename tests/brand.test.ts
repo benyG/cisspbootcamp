@@ -7,7 +7,13 @@ describe("charte des visuels générés (Ben, 03/10)", () => {
   it("enveloppe la scène dans les règles photo de la marque", () => {
     const prompt = brandedImagePrompt("  A CISO presents a risk map to the board  ");
     expect(prompt.startsWith("A CISO presents a risk map to the board\n\n")).toBe(true);
-    for (const rule of [/Black African francophone cybersecurity professionals/, /#071A33/, /#17B890/, /Strictly no text/, /hooded hacker/, /Matrix code/]) expect(prompt).toMatch(rule);
+    for (const rule of [/Black African francophone cybersecurity professionals/, /#071A33/, /#0F8E73/, /#DFF8F0/, /Strictly no text/, /hooded hacker/, /Matrix code/]) expect(prompt).toMatch(rule);
+  });
+
+  it("Bâtisseur IA garde ses propres couleurs : vert, bleu plan et une touche de jaune", () => {
+    const prompt = brandedImagePrompt("A shop owner checks the week's orders", "ia");
+    for (const rule of [/#071A33/, /#17B890/, /#2F6FB5/, /#F5B700/]) expect(prompt).toMatch(rule);
+    expect(prompt).not.toMatch(/#0F8E73/);
   });
 
   it("une scène trop longue est coupée, jamais les règles", () => {
