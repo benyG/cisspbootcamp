@@ -180,7 +180,8 @@ Limite : une seule identité de service (la clé de plateforme), pas d'identité
 - Le statut `refunded` existe dans le schéma mais n'est posé par aucun code.
 - Unités : centimes USD partout, sauf les offres de devis CISSP/CC (USD entiers) et la dépense IA (USD décimal).
 - Montant Netticket : valeur USD du palier (ticket vendu en XAF), pas un montant converti reçu.
-- Le contrôle d'auteur de `replaces` compare le nom du client MCP (`clientName`), pas son identifiant.
+- Auteur d'une demande : identifiant OAuth du client (ou `pilot`), enregistré avec la demande ; le nom n'est qu'un libellé. Les libellés `createdBy` des animations restent des noms (voir `verification.md`, « Identité des agents »).
+- Les prévisualisations Vercel n'appliquent plus migrations ni seed, mais partagent encore la base de production à l'exécution tant qu'une base distincte ne leur est pas donnée.
 - L'exécution durable du cycle et du pilote (verrou, reprise, rapport incomplet) est traitée par le lot P0-1, hors de ce dossier.
 
 ## 11. Vérification extérieure
@@ -203,7 +204,7 @@ Noms des variables seulement (valeurs : jamais dans Git ; modèle dans `.env.exa
 
 | Domaine | Variables |
 |---|---|
-| Base et admin | `DATABASE_URL`, `ADMIN_EMAIL`, `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `AUTH_TRUST_HOST`, `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_IA_DOMAIN` |
+| Base et admin | `DATABASE_URL` (une valeur par portée : Production, et Preview vers une base distincte), `PREVIEW_DATABASE_ISOLATED` (Preview seulement, `1` une fois la base distincte en place), `ADMIN_EMAIL`, `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `AUTH_TRUST_HOST`, `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_IA_DOMAIN` |
 | Tâches planifiées | `CRON_SECRET` (Vercel et secret GitHub Actions du même nom ; `APP_URL` facultatif côté GitHub) |
 | Paiement | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `NETTICKET_API_KEY`, `NETTICKET_EVENT_REFERENCE`, `NETTICKET_WEBHOOK_SECRET`, `NETTICKET_FALLBACK_URL` |
 | E-mail et agenda | `RESEND_API_KEY`, `EMAIL_FROM`, `GOOGLE_TOKEN_ENCRYPTION_KEY` |

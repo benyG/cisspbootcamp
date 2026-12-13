@@ -14,8 +14,8 @@ Rapport technique publiable. Il ne contient que des résultats synthétiques : a
 |---|---|
 | `pnpm typecheck` | OK |
 | `pnpm lint` | OK, 0 avertissement |
-| `npx vitest run` (suite complète) | 132 fichiers, 1 164 tests, tous verts |
-| Tests ajoutés ou étendus par ce lot | `tests/pilot.test.ts`, `tests/cycle-server.test.ts`, `tests/mcp-request.test.ts`, `tests/marketing-schedule.test.ts`, `tests/registration-ia.test.ts`, `tests/installments-flow.test.ts`, `tests/ebos-*.test.ts` |
+| `npx vitest run` (suite complète) | 133 fichiers, 1 170 tests, tous verts |
+| Tests ajoutés ou étendus par ce lot | `tests/pilot.test.ts`, `tests/cycle-server.test.ts`, `tests/mcp-request.test.ts`, `tests/marketing-schedule.test.ts`, `tests/registration-ia.test.ts`, `tests/installments-flow.test.ts`, `tests/db-guard.test.ts`, `tests/ebos-*.test.ts` |
 
 Playwright (`tests/e2e`) n'a pas été relancé : le parcours complet demande un serveur et une base. Les étapes du parcours sont couvertes par les tests unitaires listés dans `audit-p0-2-p0-3.md` §3.
 
@@ -43,7 +43,7 @@ Playwright (`tests/e2e`) n'a pas été relancé : le parcours complet demande un
   - un passage interrompu (`failed`) est repris **une fois**, avec le journal de ce qu'il a déjà fait et seulement les appels qui restent au plafond du jour ;
   - un passage coupé par un plafond est `incomplete`, dans son enregistrement comme dans son e-mail ;
   - le clic « Lancer maintenant » reste une relance volontaire, exclusive, avec son propre plafond.
-- Demandes MCP : même type, même agent, mêmes arguments → la demande déjà en attente est renvoyée (`doublon: true`), atomiquement ; une demande décidée ou expirée libère la place. Si la marque ne peut être lue, la demande est préparée comme avant et l'incident journalisé.
+- Demandes MCP : même type, même agent authentifié (identifiant du client OAuth), mêmes arguments → la demande déjà en attente est renvoyée (`doublon: true`), atomiquement ; une demande décidée ou expirée libère la place. **Fermé en cas d'erreur** : si la vérification anti-doublon ne peut pas s'exécuter, aucune demande n'est créée et l'agent reçoit « Vérification anti-doublon indisponible ». La demande, son auteur et sa marque anti-doublon sont écrits dans une seule transaction.
 - Posts programmés : réservation conditionnelle avant l'appel au réseau ; une fonction interrompue laisse une note « Issue incertaine » visible par Ben, jamais republiée à l'aveugle.
 - Paiements : `markRegistrationPaid` et `markServiceOrderPaid` passent à « payé » par mise à jour conditionnelle ; deux confirmations simultanées ne donnent qu'un reçu, un e-mail, un événement.
 
@@ -60,8 +60,42 @@ Arrêt général, délégation, plafond quotidien et budget IA restent appliqué
 | Arrêt général | `pilot.test.ts` « does nothing when off, stopped… » |
 | Dépassement de budget ou de limite | `pilot.test.ts` « stops at the action limit… » (`incomplete`), plafond partagé à la reprise ; `cycle-server.test.ts` délai après échec |
 | Changement de semaine et fuseau | `cycle-server.test.ts` « waits for Monday morning » ; `cycleWeekKey` en UTC ; `pilotPlan` avant l'heure |
-| Pas de double demande ni de double publication | `mcp-request.test.ts` « the same request prepared twice… », « two identical calls at the same time… » ; `marketing-schedule.test.ts` |
+| Pas de double demande ni de double publication | `mcp-request.test.ts` « the same request prepared twice… », « two identical calls at the same time… », « refuses to prepare when the duplicate check fails » ; `marketing-schedule.test.ts` |
 | Paiement confirmé une fois | `registration-ia.test.ts` « a confirmation that lost the race… » |
+
+## Identité des agents et isolation des environnements
+
+### Identité des agents
+
+Toute demande MCP est rattachée à l'**identifiant authentifié et stable** de son auteur : `client_id` du client OAuth qui porte le jeton (`app/api/mcp/route.ts`), ou `pilot` pour le pilote interne (aucun client OAuth ne peut porter cet identifiant : les leurs commencent par `mcp_`). Le nom du client n'est plus qu'un libellé affiché à Ben.
+
+| Contrôle | Avant | Après |
+|---|---|---|
+| Anti-doublon | clé calculée sur le nom du client | clé calculée sur l'identifiant |
+| Modifier sa demande (`replaces`) | nom identique, puis unicité du nom parmi les clients | identifiant enregistré avec la demande = identifiant de l'appelant ; auteur absent ou illisible → refus |
+| « Vos demandes » dans `list_requests` | nom identique | identifiant identique |
+| Préparer une demande sans identifiant | possible | refusé (« Agent non identifié ») |
+
+Stockage : en attendant une colonne `client_id` sur `mcp_requests`, l'auteur est écrit dans `site_settings` (`lease:mcpauthor:<numéro>`) dans la même transaction que la demande ; aucune migration n'est ajoutée tant que les prévisualisations partagent la base de production. Les demandes en attente préparées avant ce changement n'ont pas d'auteur enregistré : elles ne peuvent plus être modifiées par `replaces`, seulement validées ou refusées par Ben.
+
+Restent des libellés sans contrôle d'accès : `createdBy` des animations (`mcp:<nom>`) et le nom affiché des demandes. Chaque appel MCP est par ailleurs journalisé avec son identifiant (`action_logs`, type `mcp_call`). Cible, une fois les environnements isolés : colonne `client_id` sur les demandes et les objets créés par un agent.
+
+Tests : `mcp-request.test.ts` « knows the author by its authenticated client id… », « records the authenticated author with the request… ».
+
+### Isolation des prévisualisations
+
+`scripts/db-guard.sh` décide si un build peut écrire dans sa base ; `pnpm db:deploy` et `pnpm db:seed` le consultent avant Prisma.
+
+| Build | Migrations et seed |
+|---|---|
+| Vercel production (`VERCEL_ENV=production`) | appliqués |
+| Vercel preview ou development | **ignorés**, sauf si `PREVIEW_DATABASE_ISOLATED=1` est déclaré |
+| Vercel sans `VERCEL_ENV`, ou valeur inconnue | build refusé (aucune supposition) |
+| CI et poste local (pas de `VERCEL_ENV`) | appliqués, comme avant |
+
+Pour donner aux prévisualisations leur propre base (action du propriétaire, dans Vercel › Settings › Environment Variables) : créer une base distincte ; déclarer `DATABASE_URL` avec la portée **Preview** uniquement, vers cette base ; déclarer `PREVIEW_DATABASE_ISOLATED=1` avec la portée **Preview** uniquement ; garder `DATABASE_URL` de production limitée à **Production**. Tant que ce n'est pas fait, une prévisualisation lit et écrit encore la base de production à l'exécution (formulaires, admin) : seules les migrations et le seed sont bloqués. Ne pas ajouter de migration structurelle avant cette séparation.
+
+Tests : `tests/db-guard.test.ts`.
 
 ## Configuration des ordonnanceurs (procédure, sans valeurs)
 
@@ -91,7 +125,7 @@ Durées maximales : `reminders` 60 s ; `cycle`, `pilot`, `posts` 300 s, appelés
 
 ## Écarts et risques constatés
 
-- **Les déploiements de prévisualisation appliquent les migrations à la base de production** (même `DATABASE_URL`, `buildCommand` avec `pnpm db:deploy`). Une migration poussée sur une branche modifie donc la production avant toute fusion. Ce lot n'ajoute aucune migration pour cette raison.
+- **Les déploiements de prévisualisation appliquaient les migrations et le seed à la base de production** (même `DATABASE_URL`, `buildCommand` avec `pnpm db:deploy && pnpm db:seed`). Corrigé dans le code (voir « Isolation des prévisualisations ») ; reste à leur donner une base distincte, sans quoi elles écrivent encore en production à l'exécution. Ce lot n'ajoute aucune migration.
 - `reminders` (60 s) lance les fonctions longues par `after()` ; leur exécution complète après la fin de l'appelant repose sur le comportement de Vercel et reste à confirmer en production.
 - Points P0-2 restés ouverts, qui demandent une décision : plafond de fréquence des relances, marque et preuve des e-mails Bâtisseur IA, usage de `schedule_post` par les agents. Voir `audit-p0-2-p0-3.md` §4.
 

@@ -206,8 +206,8 @@
       "known_limits": [
         "Argument replaces: <n°> accepté par tous les outils de niveau request (ajouté au schéma par toolListing) ; refusé sur un outil read ou write.",
         "Refusé si la demande appartient à un autre client (auteur vérifié, voir ci-dessous), n'est plus en attente, est d'un autre type ou d'un autre outil, ou est supervisée (humanReviewRequired : passer par edit_pending_email).",
-        "Auteur vérifié (EBOS audit) : le nom de la demande doit être porté par un seul client MCP, celui qui appelle ; une demande du pilote ne se modifie que par le pilote ; le nom « Pilote automatique » est réservé à l'enregistrement OAuth.",
-        "Une demande identique (même type, même agent, mêmes arguments) préparée deux fois renvoie celle qui attend déjà Ben (doublon: true), atomiquement.",
+        "Auteur vérifié par identifiant (EBOS) : l'identifiant OAuth du client (ou pilot) est enregistré avec la demande, dans la même transaction ; seul cet identifiant peut la modifier. Auteur absent ou illisible : refus. Le nom n'est qu'un libellé.",
+        "Une demande identique (même type, même identifiant d'agent, mêmes arguments) préparée deux fois renvoie celle qui attend déjà Ben (doublon: true), atomiquement. Si la vérification anti-doublon échoue, aucune demande n'est créée (fermé en cas d'erreur).",
         "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
       ]
     },
