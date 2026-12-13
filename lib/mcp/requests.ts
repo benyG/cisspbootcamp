@@ -144,15 +144,16 @@ export function revisionRefusal(row: { status: string; expiresAt: Date; clientNa
 export async function reviseRequest(id: number, kind: RequestKind, payload: unknown, summary: string, clientName: string, now = new Date(), tool?: string) {
   const def = REQUEST_REGISTRY[kind];
   if (!def) throw new Error(`Type de demande inconnu : ${kind}`);
-  const row = await prisma.mcpRequest.findUnique({ where: { id }, select: { status: true, expiresAt: true, clientName: true, kind: true, tool: true, reviewNote: true, revisions: true } });
+  const row = await prisma.mcpRequest.findUnique({ where: { id }, select: { status: true, expiresAt: true, clientName: true, kind: true, tool: true, reviewNote: true, revisions: true, humanReviewRequired: true } });
   if (!row) return { ok: false as const, error: `Aucune demande n°${id}.` };
+  if (row.humanReviewRequired) return { ok: false as const, error: "Demande supervisée : utilisez edit_pending_email si vous avez la permission, ou demandez à Ben." };
   const refusal = revisionRefusal(row, kind, clientName, tool, now);
   if (refusal) return { ok: false as const, error: refusal };
   const data = def.payload.parse(payload);
   const note = `Modifiée par l'agent ${clientName} le ${now.toISOString().slice(0, 16).replace("T", " ")} UTC (version ${row.revisions + 2}).`;
   // Claimed on its state: a request Ben decides meanwhile is not rewritten under him.
   const updated = await prisma.mcpRequest.updateMany({
-    where: { id, status: "pending" },
+    where: { id, status: "pending", humanReviewRequired: false },
     data: { payload: data as object, summary, tool: tool ?? row.tool, revisions: { increment: 1 }, reviewNote: row.reviewNote ? `${row.reviewNote}\n${note}` : note, expiresAt: new Date(now.getTime() + REQUEST_TTL_DAYS * 86_400_000) },
   });
   if (!updated.count) return { ok: false as const, error: "Ben vient de traiter cette demande : préparez-en une nouvelle, sans replaces." };
@@ -167,7 +168,7 @@ export async function reviseRequest(id: number, kind: RequestKind, payload: unkn
 export type Decider = "ben" | "validator" | "agent";
 
 export async function decideRequest(requestId: number, approve: boolean, now = new Date(), by: Decider = "ben"): Promise<OpResult> {
-  const claimed = await prisma.mcpRequest.updateMany({ where: { id: requestId, status: "pending", expiresAt: { gt: now } }, data: { status: approve ? "running" : "rejected", decidedAt: now, decidedBy: by } });
+  const claimed = await prisma.mcpRequest.updateMany({ where: { id: requestId, status: "pending", expiresAt: { gt: now }, ...(by === "ben" ? {} : { humanReviewRequired: false }) }, data: { status: approve ? "running" : "rejected", decidedAt: now, decidedBy: by } });
   if (claimed.count === 0) return { ok: false, error: "Demande déjà traitée ou expirée." };
   if (!approve) return { ok: true, message: "Demande refusée : rien n’a été fait." };
   const row = await prisma.mcpRequest.findUnique({ where: { id: requestId }, select: { kind: true, payload: true } });
