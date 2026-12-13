@@ -24,10 +24,14 @@ import { purgeConversations } from "@/lib/assistant-server";
 import { sendMorningDigest } from "@/lib/morning-server";
 import { PILOT_HOUR_UTC } from "@/lib/pilot/rules";
 import { wakeSourceOf } from "@/lib/loop-health";
+import { acquireLease } from "@/lib/leases";
 import { recordWakePass } from "@/lib/loop-health-server";
 
 /** Drive copies of the replays use up to 45 s of each run. */
 export const maxDuration = 60;
+
+/** An hourly job runs on the first tick after its lease ends: a little under an hour, so a late tick does not push it out. */
+const HOURLY_MS = 55 * 60_000;
 export const dynamic = "force-dynamic";
 
 /**
@@ -82,10 +86,13 @@ export async function GET(request: NextRequest) {
   if (new Date().getUTCDay() === 0 && automationRuns(g, "watch")) after(() => fetch(`${base}/api/cron/watch`, { headers: { authorization: `Bearer ${env.CRON_SECRET}` } }).then(() => undefined, () => undefined));
   // The automatic pilot (AI agent, several minutes) in its own function; it decides itself whether today's run is due.
   if (automationRuns(g, "pilot") && new Date().getUTCHours() >= PILOT_HOUR_UTC) after(() => fetch(`${base}/api/cron/pilot`, { headers: { authorization: `Bearer ${env.CRON_SECRET}` } }).then(() => undefined, () => undefined));
+  // Once an hour, on the first tick of the hour whatever its minute (EBOS P0-1): GitHub's 15-minute schedule runs late,
+  // and a « minute < 15 » window lost whole hours (no cycle written or measured, no health check).
+  const hourly = async (name: string) => (await acquireLease(`hourly:${name}`, "tick", HOURLY_MS).catch(() => ({ ok: false as const }))).ok;
   // The integration watch: the Santé checks once an hour, an e-mail to Ben on any failure. Never stopped: it writes only to Ben.
   // Vercel's daily pass always runs it: when the GitHub tick is missing, it is the only one left to e-mail Ben (lot 7a).
-  if (new Date().getUTCMinutes() < 15 || source === "vercel") after(() => fetch(`${base}/api/cron/health`, { headers: { authorization: `Bearer ${env.CRON_SECRET}` } }).then(() => undefined, () => undefined));
+  if (source === "vercel" || (await hourly("health"))) after(() => fetch(`${base}/api/cron/health`, { headers: { authorization: `Bearer ${env.CRON_SECRET}` } }).then(() => undefined, () => undefined));
   // The week's cycle (AI, lot 4): written on Monday when missing, then measured; once an hour is enough.
-  if (automationRuns(g, "cycle") && new Date().getUTCMinutes() < 15) after(() => fetch(`${base}/api/cron/cycle`, { headers: { authorization: `Bearer ${env.CRON_SECRET}` } }).then(() => undefined, () => undefined));
+  if (automationRuns(g, "cycle") && (await hourly("cycle"))) after(() => fetch(`${base}/api/cron/cycle`, { headers: { authorization: `Bearer ${env.CRON_SECRET}` } }).then(() => undefined, () => undefined));
   return NextResponse.json({ source, stopped: g.stopped, bookingReminders: reminders, holds, tests, resultReminders, sessionReminders, videos, cohorts, personalReminders, replays, evaluations, iaInvites, iaReminders, balanceReminders, mondayReport, playbooks, scheduledPosts, receipts, adminReminders, conversations, morningDigest });
 }

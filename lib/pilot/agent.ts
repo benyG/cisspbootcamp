@@ -45,11 +45,14 @@ Fin du passage : réponds sans outil, par ton rapport à Ben, en français, cour
 const TRIAL = "MODE ESSAI : tu n'as que les outils de lecture. Ne fais rien : regarde tout ce qu'il faut et écris dans ton rapport, partie « Fait », ce que tu AURAIS fait (outil et effet), en le disant au conditionnel.";
 
 export type PilotAction = { tool: string; ok: boolean; args: string };
-export type PilotResult = { status: "done" | "stopped" | "failed"; report: string; actions: PilotAction[]; error?: string };
+/** incomplete: cut by the turn or tool-call ceiling, its report written without finishing the plan (EBOS P0-1). */
+export type PilotResult = { status: "done" | "incomplete" | "stopped" | "failed"; report: string; actions: PilotAction[]; error?: string };
 
 type Message = Anthropic.Beta.BetaMessageParam;
 
-export async function runPilotAgent(input: { mode: Exclude<PilotMode, "off">; brief: string; now: Date; onAction?: (a: PilotAction) => Promise<void> | void }): Promise<PilotResult> {
+export async function runPilotAgent(input: { mode: Exclude<PilotMode, "off">; brief: string; now: Date; maxToolCalls?: number; resume?: string; onAction?: (a: PilotAction) => Promise<void> | void }): Promise<PilotResult> {
+  // A resumed run only gets the calls the day has left: the daily ceiling holds.
+  const cap = Math.max(0, Math.min(PILOT_MAX_TOOL_CALLS, input.maxToolCalls ?? PILOT_MAX_TOOL_CALLS));
   if (!process.env.ANTHROPIC_API_KEY) return { status: "failed", report: "", actions: [], error: "La clé ANTHROPIC_API_KEY n'est pas configurée." };
   const tools = ALL_TOOLS.filter((t) => pilotAllows(input.mode, t));
   const listing = toolListing(tools);
@@ -64,7 +67,7 @@ export async function runPilotAgent(input: { mode: Exclude<PilotMode, "off">; br
     { type: "text" as const, text: input.mode === "trial" ? `${MISSION}\n\n${TRIAL}` : MISSION, cache_control: { type: "ephemeral" as const } },
   ];
   const day = input.now.toISOString().slice(0, 10);
-  const messages: Message[] = [{ role: "user", content: [`Nous sommes le ${day}. Passage du jour.`, input.brief ? `Consignes de Ben (elles priment, dans le respect des règles) :\n${input.brief}` : "Pas de consigne particulière de Ben."].join("\n\n") }];
+  const messages: Message[] = [{ role: "user", content: [`Nous sommes le ${day}. ${input.resume ? "Reprise du passage du jour." : "Passage du jour."}`, input.brief ? `Consignes de Ben (elles priment, dans le respect des règles) :\n${input.brief}` : "Pas de consigne particulière de Ben.", ...(input.resume ? [input.resume] : [])].join("\n\n") }];
   const actions: PilotAction[] = [];
   const ctx = { clientId: "pilot", clientName: PILOT_CLIENT, now: input.now };
   const client = new Anthropic();
@@ -72,7 +75,7 @@ export async function runPilotAgent(input: { mode: Exclude<PilotMode, "off">; br
   for (let turn = 0; turn < PILOT_MAX_TURNS + 1; turn++) {
     const gate = await aiBudgetGate("pilot");
     if (!gate.ok) return { status: "stopped", report: "", actions, error: gate.error };
-    const last = turn === PILOT_MAX_TURNS || actions.length >= PILOT_MAX_TOOL_CALLS;
+    const last = turn === PILOT_MAX_TURNS || actions.length >= cap;
     let response: Anthropic.Beta.BetaMessage;
     try {
       response = await client.beta.messages.create({
@@ -97,11 +100,12 @@ export async function runPilotAgent(input: { mode: Exclude<PilotMode, "off">; br
     const uses = response.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use");
     if (!uses.length || response.stop_reason !== "tool_use") {
       const report = response.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text").map((b) => b.text).join("\n").trim();
-      return { status: last && actions.length >= PILOT_MAX_TOOL_CALLS ? "stopped" : "done", report: report || "(rapport vide)", actions };
+      // A report written on the forced last turn was cut by a ceiling: the run is incomplete, whatever the report says.
+      return { status: last ? "incomplete" : "done", report: report || "(rapport vide)", actions, ...(last ? { error: actions.length >= cap ? "Plafond d'actions du jour atteint avant la fin du plan." : "Nombre de tours maximal atteint." } : {}) };
     }
     const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
     for (const use of uses) {
-      if (actions.length >= PILOT_MAX_TOOL_CALLS) {
+      if (actions.length >= cap) {
         results.push({ type: "tool_result", tool_use_id: use.id, content: "Limite d'actions du passage atteinte : rédigez maintenant votre rapport.", is_error: true });
         continue;
       }
@@ -119,5 +123,5 @@ export async function runPilotAgent(input: { mode: Exclude<PilotMode, "off">; br
     }
     messages.push({ role: "user", content: results });
   }
-  return { status: "stopped", report: "", actions, error: "Nombre de tours maximal atteint sans rapport." };
+  return { status: "incomplete", report: "", actions, error: "Nombre de tours maximal atteint sans rapport." };
 }
