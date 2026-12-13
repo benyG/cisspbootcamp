@@ -1,6 +1,13 @@
 #!/bin/sh
-# Applies the Prisma migrations (Vercel build and CI).
-#
+# Applies the Prisma migrations (Vercel production build and CI).
+# A preview build does not touch the production base (scripts/db-guard.sh):
+sh scripts/db-guard.sh
+case $? in
+  0) ;;
+  1) exit 0 ;;
+  *) exit 1 ;;
+esac
+
 # 16/11/2026: the first version of 20261116090000_card_only used
 # CAST(... AS JSON), which MariaDB (production) rejects; nothing was changed,
 # but Prisma recorded the migration as failed and blocks every deploy after
