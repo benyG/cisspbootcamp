@@ -225,3 +225,10 @@ Admin › Piloter la journée › Pilote automatique. Une fois par jour (après 
 - **Connexions Google et LinkedIn** : elles demandent un navigateur (OAuth).
 - **Téléversements depuis l'ordinateur de Ben** : vidéos, labs, documents. L'import d'une vidéo depuis Google Drive, lui, passe par `replay_library`.
 - **Accès des clients MCP et validation des demandes** : un agent ne gère jamais ses propres accès et ne valide jamais ses propres demandes. La délégation, réglée par Ben, décide qui valide (voir ci-dessus).
+
+### Supervision des relances en attente
+Dans Admin › Prise MCP › Applications connectées, Ben peut accorder ou retirer la supervision des courriels à un client autorisé en lecture et actions. Aucune permission par défaut ; contrôle par identifiant OAuth, pas par le nom du client.
+- `get_pending_email` : `requestId`, contenu complet d'une relance en attente, destinataire, auteur, version et statut. Permission de supervision requise.
+- `edit_pending_email` : `requestId`, `expectedVersion` (renvoyée par la lecture), `subject`, `text`. Corrige sur place, ne change ni le destinataire, ni le type, ni l'auteur initial. Vérifie le consentement, le contenu et le lien de réservation ; refuse une version périmée, une demande expirée ou traitée.
+- Une relance supervisée ne peut jamais être exécutée par la délégation automatique. Ben valide dans l'admin. L'identité du correcteur et la révision sont journalisées. Le mécanisme générique `replaces` reste limité aux demandes non supervisées de leur auteur.
+- Si un client MCP conserve l'ancien catalogue, actualiser le connecteur dans ChatGPT et ouvrir une nouvelle conversation.
