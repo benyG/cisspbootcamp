@@ -12,7 +12,7 @@ import { activePillars, editorialForModel, loadEditorial } from "@/lib/marketing
 import { audienceInsights, cohortFacts, factsForModel, recentPosts, recentTestStats } from "@/lib/marketing/data";
 import { ALL_DESTINATIONS, ALL_PILLARS, CHANNELS, FORMATS, IA_SEGMENTS, type MarketingKind, POST_CODE_PATTERN, type SegmentKey, destinationsFor, marketingKind, newPostCode, pillarOf, pillarsFor, trackedLink, withLink } from "@/lib/marketing/plan";
 import { loadMarketingSettings } from "@/lib/marketing/settings";
-import { followupNextStep, followupTextProblems, historyForFollowup } from "./followup-policy";
+import { bookingLinkProblems, followupNextStep, followupTextProblems, historyForFollowup } from "./followup-policy";
 
 /**
  * The marketing Studio's work (topic ideas, posts, personal follow-ups),
@@ -162,14 +162,18 @@ function followupFacts(facts: Awaited<ReturnType<typeof cohortFacts>> & {}, dire
   return factsForModel(facts).split("\n").filter((line) => direct || !/^(Tarif|Places|Clôture)/.test(line)).join("\n");
 }
 
-function formatFollowupDraft(text: string, link: string | null, channel: "whatsapp" | "email", fallback: string) {
+function formatFollowupDraft(text: string, link: string | null, channel: "whatsapp" | "email", fallback: string, meeting: boolean) {
   let subject: string | null = null;
   const match = /^Objet\s*:\s*(.+)\n+/i.exec(text);
   if (match) { subject = match[1].trim(); text = text.slice(match[0].length); }
   if (channel === "email" && !subject) return { ok: false as const, error: "Objet de la relance manquant." };
   const problems = followupTextProblems(text, link ? "placeholder" : "reply");
   if (problems.length) return { ok: false as const, error: problems.join(" ; ") };
-  return { ok: true as const, text: link ? withLink(text, link) : text, subject: channel === "email" ? subject ?? fallback : null };
+  const message = link ? withLink(text, link) : text;
+  const calendarPages = [`${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/rdv`, iaUrl("/ia/rdv", env.NEXT_PUBLIC_APP_URL)];
+  const bookingProblems = bookingLinkProblems(message, calendarPages, meeting);
+  if (bookingProblems.length) return { ok: false as const, error: bookingProblems.join(" ; ") };
+  return { ok: true as const, text: message, subject: channel === "email" ? subject ?? fallback : null };
 }
 
 /** A personal follow-up for one consenting prospect. Nothing is sent here. */
@@ -211,11 +215,11 @@ export async function draftLeadFollowup(input: { leadId: number; cohortId: numbe
   const app = env.NEXT_PUBLIC_APP_URL;
   const token = scan?.resultToken;
   const direct = step === "registration" && facts.program === "cissp" && Boolean(token);
-  const link = direct ? `${app}/inscription?t=${token}` : step === "reply" ? null : token ? `${app}/rdv?t=${token}` : `${app}/rdv`;
-  const offer = direct ? "Finaliser l'inscription déjà commencée, sans pression." : step === "reply" ? "Inviter à répondre pour préciser la suite de son projet ; ne pas présumer que l'appel a eu lieu." : "Proposer un échange gratuit de 15 minutes avec Ben, sans engagement, pour faire le point sur son projet et les options adaptées (CISSP ou CC selon le profil).";
+  const link = direct ? `${app}/inscription?t=${token}` : step === "reply" ? null : token ? `${app}/rdv?type=gratuit&t=${encodeURIComponent(token)}` : `${app}/rdv?type=gratuit`;
+  const offer = direct ? "Finaliser l'inscription déjà commencée, sans pression." : step === "reply" ? "Poser une question simple par retour de courriel, sans proposer de rendez-vous ni présumer que l'appel a eu lieu." : "Proposer un échange gratuit de 15 minutes avec Ben, sans engagement, pour faire le point sur son projet et les options adaptées (CISSP ou CC selon le profil).";
   const result = await draftFollowup({ facts: followupFacts(facts, direct), channel: parsed.data.channel, person, segment: SEGMENT_REASON[parsed.data.segment], offer, link: direct ? "la page d'inscription CISSP" : link ? "la réservation d'un appel gratuit de 15 minutes" : null });
   if (!result.ok) return result;
-  return formatFollowupDraft(result.text, link, parsed.data.channel, `${lead.firstName}, faisons le point`);
+  return formatFollowupDraft(result.text, link, parsed.data.channel, `${lead.firstName}, faisons le point`, Boolean(link && !direct));
 }
 
 /**
@@ -252,8 +256,8 @@ async function draftIaFollowup(input: { leadId: number; cohortId: number; channe
   const link = direct
     ? iaUrl(`/ia/inscription?t=${diagnostic.token}&entree=${facts.id}`, env.NEXT_PUBLIC_APP_URL)
     : step === "reply" ? null : iaUrl(`/ia/rdv?motif=formation&d=${diagnostic.token}`, env.NEXT_PUBLIC_APP_URL);
-  const offer = direct ? "Finaliser l'inscription déjà commencée, sans pression." : step === "reply" ? "Inviter à répondre pour faire le point sur le projet, sans présumer le résultat d'un rendez-vous." : "Proposer un échange gratuit de 10 minutes en visio avec l'équipe Bâtisseur IA, sans engagement, sur une priorité concrète du diagnostic et ce que la formation permet d'apprendre à construire.";
+  const offer = direct ? "Finaliser l'inscription déjà commencée, sans pression." : step === "reply" ? "Poser une question simple par retour de courriel, sans proposer de rendez-vous ni présumer le résultat d'un appel." : "Proposer un échange gratuit de 10 minutes en visio avec l'équipe Bâtisseur IA, sans engagement, sur une priorité concrète du diagnostic et ce que la formation permet d'apprendre à construire.";
   const draft = await draftFollowup({ kind: "ia", facts: followupFacts(facts, direct), channel: input.channel, person, segment: SEGMENT_REASON[input.segment], offer, link: direct ? "l'inscription Bâtisseur IA déjà commencée, date présélectionnée" : link ? "la réservation d'un échange gratuit de 10 minutes sur la formation" : null });
   if (!draft.ok) return draft;
-  return formatFollowupDraft(draft.text, link, input.channel, `${lead.firstName}, parlons de votre projet`);
+  return formatFollowupDraft(draft.text, link, input.channel, `${lead.firstName}, parlons de votre projet`, Boolean(link && !direct));
 }
