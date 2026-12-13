@@ -4,7 +4,7 @@
  * coach); the IA side never names him. Pure: pages, e-mails and receipts.
  */
 
-export const IA_COMPANY = "ExamBoot";
+export const IA_COMPANY = "Services ExamBoot";
 /**
  * The hero photo of the landing page: a picture of a fictional person, no
  * text in it (public/ia/hero.webp, 1200 px, and hero-720.webp for phones).

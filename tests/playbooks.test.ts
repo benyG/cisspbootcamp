@@ -95,7 +95,7 @@ describe("Inscription non finalisée", () => {
     expect(step!.email.text).toContain("/ia/inscription?entree=8&t=iatok");
     expect(step!.email.text).toContain("L’équipe Bâtisseur IA");
     expect(step!.email.text).not.toMatch(/\bBen\b/);
-    expect(step!.email.fromName).toBe("Bâtisseur IA · ExamBoot");
+    expect(step!.email.fromName).toBe("Bâtisseur IA · Services ExamBoot");
   });
 
   it("skips: already e-mailed, too soon, under pressure, admissions closed, already paid", async () => {

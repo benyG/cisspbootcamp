@@ -72,7 +72,7 @@ describe("Rattrapage en un clic", () => {
     const email = (await planCatchUp(3, now))!.steps[0]!.email;
     expect(email.text).toContain("/ia/inscription?entree=3&t=iatok");
     expect(email.text).not.toMatch(/\bBen\b/);
-    expect(email.fromName).toBe("Bâtisseur IA · ExamBoot");
+    expect(email.fromName).toBe("Bâtisseur IA · Services ExamBoot");
   });
 
   it("sends on the click and logs only what left", async () => {

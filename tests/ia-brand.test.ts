@@ -16,7 +16,7 @@ describe("Bâtisseur IA voice (ExamBoot, not Ben)", () => {
   });
 
   it("changes the sender's display name, never its address", () => {
-    expect(withSenderName("CISSP Bootcamp <bonjour@cisspbootcamp.online>", IA_SENDER)).toBe("Bâtisseur IA · ExamBoot <bonjour@cisspbootcamp.online>");
+    expect(withSenderName("CISSP Bootcamp <bonjour@cisspbootcamp.online>", IA_SENDER)).toBe("Bâtisseur IA · Services ExamBoot <bonjour@cisspbootcamp.online>");
     expect(withSenderName("bonjour@cisspbootcamp.online", "Bâtisseur IA")).toBe("Bâtisseur IA <bonjour@cisspbootcamp.online>");
     expect(withSenderName("CISSP Bootcamp <bonjour@cisspbootcamp.online>", undefined)).toBe("CISSP Bootcamp <bonjour@cisspbootcamp.online>");
   });
