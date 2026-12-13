@@ -12,7 +12,7 @@ describe("charte des visuels générés (Ben, 03/10)", () => {
 
   it("Bâtisseur IA garde ses propres couleurs : vert, bleu plan et une touche de jaune", () => {
     const prompt = brandedImagePrompt("A shop owner checks the week's orders", "ia");
-    for (const rule of [/#071A33/, /#17B890/, /#2F6FB5/, /#F5B700/]) expect(prompt).toMatch(rule);
+    for (const rule of [/#071A33/, /#17B890/, /#2F6FB5/, /no yellow/]) expect(prompt).toMatch(rule);
     expect(prompt).not.toMatch(/#0F8E73/);
   });
 

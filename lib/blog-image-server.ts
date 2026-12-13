@@ -6,7 +6,8 @@ import { type Actor, recordRevision, refreshBlog } from "@/lib/blog-server";
 import { siteInfo } from "@/lib/blog-site-server";
 import { prisma } from "@/lib/db";
 import { HEADLINE_MAX, defaultKeyword } from "@/lib/marketing/brand";
-import { composeVisual } from "@/lib/marketing/compose";
+import { composeTemplate } from "@/lib/marketing/compose-templates";
+import { pickTemplate, templateOf, zoneOf } from "@/lib/marketing/templates";
 import { planImage } from "@/lib/marketing/image-look";
 import { newSeed } from "@/lib/marketing/motion/style";
 import { generatePhoto } from "@/lib/minimax";
@@ -24,7 +25,7 @@ export const COVER = { width: 1200, height: 630, aspectRatio: "16:9" } as const;
 /** The public address of an article's cover; the version busts caches when it changes. */
 export const coverUrl = (origin: string, id: number, version: number) => `${origin}/api/blog/image/${id}?v=${version}`;
 
-export async function generateBlogCover(actor: Actor, id: number, input: { scene: string; alt: string; headline?: string; keyword?: string }, now = new Date(), options: { admin?: boolean } = {}) {
+export async function generateBlogCover(actor: Actor, id: number, input: { scene: string; alt: string; headline?: string; keyword?: string; template?: string }, now = new Date(), options: { admin?: boolean } = {}) {
   const post = await prisma.blogPost.findUnique({ where: { id } });
   if (!post) throw new BlogAgentError(`Aucun article n°${id}.`);
   const site = post.site as BlogSite;
@@ -35,9 +36,12 @@ export async function generateBlogCover(actor: Actor, id: number, input: { scene
   const keyword = input.keyword?.trim() || defaultKeyword(headline);
   const kind = site === "ia" ? "ia" : "cert";
 
-  const photo = await generatePhoto(input.scene, COVER.aspectRatio, kind, planImage(newSeed()));
+  // An agent's cover takes one of the brand's three templates at random; Ben picks his in the editor (13/12/2026).
+  const seed = newSeed();
+  const template = templateOf(kind, input.template) ?? pickTemplate(kind, seed);
+  const photo = await generatePhoto(input.scene, COVER.aspectRatio, kind, { ...planImage(seed), layout: zoneOf(template) });
   if (!photo.ok) throw new BlogAgentError(`Image non générée : ${photo.error}`);
-  const png = await composeVisual({ photo: photo.bytes, photoType: photo.type, channel: "linkedin", size: { width: COVER.width, height: COVER.height }, headline, keyword, kind, layout: "bottom" });
+  const png = await composeTemplate({ photo: photo.bytes, photoType: photo.type, width: COVER.width, height: COVER.height, kind, template, headline, keyword, label: "Blog" });
   const blob = await put(`blog-images/${site}-${post.id}.png`, Buffer.from(png), { access: "private", contentType: "image/png", addRandomSuffix: true });
 
   const { origin } = await siteInfo(site);
@@ -47,5 +51,5 @@ export async function generateBlogCover(actor: Actor, id: number, input: { scene
   });
   await recordRevision(updated, "update", actor);
   refreshBlog(site, updated.slug);
-  return { id: updated.id, site, imageUrl: updated.imageUrl, imageAlt: updated.imageAlt, headline, keyword, size: `${COVER.width}×${COVER.height}` };
+  return { id: updated.id, site, imageUrl: updated.imageUrl, imageAlt: updated.imageAlt, headline, keyword, template, size: `${COVER.width}×${COVER.height}` };
 }

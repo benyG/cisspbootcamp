@@ -154,7 +154,7 @@ export const blogDraft = defineTool({
 export const blogImage = defineTool({
   name: "blog_image",
   title: "Blog : image d’accompagnement",
-  description: `Génère l’image d’un article (obligatoire avant toute publication) : une photographie réaliste décrite par scene, dans les règles et les couleurs de la marque du blog (CISSP Bootcamp : bleu nuit, vert #0F8E73, vert clair, blanc ; Bâtisseur IA : bleu nuit, vert #17B890, bleu plan, jaune ruban, blanc), avec le titre (headline, ${HEADLINE_MAX} caractères au plus, le titre de l’article par défaut), un mot en couleur (keyword) et la signature, au format 1200×630. L’image est servie sur le domaine du blog et posée sur l’article avec son texte alternatif (alt). Une à deux minutes. Permission blog:write (blog:update_published si l’article est en ligne).`,
+  description: `Génère l’image d’un article (obligatoire avant toute publication) : une photographie réaliste décrite par scene, dans les règles et les couleurs de la marque du blog, mise en page dans un des trois modèles validés de cette marque, tiré au hasard (CISSP Bootcamp : panneau nuit, carte blanche, fond vert clair ; Bâtisseur IA : plan de nuit, fiche de plan, photo et ruban), avec le titre (headline, ${HEADLINE_MAX} caractères au plus, le titre de l’article par défaut), un mot en couleur (keyword) et la signature, au format 1200×630. L’image est servie sur le domaine du blog et posée sur l’article avec son texte alternatif (alt). Une à deux minutes. Permission blog:write (blog:update_published si l’article est en ligne).`,
   level: "write",
   input: z.object({
     id,

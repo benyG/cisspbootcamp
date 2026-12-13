@@ -173,7 +173,7 @@ Un agent connecté (ChatGPT, Claude, le pilote automatique) mène seul le travai
 | `blog_posts` | `blog:read` | Liste et recherche ; avec `id`, l'article complet, son rapport, ses versions, `verify` |
 | `blog_check` | `blog:read` | Contrôle déterministe : `errors` (bloquent), `warnings`, `recommendations`, et les faits (mots, liens, canonique, données structurées) ; sur un article enregistré ou des champs libres |
 | `blog_draft` | `blog:write` | Crée ou modifie un article hors ligne ; `idempotencyKey` évite les doublons ; renvoie le rapport |
-| `blog_image` | `blog:write` (`blog:update_published` en ligne) | Génère l'image obligatoire de l'article : photo MiniMax dans les règles de la marque, titre et signature posés aux couleurs du blog, 1200×630, servie par `/api/blog/image/<id>` sur le domaine du blog, avec son texte alternatif |
+| `blog_image` | `blog:write` (`blog:update_published` en ligne) | Génère l'image obligatoire de l'article : photo MiniMax dans les règles de la marque, mise en page dans un des trois modèles validés de la marque tiré au hasard (CISSP : panneau nuit, carte blanche, fond vert clair ; Bâtisseur IA : plan de nuit, fiche de plan, photo et ruban), 1200×630, servie par `/api/blog/image/<id>` sur le domaine du blog, avec son texte alternatif |
 | `blog_publish` | `blog:publish` (maintenant) ou `blog:schedule` (`at` futur) | Contrôle, rythme, garde-fous, puis mise en ligne, invalidation du cache, vérification page + sitemap |
 | `blog_update` | `blog:write` hors ligne, `blog:update_published` en ligne | Modifie (l'adresse d'un article en ligne ne change pas), `restoreRevision` remet une version |
 | `blog_unpublish` | `blog:unpublish` | Retire de la publication (retour en brouillon, rien n'est supprimé) |

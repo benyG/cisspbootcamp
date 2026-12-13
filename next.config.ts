@@ -9,6 +9,10 @@ const nextConfig: NextConfig = {
     "/ia/calendrier/*/skill/*": ["./training/ia-v2/dist/*.zip"],
     "/plan-de-lecture": ["./lib/reading-plan/template.html"],
     "/admin/marketing": ["./lib/marketing/fonts/**"],
+    /* Agents and Ben draw the brand templates there too (lib/marketing/compose-templates.tsx). */
+    "/admin/blog/[id]": ["./lib/marketing/fonts/**"],
+    "/api/mcp": ["./lib/marketing/fonts/**"],
+    "/api/cron/*": ["./lib/marketing/fonts/**"],
     /* The share image reads the same fonts and Ben's photo (lib/og/share-image.tsx). */
     "/opengraph-image": ["./lib/marketing/fonts/**", "./lib/og/**"],
     "/twitter-image": ["./lib/marketing/fonts/**", "./lib/og/**"],

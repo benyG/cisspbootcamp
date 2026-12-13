@@ -28,7 +28,7 @@ const minimax = vi.hoisted(() => ({
   readBytes: vi.fn(async () => null as unknown),
 }));
 vi.mock("@/lib/minimax", () => minimax);
-vi.mock("@/lib/marketing/compose", () => ({ composeVisual: vi.fn(async () => new Uint8Array([1])) }));
+vi.mock("@/lib/marketing/compose-templates", () => ({ composeTemplate: vi.fn(async () => new Uint8Array([1])) }));
 vi.mock("@/lib/mcp/request-kinds", async () => ({ DOMAIN_KINDS: (await import("@/lib/mcp/request-kinds/content")).CONTENT_KINDS }));
 
 import { fingerprint } from "@/lib/admin-ops/content";

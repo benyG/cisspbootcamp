@@ -67,7 +67,7 @@ const IA_PHOTO_STYLE = [
   "Style: realistic editorial documentary photo, 35mm lens, natural depth of field, real skin texture; not an illustration or 3D render.",
   MEDIA_IA_SCENE,
   "People, when they appear: Black African francophone women and men, aged 25 to 55, fictional, smart casual clothes, focused, not posing, in a West or Central African city.",
-  "Colour: warm light on skin, deep night-blue shadows (#071A33), white, touches of emerald green (#17B890) and plan blue (#2F6FB5), and at most one small warm yellow accent (#F5B700); no other strong colour.",
+  "Colour: warm light on skin, deep night-blue shadows (#071A33), white, touches of emerald green (#17B890) and plan blue (#2F6FB5); no yellow and no other strong colour.",
 ].join(" ");
 
 const IA_AVOID = "Strictly no text, letters, numbers, logos or watermarks; screens blurred and unreadable. Avoid: robots, humanoids, glowing brains, circuit faces, robotic hands, Matrix code, holograms, neon, stock smiles at camera.";
@@ -122,7 +122,7 @@ export function showsPeople(shot: string): boolean {
 /** A clip prompt; role "background" (under an animation's text: calm) or "opening" (alone, at the start of a TikTok: livelier). Camera moves in brackets kept as Ben wrote them) with the brand's film rules; the people's description only when the shot shows people. */
 export function brandedVideoPrompt(prompt: string, kind: MarketingKind = "cert", role: "background" | "opening" | "performance" = "background"): string {
   const kit = brandKit(kind);
-  const colours = kind === "ia" ? "Brand colours only: night blue #071A33, white, emerald green #17B890, plan blue #2F6FB5, at most one small warm yellow #F5B700." : "Brand colours only: night blue #071A33, white, deep green #0F8E73, pale mint #DFF8F0.";
+  const colours = kind === "ia" ? "Brand colours only: night blue #071A33, white, emerald green #17B890, plan blue #2F6FB5; no yellow." : "Brand colours only: night blue #071A33, white, deep green #0F8E73, pale mint #DFF8F0.";
   const fixed = [role === "opening" ? OPENING_STYLE : role === "performance" ? PERFORMANCE_STYLE : VIDEO_STYLE, colours, kind === "ia" ? MEDIA_IA_SCENE : null, showsPeople(prompt) ? kit.videoPeople : null, kit.avoid].filter(Boolean).join(" ");
   const room = VIDEO_PROMPT_MAX - fixed.length - 2;
   return `${clip(prompt.trim(), room)}\n\n${fixed}`;

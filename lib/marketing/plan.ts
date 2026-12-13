@@ -46,7 +46,7 @@ export const ART_DIRECTION = [
 /** Bâtisseur IA art direction (Ben, 04/11): the same colours, other people, other signature. */
 export const IA_ART_DIRECTION = [
   "Direction artistique « Nuit et vert », version Bâtisseur IA :",
-  "- Couleurs de la marque Bâtisseur IA seulement : bleu nuit #071A33, vert #17B890, bleu plan #2F6FB5, blanc, et le jaune ruban #F5B700 comme seule touche chaude (ligne, points, étiquette) ; rien d'autre.",
+  "- Couleurs de la marque Bâtisseur IA seulement : bleu nuit #071A33, vert #17B890, bleu plan #2F6FB5, blanc, et le jaune ruban #F5B700 seulement sur l'étiquette posée par l'application, jamais dans la photo ; rien d'autre.",
   "- Typographie Inter Tight très grasse pour le titre (un seul mot ou chiffre en vert), Inter pour le reste. Beaucoup d'espace vide.",
   "- Photographie réelle, jamais d'illustration générique : la scène suit le contexte réel du public du post (porteur de projet qui prépare un lancement, cabinet de conseil, commerce structuré, équipe de service, site de distribution), avec une action ou un objet visible qui soutient l'idée d'ouverture ; pas toujours un écran en main. Les personnes, quand il y en a, sont africaines francophones, fictives, 25 à 55 ans, au travail, lumière naturelle chaude ; enseignes, textes d'interface et logos hors de l'image.",
   "- Interdits : robot, humanoïde, cerveau lumineux, visage en circuits, code vert façon Matrix, hologramme, main robotique, stock photo souriant face caméra.",

@@ -7,6 +7,8 @@ import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { iaOrigin } from "@/lib/ia-domain";
 
+import { TEMPLATES } from "@/lib/marketing/templates";
+
 import { generateCoverAction, removeArticle } from "../actions";
 
 export const dynamic = "force-dynamic";
@@ -45,6 +47,12 @@ export default async function AdminArticlePage({ params, searchParams }: { param
             <label className="grid gap-1"><span className="font-semibold">Scène de la photo</span><textarea name="scene" rows={2} required minLength={15} maxLength={650} placeholder="Une responsable sécurité présente une carte des risques à son comité de direction." className="rounded-lg border border-line px-3 py-2 text-base" /></label>
             <label className="grid gap-1"><span className="font-semibold">Texte alternatif</span><input name="alt" required minLength={10} maxLength={200} defaultValue={post.imageAlt ?? ""} className="rounded-lg border border-line px-3 py-2 text-base" /></label>
             <label className="grid gap-1"><span className="font-semibold">Titre sur l’image (facultatif, 70 caractères)</span><input name="headline" maxLength={70} className="rounded-lg border border-line px-3 py-2 text-base" /></label>
+            <label className="grid gap-1"><span className="font-semibold">Modèle</span>
+              <select name="template" defaultValue="" className="rounded-lg border border-line px-3 py-2 text-base">
+                <option value="">Au hasard</option>
+                {Object.entries(TEMPLATES[post.site === "ia" ? "ia" : "cert"]).map(([key, t]) => <option key={key} value={key}>{t.label} : {t.hint}</option>)}
+              </select>
+            </label>
             <button className="justify-self-start rounded-lg bg-ink px-4 py-2 font-semibold text-white">{post.imageUrl ? "Générer une nouvelle image" : "Générer l’image"}</button>
             <p className="text-xs text-muted">Une à deux minutes. L’image remplace la précédente.</p>
           </form>

@@ -5,8 +5,9 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 
 import { prisma } from "@/lib/db";
-import { CANVAS, HEADLINE_MAX } from "@/lib/marketing/brand";
-import { composeVisual } from "@/lib/marketing/compose";
+import { CANVAS, HEADLINE_MAX, defaultKeyword } from "@/lib/marketing/brand";
+import { composeTemplate } from "@/lib/marketing/compose-templates";
+import { pickTemplate, templateOf, zoneOf } from "@/lib/marketing/templates";
 import { MEDIA, type Media } from "@/lib/marketing/attribution";
 import { planImage } from "@/lib/marketing/image-look";
 import { newSeed } from "@/lib/marketing/motion/style";
@@ -81,6 +82,8 @@ export const visualSchema = z.object({
   scene: z.string().trim().min(15, "Décrivez la scène en une ou deux phrases.").max(650, "Scène trop longue : 650 caractères au plus."),
   headline: z.string().trim().max(HEADLINE_MAX, `Titre trop long : ${HEADLINE_MAX} caractères au plus.`),
   keyword: z.string().trim().max(60),
+  /** One of the brand's templates (Ben in the Studio); absent: drawn at random (agents, Ben 13/12/2026). */
+  template: z.string().max(16).optional(),
 });
 
 /**
@@ -97,11 +100,13 @@ export async function generatePostVisual(input: z.input<typeof visualSchema>): P
   const channel = (post.channel in CANVAS ? post.channel : "linkedin") as keyof typeof CANVAS;
   const kind = marketingKind(post.cohort?.program ?? "cissp");
   // Each visual draws its own look: where the headline sits, the framing and the light (Ben, 05/12).
-  const look = planImage(newSeed());
+  const seed = newSeed();
+  const template = templateOf(kind, parsed.data.template) ?? pickTemplate(kind, seed);
+  const look = { ...planImage(seed), layout: zoneOf(template) };
   const photo = await generatePhoto(parsed.data.scene, CANVAS[channel].aspectRatio, kind, look);
   if (!photo.ok) return photo;
   try {
-    const visual = await composeVisual({ photo: photo.bytes, photoType: photo.type, channel, headline: parsed.data.headline, keyword: parsed.data.keyword, kind, layout: look.layout });
+    const visual = await composeTemplate({ photo: photo.bytes, photoType: photo.type, width: CANVAS[channel].width, height: CANVAS[channel].height, kind, template, headline: parsed.data.headline, keyword: parsed.data.keyword || defaultKeyword(parsed.data.headline) });
     const ext = photo.type === "image/png" ? "png" : "jpg";
     const [raw, final] = await Promise.all([
       put(`marketing-images/post-${post.id}-photo.${ext}`, Buffer.from(photo.bytes), { access: "private", contentType: photo.type, addRandomSuffix: true }),
