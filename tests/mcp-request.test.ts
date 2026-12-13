@@ -39,8 +39,8 @@ const registration = { id: 7, leadId: 3, reference: "CB-7", status: "pending_man
 describe("MCP requests (lot 3)", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("the catalogue has 103 tools with unique names and object schemas", () => {
-    expect(ALL_TOOLS.length).toBe(103);
+  it("the catalogue has 105 tools with unique names and object schemas", () => {
+    expect(ALL_TOOLS.length).toBe(105);
     expect(new Set(ALL_TOOLS.map((t) => t.name)).size).toBe(ALL_TOOLS.length);
     for (const t of toolListing(ALL_TOOLS)) {
       expect(t.inputSchema.type).toBe("object");
@@ -99,6 +99,13 @@ describe("MCP requests (lot 3)", () => {
     expect(db.mcpRequest.findUnique).not.toHaveBeenCalled();
   });
 
+  it("automated decisions cannot claim supervised drafts", async () => {
+    db.mcpRequest.updateMany.mockResolvedValueOnce({ count: 0 });
+    expect((await decideRequest(12, true, now, "agent")).ok).toBe(false);
+    expect(db.mcpRequest.updateMany).toHaveBeenCalledWith({ where: { id: 12, status: "pending", expiresAt: { gt: now }, humanReviewRequired: false }, data: { status: "running", decidedAt: now, decidedBy: "agent" } });
+    expect(db.mcpRequest.findUnique).not.toHaveBeenCalled();
+  });
+
   it("a failure is stored as such", async () => {
     db.mcpRequest.findUnique.mockResolvedValueOnce({ kind: "payment", payload: { target: "registration", id: 7 } });
     db.registration.findUnique.mockRejectedValueOnce(new Error("db down"));
@@ -137,7 +144,7 @@ describe("MCP requests keep what Ben read", () => {
       expect(JSON.parse(out.text)).toMatchObject({ demande: 12, modifiee: true, statut: "en attente de validation par Ben" });
       expect(db.mcpRequest.create).not.toHaveBeenCalled();
       const update = (db.mcpRequest.updateMany.mock.calls[0] as unknown as [{ where: object; data: Record<string, unknown> }])[0];
-      expect(update.where).toEqual({ id: 12, status: "pending" });
+      expect(update.where).toEqual({ id: 12, status: "pending", humanReviewRequired: false });
       expect(update.data).toMatchObject({ summary: expect.stringContaining("Votre place, corrigée"), revisions: { increment: 1 }, reviewNote: expect.stringContaining("Modifiée par l'agent Claude") });
       expect(update.data.payload).toMatchObject({ subject: "Votre place, corrigée" });
     });
