@@ -195,6 +195,10 @@ Un agent connecté (ChatGPT, Claude, le pilote automatique) mène seul le travai
 
 **ChatGPT** : après un déploiement qui ajoute des outils, ChatGPT garde la liste qu'il a lue à la connexion. Dans ChatGPT : Paramètres › Applications et connecteurs › le connecteur CISSP Bootcamp › **Actualiser** (ou le supprimer puis le recréer avec la même adresse). Si seuls les outils de lecture apparaissent, le connecteur a été autorisé « en lecture seule » : Admin › Prise MCP › Déconnecter, puis reconnecter en choisissant « Lecture et actions ».
 
+### Modifier une demande avant de la valider (13/12/2026)
+
+Dans Admin › Prise MCP › Demandes, les demandes qui contiennent un texte destiné à quelqu'un ont un bloc « Modifier avant de valider » : objet et texte d'un e-mail à un prospect, message d'une analyse de diagnostic, texte d'un post LinkedIn, objet et contenu d'un gabarit. « Enregistrer » garde la modification, « Enregistrer et valider » l'exécute aussitôt. Le texte modifié repasse par la même validation que celui de l'agent ; le journal garde les deux versions (`mcp_request_edited`) ; une demande modifiée par Ben n'est plus décidée par la délégation. Montants, cibles, suppressions et envois groupés ne se modifient pas : on les refuse et on les refait depuis leur écran (`lib/mcp/request-edit.ts`).
+
 ### Délégation (28/11)
 
 Admin › Prise MCP › Délégation : pour chaque type de demande, Ben choisit qui décide.

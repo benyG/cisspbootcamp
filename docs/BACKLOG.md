@@ -2,6 +2,10 @@
 
 Idées et demandes notées pour plus tard (CLAUDE.md : « Si une idée V2 surgit, la noter dans `docs/BACKLOG.md` et continuer »). Les plus récentes en haut.
 
+
+## Charte des e-mails et rendez-vous Bâtisseur IA (Ben, 13/12/2026)
+
+Fait : tous les e-mails de la plateforme sont habillés à la charte de leur marque (`lib/messaging/branded.ts`, à partir du texte : bandeau, bouton d'action, pied avec désinscription) ; échange Bâtisseur IA de 10 minutes sur `batisseur-ia.com/rdv` (motif entreprise ou formation, question facultative, mêmes plages que les appels CISSP), proposé dans l'e-mail et la page du diagnostic ; signature « Services ExamBoot ». Reste : afficher le motif de l'échange dans la fiche prospect (aujourd'hui dans le journal, l'agenda et l'e-mail à Ben) ; un aperçu des e-mails dans l'admin (Gabarits).
 ## Blog et moteur de contenu SEO (Ben, 11/12/2026)
 
 Étape 1 faite : deux blogs sur leur propre domaine (`/blog`), admin Marketing › Blog, articles dans le calendrier de communication.
