@@ -14,7 +14,7 @@ import { encode } from "next-auth/jwt";
  */
 
 const CALLBACK = "http://127.0.0.1:9/recette-blog";
-const BLOG_TOOLS = ["blog_guide", "blog_posts", "blog_check", "blog_draft", "blog_publish", "blog_update", "blog_unpublish", "blog_performance", "seo_overview", "seo_audit"];
+const BLOG_TOOLS = ["blog_guide", "blog_posts", "blog_check", "blog_draft", "blog_image", "blog_publish", "blog_update", "blog_unpublish", "blog_performance", "seo_overview", "seo_audit"];
 
 type Rpc = { result?: { tools?: Array<{ name: string }>; content?: Array<{ text: string }>; isError?: boolean }; error?: { message: string } };
 
@@ -104,7 +104,7 @@ test("un agent autorisé écrit, contrôle, publie, modifie et dépublie un arti
     const again = await call("blog_draft", { site: "cissp", idempotencyKey: `recette-${tag}`, title: `Recette e2e ${tag} : préparer le CISSP`, description: "Article de recette de la chaîne de publication des agents, retiré à la fin du test automatique." });
     expect(again.data).toMatchObject({ id, already: true });
 
-    const fixed = await call("blog_draft", { id, site: "cissp", slug, title: `Recette e2e ${tag} : préparer le CISSP`, description: "Article de recette de la chaîne de publication des agents, retiré à la fin du test automatique.", question: "Comment préparer le CISSP ?", keyword: `préparer le cissp ${tag}`, body: body() });
+    const fixed = await call("blog_draft", { id, site: "cissp", slug, title: `Recette e2e ${tag} : préparer le CISSP`, description: "Article de recette de la chaîne de publication des agents, retiré à la fin du test automatique.", question: "Comment préparer le CISSP ?", keyword: `préparer le cissp ${tag}`, body: body(), imageUrl: "https://www.cisspbootcamp.online/opengraph-image", imageAlt: "Carte de partage de CISSP Bootcamp, utilisée pour la recette." });
     expect(fixed.data!.report.errors).toEqual([]);
     const checked = await call("blog_check", { id });
     expect(checked.data).toMatchObject({ ok: true, facts: { slug, internalLinks: 2 } });

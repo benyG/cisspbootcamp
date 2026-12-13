@@ -81,7 +81,7 @@ export async function editorialGuide(site: BlogSite, actor: Actor) {
       "Paragraphes courts, listes à puces (-) ou numérotées (1.), **gras** avec parcimonie, liens [texte](/chemin) relatifs pour le site et https:// pour les sources.",
       "La réponse à la question en une ou deux phrases dès le début, puis le détail.",
       `Au moins ${WORDS_MIN} mots pour être publiable, ${WORDS_GOOD} ou plus pour une question qui le mérite.`,
-      "Image (facultative) : une adresse https et sa description (attribut alt) obligatoire. Pas d’image inventée sur un domaine tiers non maîtrisé.",
+      "Image obligatoire : générez-la avec blog_image (une scène réaliste, un texte alternatif) ; elle respecte les couleurs de la marque et se sert sur le domaine du blog. Jamais d’image prise sur un site tiers.",
     ],
     seo: [
       `Titre : ${TITLE_IDEAL} caractères au plus idéalement (120 maximum), avec le mot-clé principal au début si possible.`,

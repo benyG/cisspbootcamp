@@ -6,7 +6,9 @@ import { z } from "zod";
 
 import { auth } from "@/auth";
 import { postSchema } from "@/lib/blog";
-import { deleteBlogPost, saveBlogPost } from "@/lib/blog-server";
+import { BlogAgentError } from "@/lib/blog-agent-server";
+import { generateBlogCover } from "@/lib/blog-image-server";
+import { BEN, deleteBlogPost, saveBlogPost } from "@/lib/blog-server";
 
 async function requireAdmin() {
   const session = await auth();
@@ -49,3 +51,18 @@ export async function removeArticle(formData: FormData): Promise<void> {
   redirect("/admin/blog");
 }
 
+
+/** « Générer l’image » in the editor (Ben, 13/12/2026): the same cover an agent makes with blog_image. */
+export async function generateCoverAction(formData: FormData) {
+  await requireAdmin();
+  const parsed = z.object({ id: z.coerce.number().int().positive(), scene: z.string().trim().min(15, "Décrivez la scène en une ou deux phrases.").max(650), alt: z.string().trim().min(10, "Texte alternatif : 10 caractères au moins.").max(200), headline: z.string().trim().max(70).optional().transform((v) => v || undefined) }).safeParse(Object.fromEntries(formData));
+  const id = Number(formData.get("id")) || 0;
+  if (!parsed.success) redirect(`/admin/blog/${id}?image=${encodeURIComponent(parsed.error.issues[0]?.message ?? "Formulaire incomplet.")}`);
+  try {
+    const out = await generateBlogCover(BEN, parsed.data.id, parsed.data, new Date(), { admin: true });
+    refresh(out.site, undefined);
+  } catch (e) {
+    redirect(`/admin/blog/${id}?image=${encodeURIComponent(e instanceof BlogAgentError ? e.message : "La génération a échoué : réessayez.")}`);
+  }
+  redirect(`/admin/blog/${id}?ok=1`);
+}
