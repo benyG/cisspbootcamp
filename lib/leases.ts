@@ -98,6 +98,17 @@ export async function repointMark(name: string, seenUpdatedAt: Date, value: Reco
   return r.count > 0;
 }
 
+/** The site_settings key of a mark: for a caller that writes it inside its own transaction. */
+export const markKey = (name: string) => keyOf(name);
+
+/** Several marks at once, by name (absent ones are left out). */
+export async function readMarks(names: string[]): Promise<Map<string, Record<string, unknown>>> {
+  if (!names.length) return new Map();
+  const byKey = new Map(names.map((n) => [keyOf(n), n]));
+  const rows = await prisma.siteSetting.findMany({ where: { key: { in: [...byKey.keys()] } } });
+  return new Map(rows.map((r) => [byKey.get(r.key)!, (r.value ?? {}) as Record<string, unknown>]));
+}
+
 /** Sets a mark's value, creating it if needed (its owner only: after markOnce or repointMark succeeded). */
 export async function setMark(name: string, value: Record<string, unknown>): Promise<void> {
   const key = keyOf(name);

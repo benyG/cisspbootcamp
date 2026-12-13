@@ -16,6 +16,13 @@ const db = vi.hoisted(() => ({
       marks.set(where.key, { ...row, value: data.value, updatedAt: new Date(row.updatedAt.getTime() + 1) });
       return { count: 1 };
     }),
+    update: vi.fn(async ({ where, data }: { where: { key: string }; data: { value: unknown } }) => {
+      const row = marks.get(where.key);
+      if (!row) throw Object.assign(new Error("Record not found"), { code: "P2025" });
+      marks.set(where.key, { ...row, value: data.value, updatedAt: new Date(row.updatedAt.getTime() + 1) });
+      return {};
+    }),
+    findMany: vi.fn(async ({ where }: { where: { key: { in: string[] } } }) => where.key.in.flatMap((k) => marks.get(k) ?? [])),
     upsert: vi.fn(async ({ where, create, update }: { where: { key: string }; create: { key: string; value: unknown }; update: { value: unknown } }) => {
       const row = marks.get(where.key);
       marks.set(where.key, row ? { ...row, value: update.value, updatedAt: new Date(row.updatedAt.getTime() + 1) } : { ...create, updatedAt: new Date() });
@@ -32,8 +39,7 @@ const db = vi.hoisted(() => ({
     update: vi.fn(async () => ({})),
   },
   actionLog: { create: vi.fn(async () => ({})) },
-  // The registered MCP clients: « Claude » is the test agent (ctx.clientId mcp_x).
-  mcpClient: { findMany: vi.fn(async () => [{ clientId: "mcp_x" }] as Array<{ clientId: string }>) },
+  $transaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) => fn(db)),
 }));
 vi.mock("@/lib/db", () => ({ prisma: db }));
 // Delegation is tested in tests/mcp-delegation.test.ts: here every request waits for Ben.
@@ -154,6 +160,12 @@ describe("MCP requests keep what Ben read", () => {
     const lead = { id: 3, firstName: "Awa", lastName: "K.", email: "awa@x.test", consentAt: new Date(), unsubscribedAt: null };
     const pending = (over: Record<string, unknown> = {}) => ({ status: "pending", expiresAt: new Date("2026-11-16T10:00:00Z"), clientName: "Claude", kind: "email", tool: "request_email", reviewNote: null, revisions: 0, ...over });
     const args = { type: "followup", leadId: 3, subject: "Votre place, corrigée", text: "Bonjour Awa, voici la suite corrigée de notre échange." };
+    // Request n°12 was prepared by the authenticated client mcp_x (« Claude »).
+    const authoredBy = (clientId: string) => marks.set("lease:mcpauthor:12", { key: "lease:mcpauthor:12", value: { clientId, clientName: "Claude" }, updatedAt: new Date() });
+    beforeEach(() => {
+      marks.clear();
+      authoredBy("mcp_x");
+    });
 
     it("advertises replaces on every request tool", () => {
       for (const t of toolListing(REQUEST_TOOLS)) expect(((t.inputSchema as { properties?: Record<string, unknown> }).properties ?? {}).replaces).toBeDefined();
@@ -170,12 +182,16 @@ describe("MCP requests keep what Ben read", () => {
       expect(update.where).toEqual({ id: 12, status: "pending", humanReviewRequired: false });
       expect(update.data).toMatchObject({ summary: expect.stringContaining("Votre place, corrigée"), revisions: { increment: 1 }, reviewNote: expect.stringContaining("Modifiée par l'agent Claude") });
       expect(update.data.payload).toMatchObject({ subject: "Votre place, corrigée" });
+      // Its new words are its dedupe mark: the same call again is this request, not a second one.
+      expect([...marks.values()].some((m) => m.key.startsWith("lease:mcpreq:") && (m.value as { requestId: number }).requestId === 12)).toBe(true);
     });
 
     it("refuses another agent's request, a decided one, another kind, and replaces on a tool that prepares nothing", async () => {
       db.lead.findUnique.mockResolvedValue(lead);
-      db.mcpRequest.findUnique.mockResolvedValueOnce(pending({ clientName: "Autre agent" }));
+      authoredBy("mcp_other");
+      db.mcpRequest.findUnique.mockResolvedValueOnce(pending());
       expect((await call("request_email", { ...args, replaces: 12 })).text).toContain("seul son auteur");
+      authoredBy("mcp_x");
       db.mcpRequest.findUnique.mockResolvedValueOnce(pending({ status: "done" }));
       expect((await call("request_email", { ...args, replaces: 12 })).text).toContain("n'est plus en attente");
       db.mcpRequest.findUnique.mockResolvedValueOnce(pending({ kind: "payment", tool: "request_payment_confirmation" }));
@@ -186,16 +202,27 @@ describe("MCP requests keep what Ben read", () => {
       db.lead.findUnique.mockReset();
     });
 
-    it("refuses when the author cannot be told apart: a shared name, or an app posing as the pilot (EBOS audit)", async () => {
+    it("knows the author by its authenticated client id, never by its name (EBOS identity)", async () => {
       db.lead.findUnique.mockResolvedValue(lead);
+      const as = async (clientId: string, clientName: string) => {
+        const res = await handleMessage({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "request_email", arguments: { ...args, replaces: 12 } } }, { ...ctx, clientId, clientName }, REQUEST_TOOLS);
+        return (res?.result as { content: Array<{ text: string }> }).content[0]!.text;
+      };
+      // Another app that took the same name.
       db.mcpRequest.findUnique.mockResolvedValueOnce(pending());
-      db.mcpClient.findMany.mockResolvedValueOnce([{ clientId: "mcp_x" }, { clientId: "mcp_y" }]);
-      expect((await call("request_email", { ...args, replaces: 12 })).text).toContain("Auteur non vérifiable");
-      // An app registered as « Pilote automatique » does not amend the pilot's requests.
+      expect(await as("mcp_y", "Claude")).toContain("seul son auteur");
+      // An app named « Pilote automatique » does not amend the pilot's requests.
+      authoredBy("pilot");
       db.mcpRequest.findUnique.mockResolvedValueOnce(pending({ clientName: "Pilote automatique" }));
-      db.mcpClient.findMany.mockResolvedValueOnce([{ clientId: "mcp_x" }]);
-      const res = await handleMessage({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "request_email", arguments: { ...args, replaces: 12 } } }, { ...ctx, clientName: "Pilote automatique" }, REQUEST_TOOLS);
-      expect((res?.result as { content: Array<{ text: string }> }).content[0]!.text).toContain("Auteur non vérifiable");
+      expect(await as("mcp_x", "Pilote automatique")).toContain("seul son auteur");
+      // A request whose author was not recorded is not amended.
+      marks.clear();
+      db.mcpRequest.findUnique.mockResolvedValueOnce(pending());
+      expect(await as("mcp_x", "Claude")).toContain("non enregistré");
+      // An author that cannot be read: refused, not let through (fail-closed).
+      db.mcpRequest.findUnique.mockResolvedValueOnce(pending());
+      db.siteSetting.findUnique.mockRejectedValueOnce(new Error("connexion perdue"));
+      expect(await as("mcp_x", "Claude")).toContain("non vérifiable");
       expect(db.mcpRequest.updateMany).not.toHaveBeenCalled();
       db.lead.findUnique.mockReset();
     });
@@ -231,6 +258,38 @@ describe("MCP requests keep what Ben read", () => {
       expect(db.mcpRequest.create).toHaveBeenCalledTimes(3);
       db.lead.findUnique.mockReset();
       db.mcpRequest.findUnique.mockReset();
+    });
+
+    it("records the authenticated author with the request, and keys the duplicate check on it", async () => {
+      db.lead.findUnique.mockResolvedValue(lead);
+      expect(JSON.parse((await call("request_email", args)).text)).toMatchObject({ demande: 12 });
+      expect(marks.get("lease:mcpauthor:12")?.value).toMatchObject({ clientId: "mcp_x", clientName: "Claude" });
+      // Another app with the same name, same words: its own request, not « yours ».
+      db.mcpRequest.create.mockResolvedValueOnce({ id: 13, expiresAt: new Date("2026-11-16T10:00:00Z") });
+      const res = await handleMessage({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "request_email", arguments: args } }, { ...ctx, clientId: "mcp_y" }, REQUEST_TOOLS);
+      expect(JSON.parse((res?.result as { content: Array<{ text: string }> }).content[0]!.text)).toMatchObject({ demande: 13 });
+      expect(marks.get("lease:mcpauthor:13")?.value).toMatchObject({ clientId: "mcp_y" });
+      // list_requests: « modifiable » only on the caller's own requests, by id.
+      const waiting = { kind: "email", summary: "Courriel\nA\nB", payload: args, status: "pending", result: null, createdAt: now, decidedAt: null, decidedBy: null, reviewNote: null, expiresAt: new Date("2026-11-16T10:00:00Z"), clientName: "Claude", tool: "request_email", revisions: 0 };
+      (db.mcpRequest as unknown as { findMany: unknown }).findMany = vi.fn(async () => [{ ...waiting, id: 12 }, { ...waiting, id: 13 }]);
+      const list = await handleMessage({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "list_requests", arguments: {} } }, ctx, ALL_TOOLS);
+      const rows = JSON.parse((list?.result as { content: Array<{ text: string }> }).content[0]!.text).demandes as Array<{ demande: number; modifiable?: boolean }>;
+      expect(rows.map((r) => [r.demande, !!r.modifiable])).toEqual([[12, true], [13, false]]);
+      db.lead.findUnique.mockReset();
+    });
+
+    it("refuses to prepare when the duplicate check fails (fail-closed, EBOS)", async () => {
+      db.lead.findUnique.mockResolvedValue(lead);
+      db.siteSetting.create.mockRejectedValueOnce(new Error("connexion perdue"));
+      const out = await call("request_email", args);
+      expect(out.error).toBe(true);
+      expect(out.text).toContain("anti-doublon indisponible");
+      expect(db.mcpRequest.create).not.toHaveBeenCalled();
+      // A call without an authenticated identity prepares nothing either.
+      const anon = await handleMessage({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "request_email", arguments: args } }, { ...ctx, clientId: "" }, REQUEST_TOOLS);
+      expect((anon?.result as { content: Array<{ text: string }> }).content[0]!.text).toContain("Agent non identifié");
+      expect(db.mcpRequest.create).not.toHaveBeenCalled();
+      db.lead.findUnique.mockReset();
     });
 
     it("two identical calls at the same time make one request", async () => {

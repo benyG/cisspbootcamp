@@ -4,7 +4,7 @@ const db = vi.hoisted(() => ({
   marketingPost: { findUnique: vi.fn(async () => null as unknown), update: vi.fn(async () => ({})), delete: vi.fn(async () => ({})) },
   marketingImage: { findMany: vi.fn(async () => [] as unknown[]), findFirst: vi.fn(async () => null as unknown), create: vi.fn(async () => ({})) },
   marketingVideo: { findMany: vi.fn(async () => [] as unknown[]) },
-  siteSetting: { findUnique: vi.fn(async () => null as unknown), upsert: vi.fn(async () => ({})), deleteMany: vi.fn(async () => ({})), delete: vi.fn(async () => ({})) },
+  siteSetting: { findUnique: vi.fn(async () => null as unknown), create: vi.fn(async () => ({})), update: vi.fn(async () => ({})), upsert: vi.fn(async () => ({})), deleteMany: vi.fn(async () => ({})), delete: vi.fn(async () => ({})) },
   messageTemplate: { findUnique: vi.fn(async () => null as unknown), findMany: vi.fn(async () => [] as unknown[]), update: vi.fn(async () => ({})) },
   document: { findUnique: vi.fn(async () => null as unknown), findMany: vi.fn(async () => [] as unknown[]), update: vi.fn(async () => ({})), delete: vi.fn(async () => ({})) },
   mcpRequest: {
@@ -14,6 +14,7 @@ const db = vi.hoisted(() => ({
     update: vi.fn(async () => ({})),
   },
   actionLog: { create: vi.fn(async () => ({})) },
+  $transaction: vi.fn(async (fn: unknown): Promise<unknown> => (typeof fn === "function" ? (fn as (tx: unknown) => unknown)(db) : fn)),
 }));
 vi.mock("@/lib/db", () => ({ prisma: db }));
 // Delegation is tested in tests/mcp-delegation.test.ts: here every request waits for Ben.

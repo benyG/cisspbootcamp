@@ -14,7 +14,7 @@ import { type ToolDef, ToolError, defineTool } from "./protocol";
 import { REVIEW_URL, cohortName, fullName, prepare } from "./prepare";
 import { chosenLevel, policyOf } from "./delegation";
 import { autoDecidedToday, loadDelegation } from "./delegation-server";
-import { KIND_LABEL, REQUEST_KINDS } from "./requests";
+import { KIND_LABEL, REQUEST_KINDS, requestAuthors } from "./requests";
 
 /**
  * Lot 3 of the MCP plug (docs/MCP.md): each tool only *prepares* a sensitive
@@ -195,12 +195,15 @@ export const listRequests = defineTool({
   description: "Les demandes préparées pour Ben : en attente de validation, et les dernières traitées avec leur résultat (fait, échec, refusé, expiré). Pour chacune de vos demandes encore en attente : l'outil qui l'a préparée et ses arguments actuels (arguments). Pour la modifier quand Ben n'est pas d'accord sur un point, rappelez cet outil avec tous les arguments dans leur nouvelle version et replaces: <numéro de la demande> ; elle garde son numéro.",
   level: "read",
   input: z.object({ limit: z.number().int().min(1).max(50).default(20), status: z.enum(["pending", "all"]).default("all").describe("pending : seulement celles qui attendent Ben") }),
-  run: async ({ limit, status }, { clientName, now }) => {
+  run: async ({ limit, status }, { clientId, now }) => {
     const rows = await prisma.mcpRequest.findMany({ where: status === "pending" ? { status: "pending", expiresAt: { gt: now } } : {}, orderBy: { createdAt: "desc" }, take: limit, select: { id: true, kind: true, summary: true, payload: true, status: true, result: true, createdAt: true, decidedAt: true, decidedBy: true, reviewNote: true, expiresAt: true, clientName: true, tool: true, revisions: true } });
+    // « Yours » by the authenticated client id recorded with each request, not by name (EBOS).
+    const waiting = rows.filter((r) => r.status === "pending" && r.expiresAt > now).map((r) => r.id);
+    const authors = await requestAuthors(waiting).catch(() => new Map<number, string>());
     return {
       aValider: REVIEW_URL(),
       demandes: rows.map((r) => {
-        const mine = r.clientName === clientName && r.status === "pending" && r.expiresAt > now;
+        const mine = r.status === "pending" && r.expiresAt > now && authors.get(r.id) === clientId;
         return {
           demande: r.id, type: KIND_LABEL[r.kind] ?? r.kind, statut: r.status, auteur: r.clientName,
           resume: mine ? r.summary : r.summary.split("\n").slice(1, 3).join(" · "),

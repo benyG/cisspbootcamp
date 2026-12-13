@@ -12,7 +12,7 @@ const db = vi.hoisted(() => {
     quoteRequest: { findUnique: fn(), findMany: fn([]), update: fn({}), delete: fn({}) },
     enterpriseRequest: { findUnique: fn(), findMany: fn([]), update: fn({}), delete: fn({}) },
     sequence: { upsert: fn({ value: 7 }) },
-    siteSetting: { findUnique: fn(), upsert: fn({}) },
+    siteSetting: { findUnique: fn(), create: fn({}), update: fn({}), upsert: fn({}) },
     siteQuestion: { findUnique: fn(), findMany: fn([]), update: fn({}) },
     lead: { findUnique: fn(), update: fn({}) },
     document: { findMany: fn([]) },

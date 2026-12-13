@@ -4,7 +4,7 @@ import { PROGRAMS, type ProgramCode } from "@/lib/programs";
 import type { ToolContext } from "./protocol";
 import { applyDelegation } from "./delegation-server";
 import { ToolError } from "./protocol";
-import { KIND_LABEL, type RequestKind, createRequest, reviseRequest } from "./requests";
+import { KIND_LABEL, RequestRefused, type RequestKind, createRequest, reviseRequest } from "./requests";
 
 /**
  * What every request tool returns (lot 3): the request is written, in
@@ -22,15 +22,17 @@ export async function prepare(kind: RequestKind, payload: unknown, lines: string
   const summary = [KIND_LABEL[kind] ?? kind, ...lines].join("\n");
   // `replaces`: the agent amends its own pending request instead of preparing a second one.
   let row: { id: number; expiresAt: Date; duplicate?: true };
+  // The authenticated client id, never the display name, says who prepared it (EBOS).
+  const author = { clientId: ctx.clientId, clientName: ctx.clientName };
   if (ctx.replaces) {
-    const revised = await reviseRequest(ctx.replaces, kind, payload, summary, ctx.clientName, ctx.now, ctx.tool, ctx.clientId);
+    const revised = await reviseRequest(ctx.replaces, kind, payload, summary, author, ctx.now, ctx.tool);
     if (!revised.ok) throw new ToolError(revised.error);
     row = revised.row;
   } else {
     try {
-      row = await createRequest(kind, payload, summary, ctx.clientName, ctx.now, ctx.tool);
+      row = await createRequest(kind, payload, summary, author, ctx.now, ctx.tool);
     } catch (error) {
-      if (error instanceof Error && /en cours de préparation/.test(error.message)) throw new ToolError(error.message);
+      if (error instanceof RequestRefused) throw new ToolError(error.message);
       throw error;
     }
   }
