@@ -4,6 +4,7 @@ import { PAYMENT_MODES, confirmBalance, confirmRegistrationPayment, confirmServi
 import type { OpResult } from "@/lib/admin-ops/leads";
 import { sendRemainingSessions } from "@/lib/cohort-sessions-send";
 import { prisma } from "@/lib/db";
+import { markOnce, readMark, repointMark, setMark } from "@/lib/leases";
 import { sha256 } from "@/lib/mcp/oauth";
 import { sendCatchUp } from "@/lib/playbooks/catchup";
 
@@ -116,14 +117,59 @@ async function execute(kind: string, raw: unknown, now: Date): Promise<OpResult>
   return def.execute(def.payload.parse(raw) as never, now);
 }
 
-export async function createRequest(kind: RequestKind, payload: unknown, summary: string, clientName: string, now = new Date(), tool?: string) {
+/** Pure: JSON with its keys sorted, so the same arguments give the same text. */
+export function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (value && typeof value === "object") return `{${Object.keys(value).sort().filter((k) => (value as Record<string, unknown>)[k] !== undefined).map((k) => `${JSON.stringify(k)}:${canonicalJson((value as Record<string, unknown>)[k])}`).join(",")}}`;
+  return JSON.stringify(value) ?? "null";
+}
+
+/** The once-only mark of a request: same kind, same agent, same arguments. */
+export const requestMarkName = (kind: string, clientName: string, payload: unknown) => `mcpreq:${sha256(`${kind}|${clientName}|${canonicalJson(payload)}`).slice(0, 40)}`;
+
+/** A request still being written holds its mark this long before another call may take it over. */
+const PREPARING_MS = 60_000;
+
+/**
+ * The same request, prepared twice (a resumed pilot run, an agent that
+ * retries after a timeout), is one request (EBOS P0-1): an identical one
+ * still waiting for Ben is returned instead of a second. Atomic on
+ * site_settings' primary key; a decided or expired request frees its mark.
+ */
+async function claimRequestMark(name: string, now: Date): Promise<{ ok: true } | { ok: false; requestId: number | null }> {
+  if (await markOnce(name, { requestId: null, at: now.toISOString() })) return { ok: true };
+  const mark = await readMark(name);
+  if (!mark) return claimRequestMark(name, now);
+  const requestId = typeof mark.value.requestId === "number" ? mark.value.requestId : null;
+  if (requestId) {
+    const r = await prisma.mcpRequest.findUnique({ where: { id: requestId }, select: { status: true, expiresAt: true } });
+    if (r && r.status === "pending" && r.expiresAt > now) return { ok: false, requestId };
+  } else if (now.getTime() - new Date(String(mark.value.at)).getTime() < PREPARING_MS) {
+    return { ok: false, requestId: null };
+  }
+  return (await repointMark(name, mark.updatedAt, { requestId: null, at: now.toISOString() })) ? { ok: true } : { ok: false, requestId: null };
+}
+
+export async function createRequest(kind: RequestKind, payload: unknown, summary: string, clientName: string, now = new Date(), tool?: string): Promise<{ id: number; expiresAt: Date; duplicate?: true }> {
   const def = REQUEST_REGISTRY[kind];
   if (!def) throw new Error(`Type de demande inconnu : ${kind}`);
   const data = def.payload.parse(payload);
+  const mark = requestMarkName(kind, clientName, data);
+  // A safety net: if its storage fails, the request is still prepared (as before), and the failure is logged.
+  const claim = await claimRequestMark(mark, now).catch((error: unknown) => {
+    console.error("[mcp] dedupe", error instanceof Error ? error.message : error);
+    return null;
+  });
+  if (claim && !claim.ok) {
+    if (!claim.requestId) throw new Error("Une demande identique est en cours de préparation : vérifiez list_requests avant de la refaire.");
+    const existing = await prisma.mcpRequest.findUnique({ where: { id: claim.requestId }, select: { id: true, expiresAt: true } });
+    if (existing) return { ...existing, duplicate: true };
+  }
   const row = await prisma.mcpRequest.create({
     data: { kind, payload: data as object, summary, clientName, tool: tool ?? null, expiresAt: new Date(now.getTime() + REQUEST_TTL_DAYS * 86_400_000) },
     select: { id: true, expiresAt: true },
   });
+  if (claim) await setMark(mark, { requestId: row.id, at: now.toISOString() }).catch(() => undefined);
   return row;
 }
 
@@ -157,6 +203,7 @@ export async function reviseRequest(id: number, kind: RequestKind, payload: unkn
     data: { payload: data as object, summary, tool: tool ?? row.tool, revisions: { increment: 1 }, reviewNote: row.reviewNote ? `${row.reviewNote}\n${note}` : note, expiresAt: new Date(now.getTime() + REQUEST_TTL_DAYS * 86_400_000) },
   });
   if (!updated.count) return { ok: false as const, error: "Ben vient de traiter cette demande : préparez-en une nouvelle, sans replaces." };
+  await setMark(requestMarkName(kind, clientName, data), { requestId: id, at: now.toISOString() }).catch(() => undefined);
   await prisma.actionLog.create({ data: { type: "mcp_request_revised", payload: { requestId: id, kind, clientName } } }).catch(() => undefined);
   return { ok: true as const, row: { id, expiresAt: new Date(now.getTime() + REQUEST_TTL_DAYS * 86_400_000) } };
 }

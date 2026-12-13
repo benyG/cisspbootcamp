@@ -21,12 +21,31 @@ export const REVIEW_URL = () => `${env.NEXT_PUBLIC_APP_URL.replace(/\/+$/, "")}/
 export async function prepare(kind: RequestKind, payload: unknown, lines: string[], ctx: ToolContext) {
   const summary = [KIND_LABEL[kind] ?? kind, ...lines].join("\n");
   // `replaces`: the agent amends its own pending request instead of preparing a second one.
-  let row: { id: number; expiresAt: Date };
+  let row: { id: number; expiresAt: Date; duplicate?: true };
   if (ctx.replaces) {
     const revised = await reviseRequest(ctx.replaces, kind, payload, summary, ctx.clientName, ctx.now, ctx.tool);
     if (!revised.ok) throw new ToolError(revised.error);
     row = revised.row;
-  } else row = await createRequest(kind, payload, summary, ctx.clientName, ctx.now, ctx.tool);
+  } else {
+    try {
+      row = await createRequest(kind, payload, summary, ctx.clientName, ctx.now, ctx.tool);
+    } catch (error) {
+      if (error instanceof Error && /en cours de préparation/.test(error.message)) throw new ToolError(error.message);
+      throw error;
+    }
+  }
+  // The same request prepared again (a resumed run, a retry): the one already waiting, not a second (EBOS P0-1).
+  if (row.duplicate) {
+    return {
+      demande: row.id,
+      doublon: true,
+      statut: "déjà en attente de validation par Ben : aucune nouvelle demande créée",
+      resume: summary,
+      aValider: REVIEW_URL(),
+      expire: row.expiresAt,
+      rappel: `Une demande identique (n°${row.id}) attend déjà Ben. Pour la changer, rappelez cet outil avec replaces: ${row.id}.`,
+    };
+  }
   const amended = ctx.replaces ? { modifiee: true } : {};
   // Ben's delegation for this kind (Admin › Prise MCP › Délégation): it may run now.
   const outcome = await applyDelegation({ id: row.id, kind, summary, payload, clientName: ctx.clientName }, ctx.now);

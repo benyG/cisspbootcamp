@@ -1,6 +1,27 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// site_settings in memory with its primary key (the dedupe marks, lib/leases.ts).
+const marks = vi.hoisted(() => new Map<string, { key: string; value: unknown; updatedAt: Date }>());
 const db = vi.hoisted(() => ({
+  siteSetting: {
+    findUnique: vi.fn(async ({ where }: { where: { key: string } }) => marks.get(where.key) ?? null),
+    create: vi.fn(async ({ data }: { data: { key: string; value: unknown } }) => {
+      if (marks.has(data.key)) throw Object.assign(new Error("Unique constraint"), { code: "P2002" });
+      marks.set(data.key, { ...data, updatedAt: new Date() });
+      return {};
+    }),
+    updateMany: vi.fn(async ({ where, data }: { where: { key: string; updatedAt: Date }; data: { value: unknown } }) => {
+      const row = marks.get(where.key);
+      if (!row || row.updatedAt !== where.updatedAt) return { count: 0 };
+      marks.set(where.key, { ...row, value: data.value, updatedAt: new Date(row.updatedAt.getTime() + 1) });
+      return { count: 1 };
+    }),
+    upsert: vi.fn(async ({ where, create, update }: { where: { key: string }; create: { key: string; value: unknown }; update: { value: unknown } }) => {
+      const row = marks.get(where.key);
+      marks.set(where.key, row ? { ...row, value: update.value, updatedAt: new Date(row.updatedAt.getTime() + 1) } : { ...create, updatedAt: new Date() });
+      return {};
+    }),
+  },
   registration: { findUnique: vi.fn(async () => null as unknown) },
   lead: { findUnique: vi.fn(async () => null as unknown) },
   cohort: { findUnique: vi.fn(async () => null as unknown) },
@@ -168,6 +189,41 @@ describe("MCP requests keep what Ben read", () => {
       db.mcpRequest.findUnique.mockResolvedValueOnce(pending());
       db.mcpRequest.updateMany.mockResolvedValueOnce({ count: 0 });
       expect((await call("request_email", { ...args, replaces: 12 })).text).toContain("vient de traiter");
+    });
+  });
+
+  describe("the same request prepared twice is one request (EBOS P0-1)", () => {
+    const lead = { id: 3, firstName: "Awa", lastName: "K.", email: "awa@x.test", consentAt: new Date(), unsubscribedAt: null };
+    const args = { type: "followup", leadId: 3, subject: "Votre place", text: "Bonjour Awa, voici la suite de notre échange." };
+    beforeEach(() => marks.clear());
+
+    it("returns the request already waiting instead of a second one, and lets a new one through once it is decided", async () => {
+      db.lead.findUnique.mockResolvedValue(lead);
+      expect(JSON.parse((await call("request_email", args)).text)).toMatchObject({ demande: 12 });
+      db.mcpRequest.findUnique.mockResolvedValueOnce({ status: "pending", expiresAt: new Date("2026-11-16T10:00:00Z") });
+      db.mcpRequest.findUnique.mockResolvedValueOnce({ id: 12, expiresAt: new Date("2026-11-16T10:00:00Z") });
+      const again = JSON.parse((await call("request_email", { ...args })).text);
+      expect(again).toMatchObject({ demande: 12, doublon: true });
+      expect(db.mcpRequest.create).toHaveBeenCalledTimes(1);
+      // Other words: another request.
+      db.mcpRequest.create.mockResolvedValueOnce({ id: 13, expiresAt: new Date("2026-11-16T10:00:00Z") });
+      expect(JSON.parse((await call("request_email", { ...args, subject: "Autre objet" })).text)).toMatchObject({ demande: 13 });
+      // Ben decided n°12: the same words may be asked again.
+      db.mcpRequest.findUnique.mockResolvedValueOnce({ status: "done", expiresAt: new Date("2026-11-16T10:00:00Z") });
+      db.mcpRequest.create.mockResolvedValueOnce({ id: 14, expiresAt: new Date("2026-11-16T10:00:00Z") });
+      expect(JSON.parse((await call("request_email", args)).text)).toMatchObject({ demande: 14 });
+      expect(db.mcpRequest.create).toHaveBeenCalledTimes(3);
+      db.lead.findUnique.mockReset();
+      db.mcpRequest.findUnique.mockReset();
+    });
+
+    it("two identical calls at the same time make one request", async () => {
+      db.lead.findUnique.mockResolvedValue(lead);
+      const [a, b] = await Promise.all([call("request_email", args), call("request_email", args)]);
+      expect(db.mcpRequest.create).toHaveBeenCalledTimes(1);
+      expect([a.error, b.error].filter(Boolean)).toHaveLength(1);
+      expect([a.text, b.text].join(" ")).toContain("en cours de préparation");
+      db.lead.findUnique.mockReset();
     });
   });
 });
