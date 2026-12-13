@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => ({
-  marketingPost: { findMany: vi.fn<(a?: unknown) => Promise<unknown[]>>(async () => []), update: vi.fn(async () => ({})), count: vi.fn(async () => 0), findFirst: vi.fn(async () => null as unknown), create: vi.fn(async () => ({})) },
+  marketingPost: { findMany: vi.fn<(a?: unknown) => Promise<unknown[]>>(async () => []), update: vi.fn(async () => ({})), updateMany: vi.fn(async () => ({ count: 1 })), count: vi.fn(async () => 0), findFirst: vi.fn(async () => null as unknown), create: vi.fn(async () => ({})) },
   marketingImage: { findFirst: vi.fn(async () => null as unknown) },
   marketingAnimation: { findFirst: vi.fn(async () => null as unknown) },
   cohort: { findMany: vi.fn<(a?: unknown) => Promise<unknown[]>>(async () => []) },
@@ -43,7 +43,17 @@ describe("planned LinkedIn publication (lot 7)", () => {
     db.marketingImage.findFirst.mockResolvedValue({ id: 9, postId: 4, imagePathname: "x.png", headline: "Budget" });
     expect(await publishDuePosts(now)).toBe(1);
     expect(li.publishOnLinkedin).toHaveBeenCalledWith(expect.objectContaining({ image: expect.objectContaining({ alt: "Budget" }) }));
-    expect(db.marketingPost.update).toHaveBeenCalledWith({ where: { id: 4 }, data: expect.objectContaining({ linkedinUrn: "urn:li:share:1", autoDraft: false }) });
+    expect(db.marketingPost.update).toHaveBeenCalledWith({ where: { id: 4 }, data: expect.objectContaining({ publishError: null, linkedinUrn: "urn:li:share:1", autoDraft: false }) });
+  });
+
+  it("claims a post before publishing: another tick that took it first means no second publication (EBOS P0-1)", async () => {
+    db.marketingPost.findMany.mockResolvedValue([post({ scheduledImageId: 9 })]);
+    db.marketingImage.findFirst.mockResolvedValue({ id: 9, postId: 4, imagePathname: "x.png", headline: "Budget" });
+    db.marketingPost.updateMany.mockResolvedValueOnce({ count: 0 });
+    expect(await publishDuePosts(now)).toBe(0);
+    expect(li.publishOnLinkedin).not.toHaveBeenCalled();
+    // The claim leaves an « unknown outcome » note if the function dies, so nothing is retried blindly.
+    expect(db.marketingPost.updateMany).toHaveBeenCalledWith({ where: { id: 4, publishedAt: null, linkedinUrn: null, publishError: null }, data: { publishError: expect.stringContaining("Issue incertaine") } });
   });
 
   it("publishes on Facebook and Instagram too, with the image or the video (lot 8)", async () => {

@@ -181,20 +181,24 @@ export async function markServiceOrderPaid(input: {
     return { ok: false, error: `Montant reçu ${input.amountPaidUsdCents} < attendu ${order.amountUsd}` };
   }
 
-  await prisma.$transaction([
-    prisma.serviceOrder.update({
-      where: { id: order.id },
+  // Conditional (EBOS P0-3): two confirmations racing record, bill and e-mail once.
+  const won = await prisma.$transaction(async (tx) => {
+    const claimed = await tx.serviceOrder.updateMany({
+      where: { id: order.id, status: { not: "paid" } },
       data: {
         status: "paid",
         paidAt: input.paidAt,
         stripeSessionId: input.stripeSessionId ?? order.stripeSessionId,
         netticketTransactionId: input.netticketTransactionId ?? order.netticketTransactionId,
       },
-    }),
+    });
+    if (!claimed.count) return false;
     // A paying client is no longer a lead to chase; the session is the follow-up.
-    prisma.lead.update({ where: { id: order.leadId }, data: { nextFollowupAt: null, status: order.lead.status === "registered" ? "registered" : "contacted" } }),
-    prisma.actionLog.create({ data: { leadId: order.leadId, type: "service_paid", payload: { reference: input.reference, service: order.serviceCode, method: order.method } } }),
-  ]);
+    await tx.lead.update({ where: { id: order.leadId }, data: { nextFollowupAt: null, status: order.lead.status === "registered" ? "registered" : "contacted" } });
+    await tx.actionLog.create({ data: { leadId: order.leadId, type: "service_paid", payload: { reference: input.reference, service: order.serviceCode, method: order.method } } });
+    return true;
+  });
+  if (!won) return { ok: true, alreadyPaid: true };
   await recordEvent({ name: "service_paid", leadId: order.leadId, label: order.serviceCode, country: order.lead.country });
   await issueReceipt("service", order.id);
 
