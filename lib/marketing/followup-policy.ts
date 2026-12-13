@@ -31,6 +31,28 @@ export function historyForFollowup(input: History & { actions: readonly { type: 
   ].join("\n");
 }
 
+/** Recognise an invitation to book, not a simple reference to an earlier call. */
+export function invitesToMeeting(text: string): boolean {
+  const normalized = text.normalize("NFC").toLowerCase();
+  return /(?:propos\w*|invit\w*|planifi\w*|organis\w*|conven\w*|fix\w*|souhait\w*|disponible|partant\w*|intéress\w*)[^.!?\n]{0,85}(?:rendez[- ]vous|créneau|visio|appel|échange|(?:10|15|dix|quinze)\s+minutes)|(?:réserv\w*|chois\w*|pren\w*|prendre|cal\w*)[^.!?\n]{0,55}(?:rendez[- ]vous|créneau|appel|(?:10|15|dix|quinze)\s+minutes)|(?:échangeons|parlons|discutons|échanger|en parler|faire le point)[^.!?\n]{0,55}(?:10|15|dix|quinze)\s+minutes|(?:10|15|dix|quinze)\s+minutes[^.!?\n]{0,55}(?:échang\w*|parl\w*|discut\w*|visio|faire le point)|(?:reprendre|reprenons)\s+(?:nos|les|notre)\s+échanges|(?:un|une)\s+(?:court|courte|bref|brève)\s+(?:échange|appel|visio)/u.test(normalized);
+}
+
+/** Only the actual calendar pages count, not a homepage or a payment link. */
+export function bookingLinkProblems(text: string, allowedPages: readonly string[], required = false): string[] {
+  if (!required && !invitesToMeeting(text)) return [];
+  const urls = text.match(/https?:\/\/[^\s<>()]+/gi) ?? [];
+  const valid = urls.some(raw => {
+    try {
+      const link = new URL(raw.replace(/[.,;!?]+$/, ""));
+      return allowedPages.some(page => {
+        const target = new URL(page);
+        return link.origin === target.origin && link.pathname.replace(/\/$/, "") === target.pathname.replace(/\/$/, "") && link.searchParams.get("type") !== "approfondie";
+      });
+    } catch { return false; }
+  });
+  return valid ? [] : ["Toute proposition d’échange doit contenir le lien direct vers le calendrier de réservation gratuit de la marque."];
+}
+
 export function followupTextProblems(text: string, mode: "placeholder" | "reply" | "submitted"): string[] {
   const problems: string[] = [];
   if (text.trim().length < 30) problems.push("Message trop court.");
@@ -40,6 +62,7 @@ export function followupTextProblems(text: string, mode: "placeholder" | "reply"
   const links = (text.match(/https?:\/\/[^\s]+/gi) ?? []).length;
   if (mode === "placeholder" && (placeholders !== 1 || links !== 0)) problems.push("Un seul marqueur [LIEN], aucun lien inventé.");
   if (mode === "reply" && (placeholders || links)) problems.push("Cette relance invite à répondre, sans lien.");
+  if (mode === "reply" && invitesToMeeting(text)) problems.push("Ne proposez pas de rendez-vous dans une relance par réponse sans lien ; posez seulement une question, ou choisissez l’étape rendez-vous.");
   if (mode === "submitted" && (placeholders || links > 1)) problems.push("Un seul appel à l’action et aucun marqueur non remplacé.");
   return problems;
 }
