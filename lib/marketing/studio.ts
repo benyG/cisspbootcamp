@@ -12,7 +12,7 @@ import { activePillars, editorialForModel, loadEditorial } from "@/lib/marketing
 import { audienceInsights, cohortFacts, factsForModel, recentPosts, recentTestStats } from "@/lib/marketing/data";
 import { ALL_DESTINATIONS, ALL_PILLARS, CHANNELS, FORMATS, IA_SEGMENTS, type MarketingKind, POST_CODE_PATTERN, type SegmentKey, destinationsFor, marketingKind, newPostCode, pillarOf, pillarsFor, trackedLink, withLink } from "@/lib/marketing/plan";
 import { loadMarketingSettings } from "@/lib/marketing/settings";
-import { recommendedService, serviceDefinition } from "@/lib/services";
+import { followupNextStep, followupTextProblems, historyForFollowup } from "./followup-policy";
 
 /**
  * The marketing Studio's work (topic ideas, posts, personal follow-ups),
@@ -139,13 +139,38 @@ const SEGMENT_REASON: Record<SegmentKey, string> = {
   hot: "Profil chaud (forte intention), pas encore testé : le test de 5 questions est le prochain pas naturel.",
   associate: "Profil éligible via le titre Associate of ISC² : elle peut passer l'examen dès maintenant.",
   conseil: "Son échéance est plus courte que le délai estimé par l'analyse : un échange de conseil d'abord, pour bâtir un plan réaliste.",
-  cc: "Profil qui débute : la bonne première marche est la certification CC d'ISC², ou un bilan de carrière.",
-  ia_ready: "Elle a fait le diagnostic d'automatisation et se dit à l'aise avec l'ordinateur, sans s'inscrire : elle peut démarrer directement à la J1.",
-  ia_prepare: "Elle a fait le diagnostic d'automatisation sans s'inscrire et a besoin d'aide avec l'ordinateur : une séance d'accueil d'une heure avant la J1 installe les outils avec elle.",
+  cc: "Le diagnostic recommande la certification CC d’ISC² comme piste avant le CISSP ; ce n’est pas forcément un débutant. Valider la pertinence avec lui.",
+  ia_ready: "Diagnostic effectué, pas d’inscription confirmée : explorer un besoin concret et la pertinence de la formation.",
+  ia_prepare: "Diagnostic effectué, besoin possible d’accompagnement sur les outils : en parler sans présumer une inscription.",
 };
 
 const segmentKey = z.enum(["called", "test_high", "test_low", "hot", "associate", "conseil", "cc", "ia_ready", "ia_prepare"]);
 const isIaSegment = (s: SegmentKey) => (IA_SEGMENTS as readonly string[]).includes(s);
+
+const followupContext = {
+  actions: { orderBy: { createdAt: "desc" as const }, take: 20, select: { type: true, createdAt: true, payload: true } },
+  bookings: { orderBy: { startsAt: "desc" as const }, take: 5, select: { kind: true, startsAt: true, status: true, outcome: true } },
+  registrations: { select: { cohortId: true, status: true } },
+} as const;
+
+async function cohortOpenForFollowup(cohortId: number) {
+  const cohort = await prisma.cohort.findUnique({ where: { id: cohortId }, select: { status: true } });
+  return cohort?.status === "open";
+}
+
+function followupFacts(facts: Awaited<ReturnType<typeof cohortFacts>> & {}, direct: boolean) {
+  return factsForModel(facts).split("\n").filter((line) => direct || !/^(Tarif|Places|Clôture)/.test(line)).join("\n");
+}
+
+function formatFollowupDraft(text: string, link: string | null, channel: "whatsapp" | "email", fallback: string) {
+  let subject: string | null = null;
+  const match = /^Objet\s*:\s*(.+)\n+/i.exec(text);
+  if (match) { subject = match[1].trim(); text = text.slice(match[0].length); }
+  if (channel === "email" && !subject) return { ok: false as const, error: "Objet de la relance manquant." };
+  const problems = followupTextProblems(text, link ? "placeholder" : "reply");
+  if (problems.length) return { ok: false as const, error: problems.join(" ; ") };
+  return { ok: true as const, text: link ? withLink(text, link) : text, subject: channel === "email" ? subject ?? fallback : null };
+}
 
 /** A personal follow-up for one consenting prospect. Nothing is sent here. */
 export async function draftLeadFollowup(input: { leadId: number; cohortId: number; channel: "whatsapp" | "email"; segment: string }): Promise<{ ok: true; text: string; subject: string | null } | { ok: false; error: string }> {
@@ -156,6 +181,7 @@ export async function draftLeadFollowup(input: { leadId: number; cohortId: numbe
     prisma.lead.findUnique({
       where: { id: parsed.data.leadId },
       include: {
+        ...followupContext,
         scannerResponses: { orderBy: { createdAt: "desc" }, take: 1, select: { resultToken: true, analysis: true, answers: true } },
         practiceTests: { where: { status: "completed", percent: { not: null } }, orderBy: { finishedAt: "desc" }, take: 1, select: { percent: true, correct: true, questions: true } },
       },
@@ -164,6 +190,7 @@ export async function draftLeadFollowup(input: { leadId: number; cohortId: numbe
   ]);
   if (!lead || !facts) return { ok: false, error: "Introuvable." };
   if (!lead.consentAt || lead.unsubscribedAt) return { ok: false, error: "Cette personne n'a pas accepté d'être recontactée." };
+  if (facts.program === "ia") return { ok: false, error: "Choisissez une cohorte CISSP ou CC." };
   const scan = lead.scannerResponses[0];
   const analysis = scan?.analysis as { headline?: string; timeline?: { label?: string } } | undefined;
   const test = lead.practiceTests[0];
@@ -175,48 +202,30 @@ export async function draftLeadFollowup(input: { leadId: number; cohortId: numbe
     analysis?.timeline?.label ? `Délai estimé, accompagné : ${analysis.timeline.label}` : null,
     test ? `Test d'entraînement : ${test.correct} bonne${(test.correct ?? 0) > 1 ? "s" : ""} réponse${(test.correct ?? 0) > 1 ? "s" : ""} sur ${test.questions} (${test.percent} %).` : "Test d'entraînement : pas encore fait.",
     lead.goals ? `Ses objectifs, écrits par elle : « ${lead.goals} »` : null,
+    historyForFollowup(lead),
   ].filter(Boolean).join("\n");
 
-  // What to offer and where the link leads, by segment (Ben, 29/09).
+  // The next step is selected from actual relationship evidence, not a cohort target.
+  const step = followupNextStep({ program: facts.program, cohortId: facts.id, open: await cohortOpenForFollowup(facts.id) && facts.pace.remaining > 0 && facts.pace.daysLeft > 0, status: lead.status, bookings: lead.bookings, registrations: lead.registrations });
+  if (step === "skip") return { ok: false, error: "Un rendez-vous est déjà prévu ou cette personne ne doit pas recevoir cette relance." };
   const app = env.NEXT_PUBLIC_APP_URL;
-  const resultLink = scan?.resultToken ? `${app}/scanner/resultat/${scan.resultToken}` : trackedLink(app, "whatsapp_status", facts.id, "relance");
-  let offer = `Sa place dans la cohorte ${facts.name}.`;
-  let link = resultLink;
-  let linkWhat = "sa page de résultat, avec son analyse et l'inscription à la cohorte";
-  const segment = parsed.data.segment;
-  if (segment === "hot" && examBootEnabled() && scan?.resultToken) {
-    offer = "Le test gratuit de 5 questions d'entraînement, pour voir comment elle raisonne ; la cohorte ensuite.";
-    link = `${app}/test-cissp?from=relance&t=${scan.resultToken}`;
-    linkWhat = "son test d'entraînement personnel (5 questions, 10 minutes, sans compte) ; son score s'affichera sur sa fiche";
-  } else if (segment === "conseil" || segment === "cc") {
-    const answers = (scan?.answers ?? {}) as { experience?: string; professionalStatus?: string };
-    const service = serviceDefinition(recommendedService(lead.readiness ?? "not_yet", answers as never));
-    const cc = segment === "cc" ? "la certification CC d'ISC² comme première marche (présentée sur sa page de résultat), ou " : "";
-    offer = `${cc}une séance de conseil « ${service.name} » : ${service.tagline}`;
-    link = segment === "cc" ? resultLink : `${app}/conseil/${service.code}`;
-    linkWhat = segment === "cc" ? linkWhat : `la page de la séance « ${service.name} », avec son prix et la prise de rendez-vous`;
-  }
-
-  const result = await draftFollowup({ facts: factsForModel(facts), channel: parsed.data.channel, person, segment: SEGMENT_REASON[segment], offer, link: linkWhat });
+  const token = scan?.resultToken;
+  const direct = step === "registration" && facts.program === "cissp" && Boolean(token);
+  const link = direct ? `${app}/inscription?t=${token}` : step === "reply" ? null : token ? `${app}/rdv?t=${token}` : `${app}/rdv`;
+  const offer = direct ? "Finaliser l'inscription déjà commencée, sans pression." : step === "reply" ? "Inviter à répondre pour préciser la suite de son projet ; ne pas présumer que l'appel a eu lieu." : "Proposer un échange gratuit de 15 minutes avec Ben, sans engagement, pour faire le point sur son projet et les options adaptées (CISSP ou CC selon le profil).";
+  const result = await draftFollowup({ facts: followupFacts(facts, direct), channel: parsed.data.channel, person, segment: SEGMENT_REASON[parsed.data.segment], offer, link: direct ? "la page d'inscription CISSP" : link ? "la réservation d'un appel gratuit de 15 minutes" : null });
   if (!result.ok) return result;
-  let text = withLink(result.text, link);
-  let subject: string | null = null;
-  const match = /^Objet\s*:\s*(.+)\n+/i.exec(text);
-  if (match) {
-    subject = match[1].trim();
-    text = text.slice(match[0].length);
-  }
-  return { ok: true, text, subject: parsed.data.channel === "email" ? subject ?? `${lead.firstName}, votre place pour la ${facts.name}` : null };
+  return formatFollowupDraft(result.text, link, parsed.data.channel, `${lead.firstName}, faisons le point`);
 }
 
 /**
  * A personal follow-up after the automation diagnostic (Ben, 04/11). The
- * link opens the inscription with the person already known and the entry
- * preselected. Nothing is sent here.
+ * default is a short discovery call, with the person already known.
+ * Nothing is sent here.
  */
 async function draftIaFollowup(input: { leadId: number; cohortId: number; channel: "whatsapp" | "email"; segment: SegmentKey }): Promise<{ ok: true; text: string; subject: string | null } | { ok: false; error: string }> {
   const [lead, facts] = await Promise.all([
-    prisma.lead.findUnique({ where: { id: input.leadId }, include: { iaDiagnostics: { orderBy: { createdAt: "desc" }, take: 1, select: { token: true, answers: true } } } }),
+    prisma.lead.findUnique({ where: { id: input.leadId }, include: { ...followupContext, iaDiagnostics: { orderBy: { createdAt: "desc" }, take: 1, select: { token: true, answers: true } } } }),
     cohortFacts(input.cohortId),
   ]);
   if (!lead || !facts) return { ok: false, error: "Introuvable." };
@@ -235,20 +244,16 @@ async function draftIaFollowup(input: { leadId: number; cohortId: number; channe
     answers ? `Temps déclaré sur ces tâches : ${HOURS[answers.hours].toLowerCase()} par semaine` : null,
     answers ? `Outils actuels : ${TOOLS[answers.tools]}` : null,
     first ? `Première piste à examiner : ${first.title}` : null,
+    historyForFollowup(lead),
   ].filter(Boolean).join("\n");
-  const offer = input.segment === "ia_prepare"
-    ? `Sa place pour l'${facts.name.charAt(0).toLowerCase()}${facts.name.slice(1)}, avec une séance d'accueil d'une heure avant la J1 pour installer les outils ensemble.`
-    : `Sa place pour l'${facts.name.charAt(0).toLowerCase()}${facts.name.slice(1)} : elle peut démarrer directement à la J1.`;
-  const link = iaUrl(`/ia/inscription?t=${diagnostic.token}&entree=${facts.id}`, env.NEXT_PUBLIC_APP_URL);
-  const draft = await draftFollowup({ kind: "ia", facts: factsForModel(facts), channel: input.channel, person, segment: SEGMENT_REASON[input.segment], offer, link: "l'inscription au Bâtisseur IA, avec ses coordonnées déjà reconnues et cette date d'entrée présélectionnée ; paiement par carte" });
+  const step = followupNextStep({ program: "ia", cohortId: facts.id, open: await cohortOpenForFollowup(facts.id) && facts.pace.remaining > 0 && facts.pace.daysLeft > 0, status: lead.status, bookings: lead.bookings, registrations: lead.registrations });
+  if (step === "skip") return { ok: false, error: "Un rendez-vous est déjà prévu ou cette personne ne doit pas recevoir cette relance." };
+  const direct = step === "registration";
+  const link = direct
+    ? iaUrl(`/ia/inscription?t=${diagnostic.token}&entree=${facts.id}`, env.NEXT_PUBLIC_APP_URL)
+    : step === "reply" ? null : iaUrl(`/ia/rdv?motif=formation&d=${diagnostic.token}`, env.NEXT_PUBLIC_APP_URL);
+  const offer = direct ? "Finaliser l'inscription déjà commencée, sans pression." : step === "reply" ? "Inviter à répondre pour faire le point sur le projet, sans présumer le résultat d'un rendez-vous." : "Proposer un échange gratuit de 10 minutes en visio avec l'équipe Bâtisseur IA, sans engagement, sur une priorité concrète du diagnostic et ce que la formation permet d'apprendre à construire.";
+  const draft = await draftFollowup({ kind: "ia", facts: followupFacts(facts, direct), channel: input.channel, person, segment: SEGMENT_REASON[input.segment], offer, link: direct ? "l'inscription Bâtisseur IA déjà commencée, date présélectionnée" : link ? "la réservation d'un échange gratuit de 10 minutes sur la formation" : null });
   if (!draft.ok) return draft;
-  let text = withLink(draft.text, link);
-  let subject: string | null = null;
-  const match = /^Objet\s*:\s*(.+)\n+/i.exec(text);
-  if (match) {
-    subject = match[1].trim();
-    text = text.slice(match[0].length);
-  }
-  return { ok: true, text, subject: input.channel === "email" ? subject ?? `${lead.firstName}, votre application avec le Bâtisseur IA` : null };
+  return formatFollowupDraft(draft.text, link, input.channel, `${lead.firstName}, parlons de votre projet`);
 }
-
