@@ -25,6 +25,21 @@ export const BRAND_COLORS = {
   greenDeep: "#0F8E73",
 } as const;
 
+/**
+ * Each brand's palette (Ben, 13/12/2026, the e-mail charter), for everything
+ * the system draws or asks a model to draw, with white:
+ * - CISSP Bootcamp: night #071A33, green #0F8E73, soft green #DFF8F0;
+ * - Bâtisseur IA: night #071A33, green #17B890, plan blue #2F6FB5, and the
+ *   tape yellow #F5B700 as the one warm touch (lines, dots, labels).
+ * keyword: the headline's coloured word; rule: dots, bars and borders.
+ */
+export type Palette = { night: string; night2: string; paper: string; keyword: string; keywordOnLight: string; rule: string; soft: string };
+export const BRAND_PALETTES: Record<MarketingKind, Palette> = {
+  cert: { night: "#071A33", night2: "#14324F", paper: "#FFFFFF", keyword: "#0F8E73", keywordOnLight: "#0F8E73", rule: "#0F8E73", soft: "#DFF8F0" },
+  ia: { night: "#071A33", night2: "#14324F", paper: "#FFFFFF", keyword: "#17B890", keywordOnLight: "#0B6E56", rule: "#F5B700", soft: "#E6EEF8" },
+};
+export const paletteFor = (kind: MarketingKind = "cert"): Palette => BRAND_PALETTES[kind];
+
 /** The 15 dots of the signature line: the 15 days of the bootcamp. */
 export const PROGRESS_DOTS = 15;
 export const SIGNATURE = "CISSP Bootcamp";
@@ -38,7 +53,7 @@ const PHOTO_STYLE = [
   "Style: realistic editorial documentary photo, 35mm lens, natural depth of field, real skin texture; not an illustration or 3D render.",
   "People: Black African francophone cybersecurity professionals, aged 30 to 45, women and men, smart business attire, focused on their work, not posing.",
   "Place: a credible, tidy modern African workplace (office, meeting room, security operations room, server room).",
-  "Colour: warm light on skin, deep night-blue shadows (#071A33), off-white, one small touch of emerald green (#17B890); no other strong colour.",
+  "Colour: warm light on skin, deep night-blue shadows (#071A33), white, one small touch of deep green (#0F8E73) or pale mint (#DFF8F0); no other strong colour.",
 ].join(" ");
 
 const AVOID = "Strictly no text, letters, numbers, logos or watermarks. Avoid: hooded hacker, Matrix code, padlocks, glowing shields, digital globes, handshakes, stock smiles at camera, neon, holograms.";
@@ -52,7 +67,7 @@ const IA_PHOTO_STYLE = [
   "Style: realistic editorial documentary photo, 35mm lens, natural depth of field, real skin texture; not an illustration or 3D render.",
   MEDIA_IA_SCENE,
   "People, when they appear: Black African francophone women and men, aged 25 to 55, fictional, smart casual clothes, focused, not posing, in a West or Central African city.",
-  "Colour: warm light on skin, deep night-blue shadows (#071A33), off-white, one small touch of emerald green (#17B890); no other strong colour.",
+  "Colour: warm light on skin, deep night-blue shadows (#071A33), white, touches of emerald green (#17B890) and plan blue (#2F6FB5); no yellow and no other strong colour.",
 ].join(" ");
 
 const IA_AVOID = "Strictly no text, letters, numbers, logos or watermarks; screens blurred and unreadable. Avoid: robots, humanoids, glowing brains, circuit faces, robotic hands, Matrix code, holograms, neon, stock smiles at camera.";
@@ -70,12 +85,12 @@ export function brandKit(kind: MarketingKind = "cert"): BrandKit {
  * An opening clip plays alone on screen (Ben, 07/12): it can move more than
  * a clip under animated text, to stop the scroll in the first second.
  */
-const OPENING_STYLE = "Cinematic documentary look with energy: one decisive camera move (tracking, dolly in, orbit or whip pan as written), a visible action in the very first second, natural motion with rhythm, shallow depth of field, cool night-blue shadows and warm light on skin, a single small touch of emerald green in the scene, no text, no logo, no subtitles on screen.";
+const OPENING_STYLE = "Cinematic documentary look with energy: one decisive camera move (tracking, dolly in, orbit or whip pan as written), a visible action in the very first second, natural motion with rhythm, shallow depth of field, cool night-blue shadows and warm light on skin, the brand colours below, no text, no logo, no subtitles on screen.";
 
 /** A filmed plan in the foreground of a staged video (Ben, 10/12): the gesture or the reaction carries it, without speech. */
-const PERFORMANCE_STYLE = "Cinematic short-film look: the action or the facial reaction described is the whole point, readable in the first second and held long enough to land; natural acting, no talking and no lip movement toward the camera, a motivated camera (static for a reaction, a short push in for a realisation), shallow depth of field, cool night-blue shadows and warm light on skin, a single small touch of emerald green, no text, no logo, no subtitles on screen.";
+const PERFORMANCE_STYLE = "Cinematic short-film look: the action or the facial reaction described is the whole point, readable in the first second and held long enough to land; natural acting, no talking and no lip movement toward the camera, a motivated camera (static for a reaction, a short push in for a realisation), shallow depth of field, cool night-blue shadows and warm light on skin, the brand colours below, no text, no logo, no subtitles on screen.";
 
-const VIDEO_STYLE = "Cinematic documentary look: slow, steady camera moves, discreet handheld feel, shallow depth of field, cool night-blue shadows and warm light on skin, a single small touch of emerald green in the scene, realistic motion, no text, no logo, no subtitles on screen.";
+const VIDEO_STYLE = "Cinematic documentary look: slow, steady camera moves, discreet handheld feel, shallow depth of field, cool night-blue shadows and warm light on skin, the brand colours below, realistic motion, no text, no logo, no subtitles on screen.";
 
 /** Longest prompt MiniMax accepts for an image (characters). */
 export const IMAGE_PROMPT_MAX = 1500;
@@ -107,7 +122,8 @@ export function showsPeople(shot: string): boolean {
 /** A clip prompt; role "background" (under an animation's text: calm) or "opening" (alone, at the start of a TikTok: livelier). Camera moves in brackets kept as Ben wrote them) with the brand's film rules; the people's description only when the shot shows people. */
 export function brandedVideoPrompt(prompt: string, kind: MarketingKind = "cert", role: "background" | "opening" | "performance" = "background"): string {
   const kit = brandKit(kind);
-  const fixed = [role === "opening" ? OPENING_STYLE : role === "performance" ? PERFORMANCE_STYLE : VIDEO_STYLE, kind === "ia" ? MEDIA_IA_SCENE : null, showsPeople(prompt) ? kit.videoPeople : null, kit.avoid].filter(Boolean).join(" ");
+  const colours = kind === "ia" ? "Brand colours only: night blue #071A33, white, emerald green #17B890, plan blue #2F6FB5; no yellow." : "Brand colours only: night blue #071A33, white, deep green #0F8E73, pale mint #DFF8F0.";
+  const fixed = [role === "opening" ? OPENING_STYLE : role === "performance" ? PERFORMANCE_STYLE : VIDEO_STYLE, colours, kind === "ia" ? MEDIA_IA_SCENE : null, showsPeople(prompt) ? kit.videoPeople : null, kit.avoid].filter(Boolean).join(" ");
   const room = VIDEO_PROMPT_MAX - fixed.length - 2;
   return `${clip(prompt.trim(), room)}\n\n${fixed}`;
 }

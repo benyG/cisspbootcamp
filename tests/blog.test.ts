@@ -102,7 +102,7 @@ describe("blog : enregistrement depuis l'admin", () => {
     const online = { id: 3, site: "cissp", slug: "ancienne-adresse", status: "published", publishAt: new Date("2026-12-01T07:00:00Z") };
     db.blogPost.findUnique.mockResolvedValue(online);
     db.blogPost.update.mockImplementation(async ({ data }) => ({ ...online, ...data }));
-    const ben = await saveBlogPost(input({ status: "published", title: "Un tout autre titre pour cet article" }), { id: 3, now: NOW });
+    const ben = await saveBlogPost(input({ status: "published", title: "Un tout autre titre pour cet article", imageUrl: "https://www.cisspbootcamp.online/api/blog/image/3?v=1", imageAlt: "Un candidat révise le CISSP à son bureau." }), { id: 3, now: NOW });
     expect(ben.ok).toBe(true);
     expect(db.blogPost.update.mock.calls[0][0].data.slug).toBe("ancienne-adresse");
     expect(db.blogPost.update.mock.calls[0][0].data.publishedBy).toBeUndefined();

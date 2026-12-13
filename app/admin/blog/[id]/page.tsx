@@ -7,14 +7,16 @@ import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { iaOrigin } from "@/lib/ia-domain";
 
-import { removeArticle } from "../actions";
+import { TEMPLATES } from "@/lib/marketing/templates";
+
+import { generateCoverAction, removeArticle } from "../actions";
 
 export const dynamic = "force-dynamic";
 
 /** One article to write, reread, program or publish (Ben, 11/12/2026). */
-export default async function AdminArticlePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; blog?: string }> }) {
+export default async function AdminArticlePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; blog?: string; image?: string }> }) {
   const { id: raw } = await params;
-  const { ok, blog } = await searchParams;
+  const { ok, blog, image } = await searchParams;
   const id = raw === "nouveau" ? undefined : Number(raw);
   if (id !== undefined && !Number.isInteger(id)) notFound();
   const post = id ? await prisma.blogPost.findUnique({ where: { id } }) : null;
@@ -33,6 +35,29 @@ export default async function AdminArticlePage({ params, searchParams }: { param
       {ok && <p className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">Enregistré.</p>}
       {post && online && <p className="mt-2 text-sm"><a href={`${origin}${blogPath(post.site as BlogSite, post.slug)}`} target="_blank" rel="noopener" className="font-semibold text-accent underline">Voir l’article en ligne</a></p>}
       {post?.origin === "agent" && <p className="mt-2 text-sm text-muted">Proposé par l’agent : relisez avant de programmer.</p>}
+      {post && (
+        <section className="mt-5 rounded-xl border border-line bg-white p-4 text-sm">
+          <h2 className="font-bold">Image d’accompagnement</h2>
+          <p className="mt-1 text-muted">Obligatoire pour programmer ou publier. Générée aux couleurs de la marque, au format des cartes de partage (1200 × 630).</p>
+          {/* eslint-disable-next-line @next/next/no-img-element -- the cover is served by our own route, already at its final size */}
+          {post.imageUrl && <img src={post.imageUrl} alt={post.imageAlt ?? ""} className="mt-3 w-full rounded-lg border border-line" />}
+          {image && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-red-800">{image}</p>}
+          <form action={generateCoverAction} className="mt-3 grid gap-2">
+            <input type="hidden" name="id" value={post.id} />
+            <label className="grid gap-1"><span className="font-semibold">Scène de la photo</span><textarea name="scene" rows={2} required minLength={15} maxLength={650} placeholder="Une responsable sécurité présente une carte des risques à son comité de direction." className="rounded-lg border border-line px-3 py-2 text-base" /></label>
+            <label className="grid gap-1"><span className="font-semibold">Texte alternatif</span><input name="alt" required minLength={10} maxLength={200} defaultValue={post.imageAlt ?? ""} className="rounded-lg border border-line px-3 py-2 text-base" /></label>
+            <label className="grid gap-1"><span className="font-semibold">Titre sur l’image (facultatif, 70 caractères)</span><input name="headline" maxLength={70} className="rounded-lg border border-line px-3 py-2 text-base" /></label>
+            <label className="grid gap-1"><span className="font-semibold">Modèle</span>
+              <select name="template" defaultValue="" className="rounded-lg border border-line px-3 py-2 text-base">
+                <option value="">Au hasard</option>
+                {Object.entries(TEMPLATES[post.site === "ia" ? "ia" : "cert"]).map(([key, t]) => <option key={key} value={key}>{t.label} : {t.hint}</option>)}
+              </select>
+            </label>
+            <button className="justify-self-start rounded-lg bg-ink px-4 py-2 font-semibold text-white">{post.imageUrl ? "Générer une nouvelle image" : "Générer l’image"}</button>
+            <p className="text-xs text-muted">Une à deux minutes. L’image remplace la précédente.</p>
+          </form>
+        </section>
+      )}
       <BlogEditor id={post?.id} initial={initial} />
       {post && (
         <form action={removeArticle} className="mt-8 border-t border-line pt-4">

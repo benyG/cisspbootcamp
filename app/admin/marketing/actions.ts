@@ -147,7 +147,7 @@ export async function refreshVideos(input: { postId: number }): Promise<VideoRow
 }
 
 /** One brand visual for a post (Ben, 03/10): see generatePostVisual. */
-export async function generateVisual(input: { postId: number; scene: string; headline: string; keyword: string }): Promise<{ ok: true; images: ImageRow[] } | { ok: false; error: string }> {
+export async function generateVisual(input: { postId: number; scene: string; headline: string; keyword: string; template?: string }): Promise<{ ok: true; images: ImageRow[] } | { ok: false; error: string }> {
   await requireAdmin();
   const result = await generatePostVisual(input);
   if (result.ok) revalidatePath("/admin/marketing");

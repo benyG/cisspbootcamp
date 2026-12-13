@@ -5,17 +5,19 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { type ImageRow, generateVisual } from "@/app/admin/marketing/actions";
+import { TEMPLATES } from "@/lib/marketing/templates";
 
 /**
  * Brand visuals of a post (Ben, 03/10). Ben describes the scene; MiniMax
  * draws the photograph within the brand's rules; the app adds the headline,
  * the green word and the signature. Prefilled from the post's visual brief.
  */
-export function ImagePanel({ postId, size, defaults, initial }: { postId: number; size: string; defaults: { scene: string; headline: string; keyword: string }; initial: ImageRow[] }) {
+export function ImagePanel({ postId, size, defaults, initial, kind = "cert" }: { postId: number; size: string; defaults: { scene: string; headline: string; keyword: string }; initial: ImageRow[]; kind?: "cert" | "ia" }) {
   const router = useRouter();
   const [scene, setScene] = useState(defaults.scene);
   const [headline, setHeadline] = useState(defaults.headline);
   const [keyword, setKeyword] = useState(defaults.keyword);
+  const [template, setTemplate] = useState("");
   const [images, setImages] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [pending, run] = useTransition();
@@ -31,9 +33,14 @@ export function ImagePanel({ postId, size, defaults, initial }: { postId: number
         <label className="flex flex-col gap-1">Mot en vert
           <input value={keyword} onChange={(e) => setKeyword(e.target.value)} maxLength={60} className="rounded-lg border border-line px-3 py-2 text-base" /></label>
       </div>
-      <p className="mt-1 text-xs text-muted">Charte appliquée d&apos;office : photo réaliste (professionnels africains de la cyber, lieu de travail crédible), bleu nuit et une touche de vert, aucun cliché de hacker ; titre en Inter Tight, un mot en vert, ligne des 15 points, signature « CISSP Bootcamp ». Format {size}. Personnes fictives : ne les présentez jamais comme vous, un élève ou un témoignage. Un clic = une image facturée par MiniMax.</p>
+      <label className="mt-2 flex flex-col gap-1">Modèle
+        <select value={template} onChange={(e) => setTemplate(e.target.value)} className="rounded-lg border border-line px-3 py-2 text-base">
+          <option value="">Au hasard</option>
+          {Object.entries(TEMPLATES[kind]).map(([key, t]) => <option key={key} value={key}>{t.label} : {t.hint}</option>)}
+        </select></label>
+      <p className="mt-1 text-xs text-muted">Charte appliquée d&apos;office : photo réaliste, couleurs et polices de la marque ({kind === "ia" ? "Bâtisseur IA" : "CISSP Bootcamp"}), un mot en couleur, signature. Format {size}. Personnes fictives : ne les présentez jamais comme vous, un élève ou un témoignage. Un clic = une image facturée par MiniMax.</p>
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <button type="button" disabled={pending} onClick={() => run(async () => { setError(null); const r = await generateVisual({ postId, scene, headline, keyword }); if (r.ok) { setImages(r.images); router.refresh(); } else setError(r.error); })} className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 font-semibold text-white">
+        <button type="button" disabled={pending} onClick={() => run(async () => { setError(null); const r = await generateVisual({ postId, scene, headline, keyword, template: template || undefined }); if (r.ok) { setImages(r.images); router.refresh(); } else setError(r.error); })} className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 font-semibold text-white">
           <ImageIcon className="size-4" aria-hidden />{pending ? "Création de l’image (jusqu’à une minute)…" : "Générer le visuel"}
         </button>
       </div>
