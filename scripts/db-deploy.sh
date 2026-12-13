@@ -7,4 +7,7 @@
 # it. Marking it rolled back lets the corrected SQL run. On a database where
 # it is not failed (CI, or once fixed) the command errors and is ignored.
 pnpm exec prisma migrate resolve --rolled-back 20261116090000_card_only >/dev/null 2>&1 || true
+# 13/12/2026: 20261213130000_mcp_request_revisions first ran as a renamed copy of a migration already
+# applied, and failed on the duplicate column; it is now a no-op, marked rolled back here so it applies.
+pnpm exec prisma migrate resolve --rolled-back 20261213130000_mcp_request_revisions >/dev/null 2>&1 || true
 exec pnpm exec prisma migrate deploy
