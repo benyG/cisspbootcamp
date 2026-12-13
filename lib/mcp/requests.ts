@@ -53,9 +53,10 @@ async function executeCore(kind: CoreKind, raw: unknown, now: Date): Promise<OpR
   switch (kind) {
     case "payment": {
       const p = PAYLOADS.payment.parse(raw);
-      if (p.target === "registration") return confirmRegistrationPayment(p.id, p.note, now);
+      // The note (« virement »…) stays in the request: it is not a transaction id, a unique column (EBOS P0-3).
+      if (p.target === "registration") return confirmRegistrationPayment(p.id, null, now);
       if (p.target === "balance") return confirmBalance(p.id, p.note, now);
-      return confirmServiceOrder(p.id, p.note, now);
+      return confirmServiceOrder(p.id, null, now);
     }
     case "registration": {
       const p = PAYLOADS.registration.parse(raw);
@@ -192,7 +193,7 @@ export async function reviseRequest(id: number, kind: RequestKind, payload: unkn
   if (!def) throw new Error(`Type de demande inconnu : ${kind}`);
   const row = await prisma.mcpRequest.findUnique({ where: { id }, select: { status: true, expiresAt: true, clientName: true, kind: true, tool: true, reviewNote: true, revisions: true, humanReviewRequired: true } });
   if (!row) return { ok: false as const, error: `Aucune demande n°${id}.` };
-  if (row.humanReviewRequired) return { ok: false as const, error: "Demande supervisée : utilisez edit_pending_email si vous avez la permission, ou demandez à Ben." };
+  if (row.humanReviewRequired) return { ok: false as const, error: "Demande verrouillée pour Ben (modifiée par lui ou supervisée) : un superviseur peut la corriger avec edit_pending_email ; sinon, demandez à Ben de la refuser, puis préparez-en une nouvelle." };
   const refusal = revisionRefusal(row, kind, clientName, tool, now);
   if (refusal) return { ok: false as const, error: refusal };
   const data = def.payload.parse(payload);

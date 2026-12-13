@@ -52,7 +52,7 @@ export default async function McpRequestsPage({ searchParams }: { searchParams: 
               <li key={r.id} className="rounded-xl border border-line border-l-4 border-l-amber-400 bg-white p-4">
                 <p className="text-xs font-semibold tracking-wide text-muted uppercase">N°{r.id} · {title} · {r.clientName} · {when.format(r.createdAt)}{r.revisions ? ` · modifiée par l’agent (${r.revisions})` : ""}</p>
                 <p className="mt-2 text-sm whitespace-pre-line break-words">{lines.join("\n")}</p>
-                {r.humanReviewRequired && <p className="mt-2 text-xs font-semibold text-amber-900">Courriel supervisé : validation humaine obligatoire.</p>}
+                {r.humanReviewRequired && <p className="mt-2 text-xs font-semibold text-amber-900">Validation humaine obligatoire (modifiée par vous ou supervisée).</p>}
                 {r.reviewNote && <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs whitespace-pre-line text-amber-900">{r.reviewNote}</p>}
                 {editing.has(r.id) && (
                   <details className="mt-3 rounded-lg border border-line">
