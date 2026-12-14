@@ -222,7 +222,7 @@ describe("supervision et édition concurrente", () => {
 
   it("une demande modifiée par Ben est verrouillée pour lui (correctif EBOS) : ni replaces ni délégation", async () => {
     db.mcpRequest.findUnique.mockResolvedValue(pending());
-    expect(await editRequest(12, { subject: "Votre place en janvier", text: "Bonjour Awa, voici ce que je vous propose pour janvier." }, now)).toEqual({ ok: true, message: "Modification enregistrée." });
-    expect(db.mcpRequest.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 12 }, data: expect.objectContaining({ humanReviewRequired: true }) }));
+    expect(await editRequest(12, { subject: "Votre place en janvier", text: "Bonjour Awa, voici ce que je vous propose pour janvier." }, now)).toEqual({ ok: true, message: "Modification enregistrée.", revisions: 1 });
+    expect(db.mcpRequest.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ id: 12, status: "pending", revisions: 0 }), data: expect.objectContaining({ humanReviewRequired: true, revisions: { increment: 1 } }) }));
   });
 });

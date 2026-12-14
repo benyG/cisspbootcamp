@@ -55,13 +55,19 @@ export async function disconnectMcpClient(formData: FormData) {
   redirect("/admin/mcp?ok=" + encodeURIComponent("Application déconnectée."));
 }
 
+/** The version of the request on Ben's screen (EBOS recette): what he read is what runs. */
+function shownVersion(formData: FormData): number | undefined {
+  const v = Number(formData.get("revisions"));
+  return Number.isInteger(v) && v >= 0 ? v : undefined;
+}
+
 /** "Valider" or "Refuser" on a request Claude prepared (lot 3): only then does it run. */
 export async function decideMcpRequestAction(formData: FormData) {
   await requireAdmin();
   const requestId = Number(formData.get("requestId"));
   const approve = formData.get("decision") === "approve";
   if (!Number.isInteger(requestId) || requestId <= 0) redirect("/admin/mcp/demandes");
-  const result = await decideRequest(requestId, approve);
+  const result = await decideRequest(requestId, approve, new Date(), "ben", shownVersion(formData));
   revalidatePath("/admin");
   revalidatePath("/admin/mcp/demandes");
   redirect(`/admin/mcp/demandes?${result.ok ? "ok" : "erreur"}=${encodeURIComponent(`Demande n°${requestId} : ${result.ok ? result.message : result.error}`)}`);
@@ -110,13 +116,13 @@ export async function editMcpRequestAction(formData: FormData) {
   const requestId = Number(formData.get("requestId"));
   if (!Number.isInteger(requestId) || requestId <= 0) redirect("/admin/mcp/demandes");
   const values = Object.fromEntries([...formData.entries()].filter(([k]) => k.startsWith("f:")).map(([k, v]) => [k.slice(2), String(v)]));
-  const edited = await editRequest(requestId, values);
+  const edited = await editRequest(requestId, values, new Date(), shownVersion(formData));
   if (!edited.ok) redirect(`/admin/mcp/demandes?erreur=${encodeURIComponent(`Demande n°${requestId} : ${edited.error}`)}`);
   if (formData.get("then") !== "approve") {
     revalidatePath("/admin/mcp/demandes");
     redirect(`/admin/mcp/demandes?ok=${encodeURIComponent(`Demande n°${requestId} : ${edited.message}`)}`);
   }
-  const result = await decideRequest(requestId, true);
+  const result = await decideRequest(requestId, true, new Date(), "ben", edited.revisions);
   revalidatePath("/admin");
   revalidatePath("/admin/mcp/demandes");
   redirect(`/admin/mcp/demandes?${result.ok ? "ok" : "erreur"}=${encodeURIComponent(`Demande n°${requestId} : ${result.ok ? `modifiée puis validée. ${result.message}` : result.error}`)}`);

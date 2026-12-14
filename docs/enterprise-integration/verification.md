@@ -14,7 +14,7 @@ Rapport technique publiable. Il ne contient que des résultats synthétiques : a
 |---|---|
 | `pnpm typecheck` | OK |
 | `pnpm lint` | OK, 0 avertissement |
-| `npx vitest run` (suite complète) | 133 fichiers, 1 171 tests, tous verts |
+| `npx vitest run` (suite complète) | 134 fichiers, 1 176 tests, tous verts |
 | Tests ajoutés ou étendus par ce lot | `tests/pilot.test.ts`, `tests/cycle-server.test.ts`, `tests/mcp-request.test.ts`, `tests/marketing-schedule.test.ts`, `tests/registration-ia.test.ts`, `tests/installments-flow.test.ts`, `tests/db-guard.test.ts`, `tests/ebos-*.test.ts` |
 
 Playwright (`tests/e2e`) n'a pas été relancé : le parcours complet demande un serveur et une base. Les étapes du parcours sont couvertes par les tests unitaires listés dans `audit-p0-2-p0-3.md` §3.
@@ -101,6 +101,61 @@ Pour refaire cette configuration ailleurs : créer une base distincte avec accè
 Reste partagé avec la production : les clés des services externes en portée Preview (paiement, e-mail, agenda). Une prévisualisation peut donc encore envoyer un vrai e-mail ou ouvrir un vrai paiement ; à séparer (clés de test) si les prévisualisations servent à des essais de bout en bout.
 
 Tests : `tests/db-guard.test.ts`.
+
+## Recette opérationnelle après intégration (#186)
+
+Rapport publiable : résultats techniques seulement. Les relevés de production (réponses détaillées, journaux, cadence mesurée) sont remis au propriétaire en privé.
+
+### Runbook de vérification
+
+À dérouler après chaque fusion dans `main`, sans rien envoyer ni payer :
+
+1. **CI du commit de fusion** : GitHub › Actions › `ci` sur ce commit, vert (lint, types, tests unitaires, migrations sur MySQL jetable, build, parcours Playwright).
+2. **Déploiement** : Vercel › Deployments, le dernier de production est *Ready* sur ce commit ; dans son journal de build, la base indiquée est celle de production, et `db:deploy` dit « No pending migrations » ou liste les migrations attendues.
+3. **Lecture seule sur le site** (codes attendus) :
+
+| Requête | Attendu |
+|---|---|
+| `GET /`, `/scanner`, `/rdv`, `/blog`, `/sitemap.xml` | 200 |
+| `GET /.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server` | 200, adresses `/api/mcp*` |
+| `GET /admin` sans session | 307 vers la connexion |
+| `GET /api/mcp` / `POST /api/mcp` sans jeton | 405 / 401 |
+| `GET /api/cron/reminders` sans secret | 401 |
+| `POST /api/webhooks/stripe` sans signature | 400 |
+| `POST /api/webhooks/netticket` sans `verif-hash`, `POST /api/webhooks/examboot` sans signature | 401 |
+| `POST /api/track` avec `{"name":"paid"}` | 400 |
+
+4. **Erreurs d'exécution** : Vercel › Logs (ou `get_runtime_errors`) depuis l'heure du déploiement : aucune nouvelle.
+5. **Parcours navigateur isolé** : sur une copie du dépôt **sans `.env`**, avec les seules variables de la CI (base MySQL/MariaDB jetable, `E2E_CALENDAR_STUB=1`, clés Stripe factices, aucune clé Resend ni IA) : `pnpm db:deploy && pnpm db:seed && pnpm build && pnpm test:e2e`. Jamais contre la production : `adminPage` refuse tout autre hôte que `127.0.0.1`.
+6. **Ordonnanceur** : GitHub › Actions › `reminders`, onglet des exécutions planifiées (`schedule`) : compter les exécutions par jour et l'écart entre deux ; Admin › Santé, carte « Réveil automatique ». Ne pas lancer de cycle commercial à la main.
+7. **Pilote** : Admin › Pilote, colonne statut : `done` (passage complet), `incomplete` (coupé par un plafond, signalé dans l'e-mail « passage incomplet »), `failed` (interrompu, repris une fois). Aucun passage ne se lance depuis la recette.
+
+### Résultats (14/12/2026, commit de fusion de #185)
+
+| Contrôle | Résultat |
+|---|---|
+| CI du commit de fusion | vert : 1 171 tests unitaires, 13 parcours Playwright |
+| Déploiement de production | *Ready* ; base de production ; aucune migration en attente ; seed idempotent |
+| Lecture seule (tableau ci-dessus) | tous les codes attendus |
+| Erreurs d'exécution depuis le déploiement | aucune |
+| Parcours Playwright isolés (base MariaDB 10.11 jetable, services simulés) | 14/14 : scanner, réservation, inscription, webhook Stripe signé, conseil, CC, premier contact, Bâtisseur IA, archives, agent de blog, **demande MCP et révision** (nouveau) |
+| Ordonnanceur GitHub `*/15` | tourne, mais bien moins souvent que demandé (relevé transmis en privé) : la cadence de 15 minutes n'est pas tenue, comme constaté au lot 1 |
+| Pilote complet / incomplet | distinction couverte par `pilot.test.ts` ; l'observation en production se lit dans Admin › Pilote (non déclenché par la recette) |
+
+### Révisions concurrentes
+
+Défauts reproduits sur le commit de fusion (4 tests sur 5 de `tests/mcp-request-concurrency.test.ts` échouent sans le correctif) et corrigés sans migration, le compteur `revisions` servant de version :
+
+| Situation | Avant | Après |
+|---|---|---|
+| Deux modifications simultanées d'une même demande | les deux réussissent, la dernière écrase l'autre ; la clé anti-doublon du perdant reste réservée | une seule passe (comparaison de version), l'autre est invitée à relire ; la clé du perdant est libérée |
+| Demande expirée entre la lecture et l'écriture | la modification la ranime (nouvelle échéance) | refusée : « a expiré » |
+| Ben valide une version que l'agent a modifiée depuis l'affichage | la nouvelle version, non lue, est exécutée | rien n'est exécuté : « modifiée depuis que vous l'avez lue » ; le refus reste possible sur toute version |
+| Délégation (agent validateur ou agent seul) | exécute la version en base, même modifiée après l'examen | n'exécute que la version examinée |
+| Ben modifie pendant que l'agent modifie | l'enregistrement de Ben écrase la version de l'agent sans la voir | refusé, à relire ; chaque modification de Ben crée une nouvelle version |
+| Deux demandes modifiées en même temps vers les mêmes arguments | déjà protégé (clé anti-doublon atomique) | inchangé, désormais testé |
+
+Tests : `tests/mcp-request-concurrency.test.ts` (5), `tests/e2e/mcp-request.spec.ts` (parcours réel par OAuth : préparation, doublon, autre identité de même nom refusée, deux modifications simultanées, `list_requests`, refus de Ben sans envoi).
 
 ## Configuration des ordonnanceurs (procédure, sans valeurs)
 

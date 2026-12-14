@@ -21,7 +21,7 @@ export const REVIEW_URL = () => `${env.NEXT_PUBLIC_APP_URL.replace(/\/+$/, "")}/
 export async function prepare(kind: RequestKind, payload: unknown, lines: string[], ctx: ToolContext) {
   const summary = [KIND_LABEL[kind] ?? kind, ...lines].join("\n");
   // `replaces`: the agent amends its own pending request instead of preparing a second one.
-  let row: { id: number; expiresAt: Date; duplicate?: true };
+  let row: { id: number; expiresAt: Date; revisions?: number; duplicate?: true };
   // The authenticated client id, never the display name, says who prepared it (EBOS).
   const author = { clientId: ctx.clientId, clientName: ctx.clientName };
   if (ctx.replaces) {
@@ -50,7 +50,7 @@ export async function prepare(kind: RequestKind, payload: unknown, lines: string
   }
   const amended = ctx.replaces ? { modifiee: true } : {};
   // Ben's delegation for this kind (Admin › Prise MCP › Délégation): it may run now.
-  const outcome = await applyDelegation({ id: row.id, kind, summary, payload, clientName: ctx.clientName }, ctx.now);
+  const outcome = await applyDelegation({ id: row.id, kind, summary, payload, clientName: ctx.clientName, revisions: row.revisions }, ctx.now);
   if (outcome.by !== "ben") {
     return {
       demande: row.id,
