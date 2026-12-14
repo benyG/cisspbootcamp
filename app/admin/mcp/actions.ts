@@ -11,6 +11,7 @@ import { loadGrants, saveGrants } from "@/lib/blog-agent-server";
 import { SCOPE_KEYS } from "@/lib/blog-permissions";
 import { authorizeSchema, redirectWith } from "@/lib/mcp/oauth";
 import { findClient, issueCode, revokeClient } from "@/lib/mcp/oauth-server";
+import { setAggregateClient } from "@/lib/mcp/aggregate-access";
 import { prisma } from "@/lib/db";
 import { DEFAULT_DAILY_CAP, LEVELS, type Level, MAX_DAILY_CAP, chosenLevel } from "@/lib/mcp/delegation";
 import { loadDelegation, saveDelegation } from "@/lib/mcp/delegation-server";
@@ -36,7 +37,12 @@ async function readRequest(formData: FormData) {
 export async function approveMcpAccess(formData: FormData) {
   await requireAdmin();
   const req = await readRequest(formData);
-  const code = await issueCode({ clientId: req.client_id, redirectUri: req.redirect_uri, codeChallenge: req.code_challenge, readOnly: formData.get("access") !== "full" });
+  const access = formData.get("access");
+  // « Agrégats seulement » (EBOS 2D): listed before the code exists, so a failure never leaves it wider.
+  if (access === "aggregate") await setAggregateClient(req.client_id, true);
+  const code = await issueCode({ clientId: req.client_id, redirectUri: req.redirect_uri, codeChallenge: req.code_challenge, readOnly: access !== "full" });
+  // Re-authorized with more access: unlisted only once the new code exists (until then it stays restricted).
+  if (access !== "aggregate") await setAggregateClient(req.client_id, false);
   redirect(redirectWith(req.redirect_uri, { code, state: req.state }));
 }
 

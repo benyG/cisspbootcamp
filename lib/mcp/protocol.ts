@@ -24,6 +24,12 @@ export type ToolDef<S extends z.ZodType = z.ZodType> = {
   description: string;
   level: ToolLevel;
   input: S;
+  /**
+   * Optional output schema (EBOS 2D): published as `outputSchema` in
+   * tools/list, and the result is then also sent as `structuredContent`
+   * (MCP 2025-06-18), the JSON text staying in `content` for older clients.
+   */
+  output?: z.ZodType;
   run: (args: z.output<S>, ctx: ToolContext) => Promise<unknown>;
 };
 
@@ -54,11 +60,14 @@ export function toolListing(tools: readonly ToolDef[]) {
     delete inputSchema.$schema;
     // Every request tool can amend its own pending request (Ben, 13/12).
     if (t.level === "request") inputSchema.properties = { ...((inputSchema.properties as object) ?? {}), replaces: { type: "integer", minimum: 1, description: REPLACES_DESCRIPTION } };
+    const outputSchema = t.output ? (z.toJSONSchema(t.output, { io: "output" }) as Record<string, unknown>) : null;
+    if (outputSchema) delete outputSchema.$schema;
     return {
       name: t.name,
       title: t.title,
       description: t.description,
       inputSchema: { type: "object", ...inputSchema },
+      ...(outputSchema ? { outputSchema } : {}),
       annotations: { title: t.title, readOnlyHint: t.level === "read", destructiveHint: false, openWorldHint: false },
     };
   });
@@ -111,7 +120,7 @@ export async function handleMessage(
       try {
         const result = await tool.run(parsed.data, { ...ctx, tool: tool.name, ...(replaces !== undefined ? { replaces: replaces as number } : {}) });
         await onCall?.(tool.name, true);
-        return ok(id, { content: [{ type: "text", text: toText(result) }] });
+        return ok(id, { content: [{ type: "text", text: toText(result) }], ...(tool.output ? { structuredContent: result } : {}) });
       } catch (error) {
         await onCall?.(tool.name, false);
         if (!(error instanceof ToolError)) console.error(`[mcp] ${tool.name}`, error);

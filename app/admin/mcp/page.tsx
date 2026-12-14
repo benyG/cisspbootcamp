@@ -10,6 +10,7 @@ import { ALL_TOOLS, READ_TOOLS, REQUEST_TOOLS, WRITE_TOOLS } from "@/lib/mcp/cat
 
 import { disconnectMcpClient, saveEmailSupervisorAction } from "./actions";
 import { emailSupervisors } from "@/lib/mcp/email-supervision";
+import { loadAggregateClients } from "@/lib/mcp/aggregate-access";
 
 export const dynamic = "force-dynamic";
 
@@ -23,11 +24,12 @@ const fmt = (d: Date | null) => (d ? when.format(d) : "jamais");
 export default async function McpPage({ searchParams }: { searchParams: Promise<{ ok?: string }> }) {
   const { ok } = await searchParams;
   const url = endpoints(requestBase(await headers(), env.NEXT_PUBLIC_APP_URL)).resource;
-  const [clients, calls, pending, supervisors] = await Promise.all([
+  const [clients, calls, pending, supervisors, aggregate] = await Promise.all([
     prisma.mcpClient.findMany({ where: { authorizedAt: { not: null } }, orderBy: { authorizedAt: "desc" } }),
     prisma.actionLog.findMany({ where: { type: "mcp_call" }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, payload: true, createdAt: true } }),
     prisma.mcpRequest.count({ where: { status: "pending", expiresAt: { gt: new Date() } } }),
     emailSupervisors(),
+    loadAggregateClients().catch(() => [] as string[]),
   ]);
   const titles = new Map(ALL_TOOLS.map((t) => [t.name, t.title]));
 
@@ -62,7 +64,7 @@ export default async function McpPage({ searchParams }: { searchParams: Promise<
           <ul className="mt-2 grid gap-2">
             {clients.map((c) => (
               <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-line pb-2">
-                <span><b>{c.name}</b><span className="block text-xs text-muted">{c.readOnly ? "Lecture seule" : "Lecture et actions"} · autorisée le {fmt(c.authorizedAt)} · dernier usage : {fmt(c.lastUsedAt)}</span></span>
+                <span><b>{c.name}</b><span className="block text-xs text-muted">{aggregate.includes(c.clientId) ? "Agrégats seulement (EBOS)" : c.readOnly ? "Lecture seule" : "Lecture et actions"} · autorisée le {fmt(c.authorizedAt)} · dernier usage : {fmt(c.lastUsedAt)}</span></span>
                 {!c.readOnly && <form action={saveEmailSupervisorAction}><input type="hidden" name="clientId" value={c.clientId} /><input type="hidden" name="enabled" value={supervisors.includes(c.clientId) ? "no" : "yes"} /><button className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold">{supervisors.includes(c.clientId) ? "Retirer la supervision des courriels" : "Autoriser la supervision des courriels"}</button></form>}
                 <form action={disconnectMcpClient}><input type="hidden" name="clientId" value={c.clientId} /><button className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold">Déconnecter</button></form>
               </li>

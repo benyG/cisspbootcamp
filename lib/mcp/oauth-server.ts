@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { safeEquals } from "@/lib/tokens";
 
+import { isAggregateClient, setAggregateClient } from "./aggregate-access";
 import { ACCESS_TTL_MS, CODE_TTL_MS, MAX_REGISTRATIONS_PER_DAY, REFRESH_TTL_MS, newSecret, pkceMatches, redirectUriAllowed, registrationSchema, sha256 } from "./oauth";
 
 /**
@@ -65,7 +66,9 @@ async function issueTokens(clientId: string, now: Date) {
       { kind: "refresh", hash: sha256(refresh), clientId, expiresAt: new Date(now.getTime() + REFRESH_TTL_MS) },
     ],
   });
-  return { access_token: access, token_type: "Bearer", expires_in: Math.floor(ACCESS_TTL_MS / 1000), refresh_token: refresh, scope: "admin" };
+  // The scope tells the client what it was granted; what it may call is decided again at every call (route.ts).
+  const scope = (await isAggregateClient(clientId)) ? "aggregate" : "admin";
+  return { access_token: access, token_type: "Bearer", expires_in: Math.floor(ACCESS_TTL_MS / 1000), refresh_token: refresh, scope };
 }
 
 /** A confidential client must show its secret; a public one only its id. */
@@ -102,18 +105,24 @@ export async function refreshTokens(input: { refreshToken: string; clientId?: st
   return issueTokens(row.clientId, now);
 }
 
-/** The client behind a bearer token, or null. */
-export async function verifyAccessToken(token: string, now = new Date()): Promise<{ clientId: string; name: string; readOnly: boolean } | null> {
+/**
+ * The client behind a bearer token, or null. `aggregate`: listed « Agrégats
+ * seulement » (EBOS 2D); the lookup throwing is not « not listed » — the
+ * error reaches the route, which refuses the call.
+ */
+export async function verifyAccessToken(token: string, now = new Date()): Promise<{ clientId: string; name: string; readOnly: boolean; aggregate: boolean } | null> {
   if (!token || token.length > 256) return null;
   const row = await prisma.mcpToken.findUnique({ where: { hash: sha256(token) }, include: { client: { select: { name: true, authorizedAt: true, lastUsedAt: true, readOnly: true } } } });
   if (!row || row.kind !== "access" || row.expiresAt <= now || !row.client.authorizedAt) return null;
   if (!row.client.lastUsedAt || now.getTime() - row.client.lastUsedAt.getTime() > 5 * 60_000) {
     await prisma.mcpClient.update({ where: { clientId: row.clientId }, data: { lastUsedAt: now } }).catch(() => undefined);
   }
-  return { clientId: row.clientId, name: row.client.name, readOnly: row.client.readOnly };
+  return { clientId: row.clientId, name: row.client.name, readOnly: row.client.readOnly, aggregate: await isAggregateClient(row.clientId) };
 }
 
 /** "Déconnecter" on /admin/mcp: the client and all its tokens go. */
 export async function revokeClient(clientId: string): Promise<void> {
   await prisma.mcpClient.deleteMany({ where: { clientId } });
+  // Its tokens went with it; its aggregate listing goes too (others untouched).
+  await setAggregateClient(clientId, false).catch(() => undefined);
 }

@@ -1,5 +1,6 @@
 import type { ToolDef } from "./protocol";
 import { EMAIL_SUPERVISION_TOOLS } from "./email-supervision";
+import { AGGREGATE_TOOLS } from "./tools-aggregate";
 import { BLOG_TOOLS } from "./tools-blog";
 import { MCP_TOOLS } from "./tools";
 import { COHORTS_TOOLS } from "./tools-cohorts";
@@ -20,3 +21,13 @@ export const ALL_TOOLS: readonly ToolDef[] = [...MCP_TOOLS, ...CORE_WRITE_TOOLS,
 export const READ_TOOLS = ALL_TOOLS.filter((t) => t.level === "read");
 export const WRITE_TOOLS = ALL_TOOLS.filter((t) => t.level === "write");
 export const REQUEST_TOOLS = ALL_TOOLS.filter((t) => t.level === "request");
+
+/**
+ * What a client may see and call, decided at every call from its server-side
+ * state: an aggregate identity (EBOS 2D) the ebos_* tools only, a read-only
+ * client the read tools, an authorized « lecture et actions » client the rest.
+ */
+export function toolsFor(client: { readOnly: boolean; aggregate: boolean }): readonly ToolDef[] {
+  if (client.aggregate) return AGGREGATE_TOOLS;
+  return client.readOnly ? READ_TOOLS : ALL_TOOLS;
+}

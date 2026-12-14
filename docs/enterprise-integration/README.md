@@ -5,6 +5,7 @@ Lot 1, publié le 2026-12-13. Ce dossier documente les **contrats réels** de ce
 | Fichier | Contenu |
 |---|---|
 | [capabilities.v1.json](capabilities.v1.json) | Inventaire des capacités : 105 outils MCP regroupés par fonction, routes HTTP appelées par des tiers, modules internes, capacités absentes (`missing`) |
+| [aggregate-contract.md](aggregate-contract.md), [aggregate-contract.v1.json](aggregate-contract.v1.json), [fixtures/](fixtures/) | EBOS 2D : identité « Agrégats seulement » (5 outils `ebos_*`), enveloppes MCP réelles, schémas de sortie stricts, exemples synthétiques, ordonnanceur |
 | [metrics.v1.json](metrics.v1.json) | Inventaire des métriques calculées par le code : définition, unité, devise, bornes de période, source, population, exclusions, limites |
 | [`tests/ebos-manifests.test.ts`](../../tests/ebos-manifests.test.ts) | Validation automatique des deux manifestes |
 | [verification.md](verification.md) | Résultats techniques synthétiques du lot 1 (tests, écarts, configuration à réaliser) |
@@ -104,7 +105,7 @@ curl -s -X POST https://app.example.test/api/mcp \
   -d '{"jsonrpc":"2.0","id":2,"method":"tools/list"}'
 ```
 
-Dans Claude Code : `claude mcp add --transport http cisspbootcamp https://app.example.test/api/mcp` (remplacer par l'adresse réelle du site). `tools/list` donne pour chaque outil `inputSchema` (JSON Schema généré depuis Zod) et `annotations.readOnlyHint`. Les outils `request` y reçoivent en plus la propriété `replaces`. Aucun `outputSchema` n'est publié : le résultat est du JSON dans un bloc texte ; les manifestes renvoient au code (`fichier#outil`).
+Dans Claude Code : `claude mcp add --transport http cisspbootcamp https://app.example.test/api/mcp` (remplacer par l'adresse réelle du site). `tools/list` donne pour chaque outil `inputSchema` (JSON Schema généré depuis Zod) et `annotations.readOnlyHint`. Les outils `request` y reçoivent en plus la propriété `replaces`. Le résultat est du JSON dans un bloc texte, et les manifestes renvoient au code (`fichier#outil`). Exception : les outils `ebos_*` de l'identité agrégée publient un `outputSchema` et renvoient aussi `structuredContent` (voir [aggregate-contract.md](aggregate-contract.md)).
 
 Exemple synthétique d'appel à une demande et de sa réponse :
 

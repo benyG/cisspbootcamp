@@ -14,6 +14,7 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "sh scripts/db-deploy.sh",
     "db:seed": "sh scripts/db-seed.sh",
+    "ebos:contract": "tsx scripts/ebos-contract.ts",
     "db:studio": "prisma studio",
     "postinstall": "prisma generate"
   },

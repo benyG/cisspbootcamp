@@ -1,0 +1,41 @@
+{
+  "contract": "cisspbootcamp.aggregate.v1",
+  "tool": "ebos_costs",
+  "generatedAt": "2027-01-11T09:00:00.000Z",
+  "window": {
+    "days": 30,
+    "from": "2026-12-12T09:00:00.000Z",
+    "to": "2027-01-11T09:00:00.000Z"
+  },
+  "ai": {
+    "unit": "usd_decimal",
+    "month": "2027-01",
+    "monthSpentUsd": 12.3457,
+    "monthBudgetUsd": 50,
+    "monthCalls": 41,
+    "windowSpentUsd": 2.96,
+    "windowCalls": 4,
+    "windowByFeature": [
+      {
+        "key": "cycle",
+        "usd": 1.75,
+        "calls": 2
+      },
+      {
+        "key": "pilot",
+        "usd": 1.2,
+        "calls": 1
+      },
+      {
+        "key": "other",
+        "usd": 0.01,
+        "calls": 1
+      }
+    ]
+  },
+  "ads": {
+    "unit": "cents",
+    "activeCampaigns": 1,
+    "spentCents": 35000
+  }
+}

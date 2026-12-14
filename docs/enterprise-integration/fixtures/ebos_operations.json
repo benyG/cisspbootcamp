@@ -1,0 +1,101 @@
+{
+  "contract": "cisspbootcamp.aggregate.v1",
+  "tool": "ebos_operations",
+  "generatedAt": "2027-01-11T09:00:00.000Z",
+  "window": {
+    "days": 7,
+    "from": "2027-01-04T09:00:00.000Z",
+    "to": "2027-01-11T09:00:00.000Z"
+  },
+  "guardrails": {
+    "stopped": false,
+    "automationsOff": [
+      "playbooks",
+      "scheduledposts"
+    ]
+  },
+  "scheduler": {
+    "lastWakeAt": "2027-01-11T08:45:00.000Z",
+    "lastGithubAt": "2027-01-11T08:45:00.000Z",
+    "lastVercelAt": "2027-01-11T07:05:00.000Z",
+    "lastOtherAt": null,
+    "verdict": "ok"
+  },
+  "cycle": {
+    "weekKey": "2027-01-11",
+    "mode": "trial",
+    "automation": "on",
+    "exists": true,
+    "objectives": 3,
+    "planItems": 4,
+    "planByStatus": [
+      {
+        "key": "planned",
+        "count": 2
+      },
+      {
+        "key": "done",
+        "count": 1
+      },
+      {
+        "key": "waiting_ben",
+        "count": 1
+      }
+    ],
+    "writeLease": "none",
+    "retryAfter": null,
+    "lastFailureAt": "2027-01-10T06:10:00.000Z",
+    "failuresInWindow": 1
+  },
+  "pilot": {
+    "runsInWindow": 4,
+    "byStatus": {
+      "done": 2,
+      "incomplete": 1,
+      "stopped": 0,
+      "failed": 1,
+      "running": 0
+    },
+    "byTrigger": [
+      {
+        "key": "cron",
+        "count": 3
+      },
+      {
+        "key": "resume",
+        "count": 1
+      }
+    ],
+    "lastRun": {
+      "startedAt": "2027-01-11T07:06:00.000Z",
+      "finishedAt": "2027-01-11T07:09:00.000Z",
+      "status": "done",
+      "mode": "trial",
+      "trigger": "cron",
+      "actions": 3
+    }
+  },
+  "requests": {
+    "pending": 3,
+    "pendingByKind": [
+      {
+        "key": "email",
+        "count": 2
+      },
+      {
+        "key": "linkedin",
+        "count": 1
+      }
+    ],
+    "decidedInWindow": [
+      {
+        "key": "done",
+        "count": 2
+      },
+      {
+        "key": "rejected",
+        "count": 1
+      }
+    ]
+  }
+}
