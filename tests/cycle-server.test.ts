@@ -112,6 +112,25 @@ describe("writing the week's cycle (Ben, 08/12)", () => {
     expect(measureWeek).toHaveBeenCalledWith("2026-12-07", expect.any(Date), [9]);
   });
 
+  it("fits a long but well-formed answer to the limits instead of refusing it (14/12)", async () => {
+    const long = { ...answer, summary: "S".repeat(2000), strategy: { ...answer.strategy, diagnosis: "D".repeat(1600), risks: ["r1", "r2", "r3", "r4", "r5", "r6"] }, plan: answer.plan.map((p) => ({ ...p, priority: 4 })) };
+    create.mockResolvedValue(reply(long));
+    const r = await generateCycle(new Date("2026-12-08T07:00:00Z"));
+    expect(r).toMatchObject({ ok: true, weekKey: "2026-12-07", actions: 2 });
+    const cycle = await getCycle("2026-12-07");
+    expect(cycle!.output.summary).toHaveLength(1200);
+    expect(cycle!.output.summary.endsWith("…")).toBe(true);
+    expect(cycle!.output.strategy.risks).toHaveLength(5);
+    expect(cycle!.plan.every((p) => p.priority === 3)).toBe(true);
+  });
+
+  it("still refuses a malformed answer, and says where without its content", async () => {
+    create.mockResolvedValue(reply({ ...answer, plan: [{ ...answer.plan[0], kind: "teleport" }] }));
+    const r = await generateCycle(new Date("2026-12-08T07:00:00Z"));
+    expect(r).toMatchObject({ ok: false, error: expect.stringContaining("plan.0.kind") });
+    expect(store.cycle).toBeNull();
+  });
+
   it("says why when Claude refuses, or when the cycle is off", async () => {
     create.mockResolvedValue({ stop_reason: "refusal", content: [], usage: {} });
     expect(await generateCycle(new Date())).toMatchObject({ ok: false });

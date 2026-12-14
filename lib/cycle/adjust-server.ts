@@ -1,3 +1,4 @@
+import { fitToSchema, issuePaths } from "@/lib/zod-fit";
 import Anthropic from "@anthropic-ai/sdk";
 import type { Prisma } from "@prisma/client";
 
@@ -159,8 +160,11 @@ export async function reviewCycle(now = new Date(), opts: { force?: boolean } = 
     if (response.stop_reason === "refusal") return { ok: false, error: "Le modèle a refusé de faire le point." };
     if (response.stop_reason === "max_tokens") return { ok: false, error: "Réponse coupée. Relancez le point." };
     const text = response.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text").map((b) => b.text).join("");
-    const parsed = reviewOutputSchema.safeParse(JSON.parse(text));
-    if (!parsed.success) return { ok: false, error: "Réponse illisible. Relancez le point." };
+    const parsed = reviewOutputSchema.safeParse(fitToSchema(reviewOutputSchema, JSON.parse(text)));
+    if (!parsed.success) {
+      console.error("[cycle] point schema", issuePaths(parsed.error));
+      return { ok: false, error: `Réponse illisible (${issuePaths(parsed.error, 2)}). Relancez le point.` };
+    }
     diagnosis = parsed.data.diagnosis;
     adjustments = toAdjustments(parsed.data.adjustments);
   } catch (error) {

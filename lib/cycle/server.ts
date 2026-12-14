@@ -1,3 +1,4 @@
+import { fitToSchema, issuePaths } from "@/lib/zod-fit";
 import Anthropic from "@anthropic-ai/sdk";
 import type { Prisma } from "@prisma/client";
 
@@ -309,8 +310,11 @@ async function writeCycle(weekKey: string, now: Date, current: Exclude<CycleMode
     if (response.stop_reason === "refusal") return { ok: false, error: "Le modèle a refusé d'écrire le cycle." };
     if (response.stop_reason === "max_tokens") return { ok: false, error: "Réponse coupée. Relancez le cycle." };
     const text = response.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text").map((b) => b.text).join("");
-    const parsed = cycleOutputSchema.safeParse(JSON.parse(text));
-    if (!parsed.success) return { ok: false, error: "Réponse illisible. Relancez le cycle." };
+    const parsed = cycleOutputSchema.safeParse(fitToSchema(cycleOutputSchema, JSON.parse(text)));
+    if (!parsed.success) {
+      console.error("[cycle] schema", issuePaths(parsed.error));
+      return { ok: false, error: `Réponse illisible (${issuePaths(parsed.error, 2)}). Relancez le cycle.` };
+    }
     output = parsed.data;
   } catch (error) {
     await reportIntegrationError("anthropic", error);
