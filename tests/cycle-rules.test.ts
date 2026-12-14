@@ -185,6 +185,14 @@ describe("a long answer from Claude (EBOS #188, 14/12)", () => {
     expect(fitCycleOutput(fine)).toEqual(fine);
   });
 
+  it("preserves human approval when a financial instruction is in the truncated tail", () => {
+    const raw = output([item({ autonomy: "agent", details: "x ".repeat(500) + "Appliquer une remise." })]);
+    const fitted = cycleOutputSchema.parse(fitCycleOutput(raw));
+    expect(fitted.plan[0]?.details).not.toContain("remise");
+    expect(normalizeCycle(fitted).plan[0]?.autonomy).toBe("ben");
+    expect(normalizeCycle(fitted).plan[0]?.status).toBe("waiting_ben");
+  });
+
   it("logs where an answer still fails, never its text", () => {
     const bad = { ...oversized(), plan: [{ ...item({}), kind: "inconnu", title: "Texte confidentiel" }] };
     const parsed = cycleOutputSchema.safeParse(fitCycleOutput(bad));
