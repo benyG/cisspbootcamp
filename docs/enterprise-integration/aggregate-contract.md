@@ -31,11 +31,13 @@ Requête :
 {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"ebos_leads","arguments":{"days":30}}}
 ```
 
-Succès : un seul bloc texte, qui contient le JSON de l'objet. Il n'y a pas de `structuredContent`.
+Succès pour un outil `ebos_*` : l'objet arrive dans `structuredContent` (MCP 2025-06-18), et son `outputSchema` est publié dans `tools/list`. Le même objet est aussi sérialisé en JSON dans `content[0].text`, pour les clients plus anciens.
 
 ```json
-{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"{\n \"contract\": \"cisspbootcamp.aggregate.v1\",\n \"tool\": \"ebos_leads\", …}"}]}}
+{"jsonrpc":"2.0","id":1,"result":{"structuredContent":{"contract":"cisspbootcamp.aggregate.v1","tool":"ebos_leads","…":"…"},"content":[{"type":"text","text":"{\n \"contract\": \"cisspbootcamp.aggregate.v1\", …}"}]}}
 ```
+
+Les autres outils de la prise, hors de cette identité, ne renvoient que `content[0].text`.
 
 Erreur d'outil : `result.isError: true`, avec un message en français dans `content[0].text`. Erreur de protocole : `error.code` (-32600, -32601, -32602, -32603).
 

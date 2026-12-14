@@ -40,7 +40,7 @@ export function aggregateContract() {
     },
     envelope: {
       transport: "POST /api/mcp, JSON-RPC 2.0, Streamable HTTP sans flux (réponse JSON)",
-      success: "result.content[0] = { type: \"text\", text: <JSON de l'objet ci-dessous> } ; pas de structuredContent",
+      success: "result.structuredContent = l'objet ci-dessous (MCP 2025-06-18, outputSchema publié dans tools/list) ; result.content[0] = { type: \"text\", text: le même objet en JSON } pour les clients plus anciens",
       toolError: "result.isError = true, result.content[0].text = message en français",
       topLevel: "objet (jamais un tableau) pour tous les outils ebos_*",
     },

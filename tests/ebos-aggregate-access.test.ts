@@ -116,6 +116,8 @@ describe("aggregate identity at /api/mcp (EBOS 2D)", () => {
     const { body } = await rpc("t-ebos", "tools/list");
     expect(body.result!.tools!.map((t) => t.name).sort()).toEqual(EBOS);
     expect(body.result!.tools!.every((t) => t.annotations.readOnlyHint)).toBe(true);
+    // Each publishes its strict output schema (MCP 2025-06-18).
+    for (const t of body.result!.tools! as Array<{ name: string; outputSchema?: { type: string; additionalProperties: boolean } }>) expect(t.outputSchema, t.name).toMatchObject({ type: "object", additionalProperties: false });
     expect(AGGREGATE_TOOLS.every((t) => t.level === "read")).toBe(true);
   });
 
@@ -133,6 +135,8 @@ describe("aggregate identity at /api/mcp (EBOS 2D)", () => {
     const out = await call("t-ebos", "ebos_revenue", { days: 30 });
     expect(out.body.result!.isError).toBeUndefined();
     expect(JSON.parse(out.body.result!.content![0]!.text)).toMatchObject({ contract: "cisspbootcamp.aggregate.v1", tool: "ebos_revenue", currency: "USD", unit: "cents" });
+    // The same object, structured, as ExamBoot's aggregates.
+    expect((out.body.result as { structuredContent?: unknown }).structuredContent).toEqual(JSON.parse(out.body.result!.content![0]!.text));
     for (const name of ["ebos_leads", "ebos_operations", "ebos_costs"]) expect((await call("t-ebos", name, {})).body.result!.isError, name).toBeUndefined();
     const cohorts = JSON.parse((await call("t-ebos", "ebos_cohorts")).body.result!.content![0]!.text);
     expect(cohorts.cohorts).toEqual([expect.objectContaining({ cohortId: 7, program: "cissp", paid: 3, pilotState: "late" })]);
@@ -150,6 +154,8 @@ describe("aggregate identity at /api/mcp (EBOS 2D)", () => {
     const full = (await rpc("t-full", "tools/list")).body.result!.tools!.map((t) => t.name);
     expect(full).toHaveLength(ALL_TOOLS.length);
     expect((await call("t-read", "ebos_revenue")).body.error).toMatchObject({ code: -32602 });
+    // The other tools keep their envelope: text only, no outputSchema.
+    expect((await rpc("t-read", "tools/list")).body.result!.tools!.some((t) => "outputSchema" in t)).toBe(false);
     expect(toolsFor({ readOnly: false, aggregate: true })).toBe(AGGREGATE_TOOLS);
   });
 

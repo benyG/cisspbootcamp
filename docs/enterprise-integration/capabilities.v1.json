@@ -61,7 +61,7 @@
         "JSON-RPC sur Streamable HTTP, sans état et sans flux SSE : GET et DELETE répondent 405.",
         "Outils uniquement : ni resources ni prompts.",
         "Versions de protocole acceptées : 2025-11-25, 2025-06-18, 2025-03-26 (SUPPORTED_VERSIONS).",
-        "Les schémas d'entrée JSON sont générés à la volée depuis Zod (toolListing) ; aucun outputSchema n'est publié : les résultats sont du JSON sérialisé dans un bloc texte.",
+        "Les schémas d'entrée JSON sont générés à la volée depuis Zod (toolListing) ; les résultats sont du JSON sérialisé dans un bloc texte ; seuls les outils ebos_* de l'identité agrégée publient un outputSchema et renvoient aussi structuredContent.",
         "CORS ouvert (Access-Control-Allow-Origin: *), chaque appel porte son propre jeton.",
         "105 outils au total (test : tests/mcp-request.test.ts) ; serverInfo.version figé à 1.0.0, pas de versionnement des outils."
       ]

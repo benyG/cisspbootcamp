@@ -15,7 +15,7 @@ import { loadWake } from "@/lib/loop-health-server";
 import { loadPilotCohorts } from "@/lib/pilotage-server";
 import { HOT_LEAD_THRESHOLD, WARM_LEAD_THRESHOLD } from "@/lib/scoring";
 
-import { projectCohorts, projectCosts, projectLeads, projectOperations, projectRevenue } from "./aggregate";
+import { CohortsSchema, CostsSchema, LeadsSchema, OperationsSchema, RevenueSchema, projectCohorts, projectCosts, projectLeads, projectOperations, projectRevenue } from "./aggregate";
 import { type ToolDef, defineTool } from "./protocol";
 
 /**
@@ -38,6 +38,7 @@ export const ebosRevenue = defineTool({
   title: "EBOS : revenus agrégés",
   description: "Encaissements agrégés sur days jours (centimes USD) : places payées (premier versement, soldes réglés, remises) par programme et par moyen de paiement, paiements manuels à confirmer, soldes dus, conseil, acomptes Entreprises. Aucune donnée individuelle.",
   level: "read",
+  output: RevenueSchema,
   input: days(30),
   run: async ({ days }, { now }) => {
     const since = new Date(now.getTime() - days * DAY_MS);
@@ -59,6 +60,7 @@ export const ebosLeads = defineTool({
   title: "EBOS : prospects agrégés",
   description: "Prospects créés sur days jours, en nombres : consentements, désinscriptions, par statut, chaleur (chaud, tiède, froid), source, pays et palier (groupes de moins de 3 fondus dans « other »), plus l'état de toute la base. Comptes de test et de l'administrateur exclus. Aucune donnée individuelle.",
   level: "read",
+  output: LeadsSchema,
   input: days(30),
   run: async ({ days }, { now }) => {
     const since = new Date(now.getTime() - days * DAY_MS);
@@ -75,6 +77,7 @@ export const ebosCohorts = defineTool({
   title: "EBOS : cohortes agrégées",
   description: "Les cohortes pas encore terminées : programme, statut, dates, capacité, places payées, gardées, pré-engagées, restantes, et pour celles en campagne l'objectif, l'attendu du jour sur la courbe, l'état (code), le rythme hebdomadaire et les inscriptions commencées. Sans nom de cohorte ni origine individuelle.",
   level: "read",
+  output: CohortsSchema,
   input: z.object({}),
   run: async (_args, { now }) => {
     const [all, pilots] = await Promise.all([listCohortsWithGauge(), loadPilotCohorts(now)]);
@@ -98,6 +101,7 @@ export const ebosOperations = defineTool({
   title: "EBOS : états opérationnels",
   description: "Les états, sans texte : arrêt général et automatisations coupées, derniers réveils de l'ordonnanceur (GitHub, Vercel, autre) et verdict, cycle de la semaine (mode, automatisation, présent ou non, nombre d'objectifs et d'actions par état, bail d'écriture et délai après échec, échecs récents), passages du pilote sur days jours par statut et déclenchement, demandes en attente par type et décidées par issue. Ne déclenche rien.",
   level: "read",
+  output: OperationsSchema,
   input: days(7),
   run: async ({ days }, { now }) => {
     const since = new Date(now.getTime() - days * DAY_MS);
@@ -132,6 +136,7 @@ export const ebosCosts = defineTool({
   title: "EBOS : coûts agrégés",
   description: "Coûts : dépense IA du mois et budget (USD décimal), dépense IA sur days jours par fonctionnalité, campagnes payantes actives et dépense enregistrée (centimes USD).",
   level: "read",
+  output: CostsSchema,
   input: days(30),
   run: async ({ days }, { now }) => {
     const since = new Date(now.getTime() - days * DAY_MS);
