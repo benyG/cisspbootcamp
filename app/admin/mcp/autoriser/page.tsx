@@ -39,6 +39,7 @@ export default async function AuthorizeMcpPage({ searchParams }: { searchParams:
         <ul className="mt-3 grid gap-1 text-ink-2">
           <li><b>Lecture seule</b> : il lit les cohortes, prospects, paiements et rapports, sans rien modifier. À choisir par défaut.</li>
           <li><b>Lecture et actions</b> : il fait aussi les actions réversibles (notes, relances, brouillons, codes promo…).</li>
+          <li><b>Agrégats seulement</b> : pour un système externe (EBOS) : uniquement des totaux, taux et états (revenus, prospects, cohortes, coûts), jamais une fiche, un nom ou un texte.</li>
           <li>Pour encaisser, envoyer, publier tout de suite ou supprimer, il prépare une demande que vous validez dans l’admin.</li>
           <li>Chaque appel est noté dans Admin › Prise MCP.</li>
           <li>Vous pouvez le déconnecter à tout moment.</li>
@@ -50,6 +51,7 @@ export default async function AuthorizeMcpPage({ searchParams }: { searchParams:
           {hidden.map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
           <button name="access" value="read" className="rounded-lg bg-ink px-4 py-2.5 text-sm font-semibold text-white">Autoriser en lecture seule</button>
           <button name="access" value="full" className="rounded-lg border border-ink px-4 py-2.5 text-sm font-semibold">Lecture et actions</button>
+          <button name="access" value="aggregate" className="rounded-lg border border-line px-4 py-2.5 text-sm font-semibold">Agrégats seulement</button>
         </form>
         <form action={denyMcpAccess}>
           {hidden.map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}

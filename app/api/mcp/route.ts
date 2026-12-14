@@ -4,7 +4,7 @@ import { CORS_HEADERS, json, preflight } from "@/lib/mcp/http";
 import { endpoints, requestBase } from "@/lib/mcp/oauth";
 import { verifyAccessToken } from "@/lib/mcp/oauth-server";
 import { handleMessage } from "@/lib/mcp/protocol";
-import { ALL_TOOLS } from "@/lib/mcp/catalog";
+import { toolsFor } from "@/lib/mcp/catalog";
 
 export const dynamic = "force-dynamic";
 // Reading answers in a second or two; writing posts or re-running the analyst calls the AI (about a minute).
@@ -22,14 +22,21 @@ function unauthorized(request: Request, expired: boolean): Response {
 export async function POST(request: Request) {
   const header = request.headers.get("authorization") ?? "";
   const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
-  const client = token ? await verifyAccessToken(token) : null;
+  let client: Awaited<ReturnType<typeof verifyAccessToken>>;
+  try {
+    client = token ? await verifyAccessToken(token) : null;
+  } catch (error) {
+    // Who the client is could not be established (EBOS 2D): no tool rather than the wrong ones.
+    console.error("[mcp] identity", error instanceof Error ? error.message : error);
+    return json({ jsonrpc: "2.0", id: null, error: { code: -32603, message: "Service momentanément indisponible : réessayez." } }, 503, { "Retry-After": "30" });
+  }
   if (!client) return unauthorized(request, !!token);
 
   const message = await request.json().catch(() => undefined);
   if (message === undefined) return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, 400);
 
-  // A read-only client (lot D) sees and may call the read tools only.
-  const tools = client.readOnly ? ALL_TOOLS.filter((t) => t.level === "read") : ALL_TOOLS;
+  // An aggregate identity (EBOS 2D) sees the ebos_* tools only; a read-only client (lot D) the read tools only.
+  const tools = toolsFor(client);
   const response = await handleMessage(message, { clientId: client.clientId, clientName: client.name, now: new Date() }, tools, (tool, ok) =>
     prisma.actionLog.create({ data: { type: "mcp_call", payload: { tool, ok, client: client.name, clientId: client.clientId } } }).then(() => undefined, () => undefined),
   );
