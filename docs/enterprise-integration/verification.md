@@ -93,7 +93,11 @@ Tests : `mcp-request.test.ts` « knows the author by its authenticated client id
 | Vercel sans `VERCEL_ENV`, ou valeur inconnue | build refusé (aucune supposition) |
 | CI et poste local (pas de `VERCEL_ENV`) | appliqués, comme avant |
 
-Pour donner aux prévisualisations leur propre base (action du propriétaire, dans Vercel › Settings › Environment Variables) : créer une base distincte ; déclarer `DATABASE_URL` avec la portée **Preview** uniquement, vers cette base ; déclarer `PREVIEW_DATABASE_ISOLATED=1` avec la portée **Preview** uniquement ; garder `DATABASE_URL` de production limitée à **Production**. Tant que ce n'est pas fait, une prévisualisation lit et écrit encore la base de production à l'exécution (formulaires, admin) : seules les migrations et le seed sont bloqués. Ne pas ajouter de migration structurelle avant cette séparation.
+Configuration en place (14/12/2026) : une base MySQL distincte est réservée aux prévisualisations ; dans Vercel, `DATABASE_URL` a deux valeurs, l'une limitée à **Production** (base de production, inchangée), l'autre limitée à **Preview** (base de prévisualisation) ; `PREVIEW_DATABASE_ISOLATED=1` est limitée à **Preview**. Une prévisualisation migre, alimente et utilise sa seule base ; elle ne lit ni n'écrit plus la base de production.
+
+Pour refaire cette configuration ailleurs : créer une base distincte avec accès distant ; déclarer `DATABASE_URL` en portée Preview vers cette base ; déclarer `PREVIEW_DATABASE_ISOLATED=1` en portée Preview ; limiter le `DATABASE_URL` de production à Production. Toujours dans cet ordre inverse en cas de retour arrière : retirer d'abord `PREVIEW_DATABASE_ISOLATED`.
+
+Reste partagé avec la production : les clés des services externes en portée Preview (paiement, e-mail, agenda). Une prévisualisation peut donc encore envoyer un vrai e-mail ou ouvrir un vrai paiement ; à séparer (clés de test) si les prévisualisations servent à des essais de bout en bout.
 
 Tests : `tests/db-guard.test.ts`.
 
@@ -125,7 +129,7 @@ Durées maximales : `reminders` 60 s ; `cycle`, `pilot`, `posts` 300 s, appelés
 
 ## Écarts et risques constatés
 
-- **Les déploiements de prévisualisation appliquaient les migrations et le seed à la base de production** (même `DATABASE_URL`, `buildCommand` avec `pnpm db:deploy && pnpm db:seed`). Corrigé dans le code (voir « Isolation des prévisualisations ») ; reste à leur donner une base distincte, sans quoi elles écrivent encore en production à l'exécution. Ce lot n'ajoute aucune migration.
+- **Les déploiements de prévisualisation appliquaient les migrations et le seed à la base de production** (même `DATABASE_URL`, `buildCommand` avec `pnpm db:deploy && pnpm db:seed`). Corrigé dans le code et dans la configuration : les prévisualisations ont leur propre base (voir « Isolation des prévisualisations »). Ce lot n'ajoute aucune migration.
 - `reminders` (60 s) lance les fonctions longues par `after()` ; leur exécution complète après la fin de l'appelant repose sur le comportement de Vercel et reste à confirmer en production.
 - Points P0-2 restés ouverts, qui demandent une décision : plafond de fréquence des relances, marque et preuve des e-mails Bâtisseur IA, usage de `schedule_post` par les agents. Voir `audit-p0-2-p0-3.md` §4.
 

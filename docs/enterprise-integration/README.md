@@ -181,7 +181,7 @@ Limite : une seule identité de service (la clé de plateforme), pas d'identité
 - Unités : centimes USD partout, sauf les offres de devis CISSP/CC (USD entiers) et la dépense IA (USD décimal).
 - Montant Netticket : valeur USD du palier (ticket vendu en XAF), pas un montant converti reçu.
 - Auteur d'une demande : identifiant OAuth du client (ou `pilot`), enregistré avec la demande ; le nom n'est qu'un libellé. Les libellés `createdBy` des animations restent des noms (voir `verification.md`, « Identité des agents »).
-- Les prévisualisations Vercel n'appliquent plus migrations ni seed, mais partagent encore la base de production à l'exécution tant qu'une base distincte ne leur est pas donnée.
+- Les prévisualisations Vercel ont leur propre base : elles n'appliquent migrations et seed qu'à elle, et ne touchent plus la base de production. Elles partagent encore les clés des services externes.
 - L'exécution durable du cycle et du pilote (verrou, reprise, rapport incomplet) est traitée par le lot P0-1, hors de ce dossier.
 
 ## 11. Vérification extérieure
