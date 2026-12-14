@@ -177,12 +177,18 @@ async function claimRequestMark(name: string, now: Date, depth = 0): Promise<{ o
   return (await repointMark(name, mark.updatedAt, { requestId: null, at: now.toISOString() })) ? { ok: true } : { ok: false, requestId: null };
 }
 
+/** Frees a key this call claimed (still « being prepared ») and could not use. */
+async function releaseUnusedMark(name: string): Promise<void> {
+  const mark = await readMark(name).catch(() => null);
+  if (mark && mark.value.requestId == null) await prisma.siteSetting.deleteMany({ where: { key: markKey(name), updatedAt: mark.updatedAt } }).catch(() => undefined);
+}
+
 /**
  * Fail-closed (EBOS, Ben 13/12): when the duplicate check cannot run, no
  * request is created. The request, its author and its dedupe mark are
  * written in one transaction: none without the others.
  */
-export async function createRequest(kind: RequestKind, payload: unknown, summary: string, author: RequestAuthor, now = new Date(), tool?: string): Promise<{ id: number; expiresAt: Date; duplicate?: true }> {
+export async function createRequest(kind: RequestKind, payload: unknown, summary: string, author: RequestAuthor, now = new Date(), tool?: string): Promise<{ id: number; expiresAt: Date; revisions?: number; duplicate?: true }> {
   const def = REQUEST_REGISTRY[kind];
   if (!def) throw new Error(`Type de demande inconnu : ${kind}`);
   if (!author.clientId) throw new RequestRefused(NO_IDENTITY);
@@ -209,7 +215,8 @@ export async function createRequest(kind: RequestKind, payload: unknown, summary
     });
     await tx.siteSetting.create({ data: { key: markKey(authorMarkName(row.id)), value: { clientId: author.clientId, clientName: author.clientName, at } } });
     await tx.siteSetting.update({ where: { key: markKey(mark) }, data: { value: { requestId: row.id, at } } });
-    return row;
+    // Its version: 0 until an agent, a supervisor or Ben changes it.
+    return { ...row, revisions: 0 };
   });
 }
 
@@ -267,6 +274,7 @@ export async function reviseRequest(id: number, kind: RequestKind, payload: unkn
   const newName = requestMarkName(kind, author.clientId, data);
   const oldName = requestMarkName(row.kind, author.clientId, row.payload);
   let oldMark: Awaited<ReturnType<typeof readMark>> = null;
+  let claimedNew = false;
   if (newName !== oldName) {
     let claim: Awaited<ReturnType<typeof claimRequestMark>>;
     try {
@@ -276,6 +284,7 @@ export async function reviseRequest(id: number, kind: RequestKind, payload: unkn
       console.error("[mcp] dedupe", error instanceof Error ? error.message : error);
       return { ok: false as const, error: "Vérification anti-doublon indisponible : la demande n'a pas été modifiée. Réessayez dans quelques minutes." };
     }
+    claimedNew = claim.ok;
     if (!claim.ok && claim.requestId !== id) {
       return {
         ok: false as const,
@@ -288,9 +297,11 @@ export async function reviseRequest(id: number, kind: RequestKind, payload: unkn
   const mark = markKey(newName);
   const markValue = { requestId: id, at: now.toISOString() };
   // Claimed on its state: a request Ben decides meanwhile is not rewritten under him. Its dedupe keys move with it.
+  // Compare-and-set (EBOS recette): still pending, not lapsed, and the version this call read.
+  // Two amendments at once: one wins, the other is told; none resurrects an expired request.
   const updated = await prisma.$transaction(async (tx) => {
     const r = await tx.mcpRequest.updateMany({
-      where: { id, status: "pending", humanReviewRequired: false },
+      where: { id, status: "pending", humanReviewRequired: false, expiresAt: { gt: now }, revisions: row.revisions },
       data: { payload: data as object, summary, tool: tool ?? row.tool, revisions: { increment: 1 }, reviewNote: row.reviewNote ? `${row.reviewNote}\n${note}` : note, expiresAt },
     });
     if (!r.count) return 0;
@@ -299,9 +310,17 @@ export async function reviseRequest(id: number, kind: RequestKind, payload: unkn
     if (oldMark && oldMark.value.requestId === id) await tx.siteSetting.deleteMany({ where: { key: markKey(oldName), updatedAt: oldMark.updatedAt } });
     return r.count;
   });
-  if (!updated) return { ok: false as const, error: "Ben vient de traiter cette demande : préparez-en une nouvelle, sans replaces." };
-  await prisma.actionLog.create({ data: { type: "mcp_request_revised", payload: { requestId: id, kind, clientId: author.clientId, clientName: author.clientName } } }).catch(() => undefined);
-  return { ok: true as const, row: { id, expiresAt } };
+  if (!updated) {
+    // The key claimed for these words is not left half-taken.
+    if (claimedNew) await releaseUnusedMark(newName);
+    const now2 = await (async () => prisma.mcpRequest.findUnique({ where: { id }, select: { status: true, expiresAt: true, humanReviewRequired: true } }))().catch(() => null);
+    if (now2 && now2.status === "pending" && now2.expiresAt > now && !now2.humanReviewRequired) return { ok: false as const, error: "Cette demande vient d'être modifiée par un autre appel : relisez-la (list_requests), puis rappelez l'outil avec replaces." };
+    if (now2?.humanReviewRequired) return { ok: false as const, error: "Demande verrouillée pour Ben pendant votre modification : demandez-lui de la refuser, puis préparez-en une nouvelle." };
+    if (now2 && now2.status === "pending") return { ok: false as const, error: "Cette demande a expiré : préparez-en une nouvelle, sans replaces." };
+    return { ok: false as const, error: "Ben vient de traiter cette demande : préparez-en une nouvelle, sans replaces." };
+  }
+  await prisma.actionLog.create({ data: { type: "mcp_request_revised", payload: { requestId: id, kind, clientId: author.clientId, clientName: author.clientName, revision: row.revisions + 1 } } }).catch(() => undefined);
+  return { ok: true as const, row: { id, expiresAt, revisions: row.revisions + 1 } };
 }
 
 /**
@@ -310,9 +329,21 @@ export async function reviseRequest(id: number, kind: RequestKind, payload: unkn
  */
 export type Decider = "ben" | "validator" | "agent";
 
-export async function decideRequest(requestId: number, approve: boolean, now = new Date(), by: Decider = "ben"): Promise<OpResult> {
-  const claimed = await prisma.mcpRequest.updateMany({ where: { id: requestId, status: "pending", expiresAt: { gt: now }, ...(by === "ben" ? {} : { humanReviewRequired: false }) }, data: { status: approve ? "running" : "rejected", decidedAt: now, decidedBy: by } });
-  if (claimed.count === 0) return { ok: false, error: "Demande déjà traitée ou expirée." };
+/**
+ * `expectedRevisions`: the version the decider read (Ben's page, the validator's review).
+ * An approval runs only that version (EBOS recette): amended in between, it is not run,
+ * and Ben is told to read it again. A refusal runs nothing, whatever the version.
+ */
+export async function decideRequest(requestId: number, approve: boolean, now = new Date(), by: Decider = "ben", expectedRevisions?: number): Promise<OpResult> {
+  const version = approve && expectedRevisions !== undefined ? { revisions: expectedRevisions } : {};
+  const claimed = await prisma.mcpRequest.updateMany({ where: { id: requestId, status: "pending", expiresAt: { gt: now }, ...version, ...(by === "ben" ? {} : { humanReviewRequired: false }) }, data: { status: approve ? "running" : "rejected", decidedAt: now, decidedBy: by } });
+  if (claimed.count === 0) {
+    if (approve && expectedRevisions !== undefined) {
+      const r = await (async () => prisma.mcpRequest.findUnique({ where: { id: requestId }, select: { status: true, expiresAt: true, revisions: true } }))().catch(() => null);
+      if (r && r.status === "pending" && r.expiresAt > now && r.revisions !== expectedRevisions) return { ok: false, error: "La demande a été modifiée depuis que vous l'avez lue : rien n'a été fait, relisez-la avant de valider." };
+    }
+    return { ok: false, error: "Demande déjà traitée ou expirée." };
+  }
   if (!approve) return { ok: true, message: "Demande refusée : rien n’a été fait." };
   const row = await prisma.mcpRequest.findUnique({ where: { id: requestId }, select: { kind: true, payload: true } });
   let result: OpResult;

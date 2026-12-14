@@ -18,7 +18,7 @@ import { REQUEST_REGISTRY } from "@/lib/mcp/requests";
 
 const now = new Date("2026-11-28T10:00:00Z");
 const settings = (levels: Record<string, string>, dailyCap = DEFAULT_DAILY_CAP) => db.siteSetting.findUnique.mockResolvedValue({ key: "mcp-delegation", value: { levels, dailyCap } });
-const req = (kind: string) => ({ id: 7, kind, summary: "Résumé", payload: { a: 1 }, clientName: "Claude" });
+const req = (kind: string) => ({ id: 7, kind, summary: "Résumé", payload: { a: 1 }, clientName: "Claude", revisions: 0 });
 
 describe("delegation rules", () => {
   it("every request kind has a ceiling, and money and guardrails stay with Ben", () => {
@@ -62,14 +62,15 @@ describe("applyDelegation", () => {
   it("« Agent seul » runs it at once through Ben's path, marked agent", async () => {
     settings({ email: "agent" });
     expect(await applyDelegation(req("email"), now)).toMatchObject({ by: "agent", ok: true });
-    expect(decide.decideRequest).toHaveBeenCalledWith(7, true, now, "agent");
+    // Only the version just written runs (EBOS recette).
+    expect(decide.decideRequest).toHaveBeenCalledWith(7, true, now, "agent", 0);
     expect(validator.reviewRequest).not.toHaveBeenCalled();
   });
 
   it("« Avec contrôle » runs what the validator approves, and leaves the rest for Ben with its note", async () => {
     settings({ deletion: "checked" });
     expect(await applyDelegation(req("deletion"), now)).toMatchObject({ by: "validator", ok: true, note: "Cohérent." });
-    expect(decide.decideRequest).toHaveBeenCalledWith(7, true, now, "validator");
+    expect(decide.decideRequest).toHaveBeenCalledWith(7, true, now, "validator", 0);
     validator.reviewRequest.mockResolvedValueOnce({ decision: "escalate", reason: "Le montant ne correspond pas." });
     decide.decideRequest.mockClear();
     expect(await applyDelegation(req("deletion"), now)).toEqual({ by: "ben", note: "Le montant ne correspond pas." });

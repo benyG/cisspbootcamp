@@ -50,7 +50,7 @@ export default async function McpRequestsPage({ searchParams }: { searchParams: 
             const [title, ...lines] = r.summary.split("\n");
             return (
               <li key={r.id} className="rounded-xl border border-line border-l-4 border-l-amber-400 bg-white p-4">
-                <p className="text-xs font-semibold tracking-wide text-muted uppercase">N°{r.id} · {title} · {r.clientName} · {when.format(r.createdAt)}{r.revisions ? ` · modifiée par l’agent (${r.revisions})` : ""}</p>
+                <p className="text-xs font-semibold tracking-wide text-muted uppercase">N°{r.id} · {title} · {r.clientName} · {when.format(r.createdAt)}{r.revisions ? ` · modifiée ${r.revisions} fois` : ""}</p>
                 <p className="mt-2 text-sm whitespace-pre-line break-words">{lines.join("\n")}</p>
                 {r.humanReviewRequired && <p className="mt-2 text-xs font-semibold text-amber-900">Validation humaine obligatoire (modifiée par vous ou supervisée).</p>}
                 {r.reviewNote && <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs whitespace-pre-line text-amber-900">{r.reviewNote}</p>}
@@ -59,6 +59,7 @@ export default async function McpRequestsPage({ searchParams }: { searchParams: 
                     <summary className="cursor-pointer px-3 py-2 text-sm font-semibold">Modifier avant de valider</summary>
                     <form action={editMcpRequestAction} className="grid gap-2 border-t border-line p-3">
                       <input type="hidden" name="requestId" value={r.id} />
+                      <input type="hidden" name="revisions" value={r.revisions} />
                       {editing.get(r.id)!.fields.map((f) => (
                         <label key={f.key} className="grid gap-1 text-sm">
                           <span className="font-semibold">{f.label}</span>
@@ -77,7 +78,7 @@ export default async function McpRequestsPage({ searchParams }: { searchParams: 
                   </details>
                 )}
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <form action={decideMcpRequestAction}><input type="hidden" name="requestId" value={r.id} /><input type="hidden" name="decision" value="approve" /><button className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Valider</button></form>
+                  <form action={decideMcpRequestAction}><input type="hidden" name="requestId" value={r.id} /><input type="hidden" name="revisions" value={r.revisions} /><input type="hidden" name="decision" value="approve" /><button className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Valider</button></form>
                   <form action={decideMcpRequestAction}><input type="hidden" name="requestId" value={r.id} /><input type="hidden" name="decision" value="reject" /><button className="rounded-lg border border-line px-4 py-2 text-sm font-semibold">Refuser</button></form>
                   <span className="self-center text-xs text-muted">Expire le {when.format(r.expiresAt)}</span>
                 </div>

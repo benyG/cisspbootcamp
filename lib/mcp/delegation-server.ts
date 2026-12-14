@@ -39,7 +39,7 @@ export type DelegationOutcome =
  * pending for Ben with the validator's note. Every run goes through
  * decideRequest, the same path as Ben's click (claimed once, journaled).
  */
-export async function applyDelegation(request: { id: number; kind: string; summary: string; payload: unknown; clientName: string }, now = new Date()): Promise<DelegationOutcome> {
+export async function applyDelegation(request: { id: number; kind: string; summary: string; payload: unknown; clientName: string; revisions?: number }, now = new Date()): Promise<DelegationOutcome> {
   const [settings, guardrails, autoToday] = await Promise.all([loadDelegation(), loadGuardrails(), autoDecidedToday(now)]);
   const { level, reason } = decider(request.kind, settings, { stopped: guardrails.stopped, autoToday });
   if (level === "ben") {
@@ -50,9 +50,10 @@ export async function applyDelegation(request: { id: number; kind: string; summa
     const review = await reviewRequest({ kindLabel: KIND_LABEL[request.kind] ?? request.kind, summary: request.summary, payload: request.payload, clientName: request.clientName });
     await prisma.mcpRequest.update({ where: { id: request.id }, data: { reviewNote: `Validateur : ${review.reason}` } });
     if (review.decision !== "approve") return { by: "ben", note: review.reason };
-    const out = await decideRequest(request.id, true, now, "validator");
+    // Only the version the validator read runs.
+    const out = await decideRequest(request.id, true, now, "validator", request.revisions);
     return { by: "validator", ok: out.ok, message: out.ok ? out.message : out.error, note: review.reason };
   }
-  const out = await decideRequest(request.id, true, now, "agent");
+  const out = await decideRequest(request.id, true, now, "agent", request.revisions);
   return { by: "agent", ok: out.ok, message: out.ok ? out.message : out.error, note: null };
 }

@@ -185,7 +185,7 @@ describe("MCP requests keep what Ben read", () => {
       expect(JSON.parse(out.text)).toMatchObject({ demande: 12, modifiee: true, statut: "en attente de validation par Ben" });
       expect(db.mcpRequest.create).not.toHaveBeenCalled();
       const update = (db.mcpRequest.updateMany.mock.calls[0] as unknown as [{ where: object; data: Record<string, unknown> }])[0];
-      expect(update.where).toEqual({ id: 12, status: "pending", humanReviewRequired: false });
+      expect(update.where).toEqual({ id: 12, status: "pending", humanReviewRequired: false, expiresAt: { gt: now }, revisions: 0 });
       expect(update.data).toMatchObject({ summary: expect.stringContaining("Votre place, corrigée"), revisions: { increment: 1 }, reviewNote: expect.stringContaining("Modifiée par l'agent Claude") });
       expect(update.data.payload).toMatchObject({ subject: "Votre place, corrigée" });
       // Its new words are its dedupe mark: the same call again is this request, not a second one.
