@@ -244,7 +244,7 @@ export async function reviseRequest(id: number, kind: RequestKind, payload: unkn
   const def = REQUEST_REGISTRY[kind];
   if (!def) throw new Error(`Type de demande inconnu : ${kind}`);
   if (!author.clientId) return { ok: false as const, error: NO_IDENTITY };
-  const row = await prisma.mcpRequest.findUnique({ where: { id }, select: { status: true, expiresAt: true, kind: true, tool: true, reviewNote: true, revisions: true, humanReviewRequired: true } });
+  const row = await prisma.mcpRequest.findUnique({ where: { id }, select: { status: true, expiresAt: true, kind: true, tool: true, payload: true, reviewNote: true, revisions: true, humanReviewRequired: true } });
   if (!row) return { ok: false as const, error: `Aucune demande n°${id}.` };
   if (row.humanReviewRequired) return { ok: false as const, error: "Demande verrouillée pour Ben (modifiée par lui ou supervisée) : un superviseur peut la corriger avec edit_pending_email ; sinon, demandez à Ben de la refuser, puis préparez-en une nouvelle." };
   const refusal = revisionRefusal(row, kind, tool, now);
@@ -261,15 +261,42 @@ export async function reviseRequest(id: number, kind: RequestKind, payload: unkn
   const data = def.payload.parse(payload);
   const note = `Modifiée par l'agent ${author.clientName} le ${now.toISOString().slice(0, 16).replace("T", " ")} UTC (version ${row.revisions + 2}).`;
   const expiresAt = new Date(now.getTime() + REQUEST_TTL_DAYS * 86_400_000);
-  const mark = markKey(requestMarkName(kind, author.clientId, data));
+  // Its new words are a dedupe key like a new request's (EBOS): amended into the twin of
+  // another pending request, it would make two identical requests. That key is claimed
+  // first; its old key is released with the update, so the old words are free again.
+  const newName = requestMarkName(kind, author.clientId, data);
+  const oldName = requestMarkName(row.kind, author.clientId, row.payload);
+  let oldMark: Awaited<ReturnType<typeof readMark>> = null;
+  if (newName !== oldName) {
+    let claim: Awaited<ReturnType<typeof claimRequestMark>>;
+    try {
+      claim = await claimRequestMark(newName, now);
+      oldMark = await readMark(oldName);
+    } catch (error) {
+      console.error("[mcp] dedupe", error instanceof Error ? error.message : error);
+      return { ok: false as const, error: "Vérification anti-doublon indisponible : la demande n'a pas été modifiée. Réessayez dans quelques minutes." };
+    }
+    if (!claim.ok && claim.requestId !== id) {
+      return {
+        ok: false as const,
+        error: claim.requestId
+          ? `Une autre demande (n°${claim.requestId}) attend déjà Ben avec exactement ces arguments : modifiez plutôt celle-là, ou gardez celle-ci différente.`
+          : "Une demande identique est en cours de préparation : vérifiez list_requests avant de modifier celle-ci.",
+      };
+    }
+  }
+  const mark = markKey(newName);
   const markValue = { requestId: id, at: now.toISOString() };
-  // Claimed on its state: a request Ben decides meanwhile is not rewritten under him. Its new dedupe mark goes with it.
+  // Claimed on its state: a request Ben decides meanwhile is not rewritten under him. Its dedupe keys move with it.
   const updated = await prisma.$transaction(async (tx) => {
     const r = await tx.mcpRequest.updateMany({
       where: { id, status: "pending", humanReviewRequired: false },
       data: { payload: data as object, summary, tool: tool ?? row.tool, revisions: { increment: 1 }, reviewNote: row.reviewNote ? `${row.reviewNote}\n${note}` : note, expiresAt },
     });
-    if (r.count) await tx.siteSetting.upsert({ where: { key: mark }, create: { key: mark, value: markValue }, update: { value: markValue } });
+    if (!r.count) return 0;
+    await tx.siteSetting.upsert({ where: { key: mark }, create: { key: mark, value: markValue }, update: { value: markValue } });
+    // Only if it still points here, unchanged since it was read.
+    if (oldMark && oldMark.value.requestId === id) await tx.siteSetting.deleteMany({ where: { key: markKey(oldName), updatedAt: oldMark.updatedAt } });
     return r.count;
   });
   if (!updated) return { ok: false as const, error: "Ben vient de traiter cette demande : préparez-en une nouvelle, sans replaces." };
