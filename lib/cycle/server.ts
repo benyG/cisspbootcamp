@@ -42,6 +42,8 @@ import {
   curveObjectives,
   cycleDay,
   cycleOutputSchema,
+  fitCycleOutput,
+  schemaIssues,
   dueForBen,
   cycleSettingsSchema,
   cycleWeekKey,
@@ -309,8 +311,11 @@ async function writeCycle(weekKey: string, now: Date, current: Exclude<CycleMode
     if (response.stop_reason === "refusal") return { ok: false, error: "Le modèle a refusé d'écrire le cycle." };
     if (response.stop_reason === "max_tokens") return { ok: false, error: "Réponse coupée. Relancez le cycle." };
     const text = response.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text").map((b) => b.text).join("");
-    const parsed = cycleOutputSchema.safeParse(JSON.parse(text));
-    if (!parsed.success) return { ok: false, error: "Réponse illisible. Relancez le cycle." };
+    const parsed = cycleOutputSchema.safeParse(fitCycleOutput(JSON.parse(text)));
+    if (!parsed.success) {
+      console.error("[cycle] schema", schemaIssues(parsed.error));
+      return { ok: false, error: "Réponse illisible. Relancez le cycle." };
+    }
     output = parsed.data;
   } catch (error) {
     await reportIntegrationError("anthropic", error);

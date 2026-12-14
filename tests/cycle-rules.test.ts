@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { CYCLE_JSON_SCHEMA, type CycleOutput, cycleDay, cycleOutputSchema, cycleWeekKey, latest, normalizeCycle, progressOf, resolveCycleSettings, resolveStrategy } from "@/lib/cycle/rules";
+import { CYCLE_JSON_SCHEMA, type CycleOutput, MAX_PLAN_ITEMS, cycleDay, cycleOutputSchema, cycleWeekKey, fitCycleOutput, latest, normalizeCycle, progressOf, resolveCycleSettings, resolveStrategy, schemaIssues } from "@/lib/cycle/rules";
 
 const item = (over: Partial<CycleOutput["plan"][number]>): CycleOutput["plan"][number] => ({ day: 0, title: "Post", kind: "post", audience: "cert", channel: "linkedin", objectiveKeys: ["a1"], autonomy: "agent", priority: 2, details: "", topic: "Le réflexe du manager", media: "photo", ...over });
 const output = (plan: CycleOutput["plan"], objectives: CycleOutput["objectives"] = [{ key: "a1", title: "Analyses", metric: "analyses", target: 12, why: "Remplir janvier" }]): CycleOutput => ({
@@ -146,5 +146,51 @@ describe("each cohort's curve in the cycle (audit, 10/12)", () => {
     expect(output.objectives.map((o) => o.key)).toEqual(["curve9", "a1"]);
     expect(plan[0]!.objectiveKeys).toEqual(["curve9", "a1"]);
     expect(CYCLE_JSON_SCHEMA.properties.objectives.items.properties.metric.enum).not.toContain("cohort_paid");
+  });
+});
+
+describe("a long answer from Claude (EBOS #188, 14/12)", () => {
+  const long = (n: number) => Array.from({ length: n }, (_, i) => `mot${i}`).join(" ");
+  const oversized = () => ({
+    ...output(Array.from({ length: MAX_PLAN_ITEMS + 6 }, (_, i) => item({ day: i % 9, title: long(60), priority: i < 6 ? 3 : (i % 2) + 1, details: long(400), topic: long(80), objectiveKeys: ["a1", "a2", "a3", "a4", "a5", "a6"] }))),
+    summary: long(500),
+    objectives: Array.from({ length: 7 }, (_, i) => ({ key: `objectif-tres-long-numero-${i}`, title: long(50), metric: "analyses" as const, target: 99_999, why: long(120) })),
+    strategy: { diagnosis: long(600), priorities: [long(80), "b", "c", "d", "e", "f"], channels: ["linkedin"], contentMix: long(200), budget: "0", risks: [] },
+  });
+
+  it("was refused whole before: one long field failed the paid cycle", () => {
+    expect(cycleOutputSchema.safeParse(oversized()).success).toBe(false);
+  });
+
+  it("fits every limit of the schema, then passes it", () => {
+    const parsed = cycleOutputSchema.safeParse(fitCycleOutput(oversized()));
+    expect(parsed.success).toBe(true);
+    const out = parsed.data!;
+    expect(out.plan).toHaveLength(MAX_PLAN_ITEMS);
+    expect(out.objectives).toHaveLength(5);
+    expect(out.summary.length).toBeLessThanOrEqual(1200);
+    expect(out.summary.endsWith("…")).toBe(true);
+    expect(out.plan.every((p) => p.details.length <= 800 && p.day >= 0 && p.day <= 6 && p.objectiveKeys.length <= 5)).toBe(true);
+    expect(out.objectives.every((o) => o.key.length <= 24 && o.target === 10_000)).toBe(true);
+  });
+
+  it("keeps the most urgent plan items when there are too many", () => {
+    const out = cycleOutputSchema.parse(fitCycleOutput(oversized()));
+    // The six priority-3 items come first in the answer; they are the ones dropped.
+    expect(out.plan.filter((p) => p.priority === 3)).toHaveLength(0);
+  });
+
+  it("leaves an answer within its limits unchanged", () => {
+    const fine = output([item({ day: 1, details: "Court." })]);
+    expect(fitCycleOutput(fine)).toEqual(fine);
+  });
+
+  it("logs where an answer still fails, never its text", () => {
+    const bad = { ...oversized(), plan: [{ ...item({}), kind: "inconnu", title: "Texte confidentiel" }] };
+    const parsed = cycleOutputSchema.safeParse(fitCycleOutput(bad));
+    expect(parsed.success).toBe(false);
+    const issues = schemaIssues(parsed.error!);
+    expect(issues).toContain("plan.0.kind invalid_enum_value");
+    expect(issues).not.toContain("confidentiel");
   });
 });
