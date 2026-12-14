@@ -1,27 +1,17 @@
-# Booking reminders and mobile-money polling, every 15 minutes.
+# Manual fallback for the site's wake-up (booking reminders, mobile-money polling).
 #
-# Vercel's Hobby plan only allows daily crons, and the 24 h / 1 h reminders
-# need a finer tick. GitHub Actions calls the same endpoint instead, with the
-# secret held in the repository's settings. On Vercel Pro, move this schedule
-# back into vercel.json and delete this file.
+# The 15-minute tick now comes from the Cloudflare Worker in scheduler/
+# (GitHub's schedule ran about twice a day). This workflow keeps only
+# « Run workflow », to wake the site by hand if the Worker is down.
+# No schedule: two schedulers at once could send the same reminder twice.
 #
-# Settings → Secrets and variables → Actions, « Secrets » or « Variables » tab
-# (either works; a secret is better for CRON_SECRET):
+# Required repository secrets (Settings → Secrets and variables → Actions):
 #   CRON_SECRET   the same value as the CRON_SECRET environment variable on Vercel
-#   APP_URL       optional, defaults to https://www.cisspbootcamp.online
-#
-# GitHub pauses scheduled workflows after 60 days without a push; a commit
-# re-enables them.
-#
-# ?source=github lets the site tell this tick from Vercel's daily one: the
-# Santé page (« Réveil automatique ») and the morning e-mail turn orange, and
-# Ben gets an e-mail, when only the daily pass arrives (lot 7a).
+#   APP_URL       https://cisspbootcamp.online
 
 name: reminders
 
 on:
-  schedule:
-    - cron: "*/15 * * * *"
   workflow_dispatch:
 
 jobs:
