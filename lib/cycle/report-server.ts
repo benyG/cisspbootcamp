@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { Prisma } from "@prisma/client";
 
 import { aiBudgetGate, recordAiUsage } from "@/lib/ai-usage-server";
+import { autoAttemptAllowed, clearAutoFailures, recordAutoFailure } from "@/lib/auto-attempts";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { reportIntegrationError } from "@/lib/integration-alerts-server";
@@ -149,6 +150,7 @@ export async function closeCycle(weekKey: string, now = new Date(), opts: { forc
     const mail = reportEmail(weekKey, report, env.NEXT_PUBLIC_APP_URL);
     emailed = (await sendEmail({ to: env.ADMIN_EMAIL, ...mail })).sent;
   }
+  await clearAutoFailures("cycle_report", cycleWeekKey(now));
   return { ok: true, weekKey, emailed };
 }
 
@@ -202,8 +204,10 @@ export async function closeDueCycle(now = new Date()): Promise<string | null> {
     select: { weekKey: true },
   });
   if (!due) return null;
+  // A ceiling on paid automatic retries (lib/auto-attempts.ts), counted per calendar week: Ben can still close it by hand.
+  if (!(await autoAttemptAllowed("cycle_report", thisWeek))) return null;
   // The report goes out in Monday's report (audit, 10/12): one e-mail a week, not two.
   const r = await closeCycle(due.weekKey, now, { email: false });
-  if (!r.ok) { console.error("[cycle-report]", r.error); return null; }
+  if (!r.ok) { console.error("[cycle-report]", r.error); await recordAutoFailure("cycle_report", thisWeek, now); return null; }
   return due.weekKey;
 }
