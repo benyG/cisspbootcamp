@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 
 import { readCampaign } from "@/lib/campaign";
+import { autoAttemptAllowed, clearAutoFailures, recordAutoFailure } from "@/lib/auto-attempts";
 import { cycleProducesContent } from "@/lib/cycle/producing";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
@@ -57,8 +58,12 @@ export async function runContent(now = new Date(), mode?: Mode): Promise<"off" |
   if (current !== "on") return current === "off" ? "off" : "trial";
   const [step] = await planContent(now);
   if (!step?.generate) return "nothing";
+  // A ceiling on paid automatic retries (lib/auto-attempts.ts): at most a few failed drafts a day.
+  const day = now.toISOString().slice(0, 10);
+  if (!(await autoAttemptAllowed("content", day))) return "failed";
   const result = await generateRhythmDrafts(step.generate.cohortId, now);
-  if (!result.ok) { console.error("[playbook] content", result.error); return "failed"; }
+  if (!result.ok) { console.error("[playbook] content", result.error); await recordAutoFailure("content", day, now); return "failed"; }
+  await clearAutoFailures("content", day);
   const { sendEmail } = await import("@/lib/messaging/email");
   await sendEmail(step.email).catch(() => undefined);
   await prisma.actionLog.create({ data: { type: step.log.type, leadId: null, channel: "email", payload: { ...(step.log.payload as object), topic: result.topic, drafts: result.count } } });
