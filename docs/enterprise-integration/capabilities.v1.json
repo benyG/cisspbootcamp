@@ -1,0 +1,4426 @@
+{
+  "schema_version": "1.0",
+  "product": "cisspbootcamp",
+  "namespaces": [
+    "cissp",
+    "cc",
+    "batisseur_formation",
+    "batisseur_entreprises"
+  ],
+  "generated_on": "2026-12-13",
+  "conventions": {
+    "capability_id": "<namespace>.<domaine>.<capacité> ; le préfixe « cisspbootcamp » désigne une capacité transverse de l'application hôte, le champ namespaces dit quelles marques elle sert.",
+    "status": "missing | implemented | tested | live_verified ; tested = un test de tests/ couvre l'outil ou la fonction qu'il appelle (le niveau est précisé dans known_limits) ; aucune capacité n'est live_verified dans ce dépôt public.",
+    "transport": "mcp (outil de la prise POST /api/mcp) | http (route appelée par un tiers) | internal (module serveur, pas une API distante) | none (absent)",
+    "read_or_write": "read (lecture) | write (mutation directe, journalisée ; voir side_effects pour publication ou envoi) | request (prépare une demande que Ben, le validateur ou la délégation décide)",
+    "side_effects_kind": "none | mutation | proposal | publication | send | payment_state",
+    "schema_reference": "« chemin#symbole » : le fichier existe et contient le symbole (outil MCP : nom de l'outil, dont le champ input est un schéma Zod exposé en JSON Schema par tools/list).",
+    "money": "USD de référence, montants stockés en centimes (sauf mention contraire, ex. offres de devis en USD entiers)."
+  },
+  "capabilities": [
+    {
+      "capability_id": "cisspbootcamp.mcp.discovery",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": null,
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/protocol.ts#handleMessage",
+      "output_schema": "lib/mcp/protocol.ts#toolListing",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin",
+        "tool_level": "n/a (méthodes initialize, ping, tools/list, tools/call)",
+        "client_mode": "tools/list ne renvoie que les outils read à un client lecture seule"
+      },
+      "read_or_write": "read",
+      "side_effects": [
+        {
+          "kind": "none",
+          "detail": "Lecture seule, aucune écriture métier (journal d'appel MCP seulement)."
+        }
+      ],
+      "idempotency": "initialize, ping et tools/list sont sans effet.",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "app/api/mcp/route.ts",
+        "lib/mcp/protocol.ts",
+        "lib/mcp/catalog.ts",
+        "lib/mcp/http.ts",
+        "tests/mcp.test.ts",
+        "tests/mcp-request.test.ts",
+        "docs/MCP.md"
+      ],
+      "known_limits": [
+        "JSON-RPC sur Streamable HTTP, sans état et sans flux SSE : GET et DELETE répondent 405.",
+        "Outils uniquement : ni resources ni prompts.",
+        "Versions de protocole acceptées : 2025-11-25, 2025-06-18, 2025-03-26 (SUPPORTED_VERSIONS).",
+        "Les schémas d'entrée JSON sont générés à la volée depuis Zod (toolListing) ; aucun outputSchema n'est publié : les résultats sont du JSON sérialisé dans un bloc texte.",
+        "CORS ouvert (Access-Control-Allow-Origin: *), chaque appel porte son propre jeton.",
+        "105 outils au total (test : tests/mcp-request.test.ts) ; serverInfo.version figé à 1.0.0, pas de versionnement des outils."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.mcp.oauth",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "http",
+      "tool_name": null,
+      "endpoint": "POST /api/mcp/token",
+      "related_endpoints": [
+        "POST /api/mcp/register",
+        "GET /admin/mcp/autoriser",
+        "GET /.well-known/oauth-protected-resource",
+        "GET /.well-known/oauth-authorization-server"
+      ],
+      "input_schema": "lib/mcp/oauth.ts#tokenSchema",
+      "output_schema": "lib/mcp/oauth-server.ts#issueTokens",
+      "auth": "Enregistrement public (limité) ; autorisation par session Google de l'admin (ADMIN_EMAIL) ; échange de code avec PKCE S256 ; client confidentiel : secret (client_secret_post ou basic).",
+      "scopes": {
+        "oauth_scope": "admin (unique)",
+        "per_tool_scopes": "aucun",
+        "client_mode": "readOnly choisi par Ben à l'autorisation"
+      },
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "Crée un client MCP, des codes et des jetons (stockés en empreinte sha256)."
+        }
+      ],
+      "idempotency": "Code d'autorisation à usage unique (10 min) ; jeton de renouvellement à usage unique : une seconde utilisation révoque le client.",
+      "rate_limit": "MAX_REGISTRATIONS_PER_DAY = 30 enregistrements de client par 24 h glissantes.",
+      "approval_required": true,
+      "evidence": [
+        "lib/mcp/oauth.ts",
+        "lib/mcp/oauth-server.ts",
+        "app/api/mcp/token/route.ts",
+        "app/api/mcp/register/route.ts",
+        "app/.well-known/oauth-protected-resource/[[...path]]/route.ts",
+        "app/.well-known/oauth-authorization-server/[[...path]]/route.ts",
+        "tests/mcp.test.ts",
+        "tests/oauth-origin.test.ts"
+      ],
+      "known_limits": [
+        "Une seule identité humaine peut autoriser (ADMIN_EMAIL) : pas de comptes de service distincts côté serveur, chaque client MCP est une application enregistrée.",
+        "Révocation : bouton « Déconnecter » dans /admin/mcp (pas d'endpoint de révocation RFC 7009).",
+        "Adresses de retour : https partout, http seulement vers localhost/127.0.0.1/[::1]."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.mcp.request_queue",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "list_requests",
+      "related_tools": [
+        "delegation_settings"
+      ],
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-request.ts#list_requests",
+      "output_schema": "lib/mcp/tools-request.ts#list_requests",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "read",
+        "client_mode": "lecture seule ou lecture et actions",
+        "additional_grant": null
+      },
+      "read_or_write": "read",
+      "side_effects": [
+        {
+          "kind": "none",
+          "detail": "Lecture seule, aucune écriture métier (journal d'appel MCP seulement)."
+        }
+      ],
+      "idempotency": "Lecture sans effet : rejouable.",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/tools-request.ts",
+        "lib/mcp/requests.ts",
+        "lib/mcp/delegation.ts",
+        "tests/mcp-request.test.ts",
+        "tests/mcp-delegation.test.ts"
+      ],
+      "known_limits": [
+        "Montre les demandes en attente et les dernières traitées (fait, échec, refusé, expiré) ; pour ses propres demandes en attente, l'outil et les arguments actuels.",
+        "delegation_settings : lecture seule ; seul Ben règle la délégation (Admin › Prise MCP › Délégation). Outil lui-même non testé ; règles de délégation testées (tests/mcp-delegation.test.ts).",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.mcp.request_amend_own",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": null,
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/protocol.ts#REPLACES_DESCRIPTION",
+      "output_schema": "lib/mcp/prepare.ts#prepare",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "request",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200) ; l'arrêt général des garde-fous renvoie tout à Ben. Défaut : ben partout.",
+        "additional_grant": null
+      },
+      "read_or_write": "request",
+      "side_effects": [
+        {
+          "kind": "proposal",
+          "detail": "Réécrit sa propre demande encore en attente (même numéro, revisions + 1, nouvelle expiration, note visible par Ben) ; la délégation est réappliquée."
+        }
+      ],
+      "idempotency": "Réclamation conditionnelle (updateMany sur status pending) : une demande traitée entre-temps n'est pas réécrite. Rejouer avec les mêmes arguments produit une nouvelle révision.",
+      "rate_limit": "Aucune limite de débit à la création. Plafond quotidien des demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20).",
+      "approval_required": true,
+      "evidence": [
+        "lib/mcp/protocol.ts",
+        "lib/mcp/requests.ts",
+        "lib/mcp/prepare.ts",
+        "tests/mcp-request.test.ts"
+      ],
+      "known_limits": [
+        "Argument replaces: <n°> accepté par tous les outils de niveau request (ajouté au schéma par toolListing) ; refusé sur un outil read ou write.",
+        "Refusé si la demande appartient à un autre client (auteur vérifié, voir ci-dessous), n'est plus en attente, est d'un autre type ou d'un autre outil, ou est supervisée (humanReviewRequired : passer par edit_pending_email).",
+        "Auteur vérifié par identifiant (EBOS) : l'identifiant OAuth du client (ou pilot) est enregistré avec la demande, dans la même transaction ; seul cet identifiant peut la modifier. Auteur absent ou illisible : refus. Le nom n'est qu'un libellé.",
+        "Une demande identique (même type, même identifiant d'agent, mêmes arguments) préparée deux fois renvoie celle qui attend déjà Ben (doublon: true), atomiquement. Si la vérification anti-doublon échoue, aucune demande n'est créée (fermé en cas d'erreur).",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.mcp.request_decision",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "internal",
+      "tool_name": null,
+      "endpoint": null,
+      "input_schema": "lib/mcp/requests.ts#decideRequest",
+      "output_schema": "lib/admin-ops/leads.ts#OpResult",
+      "auth": "Session admin Auth.js (ADMIN_EMAIL) dans Admin › Prise MCP › Demandes ; ou délégation (agent / validateur) appliquée par lib/mcp/delegation-server.ts.",
+      "scopes": {
+        "decider": "ben | validator | agent",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200) ; l'arrêt général des garde-fous renvoie tout à Ben. Défaut : ben partout."
+      },
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "Exécute la demande par le même code que le bouton de l'admin : peut envoyer, publier, supprimer ou confirmer un paiement selon le type."
+        },
+        {
+          "kind": "send",
+          "detail": "Selon le type (e-mails aux prospects ou participants)."
+        },
+        {
+          "kind": "publication",
+          "detail": "Selon le type (LinkedIn, site, témoignage, catalogue)."
+        }
+      ],
+      "idempotency": "Réclamation atomique (pending et non expirée → running) : un double clic ou un second onglet ne l'exécute pas deux fois ; résultat done/failed enregistré.",
+      "rate_limit": "Plafond quotidien des décisions sans Ben (DEFAULT_DAILY_CAP).",
+      "approval_required": true,
+      "evidence": [
+        "lib/mcp/requests.ts",
+        "lib/mcp/delegation-server.ts",
+        "lib/mcp/request-edit.ts",
+        "app/admin/mcp/demandes",
+        "tests/mcp-request.test.ts",
+        "tests/mcp-delegation.test.ts",
+        "tests/mcp-request-edit.test.ts"
+      ],
+      "known_limits": [
+        "Ben peut modifier avant validation les textes (objet et texte d'un e-mail, message d'analyse, post LinkedIn, gabarit) ; une demande modifiée par Ben n'est plus décidée par la délégation.",
+        "Pas d'API distante de décision : l'approbation est une action humaine dans l'admin.",
+        "Un effet externe en échec après réclamation reste « failed » ; il n'y a pas de réconciliation automatique d'un effet incertain."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.email_supervision.read",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "get_pending_email",
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/email-supervision.ts#get_pending_email",
+      "output_schema": "lib/mcp/email-supervision.ts#get_pending_email",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "read",
+        "client_mode": "lecture seule ou lecture et actions",
+        "additional_grant": "Permission « supervision des courriels » accordée par Ben à ce clientId (SiteSetting mcp_email_supervisors) ; client non lecture seule."
+      },
+      "read_or_write": "read",
+      "side_effects": [
+        {
+          "kind": "none",
+          "detail": "Lecture seule, aucune écriture métier (journal d'appel MCP seulement)."
+        }
+      ],
+      "idempotency": "Lecture sans effet : rejouable.",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/email-supervision.ts",
+        "tests/mcp-email-supervision.test.ts"
+      ],
+      "known_limits": [
+        "Ne lit que les relances commerciales (kind email, type followup) encore en attente.",
+        "Renvoie la version (sha256) à transmettre à edit_pending_email.",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.email_supervision.edit",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "edit_pending_email",
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/email-supervision.ts#edit_pending_email",
+      "output_schema": "lib/mcp/email-supervision.ts#edit_pending_email",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "write",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "additional_grant": "Permission « supervision des courriels » accordée par Ben à ce clientId."
+      },
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "proposal",
+          "detail": "Modifie seulement l'objet et le texte d'une relance en attente ; destinataire, type et auteur initial conservés ; humanReviewRequired = true (la délégation ne s'applique plus). Aucun envoi."
+        }
+      ],
+      "idempotency": "expectedVersion obligatoire (contrôle optimiste) et mise à jour conditionnelle sur revisions/reviewNote ; même texte → modifiee: false.",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": true,
+      "evidence": [
+        "lib/mcp/email-supervision.ts",
+        "lib/marketing/followup-policy.ts",
+        "tests/mcp-email-supervision.test.ts",
+        "tests/followup-policy.test.ts"
+      ],
+      "known_limits": [
+        "Refusé si le consentement du prospect n'est plus valide (consentAt absent ou désinscription).",
+        "Texte contrôlé par followupTextProblems et bookingLinkProblems (liens de rendez-vous autorisés : /rdv et /ia/rdv).",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.overview.read",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "implemented",
+      "transport": "mcp",
+      "tool_name": "pilot_overview",
+      "related_tools": [
+        "action_queue"
+      ],
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools.ts#pilot_overview",
+      "output_schema": "lib/mcp/tools.ts#pilot_overview",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "read",
+        "client_mode": "lecture seule ou lecture et actions",
+        "additional_grant": null
+      },
+      "read_or_write": "read",
+      "side_effects": [
+        {
+          "kind": "none",
+          "detail": "Lecture seule, aucune écriture métier (journal d'appel MCP seulement)."
+        }
+      ],
+      "idempotency": "Lecture sans effet : rejouable.",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/tools.ts",
+        "lib/pilotage-server.ts",
+        "lib/action-queue.ts",
+        "lib/pilotage.ts",
+        "tests/pilotage.test.ts",
+        "tests/pilotage-report.test.ts"
+      ],
+      "known_limits": [
+        "Outils non testés en tant qu'outils MCP ; la courbe et la prévision (lib/pilotage.ts) sont testées.",
+        "Contient des données personnelles de prospects.",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.leads.read",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "implemented",
+      "transport": "mcp",
+      "tool_name": "search_leads",
+      "related_tools": [
+        "get_lead"
+      ],
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools.ts#search_leads",
+      "output_schema": "lib/mcp/tools.ts#search_leads",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "read",
+        "client_mode": "lecture seule ou lecture et actions",
+        "additional_grant": null
+      },
+      "read_or_write": "read",
+      "side_effects": [
+        {
+          "kind": "none",
+          "detail": "Lecture seule, aucune écriture métier (journal d'appel MCP seulement)."
+        }
+      ],
+      "idempotency": "Lecture sans effet : rejouable.",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/tools.ts"
+      ],
+      "known_limits": [
+        "Données personnelles (nom, e-mail, WhatsApp, échanges) : à ne pas recopier hors de la conversation (instructions du serveur).",
+        "Aucun test dédié aux deux outils.",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.leads.update",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "update_lead",
+      "related_tools": [
+        "mark_followup_done",
+        "record_invite_to_book"
+      ],
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-write.ts#update_lead",
+      "output_schema": "lib/mcp/tools-write.ts#update_lead",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "write",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "additional_grant": null
+      },
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "Notes, étiquettes, statut, date de relance ; enregistre une relance ou une invitation faite à la main par Ben. N'envoie rien."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/tools-write.ts",
+        "lib/mcp/tools-offers.ts",
+        "tests/mcp-write.test.ts",
+        "tests/mcp-offers.test.ts"
+      ],
+      "known_limits": [
+        "« registered » n'est accepté qu'avec une place payée.",
+        "mark_followup_done et record_invite_to_book sont exclus du pilote automatique (PILOT_EXCLUDED_TOOLS).",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.calls.outcome",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "record_call_outcome",
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-write.ts#record_call_outcome",
+      "output_schema": "lib/mcp/tools-write.ts#record_call_outcome",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "write",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "additional_grant": null
+      },
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "Résultat d'appel sur le rendez-vous et la fiche."
+        },
+        {
+          "kind": "send",
+          "detail": "« registered » et « to_follow_up » envoient au prospect l'e-mail d'après-appel avec le lien de paiement, sans demande préalable."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/tools-write.ts",
+        "tests/mcp-write.test.ts"
+      ],
+      "known_limits": [
+        "Outil de niveau write qui peut envoyer un e-mail : à n'utiliser que sur instruction claire de Ben (description de l'outil). Exclu du pilote automatique.",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.calls.read",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "implemented",
+      "transport": "mcp",
+      "tool_name": "upcoming_calls",
+      "related_tools": [
+        "free_slots"
+      ],
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools.ts#upcoming_calls",
+      "output_schema": "lib/mcp/tools.ts#upcoming_calls",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "read",
+        "client_mode": "lecture seule ou lecture et actions",
+        "additional_grant": null
+      },
+      "read_or_write": "read",
+      "side_effects": [
+        {
+          "kind": "none",
+          "detail": "Lecture seule, aucune écriture métier (journal d'appel MCP seulement)."
+        }
+      ],
+      "idempotency": "Lecture sans effet : rejouable.",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/tools.ts",
+        "lib/booking.ts",
+        "tests/slots.test.ts",
+        "tests/booking-calendar-down.test.ts"
+      ],
+      "known_limits": [
+        "free_slots recalcule depuis l'agenda Google réel (OAuth du compte de Ben) ; indisponible si l'agenda n'est pas connecté.",
+        "Outils non testés en tant qu'outils MCP ; le calcul des créneaux est testé.",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.calls.availability",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "availability",
+      "related_tools": [
+        "request_availability"
+      ],
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-ops.ts#availability",
+      "output_schema": "lib/mcp/tools-ops.ts#availability",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "request",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200) ; l'arrêt général des garde-fous renvoie tout à Ben. Défaut : ben partout.",
+        "additional_grant": null
+      },
+      "read_or_write": "request",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "availability (write) : ferme une plage tout de suite ; les rendez-vous pris restent, personne n'est prévenu."
+        },
+        {
+          "kind": "proposal",
+          "detail": "request_availability : ouvrir une plage ou changer l'agenda lu, après validation."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit à la création. Plafond quotidien des demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20).",
+      "approval_required": true,
+      "request_kinds": [
+        {
+          "kind": "ops_availability_add",
+          "max_level": "agent"
+        },
+        {
+          "kind": "ops_calendar_update",
+          "max_level": "checked"
+        }
+      ],
+      "evidence": [
+        "lib/mcp/tools-ops.ts",
+        "lib/mcp/request-kinds/ops.ts",
+        "tests/mcp-ops.test.ts"
+      ],
+      "known_limits": [
+        "Fermer est direct (plus prudent) ; ouvrir passe par une demande.",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.seats.hold",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation"
+      ],
+      "status": "implemented",
+      "transport": "mcp",
+      "tool_name": "seat_hold",
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-write.ts#seat_hold",
+      "output_schema": "lib/mcp/tools-write.ts#seat_hold",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "write",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "additional_grant": null
+      },
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "Garde une place 48 h pour un prospect ou libère une place gardée."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/tools-write.ts",
+        "lib/seat-holds.ts"
+      ],
+      "known_limits": [
+        "Pas de test dédié à l'outil.",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.cohorts.read",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation"
+      ],
+      "status": "implemented",
+      "transport": "mcp",
+      "tool_name": "list_cohorts",
+      "related_tools": [
+        "training_delivery"
+      ],
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools.ts#list_cohorts",
+      "output_schema": "lib/mcp/tools.ts#list_cohorts",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "read",
+        "client_mode": "lecture seule ou lecture et actions",
+        "additional_grant": null
+      },
+      "read_or_write": "read",
+      "side_effects": [
+        {
+          "kind": "none",
+          "detail": "Lecture seule, aucune écriture métier (journal d'appel MCP seulement)."
+        }
+      ],
+      "idempotency": "Lecture sans effet : rejouable.",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/tools.ts",
+        "lib/mcp/tools-cohorts.ts",
+        "lib/cohorts.ts",
+        "tests/cohorts.test.ts",
+        "tests/mcp-cohorts.test.ts"
+      ],
+      "known_limits": [
+        "training_delivery est testé (tests/mcp-cohorts.test.ts), list_cohorts ne l'est pas en tant qu'outil (la jauge buildGauge l'est).",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.cohorts.manage",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "cohorts",
+      "related_tools": [
+        "cohort_campaign"
+      ],
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-write.ts#cohorts",
+      "output_schema": "lib/mcp/tools-write.ts#cohorts",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "write",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "additional_grant": null
+      },
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "Crée ou modifie une cohorte (statut planned ou open), coche une étape de campagne, règle la campagne d'une cohorte."
+        },
+        {
+          "kind": "publication",
+          "detail": "Une cohorte « open » devient réservable sur le site public."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/tools-write.ts",
+        "lib/mcp/tools-cohorts.ts",
+        "tests/mcp-write.test.ts",
+        "tests/mcp-cohorts.test.ts"
+      ],
+      "known_limits": [
+        "Une cohorte commencée ne change que de nom.",
+        "La suppression d'une cohorte passe par request_deletion.",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.cohorts.sessions",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "request_session_invitation",
+      "related_tools": [
+        "request_personal_calendar",
+        "personal_calendar_limits"
+      ],
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-cohorts.ts#request_session_invitation",
+      "output_schema": "lib/mcp/tools-cohorts.ts#request_session_invitation",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "request",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200) ; l'arrêt général des garde-fous renvoie tout à Ben. Défaut : ben partout.",
+        "additional_grant": null
+      },
+      "read_or_write": "request",
+      "side_effects": [
+        {
+          "kind": "proposal",
+          "detail": "Invitations, déplacements et renvois de séances ; calendrier personnel des participants."
+        },
+        {
+          "kind": "send",
+          "detail": "À l'exécution : invitations et e-mails aux participants payés."
+        },
+        {
+          "kind": "mutation",
+          "detail": "personal_calendar_limits (write) : heures limites des prochaines propositions, rien n'est envoyé."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit à la création. Plafond quotidien des demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20).",
+      "approval_required": true,
+      "request_kinds": [
+        {
+          "kind": "cohorts_session_send",
+          "max_level": "agent"
+        },
+        {
+          "kind": "cohorts_session_move",
+          "max_level": "agent"
+        },
+        {
+          "kind": "cohorts_session_resend",
+          "max_level": "agent"
+        },
+        {
+          "kind": "cohorts_session_reissue",
+          "max_level": "agent"
+        },
+        {
+          "kind": "cohorts_personal_invite",
+          "max_level": "agent"
+        },
+        {
+          "kind": "cohorts_personal_confirm",
+          "max_level": "agent"
+        },
+        {
+          "kind": "cohorts_personal_refuse",
+          "max_level": "agent"
+        }
+      ],
+      "evidence": [
+        "lib/mcp/tools-cohorts.ts",
+        "lib/mcp/request-kinds/cohorts.ts",
+        "tests/mcp-cohorts.test.ts",
+        "tests/cohort-sessions.test.ts",
+        "tests/personal-schedule.test.ts"
+      ],
+      "known_limits": [
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.cohorts.bulk_send",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation"
+      ],
+      "status": "implemented",
+      "transport": "mcp",
+      "tool_name": "request_cohort_send",
+      "related_tools": [
+        "request_catch_up",
+        "catch_up_drafts"
+      ],
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-request.ts#request_cohort_send",
+      "output_schema": "lib/mcp/tools-request.ts#request_cohort_send",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "request",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200) ; l'arrêt général des garde-fous renvoie tout à Ben. Défaut : ben partout.",
+        "additional_grant": null
+      },
+      "read_or_write": "request",
+      "side_effects": [
+        {
+          "kind": "proposal",
+          "detail": "Envoi des documents ou des invitations aux inscrits payés d'une cohorte ; rattrapage d'une cohorte en retard."
+        },
+        {
+          "kind": "send",
+          "detail": "À l'exécution : e-mails aux inscrits payés ou aux prospects consentants."
+        },
+        {
+          "kind": "mutation",
+          "detail": "catch_up_drafts (write) : l'IA écrit des brouillons de posts, rien n'est publié."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit à la création. Plafond quotidien des demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20).",
+      "approval_required": true,
+      "request_kinds": [
+        {
+          "kind": "cohort_send",
+          "max_level": "agent"
+        },
+        {
+          "kind": "catch_up",
+          "max_level": "agent"
+        }
+      ],
+      "evidence": [
+        "lib/mcp/tools-request.ts",
+        "lib/mcp/tools-ops.ts",
+        "lib/mcp/requests.ts",
+        "tests/catchup.test.ts",
+        "tests/mcp-ops.test.ts"
+      ],
+      "known_limits": [
+        "request_cohort_send et request_catch_up ne sont pas testés en tant qu'outils ; catch_up_drafts et la logique de rattrapage le sont.",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "batisseur_formation.ia_days",
+      "namespaces": [
+        "batisseur_formation"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "ia_dates",
+      "related_tools": [
+        "request_ia_day"
+      ],
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-cohorts.ts#ia_dates",
+      "output_schema": "lib/mcp/tools-cohorts.ts#ia_dates",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "request",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200) ; l'arrêt général des garde-fous renvoie tout à Ben. Défaut : ben partout.",
+        "additional_grant": null
+      },
+      "read_or_write": "request",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "ia_dates (write) : prépare les dates (brouillon)."
+        },
+        {
+          "kind": "proposal",
+          "detail": "request_ia_day : ouvrir des dates, inviter, modifier ou supprimer une journée."
+        },
+        {
+          "kind": "send",
+          "detail": "À l'exécution : invitations aux participants."
+        },
+        {
+          "kind": "publication",
+          "detail": "Ouvrir des dates les rend visibles publiquement."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit à la création. Plafond quotidien des demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20).",
+      "approval_required": true,
+      "request_kinds": [
+        {
+          "kind": "cohorts_ia_dates_open",
+          "max_level": "checked"
+        },
+        {
+          "kind": "cohorts_ia_day_invite",
+          "max_level": "agent"
+        },
+        {
+          "kind": "cohorts_ia_day_update",
+          "max_level": "checked"
+        },
+        {
+          "kind": "cohorts_ia_day_delete",
+          "max_level": "checked"
+        }
+      ],
+      "evidence": [
+        "lib/mcp/tools-cohorts.ts",
+        "lib/mcp/request-kinds/cohorts.ts",
+        "tests/mcp-cohorts.test.ts",
+        "tests/ia-days.test.ts",
+        "tests/ia-days-server.test.ts"
+      ],
+      "known_limits": [
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.replays",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "replay_library",
+      "related_tools": [
+        "request_replay"
+      ],
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-cohorts.ts#replay_library",
+      "output_schema": "lib/mcp/tools-cohorts.ts#replay_library",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "request",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200) ; l'arrêt général des garde-fous renvoie tout à Ben. Défaut : ben partout.",
+        "additional_grant": null
+      },
+      "read_or_write": "request",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "replay_library (write) : crée ou modifie un élément de la bibliothèque, ne remplace jamais une vidéo seul."
+        },
+        {
+          "kind": "proposal",
+          "detail": "request_replay : publier, rouvrir, supprimer un replay ou retirer sa vidéo/son lab."
+        },
+        {
+          "kind": "send",
+          "detail": "Publier un replay prévient les participants concernés."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit à la création. Plafond quotidien des demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20).",
+      "approval_required": true,
+      "request_kinds": [
+        {
+          "kind": "cohorts_replay_publish",
+          "max_level": "agent"
+        },
+        {
+          "kind": "cohorts_replay_reopen",
+          "max_level": "agent"
+        },
+        {
+          "kind": "cohorts_replay_refuse_reopen",
+          "max_level": "agent"
+        },
+        {
+          "kind": "cohorts_replay_delete",
+          "max_level": "checked"
+        },
+        {
+          "kind": "cohorts_replay_remove_video",
+          "max_level": "checked"
+        },
+        {
+          "kind": "cohorts_replay_remove_lab",
+          "max_level": "checked"
+        }
+      ],
+      "evidence": [
+        "lib/mcp/tools-cohorts.ts",
+        "lib/mcp/request-kinds/cohorts.ts",
+        "tests/mcp-cohorts.test.ts",
+        "tests/replays.test.ts",
+        "tests/replays-server.test.ts"
+      ],
+      "known_limits": [
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cissp.evaluations.examboot",
+      "namespaces": [
+        "cissp",
+        "cc"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "request_evaluation",
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-cohorts.ts#request_evaluation",
+      "output_schema": "lib/mcp/tools-cohorts.ts#request_evaluation",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "request",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200) ; l'arrêt général des garde-fous renvoie tout à Ben. Défaut : ben partout.",
+        "additional_grant": null
+      },
+      "read_or_write": "request",
+      "side_effects": [
+        {
+          "kind": "proposal",
+          "detail": "Créer ou renvoyer une évaluation de cohorte."
+        },
+        {
+          "kind": "send",
+          "detail": "À l'exécution : création du test par l'API ExamBoot v1 (clé de plateforme, serveur à serveur) et e-mail d'invitation aux participants."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit à la création. Plafond quotidien des demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20).",
+      "approval_required": true,
+      "request_kinds": [
+        {
+          "kind": "cohorts_evaluation_create",
+          "max_level": "agent"
+        },
+        {
+          "kind": "cohorts_evaluation_resend",
+          "max_level": "agent"
+        }
+      ],
+      "evidence": [
+        "lib/mcp/tools-cohorts.ts",
+        "lib/evaluations-server.ts",
+        "lib/examboot/v1.ts",
+        "tests/mcp-cohorts.test.ts",
+        "tests/evaluations.test.ts"
+      ],
+      "known_limits": [
+        "ExamBoot est appelé uniquement par son API documentée (EXAMBOOT_BASE_URL/api/v1, EXAMBOOT_API_KEY) ; aucune lecture de la base ExamBoot.",
+        "Une seule identité de service (la clé de plateforme) : pas d'identité par participant côté ExamBoot.",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.cohorts.launch_price",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "request_cohort_launch_price",
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-cohorts.ts#request_cohort_launch_price",
+      "output_schema": "lib/mcp/tools-cohorts.ts#request_cohort_launch_price",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "request",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200) ; l'arrêt général des garde-fous renvoie tout à Ben. Défaut : ben partout.",
+        "additional_grant": null
+      },
+      "read_or_write": "request",
+      "side_effects": [
+        {
+          "kind": "proposal",
+          "detail": "Remise de lancement (1 à 50 %) sur le paiement par carte en une fois jusqu'à une date, ou retour au prix normal."
+        },
+        {
+          "kind": "publication",
+          "detail": "Le prix affiché publiquement change à l'exécution."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit à la création. Plafond quotidien des demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20).",
+      "approval_required": true,
+      "request_kinds": [
+        {
+          "kind": "cohorts_campaign_launch_price",
+          "max_level": "checked"
+        }
+      ],
+      "evidence": [
+        "lib/mcp/tools-cohorts.ts",
+        "lib/mcp/request-kinds/cohorts.ts",
+        "tests/mcp-cohorts.test.ts"
+      ],
+      "known_limits": [
+        "Le mobile money reste au prix plein.",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.payments.read",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation"
+      ],
+      "status": "implemented",
+      "transport": "mcp",
+      "tool_name": "payments_overview",
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools.ts#payments_overview",
+      "output_schema": "lib/mcp/tools.ts#payments_overview",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "read",
+        "client_mode": "lecture seule ou lecture et actions",
+        "additional_grant": null
+      },
+      "read_or_write": "read",
+      "side_effects": [
+        {
+          "kind": "none",
+          "detail": "Lecture seule, aucune écriture métier (journal d'appel MCP seulement)."
+        }
+      ],
+      "idempotency": "Lecture sans effet : rejouable.",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/tools.ts",
+        "docs/enterprise-integration/metrics.v1.json"
+      ],
+      "known_limits": [
+        "Ne couvre que les inscriptions en cohorte (table registrations) : ni séances de conseil, ni acomptes Entreprises.",
+        "« encaisse » = somme des premiers versements payés sur la période (voir metrics.v1.json, cisspbootcamp.payments.first_payments_cash).",
+        "Pas de test dédié à l'outil.",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.payments.manual_confirmation",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "request_payment_confirmation",
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-request.ts#request_payment_confirmation",
+      "output_schema": "lib/mcp/tools-request.ts#request_payment_confirmation",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "request",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200) ; l'arrêt général des garde-fous renvoie tout à Ben. Défaut : ben partout.",
+        "additional_grant": null
+      },
+      "read_or_write": "request",
+      "side_effects": [
+        {
+          "kind": "proposal",
+          "detail": "Confirmation manuelle d'un paiement reçu hors application (inscription, solde, séance de conseil)."
+        },
+        {
+          "kind": "payment_state",
+          "detail": "À la validation par Ben : statut paid, reçu, e-mails de confirmation."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit à la création. Plafond quotidien des demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20).",
+      "approval_required": true,
+      "request_kinds": [
+        {
+          "kind": "payment",
+          "max_level": "ben"
+        }
+      ],
+      "evidence": [
+        "lib/mcp/tools-request.ts",
+        "lib/mcp/requests.ts",
+        "lib/mcp/delegation.ts",
+        "tests/mcp-request.test.ts",
+        "tests/mcp-delegation.test.ts"
+      ],
+      "known_limits": [
+        "Plafond de délégation « ben » non relevable : le statut paid ne vient que d'un webhook vérifié, d'une confirmation Netticket vérifiée côté serveur ou d'un clic de Ben.",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.registrations.direct",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation"
+      ],
+      "status": "implemented",
+      "transport": "mcp",
+      "tool_name": "request_direct_registration",
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-request.ts#request_direct_registration",
+      "output_schema": "lib/mcp/tools-request.ts#request_direct_registration",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "request",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200) ; l'arrêt général des garde-fous renvoie tout à Ben. Défaut : ben partout.",
+        "additional_grant": null
+      },
+      "read_or_write": "request",
+      "side_effects": [
+        {
+          "kind": "proposal",
+          "detail": "Inscription d'un prospect dans une cohorte pour un paiement reçu hors application."
+        },
+        {
+          "kind": "payment_state",
+          "detail": "À la validation : place payée (montant en USD converti en centimes)."
+        },
+        {
+          "kind": "send",
+          "detail": "notify : e-mail « place réservée » avec reçu ; onboard : documents de préparation."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit à la création. Plafond quotidien des demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20).",
+      "approval_required": true,
+      "request_kinds": [
+        {
+          "kind": "registration",
+          "max_level": "ben"
+        }
+      ],
+      "evidence": [
+        "lib/mcp/tools-request.ts",
+        "lib/mcp/requests.ts",
+        "lib/admin-ops/sensitive.ts"
+      ],
+      "known_limits": [
+        "Plafond « ben » non relevable.",
+        "Pas de test dédié à l'outil.",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cissp.diagnosis.send",
+      "namespaces": [
+        "cissp",
+        "cc"
+      ],
+      "status": "implemented",
+      "transport": "mcp",
+      "tool_name": "request_diagnosis_send",
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-request.ts#request_diagnosis_send",
+      "output_schema": "lib/mcp/tools-request.ts#request_diagnosis_send",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "request",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200) ; l'arrêt général des garde-fous renvoie tout à Ben. Défaut : ben partout.",
+        "additional_grant": null
+      },
+      "read_or_write": "request",
+      "side_effects": [
+        {
+          "kind": "proposal",
+          "detail": "Envoi de l'analyse du scanner au prospect (message du coach tel quel ou remplacé) ou mise de côté."
+        },
+        {
+          "kind": "send",
+          "detail": "À l'exécution : e-mail au prospect."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit à la création. Plafond quotidien des demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20).",
+      "approval_required": true,
+      "request_kinds": [
+        {
+          "kind": "diagnosis",
+          "max_level": "agent"
+        }
+      ],
+      "evidence": [
+        "lib/mcp/tools-request.ts",
+        "lib/mcp/requests.ts",
+        "lib/mcp/request-edit.ts",
+        "tests/mcp-request-edit.test.ts"
+      ],
+      "known_limits": [
+        "Le message est modifiable par Ben avant validation (tests/mcp-request-edit.test.ts) ; l'outil lui-même n'a pas de test dédié.",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.email.prospect",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "request_email",
+      "related_tools": [
+        "draft_followup"
+      ],
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-request.ts#request_email",
+      "output_schema": "lib/mcp/tools-request.ts#request_email",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "request",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200) ; l'arrêt général des garde-fous renvoie tout à Ben. Défaut : ben partout.",
+        "additional_grant": null
+      },
+      "read_or_write": "request",
+      "side_effects": [
+        {
+          "kind": "proposal",
+          "detail": "request_email : relance personnelle (followup) ou rappel de réservation d'une séance payée (session_reminder)."
+        },
+        {
+          "kind": "send",
+          "detail": "À l'exécution : e-mail avec lien de désinscription, seulement si le prospect a consenti."
+        },
+        {
+          "kind": "mutation",
+          "detail": "draft_followup (write) : l'IA rédige une relance, rien n'est envoyé."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit à la création. Plafond quotidien des demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20).",
+      "approval_required": true,
+      "request_kinds": [
+        {
+          "kind": "email",
+          "max_level": "agent"
+        }
+      ],
+      "evidence": [
+        "lib/mcp/tools-request.ts",
+        "lib/mcp/tools-write.ts",
+        "lib/mcp/requests.ts",
+        "lib/marketing/followup-policy.ts",
+        "tests/mcp-request.test.ts",
+        "tests/followup-policy.test.ts",
+        "tests/followups.test.ts"
+      ],
+      "known_limits": [
+        "draft_followup n'a pas de test d'outil dédié.",
+        "Une demande préparée n'est pas un e-mail envoyé : l'envoi a lieu à l'exécution de la demande (status done).",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.pricing.change_amount",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation"
+      ],
+      "status": "implemented",
+      "transport": "mcp",
+      "tool_name": "request_price_change",
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-request.ts#request_price_change",
+      "output_schema": "lib/mcp/tools-request.ts#request_price_change",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "request",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200) ; l'arrêt général des garde-fous renvoie tout à Ben. Défaut : ben partout.",
+        "additional_grant": null
+      },
+      "read_or_write": "request",
+      "side_effects": [
+        {
+          "kind": "proposal",
+          "detail": "Changement du prix d'un programme (cissp, cc, ia) pour un palier de pays."
+        },
+        {
+          "kind": "publication",
+          "detail": "Le prix public change à l'exécution."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit à la création. Plafond quotidien des demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20).",
+      "approval_required": true,
+      "request_kinds": [
+        {
+          "kind": "price",
+          "max_level": "checked"
+        }
+      ],
+      "evidence": [
+        "lib/mcp/tools-request.ts",
+        "lib/mcp/requests.ts",
+        "lib/pricing.ts",
+        "tests/pricing.test.ts"
+      ],
+      "known_limits": [
+        "Pas de test dédié à l'outil ; la tarification par palier est testée.",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.pricing.settings",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "request_price_settings",
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-ops.ts#request_price_settings",
+      "output_schema": "lib/mcp/tools-ops.ts#request_price_settings",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "request",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200) ; l'arrêt général des garde-fous renvoie tout à Ben. Défaut : ben partout.",
+        "additional_grant": null
+      },
+      "read_or_write": "request",
+      "side_effects": [
+        {
+          "kind": "proposal",
+          "detail": "Réglage complet d'un palier de pays ou du prix d'un programme (montant, pays, codes Netticket, paiement en deux fois)."
+        },
+        {
+          "kind": "publication",
+          "detail": "Prix et moyens de paiement publics changent à l'exécution."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit à la création. Plafond quotidien des demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20).",
+      "approval_required": true,
+      "request_kinds": [
+        {
+          "kind": "ops_tier_update",
+          "max_level": "checked"
+        },
+        {
+          "kind": "ops_program_price_update",
+          "max_level": "checked"
+        }
+      ],
+      "evidence": [
+        "lib/mcp/tools-ops.ts",
+        "lib/mcp/request-kinds/ops.ts",
+        "tests/mcp-ops.test.ts"
+      ],
+      "known_limits": [
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.data.deletion",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "request_deletion",
+      "related_tools": [
+        "request_offers_deletion",
+        "request_post_deletion",
+        "request_document_deletion"
+      ],
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-request.ts#request_deletion",
+      "output_schema": "lib/mcp/tools-request.ts#request_deletion",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "request",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200) ; l'arrêt général des garde-fous renvoie tout à Ben. Défaut : ben partout.",
+        "additional_grant": null
+      },
+      "read_or_write": "request",
+      "side_effects": [
+        {
+          "kind": "proposal",
+          "detail": "Suppression définitive d'un prospect (RGPD), d'une cohorte créée par erreur, d'une demande de devis ou Entreprises, d'un service, d'un post ou d'un document."
+        },
+        {
+          "kind": "mutation",
+          "detail": "À l'exécution : suppression irréversible."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit à la création. Plafond quotidien des demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20).",
+      "approval_required": true,
+      "request_kinds": [
+        {
+          "kind": "deletion",
+          "max_level": "checked"
+        },
+        {
+          "kind": "offers_deletion",
+          "max_level": "checked"
+        },
+        {
+          "kind": "content_post_delete",
+          "max_level": "checked"
+        },
+        {
+          "kind": "content_document_delete",
+          "max_level": "checked"
+        }
+      ],
+      "evidence": [
+        "lib/mcp/tools-request.ts",
+        "lib/mcp/tools-offers.ts",
+        "lib/mcp/tools-content.ts",
+        "tests/mcp-request.test.ts",
+        "tests/mcp-ops.test.ts",
+        "tests/mcp-offers.test.ts",
+        "tests/mcp-content.test.ts"
+      ],
+      "known_limits": [
+        "Une demande Entreprises dont l'acompte est payé n'est pas supprimable (liée à son reçu).",
+        "Supprimer un post ne le retire pas de LinkedIn.",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.funnel.read",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "implemented",
+      "transport": "mcp",
+      "tool_name": "funnel_report",
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools.ts#funnel_report",
+      "output_schema": "lib/mcp/tools.ts#funnel_report",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "read",
+        "client_mode": "lecture seule ou lecture et actions",
+        "additional_grant": null
+      },
+      "read_or_write": "read",
+      "side_effects": [
+        {
+          "kind": "none",
+          "detail": "Lecture seule, aucune écriture métier (journal d'appel MCP seulement)."
+        }
+      ],
+      "idempotency": "Lecture sans effet : rejouable.",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/tools.ts",
+        "lib/tracking/report.ts",
+        "lib/tracking/events.ts",
+        "tests/tracking.test.ts"
+      ],
+      "known_limits": [
+        "Fenêtre fixe : 7 derniers jours comparés aux 7 précédents.",
+        "Calculs purs testés (buildFunnel, buildDropoff) ; les requêtes SQL et l'outil ne le sont pas.",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.marketing.read",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "implemented",
+      "transport": "mcp",
+      "tool_name": "marketing_overview",
+      "related_tools": [
+        "ads_and_promos",
+        "communication_calendar"
+      ],
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools.ts#marketing_overview",
+      "output_schema": "lib/mcp/tools.ts#marketing_overview",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "read",
+        "client_mode": "lecture seule ou lecture et actions",
+        "additional_grant": null
+      },
+      "read_or_write": "read",
+      "side_effects": [
+        {
+          "kind": "none",
+          "detail": "Lecture seule, aucune écriture métier (journal d'appel MCP seulement)."
+        }
+      ],
+      "idempotency": "Lecture sans effet : rejouable.",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/tools.ts",
+        "lib/ads.ts",
+        "lib/marketing/calendar.ts",
+        "tests/ads.test.ts",
+        "tests/marketing-calendar.test.ts"
+      ],
+      "known_limits": [
+        "Outils non testés en tant qu'outils MCP ; les métriques de publicité et le calendrier le sont.",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.marketing.posts_edit",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "marketing_posts",
+      "related_tools": [
+        "edit_post",
+        "animations"
+      ],
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-content.ts#marketing_posts",
+      "output_schema": "lib/mcp/tools-content.ts#marketing_posts",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "write",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "additional_grant": null
+      },
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "Brouillons de posts, visuels et animations ; texte d'un post non publié. Rien n'est publié."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/tools-content.ts",
+        "lib/mcp/tools-write.ts",
+        "tests/mcp-content.test.ts",
+        "tests/mcp-write.test.ts"
+      ],
+      "known_limits": [
+        "Les générations (images, vidéo, voix) appellent des services d'IA payants soumis au budget IA des garde-fous.",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.marketing.ai_writing",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "implemented",
+      "transport": "mcp",
+      "tool_name": "suggest_post_topics",
+      "related_tools": [
+        "generate_posts",
+        "writer_settings"
+      ],
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-write.ts#suggest_post_topics",
+      "output_schema": "lib/mcp/tools-write.ts#suggest_post_topics",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "write",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "additional_grant": null
+      },
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "Sujets et brouillons de posts écrits par l'IA, rangés dans Marketing ; writer_settings change le modèle OpenAI utilisé. Rien n'est publié."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/tools-write.ts",
+        "lib/marketing/ai.ts",
+        "tests/marketing-ai.test.ts",
+        "tests/writer.test.ts"
+      ],
+      "known_limits": [
+        "Appels IA payants, soumis au budget IA mensuel des garde-fous.",
+        "Pas de test dédié à ces outils.",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.marketing.editorial_line",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "editorial_line",
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-content.ts#editorial_line",
+      "output_schema": "lib/mcp/tools-content.ts#editorial_line",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "write",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "additional_grant": null
+      },
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "Lit ou modifie la ligne éditoriale utilisée par l'écriture des posts."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/tools-content.ts",
+        "lib/marketing/editorial.ts",
+        "tests/mcp-content.test.ts",
+        "tests/marketing-editorial.test.ts"
+      ],
+      "known_limits": [
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.marketing.schedule",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "schedule_post",
+      "related_tools": [
+        "produce_and_schedule"
+      ],
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-write.ts#schedule_post",
+      "output_schema": "lib/mcp/tools-write.ts#schedule_post",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "write",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "additional_grant": null
+      },
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "publication",
+          "detail": "Programme un post : la tâche quotidienne le publie le jour J sur son réseau (LinkedIn, Facebook, Instagram) sans autre validation. produce_and_schedule fait relire par Claude et respecte l'autonomie réglée dans la Tour de contrôle."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/tools-write.ts",
+        "lib/cycle/produce-server.ts",
+        "lib/marketing/schedule.ts",
+        "tests/mcp-write.test.ts",
+        "tests/produce-server.test.ts",
+        "tests/marketing-schedule.test.ts"
+      ],
+      "known_limits": [
+        "Publication différée par un outil de niveau write : annulable jusqu'au jour J (day: null).",
+        "La publication réelle dépend des connexions LinkedIn/Meta configurées et de l'automatisation scheduledPosts des garde-fous.",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.marketing.linkedin_publish",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "implemented",
+      "transport": "mcp",
+      "tool_name": "request_linkedin_publish",
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-request.ts#request_linkedin_publish",
+      "output_schema": "lib/mcp/tools-request.ts#request_linkedin_publish",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "request",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200) ; l'arrêt général des garde-fous renvoie tout à Ben. Défaut : ben partout.",
+        "additional_grant": null
+      },
+      "read_or_write": "request",
+      "side_effects": [
+        {
+          "kind": "proposal",
+          "detail": "Publication immédiate d'un post sur le profil LinkedIn de Ben."
+        },
+        {
+          "kind": "publication",
+          "detail": "À l'exécution, seulement si le texte n'a pas changé depuis la demande (empreinte textSha)."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit à la création. Plafond quotidien des demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20).",
+      "approval_required": true,
+      "request_kinds": [
+        {
+          "kind": "linkedin",
+          "max_level": "checked"
+        }
+      ],
+      "evidence": [
+        "lib/mcp/tools-request.ts",
+        "lib/mcp/requests.ts",
+        "tests/linkedin.test.ts",
+        "tests/mcp-request-edit.test.ts"
+      ],
+      "known_limits": [
+        "Pas de test dédié à l'outil ; l'édition par Ben (texte et empreinte) est testée.",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.ads.campaigns",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "implemented",
+      "transport": "mcp",
+      "tool_name": "ad_campaigns",
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-write.ts#ad_campaigns",
+      "output_schema": "lib/mcp/tools-write.ts#ad_campaigns",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "write",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "additional_grant": null
+      },
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "Déclare une campagne payante et son lien suivi, met à jour la dépense lue dans l'outil de publicité, la termine ou la réactive. Ne dépense rien."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/tools-write.ts",
+        "lib/ads.ts",
+        "tests/ads.test.ts"
+      ],
+      "known_limits": [
+        "La dépense est saisie à la main (pas d'intégration avec une régie publicitaire).",
+        "Pas de test dédié à l'outil.",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.promos.codes",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "promo_codes",
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-write.ts#promo_codes",
+      "output_schema": "lib/mcp/tools-write.ts#promo_codes",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "write",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "additional_grant": null
+      },
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "Crée un code partenaire ou les codes de parrainage d'un programme, active ou désactive un code."
+        },
+        {
+          "kind": "publication",
+          "detail": "Un code actif modifie le prix payé par carte en une fois."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/tools-write.ts",
+        "lib/promo.ts",
+        "tests/mcp-write.test.ts",
+        "tests/promo.test.ts"
+      ],
+      "known_limits": [
+        "Remise plafonnée (MAX_PERCENT, lib/promo.ts).",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.analyst",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "implemented",
+      "transport": "mcp",
+      "tool_name": "analyst_report",
+      "related_tools": [
+        "analyst"
+      ],
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools.ts#analyst_report",
+      "output_schema": "lib/mcp/tools.ts#analyst_report",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "write",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "additional_grant": null
+      },
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "analyst (write) : retient, écarte, efface ou marque faite une orientation de l'analyste."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/tools.ts",
+        "lib/mcp/tools-write.ts",
+        "lib/analyst/server.ts",
+        "lib/analyst/snapshot.ts",
+        "tests/analyst.test.ts",
+        "tests/mcp-write.test.ts"
+      ],
+      "known_limits": [
+        "analyst_report (lecture) n'a pas de test d'outil ; analyst l'a.",
+        "L'analyse de la semaine est désormais faite par le cycle (weekly_cycle).",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.cycle.read",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "weekly_cycle",
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools.ts#weekly_cycle",
+      "output_schema": "lib/mcp/tools.ts#weekly_cycle",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "read",
+        "client_mode": "lecture seule ou lecture et actions",
+        "additional_grant": null
+      },
+      "read_or_write": "read",
+      "side_effects": [
+        {
+          "kind": "none",
+          "detail": "Lecture seule, aucune écriture métier (journal d'appel MCP seulement)."
+        }
+      ],
+      "idempotency": "Lecture sans effet : rejouable.",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/tools.ts",
+        "lib/cycle/server.ts",
+        "lib/cycle/rules.ts",
+        "tests/cycle-server.test.ts",
+        "tests/cycle-rules.test.ts"
+      ],
+      "known_limits": [
+        "Test au niveau du module (getCycle, cycleProgress), pas de l'outil.",
+        "Montre le cadre stratégique de Ben en lecture ; aucun outil ne le modifie (voir cisspbootcamp.cycle.external_order_intake).",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.cycle.plan_update",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "cycle_plan",
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-write.ts#cycle_plan",
+      "output_schema": "lib/mcp/tools-write.ts#cycle_plan",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "write",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "additional_grant": null
+      },
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "Rend compte d'une action du plan (done, requested, waiting_ben, skipped, failed, drafted) ou fait écrire par ChatGPT le post prévu (brouillon). Rien n'est publié."
+        }
+      ],
+      "idempotency": "Mise à jour d'état sur l'item du plan (applyPlanPatch) : rejouer le même statut est sans effet supplémentaire ; draft refuse un item déjà rédigé.",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/tools-write.ts",
+        "lib/cycle/server.ts",
+        "lib/cycle/rules.ts",
+        "tests/cycle-server.test.ts",
+        "tests/cycle-rules.test.ts",
+        "tests/pilot.test.ts"
+      ],
+      "known_limits": [
+        "Les actions « ben » ne se ferment pas par un agent (note seulement).",
+        "Agit sur la semaine courante uniquement (cycleWeekKey(now)).",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.pilot.runs_read",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "implemented",
+      "transport": "mcp",
+      "tool_name": "pilot_runs",
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools.ts#pilot_runs",
+      "output_schema": "lib/mcp/tools.ts#pilot_runs",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "read",
+        "client_mode": "lecture seule ou lecture et actions",
+        "additional_grant": null
+      },
+      "read_or_write": "read",
+      "side_effects": [
+        {
+          "kind": "none",
+          "detail": "Lecture seule, aucune écriture métier (journal d'appel MCP seulement)."
+        }
+      ],
+      "idempotency": "Lecture sans effet : rejouable.",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/tools.ts",
+        "lib/pilot/server.ts"
+      ],
+      "known_limits": [
+        "Lecture seule : seul Ben règle le pilote (mode, consigne).",
+        "Pas de test dédié à l'outil.",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.automation.playbooks",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "implemented",
+      "transport": "mcp",
+      "tool_name": "set_playbook_mode",
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-write.ts#set_playbook_mode",
+      "output_schema": "lib/mcp/tools-write.ts#set_playbook_mode",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "write",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "additional_grant": null
+      },
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "Passe un playbook en on, trial ou off."
+        },
+        {
+          "kind": "send",
+          "detail": "Un playbook « on » envoie ensuite seul des messages automatiques (dans les garde-fous)."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/tools-write.ts",
+        "lib/playbooks/server.ts",
+        "tests/playbooks.test.ts"
+      ],
+      "known_limits": [
+        "Outil de niveau write : un client « lecture et actions » peut activer un playbook sans demande ni validation, alors que rallumer une automatisation des garde-fous passe par request_guardrails_change (plafond ben). Écart signalé dans README.md.",
+        "L'arrêt général et le plafond de pression des garde-fous continuent de s'appliquer.",
+        "Pas de test dédié à l'outil.",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.guardrails",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "settings_overview",
+      "related_tools": [
+        "guardrails_safer",
+        "request_guardrails_change"
+      ],
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-ops.ts#settings_overview",
+      "output_schema": "lib/mcp/tools-ops.ts#settings_overview",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "request",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200) ; l'arrêt général des garde-fous renvoie tout à Ben. Défaut : ben partout.",
+        "additional_grant": null
+      },
+      "read_or_write": "request",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "guardrails_safer (write) : rend l'application plus prudente tout de suite (arrêt général, automatisation coupée, limites abaissées)."
+        },
+        {
+          "kind": "proposal",
+          "detail": "request_guardrails_change : lever l'arrêt général, rallumer une automatisation, relever les limites ; Ben seul."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit à la création. Plafond quotidien des demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20).",
+      "approval_required": true,
+      "request_kinds": [
+        {
+          "kind": "ops_guardrails",
+          "max_level": "ben"
+        }
+      ],
+      "evidence": [
+        "lib/mcp/tools-ops.ts",
+        "lib/mcp/request-kinds/ops.ts",
+        "lib/guardrails.ts",
+        "tests/mcp-ops.test.ts",
+        "tests/guardrails.test.ts"
+      ],
+      "known_limits": [
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.ops.admin_records",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "admin_records",
+      "related_tools": [
+        "request_admin_records"
+      ],
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-ops.ts#admin_records",
+      "output_schema": "lib/mcp/tools-ops.ts#admin_records",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "request",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200) ; l'arrêt général des garde-fous renvoie tout à Ben. Défaut : ben partout.",
+        "additional_grant": null
+      },
+      "read_or_write": "request",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "admin_records (write) : échéances administratives, demandes RGPD ; n'envoie rien."
+        },
+        {
+          "kind": "proposal",
+          "detail": "request_admin_records : identité imprimée sur les reçus, suppression d'échéance, purge de rétention."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit à la création. Plafond quotidien des demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20).",
+      "approval_required": true,
+      "request_kinds": [
+        {
+          "kind": "ops_business",
+          "max_level": "checked"
+        },
+        {
+          "kind": "ops_deadline_delete",
+          "max_level": "agent"
+        },
+        {
+          "kind": "ops_retention_purge",
+          "max_level": "ben"
+        }
+      ],
+      "evidence": [
+        "lib/mcp/tools-ops.ts",
+        "lib/mcp/request-kinds/ops.ts",
+        "lib/admin-records.ts",
+        "tests/mcp-ops.test.ts",
+        "tests/admin-records.test.ts"
+      ],
+      "known_limits": [
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.ops.journal",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "journal",
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-ops.ts#journal",
+      "output_schema": "lib/mcp/tools-ops.ts#journal",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "read",
+        "client_mode": "lecture seule ou lecture et actions",
+        "additional_grant": null
+      },
+      "read_or_write": "read",
+      "side_effects": [
+        {
+          "kind": "none",
+          "detail": "Lecture seule, aucune écriture métier (journal d'appel MCP seulement)."
+        }
+      ],
+      "idempotency": "Lecture sans effet : rejouable.",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/tools-ops.ts",
+        "lib/journal.ts",
+        "tests/mcp-ops.test.ts",
+        "tests/interfaces.test.ts"
+      ],
+      "known_limits": [
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.ops.health",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "health_check",
+      "related_tools": [
+        "send_test_email"
+      ],
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools.ts#health_check",
+      "output_schema": "lib/mcp/tools.ts#health_check",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "write",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "additional_grant": null
+      },
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "none",
+          "detail": "health_check : tests en lecture seule de chaque service externe."
+        },
+        {
+          "kind": "send",
+          "detail": "send_test_email : un e-mail de test à ADMIN_EMAIL uniquement."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/tools.ts",
+        "lib/mcp/tools-write.ts",
+        "lib/health/checks.ts",
+        "tests/health-checks.test.ts"
+      ],
+      "known_limits": [
+        "Test au niveau des contrôles (lib/health/checks.ts), pas des outils.",
+        "send_test_email est exclu du pilote automatique.",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.content.site",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "site_content",
+      "related_tools": [
+        "request_site_copy_change",
+        "request_template_update"
+      ],
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-content.ts#site_content",
+      "output_schema": "lib/mcp/tools-content.ts#site_content",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "request",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200) ; l'arrêt général des garde-fous renvoie tout à Ben. Défaut : ben partout.",
+        "additional_grant": null
+      },
+      "read_or_write": "request",
+      "side_effects": [
+        {
+          "kind": "proposal",
+          "detail": "Modifier ou réinitialiser une section du site, modifier un gabarit de message automatique."
+        },
+        {
+          "kind": "publication",
+          "detail": "Le texte public change à l'exécution."
+        },
+        {
+          "kind": "send",
+          "detail": "Un gabarit modifié change les prochains messages automatiques."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit à la création. Plafond quotidien des demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20).",
+      "approval_required": true,
+      "request_kinds": [
+        {
+          "kind": "content_site_section",
+          "max_level": "checked"
+        },
+        {
+          "kind": "content_site_reset",
+          "max_level": "checked"
+        },
+        {
+          "kind": "content_template_update",
+          "max_level": "checked"
+        }
+      ],
+      "evidence": [
+        "lib/mcp/tools-content.ts",
+        "lib/mcp/request-kinds/content.ts",
+        "tests/mcp-content.test.ts",
+        "tests/templates.test.ts"
+      ],
+      "known_limits": [
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.content.documents",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "participant_documents",
+      "related_tools": [
+        "request_document_activation"
+      ],
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-content.ts#participant_documents",
+      "output_schema": "lib/mcp/tools-content.ts#participant_documents",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "request",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200) ; l'arrêt général des garde-fous renvoie tout à Ben. Défaut : ben partout.",
+        "additional_grant": null
+      },
+      "read_or_write": "request",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "participant_documents (write) : désactive un document (réversible)."
+        },
+        {
+          "kind": "proposal",
+          "detail": "request_document_activation : activer un document, qui partira avec chaque envoi aux participants."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit à la création. Plafond quotidien des demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20).",
+      "approval_required": true,
+      "request_kinds": [
+        {
+          "kind": "content_document_activate",
+          "max_level": "agent"
+        }
+      ],
+      "evidence": [
+        "lib/mcp/tools-content.ts",
+        "lib/mcp/request-kinds/content.ts",
+        "tests/mcp-content.test.ts",
+        "tests/documents.test.ts"
+      ],
+      "known_limits": [
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.onboarding.send",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "request_onboarding_send",
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-offers.ts#request_onboarding_send",
+      "output_schema": "lib/mcp/tools-offers.ts#request_onboarding_send",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "request",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200) ; l'arrêt général des garde-fous renvoie tout à Ben. Défaut : ben partout.",
+        "additional_grant": null
+      },
+      "read_or_write": "request",
+      "side_effects": [
+        {
+          "kind": "proposal",
+          "detail": "E-mail de préparation à un inscrit payé avec les documents choisis."
+        },
+        {
+          "kind": "send",
+          "detail": "À l'exécution."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit à la création. Plafond quotidien des demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20).",
+      "approval_required": true,
+      "request_kinds": [
+        {
+          "kind": "offers_onboarding_send",
+          "max_level": "agent"
+        }
+      ],
+      "evidence": [
+        "lib/mcp/tools-offers.ts",
+        "lib/mcp/request-kinds/offers.ts",
+        "tests/mcp-offers.test.ts"
+      ],
+      "known_limits": [
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.offers.consulting",
+      "namespaces": [
+        "cissp",
+        "cc"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "consulting_services",
+      "related_tools": [
+        "consulting_session_outcome",
+        "request_service_update"
+      ],
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-offers.ts#consulting_services",
+      "output_schema": "lib/mcp/tools-offers.ts#consulting_services",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "request",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200) ; l'arrêt général des garde-fous renvoie tout à Ben. Défaut : ben partout.",
+        "additional_grant": null
+      },
+      "read_or_write": "request",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "consulting_session_outcome (write) : séance faite ou absence, journalisée ; n'envoie et ne rembourse rien."
+        },
+        {
+          "kind": "proposal",
+          "detail": "request_service_update : activer/désactiver un service de conseil ou changer ses prix par palier."
+        },
+        {
+          "kind": "publication",
+          "detail": "Le service et ses prix publics (/conseil) changent à l'exécution."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit à la création. Plafond quotidien des demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20).",
+      "approval_required": true,
+      "request_kinds": [
+        {
+          "kind": "offers_service_update",
+          "max_level": "checked"
+        }
+      ],
+      "evidence": [
+        "lib/mcp/tools-offers.ts",
+        "lib/consulting.ts",
+        "tests/mcp-offers.test.ts",
+        "tests/services.test.ts"
+      ],
+      "known_limits": [
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.company_requests.read",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "company_requests",
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-offers.ts#company_requests",
+      "output_schema": "lib/mcp/tools-offers.ts#company_requests",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "read",
+        "client_mode": "lecture seule ou lecture et actions",
+        "additional_grant": null
+      },
+      "read_or_write": "read",
+      "side_effects": [
+        {
+          "kind": "none",
+          "detail": "Lecture seule, aucune écriture métier (journal d'appel MCP seulement)."
+        }
+      ],
+      "idempotency": "Lecture sans effet : rejouable.",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/tools-offers.ts",
+        "lib/company-requests.ts",
+        "tests/mcp-offers.test.ts",
+        "tests/company-requests.test.ts"
+      ],
+      "known_limits": [
+        "type quotes : demandes de devis de formation d'équipe CISSP, CC ou Bâtisseur IA (formulaire /entreprises) ; type enterprise : demandes Bâtisseur IA Entreprises (/ia/entreprises).",
+        "Données personnelles des contacts d'entreprise.",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cissp.quotes.manage",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "quotes",
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-offers.ts#quotes",
+      "output_schema": "lib/mcp/tools-offers.ts#quotes",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "write",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "additional_grant": null
+      },
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "Statut (new, sent, won, lost) et note interne d'une demande de devis ; enregistre l'offre (numéro DEV attribué au premier enregistrement). Rien n'est envoyé à l'entreprise."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/tools-offers.ts",
+        "lib/quotes.ts",
+        "lib/offer.ts",
+        "tests/mcp-offers.test.ts",
+        "tests/quotes.test.ts",
+        "tests/offer.test.ts"
+      ],
+      "known_limits": [
+        "« won » n'encaisse rien ; Ben imprime l'offre en PDF et l'envoie lui-même.",
+        "Montants de l'offre en USD entiers (lib/offer.ts), pas en centimes.",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "batisseur_entreprises.requests.manage",
+      "namespaces": [
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "enterprise_requests",
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-offers.ts#enterprise_requests",
+      "output_schema": "lib/mcp/tools-offers.ts#enterprise_requests",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "write",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "additional_grant": null
+      },
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "update : statut (new, call, proposal, won, lost) et note ; save_proposal : proposition et numéro DEV, statut « proposition envoyée » ; prepare_deposit : fixe l'acompte et renvoie le lien de paiement par carte. N'envoie rien au client."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/tools-offers.ts",
+        "lib/enterprise-server.ts",
+        "lib/enterprise.ts",
+        "tests/mcp-offers.test.ts",
+        "tests/enterprise.test.ts"
+      ],
+      "known_limits": [
+        "« won » posé à la main n'encaisse rien ; seul l'acompte payé (webhook Stripe CE- ou confirmation de Ben) fait passer la demande « signée » par le code.",
+        "Une fois l'acompte demandé (ou la demande gagnée/perdue), save_proposal et prepare_deposit sont refusés.",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "batisseur_entreprises.deposit.manual_confirmation",
+      "namespaces": [
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "request_enterprise_deposit_confirmation",
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-offers.ts#request_enterprise_deposit_confirmation",
+      "output_schema": "lib/mcp/tools-offers.ts#request_enterprise_deposit_confirmation",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "request",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200) ; l'arrêt général des garde-fous renvoie tout à Ben. Défaut : ben partout.",
+        "additional_grant": null
+      },
+      "read_or_write": "request",
+      "side_effects": [
+        {
+          "kind": "proposal",
+          "detail": "Confirmation manuelle d'un acompte reçu hors carte (virement…) avec sa preuve."
+        },
+        {
+          "kind": "payment_state",
+          "detail": "À la validation par Ben : demande « signée », reçu émis, e-mail au client."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit à la création. Plafond quotidien des demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20).",
+      "approval_required": true,
+      "request_kinds": [
+        {
+          "kind": "offers_deposit_confirm",
+          "max_level": "ben"
+        }
+      ],
+      "evidence": [
+        "lib/mcp/tools-offers.ts",
+        "lib/mcp/request-kinds/offers.ts",
+        "lib/enterprise-server.ts",
+        "tests/mcp-offers.test.ts"
+      ],
+      "known_limits": [
+        "Dans le test, markDepositPaid est simulé : la logique d'acompte elle-même n'a pas de test unitaire dédié.",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "batisseur_entreprises.catalog.update",
+      "namespaces": [
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "request_enterprise_catalog_update",
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-offers.ts#request_enterprise_catalog_update",
+      "output_schema": "lib/mcp/tools-offers.ts#request_enterprise_catalog_update",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "request",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200) ; l'arrêt général des garde-fous renvoie tout à Ben. Défaut : ben partout.",
+        "additional_grant": null
+      },
+      "read_or_write": "request",
+      "side_effects": [
+        {
+          "kind": "proposal",
+          "detail": "Modifier le catalogue public Bâtisseur IA Entreprises (marches, prix en USD, options, offre souveraine)."
+        },
+        {
+          "kind": "publication",
+          "detail": "La page /ia/entreprises et la base des propositions changent à l'exécution."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit à la création. Plafond quotidien des demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20).",
+      "approval_required": true,
+      "request_kinds": [
+        {
+          "kind": "offers_catalog_update",
+          "max_level": "checked"
+        }
+      ],
+      "evidence": [
+        "lib/mcp/tools-offers.ts",
+        "lib/mcp/request-kinds/offers.ts",
+        "lib/enterprise.ts",
+        "tests/mcp-offers.test.ts"
+      ],
+      "known_limits": [
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.testimonials",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "list_testimonials",
+      "related_tools": [
+        "testimonial_draft",
+        "request_testimonial_publish"
+      ],
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-offers.ts#list_testimonials",
+      "output_schema": "lib/mcp/tools-offers.ts#list_testimonials",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "request",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200) ; l'arrêt général des garde-fous renvoie tout à Ben. Défaut : ben partout.",
+        "additional_grant": null
+      },
+      "read_or_write": "request",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "testimonial_draft (write) : crée ou modifie un témoignage non publié."
+        },
+        {
+          "kind": "proposal",
+          "detail": "request_testimonial_publish : publier, modifier ou retirer un témoignage de la page d'accueil."
+        },
+        {
+          "kind": "publication",
+          "detail": "À l'exécution."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit à la création. Plafond quotidien des demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20).",
+      "approval_required": true,
+      "request_kinds": [
+        {
+          "kind": "offers_testimonial_save",
+          "max_level": "checked"
+        }
+      ],
+      "evidence": [
+        "lib/mcp/tools-offers.ts",
+        "lib/mcp/request-kinds/offers.ts",
+        "tests/mcp-offers.test.ts"
+      ],
+      "known_limits": [
+        "Le validateur doit vérifier qu'un témoignage vient d'un vrai participant (KIND_POLICY).",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.site_questions",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "site_questions",
+      "related_tools": [
+        "mark_question_answered"
+      ],
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-offers.ts#site_questions",
+      "output_schema": "lib/mcp/tools-offers.ts#site_questions",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "write",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "additional_grant": null
+      },
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "mark_question_answered : retire une question de visiteur de la file ; n'envoie aucune réponse."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/tools-offers.ts",
+        "tests/mcp-offers.test.ts"
+      ],
+      "known_limits": [
+        "La réponse part de la messagerie de Ben, hors application.",
+        "mark_question_answered est exclu du pilote automatique.",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.blog.read_seo",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "implemented",
+      "transport": "mcp",
+      "tool_name": "blog_guide",
+      "related_tools": [
+        "blog_posts",
+        "blog_check",
+        "blog_performance",
+        "seo_overview",
+        "seo_audit"
+      ],
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-blog.ts#blog_guide",
+      "output_schema": "lib/mcp/tools-blog.ts#blog_guide",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "read",
+        "client_mode": "lecture seule ou lecture et actions",
+        "additional_grant": "Scopes blog par client MCP et par site (lib/blog-permissions.ts, SiteSetting blog-agents), accordés par Ben dans Admin › Prise MCP › Blog et SEO ; par défaut blog:read, blog:write, seo:read, analytics:read. Requis : blog:read, seo:read ou analytics:read selon l'outil."
+      },
+      "read_or_write": "read",
+      "side_effects": [
+        {
+          "kind": "none",
+          "detail": "Lecture seule, aucune écriture métier (journal d'appel MCP seulement)."
+        }
+      ],
+      "idempotency": "Lecture sans effet : rejouable.",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/tools-blog.ts",
+        "lib/blog-permissions.ts",
+        "lib/blog-check.ts",
+        "lib/seo-audit.ts",
+        "tests/blog-agent.test.ts",
+        "tests/seo.test.ts"
+      ],
+      "known_limits": [
+        "Deux blogs : cissp (CISSP/CC) et ia (Bâtisseur IA).",
+        "blog_check (checkArticle) et seo_audit (auditFindings) sont testés au niveau des modules ; les autres outils de lecture ne le sont pas.",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.blog.draft",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "blog_draft",
+      "related_tools": [
+        "blog_update"
+      ],
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-blog.ts#blog_draft",
+      "output_schema": "lib/mcp/tools-blog.ts#blog_draft",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "write",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "additional_grant": "Scopes blog par client MCP et par site (lib/blog-permissions.ts, SiteSetting blog-agents), accordés par Ben dans Admin › Prise MCP › Blog et SEO ; par défaut blog:read, blog:write, seo:read, analytics:read. Requis : blog:write ; blog:update_published pour un article en ligne."
+      },
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "blog_draft : crée ou modifie un brouillon, ne publie jamais."
+        },
+        {
+          "kind": "publication",
+          "detail": "blog_update sur un article en ligne (scope blog:update_published) modifie le contenu public ; chaque modification crée une version."
+        }
+      ],
+      "idempotency": "blog_draft accepte idempotencyKey (8 à 80 caractères) : un nouvel essai renvoie l'article déjà créé au lieu d'un doublon.",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/tools-blog.ts",
+        "lib/blog-agent-server.ts",
+        "tests/blog-agent.test.ts"
+      ],
+      "known_limits": [
+        "Test au niveau de lib/blog-agent-server.ts (draftAsAgent, updateAsAgent, restoreAsAgent).",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.blog.image",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "implemented",
+      "transport": "mcp",
+      "tool_name": "blog_image",
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-blog.ts#blog_image",
+      "output_schema": "lib/mcp/tools-blog.ts#blog_image",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "write",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "additional_grant": "Scopes blog par client MCP et par site (lib/blog-permissions.ts, SiteSetting blog-agents), accordés par Ben dans Admin › Prise MCP › Blog et SEO ; par défaut blog:read, blog:write, seo:read, analytics:read. Requis : blog:write (blog:update_published si l'article est en ligne)."
+      },
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "Génère l'image 1200×630 d'un article et la pose avec son texte alternatif."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/tools-blog.ts",
+        "lib/blog-image-server.ts"
+      ],
+      "known_limits": [
+        "Une à deux minutes ; appel d'IA payant.",
+        "Pas de test dédié.",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.blog.publish",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "blog_publish",
+      "related_tools": [
+        "blog_unpublish"
+      ],
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-blog.ts#blog_publish",
+      "output_schema": "lib/mcp/tools-blog.ts#blog_publish",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "write",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "additional_grant": "Scopes blog par client MCP et par site (lib/blog-permissions.ts, SiteSetting blog-agents), accordés par Ben dans Admin › Prise MCP › Blog et SEO ; par défaut blog:read, blog:write, seo:read, analytics:read. Requis : blog:publish, blog:schedule ou blog:unpublish, explicitement accordés."
+      },
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "publication",
+          "detail": "blog_publish : mise en ligne immédiate (blog:publish) ou programmée (blog:schedule), sans validation humaine supplémentaire si le scope est accordé ; blog_unpublish : retour en brouillon (blog:unpublish)."
+        }
+      ],
+      "idempotency": "Republier un article déjà en ligne ne fait rien (already: true).",
+      "rate_limit": "Publications d'agent par site et par jour UTC : maxPerDay (défaut 2, max 20) ; écart minimal minGapMinutes (défaut 120) ; arrêt de la publication par les agents possible.",
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/tools-blog.ts",
+        "lib/blog-agent-server.ts",
+        "lib/blog-permissions.ts",
+        "tests/blog-agent.test.ts",
+        "tests/e2e/blog-agent.spec.ts"
+      ],
+      "known_limits": [
+        "Refusé si le contrôle de l'article a des erreurs.",
+        "La suppression définitive d'un article reste dans l'admin (pas de scope).",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.payments.stripe_webhook",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "http",
+      "tool_name": null,
+      "endpoint": "POST /api/webhooks/stripe",
+      "input_schema": "lib/payments/stripe.ts#confirmationFromEvent",
+      "output_schema": "app/api/webhooks/stripe/route.ts#alreadyPaid",
+      "auth": "Signature Stripe (en-tête stripe-signature) vérifiée sur le corps brut avec STRIPE_WEBHOOK_SECRET ; 400 sinon.",
+      "scopes": "n/a",
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "payment_state",
+          "detail": "checkout.session.completed payé : marque payé l'inscription (CB-), le solde (CB-…-S), la séance de conseil (CS-) ou l'acompte Entreprises (CE-) ; reçu ; e-mails de confirmation."
+        }
+      ],
+      "idempotency": "Par référence : un paiement déjà enregistré renvoie alreadyPaid ; références et sessions Stripe uniques en base.",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "app/api/webhooks/stripe/route.ts",
+        "lib/payments/stripe.ts",
+        "lib/registration.ts",
+        "lib/enterprise-server.ts",
+        "tests/stripe.test.ts",
+        "tests/webhook-balance.test.ts",
+        "tests/installments-flow.test.ts"
+      ],
+      "known_limits": [
+        "Une référence inconnue est journalisée et acquittée (200) pour que Stripe cesse de réessayer.",
+        "Un montant inférieur à l'attendu n'est pas marqué payé (payment_amount_mismatch).",
+        "Aucun remboursement n'est traité (le statut refunded existe dans le schéma mais n'est posé par aucun code)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.payments.netticket_webhook",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation"
+      ],
+      "status": "implemented",
+      "transport": "http",
+      "tool_name": null,
+      "endpoint": "POST /api/webhooks/netticket",
+      "input_schema": "lib/payments/netticket.ts#parseWebhook",
+      "output_schema": null,
+      "auth": "En-tête verif-hash (secret partagé NETTICKET_WEBHOOK_SECRET) ; il ne donne droit qu'à une revérification serveur de la transaction (checkTransaction) avant tout statut paid.",
+      "scopes": "n/a",
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "payment_state",
+          "detail": "Après revérification réussie : inscription, solde ou commande de conseil payés."
+        }
+      ],
+      "idempotency": "Par identifiant de transaction Netticket (unique en base) et par référence (alreadyPaid).",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "app/api/webhooks/netticket/route.ts",
+        "lib/payments/netticket.ts",
+        "tests/netticket.test.ts",
+        "docs/NETTICKET.md"
+      ],
+      "known_limits": [
+        "parseWebhook est testé ; la route et checkTransaction n'ont pas de test dédié.",
+        "Le montant enregistré est la valeur USD du palier (le ticket est vendu en XAF), pas un montant converti reçu."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.payments.netticket_poll",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "implemented",
+      "transport": "http",
+      "tool_name": null,
+      "endpoint": "GET /api/cron/netticket",
+      "input_schema": null,
+      "output_schema": null,
+      "auth": "Bearer CRON_SECRET (comparaison à temps constant, safeEquals) ; 401 si absent ou faux.",
+      "scopes": "Secret partagé unique (CRON_SECRET), sans scope.",
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "payment_state",
+          "detail": "Interroge Netticket pour les transactions en attente et marque payées celles confirmées côté serveur."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "app/api/cron/netticket/route.ts",
+        "lib/payments/netticket.ts",
+        ".github/workflows/reminders.yml"
+      ],
+      "known_limits": [
+        "Appelé toutes les 15 minutes par le workflow GitHub reminders.yml (le plan Hobby de Vercel ne permet que des crons quotidiens)."
+      ]
+    },
+    {
+      "capability_id": "cissp.evaluations.examboot_webhook",
+      "namespaces": [
+        "cissp",
+        "cc"
+      ],
+      "status": "tested",
+      "transport": "http",
+      "tool_name": null,
+      "endpoint": "POST /api/webhooks/examboot",
+      "input_schema": "lib/evaluations-server.ts#handleWebhook",
+      "output_schema": "lib/evaluations-server.ts#handleWebhook",
+      "auth": "Signature HMAC-SHA256 (en-tête x-webhook-signature) avec EXAMBOOT_WEBHOOK_SECRET ; 401 sinon.",
+      "scopes": "n/a",
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "Enregistre le score d'un participant à une évaluation de cohorte."
+        }
+      ],
+      "idempotency": "Score enregistré une seule fois (test « signature exigée, score enregistré une seule fois »).",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "app/api/webhooks/examboot/route.ts",
+        "lib/evaluations-server.ts",
+        "tests/evaluations.test.ts"
+      ],
+      "known_limits": [
+        "Entrée d'ExamBoot vers cette application ; les données d'ExamBoot ne sont lues que par son API et ce webhook, jamais dans sa base."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.cron.reminders",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "implemented",
+      "transport": "http",
+      "tool_name": null,
+      "endpoint": "GET /api/cron/reminders",
+      "input_schema": null,
+      "output_schema": null,
+      "auth": "Bearer CRON_SECRET (comparaison à temps constant, safeEquals) ; 401 si absent ou faux.",
+      "scopes": "Secret partagé unique (CRON_SECRET), sans scope.",
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "send",
+          "detail": "Rappels de rendez-vous, de solde, de séances, résultats, rapport du lundi, e-mail du matin, playbooks (dans les garde-fous)."
+        },
+        {
+          "kind": "mutation",
+          "detail": "Synchronise statuts de cohortes, places gardées, évaluations, replays, reçus manquants ; puis déclenche les crons posts, content, watch, pilot, health et cycle."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "app/api/cron/reminders/route.ts",
+        "vercel.json",
+        ".github/workflows/reminders.yml",
+        "lib/loop-health.ts",
+        "tests/loop-health.test.ts",
+        "tests/playbooks.test.ts"
+      ],
+      "known_limits": [
+        "Vercel : une fois par jour (vercel.json) ; GitHub Actions : toutes les 15 minutes avec ?source=github.",
+        "Les sous-crons sont lancés en arrière-plan (after + fetch) sans attente de leur résultat."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.cron.cycle",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "http",
+      "tool_name": null,
+      "endpoint": "GET /api/cron/cycle",
+      "input_schema": null,
+      "output_schema": null,
+      "auth": "Bearer CRON_SECRET (comparaison à temps constant, safeEquals) ; 401 si absent ou faux.",
+      "scopes": "Secret partagé unique (CRON_SECRET), sans scope.",
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "Clôt la semaine passée (bilan, mémoire), écrit le cycle de la semaine (lundi à partir de CYCLE_HOUR_UTC = 6), mesure, revoit le plan ; en mode on, brouillons de posts."
+        },
+        {
+          "kind": "publication",
+          "detail": "Si l'automatisation autoPublish est active : programme les posts du plan qui passent les contrôles."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "app/api/cron/cycle/route.ts",
+        "lib/cycle/server.ts",
+        "lib/cycle/report-server.ts",
+        "lib/cycle/adjust-server.ts",
+        "lib/cycle/publish-server.ts",
+        "tests/cycle-server.test.ts",
+        "tests/cycle-report-server.test.ts",
+        "tests/cycle-adjust-server.test.ts",
+        "tests/cycle-publish.test.ts"
+      ],
+      "known_limits": [
+        "Route non testée elle-même ; runCycle, closeDueCycle, reviewCycle et runAutoPublish le sont.",
+        "Contrôlé par l'automatisation « cycle » et l'arrêt général des garde-fous.",
+        "Exécution durable (EBOS P0-1) : un seul rédacteur par semaine (bail lib/leases.ts), délai d'une heure après un échec avec journal cycle_failed, réveil horaire par bail. Cadence réelle dépendante de l'ordonnanceur (voir verification.md)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.cron.pilot",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "http",
+      "tool_name": null,
+      "endpoint": "GET /api/cron/pilot",
+      "input_schema": null,
+      "output_schema": null,
+      "auth": "Bearer CRON_SECRET (comparaison à temps constant, safeEquals) ; 401 si absent ou faux.",
+      "scopes": "Secret partagé unique (CRON_SECRET), sans scope.",
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "Un passage par jour du pilote automatique (après PILOT_HOUR_UTC = 7) : en essai il lit et écrit ce qu'il ferait ; actif, il appelle les outils MCP read/write et prépare des demandes (décidées par la délégation)."
+        },
+        {
+          "kind": "send",
+          "detail": "Rapport du passage envoyé à ADMIN_EMAIL."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "app/api/cron/pilot/route.ts",
+        "lib/pilot/server.ts",
+        "lib/pilot/agent.ts",
+        "lib/pilot/rules.ts",
+        "tests/pilot.test.ts"
+      ],
+      "known_limits": [
+        "Plafonds par passage : PILOT_MAX_TOOL_CALLS = 24, PILOT_MAX_TURNS = 14 ; outils exclus : PILOT_EXCLUDED_TOOLS.",
+        "EBOS P0-1 : bail contre les passages simultanés, marque quotidienne, une reprise après interruption dans le plafond d'appels du jour, statut incomplete pour un passage coupé (lib/pilot/rules.ts pilotPlan)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.cron.posts",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "http",
+      "tool_name": null,
+      "endpoint": "GET /api/cron/posts",
+      "input_schema": null,
+      "output_schema": null,
+      "auth": "Bearer CRON_SECRET (comparaison à temps constant, safeEquals) ; 401 si absent ou faux.",
+      "scopes": "Secret partagé unique (CRON_SECRET), sans scope.",
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "publication",
+          "detail": "Publie les posts programmés du jour sur leur réseau (LinkedIn, Facebook, Instagram)."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "app/api/cron/posts/route.ts",
+        "lib/marketing/schedule.ts",
+        "tests/marketing-schedule.test.ts"
+      ],
+      "known_limits": [
+        "Contrôlé par l'automatisation scheduledPosts ; dépend des connexions sociales configurées."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.cron.content",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "http",
+      "tool_name": null,
+      "endpoint": "GET /api/cron/content",
+      "input_schema": null,
+      "output_schema": null,
+      "auth": "Bearer CRON_SECRET (comparaison à temps constant, safeEquals) ; 401 si absent ou faux.",
+      "scopes": "Secret partagé unique (CRON_SECRET), sans scope.",
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "Rythme de contenu : propose des brouillons de posts quand une cohorte publie trop peu."
+        },
+        {
+          "kind": "send",
+          "detail": "E-mail à ADMIN_EMAIL avec les propositions."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "app/api/cron/content/route.ts",
+        "lib/playbooks/content.ts",
+        "tests/marketing-schedule.test.ts"
+      ],
+      "known_limits": [
+        "Contrôlé par l'automatisation content."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.cron.watch",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "implemented",
+      "transport": "http",
+      "tool_name": null,
+      "endpoint": "GET /api/cron/watch",
+      "input_schema": null,
+      "output_schema": null,
+      "auth": "Bearer CRON_SECRET (comparaison à temps constant, safeEquals) ; 401 si absent ou faux.",
+      "scopes": "Secret partagé unique (CRON_SECRET), sans scope.",
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "Veille hebdomadaire (le dimanche) pour l'analyste."
+        },
+        {
+          "kind": "send",
+          "detail": "Selon le résultat, e-mail à ADMIN_EMAIL."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "app/api/cron/watch/route.ts",
+        "lib/watch-server.ts",
+        "lib/watch.ts",
+        "tests/interfaces.test.ts"
+      ],
+      "known_limits": [
+        "runWatch n'a pas de test dédié (parseWatch et watchParagraph sont testés)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.cron.health",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "http",
+      "tool_name": null,
+      "endpoint": "GET /api/cron/health",
+      "input_schema": null,
+      "output_schema": null,
+      "auth": "Bearer CRON_SECRET (comparaison à temps constant, safeEquals) ; 401 si absent ou faux.",
+      "scopes": "Secret partagé unique (CRON_SECRET), sans scope.",
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "Surveille les intégrations et ouvre/clôt des incidents."
+        },
+        {
+          "kind": "send",
+          "detail": "Alerte (puis rappel toutes les 24 h) et e-mail « rétabli » à ADMIN_EMAIL uniquement."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "app/api/cron/health/route.ts",
+        "lib/integration-alerts-server.ts",
+        "tests/integration-alerts-server.test.ts",
+        "tests/integration-alerts.test.ts"
+      ],
+      "known_limits": [
+        "N'écrit qu'à Ben, même pendant l'arrêt général."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.cron.rates",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "implemented",
+      "transport": "http",
+      "tool_name": null,
+      "endpoint": "GET /api/cron/rates",
+      "input_schema": null,
+      "output_schema": null,
+      "auth": "Bearer CRON_SECRET (comparaison à temps constant, safeEquals) ; 401 si absent ou faux.",
+      "scopes": "Secret partagé unique (CRON_SECRET), sans scope.",
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "Met à jour les taux de change servant aux montants locaux indicatifs."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "app/api/cron/rates/route.ts",
+        "lib/pricing.ts",
+        "vercel.json",
+        "tests/pricing-local.test.ts"
+      ],
+      "known_limits": [
+        "Les montants locaux sont indicatifs ; la référence reste l'USD en centimes."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.tracking.events",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "http",
+      "tool_name": null,
+      "endpoint": "POST /api/track",
+      "input_schema": "app/api/track/route.ts#bodySchema",
+      "output_schema": "app/api/track/route.ts#ok",
+      "auth": "Public (navigateur), sans authentification ; cookie visiteur first-party cb_v (90 jours, httpOnly).",
+      "scopes": "Liste blanche CLIENT_EVENTS : les événements qui prouvent un paiement ou une réservation (paid, booking_done…) sont refusés depuis le navigateur.",
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "Écrit un événement de tunnel (funnel_events) ; ne lève jamais d'erreur bloquante."
+        }
+      ],
+      "idempotency": "Non idempotent : chaque appel ajoute un événement ; les rapports comptent des visiteurs distincts.",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "app/api/track/route.ts",
+        "lib/tracking/events.ts",
+        "lib/tracking/server.ts",
+        "tests/tracking.test.ts",
+        "docs/CONVERSION.md"
+      ],
+      "known_limits": [
+        "Aucune limite de débit : les comptes peuvent être gonflés par un client automatisé.",
+        "Les comptes administrateur ou de test ne sont pas exclus."
+      ]
+    },
+    {
+      "capability_id": "cissp.examboot.practice_test",
+      "namespaces": [
+        "cissp"
+      ],
+      "status": "tested",
+      "transport": "http",
+      "tool_name": null,
+      "endpoint": "POST /api/examboot/test",
+      "related_endpoints": [
+        "GET /api/examboot/test/[code]",
+        "GET /api/examboot/test/mine"
+      ],
+      "input_schema": "app/api/examboot/test/route.ts#bodySchema",
+      "output_schema": "lib/examboot/service.ts#TestLink",
+      "auth": "Public (visiteur) ; la clé EXAMBOOT_API_KEY reste côté serveur ; prospect reconnu par jeton signé (t, b) quand présent.",
+      "scopes": "n/a",
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "Crée ou réutilise un test d'entraînement ExamBoot (API v1) et l'enregistre (practice_tests)."
+        }
+      ],
+      "idempotency": "Réutilise un test existant pour le même visiteur/prospect et emplacement quand il est encore valable (lib/examboot/service.ts).",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "app/api/examboot/test/route.ts",
+        "lib/examboot/client.ts",
+        "lib/examboot/service.ts",
+        "tests/examboot.test.ts"
+      ],
+      "known_limits": [
+        "404 si EXAMBOOT_API_KEY n'est pas configurée.",
+        "Résultats relus par l'API ExamBoot (POLL_WINDOW_MINUTES = 30), jamais par sa base."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.assistant.public",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "http",
+      "tool_name": null,
+      "endpoint": "POST /api/assistant",
+      "related_endpoints": [
+        "POST /api/assistant/question"
+      ],
+      "input_schema": "app/api/assistant/question/route.ts#body",
+      "output_schema": "lib/assistant.ts#ANSWER_JSON_SCHEMA",
+      "auth": "Public (visiteur) ; la question transmise à Ben exige un consentement explicite (consent: true).",
+      "scopes": "n/a",
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "Conversation conservée CONVERSATION_DAYS = 30 jours ; question laissée à Ben (site_questions)."
+        }
+      ],
+      "idempotency": "unknown",
+      "rate_limit": "MAX_TURNS = 20 par conversation, MAX_TURNS_PER_IP_PER_DAY = 60, 3 questions par e-mail sur la fenêtre de la route.",
+      "approval_required": false,
+      "evidence": [
+        "app/api/assistant/route.ts",
+        "app/api/assistant/question/route.ts",
+        "lib/assistant.ts",
+        "lib/assistant-server.ts",
+        "tests/assistant.test.ts"
+      ],
+      "known_limits": [
+        "Appel d'IA payant, soumis au budget IA.",
+        "Ne répond qu'à partir des sources du site ; aucune action métier."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.receipts.accountant_export",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "http",
+      "tool_name": null,
+      "endpoint": "GET /admin/administratif/export?mois=AAAA-MM",
+      "input_schema": "lib/admin-records.ts#monthBounds",
+      "output_schema": "lib/admin-records.ts#accountantCsv",
+      "auth": "Session admin Auth.js (ADMIN_EMAIL) ; sinon redirection vers la connexion.",
+      "scopes": "n/a",
+      "read_or_write": "read",
+      "side_effects": [
+        {
+          "kind": "none",
+          "detail": "Lecture seule, aucune écriture métier (journal d'appel MCP seulement)."
+        }
+      ],
+      "idempotency": "Lecture sans effet : rejouable.",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "app/admin/administratif/export/route.ts",
+        "lib/admin-records.ts",
+        "tests/admin-records.test.ts"
+      ],
+      "known_limits": [
+        "Réservé à la session humaine de l'admin : pas utilisable par un agent ni par un autre service.",
+        "CSV français (point-virgule, virgule décimale, BOM)."
+      ]
+    },
+    {
+      "transport": "internal",
+      "tool_name": null,
+      "endpoint": null,
+      "scopes": "n/a (module interne, appelé par le serveur)",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "capability_id": "cisspbootcamp.cycle.engine",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "input_schema": "lib/cycle/rules.ts#strategySchema",
+      "output_schema": "lib/cycle/rules.ts#cycleOutputSchema",
+      "auth": "Appelé par le cron cycle (CRON_SECRET) ou par l'admin (/admin/cycle, session).",
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "Écrit le cycle hebdomadaire (objectifs, stratégie, plan daté, communication), mesure chaque jour, revoit le plan, clôt la semaine ; en mode on, brouillons de posts (MAX_DRAFTS_PER_CYCLE = 6)."
+        }
+      ],
+      "idempotency": "Un cycle par semaine (weekKey unique en base, weekly_cycles.week_key) ; runCycle ne réécrit pas un cycle existant.",
+      "approval_required": false,
+      "evidence": [
+        "lib/cycle/server.ts",
+        "lib/cycle/rules.ts",
+        "lib/cycle/measure.ts",
+        "lib/cycle/adjust-server.ts",
+        "lib/cycle/report-server.ts",
+        "lib/cycle/publish-server.ts",
+        "tests/cycle-server.test.ts",
+        "tests/cycle-rules.test.ts",
+        "tests/cycle-adjust.test.ts",
+        "tests/cycle-report.test.ts"
+      ],
+      "known_limits": [
+        "Le cadre stratégique (objectifs, contraintes, priorités, heures, budget publicitaire) se règle seulement dans l'admin (saveStrategy, /admin/cycle).",
+        "Les objectifs de remplissage des cohortes sont fixés par le code (curveObjectives), pas par le modèle.",
+        "Semaines en UTC (lundi 00:00 UTC)."
+      ]
+    },
+    {
+      "transport": "internal",
+      "tool_name": null,
+      "endpoint": null,
+      "scopes": "n/a (module interne, appelé par le serveur)",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "capability_id": "cisspbootcamp.pilot.engine",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "input_schema": "lib/pilot/rules.ts#pilotSettingsSchema",
+      "output_schema": "lib/pilot/rules.ts#PILOT_RUN_STATUS",
+      "auth": "Appelé par le cron pilot (CRON_SECRET) ou par « Lancer maintenant » dans /admin/pilote (session). Agit sous l'identité MCP « pilot » (PILOT_CLIENT_ID).",
+      "read_or_write": "request",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "Appelle les outils read et write autorisés par son mode (pilotAllows)."
+        },
+        {
+          "kind": "proposal",
+          "detail": "Prépare des demandes ; la délégation décide."
+        },
+        {
+          "kind": "send",
+          "detail": "Rapport du passage à ADMIN_EMAIL."
+        }
+      ],
+      "idempotency": "Un passage automatique par jour UTC, atomique (marque pilot:<jour>:new sur site_settings) ; une reprise au plus (pilot:<jour>:resume) ; jamais deux passages simultanés (bail pilot:run).",
+      "approval_required": false,
+      "evidence": [
+        "lib/pilot/server.ts",
+        "lib/pilot/agent.ts",
+        "lib/pilot/rules.ts",
+        "tests/pilot.test.ts"
+      ],
+      "known_limits": [
+        "La consigne (brief, 2000 caractères) et le mode (off, trial, on) se règlent seulement dans l'admin.",
+        "Pas d'entrée externe d'ordre ou de mission (voir cisspbootcamp.cycle.external_order_intake)."
+      ]
+    },
+    {
+      "transport": "internal",
+      "tool_name": null,
+      "endpoint": null,
+      "scopes": "n/a (module interne, appelé par le serveur)",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "capability_id": "batisseur_entreprises.pipeline",
+      "namespaces": [
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "input_schema": "lib/enterprise.ts#requestSchema",
+      "output_schema": "lib/enterprise.ts#proposalSchema",
+      "auth": "Formulaire public /ia/entreprises (consentement horodaté) ; pages client par jeton opaque (appel, acompte) ; admin par session.",
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "Demande, appel de cadrage (BookingKind enterprise, 30 min), proposition (numéro DEV), acompte (référence CE-)."
+        },
+        {
+          "kind": "send",
+          "detail": "E-mails à ADMIN_EMAIL et au client (accusé d'acompte)."
+        },
+        {
+          "kind": "payment_state",
+          "detail": "Acompte payé par Stripe (webhook) ou confirmé par Ben : statut won, reçu."
+        }
+      ],
+      "idempotency": "Acompte : référence unique, déjà payé → alreadyPaid ; reçu unique par source.",
+      "approval_required": false,
+      "evidence": [
+        "lib/enterprise-server.ts",
+        "lib/enterprise.ts",
+        "app/(public)/ia/entreprises/page.tsx",
+        "app/(public)/ia/entreprises/appel/[token]/page.tsx",
+        "app/(public)/ia/entreprises/acompte/[token]/page.tsx",
+        "app/admin/entreprises/[id]/page.tsx",
+        "tests/enterprise.test.ts",
+        "tests/mcp-offers.test.ts"
+      ],
+      "known_limits": [
+        "Pas de test unitaire de createRequest, bookEnterpriseCall, startDepositCheckout ni markDepositPaid (simulé dans tests/mcp-offers.test.ts).",
+        "Le solde après acompte et les mensualités ne sont pas encaissés par l'application."
+      ]
+    },
+    {
+      "transport": "internal",
+      "tool_name": null,
+      "endpoint": null,
+      "scopes": "n/a (module interne, appelé par le serveur)",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "capability_id": "cissp.quotes.pipeline",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation"
+      ],
+      "status": "tested",
+      "input_schema": "lib/quotes.ts#quoteSchema",
+      "output_schema": "lib/offer.ts#offerSchema",
+      "auth": "Formulaire public /entreprises (consentement horodaté) ; offre préparée dans l'admin (/admin/devis/offre, session).",
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "Demande de devis de formation d'équipe (certification cissp, cc, ia ou « à définir »), offre de service numérotée DEV-."
+        },
+        {
+          "kind": "send",
+          "detail": "À la demande : notification à ADMIN_EMAIL et accusé de réception au demandeur."
+        }
+      ],
+      "idempotency": "unknown",
+      "approval_required": false,
+      "evidence": [
+        "lib/quotes.ts",
+        "lib/quotes-options.ts",
+        "lib/offer.ts",
+        "app/(public)/entreprises/page.tsx",
+        "app/admin/devis/page.tsx",
+        "tests/quotes.test.ts",
+        "tests/offer.test.ts"
+      ],
+      "known_limits": [
+        "Pas de prise de rendez-vous ni de paiement en ligne liés au devis (voir capacités missing).",
+        "Offre en USD entiers, imprimée en PDF et envoyée par Ben.",
+        "Le commentaire du schéma Prisma (certification « cissp | cc | both ») ne mentionne pas « ia », pourtant accepté par lib/quotes-options.ts."
+      ]
+    },
+    {
+      "transport": "internal",
+      "tool_name": null,
+      "endpoint": null,
+      "scopes": "n/a (module interne, appelé par le serveur)",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "capability_id": "cisspbootcamp.company_requests.inbox",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "input_schema": "lib/company-requests.ts#companyRequests",
+      "output_schema": "lib/company-requests.ts#CompanyRequest",
+      "auth": "Admin (/admin/demandes, session) ; même lecture par l'outil MCP company_requests.",
+      "read_or_write": "read",
+      "side_effects": [
+        {
+          "kind": "none",
+          "detail": "Lecture seule, aucune écriture métier (journal d'appel MCP seulement)."
+        }
+      ],
+      "idempotency": "Fonction pure.",
+      "approval_required": false,
+      "evidence": [
+        "lib/company-requests.ts",
+        "app/admin/demandes/page.tsx",
+        "tests/company-requests.test.ts"
+      ],
+      "known_limits": [
+        "Deux enregistrements distincts (QuoteRequest et EnterpriseRequest) lus dans une seule liste, par programme ; aucune fusion de données."
+      ]
+    },
+    {
+      "transport": "internal",
+      "tool_name": null,
+      "endpoint": null,
+      "scopes": "n/a (module interne, appelé par le serveur)",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "capability_id": "cissp.examboot.client",
+      "namespaces": [
+        "cissp",
+        "cc"
+      ],
+      "status": "tested",
+      "input_schema": "lib/examboot/v1.ts#NewTest",
+      "output_schema": "lib/examboot/client.ts#TestResults",
+      "auth": "Clé de plateforme EXAMBOOT_API_KEY (en-têtes X-API-KEY et Authorization Bearer), serveur à serveur ; EXAMBOOT_BASE_URL.",
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "Crée des tests chez ExamBoot (tests d'entraînement, évaluations par domaine) et lit leurs résultats."
+        }
+      ],
+      "idempotency": "unknown",
+      "approval_required": false,
+      "evidence": [
+        "lib/examboot/client.ts",
+        "lib/examboot/v1.ts",
+        "lib/examboot/service.ts",
+        "lib/evaluations-server.ts",
+        "tests/examboot.test.ts",
+        "tests/evaluations.test.ts"
+      ],
+      "known_limits": [
+        "Client sortant de l'API documentée d'ExamBoot ; aucun accès à sa base.",
+        "Fonction désactivée sans clé (examBootEnabled)."
+      ]
+    },
+    {
+      "status": "missing",
+      "transport": "none",
+      "tool_name": null,
+      "endpoint": null,
+      "output_schema": null,
+      "scopes": "unknown",
+      "rate_limit": null,
+      "idempotency": "unknown",
+      "capability_id": "cisspbootcamp.cycle.external_order_intake",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "input_schema": {
+        "$comment": "Contrat proposé (non implémenté), voir README.md « Ordre externe → cycle local ».",
+        "type": "object",
+        "required": [
+          "schema_version",
+          "order_id",
+          "namespace",
+          "objective",
+          "due_at",
+          "allowed_action",
+          "expected_evidence",
+          "idempotency_key"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "1.0"
+          },
+          "order_id": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "namespace": {
+            "enum": [
+              "cissp",
+              "cc",
+              "batisseur_formation",
+              "batisseur_entreprises"
+            ]
+          },
+          "objective": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "metric": {
+            "enum": [
+              "analyses",
+              "diagnostics",
+              "calls",
+              "paid",
+              "visitors",
+              "posts",
+              "cohort_paid"
+            ]
+          },
+          "target": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cohort_ref": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "due_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "segment": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "budget_limit": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "currency": {
+                "const": "USD"
+              },
+              "unit": {
+                "const": "cents"
+              }
+            }
+          },
+          "allowed_action": {
+            "enum": [
+              "observe",
+              "draft",
+              "request"
+            ]
+          },
+          "expected_evidence": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80
+          }
+        },
+        "additionalProperties": false
+      },
+      "auth": "unknown (à définir : identité de service distincte, autorisée par Ben)",
+      "read_or_write": "request",
+      "side_effects": [
+        {
+          "kind": "proposal",
+          "detail": "Proposé : l'ordre deviendrait une demande en attente que Ben accepte ; accepté, il serait versé dans le cadre du cycle ou la consigne du pilote. Aucun effet direct."
+        }
+      ],
+      "approval_required": true,
+      "evidence": [
+        "lib/cycle/rules.ts",
+        "lib/cycle/server.ts",
+        "lib/pilot/rules.ts",
+        "lib/mcp/requests.ts",
+        "docs/enterprise-integration/README.md"
+      ],
+      "known_limits": [
+        "N'existe pas : aucun outil ni endpoint ne modifie le cadre stratégique, les objectifs de la semaine ou la consigne du pilote depuis l'extérieur.",
+        "Doit réutiliser la file de demandes MCP et le cycle existant, sans nouvel orchestrateur."
+      ]
+    },
+    {
+      "status": "missing",
+      "transport": "none",
+      "tool_name": null,
+      "endpoint": null,
+      "output_schema": null,
+      "scopes": "unknown",
+      "rate_limit": null,
+      "idempotency": "unknown",
+      "capability_id": "cisspbootcamp.metrics.snapshot",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "input_schema": null,
+      "auth": "unknown",
+      "read_or_write": "read",
+      "side_effects": [
+        {
+          "kind": "none",
+          "detail": "Proposé : lecture seule."
+        }
+      ],
+      "approval_required": false,
+      "evidence": [
+        "docs/enterprise-integration/metrics.v1.json",
+        "docs/enterprise-integration/COMMON.md"
+      ],
+      "known_limits": [
+        "Aucun endpoint ne renvoie le snapshot normalisé de COMMON.md ; les métriques sont lisibles par plusieurs outils MCP (weekly_cycle, funnel_report, payments_overview, pilot_overview…) dans leurs propres formats."
+      ]
+    },
+    {
+      "status": "missing",
+      "transport": "none",
+      "tool_name": null,
+      "endpoint": null,
+      "output_schema": null,
+      "scopes": "unknown",
+      "rate_limit": null,
+      "idempotency": "unknown",
+      "capability_id": "cisspbootcamp.mcp.per_tool_scopes",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "input_schema": null,
+      "auth": "OAuth MCP existant",
+      "read_or_write": "read",
+      "side_effects": [
+        {
+          "kind": "none",
+          "detail": "Proposé : restriction d'accès, sans effet métier."
+        }
+      ],
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/oauth.ts",
+        "app/api/mcp/route.ts",
+        "lib/blog-permissions.ts"
+      ],
+      "known_limits": [
+        "Le seul scope OAuth est admin ; la restriction existe par mode de client (lecture seule / lecture et actions), par niveau d'outil, par délégation des demandes, par permission de supervision des courriels et par scopes blog. Pas d'allowlist d'outils par client hors de ces mécanismes."
+      ]
+    },
+    {
+      "status": "missing",
+      "transport": "none",
+      "tool_name": null,
+      "endpoint": null,
+      "output_schema": null,
+      "scopes": "unknown",
+      "rate_limit": null,
+      "idempotency": "unknown",
+      "capability_id": "cissp.quotes.scoping_call",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation"
+      ],
+      "input_schema": null,
+      "auth": "unknown",
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "none",
+          "detail": "N'existe pas."
+        }
+      ],
+      "approval_required": false,
+      "evidence": [
+        "lib/quotes.ts",
+        "lib/enterprise-server.ts"
+      ],
+      "known_limits": [
+        "Contrairement au Bâtisseur IA Entreprises (appel de cadrage par jeton), une demande de devis CISSP/CC n'a pas de rendez-vous lié : l'échange se fait hors application."
+      ]
+    },
+    {
+      "status": "missing",
+      "transport": "none",
+      "tool_name": null,
+      "endpoint": null,
+      "output_schema": null,
+      "scopes": "unknown",
+      "rate_limit": null,
+      "idempotency": "unknown",
+      "capability_id": "cissp.quotes.online_payment",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation"
+      ],
+      "input_schema": null,
+      "auth": "unknown",
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "none",
+          "detail": "N'existe pas."
+        }
+      ],
+      "approval_required": true,
+      "evidence": [
+        "lib/quotes.ts",
+        "lib/offer.ts"
+      ],
+      "known_limits": [
+        "Un devis d'équipe gagné n'est pas encaissé par l'application ; les participants peuvent être inscrits par request_direct_registration (paiement reçu hors application, validation de Ben)."
+      ]
+    },
+    {
+      "status": "missing",
+      "transport": "none",
+      "tool_name": null,
+      "endpoint": null,
+      "output_schema": null,
+      "scopes": "unknown",
+      "rate_limit": null,
+      "idempotency": "unknown",
+      "capability_id": "batisseur_entreprises.balance_and_delivery",
+      "namespaces": [
+        "batisseur_entreprises"
+      ],
+      "input_schema": null,
+      "auth": "unknown",
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "none",
+          "detail": "N'existe pas."
+        }
+      ],
+      "approval_required": true,
+      "evidence": [
+        "lib/enterprise.ts",
+        "lib/enterprise-server.ts"
+      ],
+      "known_limits": [
+        "Après l'acompte : ni encaissement du solde, ni facturation mensuelle de la marche « autopilot » (monthly), ni suivi de livraison dans l'application ; le statut won est terminal."
+      ]
+    },
+    {
+      "status": "missing",
+      "transport": "none",
+      "tool_name": null,
+      "endpoint": null,
+      "output_schema": null,
+      "scopes": "unknown",
+      "rate_limit": null,
+      "idempotency": "unknown",
+      "capability_id": "cisspbootcamp.payments.refunds",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "input_schema": null,
+      "auth": "unknown",
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "none",
+          "detail": "N'existe pas."
+        }
+      ],
+      "approval_required": true,
+      "evidence": [
+        "prisma/schema.prisma",
+        "app/api/webhooks/stripe/route.ts"
+      ],
+      "known_limits": [
+        "Le statut refunded existe dans RegistrationStatus mais aucun code ne le pose ; un remboursement fait chez Stripe n'est pas reflété dans les métriques."
+      ]
+    }
+  ]
+}

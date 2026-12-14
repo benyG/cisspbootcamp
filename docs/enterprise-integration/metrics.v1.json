@@ -1,0 +1,985 @@
+{
+  "schema_version": "1.0",
+  "product": "cisspbootcamp",
+  "namespaces": [
+    "cissp",
+    "cc",
+    "batisseur_formation",
+    "batisseur_entreprises"
+  ],
+  "generated_on": "2026-12-13",
+  "conventions": {
+    "kind": "flow (sur une période) | stock (à observed_at) | rate (ratio ou état dérivé) | config (valeur de catalogue ou de document, pas un revenu) | estimate (calculé, non observé) | not_applicable",
+    "status": "missing | implemented | tested | live_verified (aucune métrique n'est live_verified dans ce dépôt public)",
+    "money": "USD de référence ; unit précise USD_cents ou USD entiers ; aucun montant réel dans ce fichier.",
+    "time": "Dates UTC ; bornes inclusives/exclusives telles que codées (gte, lte, lt).",
+    "snapshot": "Pour un snapshot normalisé (COMMON.md), une métrique non calculée vaut null avec status unavailable, jamais 0."
+  },
+  "metrics": [
+    {
+      "metric_id": "cisspbootcamp.cycle.analyses",
+      "namespaces": [
+        "cissp",
+        "cc"
+      ],
+      "kind": "flow",
+      "status": "tested",
+      "definition": "Analyses de profil CISSP et CC faites : nombre de réponses au scanner créées.",
+      "unit": "count",
+      "currency": null,
+      "period_semantics": "Flux sur la semaine en cours : de lundi 00:00 UTC (inclus, gte) jusqu'à l'instant de la mesure (inclus, lte). Mesuré chaque jour et stocké par date dans weekly_cycles.measurements ; la dernière mesure de la semaine fait foi pour le bilan.",
+      "source": "lib/cycle/measure.ts#measureWeek ; table scanner_responses (created_at)",
+      "population": "Toutes les réponses au scanner (CISSP et CC).",
+      "exclusions": "Aucune exclusion codée : les comptes de l'administrateur ou de test sont comptés comme les autres.",
+      "limitations": [
+        "Compte des réponses, pas des personnes : un prospect peut refaire l'analyse.",
+        "Clé de METRICS : analyses."
+      ],
+      "exposed_by": [
+        "weekly_cycle (MCP)",
+        "Admin › Cycle"
+      ],
+      "evidence": [
+        "lib/cycle/measure.ts",
+        "lib/cycle/rules.ts",
+        "tests/cycle-server.test.ts",
+        "tests/cycle-rules.test.ts"
+      ]
+    },
+    {
+      "metric_id": "batisseur_formation.cycle.diagnostics",
+      "namespaces": [
+        "batisseur_formation"
+      ],
+      "kind": "flow",
+      "status": "tested",
+      "definition": "Diagnostics d'automatisation (Bâtisseur IA) faits : nombre de diagnostics créés.",
+      "unit": "count",
+      "currency": null,
+      "period_semantics": "Flux sur la semaine en cours : de lundi 00:00 UTC (inclus, gte) jusqu'à l'instant de la mesure (inclus, lte). Mesuré chaque jour et stocké par date dans weekly_cycles.measurements ; la dernière mesure de la semaine fait foi pour le bilan.",
+      "source": "lib/cycle/measure.ts#measureWeek ; table ia_diagnostics (created_at)",
+      "population": "Tous les diagnostics Bâtisseur IA.",
+      "exclusions": "Aucune exclusion codée : les comptes de l'administrateur ou de test sont comptés comme les autres.",
+      "limitations": [
+        "Compte des diagnostics, pas des personnes.",
+        "Clé de METRICS : diagnostics."
+      ],
+      "exposed_by": [
+        "weekly_cycle (MCP)"
+      ],
+      "evidence": [
+        "lib/cycle/measure.ts",
+        "lib/cycle/rules.ts",
+        "tests/cycle-server.test.ts",
+        "tests/cycle-rules.test.ts"
+      ]
+    },
+    {
+      "metric_id": "cisspbootcamp.cycle.calls",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "kind": "flow",
+      "status": "tested",
+      "definition": "Appels réservés : rendez-vous créés sur la période, hors statut cancelled, tous types confondus (discovery, consulting, enterprise, ia_call).",
+      "unit": "count",
+      "currency": null,
+      "period_semantics": "Flux sur la semaine en cours : de lundi 00:00 UTC (inclus, gte) jusqu'à l'instant de la mesure (inclus, lte). Mesuré chaque jour et stocké par date dans weekly_cycles.measurements ; la dernière mesure de la semaine fait foi pour le bilan. Date de référence : création de la réservation, pas date de l'appel.",
+      "source": "lib/cycle/measure.ts#measureWeek ; table bookings (created_at, status)",
+      "population": "Toutes les réservations non annulées.",
+      "exclusions": "Réservations annulées (status cancelled). Aucune exclusion codée : les comptes de l'administrateur ou de test sont comptés comme les autres.",
+      "limitations": [
+        "Mélange appels découverte gratuits, séances de conseil payées, appels de cadrage Entreprises et appels Bâtisseur IA.",
+        "Une réservation annulée après la mesure du jour sort du compte des mesures suivantes."
+      ],
+      "exposed_by": [
+        "weekly_cycle (MCP)"
+      ],
+      "evidence": [
+        "lib/cycle/measure.ts",
+        "lib/cycle/rules.ts",
+        "tests/cycle-server.test.ts",
+        "tests/cycle-rules.test.ts"
+      ]
+    },
+    {
+      "metric_id": "cisspbootcamp.cycle.paid",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation"
+      ],
+      "kind": "flow",
+      "status": "tested",
+      "definition": "Inscriptions payées : inscriptions en cohorte passées au statut paid dont le premier (ou seul) versement a été confirmé sur la période.",
+      "unit": "count",
+      "currency": null,
+      "period_semantics": "Flux sur la semaine en cours : de lundi 00:00 UTC (inclus, gte) jusqu'à l'instant de la mesure (inclus, lte). Mesuré chaque jour et stocké par date dans weekly_cycles.measurements ; la dernière mesure de la semaine fait foi pour le bilan. Date de référence : paidAt.",
+      "source": "lib/cycle/measure.ts#measureWeek ; table registrations (status = paid, paid_at)",
+      "population": "Inscriptions des programmes cissp, cc et ia.",
+      "exclusions": "Inscriptions pending, pending_manual et refunded. Aucune exclusion codée : les comptes de l'administrateur ou de test sont comptés comme les autres.",
+      "limitations": [
+        "Compte des places (inscriptions), pas des personnes uniques ni des montants.",
+        "Ne compte ni séances de conseil ni acomptes Entreprises.",
+        "Le statut paid ne vient que d'un webhook Stripe vérifié, d'une confirmation Netticket revérifiée côté serveur ou d'une confirmation de Ben."
+      ],
+      "exposed_by": [
+        "weekly_cycle (MCP)"
+      ],
+      "evidence": [
+        "lib/cycle/measure.ts",
+        "lib/cycle/rules.ts",
+        "tests/cycle-server.test.ts",
+        "tests/cycle-rules.test.ts"
+      ]
+    },
+    {
+      "metric_id": "cisspbootcamp.cycle.cohort_paid",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation"
+      ],
+      "kind": "flow",
+      "status": "tested",
+      "definition": "Places payées pour une cohorte donnée sur la période (objectif de courbe fixé par le code, clé cohort_paid:<cohortId>).",
+      "unit": "count",
+      "currency": null,
+      "period_semantics": "Flux sur la semaine en cours : de lundi 00:00 UTC (inclus, gte) jusqu'à l'instant de la mesure (inclus, lte). Mesuré chaque jour et stocké par date dans weekly_cycles.measurements ; la dernière mesure de la semaine fait foi pour le bilan. Date de référence : paidAt.",
+      "source": "lib/cycle/measure.ts#measureWeek ; lib/cycle/rules.ts#curveObjectives ; table registrations",
+      "population": "Inscriptions payées de chaque cohorte visée par un objectif de courbe.",
+      "exclusions": "Aucune exclusion codée : les comptes de l'administrateur ou de test sont comptés comme les autres.",
+      "limitations": [
+        "Seules les cohortes ayant un objectif de courbe cette semaine sont mesurées."
+      ],
+      "exposed_by": [
+        "weekly_cycle (MCP)"
+      ],
+      "evidence": [
+        "lib/cycle/measure.ts",
+        "lib/cycle/rules.ts",
+        "tests/cycle-server.test.ts",
+        "tests/cycle-rules.test.ts"
+      ]
+    },
+    {
+      "metric_id": "cisspbootcamp.cycle.visitors",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "kind": "flow",
+      "status": "tested",
+      "definition": "Visiteurs venus d'un post suivi : visiteurs distincts (cookie) ayant au moins un événement de tunnel portant un utm_content.",
+      "unit": "distinct_visitors",
+      "currency": null,
+      "period_semantics": "Flux sur la semaine en cours : de lundi 00:00 UTC (inclus, gte) jusqu'à l'instant de la mesure (inclus, lte). Mesuré chaque jour et stocké par date dans weekly_cycles.measurements ; la dernière mesure de la semaine fait foi pour le bilan.",
+      "source": "lib/cycle/measure.ts#measureWeek ; table funnel_events (visitor_id, utm_content)",
+      "population": "Navigateurs avec cookie visiteur cb_v.",
+      "exclusions": "Événements sans visitor_id (côté serveur, webhooks). Aucune exclusion codée : les comptes de l'administrateur ou de test sont comptés comme les autres.",
+      "limitations": [
+        "Un visiteur = un cookie (90 jours) : plusieurs appareils comptent plusieurs fois ; cookies refusés ou effacés non suivis.",
+        "Les événements navigateur ne sont pas limités en débit (POST /api/track)."
+      ],
+      "exposed_by": [
+        "weekly_cycle (MCP)"
+      ],
+      "evidence": [
+        "lib/cycle/measure.ts",
+        "lib/cycle/rules.ts",
+        "tests/cycle-server.test.ts",
+        "tests/cycle-rules.test.ts",
+        "app/api/track/route.ts"
+      ]
+    },
+    {
+      "metric_id": "cisspbootcamp.cycle.posts",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "kind": "flow",
+      "status": "tested",
+      "definition": "Posts publiés : posts marketing dont la date de publication tombe dans la période, tous réseaux.",
+      "unit": "count",
+      "currency": null,
+      "period_semantics": "Flux sur la semaine en cours : de lundi 00:00 UTC (inclus, gte) jusqu'à l'instant de la mesure (inclus, lte). Mesuré chaque jour et stocké par date dans weekly_cycles.measurements ; la dernière mesure de la semaine fait foi pour le bilan. Date de référence : publishedAt.",
+      "source": "lib/cycle/measure.ts#measureWeek ; table marketing_posts (published_at)",
+      "population": "Posts de la bibliothèque marketing (LinkedIn, Facebook, Instagram…).",
+      "exclusions": "Articles de blog (table distincte).",
+      "limitations": [
+        "publishedAt peut être posé par Ben (« Publié avec ») pour un post publié hors application."
+      ],
+      "exposed_by": [
+        "weekly_cycle (MCP)"
+      ],
+      "evidence": [
+        "lib/cycle/measure.ts",
+        "lib/cycle/rules.ts",
+        "tests/cycle-server.test.ts",
+        "tests/cycle-rules.test.ts"
+      ]
+    },
+    {
+      "metric_id": "cisspbootcamp.cycle.objective_progress",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "kind": "rate",
+      "status": "tested",
+      "definition": "Avancement d'un objectif de la semaine : attendu = cible × (jour + 1) / 7 (ligne droite, lundi = jour 0) ; état reached si compte ≥ cible, ahead si ≥ 1,2 × attendu, on_track si ≥ 0,8 × attendu, sinon behind.",
+      "unit": "state (reached | ahead | on_track | behind) et ratio 0–1",
+      "currency": null,
+      "period_semantics": "Observé à l'instant de la mesure, sur la semaine UTC en cours.",
+      "source": "lib/cycle/rules.ts#progressOf",
+      "population": "Objectifs du cycle de la semaine (5 au plus, plus les objectifs de courbe des cohortes).",
+      "exclusions": "Aucune.",
+      "limitations": [
+        "Hypothèse linéaire sur 7 jours, sans saisonnalité intra-semaine."
+      ],
+      "exposed_by": [
+        "weekly_cycle (MCP)",
+        "Admin › Cycle"
+      ],
+      "evidence": [
+        "lib/cycle/rules.ts",
+        "tests/cycle-rules.test.ts"
+      ]
+    },
+    {
+      "metric_id": "cisspbootcamp.funnel.step_visitors",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "kind": "flow",
+      "status": "tested",
+      "definition": "Pour chaque événement de tunnel (landing_view, scanner_start, scanner_submit, result_view, booking_done, offer_view, paid…), nombre de personnes distinctes : COUNT(DISTINCT COALESCE(visitor_id, 'lead:' || lead_id)). Taux depuis l'étape précédente et variation contre la semaine d'avant (buildFunnel).",
+      "unit": "distinct_visitors_or_leads ; taux en %",
+      "currency": null,
+      "period_semantics": "Flux sur [now − 7 j, now) comparé à [now − 14 j, now − 7 j) ; bornes basses incluses (gte), hautes exclues (lt).",
+      "source": "lib/tracking/report.ts#tunnelReport ; lib/tracking/events.ts#buildFunnel ; table funnel_events",
+      "population": "Tous les événements enregistrés (navigateur et serveur).",
+      "exclusions": "Aucune exclusion codée : les comptes de l'administrateur ou de test sont comptés comme les autres.",
+      "limitations": [
+        "Un même humain peut compter sous un cookie puis sous son lead_id.",
+        "Les événements serveur (paid, booking_done) héritent de l'UTM de premier contact du prospect.",
+        "Calculs purs testés ; requêtes SQL non testées."
+      ],
+      "exposed_by": [
+        "funnel_report (MCP)",
+        "Admin › Tunnel"
+      ],
+      "evidence": [
+        "lib/tracking/report.ts",
+        "lib/tracking/events.ts",
+        "lib/tracking/server.ts",
+        "tests/tracking.test.ts",
+        "docs/CONVERSION.md"
+      ]
+    },
+    {
+      "metric_id": "cisspbootcamp.funnel.program_top",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation"
+      ],
+      "kind": "flow",
+      "status": "implemented",
+      "definition": "Haut de tunnel par programme, en personnes distinctes : CISSP (visites landing, analyses, appels réservés), CC (visites de la page CC), IA (visites Bâtisseur IA, diagnostics).",
+      "unit": "distinct_visitors_or_leads",
+      "currency": null,
+      "period_semantics": "Flux sur [since, until) choisis par l'appelant (rapport du lundi : semaine écoulée) ; since inclus, until exclu.",
+      "source": "lib/pilotage-server.ts#programFunnels ; table funnel_events",
+      "population": "Événements de tunnel des trois programmes.",
+      "exclusions": "Aucune exclusion codée : les comptes de l'administrateur ou de test sont comptés comme les autres.",
+      "limitations": [
+        "Aucune étape de paiement par programme dans ce découpage."
+      ],
+      "exposed_by": [
+        "Rapport du lundi (e-mail à Ben)"
+      ],
+      "evidence": [
+        "lib/pilotage-server.ts",
+        "tests/pilotage-report.test.ts"
+      ]
+    },
+    {
+      "metric_id": "cisspbootcamp.funnel.sources",
+      "namespaces": [
+        "cissp",
+        "cc"
+      ],
+      "kind": "flow",
+      "status": "implemented",
+      "definition": "Par utm_source (10 premières) : visites (visiteurs distincts landing_view), analyses (leads distincts scanner_submit), payés (leads distincts paid). Même découpage par pays (analyses, payés).",
+      "unit": "distinct_visitors / distinct_leads",
+      "currency": null,
+      "period_semantics": "Flux sur [now − 7 j, now) comparé à [now − 14 j, now − 7 j) ; bornes basses incluses (gte), hautes exclues (lt).",
+      "source": "lib/tracking/report.ts#tunnelReport ; table funnel_events",
+      "population": "Événements de tunnel ayant une source ou un pays.",
+      "exclusions": "Aucune exclusion codée : les comptes de l'administrateur ou de test sont comptés comme les autres.",
+      "limitations": [
+        "Attribution au premier contact (UTM du prospect recopiée sur les événements serveur).",
+        "Tronqué aux 10 premières sources et pays."
+      ],
+      "exposed_by": [
+        "funnel_report (MCP)",
+        "Admin › Tunnel"
+      ],
+      "evidence": [
+        "lib/tracking/report.ts",
+        "lib/tracking/server.ts"
+      ]
+    },
+    {
+      "metric_id": "cissp.examboot.practice_tests",
+      "namespaces": [
+        "cissp"
+      ],
+      "kind": "flow",
+      "status": "implemented",
+      "definition": "Tests d'entraînement ExamBoot par emplacement : commencés, terminés et score moyen (%) des terminés, d'après les résultats relus par l'API ExamBoot.",
+      "unit": "count ; percent",
+      "currency": null,
+      "period_semantics": "Flux sur [now − 7 j, now) comparé à [now − 14 j, now − 7 j) ; bornes basses incluses (gte), hautes exclues (lt).",
+      "source": "lib/tracking/report.ts#tunnelReport ; table practice_tests, synchronisée par lib/examboot/service.ts",
+      "population": "Tests créés par l'application (visiteurs et prospects).",
+      "exclusions": "Aucune exclusion codée : les comptes de l'administrateur ou de test sont comptés comme les autres.",
+      "limitations": [
+        "Un résultat n'est connu qu'après relecture par l'API ExamBoot (fenêtre de POLL_WINDOW_MINUTES = 30 et balayage par le cron).",
+        "Données d'ExamBoot lues par son API seulement."
+      ],
+      "exposed_by": [
+        "funnel_report (MCP)"
+      ],
+      "evidence": [
+        "lib/tracking/report.ts",
+        "lib/examboot/service.ts",
+        "tests/examboot.test.ts"
+      ]
+    },
+    {
+      "metric_id": "cisspbootcamp.cohort.gauge",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation"
+      ],
+      "kind": "stock",
+      "status": "tested",
+      "definition": "Jauge d'une cohorte : capacity, confirmed (inscriptions payées, plafonné à la capacité), held (places gardées actives), preEngaged (oui au scanner sans paiement), remaining = capacity − confirmed − held ; pourcentages arrondis.",
+      "unit": "seats ; percent",
+      "currency": null,
+      "period_semantics": "Stock observé à l'instant de la lecture (observed_at).",
+      "source": "lib/cohorts.ts#buildGauge ; tables cohorts, registrations, seat_holds",
+      "population": "Chaque cohorte.",
+      "exclusions": "Aucune exclusion codée : les comptes de l'administrateur ou de test sont comptés comme les autres.",
+      "limitations": [
+        "preEngaged est une déclaration d'intention, pas un engagement."
+      ],
+      "exposed_by": [
+        "list_cohorts (MCP)",
+        "page publique de la cohorte",
+        "Admin › Cohortes"
+      ],
+      "evidence": [
+        "lib/cohorts.ts",
+        "tests/cohorts.test.ts",
+        "tests/public-cohort.test.ts"
+      ]
+    },
+    {
+      "metric_id": "cisspbootcamp.pilotage.cohort_curve",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation"
+      ],
+      "kind": "stock",
+      "status": "tested",
+      "definition": "Pour chaque cohorte en campagne (planned, open ou full, à venir) : places payées à ce jour, part attendue sur la courbe cible (TARGET_CURVE, de J−60 à la clôture des admissions), état, et prévision à la clôture prolongeant le rythme des 21 derniers jours (borné entre le déjà payé et le double de l'objectif).",
+      "unit": "seats ; share 0–1",
+      "currency": null,
+      "period_semantics": "Stock à observed_at ; le rythme est un flux sur les PACE_WINDOW_DAYS = 21 derniers jours (MIN_PACE_DAYS = 7).",
+      "source": "lib/pilotage.ts#pilot ; lib/pilotage-server.ts#loadPilotCohorts",
+      "population": "Cohortes planned/open/full dont le début est aujourd'hui ou plus tard (PILOT_COHORTS = 8 au plus).",
+      "exclusions": "Inscriptions non payées comptées à part (pendingRecent).",
+      "limitations": [
+        "La prévision est une estimation linéaire, pas une observation."
+      ],
+      "exposed_by": [
+        "pilot_overview (MCP)",
+        "Admin › Pilotage",
+        "rapport du lundi"
+      ],
+      "evidence": [
+        "lib/pilotage.ts",
+        "lib/pilotage-server.ts",
+        "tests/pilotage.test.ts",
+        "tests/pilotage-report.test.ts"
+      ]
+    },
+    {
+      "metric_id": "cisspbootcamp.receipts.amount_received",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "kind": "flow",
+      "status": "tested",
+      "definition": "Montant encaissé : somme de receipts.amount_usd (« USD cents actually received with this payment ») des reçus dont paid_at tombe dans le mois. Un reçu par paiement : inscription, solde, séance de conseil, acompte Entreprises.",
+      "unit": "USD_cents",
+      "currency": "USD",
+      "period_semantics": "Flux mensuel UTC : [1er du mois 00:00, 1er du mois suivant 00:00) (gte / lt), monthBounds.",
+      "source": "lib/admin-records.ts#accountantCsv ; app/admin/administratif/export/route.ts ; table receipts",
+      "population": "Tous les paiements ayant un reçu numéroté (REC-).",
+      "exclusions": "Paiements sans reçu au moment de la lecture.",
+      "limitations": [
+        "Meilleure approximation du revenu réel dans l'application, mais : pas de remboursements (aucun code ne pose refunded) ; un paiement manuel vaut le montant déclaré ; un paiement Netticket vaut la valeur USD du palier (ticket vendu en XAF), pas un montant converti reçu ; frais des prestataires non déduits.",
+        "Reçus manquants rattrapés par le cron (issueMissingReceipts) pour inscriptions, soldes et conseil seulement : un reçu d'acompte Entreprises en échec n'est pas rattrapé.",
+        "Total calculé seulement dans l'export CSV du comptable (session admin), pas exposé par MCP."
+      ],
+      "exposed_by": [
+        "Admin › Administratif › export CSV"
+      ],
+      "evidence": [
+        "lib/admin-records.ts",
+        "lib/admin-records-server.ts",
+        "app/admin/administratif/export/route.ts",
+        "tests/admin-records.test.ts",
+        "tests/admin-records-server.test.ts",
+        "tests/receipt.test.ts"
+      ]
+    },
+    {
+      "metric_id": "cisspbootcamp.payments.first_payments_cash",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation"
+      ],
+      "kind": "flow",
+      "status": "implemented",
+      "definition": "« encaisse » de payments_overview : somme de (amountUsd − balanceUsd) des inscriptions payées dont paidAt ≥ now − days, c'est-à-dire le premier (ou seul) versement.",
+      "unit": "USD (formaté depuis des centimes)",
+      "currency": "USD",
+      "period_semantics": "Flux sur [now − days, now] avec days de 1 à 365 (défaut 30) ; borne basse incluse (gte), pas de borne haute.",
+      "source": "lib/mcp/tools.ts#payments_overview ; table registrations (amount_usd, balance_usd, paid_at)",
+      "population": "Inscriptions en cohorte (cissp, cc, ia).",
+      "exclusions": "Soldes (second versement) payés sur la période ; séances de conseil ; acomptes Entreprises ; inscriptions non payées.",
+      "limitations": [
+        "amountUsd est le montant dû après remise promotionnelle et crédit de conseil.",
+        "Pas de remboursements.",
+        "Différent de cisspbootcamp.receipts.amount_received ; ne pas additionner les deux."
+      ],
+      "exposed_by": [
+        "payments_overview (MCP)"
+      ],
+      "evidence": [
+        "lib/mcp/tools.ts",
+        "prisma/schema.prisma"
+      ]
+    },
+    {
+      "metric_id": "cisspbootcamp.payments.balances_due",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation"
+      ],
+      "kind": "stock",
+      "status": "implemented",
+      "definition": "Soldes encore dus (paiement en deux fois) : inscriptions payées avec balanceUsd > 0 et balancePaidAt nul ; montant = balanceUsd.",
+      "unit": "USD_cents (formaté en USD par l'outil)",
+      "currency": "USD",
+      "period_semantics": "Stock à observed_at.",
+      "source": "lib/mcp/tools.ts#payments_overview ; table registrations",
+      "population": "Inscriptions payées en deux fois.",
+      "exclusions": "Inscriptions non payées.",
+      "limitations": [
+        "Créance attendue, pas un encaissement."
+      ],
+      "exposed_by": [
+        "payments_overview (MCP)"
+      ],
+      "evidence": [
+        "lib/mcp/tools.ts",
+        "lib/installments.ts",
+        "tests/installments.test.ts"
+      ]
+    },
+    {
+      "metric_id": "cisspbootcamp.payments.pending_manual",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation"
+      ],
+      "kind": "stock",
+      "status": "implemented",
+      "definition": "Paiements manuels à confirmer : inscriptions au statut pending_manual.",
+      "unit": "count",
+      "currency": null,
+      "period_semantics": "Stock à observed_at.",
+      "source": "lib/mcp/tools.ts#payments_overview ; lib/analyst/snapshot.ts#buildSnapshot ; table registrations",
+      "population": "Inscriptions déclarées payées hors application, en attente de Ben.",
+      "exclusions": "Aucune.",
+      "limitations": [
+        "Ce n'est ni un paiement ni un revenu tant que Ben n'a pas confirmé."
+      ],
+      "exposed_by": [
+        "payments_overview (MCP)",
+        "action_queue (MCP)"
+      ],
+      "evidence": [
+        "lib/mcp/tools.ts",
+        "lib/analyst/snapshot.ts"
+      ]
+    },
+    {
+      "metric_id": "cisspbootcamp.catalog.program_price",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation"
+      ],
+      "kind": "config",
+      "status": "tested",
+      "definition": "Prix catalogue par palier de pays : CISSP dans pricing_tiers.amount_usd (0 = sur demande), CC et IA dans program_prices.amount_usd, séances de conseil dans service_prices.amount_usd ; versements du paiement en deux fois (installment_usd).",
+      "unit": "USD_cents",
+      "currency": "USD",
+      "period_semantics": "Valeur de configuration à observed_at (pas un flux).",
+      "source": "lib/pricing.ts ; tables pricing_tiers, program_prices, service_prices",
+      "population": "Paliers de pays configurés.",
+      "exclusions": "Remises promotionnelles et tarif de lancement (appliqués au paiement).",
+      "limitations": [
+        "Prix nominal : ce n'est pas un revenu. Le revenu réel est dans receipts.",
+        "Montant local affiché indicatif (taux du cron rates)."
+      ],
+      "exposed_by": [
+        "settings_overview (MCP)",
+        "pages publiques de prix"
+      ],
+      "evidence": [
+        "lib/pricing.ts",
+        "prisma/schema.prisma",
+        "tests/pricing.test.ts",
+        "tests/pricing-local.test.ts"
+      ]
+    },
+    {
+      "metric_id": "batisseur_entreprises.catalog.package_price",
+      "namespaces": [
+        "batisseur_entreprises"
+      ],
+      "kind": "config",
+      "status": "tested",
+      "definition": "Prix catalogue des marches Bâtisseur IA Entreprises par zone (africaUsd, intlUsd), avec indicateurs « dès » (from) et mensuel (monthly).",
+      "unit": "USD_cents",
+      "currency": "USD",
+      "period_semantics": "Valeur de configuration à observed_at.",
+      "source": "lib/enterprise.ts#priceOf ; SiteSetting enterprise_offer",
+      "population": "Marches et offre souveraine du catalogue.",
+      "exclusions": "Aucune.",
+      "limitations": [
+        "Prix de départ (« dès ») pour certaines marches : le prix convenu est celui de la proposition."
+      ],
+      "exposed_by": [
+        "page /ia/entreprises",
+        "company_requests (MCP)"
+      ],
+      "evidence": [
+        "lib/enterprise.ts",
+        "tests/enterprise.test.ts"
+      ]
+    },
+    {
+      "metric_id": "batisseur_entreprises.proposal.totals",
+      "namespaces": [
+        "batisseur_entreprises"
+      ],
+      "kind": "config",
+      "status": "tested",
+      "definition": "Totaux d'une proposition : onceUsd (marches ponctuelles), monthlyUsd (abonnement), depositUsd (moitié du ponctuel, ou premier mois s'il n'y a que l'abonnement), balanceUsd (reste du ponctuel). Matériel (hardwareUsd) hors total.",
+      "unit": "USD_cents",
+      "currency": "USD",
+      "period_semantics": "Valeur d'un document (proposition) à sa date d'émission.",
+      "source": "lib/enterprise.ts#proposalTotals ; enterprise_requests.proposal",
+      "population": "Demandes Entreprises ayant une proposition enregistrée.",
+      "exclusions": "Matériel du client.",
+      "limitations": [
+        "Montant proposé, pas un revenu : seul l'acompte payé est encaissé par l'application."
+      ],
+      "exposed_by": [
+        "company_requests (MCP)",
+        "Admin › Entreprises"
+      ],
+      "evidence": [
+        "lib/enterprise.ts",
+        "tests/enterprise.test.ts"
+      ]
+    },
+    {
+      "metric_id": "batisseur_entreprises.deposits.paid",
+      "namespaces": [
+        "batisseur_entreprises"
+      ],
+      "kind": "flow",
+      "status": "implemented",
+      "definition": "Acomptes Entreprises encaissés : enterprise_requests.deposit_usd des demandes dont deposit_paid_at tombe dans la période (Stripe vérifié ou confirmation de Ben).",
+      "unit": "USD_cents",
+      "currency": "USD",
+      "period_semantics": "Flux ; aucune période ni agrégat n'est calculé par le code : à dériver de deposit_paid_at ou des reçus kind enterprise.",
+      "source": "lib/enterprise-server.ts#markDepositPaid ; table enterprise_requests ; table receipts",
+      "population": "Demandes Bâtisseur IA Entreprises.",
+      "exclusions": "Acomptes demandés non payés.",
+      "limitations": [
+        "Déjà inclus dans cisspbootcamp.receipts.amount_received (ne pas additionner).",
+        "Un paiement Stripe inférieur à l'acompte attendu n'est pas enregistré (payment_amount_mismatch)."
+      ],
+      "exposed_by": [
+        "company_requests (MCP)",
+        "Admin › Entreprises"
+      ],
+      "evidence": [
+        "lib/enterprise-server.ts",
+        "tests/mcp-offers.test.ts"
+      ]
+    },
+    {
+      "metric_id": "cissp.quotes.offer_total",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation"
+      ],
+      "kind": "config",
+      "status": "tested",
+      "definition": "Total d'une offre de formation d'équipe : participants × prix unitaire par programme (CISSP, CC, IA), offerLines.",
+      "unit": "USD (unités entières, pas des centimes)",
+      "currency": "USD",
+      "period_semantics": "Valeur d'un document (offre) à sa date d'émission, valable validDays jours.",
+      "source": "lib/offer.ts#offerLines ; quote_requests.offer",
+      "population": "Demandes de devis ayant une offre enregistrée.",
+      "exclusions": "Aucune.",
+      "limitations": [
+        "Montant proposé, jamais encaissé par l'application.",
+        "Unité différente du reste de l'application (USD entiers)."
+      ],
+      "exposed_by": [
+        "company_requests (MCP)",
+        "Admin › Devis"
+      ],
+      "evidence": [
+        "lib/offer.ts",
+        "tests/offer.test.ts"
+      ]
+    },
+    {
+      "metric_id": "batisseur_entreprises.pipeline.requests_by_status",
+      "namespaces": [
+        "batisseur_entreprises"
+      ],
+      "kind": "stock",
+      "status": "tested",
+      "definition": "Nombre de demandes Bâtisseur IA Entreprises par statut : new, call, proposal, won, lost (toHandle = new ; closed = won ou lost).",
+      "unit": "count",
+      "currency": null,
+      "period_semantics": "Stock à observed_at.",
+      "source": "lib/company-requests.ts#companyRequests ; table enterprise_requests",
+      "population": "Toutes les demandes Entreprises.",
+      "exclusions": "Aucune.",
+      "limitations": [
+        "Compte des demandes, pas des organisations uniques.",
+        "Aucune valeur de pipeline n'est calculée (voir cisspbootcamp.pipeline.value)."
+      ],
+      "exposed_by": [
+        "company_requests (MCP)",
+        "Admin › Demandes"
+      ],
+      "evidence": [
+        "lib/company-requests.ts",
+        "lib/enterprise.ts",
+        "tests/company-requests.test.ts"
+      ]
+    },
+    {
+      "metric_id": "cissp.quotes.requests_by_status",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation"
+      ],
+      "kind": "stock",
+      "status": "tested",
+      "definition": "Nombre de demandes de devis de formation par statut : new, sent, won, lost.",
+      "unit": "count",
+      "currency": null,
+      "period_semantics": "Stock à observed_at.",
+      "source": "lib/company-requests.ts#companyRequests ; table quote_requests",
+      "population": "Toutes les demandes de devis de formation d'équipe (CISSP, CC, Bâtisseur IA).",
+      "exclusions": "Aucune.",
+      "limitations": [
+        "won est posé à la main et n'implique aucun encaissement."
+      ],
+      "exposed_by": [
+        "company_requests (MCP)",
+        "Admin › Demandes"
+      ],
+      "evidence": [
+        "lib/company-requests.ts",
+        "lib/quotes-options.ts",
+        "tests/company-requests.test.ts"
+      ]
+    },
+    {
+      "metric_id": "cisspbootcamp.leads.new",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "kind": "flow",
+      "status": "tested",
+      "definition": "Nouveaux prospects : fiches créées sur les 7 derniers jours, comparées aux 7 jours précédents.",
+      "unit": "count (fiches uniques par e-mail)",
+      "currency": null,
+      "period_semantics": "Flux sur [now − 7 j, now] (gte) contre [now − 14 j, now − 7 j) (gte / lt).",
+      "source": "lib/analyst/snapshot.ts#buildSnapshot ; table leads (created_at)",
+      "population": "Toutes les fiches prospects (une par e-mail).",
+      "exclusions": "Aucune exclusion codée : les comptes de l'administrateur ou de test sont comptés comme les autres.",
+      "limitations": [
+        "Une fiche est une personne au sens de l'e-mail ; une personne avec deux e-mails compte deux fois.",
+        "Toutes marques confondues : un même prospect CISSP et Bâtisseur IA est une seule fiche."
+      ],
+      "exposed_by": [
+        "analyst_report (MCP)",
+        "action_queue (MCP, leadsThisWeek)"
+      ],
+      "evidence": [
+        "lib/analyst/snapshot.ts",
+        "tests/analyst.test.ts"
+      ]
+    },
+    {
+      "metric_id": "cisspbootcamp.leads.hot_open",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "kind": "stock",
+      "status": "tested",
+      "definition": "Prospects chauds ouverts : heatScore ≥ HOT_LEAD_THRESHOLD (60), non désinscrits, statut ni registered ni lost (tièdes : 30 ≤ heatScore < 60).",
+      "unit": "count",
+      "currency": null,
+      "period_semantics": "Stock à observed_at.",
+      "source": "lib/analyst/snapshot.ts#buildSnapshot ; lib/scoring.ts (seuils)",
+      "population": "Fiches prospects.",
+      "exclusions": "Désinscrits, inscrits, perdus. Aucune exclusion codée : les comptes de l'administrateur ou de test sont comptés comme les autres.",
+      "limitations": [
+        "Score calculé par règles (lib/scoring.ts), sans IA ; seuils modifiables par Ben."
+      ],
+      "exposed_by": [
+        "analyst_report (MCP)"
+      ],
+      "evidence": [
+        "lib/analyst/snapshot.ts",
+        "lib/scoring.ts",
+        "tests/scoring.test.ts",
+        "tests/analyst.test.ts"
+      ]
+    },
+    {
+      "metric_id": "cisspbootcamp.marketing.post_attribution",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "kind": "flow",
+      "status": "tested",
+      "definition": "Par post (utm_content = code du post) : visiteurs, prospects (analyses ou contacts), appels, places payées ; regroupés par support, format, canal ou pilier, avec un taux par post jugé fiable à partir de MIN_POSTS = 3 posts.",
+      "unit": "count",
+      "currency": null,
+      "period_semantics": "Flux sur [since, until) (topPosts : gte / lt) ; l'attribution groupée lit 90 jours pour le cycle.",
+      "source": "lib/marketing/attribution.ts#resultsBy ; lib/pilotage-server.ts#topPosts ; tables funnel_events, leads",
+      "population": "Posts ayant un lien suivi.",
+      "exclusions": "Aucune exclusion codée : les comptes de l'administrateur ou de test sont comptés comme les autres.",
+      "limitations": [
+        "Attribution au premier contact du prospect (utm_content de la fiche).",
+        "Comptes réels, jamais estimés ; un post publié hors application doit être marqué publié par Ben."
+      ],
+      "exposed_by": [
+        "marketing_overview (MCP)",
+        "weekly_cycle (MCP)",
+        "rapport du lundi"
+      ],
+      "evidence": [
+        "lib/marketing/attribution.ts",
+        "lib/pilotage-server.ts",
+        "tests/attribution.test.ts",
+        "tests/pilotage-report.test.ts"
+      ]
+    },
+    {
+      "metric_id": "cisspbootcamp.ads.campaign_metrics",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "kind": "rate",
+      "status": "tested",
+      "definition": "Par campagne payante : dépense déclarée, visites, prospects, places payées, revenueCents = somme des amountUsd des inscriptions payées dont le prospect porte l'utm_campaign de la campagne ; coûts par visite, prospect et inscrit ; returnRatio = revenueCents / dépense ; verdict selon la part du coût d'un inscrit dans son prix (≤ 15 % good, ≤ 35 % watch).",
+      "unit": "USD_cents ; ratio",
+      "currency": "USD",
+      "period_semantics": "Cumul depuis le début de la campagne, à observed_at.",
+      "source": "lib/ads.ts#adMetrics ; lib/ads-server.ts ; tables ad_campaigns, registrations, leads",
+      "population": "Campagnes déclarées par ad_campaigns.",
+      "exclusions": "Aucune.",
+      "limitations": [
+        "Dépense saisie à la main (pas d'intégration régie).",
+        "revenueCents est la valeur totale due des places (solde éventuel compris), pas l'encaissé.",
+        "Aucun verdict sous AD_MIN_SPEND_CENTS = 5 000 (50 USD)."
+      ],
+      "exposed_by": [
+        "ads_and_promos (MCP)",
+        "Admin › Publicité"
+      ],
+      "evidence": [
+        "lib/ads.ts",
+        "lib/ads-server.ts",
+        "tests/ads.test.ts"
+      ]
+    },
+    {
+      "metric_id": "cisspbootcamp.ai.spend_month",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "kind": "estimate",
+      "status": "tested",
+      "definition": "Dépense IA du mois : somme des coûts estimés de chaque appel d'IA journalisé (actions_log type ai_usage), calculés depuis les jetons consommés et la grille AI_PRICES, par fonction.",
+      "unit": "USD (décimal, pas des centimes)",
+      "currency": "USD",
+      "period_semantics": "Flux sur le mois budgétaire UTC en cours : depuis le 1er 00:00 UTC (gte) jusqu'à maintenant.",
+      "source": "lib/ai-usage-server.ts#aiSpendThisMonth ; lib/ai-usage.ts#costUsd",
+      "population": "Appels d'IA instrumentés.",
+      "exclusions": "Appels non instrumentés.",
+      "limitations": [
+        "Estimation à partir d'une grille de prix codée, pas la facture des fournisseurs.",
+        "Sert de garde-fou (arrêt des appels au budget, alertes à 80 et 100 %)."
+      ],
+      "exposed_by": [
+        "settings_overview (MCP)",
+        "Admin › Garde-fous"
+      ],
+      "evidence": [
+        "lib/ai-usage-server.ts",
+        "lib/ai-usage.ts",
+        "tests/guardrails.test.ts"
+      ]
+    },
+    {
+      "metric_id": "cisspbootcamp.mrr",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "kind": "not_applicable",
+      "status": "missing",
+      "definition": "Revenu récurrent mensuel. Non applicable : l'activité vend des places en cohorte, des séances et des projets, pas d'abonnements facturés par l'application.",
+      "unit": "USD_cents",
+      "currency": "USD",
+      "period_semantics": "Serait un stock à observed_at ; non calculé.",
+      "source": null,
+      "population": null,
+      "exclusions": null,
+      "limitations": [
+        "La marche « autopilot » du catalogue Entreprises est mensuelle (monthly) mais seul le premier mois peut être encaissé comme acompte ; aucune facturation récurrente n'existe. Valeur à publier : null, statut unavailable."
+      ],
+      "exposed_by": [],
+      "evidence": [
+        "lib/enterprise.ts",
+        "lib/enterprise-server.ts"
+      ]
+    },
+    {
+      "metric_id": "cisspbootcamp.pipeline.value",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "kind": "not_applicable",
+      "status": "missing",
+      "definition": "Valeur du pipeline commercial (somme pondérée ou non des propositions ouvertes). Non calculée par le code.",
+      "unit": "USD_cents",
+      "currency": "USD",
+      "period_semantics": "Serait un stock à observed_at.",
+      "source": null,
+      "population": null,
+      "exclusions": null,
+      "limitations": [
+        "Dérivable de batisseur_entreprises.proposal.totals (centimes) et cissp.quotes.offer_total (USD entiers) : unités à harmoniser avant toute somme."
+      ],
+      "exposed_by": [],
+      "evidence": [
+        "lib/enterprise.ts",
+        "lib/offer.ts"
+      ]
+    },
+    {
+      "metric_id": "cisspbootcamp.customers.unique",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "kind": "not_applicable",
+      "status": "missing",
+      "definition": "Clients uniques payants. Non calculé : les métriques comptent des inscriptions, commandes ou reçus.",
+      "unit": "count",
+      "currency": null,
+      "period_semantics": "Serait un stock à observed_at.",
+      "source": null,
+      "population": null,
+      "exclusions": null,
+      "limitations": [
+        "Ne pas additionner inscriptions, séances et acomptes comme des personnes ; la clé de personne disponible est la fiche prospect (e-mail)."
+      ],
+      "exposed_by": [],
+      "evidence": [
+        "prisma/schema.prisma"
+      ]
+    }
+  ]
+}

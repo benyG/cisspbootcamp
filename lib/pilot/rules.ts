@@ -60,6 +60,36 @@ export function pilotAllows(mode: PilotMode, tool: { name: string; level: "read"
   return mode === "on" || tool.level === "read";
 }
 
+/** Run statuses: incomplete = cut by the turn or tool-call limit (its report says so); stopped = budget or general stop. */
+export const PILOT_RUN_STATUS = ["running", "done", "incomplete", "stopped", "failed"] as const;
+
+export type TodayRun = { trigger: string; status: string; actions: number };
+
+export type PilotPlan =
+  | { kind: "none"; reason: string }
+  | { kind: "new" | "resume" | "admin"; maxToolCalls: number };
+
+/**
+ * What the tick should do today (EBOS P0-1), pure. One run of the day
+ * (« new »); if it died (failed: crash, timeout, service error) one
+ * « resume », which only gets the tool calls the day has left, so the
+ * daily ceiling holds; a run that finished, was cut at its limit or
+ * stopped by the budget is not resumed (tomorrow's run takes over from the
+ * plan). Ben's « Lancer maintenant » (admin) is a voluntary relaunch with
+ * its own ceiling; it still never runs beside another run.
+ */
+export function pilotPlan(now: Date, today: TodayRun[], force = false): PilotPlan {
+  if (force) return { kind: "admin", maxToolCalls: PILOT_MAX_TOOL_CALLS };
+  if (now.getUTCHours() < PILOT_HOUR_UTC) return { kind: "none", reason: "before_hour" };
+  if (!today.length) return { kind: "new", maxToolCalls: PILOT_MAX_TOOL_CALLS };
+  const last = today[today.length - 1]!;
+  if (last.status === "running") return { kind: "none", reason: "running" };
+  if (last.status !== "failed") return { kind: "none", reason: `last_${last.status}` };
+  if (today.some((r) => r.trigger === "resume")) return { kind: "none", reason: "resumed_once" };
+  const left = PILOT_MAX_TOOL_CALLS - today.reduce((n, r) => n + r.actions, 0);
+  return left > 0 ? { kind: "resume", maxToolCalls: left } : { kind: "none", reason: "ceiling_reached" };
+}
+
 /** A run is due once a day, after PILOT_HOUR_UTC, when none started today (UTC). */
 export function pilotDue(now: Date, lastStartedAt: Date | null): boolean {
   if (now.getUTCHours() < PILOT_HOUR_UTC) return false;

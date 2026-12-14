@@ -78,7 +78,8 @@ export async function editRequest(requestId: number, values: Record<string, stri
   const note = `Modifiée par Ben le ${now.toISOString().slice(0, 16).replace("T", " ")} UTC : la délégation ne s’applique plus.`;
   await prisma.mcpRequest.update({
     where: { id: requestId },
-    data: { payload: payload as object, summary: editedSummary(row.summary, before, after), reviewNote: row.reviewNote ? `${row.reviewNote}\n${note}` : note },
+    // Locked for Ben (EBOS audit P0-2): no agent `replaces` may rewrite his edit, and no delegation may decide it.
+    data: { payload: payload as object, summary: editedSummary(row.summary, before, after), reviewNote: row.reviewNote ? `${row.reviewNote}\n${note}` : note, humanReviewRequired: true },
   });
   await prisma.actionLog.create({ data: { type: "mcp_request_edited", payload: { requestId, kind: row.kind, before, after } } }).catch(() => undefined);
   return { ok: true, message: "Modification enregistrée." };

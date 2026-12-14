@@ -17,7 +17,7 @@ export const maxDuration = 300;
 export const metadata: Metadata = { title: "Pilote automatique", robots: { index: false, follow: false } };
 
 const when = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
-const STATUS: Record<string, string> = { running: "En cours", done: "Terminé", stopped: "Arrêté avant la fin", failed: "Échec" };
+const STATUS: Record<string, string> = { running: "En cours", done: "Terminé", incomplete: "Incomplet (plafond atteint)", stopped: "Arrêté (budget ou arrêt général)", failed: "Interrompu" };
 
 /**
  * The automatic pilot (Ben, 28/11): once a day, an AI agent moves the
@@ -67,7 +67,7 @@ export default async function PilotPage({ searchParams }: { searchParams: Promis
           const actions = (Array.isArray(r.actions) ? r.actions : []) as Array<{ tool: string; ok: boolean; args: string }>;
           return (
             <article key={r.id} className="rounded-xl border border-line bg-white p-4 text-sm">
-              <p className="text-xs font-semibold tracking-wide text-muted uppercase">N°{r.id} · {when.format(r.startedAt)} · {PILOT_MODE_LABEL[r.mode as keyof typeof PILOT_MODE_LABEL] ?? r.mode} · {r.trigger === "admin" ? "lancé par vous" : "automatique"} · {STATUS[r.status] ?? r.status}</p>
+              <p className="text-xs font-semibold tracking-wide text-muted uppercase">N°{r.id} · {when.format(r.startedAt)} · {PILOT_MODE_LABEL[r.mode as keyof typeof PILOT_MODE_LABEL] ?? r.mode} · {r.trigger === "admin" ? "lancé par vous" : r.trigger === "resume" ? "reprise automatique" : "automatique"} · {STATUS[r.status] ?? r.status}</p>
               {r.error && <p className="mt-2 rounded bg-red-50 px-2 py-1 text-red-800">{r.error}</p>}
               {r.report && <div className="mt-2 whitespace-pre-line break-words">{r.report}</div>}
               {actions.length > 0 && (

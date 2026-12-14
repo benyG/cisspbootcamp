@@ -4,6 +4,7 @@ import { PAYMENT_MODES, confirmBalance, confirmRegistrationPayment, confirmServi
 import type { OpResult } from "@/lib/admin-ops/leads";
 import { sendRemainingSessions } from "@/lib/cohort-sessions-send";
 import { prisma } from "@/lib/db";
+import { markKey, markOnce, readMark, readMarks, repointMark } from "@/lib/leases";
 import { sha256 } from "@/lib/mcp/oauth";
 import { sendCatchUp } from "@/lib/playbooks/catchup";
 
@@ -52,9 +53,10 @@ async function executeCore(kind: CoreKind, raw: unknown, now: Date): Promise<OpR
   switch (kind) {
     case "payment": {
       const p = PAYLOADS.payment.parse(raw);
-      if (p.target === "registration") return confirmRegistrationPayment(p.id, p.note, now);
+      // The note (« virement »…) stays in the request: it is not a transaction id, a unique column (EBOS P0-3).
+      if (p.target === "registration") return confirmRegistrationPayment(p.id, null, now);
       if (p.target === "balance") return confirmBalance(p.id, p.note, now);
-      return confirmServiceOrder(p.id, p.note, now);
+      return confirmServiceOrder(p.id, null, now);
     }
     case "registration": {
       const p = PAYLOADS.registration.parse(raw);
@@ -116,21 +118,115 @@ async function execute(kind: string, raw: unknown, now: Date): Promise<OpResult>
   return def.execute(def.payload.parse(raw) as never, now);
 }
 
-export async function createRequest(kind: RequestKind, payload: unknown, summary: string, clientName: string, now = new Date(), tool?: string) {
-  const def = REQUEST_REGISTRY[kind];
-  if (!def) throw new Error(`Type de demande inconnu : ${kind}`);
-  const data = def.payload.parse(payload);
-  const row = await prisma.mcpRequest.create({
-    data: { kind, payload: data as object, summary, clientName, tool: tool ?? null, expiresAt: new Date(now.getTime() + REQUEST_TTL_DAYS * 86_400_000) },
-    select: { id: true, expiresAt: true },
-  });
-  return row;
+/** Pure: JSON with its keys sorted, so the same arguments give the same text. */
+export function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (value && typeof value === "object") return `{${Object.keys(value).sort().filter((k) => (value as Record<string, unknown>)[k] !== undefined).map((k) => `${JSON.stringify(k)}:${canonicalJson((value as Record<string, unknown>)[k])}`).join(",")}}`;
+  return JSON.stringify(value) ?? "null";
 }
 
-/** Pure: why an agent may not amend this request, or null when it may. */
-export function revisionRefusal(row: { status: string; expiresAt: Date; clientName: string; kind: string; tool: string | null }, kind: string, clientName: string, tool: string | undefined, now: Date): string | null {
+/**
+ * Who prepared a request (EBOS: identity of agents). `clientId` is the
+ * authenticated, stable identifier: the OAuth client of the token
+ * (app/api/mcp/route.ts), or "pilot" for the in-process pilot, which no
+ * OAuth client can bear (theirs are `mcp_…`). `clientName` is only what Ben
+ * reads: names are chosen by the client, and not unique.
+ */
+export type RequestAuthor = { clientId: string; clientName: string };
+
+/**
+ * The author of a request, written with it in one transaction: until a
+ * `client_id` column is added (once preview builds no longer migrate the
+ * production base, see docs/enterprise-integration/verification.md), it
+ * lives in site_settings under `lease:mcpauthor:<id>`.
+ */
+export const authorMarkName = (requestId: number) => `mcpauthor:${requestId}`;
+
+/** The once-only mark of a request: same kind, same authenticated agent, same arguments. */
+export const requestMarkName = (kind: string, clientId: string, payload: unknown) => `mcpreq:${sha256(`${kind}|${clientId}|${canonicalJson(payload)}`).slice(0, 40)}`;
+
+/** A request still being written holds its mark this long before another call may take it over. */
+const PREPARING_MS = 60_000;
+
+/** Refusals an agent reads as they are (prepare.ts turns them into a tool error). */
+export class RequestRefused extends Error {}
+
+const DEDUPE_DOWN = "Vérification anti-doublon indisponible : aucune demande n'a été créée. Réessayez dans quelques minutes, après avoir vérifié list_requests.";
+const NO_IDENTITY = "Agent non identifié : une demande ne peut être préparée que par un client MCP authentifié.";
+
+/**
+ * The same request, prepared twice (a resumed pilot run, an agent that
+ * retries after a timeout), is one request (EBOS P0-1): an identical one
+ * still waiting for Ben is returned instead of a second. Atomic on
+ * site_settings' primary key; a decided or expired request frees its mark.
+ */
+async function claimRequestMark(name: string, now: Date, depth = 0): Promise<{ ok: true; seen?: Date } | { ok: false; requestId: number | null }> {
+  if (await markOnce(name, { requestId: null, at: now.toISOString() })) return { ok: true };
+  const mark = await readMark(name);
+  if (!mark) {
+    if (depth > 2) throw new Error("marque introuvable après conflit");
+    return claimRequestMark(name, now, depth + 1);
+  }
+  const requestId = typeof mark.value.requestId === "number" ? mark.value.requestId : null;
+  if (requestId) {
+    const r = await prisma.mcpRequest.findUnique({ where: { id: requestId }, select: { status: true, expiresAt: true } });
+    if (r && r.status === "pending" && r.expiresAt > now) return { ok: false, requestId };
+  } else if (now.getTime() - new Date(String(mark.value.at)).getTime() < PREPARING_MS) {
+    return { ok: false, requestId: null };
+  }
+  return (await repointMark(name, mark.updatedAt, { requestId: null, at: now.toISOString() })) ? { ok: true } : { ok: false, requestId: null };
+}
+
+/**
+ * Fail-closed (EBOS, Ben 13/12): when the duplicate check cannot run, no
+ * request is created. The request, its author and its dedupe mark are
+ * written in one transaction: none without the others.
+ */
+export async function createRequest(kind: RequestKind, payload: unknown, summary: string, author: RequestAuthor, now = new Date(), tool?: string): Promise<{ id: number; expiresAt: Date; duplicate?: true }> {
+  const def = REQUEST_REGISTRY[kind];
+  if (!def) throw new Error(`Type de demande inconnu : ${kind}`);
+  if (!author.clientId) throw new RequestRefused(NO_IDENTITY);
+  const data = def.payload.parse(payload);
+  const mark = requestMarkName(kind, author.clientId, data);
+  let claim: Awaited<ReturnType<typeof claimRequestMark>>;
+  try {
+    claim = await claimRequestMark(mark, now);
+  } catch (error) {
+    console.error("[mcp] dedupe", error instanceof Error ? error.message : error);
+    throw new RequestRefused(DEDUPE_DOWN);
+  }
+  if (!claim.ok) {
+    if (!claim.requestId) throw new RequestRefused("Une demande identique est en cours de préparation : vérifiez list_requests avant de la refaire.");
+    const existing = await prisma.mcpRequest.findUnique({ where: { id: claim.requestId }, select: { id: true, expiresAt: true } });
+    if (!existing) throw new RequestRefused(DEDUPE_DOWN);
+    return { ...existing, duplicate: true };
+  }
+  const at = now.toISOString();
+  return prisma.$transaction(async (tx) => {
+    const row = await tx.mcpRequest.create({
+      data: { kind, payload: data as object, summary, clientName: author.clientName, tool: tool ?? null, expiresAt: new Date(now.getTime() + REQUEST_TTL_DAYS * 86_400_000) },
+      select: { id: true, expiresAt: true },
+    });
+    await tx.siteSetting.create({ data: { key: markKey(authorMarkName(row.id)), value: { clientId: author.clientId, clientName: author.clientName, at } } });
+    await tx.siteSetting.update({ where: { key: markKey(mark) }, data: { value: { requestId: row.id, at } } });
+    return row;
+  });
+}
+
+/** The authenticated author of each request (absent: prepared before authors were recorded). */
+export async function requestAuthors(ids: number[]): Promise<Map<number, string>> {
+  const marks = await readMarks(ids.map(authorMarkName));
+  const out = new Map<number, string>();
+  for (const id of ids) {
+    const clientId = marks.get(authorMarkName(id))?.clientId;
+    if (typeof clientId === "string" && clientId) out.set(id, clientId);
+  }
+  return out;
+}
+
+/** Pure: why an agent may not amend this request, or null when it may (its author is checked apart, by id). */
+export function revisionRefusal(row: { status: string; expiresAt: Date; kind: string; tool: string | null }, kind: string, tool: string | undefined, now: Date): string | null {
   if (row.status !== "pending" || row.expiresAt <= now) return "Cette demande n'est plus en attente (déjà traitée, refusée ou expirée) : préparez-en une nouvelle, sans replaces.";
-  if (row.clientName !== clientName) return "Cette demande a été préparée par un autre agent : seul son auteur peut la modifier.";
   if (row.kind !== kind) return `Cette demande est de type « ${KIND_LABEL[row.kind] ?? row.kind} » : rappelez l'outil qui l'a préparée${row.tool ? ` (${row.tool})` : ""}, avec replaces.`;
   if (row.tool && tool && row.tool !== tool) return `Cette demande a été préparée par l'outil ${row.tool} : rappelez-le, avec replaces.`;
   return null;
@@ -139,26 +235,73 @@ export function revisionRefusal(row: { status: string; expiresAt: Date; clientNa
 /**
  * The agent amends its own pending request (Ben, 13/12: « je dois pouvoir lui
  * demander de modifier ça »): same kind, same checks as a new one, the same
- * request number, a fresh expiry; Ben sees that it was amended.
+ * request number, a fresh expiry; Ben sees that it was amended. Its author
+ * is the authenticated client id recorded with the request, never a name;
+ * a request without a recorded author, or an author that cannot be read,
+ * is not amended (fail-closed).
  */
-export async function reviseRequest(id: number, kind: RequestKind, payload: unknown, summary: string, clientName: string, now = new Date(), tool?: string) {
+export async function reviseRequest(id: number, kind: RequestKind, payload: unknown, summary: string, author: RequestAuthor, now = new Date(), tool?: string) {
   const def = REQUEST_REGISTRY[kind];
   if (!def) throw new Error(`Type de demande inconnu : ${kind}`);
-  const row = await prisma.mcpRequest.findUnique({ where: { id }, select: { status: true, expiresAt: true, clientName: true, kind: true, tool: true, reviewNote: true, revisions: true, humanReviewRequired: true } });
+  if (!author.clientId) return { ok: false as const, error: NO_IDENTITY };
+  const row = await prisma.mcpRequest.findUnique({ where: { id }, select: { status: true, expiresAt: true, kind: true, tool: true, payload: true, reviewNote: true, revisions: true, humanReviewRequired: true } });
   if (!row) return { ok: false as const, error: `Aucune demande n°${id}.` };
-  if (row.humanReviewRequired) return { ok: false as const, error: "Demande supervisée : utilisez edit_pending_email si vous avez la permission, ou demandez à Ben." };
-  const refusal = revisionRefusal(row, kind, clientName, tool, now);
+  if (row.humanReviewRequired) return { ok: false as const, error: "Demande verrouillée pour Ben (modifiée par lui ou supervisée) : un superviseur peut la corriger avec edit_pending_email ; sinon, demandez à Ben de la refuser, puis préparez-en une nouvelle." };
+  const refusal = revisionRefusal(row, kind, tool, now);
   if (refusal) return { ok: false as const, error: refusal };
+  let recorded: Record<string, unknown> | null;
+  try {
+    recorded = (await readMark(authorMarkName(id)))?.value ?? null;
+  } catch (error) {
+    console.error("[mcp] author", error instanceof Error ? error.message : error);
+    return { ok: false as const, error: "Auteur de la demande non vérifiable pour l'instant : réessayez dans quelques minutes." };
+  }
+  if (!recorded || typeof recorded.clientId !== "string") return { ok: false as const, error: "Auteur de cette demande non enregistré (préparée avant ce contrôle) : demandez à Ben de la refuser, puis préparez-en une nouvelle." };
+  if (recorded.clientId !== author.clientId) return { ok: false as const, error: "Cette demande a été préparée par un autre agent : seul son auteur peut la modifier." };
   const data = def.payload.parse(payload);
-  const note = `Modifiée par l'agent ${clientName} le ${now.toISOString().slice(0, 16).replace("T", " ")} UTC (version ${row.revisions + 2}).`;
-  // Claimed on its state: a request Ben decides meanwhile is not rewritten under him.
-  const updated = await prisma.mcpRequest.updateMany({
-    where: { id, status: "pending", humanReviewRequired: false },
-    data: { payload: data as object, summary, tool: tool ?? row.tool, revisions: { increment: 1 }, reviewNote: row.reviewNote ? `${row.reviewNote}\n${note}` : note, expiresAt: new Date(now.getTime() + REQUEST_TTL_DAYS * 86_400_000) },
+  const note = `Modifiée par l'agent ${author.clientName} le ${now.toISOString().slice(0, 16).replace("T", " ")} UTC (version ${row.revisions + 2}).`;
+  const expiresAt = new Date(now.getTime() + REQUEST_TTL_DAYS * 86_400_000);
+  // Its new words are a dedupe key like a new request's (EBOS): amended into the twin of
+  // another pending request, it would make two identical requests. That key is claimed
+  // first; its old key is released with the update, so the old words are free again.
+  const newName = requestMarkName(kind, author.clientId, data);
+  const oldName = requestMarkName(row.kind, author.clientId, row.payload);
+  let oldMark: Awaited<ReturnType<typeof readMark>> = null;
+  if (newName !== oldName) {
+    let claim: Awaited<ReturnType<typeof claimRequestMark>>;
+    try {
+      claim = await claimRequestMark(newName, now);
+      oldMark = await readMark(oldName);
+    } catch (error) {
+      console.error("[mcp] dedupe", error instanceof Error ? error.message : error);
+      return { ok: false as const, error: "Vérification anti-doublon indisponible : la demande n'a pas été modifiée. Réessayez dans quelques minutes." };
+    }
+    if (!claim.ok && claim.requestId !== id) {
+      return {
+        ok: false as const,
+        error: claim.requestId
+          ? `Une autre demande (n°${claim.requestId}) attend déjà Ben avec exactement ces arguments : modifiez plutôt celle-là, ou gardez celle-ci différente.`
+          : "Une demande identique est en cours de préparation : vérifiez list_requests avant de modifier celle-ci.",
+      };
+    }
+  }
+  const mark = markKey(newName);
+  const markValue = { requestId: id, at: now.toISOString() };
+  // Claimed on its state: a request Ben decides meanwhile is not rewritten under him. Its dedupe keys move with it.
+  const updated = await prisma.$transaction(async (tx) => {
+    const r = await tx.mcpRequest.updateMany({
+      where: { id, status: "pending", humanReviewRequired: false },
+      data: { payload: data as object, summary, tool: tool ?? row.tool, revisions: { increment: 1 }, reviewNote: row.reviewNote ? `${row.reviewNote}\n${note}` : note, expiresAt },
+    });
+    if (!r.count) return 0;
+    await tx.siteSetting.upsert({ where: { key: mark }, create: { key: mark, value: markValue }, update: { value: markValue } });
+    // Only if it still points here, unchanged since it was read.
+    if (oldMark && oldMark.value.requestId === id) await tx.siteSetting.deleteMany({ where: { key: markKey(oldName), updatedAt: oldMark.updatedAt } });
+    return r.count;
   });
-  if (!updated.count) return { ok: false as const, error: "Ben vient de traiter cette demande : préparez-en une nouvelle, sans replaces." };
-  await prisma.actionLog.create({ data: { type: "mcp_request_revised", payload: { requestId: id, kind, clientName } } }).catch(() => undefined);
-  return { ok: true as const, row: { id, expiresAt: new Date(now.getTime() + REQUEST_TTL_DAYS * 86_400_000) } };
+  if (!updated) return { ok: false as const, error: "Ben vient de traiter cette demande : préparez-en une nouvelle, sans replaces." };
+  await prisma.actionLog.create({ data: { type: "mcp_request_revised", payload: { requestId: id, kind, clientId: author.clientId, clientName: author.clientName } } }).catch(() => undefined);
+  return { ok: true as const, row: { id, expiresAt } };
 }
 
 /**

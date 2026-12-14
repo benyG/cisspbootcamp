@@ -45,7 +45,7 @@ export async function saveFrameAction(formData: FormData) {
 /** « Écrire le cycle maintenant »: Claude rewrites this week's cycle (it keeps the mode). */
 export async function writeCycleNowAction() {
   await requireAdmin();
-  const r = await generateCycle(new Date());
+  const r = await generateCycle(new Date(), undefined, { byBen: true });
   revalidatePath("/admin/cycle");
   if (!r.ok) back("erreur", r.error);
   else back("ok", `Cycle écrit : ${r.objectives} objectifs, ${r.actions} actions${r.drafts ? `, ${r.drafts} posts en brouillon` : ""}.${r.warning ? ` À noter : ${r.warning}` : ""}`);

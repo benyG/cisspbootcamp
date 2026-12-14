@@ -14,6 +14,8 @@ import { cohortTitle, loadPilotCohorts } from "@/lib/pilotage-server";
 import { CHANNELS as POST_CHANNELS, type Channel } from "@/lib/marketing/plan";
 import { draftPlannedPost } from "@/lib/marketing/rhythm";
 
+import { acquireLease, releaseLease } from "@/lib/leases";
+
 import { measureWeek } from "./measure";
 import { loadMemory } from "./memory-server";
 import { type CycleReport, memoryForPrompt } from "./report";
@@ -223,10 +225,47 @@ export type CycleResult = { ok: true; weekKey: string; objectives: number; actio
  * figures, the answer is cleaned (lib/cycle/rules.ts), stored, measured at
  * once; in « on » mode the plan's posts are drafted with ChatGPT.
  */
-export async function generateCycle(now = new Date(), mode?: CycleMode): Promise<CycleResult> {
+/** How long one writing of the cycle may hold the week (Claude, then ChatGPT for the drafts, within the function's 300 s). */
+export const CYCLE_WRITE_LEASE_MS = 10 * 60_000;
+/** After a failed writing, the cron waits this long before trying again (each try is a paid Claude call). */
+export const CYCLE_RETRY_MS = 60 * 60_000;
+export const cycleWriteLease = (weekKey: string) => `cycle:write:${weekKey}`;
+
+/**
+ * Writes (or rewrites) the week's cycle, one writer at a time (EBOS P0-1):
+ * two ticks, or a tick and Ben's « Réécrire », never write the same week
+ * together, which would draft its posts twice. A failure keeps the week's
+ * lease for CYCLE_RETRY_MS with its reason (the cron backs off; Ben's
+ * click does not wait) and is logged, so a missing cycle has a visible cause.
+ */
+export async function generateCycle(now = new Date(), mode?: CycleMode, opts: { byBen?: boolean } = {}): Promise<CycleResult> {
   const weekKey = cycleWeekKey(now);
   const current = mode ?? (await loadCycleSettings()).mode;
   if (current === "off") return { ok: false, error: "Le cycle est arrêté : choisissez Essai ou Actif." };
+  const holder = `${opts.byBen ? "ben" : "cron"}:${now.getTime()}:${Math.random().toString(36).slice(2, 8)}`;
+  let lease = await acquireLease(cycleWriteLease(weekKey), holder, CYCLE_WRITE_LEASE_MS, now);
+  // Ben does not wait for the cron's back-off; he still never writes beside a running writer.
+  if (!lease.ok && opts.byBen && lease.heldBy.state === "backoff") {
+    await releaseLease(cycleWriteLease(weekKey), lease.heldBy.holder);
+    lease = await acquireLease(cycleWriteLease(weekKey), holder, CYCLE_WRITE_LEASE_MS, now);
+  }
+  if (!lease.ok) {
+    return { ok: false, error: lease.heldBy.state === "backoff" ? `Dernier essai en échec (${lease.heldBy.note ?? "raison inconnue"}) : nouvel essai automatique après ${lease.heldBy.expiresAt.slice(11, 16)} UTC.` : "Le cycle de la semaine est déjà en cours d'écriture." };
+  }
+  const r = await writeCycle(weekKey, now, current).catch((error: unknown) => {
+    console.error("[cycle]", error);
+    return { ok: false as const, error: "L'écriture du cycle a échoué côté serveur." };
+  });
+  if (r.ok) {
+    await releaseLease(cycleWriteLease(weekKey), holder);
+  } else {
+    await releaseLease(cycleWriteLease(weekKey), holder, { keepMs: CYCLE_RETRY_MS, now, note: r.error, state: "backoff" });
+    await prisma.actionLog.create({ data: { type: "cycle_failed", payload: { weekKey, error: r.error.slice(0, 300), by: opts.byBen ? "ben" : "cron" } } }).catch(() => undefined);
+  }
+  return r;
+}
+
+async function writeCycle(weekKey: string, now: Date, current: Exclude<CycleMode, "off">): Promise<CycleResult> {
   if (!process.env.ANTHROPIC_API_KEY) return { ok: false, error: "La clé ANTHROPIC_API_KEY n'est pas configurée : la stratégie s'écrit avec Claude." };
   const gate = await aiBudgetGate("cycle", now);
   if (!gate.ok) return { ok: false, error: gate.error };
@@ -407,7 +446,7 @@ export async function benItemsDue(now = new Date()): Promise<PlanItem[]> {
  * The guardrails' general stop and the « cycle » switch are checked by
  * the caller.
  */
-export async function runCycle(now = new Date()): Promise<"off" | "written" | "measured" | "failed" | "waiting"> {
+export async function runCycle(now = new Date()): Promise<"off" | "written" | "measured" | "failed" | "waiting" | "busy"> {
   const { mode } = await loadCycleSettings();
   if (mode === "off") return "off";
   const weekKey = cycleWeekKey(now);
@@ -415,7 +454,11 @@ export async function runCycle(now = new Date()): Promise<"off" | "written" | "m
   if (!exists) {
     if (cycleDay(now) === 0 && now.getUTCHours() < CYCLE_HOUR_UTC) return "waiting";
     const r = await generateCycle(now, mode);
-    if (!r.ok) { console.error("[cycle]", r.error); return "failed"; }
+    if (!r.ok) {
+      console.error("[cycle]", r.error);
+      // Another writer, or the back-off after a failure: not a new failure.
+      return /déjà en cours|nouvel essai automatique/.test(r.error) ? "busy" : "failed";
+    }
     return "written";
   }
   return (await measureCycle(now)) ? "measured" : "failed";

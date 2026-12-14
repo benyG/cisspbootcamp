@@ -30,7 +30,10 @@ paiement → reçu PDF → place en cohorte.
 
 Rien à taper. Une fusion dans `main` déclenche Vercel, qui exécute
 `pnpm db:deploy && pnpm db:seed && pnpm build` (`vercel.json`) : migrations en
-attente, jeu de données de départ (idempotent), puis build.
+attente, jeu de données de départ (idempotent), puis build. Un build de
+prévisualisation (pull request) saute migrations et seed : il ne touche jamais
+la base de production (`scripts/db-guard.sh`), sauf si une base distincte lui
+est déclarée (`DATABASE_URL` en portée Preview et `PREVIEW_DATABASE_ISOLATED=1`).
 
 Vérifier après chaque déploiement :
 

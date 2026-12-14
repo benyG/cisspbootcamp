@@ -13,7 +13,7 @@
     "test:e2e": "playwright test",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "sh scripts/db-deploy.sh",
-    "db:seed": "tsx prisma/seed.ts",
+    "db:seed": "sh scripts/db-seed.sh",
     "db:studio": "prisma studio",
     "postinstall": "prisma generate"
   },

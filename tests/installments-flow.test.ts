@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => {
   const tx = {
-    registration: { update: vi.fn(), create: vi.fn(), count: vi.fn(async () => 1), deleteMany: vi.fn() },
+    registration: { update: vi.fn(), updateMany: vi.fn(async () => ({ count: 1 })), create: vi.fn(), count: vi.fn(async () => 1), deleteMany: vi.fn() },
     lead: { update: vi.fn() },
     serviceOrder: { findFirst: vi.fn(), update: vi.fn() },
     seatHold: { updateMany: vi.fn() },
@@ -83,7 +83,7 @@ describe("paiement en deux fois, parcours (Ben, 04/11)", () => {
     db.registration.findUnique.mockResolvedValue({ ...seat, status: "pending" });
     expect(await markRegistrationPaid({ reference: seat.reference, amountPaidUsdCents: 20_000, paidAt: now })).toMatchObject({ ok: false });
     expect(await markRegistrationPaid({ reference: seat.reference, amountPaidUsdCents: 31_000, paidAt: now })).toEqual({ ok: true, alreadyPaid: false });
-    expect(db.tx.registration.update.mock.calls[0][0].data.status).toBe("paid");
+    expect((db.tx.registration.updateMany.mock.calls[0] as unknown as [{ data: { status: string } }])[0].data.status).toBe("paid");
     const email = mail.sendEmail.mock.calls[0][0];
     expect(email.text).toContain("premier versement de 310 USD");
     expect(email.text).toContain("Le second versement, 310 USD, est à régler avant le premier jour, le samedi 23 janvier");
