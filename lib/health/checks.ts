@@ -269,8 +269,8 @@ export const CHECKS: Check[] = [
       const wake = resolveWake(row?.value);
       const now = new Date();
       const { verdict, lastFrequentAt } = wakeVerdict(wake, now);
-      if (verdict === "ok") return { status: "ok", detail: `Passage toutes les 15 min (GitHub), dernier ${ago(lastFrequentAt, now)}. Passage quotidien Vercel : ${ago(wake.lastVercelAt, now)}.` };
-      if (verdict === "warn") return { status: "warn", alert: true, cause: "stalled", detail: `Seul le passage quotidien de Vercel arrive (${ago(wake.lastVercelAt, now)}) ; passage GitHub toutes les 15 min : ${ago(lastFrequentAt, now)}. La boucle ne tourne qu’une fois par jour et les rappels partent en retard.`, fix: WAKE_FIX };
+      if (verdict === "ok") return { status: "ok", detail: `Passage toutes les 15 min, dernier ${ago(lastFrequentAt, now)}. Passage quotidien Vercel : ${ago(wake.lastVercelAt, now)}.` };
+      if (verdict === "warn") return { status: "warn", alert: true, cause: "stalled", detail: `Seul le passage quotidien de Vercel arrive (${ago(wake.lastVercelAt, now)}) ; passage toutes les 15 min (ordonnanceur Cloudflare) : ${ago(lastFrequentAt, now)}. La boucle ne tourne qu’une fois par jour et les rappels partent en retard.`, fix: WAKE_FIX };
       return { status: "fail", cause: "stalled", detail: wake.lastAt ? `Aucun passage depuis ${ago(wake.lastAt, now).replace("il y a ", "")} : rien ne tourne seul.` : "Aucun passage enregistré : rien ne tourne seul.", fix: [...WAKE_FIX, "Vercel › projet cisspbootcamp › Settings › Cron Jobs : vérifiez que les tâches sont activées (passage quotidien de secours, 07:05 UTC)."] };
     },
   },

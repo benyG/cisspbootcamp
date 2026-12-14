@@ -105,18 +105,20 @@ describe("santé des intégrations", () => {
     expect(summary([{ status: "ok" }, { status: "fail" }, { status: "fail" }, { status: "off" }] as never)).toEqual({ ok: 1, fail: 2, warn: 0, off: 1 });
   });
 
-  it("réveil automatique : vert avec GitHub, orange et alerte sur le seul passage Vercel, rouge sans rien", async () => {
+  it("réveil automatique : vert avec le passage de 15 min, orange et alerte sur le seul passage Vercel, rouge sans rien", async () => {
     const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
     expect((await check("wake")).status).toBe("fail");
     settings.set("cron_wake", { lastAt: ago(0.2), lastGithubAt: ago(0.2), lastVercelAt: ago(5), lastOtherAt: null });
+    expect((await check("wake")).status).toBe("ok");
+    settings.set("cron_wake", { lastAt: ago(0.2), lastGithubAt: null, lastVercelAt: ago(5), lastOtherAt: ago(0.2) });
     expect((await check("wake")).status).toBe("ok");
     settings.set("cron_wake", { lastAt: ago(3), lastGithubAt: ago(80), lastVercelAt: ago(3), lastOtherAt: null });
     const warn = await check("wake");
     expect(warn).toMatchObject({ status: "warn", alert: true, cause: "stalled" });
     const steps = warn.fix!.join(" ");
     expect(steps).toContain("APP_URL = https://www.cisspbootcamp.online");
-    expect(steps).toContain("CRON_SECRET");
-    expect(steps).toContain("60 jours");
+    expect(steps).toContain("cisspbootcamp-scheduler");
+    expect(steps).toContain("CRON_EXTERNAL_SHA256");
   });
 
   it("budget IA : orange à 80 %, rouge au plafond", async () => {

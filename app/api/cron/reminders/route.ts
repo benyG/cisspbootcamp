@@ -16,7 +16,7 @@ import { sendResultReminders } from "@/lib/followups-auto";
 import { processSeatHolds } from "@/lib/seat-holds";
 import { sendMondayReport } from "@/lib/pilotage-server";
 import { runPlaybooks } from "@/lib/playbooks/server";
-import { safeEquals } from "@/lib/tokens";
+import { cronAuthorized } from "@/lib/cron-auth";
 import { automationRuns } from "@/lib/guardrails";
 import { guarded, loadGuardrails } from "@/lib/guardrails-server";
 import { issueMissingReceipts, sendAdminReminders } from "@/lib/admin-records-server";
@@ -40,8 +40,7 @@ export const dynamic = "force-dynamic";
  * (vercel.json). Authenticated by CRON_SECRET.
  */
 export async function GET(request: NextRequest) {
-  const header = request.headers.get("authorization") ?? "";
-  if (!env.CRON_SECRET || !safeEquals(header, `Bearer ${env.CRON_SECRET}`)) {
+  if (!cronAuthorized(request.headers.get("authorization"), { external: true })) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
