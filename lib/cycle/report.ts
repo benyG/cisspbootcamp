@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { type CycleOutput, METRICS, type Measurements, type Metric, PLAN_STATUS_LABEL, type PlanItem, type PlanStatus, countOf, latest } from "./rules";
+import { type CycleOutput, METRICS, type Measurements, type Metric, PLAN_STATUS_LABEL, type PlanItem, type PlanStatus, countOf, fitTo, latest } from "./rules";
 
 /**
  * The end of the loop (Ben, 08/12, lot 4e): when a week ends, Claude
@@ -82,6 +82,11 @@ export const reportOutputSchema = z.object({
     confidence: z.enum(["low", "medium", "high"]),
   })).max(30),
 });
+
+/** Fits the week's report to reportOutputSchema's limits before validation (see fitCycleOutput, #191). It decides nothing on its own: it is read by Ben. */
+export function fitReportOutput(raw: unknown): unknown {
+  return fitTo(reportOutputSchema, raw);
+}
 export type ReportOutput = z.infer<typeof reportOutputSchema>;
 
 export const REPORT_JSON_SCHEMA = {
