@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { runWatch } from "@/lib/watch-server";
+import { acceptInBackground } from "@/lib/cron-kick";
 import { env } from "@/lib/env";
 import { safeEquals } from "@/lib/tokens";
 import { automationState } from "@/lib/guardrails";
@@ -18,5 +19,5 @@ export async function GET(request: NextRequest) {
   }
   const state = automationState(await loadGuardrails(), "watch");
   if (state !== "on") return NextResponse.json({ watch: state });
-  return NextResponse.json({ watch: await runWatch() });
+  return acceptInBackground("watch", async () => ({ watch: await runWatch() }));
 }

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { AUDIENCES, CHANNELS, type CycleOutput, PLAN_KINDS, type PlanItem, type PlanKind, type ProgressState, isOpen } from "./rules";
+import { AUDIENCES, CHANNELS, type CycleOutput, PLAN_KINDS, type PlanItem, type PlanKind, type ProgressState, cut, fitTo, isOpen } from "./rules";
 
 /**
  * The closed loop (Ben, 08/12, lot 4d): each morning of the week, when the
@@ -83,6 +83,34 @@ export const reviewOutputSchema = z.object({
     why: z.string().max(400),
   })).max(8),
 });
+
+/**
+ * Fits the morning review's answer to reviewOutputSchema's limits before it is
+ * validated, as fitCycleOutput does for the cycle (#191): the JSON schema given
+ * to Claude cannot carry lengths or counts. The approval boundary comes first:
+ * judgeAdjustment sends anything about money to Ben by reading the title,
+ * details and topic, so a money word that only sits in the part being cut is
+ * kept, in brackets, at the end of the shortened text.
+ */
+export function fitReviewOutput(raw: unknown): unknown {
+  const fields = reviewOutputSchema.shape.adjustments.element.shape;
+  const keepMoney = (text: unknown, max: number | null): unknown => {
+    if (typeof text !== "string" || max === null || text.length <= max) return text;
+    const shortened = cut(text, max);
+    const word = text.match(MONEY)?.[0];
+    if (!word || MONEY.test(shortened)) return shortened;
+    return `${cut(text, max - word.length - 3)} [${word}]`;
+  };
+  if (raw && typeof raw === "object" && Array.isArray((raw as { adjustments?: unknown }).adjustments)) {
+    const adjustments = (raw as { adjustments: unknown[] }).adjustments.map((a) => {
+      if (!a || typeof a !== "object" || Array.isArray(a)) return a;
+      const x = a as Record<string, unknown>;
+      return { ...x, title: keepMoney(x.title, fields.title.maxLength), details: keepMoney(x.details, fields.details.maxLength), topic: keepMoney(x.topic, fields.topic.maxLength) };
+    });
+    raw = { ...(raw as object), adjustments };
+  }
+  return fitTo(reviewOutputSchema, raw);
+}
 export type ReviewOutput = z.infer<typeof reviewOutputSchema>;
 
 export const REVIEW_JSON_SCHEMA = {

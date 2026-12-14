@@ -20,6 +20,7 @@ import {
   judgeAdjustment,
   resolveAdjustSettings,
   revertAdjustment,
+  fitReviewOutput,
   reviewOutputSchema,
   reviewReasons,
   stillValid,
@@ -27,7 +28,7 @@ import {
 } from "./adjust";
 import { loadMemory } from "./memory-server";
 import { memoryForPrompt } from "./report";
-import { METRICS, PLAN_KINDS, PLAN_STATUS_LABEL, type PlanItem, cycleDay, cycleWeekKey } from "./rules";
+import { METRICS, PLAN_KINDS, PLAN_STATUS_LABEL, type PlanItem, cycleDay, cycleWeekKey, schemaIssues } from "./rules";
 import { type CycleView, cycleProgress, draftCycleContent, getCycle, loadStrategy } from "./server";
 
 /**
@@ -166,8 +167,11 @@ export async function reviewCycle(now = new Date(), opts: { force?: boolean } = 
     if (response.stop_reason === "refusal") return failed("Le modèle a refusé de faire le point.");
     if (response.stop_reason === "max_tokens") return failed("Réponse coupée. Relancez le point.");
     const text = response.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text").map((b) => b.text).join("");
-    const parsed = reviewOutputSchema.safeParse(JSON.parse(text));
-    if (!parsed.success) return failed("Réponse illisible. Relancez le point.");
+    const parsed = reviewOutputSchema.safeParse(fitReviewOutput(JSON.parse(text)));
+    if (!parsed.success) {
+      console.error("[cycle-adjust] schema", schemaIssues(parsed.error));
+      return failed("Réponse illisible. Relancez le point.");
+    }
     diagnosis = parsed.data.diagnosis;
     adjustments = toAdjustments(parsed.data.adjustments);
   } catch (error) {

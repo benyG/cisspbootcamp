@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { type CycleReport, type Lesson, finalResults, memoryForPrompt, mergeMemory, planOutcome, reportEmail, resolveMemory } from "@/lib/cycle/report";
+import { type CycleReport, type Lesson, finalResults, fitReportOutput, reportOutputSchema, memoryForPrompt, mergeMemory, planOutcome, reportEmail, resolveMemory } from "@/lib/cycle/report";
 import type { PlanItem } from "@/lib/cycle/rules";
 
 const lesson = (over: Partial<Lesson>): Lesson => ({ id: "l1", text: "Les carrousels ramènent plus que les posts texte.", evidence: "3 carrousels : 9 prospects ; 4 textes : 2", weekKey: "2026-11-30", confidence: "medium", pinned: false, ...over });
@@ -78,5 +78,20 @@ describe("reportEmail", () => {
     expect(mail.text).toContain("À vous de décider\n- Ouvrir les inscriptions de février");
     expect(mail.text).not.toContain("Ce qui n’a pas marché");
     expect(mail.text).toContain("https://cisspbootcamp.online/admin/cycle?s=2026-12-07");
+  });
+});
+
+describe("fitReportOutput (the report's limits, #192)", () => {
+  it("fits a long report instead of refusing it, and still refuses a malformed one", () => {
+    const lesson = { action: "add", id: "", text: "L".repeat(400), evidence: "E", confidence: "high" };
+    const r = reportOutputSchema.safeParse(fitReportOutput({ verdict: "V".repeat(900), objectives: [], worked: Array(7).fill("w"), didNot: [], next: [], forBen: Array(6).fill("b"), memory: Array(40).fill(lesson) }));
+    expect(r.success).toBe(true);
+    if (!r.success) return;
+    expect(r.data.verdict.length).toBeLessThanOrEqual(600);
+    expect(r.data.worked).toHaveLength(5);
+    expect(r.data.forBen).toHaveLength(4);
+    expect(r.data.memory).toHaveLength(30);
+    expect(r.data.memory[0]!.text.length).toBeLessThanOrEqual(300);
+    expect(reportOutputSchema.safeParse(fitReportOutput({ verdict: "v", objectives: [], worked: [], didNot: [], next: [], forBen: [], memory: [{ ...lesson, confidence: "certain" }] })).success).toBe(false);
   });
 });

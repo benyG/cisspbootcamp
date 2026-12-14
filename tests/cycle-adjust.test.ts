@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { type Adjustment, type JudgeContext, applyAdjustment, judgeAdjustment, resolveAdjustSettings, revertAdjustment, reviewReasons, toAdjustments } from "@/lib/cycle/adjust";
+import { type Adjustment, type JudgeContext, applyAdjustment, fitReviewOutput, judgeAdjustment, reviewOutputSchema, resolveAdjustSettings, revertAdjustment, reviewReasons, toAdjustments } from "@/lib/cycle/adjust";
 import type { CycleOutput, PlanItem } from "@/lib/cycle/rules";
 
 const item = (over: Partial<PlanItem>): PlanItem => ({ id: "p1", day: 2, title: "Post", kind: "post", audience: "cert", channel: "linkedin", objectiveKeys: ["a1"], autonomy: "agent", priority: 2, details: "", topic: "Le risque", status: "planned", ...over });
@@ -124,5 +124,35 @@ describe("apply and revert", () => {
     const m = applyAdjustment(move, state, "agent");
     const closed = { ...m, plan: m.plan.map((p) => (p.id === "p1" ? { ...p, status: "done" as const } : p)) };
     expect(revertAdjustment(move, m.before, null, closed).ok).toBe(false);
+  });
+});
+
+describe("fitReviewOutput (the review's limits, #192)", () => {
+  const raw = { type: "add" as const, itemId: "", objectiveKey: "", day: 3, priority: 1, target: -1, title: "Nouveau post", kind: "post" as const, audience: "cert" as const, channel: "linkedin" as const, objectiveKeys: ["a1"], details: "", topic: "Décider en manager", why: "Retard." };
+
+  it("fits a long but well-formed answer instead of refusing it", () => {
+    const r = reviewOutputSchema.safeParse(fitReviewOutput({ diagnosis: "D".repeat(1500), adjustments: Array.from({ length: 10 }, () => ({ ...raw, details: "mot ".repeat(300), priority: 7, day: 9 })) }));
+    expect(r.success).toBe(true);
+    if (!r.success) return;
+    expect(r.data.diagnosis.length).toBeLessThanOrEqual(1200);
+    expect(r.data.adjustments).toHaveLength(8);
+    expect(r.data.adjustments[0]).toMatchObject({ priority: 3, day: 6 });
+    expect(r.data.adjustments[0]!.details.length).toBeLessThanOrEqual(800);
+  });
+
+  it("keeps a money word that sat only in the cut part, so the adjustment still goes to Ben", () => {
+    const details = `${"Publier un carrousel sur la méthode. ".repeat(25)}Puis baisser le prix de la cohorte.`;
+    expect(details.length).toBeGreaterThan(800);
+    const r = reviewOutputSchema.parse(fitReviewOutput({ diagnosis: "ok", adjustments: [{ ...raw, details }] }));
+    expect(r.adjustments[0]!.details.length).toBeLessThanOrEqual(800);
+    expect(r.adjustments[0]!.details).toMatch(/\[prix\]$/);
+    const [a] = toAdjustments(r.adjustments);
+    expect(judgeAdjustment(a!, ctx()).decision).toBe("propose");
+    // Without the guard, the same cut would have left the money out and applied it.
+    expect(judgeAdjustment(add({ details: details.slice(0, 799) }), ctx()).decision).toBe("apply");
+  });
+
+  it("still refuses a malformed answer", () => {
+    expect(reviewOutputSchema.safeParse(fitReviewOutput({ diagnosis: "ok", adjustments: [{ ...raw, kind: "teleport" }] })).success).toBe(false);
   });
 });

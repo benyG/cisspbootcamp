@@ -16,8 +16,8 @@ import { listAdjustments } from "./adjust-server";
 import { type AutoMedia, gapChange, testArms } from "./media";
 import type { AutoReview } from "./publish";
 import { loadMemory, saveMemory } from "./memory-server";
-import { type CycleReport, REPORT_JSON_SCHEMA, finalResults, memoryForPrompt, mergeMemory, planOutcome, reportEmail, reportOutputSchema } from "./report";
-import { METRICS, PLAN_KINDS, PLAN_STATUS_LABEL, type PlanItem, countOf, cycleDay, cycleWeekKey, latest } from "./rules";
+import { type CycleReport, REPORT_JSON_SCHEMA, finalResults, memoryForPrompt, mergeMemory, planOutcome, fitReportOutput, reportEmail, reportOutputSchema } from "./report";
+import { METRICS, PLAN_KINDS, PLAN_STATUS_LABEL, type PlanItem, countOf, cycleDay, cycleWeekKey, latest, schemaIssues } from "./rules";
 import { getCycle, loadStrategy } from "./server";
 
 /**
@@ -104,8 +104,11 @@ export async function closeCycle(weekKey: string, now = new Date(), opts: { forc
     if (response.stop_reason === "refusal") return { ok: false, error: "Le modèle a refusé d'écrire le bilan." };
     if (response.stop_reason === "max_tokens") return { ok: false, error: "Réponse coupée. Relancez le bilan." };
     const text = response.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text").map((b) => b.text).join("");
-    const r = reportOutputSchema.safeParse(JSON.parse(text));
-    if (!r.success) return { ok: false, error: "Réponse illisible. Relancez le bilan." };
+    const r = reportOutputSchema.safeParse(fitReportOutput(JSON.parse(text)));
+    if (!r.success) {
+      console.error("[cycle-report] schema", schemaIssues(r.error));
+      return { ok: false, error: "Réponse illisible. Relancez le bilan." };
+    }
     parsed = r.data;
   } catch (error) {
     await reportIntegrationError("anthropic", error);

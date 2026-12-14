@@ -230,14 +230,15 @@ export function fitCycleOutput(raw: unknown): unknown {
   return fitTo(cycleOutputSchema, raw);
 }
 
-function cut(text: string, max: number): string {
+export function cut(text: string, max: number): string {
   if (text.length <= max) return text;
   const head = text.slice(0, max - 1);
   const space = head.lastIndexOf(" ");
   return `${space > max - 40 ? head.slice(0, space) : head}…`;
 }
 
-function fitTo(schema: z.ZodTypeAny, value: unknown): unknown {
+/** Fits a value to a zod schema's lengths, counts and ranges (see fitCycleOutput). Validation stays with the schema. */
+export function fitTo(schema: z.ZodTypeAny, value: unknown): unknown {
   if (schema instanceof z.ZodOptional || schema instanceof z.ZodDefault) return value === undefined ? value : fitTo(schema._def.innerType, value);
   if (schema instanceof z.ZodObject && value && typeof value === "object" && !Array.isArray(value)) {
     const shape = schema.shape as Record<string, z.ZodTypeAny>;
