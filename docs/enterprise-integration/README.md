@@ -5,6 +5,7 @@ Lot 1, publié le 2026-12-13. Ce dossier documente les **contrats réels** de ce
 | Fichier | Contenu |
 |---|---|
 | [capabilities.v1.json](capabilities.v1.json) | Inventaire des capacités : 105 outils MCP regroupés par fonction, routes HTTP appelées par des tiers, modules internes, capacités absentes (`missing`) |
+| [aggregate-contract.md](aggregate-contract.md), [aggregate-contract.v1.json](aggregate-contract.v1.json), [fixtures/](fixtures/) | EBOS 2D : identité « Agrégats seulement » (5 outils `ebos_*`), enveloppes MCP réelles, schémas de sortie stricts, exemples synthétiques, ordonnanceur |
 | [metrics.v1.json](metrics.v1.json) | Inventaire des métriques calculées par le code : définition, unité, devise, bornes de période, source, population, exclusions, limites |
 | [`tests/ebos-manifests.test.ts`](../../tests/ebos-manifests.test.ts) | Validation automatique des deux manifestes |
 | [verification.md](verification.md) | Résultats techniques synthétiques du lot 1 (tests, écarts, configuration à réaliser) |

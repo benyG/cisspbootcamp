@@ -1,0 +1,73 @@
+{
+  "contract": "cisspbootcamp.aggregate.v1",
+  "tool": "ebos_cohorts",
+  "generatedAt": "2027-01-11T09:00:00.000Z",
+  "window": {
+    "days": 0,
+    "from": "2027-01-11T09:00:00.000Z",
+    "to": "2027-01-11T09:00:00.000Z"
+  },
+  "cohorts": [
+    {
+      "cohortId": 101,
+      "program": "cissp",
+      "status": "open",
+      "startsOn": "2027-02-01",
+      "endsOn": "2027-02-26",
+      "admissionClosesOn": "2027-01-25",
+      "capacity": 10,
+      "paid": 4,
+      "held": 1,
+      "preEngaged": 2,
+      "remaining": 5,
+      "goal": 10,
+      "expectedToday": 5,
+      "pilotState": "late",
+      "weeklyPace": 1.5,
+      "pendingRecent": 2
+    },
+    {
+      "cohortId": 102,
+      "program": "cc",
+      "status": "planned",
+      "startsOn": "2027-03-01",
+      "endsOn": "2027-03-05",
+      "admissionClosesOn": "2027-02-22",
+      "capacity": 12,
+      "paid": 0,
+      "held": 0,
+      "preEngaged": 1,
+      "remaining": 12,
+      "goal": 12,
+      "expectedToday": null,
+      "pilotState": "not_open",
+      "weeklyPace": 0,
+      "pendingRecent": 0
+    },
+    {
+      "cohortId": 103,
+      "program": "ia",
+      "status": "running",
+      "startsOn": "2027-01-04",
+      "endsOn": "2027-01-29",
+      "admissionClosesOn": null,
+      "capacity": 8,
+      "paid": 8,
+      "held": 0,
+      "preEngaged": 0,
+      "remaining": 0,
+      "goal": null,
+      "expectedToday": null,
+      "pilotState": null,
+      "weeklyPace": null,
+      "pendingRecent": null
+    }
+  ],
+  "totals": {
+    "cohorts": 3,
+    "capacity": 30,
+    "paid": 12,
+    "held": 1,
+    "remaining": 17
+  }
+}

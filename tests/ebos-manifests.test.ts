@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { ALL_TOOLS } from "@/lib/mcp/catalog";
+import { AGGREGATE_TOOLS } from "@/lib/mcp/tools-aggregate";
 import { policyOf } from "@/lib/mcp/delegation";
 import { REQUEST_REGISTRY } from "@/lib/mcp/requests";
 
@@ -70,7 +71,8 @@ const METRIC_KINDS = ["flow", "stock", "rate", "config", "estimate", "not_applic
 const CAPABILITY_FIELDS = ["capability_id", "namespaces", "status", "transport", "tool_name", "endpoint", "input_schema", "output_schema", "auth", "scopes", "read_or_write", "side_effects", "idempotency", "rate_limit", "approval_required", "evidence", "known_limits"] as const;
 const METRIC_FIELDS = ["metric_id", "namespaces", "kind", "status", "definition", "unit", "currency", "period_semantics", "source", "population", "exclusions", "limitations", "evidence"] as const;
 
-const TOOLS = new Map(ALL_TOOLS.map((t) => [t.name, t]));
+// The plug's tools, plus the aggregate identity's (EBOS 2D), which live outside ALL_TOOLS.
+const TOOLS = new Map([...ALL_TOOLS, ...AGGREGATE_TOOLS].map((t) => [t.name, t]));
 const toolsOf = (c: Capability) => [...(c.tool_name ? [c.tool_name] : []), ...(c.related_tools ?? [])];
 
 /** "lib/x.ts#symbol" (or a path with ?query): the file exists and, when a symbol is given, contains it. */

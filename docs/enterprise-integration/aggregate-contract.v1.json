@@ -1,0 +1,1430 @@
+{
+  "contract": "cisspbootcamp.aggregate.v1",
+  "status": "proposed",
+  "identity": {
+    "grant": "OAuth 2.1 + PKCE de la prise MCP existante ; consentement « Agrégats seulement » donné par le propriétaire dans l'admin.",
+    "tokenScope": "aggregate",
+    "tools": [
+      "ebos_revenue",
+      "ebos_leads",
+      "ebos_cohorts",
+      "ebos_operations",
+      "ebos_costs"
+    ],
+    "decidedAt": "à chaque appel, côté serveur (liste d'autorisation site_settings mcp-aggregate:<client_id>) ; la portée du jeton n'est qu'informative",
+    "refusals": {
+      "otherTool": "JSON-RPC error -32602 « Outil inconnu : <nom> » (outil absent de tools/list)",
+      "identityUnavailable": "HTTP 503, JSON-RPC error -32603, Retry-After: 30",
+      "noToken": "HTTP 401 + WWW-Authenticate: Bearer resource_metadata=…",
+      "revoked": "HTTP 401 (client et jetons supprimés, inscription agrégée retirée)"
+    }
+  },
+  "envelope": {
+    "transport": "POST /api/mcp, JSON-RPC 2.0, Streamable HTTP sans flux (réponse JSON)",
+    "success": "result.content[0] = { type: \"text\", text: <JSON de l'objet ci-dessous> } ; pas de structuredContent",
+    "toolError": "result.isError = true, result.content[0].text = message en français",
+    "topLevel": "objet (jamais un tableau) pour tous les outils ebos_*"
+  },
+  "rules": {
+    "money": "revenus en centimes USD (entiers) ; coûts IA en USD décimal (4 décimales) ; publicité en centimes",
+    "time": "UTC, ISO 8601 ; window = [to - days, to] ; ebos_cohorts n'a pas de fenêtre (days = 0)",
+    "privacy": "aucun nom, e-mail, téléphone, texte libre ni identifiant de personne ou d'organisation ; clés de catégorie /^[a-z0-9_:-]{1,40}$/ sinon « other » ; groupes de moins de 3 fondus dans « other » (sources, pays) ; comptes de test et de l'administrateur exclus des prospects et revenus",
+    "strictness": "chaque réponse est validée par un schéma strict avant de partir : un champ imprévu fait échouer l'appel"
+  },
+  "tools": {
+    "ebos_revenue": {
+      "description": "Encaissements agrégés sur days jours (centimes USD) : places payées (premier versement, soldes réglés, remises) par programme et par moyen de paiement, paiements manuels à confirmer, soldes dus, conseil, acomptes Entreprises. Aucune donnée individuelle.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "description": "Fenêtre en jours, jusqu'à maintenant",
+            "default": 30,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "contract": {
+            "type": "string",
+            "const": "cisspbootcamp.aggregate.v1"
+          },
+          "tool": {
+            "type": "string",
+            "const": "ebos_revenue"
+          },
+          "generatedAt": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?Z$"
+          },
+          "window": {
+            "type": "object",
+            "properties": {
+              "days": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "from": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?Z$"
+              },
+              "to": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?Z$"
+              }
+            },
+            "required": [
+              "days",
+              "from",
+              "to"
+            ],
+            "additionalProperties": false
+          },
+          "currency": {
+            "type": "string",
+            "const": "USD"
+          },
+          "unit": {
+            "type": "string",
+            "const": "cents"
+          },
+          "registrations": {
+            "type": "object",
+            "properties": {
+              "paidCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "firstPaymentsCents": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "balancePaymentsCents": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "collectedCents": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "discountCents": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "byProgram": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9_:-]{1,40}$"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "collectedCents": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "count",
+                    "collectedCents"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "byMethod": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9_:-]{1,40}$"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "collectedCents": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "count",
+                    "collectedCents"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "paidCount",
+              "firstPaymentsCents",
+              "balancePaymentsCents",
+              "collectedCents",
+              "discountCents",
+              "byProgram",
+              "byMethod"
+            ],
+            "additionalProperties": false
+          },
+          "pendingManual": {
+            "type": "object",
+            "properties": {
+              "count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "amountCents": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "count",
+              "amountCents"
+            ],
+            "additionalProperties": false
+          },
+          "balancesDue": {
+            "type": "object",
+            "properties": {
+              "count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "amountCents": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "count",
+              "amountCents"
+            ],
+            "additionalProperties": false
+          },
+          "consulting": {
+            "type": "object",
+            "properties": {
+              "paidCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "collectedCents": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "paidCount",
+              "collectedCents"
+            ],
+            "additionalProperties": false
+          },
+          "enterpriseDeposits": {
+            "type": "object",
+            "properties": {
+              "paidCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "collectedCents": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "paidCount",
+              "collectedCents"
+            ],
+            "additionalProperties": false
+          },
+          "totalCollectedCents": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "contract",
+          "tool",
+          "generatedAt",
+          "window",
+          "currency",
+          "unit",
+          "registrations",
+          "pendingManual",
+          "balancesDue",
+          "consulting",
+          "enterpriseDeposits",
+          "totalCollectedCents"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "ebos_leads": {
+      "description": "Prospects créés sur days jours, en nombres : consentements, désinscriptions, par statut, chaleur (chaud, tiède, froid), source, pays et palier (groupes de moins de 3 fondus dans « other »), plus l'état de toute la base. Comptes de test et de l'administrateur exclus. Aucune donnée individuelle.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "description": "Fenêtre en jours, jusqu'à maintenant",
+            "default": 30,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "contract": {
+            "type": "string",
+            "const": "cisspbootcamp.aggregate.v1"
+          },
+          "tool": {
+            "type": "string",
+            "const": "ebos_leads"
+          },
+          "generatedAt": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?Z$"
+          },
+          "window": {
+            "type": "object",
+            "properties": {
+              "days": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "from": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?Z$"
+              },
+              "to": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?Z$"
+              }
+            },
+            "required": [
+              "days",
+              "from",
+              "to"
+            ],
+            "additionalProperties": false
+          },
+          "excludes": {
+            "type": "string",
+            "const": "admin_and_test_accounts"
+          },
+          "minBucket": {
+            "type": "number",
+            "const": 3
+          },
+          "created": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "consented": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "unsubscribed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "byStatus": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9_:-]{1,40}$"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "key",
+                "count"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "byHeat": {
+            "type": "object",
+            "properties": {
+              "hot": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "warm": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "cold": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "hot",
+              "warm",
+              "cold"
+            ],
+            "additionalProperties": false
+          },
+          "bySource": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9_:-]{1,40}$"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "key",
+                "count"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "byCountry": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9_:-]{1,40}$"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "key",
+                "count"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "byTier": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9_:-]{1,40}$"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "key",
+                "count"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "stock": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "contactable": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "byStatus": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9_:-]{1,40}$"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "count"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "total",
+              "contactable",
+              "byStatus"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "contract",
+          "tool",
+          "generatedAt",
+          "window",
+          "excludes",
+          "minBucket",
+          "created",
+          "consented",
+          "unsubscribed",
+          "byStatus",
+          "byHeat",
+          "bySource",
+          "byCountry",
+          "byTier",
+          "stock"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "ebos_cohorts": {
+      "description": "Les cohortes pas encore terminées : programme, statut, dates, capacité, places payées, gardées, pré-engagées, restantes, et pour celles en campagne l'objectif, l'attendu du jour sur la courbe, l'état (code), le rythme hebdomadaire et les inscriptions commencées. Sans nom de cohorte ni origine individuelle.",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "contract": {
+            "type": "string",
+            "const": "cisspbootcamp.aggregate.v1"
+          },
+          "tool": {
+            "type": "string",
+            "const": "ebos_cohorts"
+          },
+          "generatedAt": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?Z$"
+          },
+          "window": {
+            "type": "object",
+            "properties": {
+              "days": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "from": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?Z$"
+              },
+              "to": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?Z$"
+              }
+            },
+            "required": [
+              "days",
+              "from",
+              "to"
+            ],
+            "additionalProperties": false
+          },
+          "cohorts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "cohortId": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "program": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9_:-]{1,40}$"
+                },
+                "status": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9_:-]{1,40}$"
+                },
+                "startsOn": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "endsOn": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "admissionClosesOn": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "capacity": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "paid": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "held": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "preEngaged": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "remaining": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "goal": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "expectedToday": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "pilotState": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "not_open",
+                        "late",
+                        "on_track",
+                        "ahead",
+                        "reached",
+                        "closed",
+                        "unknown"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "weeklyPace": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "pendingRecent": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "cohortId",
+                "program",
+                "status",
+                "startsOn",
+                "endsOn",
+                "admissionClosesOn",
+                "capacity",
+                "paid",
+                "held",
+                "preEngaged",
+                "remaining",
+                "goal",
+                "expectedToday",
+                "pilotState",
+                "weeklyPace",
+                "pendingRecent"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "totals": {
+            "type": "object",
+            "properties": {
+              "cohorts": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "capacity": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "paid": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "held": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "remaining": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "cohorts",
+              "capacity",
+              "paid",
+              "held",
+              "remaining"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "contract",
+          "tool",
+          "generatedAt",
+          "window",
+          "cohorts",
+          "totals"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "ebos_operations": {
+      "description": "Les états, sans texte : arrêt général et automatisations coupées, derniers réveils de l'ordonnanceur (GitHub, Vercel, autre) et verdict, cycle de la semaine (mode, automatisation, présent ou non, nombre d'objectifs et d'actions par état, bail d'écriture et délai après échec, échecs récents), passages du pilote sur days jours par statut et déclenchement, demandes en attente par type et décidées par issue. Ne déclenche rien.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "description": "Fenêtre en jours, jusqu'à maintenant",
+            "default": 7,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "contract": {
+            "type": "string",
+            "const": "cisspbootcamp.aggregate.v1"
+          },
+          "tool": {
+            "type": "string",
+            "const": "ebos_operations"
+          },
+          "generatedAt": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?Z$"
+          },
+          "window": {
+            "type": "object",
+            "properties": {
+              "days": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "from": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?Z$"
+              },
+              "to": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?Z$"
+              }
+            },
+            "required": [
+              "days",
+              "from",
+              "to"
+            ],
+            "additionalProperties": false
+          },
+          "guardrails": {
+            "type": "object",
+            "properties": {
+              "stopped": {
+                "type": "boolean"
+              },
+              "automationsOff": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9_:-]{1,40}$"
+                }
+              }
+            },
+            "required": [
+              "stopped",
+              "automationsOff"
+            ],
+            "additionalProperties": false
+          },
+          "scheduler": {
+            "type": "object",
+            "properties": {
+              "lastWakeAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?Z$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "lastGithubAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?Z$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "lastVercelAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?Z$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "lastOtherAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?Z$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "verdict": {
+                "type": "string",
+                "enum": [
+                  "ok",
+                  "warn",
+                  "fail"
+                ]
+              }
+            },
+            "required": [
+              "lastWakeAt",
+              "lastGithubAt",
+              "lastVercelAt",
+              "lastOtherAt",
+              "verdict"
+            ],
+            "additionalProperties": false
+          },
+          "cycle": {
+            "type": "object",
+            "properties": {
+              "weekKey": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "off",
+                  "trial",
+                  "on"
+                ]
+              },
+              "automation": {
+                "type": "string",
+                "enum": [
+                  "on",
+                  "off",
+                  "stopped"
+                ]
+              },
+              "exists": {
+                "type": "boolean"
+              },
+              "objectives": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "planItems": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "planByStatus": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9_:-]{1,40}$"
+                        },
+                        "count": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "count"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "writeLease": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "writing",
+                  "backoff"
+                ]
+              },
+              "retryAfter": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?Z$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "lastFailureAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?Z$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "failuresInWindow": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "weekKey",
+              "mode",
+              "automation",
+              "exists",
+              "objectives",
+              "planItems",
+              "planByStatus",
+              "writeLease",
+              "retryAfter",
+              "lastFailureAt",
+              "failuresInWindow"
+            ],
+            "additionalProperties": false
+          },
+          "pilot": {
+            "type": "object",
+            "properties": {
+              "runsInWindow": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "byStatus": {
+                "type": "object",
+                "properties": {
+                  "done": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "incomplete": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "stopped": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "failed": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "running": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "done",
+                  "incomplete",
+                  "stopped",
+                  "failed",
+                  "running"
+                ],
+                "additionalProperties": false
+              },
+              "byTrigger": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9_:-]{1,40}$"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "count"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "lastRun": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "startedAt": {
+                        "type": "string",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?Z$"
+                      },
+                      "finishedAt": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?Z$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "status": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9_:-]{1,40}$"
+                      },
+                      "mode": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9_:-]{1,40}$"
+                      },
+                      "trigger": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9_:-]{1,40}$"
+                      },
+                      "actions": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "startedAt",
+                      "finishedAt",
+                      "status",
+                      "mode",
+                      "trigger",
+                      "actions"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "runsInWindow",
+              "byStatus",
+              "byTrigger",
+              "lastRun"
+            ],
+            "additionalProperties": false
+          },
+          "requests": {
+            "type": "object",
+            "properties": {
+              "pending": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "pendingByKind": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9_:-]{1,40}$"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "count"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "decidedInWindow": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9_:-]{1,40}$"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "count"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "pending",
+              "pendingByKind",
+              "decidedInWindow"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "contract",
+          "tool",
+          "generatedAt",
+          "window",
+          "guardrails",
+          "scheduler",
+          "cycle",
+          "pilot",
+          "requests"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "ebos_costs": {
+      "description": "Coûts : dépense IA du mois et budget (USD décimal), dépense IA sur days jours par fonctionnalité, campagnes payantes actives et dépense enregistrée (centimes USD).",
+      "input": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "description": "Fenêtre en jours, jusqu'à maintenant",
+            "default": 30,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "contract": {
+            "type": "string",
+            "const": "cisspbootcamp.aggregate.v1"
+          },
+          "tool": {
+            "type": "string",
+            "const": "ebos_costs"
+          },
+          "generatedAt": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?Z$"
+          },
+          "window": {
+            "type": "object",
+            "properties": {
+              "days": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "from": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?Z$"
+              },
+              "to": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?Z$"
+              }
+            },
+            "required": [
+              "days",
+              "from",
+              "to"
+            ],
+            "additionalProperties": false
+          },
+          "ai": {
+            "type": "object",
+            "properties": {
+              "unit": {
+                "type": "string",
+                "const": "usd_decimal"
+              },
+              "month": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}$"
+              },
+              "monthSpentUsd": {
+                "type": "number",
+                "minimum": 0
+              },
+              "monthBudgetUsd": {
+                "type": "number",
+                "minimum": 0
+              },
+              "monthCalls": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "windowSpentUsd": {
+                "type": "number",
+                "minimum": 0
+              },
+              "windowCalls": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "windowByFeature": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9_:-]{1,40}$"
+                    },
+                    "usd": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "calls": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "usd",
+                    "calls"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "unit",
+              "month",
+              "monthSpentUsd",
+              "monthBudgetUsd",
+              "monthCalls",
+              "windowSpentUsd",
+              "windowCalls",
+              "windowByFeature"
+            ],
+            "additionalProperties": false
+          },
+          "ads": {
+            "type": "object",
+            "properties": {
+              "unit": {
+                "type": "string",
+                "const": "cents"
+              },
+              "activeCampaigns": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "spentCents": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "unit",
+              "activeCampaigns",
+              "spentCents"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "contract",
+          "tool",
+          "generatedAt",
+          "window",
+          "ai",
+          "ads"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+}

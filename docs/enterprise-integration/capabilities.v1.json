@@ -4421,6 +4421,58 @@
       "known_limits": [
         "Le statut refunded existe dans RegistrationStatus mais aucun code ne le pose ; un remboursement fait chez Stripe n'est pas reflété dans les métriques."
       ]
+    },
+    {
+      "capability_id": "cisspbootcamp.ebos.aggregate_read",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "ebos_revenue",
+      "related_tools": [
+        "ebos_leads",
+        "ebos_cohorts",
+        "ebos_operations",
+        "ebos_costs"
+      ],
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-aggregate.ts#ebos_revenue",
+      "output_schema": "docs/enterprise-integration/aggregate-contract.v1.json",
+      "auth": "OAuth 2.1 + PKCE de la prise MCP ; consentement « Agrégats seulement » donné par ADMIN_EMAIL (Admin › Prise MCP › Autoriser). Liste d'autorisation côté serveur (site_settings mcp-aggregate:<client_id>), relue à chaque appel.",
+      "scopes": {
+        "oauth_scope": "aggregate",
+        "tool_level": "read",
+        "client_mode": "une identité agrégée ne voit et n'appelle que les 5 outils ebos_* ; tout autre outil répond « Outil inconnu » ; recherche d'identité impossible : HTTP 503"
+      },
+      "read_or_write": "read",
+      "side_effects": [
+        {
+          "kind": "none",
+          "detail": "Lecture seule, sans appel externe ; seul le journal d'appel MCP (actions_log mcp_call) est écrit."
+        }
+      ],
+      "idempotency": "Lecture : sans effet.",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/aggregate.ts",
+        "lib/mcp/tools-aggregate.ts",
+        "lib/mcp/aggregate-access.ts",
+        "app/api/mcp/route.ts",
+        "tests/ebos-aggregate.test.ts",
+        "tests/ebos-aggregate-access.test.ts",
+        "docs/enterprise-integration/aggregate-contract.md"
+      ],
+      "known_limits": [
+        "Projections sans donnée individuelle : ni nom, e-mail, téléphone, texte libre, ni identifiant de personne ou d'organisation ; schéma de sortie strict validé avant envoi.",
+        "Groupes de moins de 3 (sources, pays) fondus dans « other » ; comptes de test (@example.com, @example.test) et de l'administrateur exclus des prospects et revenus.",
+        "Revenus en centimes USD ; coûts IA en USD décimal ; fenêtre days (1 à 365) jusqu'à maintenant, sauf ebos_cohorts (sans fenêtre).",
+        "Les outils de lecture existants (payments_overview, pilot_runs, weekly_cycle, company_requests…) restent réservés aux clients lecture seule ou lecture et actions : ils contiennent des données individuelles ou du texte libre."
+      ]
     }
   ]
 }
