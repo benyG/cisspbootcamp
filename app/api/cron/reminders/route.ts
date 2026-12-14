@@ -17,6 +17,7 @@ import { processSeatHolds } from "@/lib/seat-holds";
 import { sendMondayReport } from "@/lib/pilotage-server";
 import { runPlaybooks } from "@/lib/playbooks/server";
 import { cronAuthorized } from "@/lib/cron-auth";
+import { kickCron } from "@/lib/cron-kick";
 import { automationRuns } from "@/lib/guardrails";
 import { guarded, loadGuardrails } from "@/lib/guardrails-server";
 import { issueMissingReceipts, sendAdminReminders } from "@/lib/admin-records-server";
@@ -78,20 +79,20 @@ export async function GET(request: NextRequest) {
     guarded(g, "morningDigest", () => sendMorningDigest().catch(() => "failed" as const)),
   ]);
   const base = env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "");
-  if (automationRuns(g, "scheduledPosts")) after(() => fetch(`${base}/api/cron/posts`, { headers: { authorization: `Bearer ${env.CRON_SECRET}` } }).then(() => undefined, () => undefined));
+  if (automationRuns(g, "scheduledPosts")) after(() => kickCron(`${base}/api/cron/posts`, env.CRON_SECRET));
   // The content rhythm (AI) runs in its own function, so it gets its own minute.
-  if (automationRuns(g, "content")) after(() => fetch(`${base}/api/cron/content`, { headers: { authorization: `Bearer ${env.CRON_SECRET}` } }).then(() => undefined, () => undefined));
+  if (automationRuns(g, "content")) after(() => kickCron(`${base}/api/cron/content`, env.CRON_SECRET));
   // On Sundays, the market watch (AI, web search) for the same report.
-  if (new Date().getUTCDay() === 0 && automationRuns(g, "watch")) after(() => fetch(`${base}/api/cron/watch`, { headers: { authorization: `Bearer ${env.CRON_SECRET}` } }).then(() => undefined, () => undefined));
+  if (new Date().getUTCDay() === 0 && automationRuns(g, "watch")) after(() => kickCron(`${base}/api/cron/watch`, env.CRON_SECRET));
   // The automatic pilot (AI agent, several minutes) in its own function; it decides itself whether today's run is due.
-  if (automationRuns(g, "pilot") && new Date().getUTCHours() >= PILOT_HOUR_UTC) after(() => fetch(`${base}/api/cron/pilot`, { headers: { authorization: `Bearer ${env.CRON_SECRET}` } }).then(() => undefined, () => undefined));
+  if (automationRuns(g, "pilot") && new Date().getUTCHours() >= PILOT_HOUR_UTC) after(() => kickCron(`${base}/api/cron/pilot`, env.CRON_SECRET));
   // Once an hour, on the first tick of the hour whatever its minute (EBOS P0-1): GitHub's 15-minute schedule runs late,
   // and a « minute < 15 » window lost whole hours (no cycle written or measured, no health check).
   const hourly = async (name: string) => (await acquireLease(`hourly:${name}`, "tick", HOURLY_MS).catch(() => ({ ok: false as const }))).ok;
   // The integration watch: the Santé checks once an hour, an e-mail to Ben on any failure. Never stopped: it writes only to Ben.
   // Vercel's daily pass always runs it: when the GitHub tick is missing, it is the only one left to e-mail Ben (lot 7a).
-  if (source === "vercel" || (await hourly("health"))) after(() => fetch(`${base}/api/cron/health`, { headers: { authorization: `Bearer ${env.CRON_SECRET}` } }).then(() => undefined, () => undefined));
+  if (source === "vercel" || (await hourly("health"))) after(() => kickCron(`${base}/api/cron/health`, env.CRON_SECRET));
   // The week's cycle (AI, lot 4): written on Monday when missing, then measured; once an hour is enough.
-  if (automationRuns(g, "cycle") && (await hourly("cycle"))) after(() => fetch(`${base}/api/cron/cycle`, { headers: { authorization: `Bearer ${env.CRON_SECRET}` } }).then(() => undefined, () => undefined));
+  if (automationRuns(g, "cycle") && (await hourly("cycle"))) after(() => kickCron(`${base}/api/cron/cycle`, env.CRON_SECRET));
   return NextResponse.json({ source, stopped: g.stopped, bookingReminders: reminders, holds, tests, resultReminders, sessionReminders, videos, cohorts, personalReminders, replays, evaluations, iaInvites, iaReminders, balanceReminders, mondayReport, playbooks, scheduledPosts, receipts, adminReminders, conversations, morningDigest });
 }
