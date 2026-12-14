@@ -17,6 +17,11 @@ const schema = z.object({
   /** 32 bytes, base64. Required once Google Calendar is connected. */
   GOOGLE_TOKEN_ENCRYPTION_KEY: z.string().default(""),
   CRON_SECRET: z.string().default(""),
+  /**
+   * SHA-256 (hex) of the token held by the external scheduler (Cloudflare Worker, scheduler/).
+   * Only the hash lives here: the token itself is stored on the scheduler side and can be revoked alone.
+   */
+  CRON_EXTERNAL_SHA256: z.string().regex(/^[a-f0-9]{64}$/).or(z.literal("")).default(""),
   /** LinkedIn app (developer.linkedin.com), "Share on LinkedIn" product. */
   LINKEDIN_CLIENT_ID: z.string().default(""),
   LINKEDIN_CLIENT_SECRET: z.string().default(""),

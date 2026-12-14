@@ -163,7 +163,7 @@ Solution minimale, sans souscription faite :
 | Ordonnanceur externe gratuit (déclencheur cron d'un Worker Cloudflare, ou service de cron) qui appelle `/api/cron/reminders` avec `Authorization: Bearer <CRON_SECRET>` | 0 USD dans les offres gratuites | Cadence réelle de 15 minutes sans changer d'offre. Le réveil est compté « other » (fréquent) par la carte Santé. | Le secret est stocké chez un tiers ; un compte de plus à surveiller. |
 | Garder GitHub Actions seul | 0 USD | Aucun changement. | Cadence non garantie, observée à environ deux exécutions par jour. |
 
-Recommandation : Vercel Pro au moment du passage en usage commercial ; d'ici là, un ordonnanceur externe gratuit si une cadence de 15 minutes est nécessaire. Ces deux options sont des décisions du propriétaire, et aucune n'a été activée.
+Décision du propriétaire (14/12) : ordonnanceur externe gratuit, un Worker Cloudflare (`scheduler/cloudflare-worker.js`, planification `*/15 * * * *`). Il détient son propre jeton ; le site n'en garde que l'empreinte SHA-256 (`CRON_EXTERNAL_SHA256`) et ne lui ouvre que `/api/cron/reminders` et `/api/cron/netticket`. Ses passages apparaissent dans `ebos_operations` sous `scheduler.lastOtherAt`. La planification GitHub est retirée (le workflow reste lançable à la main) pour qu'aucun rappel ne parte deux fois ; le cron quotidien Vercel reste en secours. Vercel Pro reste à prévoir avant le passage en usage commercial.
 
 ## 9. Transmission
 

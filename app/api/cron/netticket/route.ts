@@ -1,18 +1,16 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { prisma } from "@/lib/db";
-import { env } from "@/lib/env";
 import { checkTransaction } from "@/lib/payments/netticket";
 import { firstDueUsd } from "@/lib/installments";
 import { markBalancePaid, markRegistrationPaid } from "@/lib/registration";
-import { safeEquals } from "@/lib/tokens";
+import { cronAuthorized } from "@/lib/cron-auth";
 
 export const dynamic = "force-dynamic";
 
 /** Poll pending mobile-money payments for 24 h (SPECS A4), from the GitHub Actions tick. */
 export async function GET(request: NextRequest) {
-  const header = request.headers.get("authorization") ?? "";
-  if (!env.CRON_SECRET || !safeEquals(header, `Bearer ${env.CRON_SECRET}`)) {
+  if (!cronAuthorized(request.headers.get("authorization"), { external: true })) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
   if (!process.env.NETTICKET_API_KEY) return NextResponse.json({ skipped: "not configured" });
