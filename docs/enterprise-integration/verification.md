@@ -14,7 +14,7 @@ Rapport technique publiable. Il ne contient que des résultats synthétiques : a
 |---|---|
 | `pnpm typecheck` | OK |
 | `pnpm lint` | OK, 0 avertissement |
-| `npx vitest run` (suite complète) | 133 fichiers, 1 170 tests, tous verts |
+| `npx vitest run` (suite complète) | 133 fichiers, 1 171 tests, tous verts |
 | Tests ajoutés ou étendus par ce lot | `tests/pilot.test.ts`, `tests/cycle-server.test.ts`, `tests/mcp-request.test.ts`, `tests/marketing-schedule.test.ts`, `tests/registration-ia.test.ts`, `tests/installments-flow.test.ts`, `tests/db-guard.test.ts`, `tests/ebos-*.test.ts` |
 
 Playwright (`tests/e2e`) n'a pas été relancé : le parcours complet demande un serveur et une base. Les étapes du parcours sont couvertes par les tests unitaires listés dans `audit-p0-2-p0-3.md` §3.
@@ -75,12 +75,13 @@ Toute demande MCP est rattachée à l'**identifiant authentifié et stable** de 
 | Modifier sa demande (`replaces`) | nom identique, puis unicité du nom parmi les clients | identifiant enregistré avec la demande = identifiant de l'appelant ; auteur absent ou illisible → refus |
 | « Vos demandes » dans `list_requests` | nom identique | identifiant identique |
 | Préparer une demande sans identifiant | possible | refusé (« Agent non identifié ») |
+| Modifier une demande pour qu'elle devienne identique à une autre en attente | accepté : deux demandes identiques, la clé anti-doublon de la seconde passait à la première | refusé (« Une autre demande (n°…) attend déjà Ben avec exactement ces arguments ») ; la nouvelle clé est réservée avant la modification, l'ancienne est libérée dans la même transaction ; erreur de vérification → refus |
 
 Stockage : en attendant une colonne `client_id` sur `mcp_requests`, l'auteur est écrit dans `site_settings` (`lease:mcpauthor:<numéro>`) dans la même transaction que la demande ; aucune migration n'est ajoutée tant que les prévisualisations partagent la base de production. Les demandes en attente préparées avant ce changement n'ont pas d'auteur enregistré : elles ne peuvent plus être modifiées par `replaces`, seulement validées ou refusées par Ben.
 
 Restent des libellés sans contrôle d'accès : `createdBy` des animations (`mcp:<nom>`) et le nom affiché des demandes. Chaque appel MCP est par ailleurs journalisé avec son identifiant (`action_logs`, type `mcp_call`). Cible, une fois les environnements isolés : colonne `client_id` sur les demandes et les objets créés par un agent.
 
-Tests : `mcp-request.test.ts` « knows the author by its authenticated client id… », « records the authenticated author with the request… ».
+Tests : `mcp-request.test.ts` « knows the author by its authenticated client id… », « records the authenticated author with the request… », « never amends a request into the twin of another pending one… ».
 
 ### Isolation des prévisualisations
 
