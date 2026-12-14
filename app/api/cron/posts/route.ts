@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import { acceptInBackground } from "@/lib/cron-kick";
 import { env } from "@/lib/env";
 import { automationState } from "@/lib/guardrails";
 import { loadGuardrails } from "@/lib/guardrails-server";
@@ -16,5 +17,5 @@ export async function GET(request: NextRequest) {
   if (!env.CRON_SECRET || !safeEquals(header, `Bearer ${env.CRON_SECRET}`)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const state = automationState(await loadGuardrails(), "scheduledPosts");
   if (state !== "on") return NextResponse.json({ scheduledPosts: state });
-  return NextResponse.json({ scheduledPosts: await publishDuePosts().catch(() => -1) });
+  return acceptInBackground("posts", async () => ({ scheduledPosts: await publishDuePosts().catch(() => -1) }));
 }

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import { acceptInBackground } from "@/lib/cron-kick";
 import { env } from "@/lib/env";
 import { runIntegrationMonitor } from "@/lib/integration-alerts-server";
 import { safeEquals } from "@/lib/tokens";
@@ -19,5 +20,5 @@ export async function GET(request: NextRequest) {
   if (!env.CRON_SECRET || !safeEquals(header, `Bearer ${env.CRON_SECRET}`)) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
-  return NextResponse.json(await runIntegrationMonitor().catch((error: unknown) => ({ error: error instanceof Error ? error.message.slice(0, 200) : "failed" })));
+  return acceptInBackground("health", async () => runIntegrationMonitor().catch((error: unknown) => ({ error: error instanceof Error ? error.message.slice(0, 200) : "failed" })));
 }

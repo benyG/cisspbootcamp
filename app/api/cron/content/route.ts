@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import { acceptInBackground } from "@/lib/cron-kick";
 import { env } from "@/lib/env";
 import { runContent } from "@/lib/playbooks/content";
 import { safeEquals } from "@/lib/tokens";
@@ -18,5 +19,5 @@ export async function GET(request: NextRequest) {
   }
   const state = automationState(await loadGuardrails(), "content");
   if (state !== "on") return NextResponse.json({ content: state });
-  return NextResponse.json({ content: await runContent().catch(() => "failed") });
+  return acceptInBackground("content", async () => ({ content: await runContent().catch(() => "failed") }));
 }
