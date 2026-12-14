@@ -66,6 +66,7 @@ export const JOURNAL_LABELS: Record<string, string> = {
   ai_budget_alert: "Alerte de budget IA",
   ai_writer_changed: "IA de rédaction changée (Claude ou ChatGPT)",
   market_watch: "Veille du marché faite",
+  ai_retries_paused: "Essais automatiques de l’IA suspendus (trop d’échecs)",
   mcp_call: "Appel de Claude (MCP)",
   mcp_request_decided: "Demande de Claude validée ou refusée",
   mcp_delegation_saved: "Délégation de l’agent modifiée",

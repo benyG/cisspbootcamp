@@ -112,25 +112,6 @@ describe("writing the week's cycle (Ben, 08/12)", () => {
     expect(measureWeek).toHaveBeenCalledWith("2026-12-07", expect.any(Date), [9]);
   });
 
-  it("fits a long but well-formed answer to the limits instead of refusing it (14/12)", async () => {
-    const long = { ...answer, summary: "S".repeat(2000), strategy: { ...answer.strategy, diagnosis: "D".repeat(1600), risks: ["r1", "r2", "r3", "r4", "r5", "r6"] }, plan: answer.plan.map((p) => ({ ...p, priority: 4 })) };
-    create.mockResolvedValue(reply(long));
-    const r = await generateCycle(new Date("2026-12-08T07:00:00Z"));
-    expect(r).toMatchObject({ ok: true, weekKey: "2026-12-07", actions: 2 });
-    const cycle = await getCycle("2026-12-07");
-    expect(cycle!.output.summary).toHaveLength(1200);
-    expect(cycle!.output.summary.endsWith("…")).toBe(true);
-    expect(cycle!.output.strategy.risks).toHaveLength(5);
-    expect(cycle!.plan.every((p) => p.priority === 3)).toBe(true);
-  });
-
-  it("still refuses a malformed answer, and says where without its content", async () => {
-    create.mockResolvedValue(reply({ ...answer, plan: [{ ...answer.plan[0], kind: "teleport" }] }));
-    const r = await generateCycle(new Date("2026-12-08T07:00:00Z"));
-    expect(r).toMatchObject({ ok: false, error: expect.stringContaining("plan.0.kind") });
-    expect(store.cycle).toBeNull();
-  });
-
   it("says why when Claude refuses, or when the cycle is off", async () => {
     create.mockResolvedValue({ stop_reason: "refusal", content: [], usage: {} });
     expect(await generateCycle(new Date())).toMatchObject({ ok: false });
@@ -164,6 +145,28 @@ describe("writing the week's cycle (Ben, 08/12)", () => {
     // An hour later, the cron would have tried again by itself.
     store.cycle = null;
     expect(await runCycle(new Date("2026-12-07T08:31:00Z"))).toBe("written");
+  });
+
+  it("counts the cron's failures, not Ben's, toward the ceiling of automatic attempts (EBOS #188)", async () => {
+    create.mockResolvedValueOnce({ stop_reason: "refusal", content: [], usage: {} });
+    await generateCycle(new Date("2026-12-07T07:00:00Z"));
+    expect(db.siteSetting.upsert).toHaveBeenCalledWith(expect.objectContaining({ where: { key: "auto-fail:cycle:2026-12-07" } }));
+    vi.clearAllMocks();
+    store.leases.clear();
+    create.mockResolvedValueOnce({ stop_reason: "refusal", content: [], usage: {} });
+    await generateCycle(new Date("2026-12-07T07:00:00Z"), undefined, { byBen: true });
+    expect(db.siteSetting.upsert).not.toHaveBeenCalledWith(expect.objectContaining({ where: { key: "auto-fail:cycle:2026-12-07" } }));
+  });
+
+  it("after three automatic failures in the week, the cron makes no paid call; Ben still can", async () => {
+    store.leases.set("auto-fail:cycle:2026-12-07", { key: "auto-fail:cycle:2026-12-07", value: { failures: 3, lastAt: "2026-12-07T09:00:00.000Z" }, updatedAt: new Date() });
+    expect(await runCycle(new Date("2026-12-07T12:00:00Z"))).toBe("paused");
+    expect(await generateCycle(new Date("2026-12-07T13:00:00Z"))).toMatchObject({ ok: false, error: expect.stringContaining("suspendus") });
+    expect(create).not.toHaveBeenCalled();
+    create.mockResolvedValue(reply(answer));
+    expect(await generateCycle(new Date("2026-12-07T13:05:00Z"), undefined, { byBen: true })).toMatchObject({ ok: true });
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(db.siteSetting.deleteMany).toHaveBeenCalledWith({ where: { key: "auto-fail:cycle:2026-12-07" } });
   });
 
   it("from the cron: waits for Monday morning, writes once, then only measures", async () => {

@@ -1,8 +1,8 @@
-import { fitToSchema, issuePaths } from "@/lib/zod-fit";
 import Anthropic from "@anthropic-ai/sdk";
 import type { Prisma } from "@prisma/client";
 
 import { aiBudgetGate, recordAiUsage } from "@/lib/ai-usage-server";
+import { autoAttemptAllowed, clearAutoFailures, pausedMessage, recordAutoFailure } from "@/lib/auto-attempts";
 import { prisma } from "@/lib/db";
 import { reportIntegrationError } from "@/lib/integration-alerts-server";
 import { MARKETING_MODEL } from "@/lib/marketing/ai";
@@ -143,6 +143,12 @@ export async function reviewCycle(now = new Date(), opts: { force?: boolean } = 
     "Fais le point et propose les ajustements utiles.",
   ].join("\n");
 
+  // A ceiling on paid automatic retries (lib/auto-attempts.ts): Ben's « Faire le point » is never capped.
+  if (!opts.force && !(await autoAttemptAllowed("cycle_review", weekKey))) return { ok: false, error: pausedMessage("cycle_review") };
+  const failed = async (error: string): Promise<ReviewResult> => {
+    if (!opts.force) await recordAutoFailure("cycle_review", weekKey, now);
+    return { ok: false, error };
+  };
   let diagnosis: string;
   let adjustments: Adjustment[];
   try {
@@ -157,25 +163,23 @@ export async function reviewCycle(now = new Date(), opts: { force?: boolean } = 
       messages: [{ role: "user", content: prompt }],
     });
     await recordAiUsage("cycle", response, now);
-    if (response.stop_reason === "refusal") return { ok: false, error: "Le modèle a refusé de faire le point." };
-    if (response.stop_reason === "max_tokens") return { ok: false, error: "Réponse coupée. Relancez le point." };
+    if (response.stop_reason === "refusal") return failed("Le modèle a refusé de faire le point.");
+    if (response.stop_reason === "max_tokens") return failed("Réponse coupée. Relancez le point.");
     const text = response.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text").map((b) => b.text).join("");
-    const parsed = reviewOutputSchema.safeParse(fitToSchema(reviewOutputSchema, JSON.parse(text)));
-    if (!parsed.success) {
-      console.error("[cycle] point schema", issuePaths(parsed.error));
-      return { ok: false, error: `Réponse illisible (${issuePaths(parsed.error, 2)}). Relancez le point.` };
-    }
+    const parsed = reviewOutputSchema.safeParse(JSON.parse(text));
+    if (!parsed.success) return failed("Réponse illisible. Relancez le point.");
     diagnosis = parsed.data.diagnosis;
     adjustments = toAdjustments(parsed.data.adjustments);
   } catch (error) {
     await reportIntegrationError("anthropic", error);
     if (error instanceof Anthropic.APIError) {
       console.error(`[cycle-adjust] Claude API ${error.status}: ${error.message}`);
-      return { ok: false, error: `Le service d'IA a répondu ${error.status}. Réessayez dans un instant.` };
+      return failed(`Le service d'IA a répondu ${error.status}. Réessayez dans un instant.`);
     }
     console.error("[cycle-adjust]", error);
-    return { ok: false, error: "Le point du jour a échoué. Réessayez." };
+    return failed("Le point du jour a échoué. Réessayez.");
   }
+  await clearAutoFailures("cycle_review", weekKey);
 
   // Judge and apply one by one: each applied adjustment changes the plan the next is judged on.
   let plan: PlanItem[] = cycle.plan;

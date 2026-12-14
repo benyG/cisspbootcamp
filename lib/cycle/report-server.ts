@@ -1,8 +1,8 @@
-import { fitToSchema, issuePaths } from "@/lib/zod-fit";
 import Anthropic from "@anthropic-ai/sdk";
 import type { Prisma } from "@prisma/client";
 
 import { aiBudgetGate, recordAiUsage } from "@/lib/ai-usage-server";
+import { autoAttemptAllowed, clearAutoFailures, recordAutoFailure } from "@/lib/auto-attempts";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { reportIntegrationError } from "@/lib/integration-alerts-server";
@@ -104,11 +104,8 @@ export async function closeCycle(weekKey: string, now = new Date(), opts: { forc
     if (response.stop_reason === "refusal") return { ok: false, error: "Le modèle a refusé d'écrire le bilan." };
     if (response.stop_reason === "max_tokens") return { ok: false, error: "Réponse coupée. Relancez le bilan." };
     const text = response.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text").map((b) => b.text).join("");
-    const r = reportOutputSchema.safeParse(fitToSchema(reportOutputSchema, JSON.parse(text)));
-    if (!r.success) {
-      console.error("[cycle] bilan schema", issuePaths(r.error));
-      return { ok: false, error: `Réponse illisible (${issuePaths(r.error, 2)}). Relancez le bilan.` };
-    }
+    const r = reportOutputSchema.safeParse(JSON.parse(text));
+    if (!r.success) return { ok: false, error: "Réponse illisible. Relancez le bilan." };
     parsed = r.data;
   } catch (error) {
     await reportIntegrationError("anthropic", error);
@@ -153,6 +150,7 @@ export async function closeCycle(weekKey: string, now = new Date(), opts: { forc
     const mail = reportEmail(weekKey, report, env.NEXT_PUBLIC_APP_URL);
     emailed = (await sendEmail({ to: env.ADMIN_EMAIL, ...mail })).sent;
   }
+  await clearAutoFailures("cycle_report", cycleWeekKey(now));
   return { ok: true, weekKey, emailed };
 }
 
@@ -206,8 +204,10 @@ export async function closeDueCycle(now = new Date()): Promise<string | null> {
     select: { weekKey: true },
   });
   if (!due) return null;
+  // A ceiling on paid automatic retries (lib/auto-attempts.ts), counted per calendar week: Ben can still close it by hand.
+  if (!(await autoAttemptAllowed("cycle_report", thisWeek))) return null;
   // The report goes out in Monday's report (audit, 10/12): one e-mail a week, not two.
   const r = await closeCycle(due.weekKey, now, { email: false });
-  if (!r.ok) { console.error("[cycle-report]", r.error); return null; }
+  if (!r.ok) { console.error("[cycle-report]", r.error); await recordAutoFailure("cycle_report", thisWeek, now); return null; }
   return due.weekKey;
 }

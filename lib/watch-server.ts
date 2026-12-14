@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 
 import { aiBudgetGate, recordAiUsage } from "@/lib/ai-usage-server";
+import { autoAttemptAllowed, clearAutoFailures, recordAutoFailure } from "@/lib/auto-attempts";
 import { analystWeekKey } from "@/lib/analyst/rules";
 import { prisma } from "@/lib/db";
 import { reportIntegrationError } from "@/lib/integration-alerts-server";
@@ -21,6 +22,8 @@ export async function runWatch(now = new Date()): Promise<"not_today" | "already
   if (done) return "already";
   const gate = await aiBudgetGate("watch", now);
   if (!gate.ok) return "budget";
+  // A ceiling on paid automatic retries (lib/auto-attempts.ts): a failing watch is not retried at every wake-up.
+  if (!(await autoAttemptAllowed("watch", week))) return "failed";
   try {
     const client = new Anthropic();
     const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: `Nous sommes le ${now.toISOString().slice(0, 10)}. Fais la veille de la semaine.` }];
@@ -47,10 +50,12 @@ export async function runWatch(now = new Date()): Promise<"not_today" | "already
     }
     const items = parseWatch(text, urls);
     await prisma.actionLog.create({ data: { type: "market_watch", leadId: null, payload: { week, items } } });
+    await clearAutoFailures("watch", week);
     return "done";
   } catch (error) {
     await reportIntegrationError("anthropic", error);
     console.error("[watch]", error instanceof Anthropic.APIError ? `${error.status} ${error.message}` : error);
+    await recordAutoFailure("watch", week, now);
     return "failed";
   }
 }
