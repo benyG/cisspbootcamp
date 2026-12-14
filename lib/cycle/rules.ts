@@ -213,6 +213,20 @@ export function fitCycleOutput(raw: unknown): unknown {
       raw = { ...(raw as object), plan: plan.filter((_, index) => kept.has(index)) };
     }
   }
+  // Preserve the human approval boundary before cutting any model text.
+  // normalizeCycle also checks the shortened text, but a financial instruction
+  // may be present only in the discarded tail of a title or details.
+  if (raw && typeof raw === "object" && Array.isArray((raw as { plan?: unknown }).plan)) {
+    const plan = (raw as { plan: unknown[] }).plan.map((item) => {
+      if (!item || typeof item !== "object" || Array.isArray(item)) return item;
+      const p = item as Record<string, unknown>;
+      const text = [p.title, p.details].filter((v): v is string => typeof v === "string").join(" ");
+      return p.kind === "ads" || /prix|tarif|promo|remise|réduction|paiement|rembours/i.test(text)
+        ? { ...p, autonomy: "ben" }
+        : item;
+    });
+    raw = { ...(raw as object), plan };
+  }
   return fitTo(cycleOutputSchema, raw);
 }
 
