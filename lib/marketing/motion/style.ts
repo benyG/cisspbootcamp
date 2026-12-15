@@ -1,4 +1,5 @@
-import type { AnySceneType, CutReason } from "./storyboard";
+import type { MusicKey } from "./music";
+import type { AnySceneType, CutReason, Tone } from "./storyboard";
 
 /**
  * The look of one video, drawn from its seed (Ben, 05/12: « entre deux ou
@@ -88,6 +89,8 @@ export type VideoStyle = {
   angle: number;
   /** Speed factor of the background's movement. */
   tempo: number;
+  /** How fast the parts of a scene arrive (the tone's, rapport studio vidéo piste 3); absent: 1. */
+  pace?: number;
   scenes: SceneStyle[];
 };
 
@@ -185,18 +188,35 @@ export function seedOf(storyboard: { seed?: number; scenes: ReadonlyArray<{ type
 type StagedScene = { type: AnySceneType; transition?: Transition; beat?: { cut?: CutReason } };
 
 /**
+ * The tone of the staging read by the look (rapport studio vidéo, piste 3):
+ * how fast things arrive and the background moves, the transitions the seed
+ * may draw, and the music when the writer named none. A video without tone
+ * keeps the look it always had.
+ */
+export const TONE_LOOK: Record<Tone, { pace: number; motion: number; transitions: readonly Transition[] }> = {
+  drole: { pace: 0.85, motion: 1.15, transitions: ["zoom", "pushLeft", "flash", "iris", "whip"] },
+  tendu: { pace: 0.8, motion: 1.3, transitions: ["flash", "slices", "pushLeft", "wipe", "cut"] },
+  chaleureux: { pace: 1.1, motion: 0.85, transitions: ["fade", "iris", "pushUp", "zoom"] },
+  sobre: { pace: 1.15, motion: 0.75, transitions: ["fade", "pushUp", "wipe"] },
+};
+export const TONE_MUSIC: Record<Tone, MusicKey> = { drole: "dynamique", tendu: "dynamique", chaleureux: "inspirant", sobre: "calme" };
+
+/**
  * The look of a storyboard with its staging applied (Ben, 10/12): a plan
  * comes in with the transition set by hand, else the one its previous
  * plan's cut reason calls for, else the seed's. The preview, the export and
  * the sound cues all read this, so they agree. Pure, tested.
  */
-export function stagedStyle(storyboard: { seed?: number; scenes: ReadonlyArray<StagedScene & Record<string, unknown>> }): VideoStyle {
+export function stagedStyle(storyboard: { seed?: number; concept?: { tone: Tone }; scenes: ReadonlyArray<StagedScene & Record<string, unknown>> }): VideoStyle {
   const vs = planStyle(storyboard.scenes.map((s) => s.type), seedOf(storyboard));
+  const look = storyboard.concept ? TONE_LOOK[storyboard.concept.tone] : null;
   const scenes = vs.scenes.map((st, i) => {
     const scene = storyboard.scenes[i]!;
     const reason = i > 0 ? storyboard.scenes[i - 1]?.beat?.cut : undefined;
-    const transition = scene.transition ?? (reason ? CUT_TRANSITION[reason] : st.transition);
+    // The seed's transition, kept within the tone's when there is one (same draw, so the seed still decides).
+    const drawn = look && !look.transitions.includes(st.transition) ? look.transitions[RANDOM_TRANSITIONS.indexOf(st.transition as (typeof RANDOM_TRANSITIONS)[number]) % look.transitions.length]! : st.transition;
+    const transition = scene.transition ?? (reason ? CUT_TRANSITION[reason] : drawn);
     return transition === st.transition ? st : { ...st, transition };
   });
-  return { ...vs, scenes };
+  return { ...vs, ...(look ? { tempo: vs.tempo * look.motion, pace: look.pace } : {}), scenes };
 }

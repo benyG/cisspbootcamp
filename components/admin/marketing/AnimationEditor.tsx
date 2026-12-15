@@ -476,6 +476,7 @@ function SceneStaging({ scene, previous, last, onChange }: { scene: Scene; previ
     <details className="mt-2 rounded-lg bg-slate-50 p-2.5" open={Boolean(scene.beat || scene.audio)}>
       <summary className="cursor-pointer font-semibold">Mise en scène de ce plan</summary>
       <div className="mt-2 grid gap-2">
+        <label className="flex flex-col gap-1">Ce qu’on doit voir à ce moment, et pourquoi<textarea rows={2} maxLength={200} value={beat.see ?? ""} onChange={(e) => setBeat({ see: e.target.value || undefined })} className={`${input} text-sm`} placeholder="L’intention de l’image, écrite par le réalisateur" /></label>
         <label className="flex flex-col gap-1">Ce qui se passe à l’image<textarea rows={2} maxLength={200} value={beat.action} onChange={(e) => setBeat({ action: e.target.value })} className={`${input} text-sm`} /></label>
         <label className="flex flex-col gap-1">Ce que le spectateur découvre<input maxLength={160} value={beat.reveal} onChange={(e) => setBeat({ reveal: e.target.value })} className={input} /></label>
         <label className="flex flex-col gap-1">Ce qu’il entend (la phrase de la voix sur ce plan)

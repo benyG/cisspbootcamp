@@ -93,7 +93,7 @@ export function auditBrief(storyboard: Storyboard): string {
     const s = scene as Record<string, unknown>;
     const words = WORD_FIELDS.filter((f) => f in s && (Array.isArray(s[f]) ? (s[f] as unknown[]).length : String(s[f] ?? "").trim()))
       .map((f) => `  ${f} : ${Array.isArray(s[f]) ? (s[f] as string[]).join(" | ") : String(s[f])}`);
-    const extra = [scene.beat?.action && `  à l'image : ${scene.beat.action}`, scene.audio?.line && `  voix : ${scene.audio.line}`, scene.audio?.silence && "  (temps sans voix)"].filter(Boolean);
+    const extra = [scene.beat?.see && `  ce qu'on doit voir : ${scene.beat.see}`, scene.beat?.action && `  à l'image : ${scene.beat.action}`, scene.audio?.line && `  voix : ${scene.audio.line}`, scene.audio?.silence && "  (temps sans voix)"].filter(Boolean);
     return [`Plan ${i} — ${scene.type}, ${scene.seconds} s`, ...words, ...extra].join("\n");
   }).join("\n");
 }

@@ -1266,7 +1266,9 @@ function fillLines(ctx: Ctx, lines: string[], x: number, top: number, size: numb
   ctx.textAlign = "left";
 }
 /** How fast the parts of a scene arrive, so that all is in place before the scene's last second. */
-const pace = (f: Frame, parts: number, start = 0.5) => paceFor(f.duration, parts, start);
+// The tone sets how fast parts arrive (rapport studio vidéo, piste 3); a video without tone keeps its pace.
+let PACE = 1;
+const pace = (f: Frame, parts: number, start = 0.5) => (PACE === 1 ? paceFor(f.duration, parts, start) : Math.min(paceFor(f.duration, parts, start) * PACE, Math.max(0.18, (f.duration - start - 1.2) / Math.max(parts, 1))));
 
 /** A direction only, never values (no invented figures): 0 (low) to 1 (high) at each mark. */
 export function trendValues(trend: Trend, n: number): number[] {
@@ -3648,6 +3650,7 @@ export function drawFrame(ctx: Ctx, storyboard: Storyboard, kit: MotionKit, widt
   applyKit(kit);
   const u = width / 1080;
   const vs = videoStyle(storyboard);
+  PACE = vs.pace ?? 1;
   const clock = sceneAt(storyboard.scenes.map((s) => s.seconds), t);
   const scene = storyboard.scenes[clock.index];
   const foreground = scene?.type === "shot";
@@ -3751,6 +3754,7 @@ function drawStill(ctx: Ctx, storyboard: Storyboard, kit: MotionKit, width: numb
   applyKit(kit);
   const u = width / 1080;
   const vs = videoStyle(storyboard);
+  PACE = vs.pace ?? 1;
   const scene = storyboard.scenes[index];
   const st = vs.scenes[index];
   if (!scene || !st) return;
