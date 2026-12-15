@@ -21,7 +21,7 @@ const TOOL_NAMES = new Set(ALL_TOOLS.map((t) => t.name));
 
 describe("registry", () => {
   it("has the five system names Ben validated, never CTFFactory's", () => {
-    expect(AGENT_IDS.map((id) => AGENTS[id].system)).toEqual(["Dispatcher", "Strategist", "Copywriter", "Webmaster", "Videographer"]);
+    expect(AGENT_IDS.map((id) => AGENTS[id].system)).toEqual(["Dispatcher", "Strategist", "Copywriter", "SEO blogger", "Videographer"]);
     for (const id of AGENT_IDS) expect(["Copilote", "Éclaireur", "Plume", "Voix", "Sentinelle SEO"]).not.toContain(AGENTS[id].system);
   });
 
@@ -37,7 +37,7 @@ describe("registry", () => {
       expect(AGENTS[id].limits.length).toBeGreaterThan(0);
     }
     expect(agentOfTool("animations")).toBe("videographer");
-    expect(agentOfTool("blog_publish")).toBe("webmaster");
+    expect(agentOfTool("blog_publish")).toBe("seo-blogger");
     expect(agentOfTool("draft_followup")).toBe("copywriter");
     expect(agentOfTool("unknown_tool")).toBeNull();
     expect(agentOfFeature("motion")).toBe("videographer");
@@ -51,7 +51,7 @@ describe("registry", () => {
       [{ feature: "motion", usd: 0.012 }, { feature: "followup", usd: 0.003 }, { feature: "invoice", usd: 1 }, { feature: "cycle", usd: "x" }],
     );
     expect(a.videographer).toEqual({ calls: 2, failed: 1, usd: 0.012 });
-    expect(a.webmaster).toEqual({ calls: 1, failed: 0, usd: 0 });
+    expect(a["seo-blogger"]).toEqual({ calls: 1, failed: 0, usd: 0 });
     expect(a.copywriter).toEqual({ calls: 0, failed: 0, usd: 0.003 });
     expect(a.strategist.usd).toBe(0);
   });

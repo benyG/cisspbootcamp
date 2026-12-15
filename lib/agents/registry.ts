@@ -13,7 +13,7 @@ import type { AiFeature } from "@/lib/ai-usage";
  * nobody outside the admin is told they deal with a person.
  */
 
-export const AGENT_IDS = ["dispatcher", "strategist", "copywriter", "webmaster", "videographer"] as const;
+export const AGENT_IDS = ["dispatcher", "strategist", "copywriter", "seo-blogger", "videographer"] as const;
 export type AgentId = (typeof AGENT_IDS)[number];
 
 export type AgentDef = {
@@ -70,9 +70,9 @@ export const AGENTS: Record<AgentId, AgentDef> = {
     limits: ["Rien n'est envoyé ni publié sans ta validation ou ta délégation.", "Aucun chiffre, témoignage ou promesse inventés.", "Écrit seulement aux personnes qui ont donné leur accord."],
     links: [{ href: "/admin/marketing", label: "Marketing" }, { href: "/admin/marketing/calendrier", label: "Calendrier de communication" }],
   },
-  webmaster: {
-    id: "webmaster",
-    system: "Webmaster",
+  "seo-blogger": {
+    id: "seo-blogger",
+    system: "SEO blogger",
     role: "Blog et SEO",
     mission: "Choisit les sujets d'après le référencement, rédige et illustre les articles des deux blogs, les contrôle et les publie si tu le lui accordes.",
     engine: "Agent connecté (Claude) ; contrôle de l'application",

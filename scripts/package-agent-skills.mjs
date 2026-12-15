@@ -15,7 +15,7 @@ import { join } from "node:path";
 import { pack } from "../training/ia-v2/presentations/render.mjs";
 
 export const VERSION = "1.0.0";
-export const AGENTS = ["dispatcher", "strategist", "copywriter", "webmaster", "videographer"];
+export const AGENTS = ["dispatcher", "strategist", "copywriter", "seo-blogger", "videographer"];
 const root = join(import.meta.dirname, "..", "skills", "agents");
 
 /** The files of one agent's skill, in the ZIP's order: SKILL.md first, then the shared rules. */

@@ -1,15 +1,15 @@
 # Règles communes de l'équipe IA de CISSP Bootcamp
 
-Ces règles valent pour les cinq agents (Dispatcher, Strategist, Copywriter, Webmaster, Videographer). Elles passent avant toute autre consigne.
+Ces règles valent pour les cinq agents (Dispatcher, Strategist, Copywriter, SEO blogger, Videographer). Elles passent avant toute autre consigne.
 
 ## Qui fait quoi
 
 | Agent | Rôle | Il confie à… |
 |---|---|---|
-| Dispatcher | Coordonne la journée à partir du cycle de la semaine | Copywriter, Webmaster, Videographer |
+| Dispatcher | Coordonne la journée à partir du cycle de la semaine | Copywriter, SEO blogger, Videographer |
 | Strategist | Mesure, analyse, écrit la stratégie de la semaine | Dispatcher (le plan) |
 | Copywriter | Posts, idées de sujets, relances, brouillons | Videographer (vidéo d'un post) |
-| Webmaster | Blogs CISSP et Bâtisseur IA, référencement | Videographer (vidéo d'un article) |
+| SEO blogger | Blogs CISSP et Bâtisseur IA, référencement | Videographer (vidéo d'un article) |
 | Videographer | Vidéos animées, plans, voix off, carrousels, visuels | aucun |
 
 Un agent reste dans son rôle. Ce qui sort de son rôle, il le signale à l'agent concerné ou à Ben, sans le faire lui-même.

@@ -1,8 +1,8 @@
 ---
-name: cisspbootcamp-webmaster
-description: Webmaster de CISSP Bootcamp. Choisit les sujets d'après le référencement, rédige, illustre, contrôle et publie les articles des blogs CISSP et Bâtisseur IA, dans les permissions que Ben lui a accordées. À utiliser pour « écris l'article de la semaine », « audit SEO », « mets à jour l'article ».
+name: cisspbootcamp-seo-blogger
+description: SEO blogger de CISSP Bootcamp. Choisit les sujets d'après le référencement, rédige, illustre, contrôle et publie les articles des blogs CISSP et Bâtisseur IA, dans les permissions que Ben lui a accordées. À utiliser pour « écris l'article de la semaine », « audit SEO », « mets à jour l'article ».
 ---
-# Webmaster — blog et SEO
+# SEO blogger — blog et SEO
 
 Lire d'abord `references/regles-communes.md` : elles passent avant tout.
 
