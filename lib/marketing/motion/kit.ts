@@ -1,5 +1,7 @@
 import type { BrandKit } from "@/lib/brand-kit/schema";
 
+import type { Ground, ProductSceneType } from "./product-scenes";
+
 /**
  * What the motion templates draw with, taken from a brand kit (brand-kit.v1)
  * instead of the colours and faces the engine used to carry. Pure and
@@ -11,7 +13,27 @@ import type { BrandKit } from "@/lib/brand-kit/schema";
 export type MotionPalette = { night: string; night2: string; paper: string; green: string; greenDeep: string; placeholder: string };
 
 /** The faces of a video: their family names, and the file of each face the engine does not ship. */
-export type MotionFonts = { display: string; text: string; displayUrl?: string; textUrl?: string };
+export type MotionFonts = { display: string; text: string; displayUrl?: string; textUrl?: string; mono?: string; monoUrl?: string };
+
+/**
+ * A product's functional colours (brand-kit extension palette.functional):
+ * its AI, services, artifacts, danger and info states, its badge tint.
+ * Absent roles fall back on the brand's accents.
+ */
+export type MotionRoles = { neon: string; ai: string; service: string; artifact: string; danger: string; info: string; badge: string };
+
+/** What a kit with extensions adds to a video: grounds per scene, logos per ground, a mascot, a footer without signature, its product scenes. */
+export type BrandWorld = {
+  grounds: Partial<Record<Ground, MotionPalette>>;
+  /** The grounds the brand alternates, in its order of preference. */
+  order: Ground[];
+  roles: MotionRoles;
+  /** Logo files per ground: the light-text logo goes on dark grounds. */
+  logoUrls: Partial<Record<"dark" | "light", string>>;
+  mascotUrl?: string;
+  signature: boolean;
+  scenes: ProductSceneType[];
+};
 
 /** The colours every video had before brand kits (CISSP Bootcamp and Bâtisseur IA share them). */
 export const DEFAULT_MOTION_PALETTE: MotionPalette = { night: "#071A33", night2: "#14324F", paper: "#F7F8F6", green: "#17B890", greenDeep: "#0F8E73", placeholder: "#0b2238" };
@@ -39,7 +61,48 @@ export function motionPalette(kit: BrandKit): MotionPalette {
 }
 
 export function motionFonts(kit: BrandKit): MotionFonts {
-  return { display: kit.typography.display.family, text: kit.typography.body.family, displayUrl: kit.typography.display.url, textUrl: kit.typography.body.url };
+  const mono = kit.typography.mono;
+  return { display: kit.typography.display.family, text: kit.typography.body.family, displayUrl: kit.typography.display.url, textUrl: kit.typography.body.url, ...(mono ? { mono: mono.family, monoUrl: mono.url } : {}) };
+}
+
+const asMotion = (p: { background: string; surface: string; text: string; accent: string; accent_alt: string }): MotionPalette => ({ night: p.background, night2: p.surface, paper: p.text, green: p.accent, greenDeep: p.accent_alt, placeholder: mixHex(p.background, p.surface, 0.3) });
+
+/** Whether a colour is light (its text then goes dark, its logo is the dark-text one). */
+export function isLight(hex: string): boolean {
+  return 0.2126 * channel(hex, 0) + 0.7152 * channel(hex, 1) + 0.0722 * channel(hex, 2) > 140;
+}
+
+/**
+ * The brand's world for its videos, when its kit has the extensions
+ * (functional palette, logos per ground, mascot, footer, motion). Null for a
+ * kit without them, which keeps the one ground it always had.
+ */
+export function brandWorld(kit: BrandKit): BrandWorld | null {
+  const ext = kit.palette.functional || kit.mascot || kit.footer || kit.motion || kit.logos.some((l) => l.on);
+  if (!ext) return null;
+  const p = kit.palette;
+  const f = p.functional ?? {};
+  const dark = asMotion(p);
+  const grounds: BrandWorld["grounds"] = { dark: f.stage ? { ...asMotion({ ...p, background: f.stage, surface: f.stage_deep ?? p.surface }), green: f.neon ?? p.accent } : dark };
+  if (p.light) grounds.light = asMotion(p.light);
+  grounds.night = { ...dark, green: f.neon ?? p.accent };
+  if (f.story) grounds.story = { ...asMotion({ ...p, background: f.story, surface: mixHex(f.story, "#ffffff", 0.08) }), green: f.ai ?? p.accent, greenDeep: f.badge ?? p.accent_alt };
+  const order = (kit.motion?.grounds ?? ["dark", "light", "night"]).filter((g) => grounds[g]);
+  const logo = (on: "dark" | "light") => kit.logos.find((l) => l.on === on && l.usage === "small")?.url ?? kit.logos.find((l) => l.on === on)?.url;
+  const logoUrls: BrandWorld["logoUrls"] = {};
+  const onDark = logo("dark") ?? footerLogoUrl(kit) ?? undefined;
+  const onLight = logo("light");
+  if (onDark) logoUrls.dark = onDark;
+  if (onLight) logoUrls.light = onLight;
+  return {
+    grounds,
+    order: order.length ? order : ["dark"],
+    roles: { neon: f.neon ?? p.accent, ai: f.ai ?? p.accent, service: f.service ?? p.accent_alt, artifact: f.artifact ?? p.accent, danger: f.danger ?? p.accent_alt, info: f.info ?? p.accent, badge: f.badge ?? p.muted },
+    logoUrls,
+    ...(kit.mascot ? { mascotUrl: kit.mascot.url } : {}),
+    signature: kit.footer?.signature ?? true,
+    scenes: kit.motion?.scenes ?? [],
+  };
 }
 
 /** The logo the footer may carry: the small one first, then the mono, then the primary. */
@@ -65,6 +128,7 @@ export function motionKitFromBrand(kit: BrandKit, opts: { domain?: string; dots?
     palette: motionPalette(kit),
     fonts: motionFonts(kit),
     ...(opts.external ? { language: kit.voice.languages[0] ?? "fr" } : {}),
+    ...(opts.external && brandWorld(kit) ? { world: brandWorld(kit)! } : {}),
     ...(opts.external && footerLogoUrl(kit) ? { logoUrl: footerLogoUrl(kit)! } : {}),
   };
 }

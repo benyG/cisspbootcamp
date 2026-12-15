@@ -1,5 +1,7 @@
 import { z } from "zod/v4";
 
+import { GROUNDS, PRODUCT_SCENE_TYPES } from "@/lib/marketing/motion/product-scenes";
+
 /**
  * brand-kit.v1 (EBOS, services_examboot-ops, docs/missions/PROMPTS-PRODUCTION-INTER-MARQUES.md):
  * a brand's charter as data, so the production engines of one platform can
@@ -32,9 +34,29 @@ export const brandKitSchema = z
     version: z.string().regex(/^\d+\.\d+\.\d+$/, "version semver attendue (1.0.0)"),
     updated_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "date AAAA-MM-JJ attendue"),
     /** The dark (main) palette; `light` when the brand has a light variant. */
-    palette: paletteSchema.extend({ light: paletteSchema.optional() }).strict(),
+    palette: paletteSchema
+      .extend({
+        light: paletteSchema.optional(),
+        /**
+         * Extension (proposed brand-kit.v1.1): the product's own colours, for its
+         * product stage and its functional roles (AI, service, artifact, danger…).
+         */
+        functional: z
+          .object({ stage: hex, stage_deep: hex, neon: hex, ai: hex, service: hex, artifact: hex, danger: hex, info: hex, badge: hex, story: hex })
+          .partial()
+          .strict()
+          .optional(),
+      })
+      .strict(),
     typography: z.object({ display: fontSchema, body: fontSchema, mono: fontSchema.optional() }).strict(),
-    logos: z.array(z.object({ usage: z.enum(["primary", "mono", "small"]), format: z.enum(["svg", "png"]), url: publicUrl }).strict()).max(12),
+    /** `on` (extension): the ground the logo is made for — its light text on a dark ground, or the reverse. */
+    logos: z.array(z.object({ usage: z.enum(["primary", "mono", "small"]), format: z.enum(["svg", "png"]), url: publicUrl, on: z.enum(["dark", "light"]).optional() }).strict()).max(12),
+    /** Extension: the brand's mascot, a transparent PNG drawn as it is (never redrawn, never flipped), and where it may appear. */
+    mascot: z.object({ url: publicUrl, format: z.literal("png"), usage: shortText(300) }).strict().optional(),
+    /** Extension: false = the footer carries the logo and the site only, without the signature text. */
+    footer: z.object({ signature: z.boolean() }).strict().optional(),
+    /** Extension: the scenes the brand allows beyond the common ones, and the grounds its videos alternate. */
+    motion: z.object({ scenes: z.array(z.enum(PRODUCT_SCENE_TYPES)).max(PRODUCT_SCENE_TYPES.length).optional(), grounds: z.array(z.enum(GROUNDS)).min(1).max(GROUNDS.length).optional() }).strict().optional(),
     photo_style: shortText(600),
     video_style: shortText(600),
     voice: z

@@ -24,7 +24,7 @@ import { distinctSeeds, newSeed, seedOf } from "./style";
 import { WORDS_PER_SECOND, fitPlansToVoice, lengthenLastPlan, narration, voiceDue } from "./voice";
 import { clipsStillComing, settleClips } from "./final";
 import { studioCut, treatmentsOf, type StoredTreatment, withTreatments } from "./staging";
-import { MAX_SHOTS, MOTION_FORMATS, type MotionFormat, type Storyboard, clipIds, displayUrl, formatForChannel, storyboardSchema } from "./storyboard";
+import { MAX_SHOTS, MOTION_FORMATS, type MotionFormat, type Storyboard, clipIds, displayUrl, formatForChannel, storyboardSchema, hasProductScene } from "./storyboard";
 
 /**
  * The motion engine's server side (Ben, 28/11), shared by the admin and the
@@ -56,10 +56,20 @@ export async function animationKit(view: AnimationView, renderToken?: string): P
   const motion = motionKitFromBrand(kit.data, { external: true });
   // The brand's files come through this site (app/api/marketing/animations/[id]/marque): no other origin is needed.
   const relay = (asset: string) => `/api/marketing/animations/${view.id}/marque/${asset}${renderToken ? `?t=${encodeURIComponent(renderToken)}` : ""}`;
+  const world = motion.world;
   return {
     ...motion,
-    fonts: { ...motion.fonts, displayUrl: motion.fonts.displayUrl ? relay("display") : undefined, textUrl: motion.fonts.textUrl ? relay("body") : undefined },
+    fonts: { ...motion.fonts, displayUrl: motion.fonts.displayUrl ? relay("display") : undefined, textUrl: motion.fonts.textUrl ? relay("body") : undefined, ...(motion.fonts.monoUrl ? { monoUrl: relay("mono") } : {}) },
     ...(motion.logoUrl ? { logoUrl: relay("logo") } : {}),
+    ...(world
+      ? {
+          world: {
+            ...world,
+            logoUrls: { ...(world.logoUrls.dark ? { dark: relay("logo_dark") } : {}), ...(world.logoUrls.light ? { light: relay("logo_light") } : {}) },
+            ...(world.mascotUrl ? { mascotUrl: relay("mascot") } : {}),
+          },
+        }
+      : {}),
   };
 }
 
@@ -383,6 +393,8 @@ export async function updateAnimation(id: number, patch: { storyboard?: unknown;
       const issue = parsed.error.issues[0];
       return { ok: false, error: `Scénario refusé : ${issue?.path.length ? `${issue.path.join(".")} : ` : ""}${issue?.message ?? "invalide"}` };
     }
+    // The product scenes belong to the brands whose kit lists them (product-scenes.ts), never to this platform's videos.
+    if (row.kind !== EXTERNAL_KIND && hasProductScene(parsed.data)) return { ok: false, error: "Scénario refusé : les scènes produit sont réservées aux vidéos d'une autre marque." };
     // A video for another brand keeps to its brand's facts, and its mission goes back to production.
     if (row.kind === EXTERNAL_KIND) {
       const refused = await (await import("@/lib/production/server")).onExternalAnimationEdited(id, parsed.data);

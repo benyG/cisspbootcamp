@@ -83,6 +83,52 @@
             "accent_alt"
           ],
           "additionalProperties": false
+        },
+        "functional": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "stage_deep": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "neon": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "ai": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "service": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "artifact": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "danger": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "info": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "badge": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "story": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            }
+          },
+          "additionalProperties": false
         }
       },
       "required": [
@@ -187,6 +233,13 @@
             "type": "string",
             "maxLength": 400,
             "format": "uri"
+          },
+          "on": {
+            "type": "string",
+            "enum": [
+              "dark",
+              "light"
+            ]
           }
         },
         "required": [
@@ -196,6 +249,84 @@
         ],
         "additionalProperties": false
       }
+    },
+    "mascot": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "maxLength": 400,
+          "format": "uri"
+        },
+        "format": {
+          "type": "string",
+          "const": "png"
+        },
+        "usage": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        }
+      },
+      "required": [
+        "url",
+        "format",
+        "usage"
+      ],
+      "additionalProperties": false
+    },
+    "footer": {
+      "type": "object",
+      "properties": {
+        "signature": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "signature"
+      ],
+      "additionalProperties": false
+    },
+    "motion": {
+      "type": "object",
+      "properties": {
+        "scenes": {
+          "maxItems": 12,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "fan",
+              "graph",
+              "topology",
+              "terminal",
+              "scoreboard",
+              "story",
+              "lesson",
+              "badge",
+              "levels",
+              "categories",
+              "split",
+              "outro"
+            ]
+          }
+        },
+        "grounds": {
+          "minItems": 1,
+          "maxItems": 4,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "dark",
+              "light",
+              "night",
+              "story"
+            ]
+          }
+        }
+      },
+      "additionalProperties": false
     },
     "photo_style": {
       "type": "string",

@@ -1,5 +1,5 @@
 import type { BrandKit } from "@/lib/brand-kit/schema";
-import { footerLogoUrl } from "@/lib/marketing/motion/kit";
+import { brandWorld, footerLogoUrl } from "@/lib/marketing/motion/kit";
 
 /**
  * A brand's files (logo, faces) reach the drawing page through this site
@@ -8,21 +8,40 @@ import { footerLogoUrl } from "@/lib/marketing/motion/kit";
  * name. Only the files of the mission's own kit, over https, from a public
  * host, of the expected type and size.
  */
-export const BRAND_ASSETS = ["logo", "display", "body"] as const;
+export const BRAND_ASSETS = ["logo", "display", "body", "mono", "logo_dark", "logo_light", "mascot"] as const;
 export type BrandAsset = (typeof BRAND_ASSETS)[number];
 
 export const ASSET_MAX_BYTES = 2_000_000;
 
+const FONT_TYPES = ["font/woff2", "font/woff", "font/ttf", "font/otf", "application/font-woff", "application/font-woff2", "application/x-font-ttf", "application/x-font-otf", "application/octet-stream", "binary/octet-stream"];
+const IMAGE_TYPES = ["image/svg+xml", "image/png"];
 const TYPES: Record<BrandAsset, string[]> = {
-  logo: ["image/svg+xml", "image/png"],
-  display: ["font/woff2", "font/woff", "font/ttf", "font/otf", "application/font-woff", "application/font-woff2", "application/x-font-ttf", "application/x-font-otf", "application/octet-stream", "binary/octet-stream"],
-  body: ["font/woff2", "font/woff", "font/ttf", "font/otf", "application/font-woff", "application/font-woff2", "application/x-font-ttf", "application/x-font-otf", "application/octet-stream", "binary/octet-stream"],
+  logo: IMAGE_TYPES,
+  display: FONT_TYPES,
+  body: FONT_TYPES,
+  mono: FONT_TYPES,
+  logo_dark: IMAGE_TYPES,
+  logo_light: IMAGE_TYPES,
+  // The mascot is a transparent PNG (brand-kit extension mascot.format).
+  mascot: ["image/png"],
 };
 
 /** The URL the kit gives for an asset, or null. */
 export function kitAssetUrl(kit: BrandKit, asset: BrandAsset): string | null {
-  if (asset === "logo") return footerLogoUrl(kit);
-  return kit.typography[asset].url ?? null;
+  switch (asset) {
+    case "logo":
+      return footerLogoUrl(kit);
+    case "mono":
+      return kit.typography.mono?.url ?? null;
+    case "logo_dark":
+      return brandWorld(kit)?.logoUrls.dark ?? null;
+    case "logo_light":
+      return brandWorld(kit)?.logoUrls.light ?? null;
+    case "mascot":
+      return kit.mascot?.url ?? null;
+    default:
+      return kit.typography[asset].url ?? null;
+  }
 }
 
 /** https, a host name (no IP literal), not a local or internal name. */

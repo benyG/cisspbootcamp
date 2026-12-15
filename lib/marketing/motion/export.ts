@@ -38,14 +38,14 @@ const prepared = new Map<string, Promise<MotionKit>>();
  * system font or a missing logo (the brand would not be respected).
  */
 export function prepareKit(kit: MotionKit): Promise<MotionKit> {
-  const key = JSON.stringify([kit.fonts ?? null, kit.logoUrl ?? null]);
+  const key = JSON.stringify([kit.fonts ?? null, kit.logoUrl ?? null, kit.world?.logoUrls ?? null, kit.world?.mascotUrl ?? null]);
   let p = prepared.get(key);
   if (!p) {
     p = (async () => {
       await loadMotionFonts();
       const fonts = kit.fonts;
-      for (const [family, url] of fonts ? ([[fonts.display, fonts.displayUrl], [fonts.text, fonts.textUrl]] as const) : []) {
-        if (!url) continue;
+      for (const [family, url] of fonts ? ([[fonts.display, fonts.displayUrl], [fonts.text, fonts.textUrl], [fonts.mono ?? "", fonts.monoUrl]] as const) : []) {
+        if (!url || !family) continue;
         try {
           const face = new FontFace(family, `url("${url}")`, { weight: "100 900" });
           await face.load();
@@ -54,22 +54,38 @@ export function prepareKit(kit: MotionKit): Promise<MotionKit> {
           throw new Error(`Police « ${family} » introuvable ou refusée : ${url}`);
         }
       }
-      if (!kit.logoUrl) return kit;
-      try {
-        const res = await fetch(kit.logoUrl, { mode: "cors" });
-        if (!res.ok) throw new Error(String(res.status));
-        const img = new Image();
-        img.src = URL.createObjectURL(await res.blob());
-        await img.decode();
-        return { ...kit, logo: { source: img, width: img.naturalWidth || 200, height: img.naturalHeight || 100 } };
-      } catch {
-        throw new Error(`Logo introuvable ou refusé : ${kit.logoUrl}`);
+      const out: MotionKit = { ...kit };
+      if (kit.logoUrl) out.logo = await loadImage(kit.logoUrl, "Logo");
+      // Another brand's world: the logo made for each ground, and its mascot.
+      const world = kit.world;
+      if (world) {
+        out.logos = {};
+        for (const on of ["dark", "light"] as const) {
+          const url = world.logoUrls[on];
+          if (url) out.logos[on] = await loadImage(url, "Logo");
+        }
+        if (world.mascotUrl) out.mascot = await loadImage(world.mascotUrl, "Mascotte");
       }
+      return out;
     })();
     p.catch(() => prepared.delete(key));
     prepared.set(key, p);
   }
   return p;
+}
+
+/** A file of the brand drawn as an image; an explicit error naming it when it does not load. */
+async function loadImage(url: string, what: string): Promise<{ source: CanvasImageSource; width: number; height: number }> {
+  try {
+    const res = await fetch(url, { mode: "cors" });
+    if (!res.ok) throw new Error(String(res.status));
+    const img = new Image();
+    img.src = URL.createObjectURL(await res.blob());
+    await img.decode();
+    return { source: img, width: img.naturalWidth || 200, height: img.naturalHeight || 100 };
+  } catch {
+    throw new Error(`${what} introuvable ou refusé : ${url}`);
+  }
 }
 
 export const CODEC = "avc1.640028";
