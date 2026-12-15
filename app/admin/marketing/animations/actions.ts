@@ -40,9 +40,9 @@ export async function produceFinalPostVideo(input: { postId: number; format?: st
 }
 
 /** « Audit et correction »: ChatGPT judges the editor's words and proposes corrected ones; nothing is saved. */
-export async function auditAnimationAction(input: { id: number; storyboard: unknown }) {
+export async function auditAnimationAction(input: { id: number; storyboard: unknown; stills?: unknown }) {
   await requireAdmin();
-  return auditAnimation(id.parse(input.id), input.storyboard);
+  return auditAnimation(id.parse(input.id), input.storyboard, input.stills);
 }
 
 /** The voice-over, read again now (when the automatic reading failed). */

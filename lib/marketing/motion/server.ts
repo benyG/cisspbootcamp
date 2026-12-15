@@ -18,7 +18,8 @@ import { motionProfileSchema } from "@/lib/production/motion-profile";
 
 import { PROGRESS_DOTS } from "../brand";
 import { motionKitFromBrand } from "./kit";
-import { auditStoryboard, writeStoryboard, writeTreatments } from "./ai";
+import { auditStoryboard, factsForBrand, writeStoryboard, writeTreatments } from "./ai";
+import { type MissionFact, numbersOutsideFacts } from "@/lib/production/mission";
 import { loadVideoArticle } from "./article";
 import { FORMAT_RULES } from "./formats";
 import type { AuditResult } from "./audit";
@@ -86,7 +87,7 @@ export function destinationUrl(destination: Destination): string {
 
 /** The kind of an animation made for another brand: its kit is its mission's (lib/production). */
 export const EXTERNAL_KIND = "ext";
-const EXTERNAL_REFUSED = "Production pour une autre marque : ni plans MiniMax, ni voix off, ni audit, ni copies dans ce pilote (la charte et les faits de la marque seuls).";
+const EXTERNAL_REFUSED = "Production pour une autre marque : ni plans MiniMax, ni voix off, ni copies dans ce pilote (la charte et les faits de la marque seuls).";
 
 export type AnimationView = {
   id: number;
@@ -722,18 +723,62 @@ export async function advancePendingFinalVideos(now = new Date()): Promise<numbe
  * not) judged by ChatGPT against the brand's criteria, with a corrected
  * version. Nothing is saved: Ben keeps the correction or undoes it.
  */
-export async function auditAnimation(id: number, draft: unknown): Promise<Result<{ audit: AuditResult }>> {
+/** Plans' images an audit may look at: small JPEG or PNG data URLs, one per plan at most. Pure, tested. */
+export function validStills(stills: unknown, plans: number): string[] {
+  if (!Array.isArray(stills)) return [];
+  return stills.filter((s): s is string => typeof s === "string" && /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(s) && s.length <= STILL_DATA_MAX).slice(0, plans);
+}
+/** Largest image of a plan sent to the audit (a thumbnail, not the full frame). */
+export const STILL_DATA_MAX = 400_000;
+
+/**
+ * The audit of a video made for another brand (rapport studio vidéo, piste 8,
+ * on the #193 engine): its kit's rules, its facts only, billed to the
+ * mission, while the mission is still in production; a correction that
+ * would put a figure the facts do not supply on screen is not proposed.
+ */
+async function auditMissionAnimation(id: number, storyboard: Storyboard, stills?: unknown): Promise<Result<{ audit: AuditResult }>> {
+  const mission = await prisma.productionMission.findUnique({ where: { animationId: id }, select: { status: true, brandKit: true, motionProfile: true, mission: true, missionId: true } });
+  if (!mission) return { ok: false, error: "Mission de cette vidéo introuvable." };
+  if (mission.status !== "requested") return { ok: false, error: "Mission en attente de validation ou close : sa vidéo ne se corrige plus." };
+  const kit = brandKitSchema.safeParse(mission.brandKit);
+  if (!kit.success) return { ok: false, error: "Charte de la marque illisible." };
+  const profile = mission.motionProfile ? motionProfileSchema.safeParse(mission.motionProfile) : null;
+  const body = mission.mission as { facts?: MissionFact[]; brief?: { language?: string } };
+  const facts = body.facts ?? [];
+  const images = validStills(stills, storyboard.scenes.length);
+  const r = await auditStoryboard({
+    kind: "cert",
+    storyboard,
+    ...(images.length === storyboard.scenes.length ? { stills: images } : {}),
+    facts: factsForBrand(facts),
+    destination: { forModel: `le site de ${kit.data.signature}`, url: displayUrl(kit.data.cta_url) },
+    brand: { kit: kit.data, profile: profile?.success ? profile.data : null, language: body.brief?.language, missionId: mission.missionId },
+  });
+  if (!r.ok) return r;
+  if (r.result.changed) {
+    const { sceneTexts } = await import("@/lib/production/server");
+    const outside = numbersOutsideFacts(sceneTexts(r.result.storyboard), facts);
+    if (outside.length) return { ok: false, error: `La correction proposée affichait des chiffres absents des faits de la marque (${outside.slice(0, 4).join(", ")}) : rien n'est proposé. Relancez l'audit.` };
+  }
+  return { ok: true, audit: r.result };
+}
+
+export async function auditAnimation(id: number, draft: unknown, stills?: unknown): Promise<Result<{ audit: AuditResult }>> {
   const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { kind: true, postId: true } });
   if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
-  if (row.kind === EXTERNAL_KIND) return { ok: false, error: EXTERNAL_REFUSED };
   const parsed = storyboardSchema.safeParse(draft);
   if (!parsed.success) return { ok: false, error: `Scénario incomplet : ${parsed.error.issues[0]?.message ?? "corrigez les plans signalés"}.` };
+  if (row.kind === EXTERNAL_KIND) return auditMissionAnimation(id, parsed.data, stills);
   const kind: MarketingKind = row.kind === "ia" ? "ia" : "cert";
   const ctx = row.postId ? await postContext(row.postId) : null;
   const editorial = editorialForModel(await loadEditorial(ctx?.ok ? ctx.kind : kind));
+  const images = validStills(stills, parsed.data.scenes.length);
   const r = await auditStoryboard({
     kind: ctx?.ok ? ctx.kind : kind,
     storyboard: parsed.data,
+    // The pictures too (piste 8), when the editor drew them: one per plan, or none.
+    ...(images.length === parsed.data.scenes.length ? { stills: images } : {}),
     editorial,
     ...(ctx?.ok ? { facts: factsForModel(ctx.facts), post: ctx.post.text, destination: { forModel: ALL_DESTINATIONS[ctx.destination].forModel, url: displayUrl(destinationUrl(ctx.destination)) } } : {}),
   });
