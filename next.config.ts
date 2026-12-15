@@ -6,6 +6,8 @@ const nextConfig: NextConfig = {
   /* The marketing page composes visuals with fonts read at runtime (lib/marketing/compose.tsx). */
   outputFileTracingIncludes: {
     "/admin/bibliotheque/skill/*": ["./training/ia-v2/dist/*.zip"],
+    /* The AI team's skills, to import into Claude or ChatGPT (lib/agents/skill-download.ts). */
+    "/admin/equipe/skill/*": ["./skills/agents/dist/*.zip"],
     "/ia/calendrier/*/skill/*": ["./training/ia-v2/dist/*.zip"],
     "/plan-de-lecture": ["./lib/reading-plan/template.html"],
     "/admin/marketing": ["./lib/marketing/fonts/**"],

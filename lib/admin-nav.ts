@@ -27,6 +27,7 @@ import {
   Tag,
   TicketPercent,
   Users,
+  UsersRound,
   Wallet,
   Workflow,
 } from "lucide-react";
@@ -63,6 +64,7 @@ export const ADMIN_NAV: AdminNavCategory[] = [
       { href: "/admin/controle", label: "Tour de contrôle", icon: Gauge },
       { href: "/admin/cycle", label: "Cycle de la semaine", icon: RefreshCw },
       { href: "/admin/pilote", label: "Pilote automatique", icon: Bot },
+      { href: "/admin/equipe", label: "Équipe IA", icon: UsersRound },
       { href: "/admin/tunnel", label: "Tunnel", icon: Filter },
       { href: "/admin/journal", label: "Journal", icon: ScrollText },
     ],

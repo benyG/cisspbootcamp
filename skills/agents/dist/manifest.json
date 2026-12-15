@@ -1,0 +1,37 @@
+[
+  {
+    "agent": "dispatcher",
+    "version": "1.0.0",
+    "file": "cisspbootcamp-dispatcher-1.0.0.zip",
+    "sha256": "ac16fda6a5c24704347c1d15c3c7bc88281180e4929513b848592bb8ee374c24",
+    "bytes": 5071
+  },
+  {
+    "agent": "strategist",
+    "version": "1.0.0",
+    "file": "cisspbootcamp-strategist-1.0.0.zip",
+    "sha256": "c890ec0374fe450915a5453f71bb47edf59f0222567dee840986bd14d1263dc5",
+    "bytes": 4737
+  },
+  {
+    "agent": "copywriter",
+    "version": "1.0.0",
+    "file": "cisspbootcamp-copywriter-1.0.0.zip",
+    "sha256": "bd256a46c282d0ebec7c44937234e83cc66503f45de99f02a15558d2bd1e7a45",
+    "bytes": 4928
+  },
+  {
+    "agent": "webmaster",
+    "version": "1.0.0",
+    "file": "cisspbootcamp-webmaster-1.0.0.zip",
+    "sha256": "88c247d8a126ba550fd9c2ca588f140ec64574171fe09de55c84bab9720ef409",
+    "bytes": 4748
+  },
+  {
+    "agent": "videographer",
+    "version": "1.0.0",
+    "file": "cisspbootcamp-videographer-1.0.0.zip",
+    "sha256": "b32490af7ec84e46b55bfd649b9daaf18c4410aecb87325e0512a4f5c7936fb2",
+    "bytes": 5300
+  }
+]
