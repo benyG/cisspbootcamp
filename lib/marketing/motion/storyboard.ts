@@ -121,6 +121,8 @@ export const beatSchema = z.object({
   action: z.string().trim().max(200).default(""),
   /** What the viewer discovers. */
   reveal: z.string().trim().max(160).default(""),
+  /** What the viewer must see at this moment, and why, in the writer's own words (rapport studio vidéo, piste 3). */
+  see: z.string().trim().max(200).optional(),
   /** Why we cut at the end of this plan. */
   cut: z.enum(CUT_KEYS).optional(),
 });
@@ -227,7 +229,7 @@ export function displayUrl(url: string): string {
  * every field), turned here into the typed scene. Lengths are clipped and
  * the CTA forced last, so a slightly long answer still makes a valid video.
  */
-export type RawScene = { type: string; seconds: number; text: string; keyword: string; value: string; label: string; title: string; items: string[]; caption: string; heading: string; rows: string[]; button: string; url: string; cells?: Array<{ label: string; likelihood: number; impact: number }>; trend?: string; answer?: number; shot?: string; action?: string; reveal?: string; cut?: string; voice?: string; silence?: boolean; transition?: string };
+export type RawScene = { type: string; seconds: number; text: string; keyword: string; value: string; label: string; title: string; items: string[]; caption: string; heading: string; rows: string[]; button: string; url: string; cells?: Array<{ label: string; likelihood: number; impact: number }>; trend?: string; answer?: number; shot?: string; action?: string; reveal?: string; see?: string; cut?: string; voice?: string; silence?: boolean; transition?: string };
 
 const cut = (value: string | undefined, max: number) => {
   const v = (value ?? "").trim().replace(/\s+/g, " ");
@@ -245,8 +247,9 @@ export function normalizeScene(raw: RawScene, fallbackUrl: string): Scene | null
   // Staging, when the model wrote it: kept word for word (clipped to the limits).
   const action = cut(raw.action, 200);
   const reveal = cut(raw.reveal, 160);
+  const see = cut(raw.see, 200);
   const reason = (CUT_KEYS as readonly string[]).includes(raw.cut ?? "") ? (raw.cut as CutReason) : undefined;
-  if (action || reveal || reason) out.beat = { action, reveal, ...(reason ? { cut: reason } : {}) };
+  if (action || reveal || reason || see) out.beat = { action, reveal, ...(see ? { see } : {}), ...(reason ? { cut: reason } : {}) };
   if (raw.voice !== undefined || raw.silence) out.audio = { line: raw.silence ? "" : cut(raw.voice, 200), silence: Boolean(raw.silence) };
   if ((TRANSITIONS as readonly string[]).includes(raw.transition ?? "")) out.transition = raw.transition as Scene["transition"];
   return out;

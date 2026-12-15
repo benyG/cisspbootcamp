@@ -5,7 +5,7 @@ import type { MarketingKind } from "@/lib/marketing/plan";
 import { AUDIT_CRITERIA, AUDIT_GROUPS, AUDIT_SCHEMA, type AuditResult, type CorrectedScene, applyCorrections, auditBrief } from "./audit";
 import { MUSIC_KEYS, type MusicKey } from "./music";
 import { CUT_KEYS, CUT_REASONS, MAX_SHOTS, MAX_SCENES, MAX_TOTAL_SECONDS, MIN_SCENES, MOTION_FORMATS, type MotionFormat, type RawScene, SCENE_MAX_SECONDS, SCENE_MIN_SECONDS, SCENE_TYPES, type Storyboard, TONE_KEYS, TONES, normalizeStoryboard } from "./storyboard";
-import { TRANSITIONS } from "./style";
+import { TONE_MUSIC, TRANSITIONS } from "./style";
 
 /**
  * The storyboard of a motion-design video (Ben, 28/11), written by the AI
@@ -113,7 +113,7 @@ export function stagingRules(format: MotionFormat = "vertical"): string {
   "Principe de mise en scène : un geste ou un détail attire l'œil, le mouvement révèle le personnage, la démonstration répond au problème posé, puis le retour au personnage donne un sens humain au résultat. C'est un principe, pas un ordre de plans : crée tes propres personnages, situations, images et transitions. N'emprunte rien à une publicité existante.",
   "La vidéo peut accélérer, respirer, changer de registre ou ménager une surprise. Un silence, une réaction ou un changement d'échelle peuvent faire autant qu'un effet graphique. Aucun ordre de scènes n'est obligatoire et aucune recette ne s'applique à tous les sujets.",
   `Le ton se choisit d'après le sujet : ${TONE_KEYS.map((t) => `${t} (${TONES[t]})`).join(", ")}. L'humour est facultatif. Quand il est là, il vient d'une situation que le public reconnaît ; on rit d'une situation, jamais d'une personne, ni du public, ni d'un candidat. Pas de peur, pas de moquerie.`,
-  "Chaque plan dit : ce qui se passe à l'image (action), ce que le spectateur découvre (reveal), ce qu'il entend (voice : la phrase de la voix sur ce plan, orale et courte ; silence = true pour un temps sans voix, quand le jeu ou l'image suffit) et pourquoi on coupe à la fin du plan (cut).",
+  "Chaque plan dit : ce qu'on doit voir à ce moment pour comprendre ou ressentir, et pourquoi (see, en une phrase libre, avant de choisir le type de scène ou le plan filmé qui le montre), ce qui se passe à l'image (action), ce que le spectateur découvre (reveal), ce qu'il entend (voice : la phrase de la voix sur ce plan, orale et courte ; silence = true pour un temps sans voix, quand le jeu ou l'image suffit) et pourquoi on coupe à la fin du plan (cut).",
   `Raisons de coupe : ${CUT_KEYS.map((c) => `${c} (${CUT_REASONS[c]})`).join(" ; ")}. La raison choisit la transition vers le plan suivant ; laisse transition vide sauf si un raccord précis l'exige.`,
   `Durées : ${SCENE_MIN_SECONDS} à ${SCENE_MAX_SECONDS} secondes par plan (au-delà de 6 secondes seulement pour un plan qui a beaucoup à lire ; un plan filmé dure 6 secondes au plus, la longueur du clip) ; une réaction ou un silence peut durer 1 à 2 secondes ; ${MAX_TOTAL_SECONDS} secondes au plus en tout, 15 à 25 secondes c'est l'idéal ; ${MIN_SCENES} à ${MAX_SCENES} plans.`,
   "Deux sources d'image. Un plan filmé (type shot) quand un geste ou une réaction porte la scène : il occupe tout l'écran, avec au plus une courte ligne à l'écran (caption). Une scène animée (les autres types) pour une démonstration qui exige des textes lisibles et des états précis (un message, une liste qui se vide, un tableau qui se remplit). La bascule entre les deux suit le récit.",
@@ -137,10 +137,11 @@ const SEVERAL = "Propose des traitements réellement différents par leur constr
 
 const STAGED_SCENE = {
   ...SCHEMA.properties.scenes.items,
-  required: [...SCHEMA.properties.scenes.items.required, "action", "reveal", "cut", "voice", "silence", "transition"],
+  required: [...SCHEMA.properties.scenes.items.required, "see", "action", "reveal", "cut", "voice", "silence", "transition"],
   properties: {
     ...SCHEMA.properties.scenes.items.properties,
     type: { type: "string", enum: Object.keys(SCENE_TYPES) },
+    see: { type: "string", description: "Ce qu'on doit voir à ce moment, et pourquoi (une phrase libre, 200 caractères au plus)." },
     action: { type: "string", description: "Ce qui se passe à l'image (200 caractères au plus)." },
     reveal: { type: "string", description: "Ce que le spectateur découvre (160 caractères au plus)." },
     cut: { type: "string", enum: [...CUT_KEYS, ""], description: "Pourquoi on coupe à la fin de ce plan ; vide pour le dernier." },
@@ -196,7 +197,8 @@ export function parseTreatments(text: string, input: Pick<StoryboardInput, "kind
     }).filter((sc) => sc.type !== "shot" || sc.shot);
     const storyboard = normalizeStoryboard(raw, input.destination.url, undefined, { treatment: t.treatment ?? "", tone: t.tone ?? "" });
     if (!storyboard) continue;
-    const music = (MUSIC_KEYS as readonly string[]).includes(t.music ?? "") ? (t.music as MusicKey) : "calme";
+    // The writer's music, else the one its tone calls for (rapport studio vidéo, piste 3).
+    const music = (MUSIC_KEYS as readonly string[]).includes(t.music ?? "") ? (t.music as MusicKey) : TONE_MUSIC[storyboard.concept?.tone ?? "sobre"];
     if (music !== "none") storyboard.music = music;
     out.push({ title: (t.title || "Mise en scène").trim().slice(0, 120), storyboard });
   }
