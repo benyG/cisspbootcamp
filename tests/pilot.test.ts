@@ -82,6 +82,34 @@ describe("pilot rules", () => {
   });
 });
 
+describe("the same loop for another agent of the team", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    calls.read = 0;
+    calls.act = 0;
+  });
+
+  it("runs with its identity, its tools, its budget line and its guard", async () => {
+    const { recordAiUsage, aiBudgetGate } = await import("@/lib/ai-usage-server");
+    model.create.mockResolvedValueOnce(toolTurn).mockResolvedValueOnce(reportTurn);
+    const r = await runPilotAgent({
+      mode: "on", brief: "", now, instructions: "Consignes du Videographer.",
+      as: { clientId: "agent:videographer", clientName: "Videographer", feature: "agent_videographer", allow: () => true, guard: (tool) => (tool === "act" ? "Dépense à faire valider par Ben." : null), maxToolCalls: 5 },
+    });
+    expect(calls.read).toBe(1);
+    // Refused by its guard before the tool runs.
+    expect(calls.act).toBe(0);
+    expect(r.actions).toEqual([{ tool: "look", ok: true, args: "{}" }, { tool: "act", ok: false, args: "{\"n\":1}" }]);
+    expect(db.actionLog.create).toHaveBeenCalledWith({ data: { type: "mcp_call", payload: { tool: "look", ok: true, client: "Videographer", clientId: "agent:videographer" } } });
+    expect(aiBudgetGate).toHaveBeenCalledWith("agent_videographer");
+    expect(recordAiUsage).toHaveBeenCalledWith("agent_videographer", expect.anything());
+    const second = model.create.mock.calls[1]![0] as { messages: Array<{ content: unknown }> };
+    expect(JSON.stringify(second.messages)).toContain("Dépense à faire valider par Ben.");
+    const first = model.create.mock.calls[0]![0] as { system: Array<{ text: string }> };
+    expect(first.system[0]!.text).toBe("Consignes du Videographer.");
+  });
+});
+
 describe("pilot agent", () => {
   beforeEach(() => {
     vi.clearAllMocks();
