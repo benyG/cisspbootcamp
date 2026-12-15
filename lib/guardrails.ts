@@ -38,6 +38,7 @@ export const AUTOMATIONS = {
   watch: { label: "Veille du marché (IA)", detail: "Le dimanche, concurrents et nouveautés, pour le rapport du lundi", global: true },
   blogAgents: { label: "Blog : publication par un agent", detail: "Publier, programmer, modifier ou retirer un article depuis la prise MCP, selon les permissions de chaque agent (Prise MCP). Arrêté, les agents ne font plus que des brouillons", global: true },
   pilot: { label: "Pilote automatique (IA)", detail: "Chaque jour, l’agent fait avancer les campagnes dans les limites de la délégation (mode réglé dans Pilote)", global: true },
+  team: { label: "Agents internes de l'équipe IA", detail: "Les agents de l’Équipe IA réglés pour travailler dans la plateforme (en plus du pilote)", global: true },
   adminReminders: { label: "Rappels administratifs", detail: "Échéances et demandes sur les données, à J-15 et J-3 : pour vous seul", global: false },
 } as const;
 

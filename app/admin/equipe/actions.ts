@@ -7,6 +7,8 @@ import { auth } from "@/auth";
 import { agentIdSchema } from "@/lib/agents/profiles";
 import { removeAgentPortrait, saveAgentName, saveAgentPortrait } from "@/lib/agents/profiles-server";
 import { importAgentSkill, restoreAgentSkill } from "@/lib/agents/skill-store-server";
+import { TEAM_MODE_LABEL, isTeamRunner } from "@/lib/agents/team";
+import { runTeamAgent, saveTeamSettings } from "@/lib/agents/team-server";
 
 async function requireAdmin() {
   const session = await auth();
@@ -58,4 +60,33 @@ export async function saveAgentSkillAction(formData: FormData) {
   }
   revalidatePath("/admin/equipe");
   return back(result.message, result.ok);
+}
+
+/** Mode, standing instructions and hour of an internal agent. */
+export async function saveTeamSettingsAction(formData: FormData) {
+  await requireAdmin();
+  const id = String(formData.get("agent") ?? "");
+  if (!isTeamRunner(id)) return back("Agent sans moteur interne.", false);
+  let message = "Réglages enregistrés.";
+  let ok = true;
+  try {
+    const next = await saveTeamSettings(id, { mode: formData.get("mode"), brief: formData.get("brief") ?? "", hourUtc: formData.get("hourUtc") ?? 9 });
+    message = `Réglages enregistrés : ${TEAM_MODE_LABEL[next.mode]}.`;
+  } catch {
+    ok = false;
+    message = "Réglages refusés.";
+  }
+  revalidatePath("/admin/equipe");
+  return back(message, ok);
+}
+
+/** Runs an internal agent now (in this request: several minutes). */
+export async function runTeamNowAction(formData: FormData) {
+  await requireAdmin();
+  const id = String(formData.get("agent") ?? "");
+  if (!isTeamRunner(id)) return back("Agent sans moteur interne.", false);
+  const r = await runTeamAgent(id, { trigger: "admin" }).catch(() => ({ outcome: "failed" as const }));
+  const label: Record<string, string> = { off: "Agent arrêté : choisissez Essai ou Actif.", stopped: "Arrêté par les garde-fous ou le budget IA.", running: "Un passage est déjà en cours.", done: "Passage terminé : voir son rapport.", incomplete: "Passage coupé par son plafond : voir son rapport.", failed: "Le passage a échoué.", not_due: "Pas de passage dû." };
+  revalidatePath("/admin/equipe");
+  return back(label[r.outcome] ?? r.outcome, r.outcome === "done" || r.outcome === "incomplete");
 }

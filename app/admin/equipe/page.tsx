@@ -8,11 +8,15 @@ import { loadProfiles } from "@/lib/agents/profiles-server";
 import { AGENTS, AGENT_IDS, teamActivity } from "@/lib/agents/registry";
 import { skillOf } from "@/lib/agents/skill-download";
 import { effectiveSkill } from "@/lib/agents/skill-store-server";
+import { TEAM_MAX_TOOL_CALLS, TEAM_MODES, TEAM_MODE_LABEL, TEAM_RUNNERS, isTeamRunner } from "@/lib/agents/team";
+import { lastTeamRuns, loadTeamSettings } from "@/lib/agents/team-server";
 import { prisma } from "@/lib/db";
 
-import { saveAgentProfileAction, saveAgentSkillAction } from "./actions";
+import { runTeamNowAction, saveAgentProfileAction, saveAgentSkillAction, saveTeamSettingsAction } from "./actions";
 
 export const dynamic = "force-dynamic";
+// « Lancer maintenant » runs an internal agent in the request: several minutes.
+export const maxDuration = 300;
 export const metadata: Metadata = { title: "Équipe IA", robots: { index: false, follow: false } };
 
 const usd = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
@@ -27,9 +31,11 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
   const now = new Date();
   const weekAgo = new Date(now.getTime() - 7 * 86_400_000);
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-  const [profiles, skills, calls, usage] = await Promise.all([
+  const [profiles, skills, teamSettings, teamRuns, calls, usage] = await Promise.all([
     loadProfiles(),
     Promise.all(AGENT_IDS.map((id) => effectiveSkill(id))),
+    Promise.all(TEAM_RUNNERS.map((id) => loadTeamSettings(id))),
+    Promise.all(TEAM_RUNNERS.map((id) => lastTeamRuns(id, 3))),
     prisma.actionLog.findMany({ where: { type: "mcp_call", createdAt: { gte: weekAgo } }, select: { payload: true }, take: 5000 }),
     prisma.actionLog.findMany({ where: { type: "ai_usage", createdAt: { gte: monthStart } }, select: { payload: true }, take: 5000 }),
   ]);
@@ -72,7 +78,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
               <p className="mt-3">{agent.mission}</p>
               <p className="mt-2 text-xs text-muted">Moteur : {agent.engine}</p>
               <p className="mt-1 text-xs">
-                <b>Travaille :</b> {agent.internal ? "dans la plateforme, avec sa skill" : "depuis Claude ou ChatGPT (moteur interne à venir)"}
+                <b>Travaille :</b> {id === "dispatcher" ? "dans la plateforme (pilote automatique)" : isTeamRunner(id) ? `dans la plateforme : ${TEAM_MODE_LABEL[teamSettings[TEAM_RUNNERS.indexOf(id)]!.mode]}` : "depuis Claude ou ChatGPT (moteur interne à venir)"}
                 {" · "}<b>Skill :</b> {running.origin === "imported" ? `importée le ${running.importedAt.slice(0, 10)} (${running.sha256.slice(0, 8)})` : `version du dépôt ${running.version}`}
               </p>
               <p className="mt-2 text-xs"><b>Cette semaine :</b> {done.calls} appel{done.calls > 1 ? "s" : ""} d’outils{done.failed ? `, dont ${done.failed} en échec` : ""} · <b>IA ce mois :</b> {usd.format(done.usd)}</p>
@@ -87,6 +93,47 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
               <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">
                 {skill && <a href={`/admin/equipe/skill/${id}`} className="inline-flex items-center gap-1 rounded-lg border border-line px-3 py-1.5 text-xs font-semibold"><Download className="size-3.5" aria-hidden />Skill {skill.version}</a>}
               </div>
+              {isTeamRunner(id) && (() => {
+                const settings = teamSettings[TEAM_RUNNERS.indexOf(id)]!;
+                const runs = teamRuns[TEAM_RUNNERS.indexOf(id)]!;
+                return (
+                  <details className="mt-2 text-xs">
+                    <summary className="cursor-pointer font-semibold">Travail dans la plateforme</summary>
+                    <p className="mt-1 text-muted">Un passage par jour après son heure, {TEAM_MAX_TOOL_CALLS} appels d’outils au plus, avec sa skill et ses seuls outils. Il ne lance aucune dépense (plans, voix, rendus) : il vous la liste dans son rapport.</p>
+                    <form action={saveTeamSettingsAction} className="mt-2 grid gap-2">
+                      <input type="hidden" name="agent" value={id} />
+                      <label className="grid gap-1">Mode
+                        <select name="mode" defaultValue={settings.mode} className="rounded-lg border border-line px-2 py-1.5">
+                          {TEAM_MODES.map((m) => <option key={m} value={m}>{TEAM_MODE_LABEL[m]}</option>)}
+                        </select>
+                      </label>
+                      <label className="grid gap-1">Heure du passage (UTC)
+                        <input type="number" name="hourUtc" min={0} max={23} defaultValue={settings.hourUtc} className="w-24 rounded-lg border border-line px-2 py-1.5" />
+                      </label>
+                      <label className="grid gap-1">Consignes permanentes
+                        <textarea name="brief" defaultValue={settings.brief} maxLength={1500} rows={3} className="rounded-lg border border-line px-2 py-1.5" />
+                      </label>
+                      <button className="justify-self-start rounded-lg bg-accent px-3 py-1.5 font-semibold text-white">Enregistrer</button>
+                    </form>
+                    {settings.mode !== "off" && (
+                      <form action={runTeamNowAction} className="mt-2">
+                        <input type="hidden" name="agent" value={id} />
+                        <button className="rounded-lg border border-line px-3 py-1.5 font-semibold">Lancer maintenant (quelques minutes)</button>
+                      </form>
+                    )}
+                    {runs.length > 0 && (
+                      <ul className="mt-2 grid gap-2">
+                        {runs.map((r) => (
+                          <li key={r.at} className="rounded-lg border border-dashed border-line p-2">
+                            <p><b>{r.at.slice(0, 16).replace("T", " ")} UTC</b> · {TEAM_MODE_LABEL[r.mode as keyof typeof TEAM_MODE_LABEL] ?? r.mode} · {r.status} · {r.actions.length} appel{r.actions.length > 1 ? "s" : ""}{r.error ? ` · ${r.error}` : ""}</p>
+                            {r.report && <p className="mt-1 whitespace-pre-line">{r.report}</p>}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </details>
+                );
+              })()}
               <details className="mt-2 text-xs">
                 <summary className="cursor-pointer font-semibold">Importer une skill</summary>
                 <p className="mt-1 text-muted">Une skill donne les consignes de l’agent, rien de plus : ses outils, la délégation et les plafonds restent ceux de l’application.</p>

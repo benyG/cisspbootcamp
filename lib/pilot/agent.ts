@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 
+import type { AiFeature } from "@/lib/ai-usage";
 import { aiBudgetGate, recordAiUsage } from "@/lib/ai-usage-server";
 import { prisma } from "@/lib/db";
 import { reportIntegrationError } from "@/lib/integration-alerts-server";
@@ -36,11 +37,30 @@ export type PilotResult = { status: "done" | "incomplete" | "stopped" | "failed"
 
 type Message = Anthropic.Beta.BetaMessageParam;
 
-export async function runPilotAgent(input: { mode: Exclude<PilotMode, "off">; brief: string; now: Date; instructions?: string; maxToolCalls?: number; resume?: string; onAction?: (a: PilotAction) => Promise<void> | void }): Promise<PilotResult> {
+/**
+ * Another agent of the team running with this loop (lib/agents/team-server.ts):
+ * its identity in the journal, its AI budget line, the tools it may call, a
+ * refusal on some arguments (a paid step), its own trial note and ceiling.
+ * Without it, the pilot (Dispatcher) as before.
+ */
+export type AgentRunAs = {
+  clientId: string;
+  clientName: string;
+  feature: AiFeature;
+  allow: (tool: { name: string; level: "read" | "write" | "request" }) => boolean;
+  guard?: (tool: string, args: unknown) => string | null;
+  trialNote?: string;
+  maxToolCalls?: number;
+};
+
+export async function runPilotAgent(input: { mode: Exclude<PilotMode, "off">; brief: string; now: Date; instructions?: string; maxToolCalls?: number; resume?: string; onAction?: (a: PilotAction) => Promise<void> | void; as?: AgentRunAs }): Promise<PilotResult> {
   // A resumed run only gets the calls the day has left: the daily ceiling holds.
-  const cap = Math.max(0, Math.min(PILOT_MAX_TOOL_CALLS, input.maxToolCalls ?? PILOT_MAX_TOOL_CALLS));
+  const ceiling = input.as?.maxToolCalls ?? PILOT_MAX_TOOL_CALLS;
+  const cap = Math.max(0, Math.min(ceiling, input.maxToolCalls ?? ceiling));
+  const feature: AiFeature = input.as?.feature ?? "pilot";
+  const who = input.as ? { clientId: input.as.clientId, clientName: input.as.clientName } : { clientId: "pilot", clientName: PILOT_CLIENT };
   if (!process.env.ANTHROPIC_API_KEY) return { status: "failed", report: "", actions: [], error: "La clé ANTHROPIC_API_KEY n'est pas configurée." };
-  const tools = ALL_TOOLS.filter((t) => pilotAllows(input.mode, t));
+  const tools = ALL_TOOLS.filter((t) => (input.as ? input.as.allow(t) : pilotAllows(input.mode, t)));
   const listing = toolListing(tools);
   const apiTools = listing.map((t, i) => ({
     name: t.name,
@@ -50,16 +70,16 @@ export async function runPilotAgent(input: { mode: Exclude<PilotMode, "off">; br
     ...(i === listing.length - 1 ? { cache_control: { type: "ephemeral" as const } } : {}),
   }));
   const system = [
-    { type: "text" as const, text: input.mode === "trial" ? `${pilotInstructions(input.instructions)}\n\n${TRIAL}` : pilotInstructions(input.instructions), cache_control: { type: "ephemeral" as const } },
+    { type: "text" as const, text: input.mode === "trial" ? `${pilotInstructions(input.instructions)}\n\n${input.as?.trialNote ?? TRIAL}` : pilotInstructions(input.instructions), cache_control: { type: "ephemeral" as const } },
   ];
   const day = input.now.toISOString().slice(0, 10);
   const messages: Message[] = [{ role: "user", content: [`Nous sommes le ${day}. ${input.resume ? "Reprise du passage du jour." : "Passage du jour."}`, input.brief ? `Consignes de Ben (elles priment, dans le respect des règles) :\n${input.brief}` : "Pas de consigne particulière de Ben.", ...(input.resume ? [input.resume] : [])].join("\n\n") }];
   const actions: PilotAction[] = [];
-  const ctx = { clientId: "pilot", clientName: PILOT_CLIENT, now: input.now };
+  const ctx = { ...who, now: input.now };
   const client = new Anthropic();
 
   for (let turn = 0; turn < PILOT_MAX_TURNS + 1; turn++) {
-    const gate = await aiBudgetGate("pilot");
+    const gate = await aiBudgetGate(feature);
     if (!gate.ok) return { status: "stopped", report: "", actions, error: gate.error };
     const last = turn === PILOT_MAX_TURNS || actions.length >= cap;
     let response: Anthropic.Beta.BetaMessage;
@@ -81,7 +101,7 @@ export async function runPilotAgent(input: { mode: Exclude<PilotMode, "off">; br
       console.error("[pilot]", error instanceof Anthropic.APIError ? `${error.status} ${error.message}` : error);
       return { status: "failed", report: "", actions, error: error instanceof Anthropic.APIError ? `Le service d'IA a répondu ${error.status}.` : "L'appel à l'IA a échoué." };
     }
-    await recordAiUsage("pilot", response);
+    await recordAiUsage(feature, response);
     messages.push({ role: "assistant", content: response.content });
     const uses = response.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use");
     if (!uses.length || response.stop_reason !== "tool_use") {
@@ -95,8 +115,16 @@ export async function runPilotAgent(input: { mode: Exclude<PilotMode, "off">; br
         results.push({ type: "tool_result", tool_use_id: use.id, content: "Limite d'actions du passage atteinte : rédigez maintenant votre rapport.", is_error: true });
         continue;
       }
+      const refused = input.as?.guard?.(use.name, use.input) ?? null;
+      if (refused) {
+        const action = { tool: use.name, ok: false, args: shortArgs(use.input) };
+        actions.push(action);
+        await input.onAction?.(action);
+        results.push({ type: "tool_result", tool_use_id: use.id, content: refused, is_error: true });
+        continue;
+      }
       const res = await handleMessage({ jsonrpc: "2.0", id: use.id, method: "tools/call", params: { name: use.name, arguments: use.input } }, ctx, tools, (tool, ok) =>
-        prisma.actionLog.create({ data: { type: "mcp_call", payload: { tool, ok, client: PILOT_CLIENT, clientId: "pilot" } } }).then(() => undefined, () => undefined),
+        prisma.actionLog.create({ data: { type: "mcp_call", payload: { tool, ok, client: who.clientName, clientId: who.clientId } } }).then(() => undefined, () => undefined),
       );
       const result = (res?.result ?? null) as { content?: Array<{ text: string }>; isError?: boolean } | null;
       const text = result?.content?.[0]?.text ?? (res?.error?.message ?? "Pas de réponse.");
