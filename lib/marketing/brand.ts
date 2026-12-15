@@ -25,6 +25,35 @@ export const BRAND_COLORS = {
   greenDeep: "#0F8E73",
 } as const;
 
+/** The five colours a motion video is drawn with (the site's, or another brand's). */
+export type BrandColors = { readonly night: string; readonly night2: string; readonly paper: string; readonly green: string; readonly greenDeep: string };
+
+/** "#14324F" -> "rgba(20,50,79," : the start of a tint, closed by the caller with its alpha. */
+export function rgbOf(hex: string): string {
+  const h = hex.replace("#", "");
+  const full = h.length === 3 ? h.split("").map((x) => x + x).join("") : h;
+  const n = Number.parseInt(full, 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},`;
+}
+
+/**
+ * Brands the studio can sign a video with besides the two programmes (Ben,
+ * 15/12/2026): CTF Factory, its charter taken from its own repository
+ * (marketing/ad-campaign/ctffactory-ad.html). The video plays on its dark
+ * stage (deep green), with the neon green as the one accent and the
+ * off-white of its site for the text.
+ */
+export const STUDIO_BRANDS = {
+  ctffactory: {
+    signature: "CTF Factory",
+    domain: "ctffactory.com",
+    colors: { night: "#071710", night2: "#0C2A1C", paper: "#F5F9F6", green: "#2EE27C", greenDeep: "#0A9E4B" },
+    clipColours: "Brand colours only: deep forest green #0C2A1C, off-white #F5F9F6, bright green #2EE27C, green #0A9E4B; no blue, no red.",
+  },
+} as const satisfies Record<string, { signature: string; domain: string; colors: BrandColors; clipColours: string }>;
+export type StudioBrand = keyof typeof STUDIO_BRANDS;
+export const STUDIO_BRAND_KEYS = Object.keys(STUDIO_BRANDS) as [StudioBrand, ...StudioBrand[]];
+
 /**
  * Each brand's palette (Ben, 13/12/2026, the e-mail charter), for everything
  * the system draws or asks a model to draw, with white:
@@ -120,10 +149,10 @@ export function showsPeople(shot: string): boolean {
 }
 
 /** A clip prompt; role "background" (under an animation's text: calm) or "opening" (alone, at the start of a TikTok: livelier). Camera moves in brackets kept as Ben wrote them) with the brand's film rules; the people's description only when the shot shows people. */
-export function brandedVideoPrompt(prompt: string, kind: MarketingKind = "cert", role: "background" | "opening" | "performance" = "background"): string {
+export function brandedVideoPrompt(prompt: string, kind: MarketingKind = "cert", role: "background" | "opening" | "performance" = "background", brand?: StudioBrand): string {
   const kit = brandKit(kind);
-  const colours = kind === "ia" ? "Brand colours only: night blue #071A33, white, emerald green #17B890, plan blue #2F6FB5; no yellow." : "Brand colours only: night blue #071A33, white, deep green #0F8E73, pale mint #DFF8F0.";
-  const fixed = [role === "opening" ? OPENING_STYLE : role === "performance" ? PERFORMANCE_STYLE : VIDEO_STYLE, colours, kind === "ia" ? MEDIA_IA_SCENE : null, showsPeople(prompt) ? kit.videoPeople : null, kit.avoid].filter(Boolean).join(" ");
+  const colours = brand ? STUDIO_BRANDS[brand].clipColours : kind === "ia" ? "Brand colours only: night blue #071A33, white, emerald green #17B890, plan blue #2F6FB5; no yellow." : "Brand colours only: night blue #071A33, white, deep green #0F8E73, pale mint #DFF8F0.";
+  const fixed = [role === "opening" ? OPENING_STYLE : role === "performance" ? PERFORMANCE_STYLE : VIDEO_STYLE, colours, !brand && kind === "ia" ? MEDIA_IA_SCENE : null, showsPeople(prompt) ? kit.videoPeople : null, kit.avoid].filter(Boolean).join(" ");
   const room = VIDEO_PROMPT_MAX - fixed.length - 2;
   return `${clip(prompt.trim(), room)}\n\n${fixed}`;
 }

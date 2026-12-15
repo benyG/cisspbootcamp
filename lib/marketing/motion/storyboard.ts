@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { STUDIO_BRAND_KEYS } from "../brand";
 import { MUSIC_KEYS } from "./music";
 import { TRANSITIONS } from "./style";
 
@@ -190,6 +191,8 @@ export const storyboardSchema = z
     noVoice: z.boolean().optional(),
     /** The staging idea (Ben, 10/12): the treatment in one sentence and the tone. Absent on older videos. */
     concept: z.object({ treatment: z.string().trim().min(1).max(200), tone: z.enum(TONE_KEYS) }).optional(),
+    /** Signed by another brand than the programme's (Ben, 15/12/2026: CTF Factory): its colours, signature and address. Absent = the programme's. */
+    brand: z.enum(STUDIO_BRAND_KEYS).optional(),
   })
   .refine((s) => s.scenes[s.scenes.length - 1]?.type === "cta", { message: "La dernière scène est toujours l'appel à l'action." })
   .refine((s) => s.scenes.filter((x) => x.type === "cta").length === 1, { message: "Un seul appel à l'action, à la fin." })

@@ -12,7 +12,7 @@ import { ALL_DESTINATIONS, type Destination, type MarketingKind, destinationsFor
 import { generateSpeech, minimaxEnabled, startVideo, syncVideo } from "@/lib/minimax";
 import { safeEquals } from "@/lib/tokens";
 
-import { PROGRESS_DOTS, SIGNATURE } from "../brand";
+import { PROGRESS_DOTS, SIGNATURE, STUDIO_BRANDS, type StudioBrand } from "../brand";
 import { auditStoryboard, writeStoryboard, writeTreatments } from "./ai";
 import type { AuditResult } from "./audit";
 import type { MotionKit } from "./draw";
@@ -30,8 +30,12 @@ import { MAX_SHOTS, MOTION_FORMATS, type MotionFormat, type Storyboard, clipIds,
  * headless Chrome of the GitHub workflow render-animation.yml.
  */
 
-/** The brand kit of a video: signature, address, one dot per day of the programme. */
-export function motionKit(kind: MarketingKind): MotionKit {
+/** The brand kit of a video: signature, address, one dot per day of the programme; another studio brand when the storyboard names one. */
+export function motionKit(kind: MarketingKind, brand?: StudioBrand): MotionKit {
+  if (brand) {
+    const b = STUDIO_BRANDS[brand];
+    return { signature: b.signature, domain: b.domain, dots: 0, colors: b.colors };
+  }
   if (kind === "ia") return { signature: "Bâtisseur IA", domain: iaDomain() ?? displayUrl(env.NEXT_PUBLIC_APP_URL), dots: IA_JOURNEES };
   return { signature: SIGNATURE, domain: displayUrl(env.NEXT_PUBLIC_APP_URL), dots: PROGRESS_DOTS };
 }
@@ -266,7 +270,7 @@ export async function generateShots(id: number, sceneIndexes?: number[]): Promis
   const errors: string[] = [];
   for (const { sc, i } of wanted) {
     // A filmed plan in the foreground is a performance (a gesture, a reaction); behind text, a calm shot.
-    const r = await startVideo({ postId: row.postId, animationId: row.id }, sc.shot!, null, view.kind, sc.type === "shot" ? "performance" : "background");
+    const r = await startVideo({ postId: row.postId, animationId: row.id }, sc.shot!, null, view.kind, sc.type === "shot" ? "performance" : "background", view.storyboard.brand);
     if (r.ok) {
       scenes[i]!.clip = r.id;
       started.push(r.id);

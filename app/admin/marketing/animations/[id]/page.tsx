@@ -29,7 +29,7 @@ export default async function AnimationPage({ params }: { params: Promise<{ id: 
         {animation.postId ? ` · post n° ${animation.postId}` : ""}
         {animation.createdBy !== "admin" ? ` · commandée par ${animation.createdBy.replace(/^mcp:/, "l'agent ")}` : ""}
       </p>
-      <AnimationEditor initial={animation} kit={motionKit(animation.kind)} headless={headlessRenderEnabled()} footage={minimaxEnabled() || animation.clips.length > 0} />
+      <AnimationEditor initial={animation} kit={motionKit(animation.kind, animation.storyboard.brand)} headless={headlessRenderEnabled()} footage={minimaxEnabled() || animation.clips.length > 0} />
       <form action={removeAnimation} className="mt-8"><input type="hidden" name="id" value={animation.id} /><button className="text-sm text-red-800 underline">Supprimer cette animation</button></form>
     </main>
   );

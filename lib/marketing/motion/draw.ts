@@ -1,4 +1,4 @@
-import { BRAND_COLORS as C } from "../brand";
+import { BRAND_COLORS, type BrandColors, rgbOf } from "../brand";
 import { CISSP_DOMAINS, type Risk, type Scene, type Storyboard, type Trend } from "./storyboard";
 import { type Accent, type Entrance, type SceneStyle, type Transition, type VideoStyle, rng, stagedStyle } from "./style";
 import { clamp01, countUp, draftTiming, easeOut, paceFor, sceneAt, stagger, wrapWords } from "./timeline";
@@ -14,7 +14,13 @@ import { clamp01, countUp, draftTiming, easeOut, paceFor, sceneAt, stagger, wrap
  */
 
 /** What changes from one brand to the other. */
-export type MotionKit = { signature: string; domain: string; dots: number };
+export type MotionKit = {
+  signature: string;
+  domain: string;
+  dots: number;
+  /** Another brand's colours (CTF Factory, 15/12/2026); absent = the site's. */
+  colors?: BrandColors;
+};
 
 export const DISPLAY_FONT = "Inter Tight";
 export const TEXT_FONT = "Inter";
@@ -25,8 +31,28 @@ type Box = { x: number; y: number; w: number; h: number };
 /** What every scene template receives. */
 type Frame = { box: Box; u: number; local: number; duration: number; w: number; h: number; k: number; st: SceneStyle; t: number; fitted?: boolean; still?: boolean; clip?: ClipFrame | null };
 
-const GREEN_SOFT = "rgba(23,184,144,";
-const PAPER_SOFT = "rgba(247,248,246,";
+/**
+ * The palette of the frame being drawn. The templates read C and the soft
+ * tints below; drawFrame and drawStill set them from the kit, so a brand
+ * other than the site's (MotionKit.colors) recolours every template at once.
+ */
+let C: BrandColors = BRAND_COLORS;
+let GREEN_SOFT = rgbOf(C.green);
+let PAPER_SOFT = rgbOf(C.paper);
+let NIGHT_SOFT = rgbOf(C.night);
+let NIGHT2_SOFT = rgbOf(C.night2);
+let NIGHT_MID = "#0b2238";
+
+function setPalette(kit: MotionKit) {
+  const next = kit.colors ?? BRAND_COLORS;
+  if (next === C) return;
+  C = next;
+  GREEN_SOFT = rgbOf(C.green);
+  PAPER_SOFT = rgbOf(C.paper);
+  NIGHT_SOFT = rgbOf(C.night);
+  NIGHT2_SOFT = rgbOf(C.night2);
+  NIGHT_MID = kit.colors ? C.night2 : "#0b2238";
+}
 
 const font = (ctx: Ctx, weight: number, size: number, family: string) => {
   ctx.font = `${weight} ${Math.round(size)}px "${family}", system-ui, sans-serif`;
@@ -357,7 +383,7 @@ function drawBackground(ctx: Ctx, w: number, h: number, t: number, progress: num
     }
     case "split": {
       const sx = w * (0.62 + 0.06 * Math.sin(T * 0.25));
-      ctx.fillStyle = "rgba(20,50,79,0.55)";
+      ctx.fillStyle = `${NIGHT2_SOFT}0.55)`;
       ctx.beginPath();
       ctx.moveTo(sx, 0);
       ctx.lineTo(w, 0);
@@ -454,7 +480,7 @@ function sceneHeadline(ctx: Ctx, scene: Extract<Scene, { type: "hook" | "stateme
     ctx.save();
     ctx.globalAlpha *= p;
     roundRect(ctx, box.x, top - 56 * u, box.w * (0.9 + 0.1 * p), height + 112 * u, 32 * u);
-    ctx.fillStyle = "rgba(20,50,79,0.85)";
+    ctx.fillStyle = `${NIGHT2_SOFT}0.85)`;
     ctx.fill();
     ctx.restore();
   } else if (quote) {
@@ -546,7 +572,7 @@ function sceneList(ctx: Ctx, scene: Extract<Scene, { type: "list" }>, f: Frame) 
       const from = i % 2 === 0 ? -1 : 1;
       ctx.translate(from * (1 - p) * box.w * 0.25, 0);
       roundRect(ctx, box.x, top, box.w, blockH, 22 * u);
-      ctx.fillStyle = "rgba(20,50,79,0.9)";
+      ctx.fillStyle = `${NIGHT2_SOFT}0.9)`;
       ctx.fill();
       ctx.fillStyle = C.green;
       ctx.fillRect(box.x, top + 18 * u, 8 * u, blockH - 36 * u);
@@ -619,7 +645,7 @@ function sceneProduct(ctx: Ctx, scene: Extract<Scene, { type: "product" }>, f: F
   for (let i = 0; i < 3; i++) {
     ctx.beginPath();
     ctx.arc(x + 44 * u + i * 30 * u, top + 42 * u, 8 * u, 0, Math.PI * 2);
-    ctx.fillStyle = i === 0 ? C.green : "rgba(20,50,79,0.25)";
+    ctx.fillStyle = i === 0 ? C.green : `${NIGHT2_SOFT}0.25)`;
     ctx.fill();
   }
   const inner = x + 48 * u;
@@ -632,7 +658,7 @@ function sceneProduct(ctx: Ctx, scene: Extract<Scene, { type: "product" }>, f: F
     const rp = stagger(local, 0.75 + i * 0.25, 0.4);
     ctx.globalAlpha = A * p * rp;
     roundRect(ctx, inner - 12 * u + (1 - rp) * 30 * u, ry, bw - 72 * u, rowSize * 1.75, 16 * u);
-    ctx.fillStyle = "rgba(20,50,79,0.06)";
+    ctx.fillStyle = `${NIGHT2_SOFT}0.06)`;
     ctx.fill();
     ctx.beginPath();
     ctx.arc(inner + 12 * u, ry + rowSize * 0.875, 9 * u * Math.max(s, 0.5), 0, Math.PI * 2);
@@ -687,7 +713,7 @@ function sceneSteps(ctx: Ctx, scene: Extract<Scene, { type: "steps" }>, f: Frame
       ctx.globalAlpha = A * p;
       ctx.translate((1 - p) * -box.w * 0.2, 0);
       roundRect(ctx, cx, cy, cardW, rowH - 16 * u, 22 * u);
-      ctx.fillStyle = i === n - 1 ? C.green : "rgba(20,50,79,0.92)";
+      ctx.fillStyle = i === n - 1 ? C.green : `${NIGHT2_SOFT}0.92)`;
       ctx.fill();
       font(ctx, 800, (rowH - 16 * u) * 0.5, DISPLAY_FONT);
       ctx.fillStyle = i === n - 1 ? C.night : C.green;
@@ -781,7 +807,7 @@ function sceneMessages(ctx: Ctx, scene: Extract<Scene, { type: "messages" }>, f:
     ctx.globalAlpha = A * p;
     ctx.translate(0, (1 - p) * 60 * u);
     roundRect(ctx, fx, top, frameW, height, 48 * u);
-    ctx.fillStyle = "rgba(20,50,79,0.92)";
+    ctx.fillStyle = `${NIGHT2_SOFT}0.92)`;
     ctx.fill();
     ctx.strokeStyle = `${GREEN_SOFT}0.35)`;
     ctx.lineWidth = 3 * u;
@@ -882,7 +908,7 @@ function sceneBeforeAfter(ctx: Ctx, scene: Extract<Scene, { type: "beforeafter" 
     ctx.save();
     ctx.globalAlpha = A * alpha;
     roundRect(ctx, x, cy, colW, cardH, 30 * u);
-    ctx.fillStyle = good ? "rgba(23,184,144,0.16)" : "rgba(20,50,79,0.9)";
+    ctx.fillStyle = good ? `${GREEN_SOFT}0.16)` : `${NIGHT2_SOFT}0.9)`;
     ctx.fill();
     ctx.strokeStyle = good ? C.green : `${PAPER_SOFT}0.18)`;
     ctx.lineWidth = 3 * u;
@@ -1326,7 +1352,7 @@ function sceneCompare(ctx: Ctx, scene: Extract<Scene, { type: "compare" }>, f: F
     ctx.translate((1 - p) * (side ? 60 : -60) * u, 0);
     if (!table) {
       roundRect(ctx, x, y0, colW, headH + bodyH + 30 * u, 28 * u);
-      ctx.fillStyle = side ? "rgba(23,184,144,0.14)" : "rgba(20,50,79,0.88)";
+      ctx.fillStyle = side ? `${GREEN_SOFT}0.14)` : `${NIGHT2_SOFT}0.88)`;
       ctx.fill();
       ctx.strokeStyle = side ? C.green : `${PAPER_SOFT}0.16)`;
       ctx.lineWidth = 3 * u;
@@ -1511,7 +1537,7 @@ function sceneDecision(ctx: Ctx, scene: Extract<Scene, { type: "decision" }>, f:
     const dim = chosen > 0 && !good ? 1 - 0.55 * chosen : 1;
     ctx.globalAlpha = A * p * dim;
     roundRect(ctx, x, y, optW, optH(i), 22 * u);
-    ctx.fillStyle = good && chosen > 0 ? `rgba(23,184,144,${0.12 + 0.2 * chosen})` : "rgba(20,50,79,0.92)";
+    ctx.fillStyle = good && chosen > 0 ? `${GREEN_SOFT}${0.12 + 0.2 * chosen})` : `${NIGHT2_SOFT}0.92)`;
     ctx.fill();
     ctx.strokeStyle = good && chosen > 0 ? C.green : `${PAPER_SOFT}0.18)`;
     ctx.lineWidth = 3 * u;
@@ -1568,7 +1594,7 @@ function sceneDomains(ctx: Ctx, scene: Extract<Scene, { type: "domains" }>, f: F
       const on = (light > 0 && i === pick) || (light <= 0 && i === scan && local > 0.5);
       ctx.globalAlpha = A * p * (light > 0 && i !== pick ? 0.45 : 1);
       roundRect(ctx, x, y, tw, th, 18 * u);
-      ctx.fillStyle = on ? C.green : "rgba(20,50,79,0.9)";
+      ctx.fillStyle = on ? C.green : `${NIGHT2_SOFT}0.9)`;
       ctx.fill();
       font(ctx, 800, th * 0.34, DISPLAY_FONT);
       ctx.fillStyle = on ? C.night : C.green;
@@ -1598,7 +1624,7 @@ function sceneDomains(ctx: Ctx, scene: Extract<Scene, { type: "domains" }>, f: F
       ctx.arc(cx, cy, R, a0, a1);
       ctx.arc(cx, cy, r, a1, a0, true);
       ctx.closePath();
-      ctx.fillStyle = on ? C.green : "rgba(20,50,79,0.95)";
+      ctx.fillStyle = on ? C.green : `${NIGHT2_SOFT}0.95)`;
       ctx.fill();
       ctx.strokeStyle = `${GREEN_SOFT}0.55)`;
       ctx.lineWidth = 2 * u;
@@ -1701,7 +1727,7 @@ function sceneFlow(ctx: Ctx, scene: Extract<Scene, { type: "flow" }>, f: Frame) 
     roundRect(ctx, x - nodeW / 2, y - nodeH / 2, nodeW, nodeH, 22 * u);
     ctx.fillStyle = C.night;
     ctx.fill();
-    ctx.fillStyle = lit ? "rgba(23,184,144,0.22)" : "rgba(20,50,79,0.95)";
+    ctx.fillStyle = lit ? `${GREEN_SOFT}0.22)` : `${NIGHT2_SOFT}0.95)`;
     ctx.fill();
     ctx.strokeStyle = lit ? C.green : `${PAPER_SOFT}0.2)`;
     ctx.lineWidth = 3 * u;
@@ -1735,13 +1761,13 @@ function sceneDashboard(ctx: Ctx, scene: Extract<Scene, { type: "dashboard" }>, 
   ctx.globalAlpha = A * p;
   ctx.translate(0, (1 - p) * 50 * u);
   roundRect(ctx, box.x, top, box.w, cardH, 32 * u);
-  ctx.fillStyle = light ? C.paper : "rgba(20,50,79,0.95)";
+  ctx.fillStyle = light ? C.paper : `${NIGHT2_SOFT}0.95)`;
   ctx.fill();
   ctx.strokeStyle = light ? "transparent" : `${GREEN_SOFT}0.4)`;
   ctx.lineWidth = 3 * u;
   ctx.stroke();
   const ink = light ? C.night : C.paper;
-  const soft = light ? "rgba(7,26,51,0.55)" : `${PAPER_SOFT}0.6)`;
+  const soft = light ? `${NIGHT_SOFT}0.55)` : `${PAPER_SOFT}0.6)`;
   // Header: the tool's name and a live dot.
   font(ctx, 800, 0.04 * w * k, DISPLAY_FONT);
   ctx.fillStyle = ink;
@@ -1763,7 +1789,7 @@ function sceneDashboard(ctx: Ctx, scene: Extract<Scene, { type: "dashboard" }>, 
     const state = local >= doneAt(i) ? "done" : local >= doneAt(i) - step * 0.6 ? "run" : "wait";
     if (state === "done") done++;
     ctx.globalAlpha = A * p * q;
-    ctx.fillStyle = light ? "rgba(7,26,51,0.08)" : `${PAPER_SOFT}0.1)`;
+    ctx.fillStyle = light ? `${NIGHT_SOFT}0.08)` : `${PAPER_SOFT}0.1)`;
     ctx.fillRect(box.x + 40 * u, y - 4 * u, box.w - 80 * u, 2 * u);
     font(ctx, 600, size, TEXT_FONT);
     ctx.fillStyle = ink;
@@ -1771,7 +1797,7 @@ function sceneDashboard(ctx: Ctx, scene: Extract<Scene, { type: "dashboard" }>, 
     const px = box.x + box.w - 40 * u - pillW;
     const py = y + rowH(i) / 2 - 30 * u;
     roundRect(ctx, px, py, pillW, 60 * u, 30 * u);
-    ctx.fillStyle = state === "done" ? C.green : state === "run" ? `${GREEN_SOFT}0.18)` : light ? "rgba(7,26,51,0.07)" : `${PAPER_SOFT}0.08)`;
+    ctx.fillStyle = state === "done" ? C.green : state === "run" ? `${GREEN_SOFT}0.18)` : light ? `${NIGHT_SOFT}0.07)` : `${PAPER_SOFT}0.08)`;
     ctx.fill();
     font(ctx, 700, 30 * u, TEXT_FONT);
     ctx.fillStyle = state === "done" ? (light ? C.paper : C.night) : state === "run" ? (light ? C.greenDeep : C.green) : soft;
@@ -1786,7 +1812,7 @@ function sceneDashboard(ctx: Ctx, scene: Extract<Scene, { type: "dashboard" }>, 
   const by = top + cardH - 50 * u;
   ctx.globalAlpha = A * p;
   roundRect(ctx, bx, by, bw, 12 * u, 6 * u);
-  ctx.fillStyle = light ? "rgba(7,26,51,0.08)" : `${PAPER_SOFT}0.1)`;
+  ctx.fillStyle = light ? `${NIGHT_SOFT}0.08)` : `${PAPER_SOFT}0.1)`;
   ctx.fill();
   const fill = clamp01((local - 0.9) / (step * n));
   if (fill > 0) {
@@ -1825,7 +1851,7 @@ function sceneInbox(ctx: Ctx, scene: Extract<Scene, { type: "inbox" }>, f: Frame
   const p = easeOut(local / 0.5);
   ctx.globalAlpha = A * p;
   roundRect(ctx, box.x, cy, box.w, cardH, 30 * u);
-  ctx.fillStyle = "rgba(20,50,79,0.95)";
+  ctx.fillStyle = `${NIGHT2_SOFT}0.95)`;
   ctx.fill();
   const left = scene.items.filter((_, i) => local < goneAt(i) + 0.45).length;
   font(ctx, 800, 36 * u, TEXT_FONT);
@@ -1866,7 +1892,7 @@ function sceneInbox(ctx: Ctx, scene: Extract<Scene, { type: "inbox" }>, f: Frame
       ctx.beginPath();
       ctx.rect(box.x, y, box.w, h);
       ctx.clip();
-      ctx.fillStyle = "rgba(20,50,79,1)";
+      ctx.fillStyle = `${NIGHT2_SOFT}1)`;
       ctx.fillRect(box.x, y, box.w, h);
       ctx.beginPath();
       ctx.arc(box.x + 64 * u, y + 28 * u + size * 0.6, 26 * u, 0, Math.PI * 2);
@@ -1931,9 +1957,9 @@ function sceneDraft(ctx: Ctx, scene: Extract<Scene, { type: "draft" }>, f: Frame
   ctx.shadowColor = "transparent";
   const inner = x + 56 * u;
   font(ctx, 700, 0.03 * w * k, TEXT_FONT);
-  ctx.fillStyle = "rgba(20,50,79,0.55)";
+  ctx.fillStyle = `${NIGHT2_SOFT}0.55)`;
   ctx.fillText("Brouillon de réponse", inner, top + 64 * u);
-  ctx.fillStyle = "rgba(20,50,79,0.12)";
+  ctx.fillStyle = `${NIGHT2_SOFT}0.12)`;
   ctx.fillRect(inner, top + 84 * u, bw - 112 * u, 2 * u);
   // The reply types itself in.
   const timing = draftTiming(scene.text.length, f.duration);
@@ -1997,7 +2023,7 @@ function sceneShot(ctx: Ctx, scene: Extract<Scene, { type: "shot" }>, f: Frame) 
     ctx.drawImage(f.clip.source, (w - dw) / 2, (h - dh) / 2, dw, dh);
   } else {
     ctx.save();
-    ctx.fillStyle = "#0b2238";
+    ctx.fillStyle = NIGHT_MID;
     ctx.fillRect(0, 0, w, h);
     ctx.strokeStyle = PAPER_SOFT + "0.35)";
     ctx.lineWidth = 3 * u;
@@ -2014,8 +2040,8 @@ function sceneShot(ctx: Ctx, scene: Extract<Scene, { type: "shot" }>, f: Frame) 
   }
   // A soft shade under the subtitle, so it reads on any image.
   const shade = ctx.createLinearGradient(0, h * 0.55, 0, h);
-  shade.addColorStop(0, "rgba(7,26,51,0)");
-  shade.addColorStop(1, "rgba(7,26,51,0.78)");
+  shade.addColorStop(0, `${NIGHT_SOFT}0)`);
+  shade.addColorStop(1, `${NIGHT_SOFT}0.78)`);
   ctx.fillStyle = shade;
   ctx.fillRect(0, h * 0.55, w, h * 0.45);
   if (!scene.caption) return;
@@ -2228,13 +2254,13 @@ function drawClip(ctx: Ctx, frame: ClipFrame, w: number, h: number, alpha: numbe
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.drawImage(frame.source, (w - dw) / 2, (h - dh) / 2, dw, dh);
-  ctx.fillStyle = "rgba(7,26,51,0.58)";
+  ctx.fillStyle = `${NIGHT_SOFT}0.58)`;
   ctx.fillRect(0, 0, w, h);
   const veil = ctx.createLinearGradient(0, 0, 0, h);
-  veil.addColorStop(0, "rgba(7,26,51,0.35)");
-  veil.addColorStop(0.3, "rgba(7,26,51,0)");
-  veil.addColorStop(0.62, "rgba(7,26,51,0.1)");
-  veil.addColorStop(1, "rgba(7,26,51,0.92)");
+  veil.addColorStop(0, `${NIGHT_SOFT}0.35)`);
+  veil.addColorStop(0.3, `${NIGHT_SOFT}0)`);
+  veil.addColorStop(0.62, `${NIGHT_SOFT}0.1)`);
+  veil.addColorStop(1, `${NIGHT_SOFT}0.92)`);
   ctx.fillStyle = veil;
   ctx.fillRect(0, 0, w, h);
   ctx.restore();
@@ -2245,6 +2271,7 @@ function drawClip(ctx: Ctx, frame: ClipFrame, w: number, h: number, alpha: numbe
  * frame of the scene's background clip, when it has one and it is loaded.
  */
 export function drawFrame(ctx: Ctx, storyboard: Storyboard, kit: MotionKit, width: number, height: number, t: number, clipFrame?: (sceneIndex: number) => ClipFrame | null) {
+  setPalette(kit);
   const u = width / 1080;
   const vs = videoStyle(storyboard);
   const clock = sceneAt(storyboard.scenes.map((s) => s.seconds), t);
@@ -2324,6 +2351,7 @@ export function drawSceneStill(ctx: Ctx, storyboard: Storyboard, kit: MotionKit,
 }
 
 function drawStill(ctx: Ctx, storyboard: Storyboard, kit: MotionKit, width: number, height: number, index: number, paged: boolean) {
+  setPalette(kit);
   const u = width / 1080;
   const vs = videoStyle(storyboard);
   const scene = storyboard.scenes[index];
