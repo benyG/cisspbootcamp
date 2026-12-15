@@ -8,7 +8,7 @@ import { loadProfiles } from "@/lib/agents/profiles-server";
 import { AGENTS, AGENT_IDS, teamActivity } from "@/lib/agents/registry";
 import { skillOf } from "@/lib/agents/skill-download";
 import { effectiveSkill } from "@/lib/agents/skill-store-server";
-import { TEAM_MAX_TOOL_CALLS, TEAM_MODES, TEAM_MODE_LABEL, TEAM_RUNNERS, isTeamRunner } from "@/lib/agents/team";
+import { TEAM_MAX_TOOL_CALLS, TEAM_MODES, TEAM_MODE_LABEL, TEAM_RUNNERS, WEEKDAY_LABEL, isTeamRunner } from "@/lib/agents/team";
 import { lastTeamRuns, loadTeamSettings } from "@/lib/agents/team-server";
 import { prisma } from "@/lib/db";
 
@@ -99,7 +99,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                 return (
                   <details className="mt-2 text-xs">
                     <summary className="cursor-pointer font-semibold">Travail dans la plateforme</summary>
-                    <p className="mt-1 text-muted">Un passage par jour après son heure, {TEAM_MAX_TOOL_CALLS} appels d’outils au plus, avec sa skill et ses seuls outils. Il ne lance aucune dépense (plans, voix, rendus) : il vous la liste dans son rapport.</p>
+                    <p className="mt-1 text-muted">Un passage par jour (ou le jour choisi) après son heure, {TEAM_MAX_TOOL_CALLS} appels d’outils au plus, avec sa skill et ses seuls outils. Il ne lance aucune dépense (plans, voix, rendus) : il vous la liste dans son rapport.</p>
                     <form action={saveTeamSettingsAction} className="mt-2 grid gap-2">
                       <input type="hidden" name="agent" value={id} />
                       <label className="grid gap-1">Mode
@@ -109,6 +109,12 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                       </label>
                       <label className="grid gap-1">Heure du passage (UTC)
                         <input type="number" name="hourUtc" min={0} max={23} defaultValue={settings.hourUtc} className="w-24 rounded-lg border border-line px-2 py-1.5" />
+                      </label>
+                      <label className="grid gap-1">Jour
+                        <select name="weekday" defaultValue={settings.weekday ?? ""} className="rounded-lg border border-line px-2 py-1.5">
+                          <option value="">Tous les jours</option>
+                          {WEEKDAY_LABEL.map((d, i) => <option key={d} value={i}>Le {d} seulement</option>)}
+                        </select>
                       </label>
                       <label className="grid gap-1">Consignes permanentes
                         <textarea name="brief" defaultValue={settings.brief} maxLength={1500} rows={3} className="rounded-lg border border-line px-2 py-1.5" />

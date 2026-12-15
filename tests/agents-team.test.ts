@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { AGENTS } from "@/lib/agents/registry";
-import { COPYWRITER_QUOTAS, INTERNAL_NOTE, TEAM_RUNNERS, copywriterGuard, internalNote, resolveTeamSettings, teamAllows, teamGuard, teamRunDue, videographerGuard } from "@/lib/agents/team";
+import { COPYWRITER_QUOTAS, INTERNAL_NOTE, TEAM_RUNNERS, copywriterGuard, internalNote, strategistGuard, resolveTeamSettings, teamAllows, teamGuard, teamRunDue, videographerGuard } from "@/lib/agents/team";
 
 /**
  * The internal agents besides the Dispatcher (Ben, 15/12): off by default,
@@ -11,11 +11,11 @@ import { COPYWRITER_QUOTAS, INTERNAL_NOTE, TEAM_RUNNERS, copywriterGuard, intern
  */
 describe("internal agents", () => {
   it("are off by default and run once a day after their hour", () => {
-    expect(TEAM_RUNNERS).toEqual(["videographer", "copywriter"]);
+    expect(TEAM_RUNNERS).toEqual(["videographer", "copywriter", "strategist"]);
     for (const id of TEAM_RUNNERS) expect(AGENTS[id].internal).toBe(true);
-    expect(AGENTS.strategist.internal).toBe(false);
+    expect(AGENTS["seo-blogger"].internal).toBe(false);
     const s = resolveTeamSettings(null);
-    expect(s).toEqual({ mode: "off", brief: "", hourUtc: 9 });
+    expect(s).toEqual({ mode: "off", brief: "", hourUtc: 9, weekday: null });
     expect(teamRunDue(s, new Date("2026-12-16T10:00:00Z"), false)).toBe(false);
     const on = { ...s, mode: "on" as const };
     expect(teamRunDue(on, new Date("2026-12-16T08:59:00Z"), false)).toBe(false);
@@ -93,5 +93,19 @@ describe("internal agents", () => {
     expect(internalNote("copywriter")).toContain("list_requests");
     expect(internalNote("copywriter")).not.toContain("animations list");
     expect(internalNote("videographer")).toContain("animations list");
+  });
+
+  it("the Strategist reads and recommends, and may run on one day of the week", () => {
+    expect(strategistGuard("funnel_report")).toBeNull();
+    expect(strategistGuard("analyst")).toContain("décision de Ben");
+    expect(teamAllows("strategist", { name: "analyst_report", level: "read" })).toBe(true);
+    expect(teamAllows("strategist", { name: "generate_posts", level: "write" })).toBe(false);
+    expect(teamAllows("strategist", { name: "cycle_plan", level: "write" })).toBe(false);
+    expect(internalNote("strategist")).toContain("au plus trois ajustements");
+    const monday = resolveTeamSettings({ mode: "on", hourUtc: 6, weekday: "1" });
+    expect(monday.weekday).toBe(1);
+    expect(teamRunDue(monday, new Date("2026-12-21T07:00:00Z"), false)).toBe(true);
+    expect(teamRunDue(monday, new Date("2026-12-22T07:00:00Z"), false)).toBe(false);
+    expect(resolveTeamSettings({ mode: "on", weekday: "" }).weekday).toBeNull();
   });
 });

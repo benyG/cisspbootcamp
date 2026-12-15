@@ -12,7 +12,7 @@ import { AGENTS, type AgentId } from "./registry";
  */
 
 /** The agents that can run inside the platform today (the Dispatcher runs as the pilot). */
-export const TEAM_RUNNERS = ["videographer", "copywriter"] as const satisfies readonly AgentId[];
+export const TEAM_RUNNERS = ["videographer", "copywriter", "strategist"] as const satisfies readonly AgentId[];
 export type TeamRunner = (typeof TEAM_RUNNERS)[number];
 export const isTeamRunner = (id: string): id is TeamRunner => (TEAM_RUNNERS as readonly string[]).includes(id);
 
@@ -22,7 +22,7 @@ export const TEAM_MODE_LABEL: Record<TeamMode, string> = { off: "Arrêté", tria
 
 /** Tool calls per run at most, and the run's AI line in the budget. */
 export const TEAM_MAX_TOOL_CALLS = 12;
-export const TEAM_FEATURE = { videographer: "agent_videographer", copywriter: "agent_copywriter" } as const satisfies Record<TeamRunner, string>;
+export const TEAM_FEATURE = { videographer: "agent_videographer", copywriter: "agent_copywriter", strategist: "agent_strategist" } as const satisfies Record<TeamRunner, string>;
 
 export const teamSettingsSchema = z.object({
   mode: z.enum(TEAM_MODES).default("off"),
@@ -30,18 +30,23 @@ export const teamSettingsSchema = z.object({
   brief: z.string().trim().max(1500).default(""),
   /** The day's run starts after this hour (UTC). */
   hourUtc: z.coerce.number().int().min(0).max(23).default(9),
+  /** Only on this day of the week (0 = Sunday, 1 = Monday…), or every day. */
+  weekday: z.preprocess((v) => (v === "" || v === undefined ? null : v), z.coerce.number().int().min(0).max(6).nullable()).default(null),
 });
 export type TeamSettings = z.infer<typeof teamSettingsSchema>;
 
 export function resolveTeamSettings(raw: unknown): TeamSettings {
   const parsed = teamSettingsSchema.safeParse(raw ?? {});
-  return parsed.success ? parsed.data : { mode: "off", brief: "", hourUtc: 9 };
+  return parsed.success ? parsed.data : { mode: "off", brief: "", hourUtc: 9, weekday: null };
 }
 
-/** Whether the day's run is due: on or trial, past its hour, not run yet today. Pure. */
+/** Whether the day's run is due: on or trial, on its weekday if it has one, past its hour, not run yet today. Pure. */
 export function teamRunDue(settings: TeamSettings, now: Date, ranToday: boolean): boolean {
+  if (settings.weekday !== null && now.getUTCDay() !== settings.weekday) return false;
   return settings.mode !== "off" && now.getUTCHours() >= settings.hourUtc && !ranToday;
 }
+
+export const WEEKDAY_LABEL = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"] as const;
 
 /** The tools an internal agent may call: the read tools, and its own tools (a guard narrows them by mode). Pure. */
 export function teamAllows(id: TeamRunner, tool: { name: string; level: "read" | "write" | "request" }): boolean {
@@ -97,11 +102,22 @@ export function copywriterGuard(mode: TeamMode, tool: string, args: unknown, use
   return null;
 }
 
+/**
+ * Why the Strategist may not make this call, or null: it reads, measures and
+ * recommends; keeping or dropping an orientation is Ben's decision. Pure.
+ */
+export function strategistGuard(tool: string): string | null {
+  if (tool === "analyst") return "Retenir ou écarter une orientation est la décision de Ben : recommandez-la dans votre rapport.";
+  return null;
+}
+
 /** The guard of one run (a fresh one per run: the Copywriter's quotas count within it). */
 export function teamGuard(id: TeamRunner, mode: TeamMode): (tool: string, args: unknown) => string | null {
   switch (id) {
     case "videographer":
       return (tool, args) => videographerGuard(mode, tool, args);
+    case "strategist":
+      return (tool) => strategistGuard(tool);
     case "copywriter": {
       const used: Record<string, number> = {};
       return (tool, args) => {
@@ -122,6 +138,10 @@ const AGENT_NOTE: Record<TeamRunner, string[]> = {
   videographer: [
     "Toute dépense (plans ou voix MiniMax, rendu) : ne la lance pas. Prépare ce qui est gratuit et liste la dépense dans « En attente de vous », avec son coût s'il est connu.",
     "Avant de créer une vidéo pour un post, vérifie avec animations list (postId) qu'il n'en a pas déjà une : le Dispatcher en crée aussi.",
+  ],
+  strategist: [
+    "Tu lis, mesures et recommandes : tu n'exécutes rien. Ton rapport est l'analyse : où en est chaque cohorte ouverte par rapport à son objectif, ce qui marche, ce qui bloque, et au plus trois ajustements, chacun avec le constat chiffré, l'action, l'agent qui l'exécute et comment on saura que ça a marché.",
+    "Chaque chiffre vient d'un outil ; une donnée manquante est dite manquante.",
   ],
   copywriter: [
     "Ton passage complète le plan du Dispatcher : des idées de sujets, des brouillons pour les jours du calendrier de communication encore vides, des relances aux prospects qui ont donné leur accord et qui n'ont pas déjà une relance en attente.",
