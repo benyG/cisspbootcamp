@@ -130,7 +130,7 @@ export type CreateInput = {
 
 type Result<T> = ({ ok: true } & T) | { ok: false; error: string };
 
-/** Writes the storyboard with Claude and keeps it as a draft. Nothing is published. */
+/** Writes the staged storyboard (idea of staging, voice line per plan) and keeps it as a draft. Nothing is published. */
 export async function createAnimation(input: CreateInput): Promise<Result<{ animation: AnimationView; warning?: string }>> {
   let cohortId = input.cohortId ?? null;
   let post: { id: number; text: string; topic: string | null; destination: string; channel: string; video: string | null } | null = null;
@@ -149,6 +149,7 @@ export async function createAnimation(input: CreateInput): Promise<Result<{ anim
   const destination = (input.destination ?? post?.destination ?? (kind === "ia" ? "ia_page" : "cohorte")) as Destination;
   if (!(destination in destinationsFor(kind))) return { ok: false, error: "Cette destination ne correspond pas à ce programme." };
   const line = await loadEditorial(kind);
+  const format = input.format ?? formatForChannel(post?.channel ?? "tiktok");
   const written = await writeStoryboard({
     kind,
     facts: factsForModel(facts),
@@ -158,6 +159,7 @@ export async function createAnimation(input: CreateInput): Promise<Result<{ anim
     brief: input.brief?.trim() || undefined,
     destination: { forModel: ALL_DESTINATIONS[destination].forModel, url: displayUrl(destinationUrl(destination)) },
     footage: Boolean(input.footage),
+    format,
     // The post's TikTok cut, when the Studio wrote one: the animation follows it (it used to be ignored).
     cut: studioCut(post?.video) ?? undefined,
   });
@@ -166,7 +168,7 @@ export async function createAnimation(input: CreateInput): Promise<Result<{ anim
     data: {
       postId: post?.id ?? null,
       kind,
-      format: input.format ?? formatForChannel(post?.channel ?? "tiktok"),
+      format,
       title: written.title,
       // A fresh seed: this video's own look (style.ts).
       storyboard: JSON.stringify({ ...written.storyboard, seed: newSeed(), sfx: true }),
@@ -212,6 +214,7 @@ export async function proposeTreatments(input: { postId: number; count?: number;
     brief: input.brief?.trim() || undefined,
     cut: studioCut(ctx.post.video) ?? undefined,
     destination: { forModel: ALL_DESTINATIONS[ctx.destination].forModel, url: displayUrl(destinationUrl(ctx.destination)) },
+    format: formatForChannel(ctx.post.channel),
     count: input.count ?? 3,
   });
   if (!written.ok) return written;
