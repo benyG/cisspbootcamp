@@ -1637,12 +1637,18 @@ model ProductionMission {
   brandKit        Json                @map("brand_kit")
   /// The mission as received (production-mission.v1).
   mission         Json
-  /// requested | awaiting_validation | delivered | rejected | expired | failed
+  /// Canonical sha256 of the mission as received, without its follow-up fields (status, asset_ref, cost): the same mission_id with other content is refused.
+  missionSha256   String              @map("mission_sha256") @db.Char(64)
+  /// The motion profile sent beside the kit (provider adaptation, lib/production/motion-profile.ts), when there is one.
+  motionProfile   Json?               @map("motion_profile")
+  /// sha256 of each brand file the first time it was relayed (logo, faces, mascot): a file changed in the meantime is refused.
+  assetsSha256    Json?               @map("assets_sha256")
+  /// EBOS lifecycle: requested | awaiting_validation | delivered | rejected | expired
   status          String              @default("requested") @db.VarChar(24)
   animationId     Int?                @unique @map("animation_id")
   animation       MarketingAnimation? @relation(fields: [animationId], references: [id], onDelete: SetNull)
-  /// The deliverable once validated: the private Blob pathname of the MP4.
-  assetRef        String?             @map("asset_ref") @db.VarChar(255)
+  /// The deliverable's opaque reference (formations:animation/<id>), never a URL nor a storage path.
+  assetRef        String?             @map("asset_ref") @db.VarChar(200)
   /// The validation request in Admin › Prise MCP › Demandes.
   requestId       Int?                @map("request_id")
   /// Null while a part of the cost is unknown (never 0 by default).

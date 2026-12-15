@@ -1,0 +1,143 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:examboot:ebos:contracts:production:brand-kit:v1",
+  "title": "Charte de marque Services ExamBoot (brand-kit.v1)",
+  "description": "Identité visuelle et éditoriale d'une marque, publiée par le produit propriétaire et consommée par un outil de production d'une autre plateforme. Aucun secret ni renseignement personnel.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract", "brand_id", "version", "updated_on", "palette", "typography", "logos",
+    "photo_style", "video_style", "voice", "forbidden", "signature", "cta_url"
+  ],
+  "properties": {
+    "contract": {"const": "brand-kit.v1"},
+    "brand_id": {"$ref": "#/$defs/brand_id"},
+    "version": {"$ref": "#/$defs/semver"},
+    "updated_on": {"$ref": "#/$defs/date"},
+    "palette": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["background", "surface", "text", "muted", "accent", "accent_alt"],
+      "properties": {
+        "background": {"$ref": "#/$defs/hex"},
+        "surface": {"$ref": "#/$defs/hex"},
+        "text": {"$ref": "#/$defs/hex"},
+        "muted": {"$ref": "#/$defs/hex"},
+        "accent": {"$ref": "#/$defs/hex"},
+        "accent_alt": {"$ref": "#/$defs/hex"},
+        "default_mode": {"enum": ["dark", "light"]},
+        "variants": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "dark": {"$ref": "#/$defs/palette_variant"},
+            "light": {"$ref": "#/$defs/palette_variant"}
+          }
+        }
+      }
+    },
+    "typography": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["display", "body", "mono"],
+      "properties": {
+        "display": {"$ref": "#/$defs/font"},
+        "body": {"$ref": "#/$defs/font"},
+        "mono": {"$ref": "#/$defs/font"}
+      }
+    },
+    "logos": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["usage", "format", "url"],
+        "properties": {
+          "usage": {"enum": ["primary", "mono", "small", "icon", "wordmark"]},
+          "format": {"enum": ["svg", "png", "webp"]},
+          "url": {"$ref": "#/$defs/https_url"},
+          "background": {"enum": ["dark", "light", "any"]}
+        }
+      }
+    },
+    "photo_style": {"$ref": "#/$defs/text"},
+    "video_style": {"$ref": "#/$defs/text"},
+    "voice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tone", "register", "languages"],
+      "properties": {
+        "tone": {"$ref": "#/$defs/text"},
+        "register": {"type": "string", "minLength": 1, "maxLength": 300},
+        "languages": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^[a-z]{2}$"}
+        }
+      }
+    },
+    "forbidden": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["claims", "expressions", "representations"],
+      "properties": {
+        "claims": {"$ref": "#/$defs/rule_list"},
+        "expressions": {"$ref": "#/$defs/rule_list"},
+        "representations": {"$ref": "#/$defs/rule_list"}
+      }
+    },
+    "signature": {"type": "string", "minLength": 1, "maxLength": 200},
+    "cta_url": {"$ref": "#/$defs/https_url"}
+  },
+  "$defs": {
+    "brand_id": {"type": "string", "pattern": "^[a-z][a-z0-9_]{1,31}$"},
+    "semver": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$"
+    },
+    "date": {"type": "string", "format": "date", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+    "hex": {"type": "string", "pattern": "^#[0-9A-Fa-f]{6}$"},
+    "https_url": {
+      "type": "string",
+      "maxLength": 500,
+      "pattern": "^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[^\\s?#]*)?$",
+      "description": "HTTPS uniquement, sans chaîne de requête ni fragment (aucun jeton d'accès dans une URL)."
+    },
+    "text": {"type": "string", "minLength": 1, "maxLength": 1000},
+    "rule_list": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {"type": "string", "minLength": 1, "maxLength": 300}
+    },
+    "font": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["family", "url"],
+      "properties": {
+        "family": {"type": "string", "minLength": 1, "maxLength": 100},
+        "url": {
+          "description": "Fichier de police autorisé ; null pour une police système.",
+          "oneOf": [{"$ref": "#/$defs/https_url"}, {"type": "null"}]
+        },
+        "license": {"type": "string", "minLength": 1, "maxLength": 100}
+      }
+    },
+    "palette_variant": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "background": {"$ref": "#/$defs/hex"},
+        "surface": {"$ref": "#/$defs/hex"},
+        "text": {"$ref": "#/$defs/hex"},
+        "muted": {"$ref": "#/$defs/hex"},
+        "accent": {"$ref": "#/$defs/hex"},
+        "accent_alt": {"$ref": "#/$defs/hex"}
+      }
+    }
+  }
+}

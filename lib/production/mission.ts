@@ -1,109 +1,157 @@
 import { z } from "zod/v4";
 
+import catalogData from "@/contracts/ebos/capability-catalog.v1.json";
 import { isBuiltinBrand } from "@/lib/brand-kit/builtin";
-import { type BrandKit, engineReadiness } from "@/lib/brand-kit/schema";
+import { type BrandKit, brandIdSchema, engineReadiness, sensitiveProblems } from "@/lib/brand-kit/schema";
 
 /**
- * production-mission.v1 (EBOS, services_examboot-ops,
- * docs/missions/PROMPTS-PRODUCTION-INTER-MARQUES.md): a production asked of
- * this platform for another brand. The mission names its brand, the version
- * and fingerprint of that brand's kit, a brief and the publishable facts the
- * brand itself supplied. Nothing in it is a secret or a person: requested_by
- * is a role. Pure, tested.
+ * production-mission.v1, the canonical EBOS contract (services_examboot-ops
+ * contracts/production/production-mission.v1.schema.json, commit 2fe5d3cb,
+ * copied in contracts/ebos/): a production asked of this platform for
+ * another brand, and its follow-up. The schema mirrors the JSON Schema field
+ * for field; the checks beyond it are those of ebos.production.check_mission
+ * (catalogue, facts of the brand's own product, kit version and
+ * fingerprint, currency), plus what this engine needs. Pure, tested against
+ * the EBOS fixtures.
  */
 export const PRODUCTION_MISSION_CONTRACT = "production-mission.v1";
 
-export const MISSION_STATUSES = ["draft", "requested", "awaiting_validation", "delivered", "rejected", "expired"] as const;
-export type MissionStatus = (typeof MISSION_STATUSES)[number];
-export const MISSION_STATUS_LABEL: Record<MissionStatus | "failed", string> = {
+/** EBOS lifecycle (ebos.production.TRANSITIONS): delivered, rejected and expired are terminal. */
+export const TRANSITIONS = {
+  draft: ["requested", "expired"],
+  requested: ["awaiting_validation", "rejected", "expired"],
+  awaiting_validation: ["delivered", "rejected", "expired"],
+  delivered: [],
+  rejected: [],
+  expired: [],
+} as const satisfies Record<string, readonly string[]>;
+export type MissionStatus = keyof typeof TRANSITIONS;
+export const MISSION_STATUSES = Object.keys(TRANSITIONS) as [MissionStatus, ...MissionStatus[]];
+
+/** Whether a mission may go from one state to another (ebos.production.transition_errors). Pure. */
+export function canTransition(from: MissionStatus, to: MissionStatus): boolean {
+  return (TRANSITIONS[from] as readonly string[]).includes(to);
+}
+
+export const MISSION_STATUS_LABEL: Record<MissionStatus, string> = {
   draft: "Brouillon",
   requested: "Demandée (production en cours)",
   awaiting_validation: "Livrable à valider",
   delivered: "Livrée",
   rejected: "Refusée",
   expired: "Expirée",
-  failed: "Échec de production",
 };
 
-/** What this platform provides (EBOS capability catalogue): the motion video, through the animations tool. */
+/** The EBOS capability catalogue (contracts/ebos/capability-catalog.v1.json): brands, their owner product, the providers. */
+type Catalog = {
+  brands: Array<{ brand_id: string; owner_product: string; label: string }>;
+  capabilities: Array<{ capability: string; provider: { product: string; tool: string }; serves: string[]; state: string }>;
+};
+export const CATALOG = catalogData as Catalog;
+export const ownerProduct = (brandId: string) => CATALOG.brands.find((b) => b.brand_id === brandId)?.owner_product ?? null;
+
+/** What this platform provides: the motion video, through the animations tool. */
 export const PROVIDER = { product: "formations", tool: "animations" } as const;
 export const SUPPORTED_CAPABILITIES = ["video_motion"] as const;
 
-const slug = (max: number) => z.string().regex(new RegExp(`^[a-z0-9][a-z0-9_:-]{0,${max - 1}}$`), "identifiant en minuscules attendu");
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "date AAAA-MM-JJ attendue");
-const text = (max: number) => z.string().trim().min(1).max(max);
+/** Currencies EBOS has reviewed (ebos.model.ISO_4217), the ones a cost may be in. */
+const ISO_4217 = new Set(["USD", "EUR", "GBP", "CAD", "CHF", "XAF", "XOF", "MAD", "TND", "DZD", "NGN", "GHS", "KES", "ZAR", "AUD", "NZD", "JPY", "CNY", "INR", "BRL"]);
+
+const id = (max: number) => z.string().regex(new RegExp(`^[a-z][a-z0-9_]{1,${max - 1}}$`));
+const day = z.string().regex(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/, "date AAAA-MM-JJ attendue").refine((d) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)), "date invalide");
 
 export const missionFactSchema = z
   .object({
-    label: text(80),
-    value: z.number().finite(),
-    unit: z.string().trim().max(24),
+    label: z.string().min(1).max(200),
+    value: z.union([z.number(), z.string().min(1).max(200)]),
+    unit: z.string().min(1).max(40).nullable(),
     as_of: day,
-    source_product: slug(40),
-    source_tool: slug(60),
+    source_product: id(32),
+    source_tool: id(64),
   })
   .strict();
 export type MissionFact = z.infer<typeof missionFactSchema>;
 
+/** An opaque reference to the deliverable here, never a signed URL nor a token. */
+export const assetRefSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]{2,199}$/);
+
 export const productionMissionSchema = z
   .object({
-    mission_id: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{5,79}$/, "mission_id de 6 à 80 caractères (lettres, chiffres, . _ : -)"),
-    created_on: z.union([day, z.string().datetime({ offset: true })]),
-    /** A role (« ebos:mission-agent »), never a person's name. */
-    requested_by: slug(60),
+    contract: z.literal(PRODUCTION_MISSION_CONTRACT),
+    mission_id: z.string().regex(/^[a-z0-9][a-z0-9-]{2,63}$/, "mission_id : minuscules, chiffres et tirets, 3 à 64 caractères"),
+    created_on: z.string().regex(/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$/, "date-heure UTC suffixée Z attendue").refine((d) => !Number.isNaN(Date.parse(d)), "date-heure invalide"),
+    /** A role, never a person's name. */
+    requested_by: z.object({ role: id(32) }).strict(),
     capability: z.enum(["video_motion", "visual", "carousel"]),
-    target_brand: z.string().regex(/^[a-z0-9][a-z0-9_-]{1,39}$/),
-    brand_kit_version: z.string().regex(/^\d+\.\d+\.\d+$/),
-    brand_kit_sha256: z.string().regex(/^[a-f0-9]{64}$/, "sha256 hexadécimal en minuscules attendu"),
+    target_brand: brandIdSchema,
+    brand_kit_version: z.string().regex(/^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$/),
+    brand_kit_sha256: z.string().regex(/^[0-9a-f]{64}$/, "sha256 hexadécimal en minuscules attendu"),
     brief: z
       .object({
-        objective: text(400),
-        audience: text(200),
-        channel: slug(30),
-        max_duration_s: z.number().int().min(6).max(60),
+        objective: z.string().min(1).max(500),
+        audience: z.string().min(1).max(300),
+        channel: id(32),
+        /** null for a deliverable without length (visual, carousel). */
+        max_duration_s: z.number().int().min(1).max(600).nullable(),
+        language: z.string().regex(/^[a-z]{2}$/).optional(),
       })
       .strict(),
-    facts: z.array(missionFactSchema).max(20),
-    provider: z.object({ product: slug(40), tool: slug(60) }).strict(),
+    facts: z.array(missionFactSchema).max(30),
+    provider: z.object({ product: id(32), tool: id(64) }).strict(),
     status: z.enum(MISSION_STATUSES),
-    asset_ref: z.string().max(255).nullable().optional(),
-    cost: z.object({ amount: z.number().min(0).nullable(), currency: z.string().regex(/^[A-Z]{3}$/), unknown: z.boolean() }).strict().optional(),
+    asset_ref: assetRefSchema.nullable(),
+    cost: z
+      .object({ amount: z.number().min(0).nullable(), currency: z.string().regex(/^[A-Z]{3}$/).nullable(), unknown: z.boolean() })
+      .strict()
+      .refine((c) => (c.unknown ? c.amount === null : c.amount !== null && c.currency !== null), "coût : unknown ⇒ amount null ; sinon montant et devise"),
   })
-  .strict();
+  .strict()
+  .refine((m) => (m.status === "draft" || m.status === "requested" ? m.asset_ref === null : true), { message: "asset_ref est null en draft et requested", path: ["asset_ref"] })
+  .refine((m) => (m.status === "awaiting_validation" || m.status === "delivered" ? typeof m.asset_ref === "string" : true), { message: "asset_ref obligatoire en awaiting_validation et delivered", path: ["asset_ref"] });
 export type ProductionMission = z.infer<typeof productionMissionSchema>;
 
 /**
- * Everything that must hold before a single paid call: the mission is for
- * this provider and capability, for the brand of the kit received, at the
- * kit's version and fingerprint; the facts come from that brand and are not
- * dated in the future; the kit gives the engine every file it needs.
- * Returns the problems, empty when the mission can be produced.
+ * Everything that must hold before a single paid call (ebos.production.check_mission,
+ * then this engine's needs): the mission is the catalogue's, for this
+ * provider and this capability, for a brand it serves, at the received kit's
+ * version and fingerprint; the facts come from the brand's own product and
+ * are not dated after the mission; a new mission arrives as draft or
+ * requested, without deliverable. Empty when it can be produced.
  */
-export function missionProblems(mission: ProductionMission, kit: BrandKit, kitSha256: string, now: Date, maxSeconds: number): string[] {
-  const problems: string[] = [];
-  if (!(SUPPORTED_CAPABILITIES as readonly string[]).includes(mission.capability)) problems.push(`Capacité « ${mission.capability} » non fournie ici : video_motion seulement.`);
+export function missionProblems(mission: ProductionMission, kit: BrandKit, kitSha256: string, now: Date): string[] {
+  const problems = sensitiveProblems(mission, "mission");
+  const brand = mission.target_brand;
+  const owner = ownerProduct(brand);
+  if (!owner) problems.push(`Marque cible « ${brand} » absente du catalogue EBOS.`);
+  const entries = CATALOG.capabilities.filter((e) => e.provider.product === mission.provider.product && e.provider.tool === mission.provider.tool && e.capability === mission.capability);
+  if (!entries.length) problems.push(`${mission.provider.product}/${mission.provider.tool} n'est pas déclaré pour ${mission.capability} dans le catalogue EBOS.`);
+  else if (!entries.some((e) => e.serves.includes(brand))) problems.push(`${mission.provider.product}/${mission.provider.tool} ne sert pas la marque ${brand} (catalogue EBOS).`);
+  else if (!entries.some((e) => e.state === "pilot" || e.state === "available")) problems.push(`${mission.provider.product}/${mission.provider.tool} est suspendu ou retiré (catalogue EBOS).`);
   if (mission.provider.product !== PROVIDER.product || mission.provider.tool !== PROVIDER.tool) problems.push(`Fournisseur attendu : ${PROVIDER.product} / ${PROVIDER.tool}.`);
-  if (mission.status !== "requested") problems.push(`Une mission arrive au statut « requested » (reçu : « ${mission.status} »).`);
-  if (mission.target_brand !== kit.brand_id) problems.push(`La mission vise « ${mission.target_brand} » mais la charte reçue est celle de « ${kit.brand_id} ».`);
+  if (!(SUPPORTED_CAPABILITIES as readonly string[]).includes(mission.capability)) problems.push(`Capacité « ${mission.capability} » non fournie ici : video_motion seulement.`);
+  if (mission.status !== "draft" && mission.status !== "requested") problems.push(`Une mission arrive en draft ou requested (reçu : « ${mission.status} »).`);
+  if (mission.cost.currency !== null && !ISO_4217.has(mission.cost.currency)) problems.push(`Devise ${mission.cost.currency} non ISO 4217 ou non revue.`);
+  if (brand !== kit.brand_id) problems.push(`La mission vise « ${brand} » mais la charte reçue est celle de « ${kit.brand_id} ».`);
   if (mission.brand_kit_version !== kit.version) problems.push(`Version de charte annoncée ${mission.brand_kit_version}, reçue ${kit.version}.`);
   if (mission.brand_kit_sha256 !== kitSha256) problems.push("L'empreinte sha256 de la charte reçue ne correspond pas à celle de la mission.");
-  if (isBuiltinBrand(mission.target_brand)) problems.push(`« ${mission.target_brand} » est une marque de cette plateforme : utilisez create (cohorte, post) et non une mission.`);
-  if (mission.brief.max_duration_s > maxSeconds) problems.push(`Durée demandée ${mission.brief.max_duration_s} s : ${maxSeconds} s au plus.`);
-  const today = now.toISOString().slice(0, 10);
+  if (isBuiltinBrand(brand)) problems.push(`« ${brand} » est une marque de cette plateforme : utilisez create (cohorte, post) et non une mission.`);
+  if (mission.brief.max_duration_s === null) problems.push("Une vidéo a une durée maximale (brief.max_duration_s).");
+  const created = mission.created_on.slice(0, 10);
+  if (Date.parse(mission.created_on) > now.getTime() + 5 * 60_000) problems.push("created_on est dans le futur.");
   mission.facts.forEach((f, i) => {
-    if (f.source_product !== mission.target_brand) problems.push(`Fait ${i + 1} (« ${f.label} ») fourni par « ${f.source_product} » : seuls les faits de « ${mission.target_brand} » sont acceptés.`);
-    if (f.as_of > today) problems.push(`Fait ${i + 1} (« ${f.label} ») daté dans le futur (${f.as_of}).`);
+    if (owner && f.source_product !== owner) problems.push(`facts/${i} vient de « ${f.source_product} » : seul « ${owner} » fournit les faits de « ${brand} ».`);
+    if (f.as_of > created) problems.push(`facts/${i} (« ${f.label} ») daté après la création de la mission.`);
   });
   problems.push(...engineReadiness(kit));
   return problems;
 }
 
-/** The digits of a number as written on screen: « 1 200+ », « 1,200 », « 1.200 » → « 1200 ». */
-const digitsOf = (s: string) => s.replace(/[\s  .,']/g, "");
+/** The digits of a value: « 1 200+ », « 1,200 », « 10+ » → « 1200 », « 1200 », « 10 ». */
+const digitsOf = (s: string) => s.replace(/[^\d]/g, "");
 
-/** Every number the facts allow on screen, in its plain digits (510 → « 510 »; 4.5 → « 45 »). */
+/** Every number the facts allow on screen, in its plain digits (510 → « 510 »; 4.5 → « 45 »; « 10+ » → « 10 »). */
 export function allowedNumbers(facts: MissionFact[]): Set<string> {
-  return new Set(facts.map((f) => digitsOf(String(f.value))));
+  return new Set(facts.flatMap((f) => [...String(f.value).matchAll(/\d[\d\s  .,']*\d|\d/g)].map((m) => digitsOf(m[0]))));
 }
 
 /**
@@ -115,9 +163,8 @@ export function numbersOutsideFacts(texts: string[], facts: MissionFact[]): stri
   const allowed = allowedNumbers(facts);
   const found = new Set<string>();
   for (const t of texts) {
-    for (const m of t.matchAll(/\d[\d\s  .,']*\d|\d/g)) {
-      const d = digitsOf(m[0]);
-      if (!allowed.has(d)) found.add(m[0].trim());
+    for (const m of t.matchAll(/\d[\d\s  .,']*\d|\d/g)) {
+      if (!allowed.has(digitsOf(m[0]))) found.add(m[0].trim());
     }
   }
   return [...found];

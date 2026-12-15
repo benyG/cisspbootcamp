@@ -1,4 +1,5 @@
 {
+  "contract": "brand-kit.v1",
   "brand_id": "cissp",
   "version": "1.0.0",
   "updated_on": "2026-12-15",
@@ -9,33 +10,63 @@
     "muted": "#607085",
     "accent": "#17B890",
     "accent_alt": "#0F8E73",
-    "light": {
-      "background": "#FFFFFF",
-      "surface": "#DFF8F0",
-      "text": "#071A33",
-      "muted": "#607085",
-      "accent": "#0F8E73",
-      "accent_alt": "#0D6D5B"
+    "default_mode": "dark",
+    "variants": {
+      "light": {
+        "background": "#FFFFFF",
+        "surface": "#DFF8F0",
+        "text": "#071A33",
+        "muted": "#607085",
+        "accent": "#0F8E73",
+        "accent_alt": "#0D6D5B"
+      }
     }
   },
   "typography": {
-    "display": { "family": "Inter Tight" },
-    "body": { "family": "Inter" }
+    "display": {
+      "family": "Inter Tight",
+      "url": null,
+      "license": "OFL-1.1"
+    },
+    "body": {
+      "family": "Inter",
+      "url": null,
+      "license": "OFL-1.1"
+    },
+    "mono": {
+      "family": "monospace",
+      "url": null
+    }
   },
-  "logos": [],
+  "logos": [
+    {
+      "usage": "icon",
+      "format": "svg",
+      "url": "https://www.cisspbootcamp.online/icon.svg",
+      "background": "any"
+    }
+  ],
   "photo_style": "Photographie documentaire réaliste : professionnels africains francophones de la cybersécurité, 30 à 45 ans, au travail dans un bureau, une salle de réunion ou un SOC crédible ; lumière chaude, ombres bleu nuit, une touche de vert.",
   "video_style": "Plans documentaires calmes, caméra posée, faible profondeur de champ, ombres bleu nuit et lumière chaude ; jamais de texte ni de logo dans l'image.",
   "voice": {
     "tone": "Coach CISSP exigeant et bienveillant : concret, raisonnement de manager, faits seulement.",
-    "address": "vous",
-    "languages": ["fr"]
+    "register": "vouvoiement",
+    "languages": [
+      "fr"
+    ]
   },
-  "forbidden": [
-    "Chiffre inventé (taux de réussite, salaires, nombre d'élèves)",
-    "Témoignage inventé ou promesse de résultat",
-    "Hacker à capuche, code Matrix, cadenas, boucliers lumineux, globe numérique",
-    "Emoji"
-  ],
+  "forbidden": {
+    "claims": [
+      "Chiffre inventé (taux de réussite, salaires, nombre d'élèves)",
+      "Témoignage inventé ou promesse de résultat"
+    ],
+    "expressions": [
+      "Emoji"
+    ],
+    "representations": [
+      "Hacker à capuche, code Matrix, cadenas, boucliers lumineux, globe numérique"
+    ]
+  },
   "signature": "CISSP Bootcamp",
   "cta_url": "https://www.cisspbootcamp.online"
 }

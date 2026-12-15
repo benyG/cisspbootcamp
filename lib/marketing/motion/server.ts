@@ -14,6 +14,7 @@ import { safeEquals } from "@/lib/tokens";
 
 import { builtinBrandKit } from "@/lib/brand-kit/builtin";
 import { brandKitSchema } from "@/lib/brand-kit/schema";
+import { motionProfileSchema } from "@/lib/production/motion-profile";
 
 import { PROGRESS_DOTS } from "../brand";
 import { motionKitFromBrand } from "./kit";
@@ -50,10 +51,12 @@ export function motionKit(kind: MarketingKind): MotionKit {
  */
 export async function animationKit(view: AnimationView, renderToken?: string): Promise<MotionKit> {
   if (!view.external) return motionKit(view.kind);
-  const mission = await prisma.productionMission.findUnique({ where: { animationId: view.id }, select: { brandKit: true } });
+  const mission = await prisma.productionMission.findUnique({ where: { animationId: view.id }, select: { brandKit: true, motionProfile: true } });
   const kit = brandKitSchema.safeParse(mission?.brandKit);
   if (!kit.success) throw new Error(`Charte de marque introuvable pour l'animation n°${view.id}.`);
-  const motion = motionKitFromBrand(kit.data, { external: true });
+  // The motion profile is optional: without it (or unreadable), the kit alone.
+  const profile = mission?.motionProfile ? motionProfileSchema.safeParse(mission.motionProfile) : null;
+  const motion = motionKitFromBrand(kit.data, { external: true, profile: profile?.success ? profile.data : null });
   // The brand's files come through this site (app/api/marketing/animations/[id]/marque): no other origin is needed.
   const relay = (asset: string) => `/api/marketing/animations/${view.id}/marque/${asset}${renderToken ? `?t=${encodeURIComponent(renderToken)}` : ""}`;
   const world = motion.world;

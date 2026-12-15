@@ -1,0 +1,40 @@
+{
+  "brand_id": "ctffactory",
+  "roles": {
+    "stage": "#0C2A1C",
+    "stage_deep": "#071710",
+    "neon": "#0AFF63",
+    "ai": "#A78BFA",
+    "service": "#F0B44C",
+    "artifact": "#22D3EE",
+    "danger": "#DC2626",
+    "info": "#3B82F6",
+    "badge": "#ECE3FF",
+    "story": "#0D0A18"
+  },
+  "mascot": {
+    "url": "https://brand.example.test/ctffactory/mascot.png",
+    "format": "png"
+  },
+  "footer_signature": false,
+  "scenes": [
+    "fan",
+    "graph",
+    "topology",
+    "terminal",
+    "scoreboard",
+    "story",
+    "lesson",
+    "badge",
+    "levels",
+    "categories",
+    "split",
+    "outro"
+  ],
+  "grounds": [
+    "dark",
+    "light",
+    "night",
+    "story"
+  ]
+}

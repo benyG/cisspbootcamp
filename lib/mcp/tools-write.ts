@@ -21,7 +21,8 @@ import { MOTION_FORMAT_KEYS, SCENE_TYPES } from "@/lib/marketing/motion/storyboa
 import { minimaxEnabled } from "@/lib/minimax";
 import { type AnimationView, addVoiceover, createAnimation, expireStaleRenders, produceFinalVideo, generateShots, getAnimation, headlessRenderEnabled, listAnimations, requestRender, restyleAnimation, updateAnimation, animationVersions } from "@/lib/marketing/motion/server";
 import { planPost, scheduleDay } from "@/lib/marketing/schedule";
-import { getMission, listMissions, receiveMission } from "@/lib/production/server";
+import { producerRefusal } from "@/lib/production/permission";
+import { getMission, listMissions, receiveMission, renderMission } from "@/lib/production/server";
 import { env } from "@/lib/env";
 import { draftLeadFollowup, generateStudioPosts, topicIdeas } from "@/lib/marketing/studio";
 import { PLAYBOOK_IDS, PLAYBOOKS, MODES } from "@/lib/playbooks/rules";
@@ -408,14 +409,16 @@ export const animations = defineTool({
     "render : fabrique le MP4 sans personne (navigateur sans écran, 2 à 5 minutes) ; suivre avec get. get / list (postId facultatif) : scénario, statut (draft, rendering, ready, failed), lien de l'éditeur et du MP4 (session admin).",
     "voice (id) : ajoute la voix off (MiniMax lit les textes des scènes, mixée sous la musique au rendu) ; à faire avant render, ou relancer render ensuite. La voix off est aussi lue automatiquement quand les textes changent (edit) et avant chaque rendu, sauf si le scénario porte noVoice: true. create accepte aussi voice: true (voix off avant le rendu).",
     "Le rendu produit aussi le carrousel (PDF, une page par scène) pour LinkedIn. Rien n'est publié ici : pour publier la vidéo ou le carrousel avec son post, schedule_post (animationId, carousel) ou produce_and_schedule.",
-    "Production pour une autre marque (EBOS) : mission = une mission production-mission.v1 (mission) avec la charte brand-kit.v1 de la marque (brand_kit). Avant tout appel payant, l'application vérifie que la marque, la version et l'empreinte sha256 de la charte correspondent à la mission, que les faits viennent de la marque et ne sont pas datés dans le futur ; sinon rien n'est produit. La vidéo est écrite avec la charte et les seuls faits de la marque (aucun autre chiffre à l'écran, pas de cohorte, pas de scènes propres au CISSP ou au Bâtisseur IA, ni plans MiniMax ni voix off), dessinée aux couleurs, polices et logo de la charte ; render: true lance aussi le rendu. Une fois rendue, elle attend la validation de Ben (Demandes, « Livraison d'une vidéo à une autre marque ») avant d'être remise ; elle n'est jamais programmée ni publiée sur les canaux de CISSP Bootcamp. mission_get (missionId) : statut (requested, awaiting_validation, delivered, rejected, expired, failed), vidéo, livrable, coût mesuré (inconnu = unknown: true, jamais 0 par défaut). missions (brand facultatif) : les dernières missions.",
+    "Production pour une autre marque (EBOS, contrats canoniques production-mission.v1 et brand-kit.v1) : permission « production pour une autre marque » accordée par Ben nécessaire (jamais pour une application « Agrégats seulement »). mission : la mission (mission), la charte de la marque telle que publiée (brand_kit, son empreinte sha256 canonique doit être celle de la mission) et, facultatif, le profil motion (motion_profile : couleurs produit, mascotte, scènes produit, sols ; adaptation de ce moteur, hors contrat). Avant tout appel payant, l'application vérifie le catalogue EBOS (marque, fournisseur formations/animations), la version et l'empreinte de la charte, les faits (produit propriétaire de la marque, pas datés après la mission) et les fichiers de la charte (https public) ; sinon rien n'est produit. Le même mission_id n'est produit qu'une fois (même contenu : la mission telle qu'elle est ; autre contenu : refusé). La vidéo est écrite avec la charte et les seuls faits de la marque (aucun autre chiffre à l'écran, ni plans MiniMax ni voix off) ; rien n'est rendu à la réception. mission_render (missionId) : sans accept_cost, le coût du rendu (en partie inconnu, jamais présenté comme nul) sans rien lancer ; avec accept_cost: true, lance le rendu une fois. Une fois rendue, la vidéo attend la validation de Ben (Demandes, « Livraison d'une vidéo à une autre marque ») ; elle n'est jamais programmée ni publiée sur les canaux de CISSP Bootcamp. mission_get (missionId) : la mission canonique à jour (status, asset_ref opaque, cost) et le suivi. missions (brand facultatif) : les dernières missions. Une vidéo de mission ne passe ni par render, shots, voice, versions ni restyle.",
   ].join(" "),
   level: "write",
   input: z.object({
-    action: z.enum(["create", "edit", "render", "get", "list", "shots", "restyle", "versions", "voice", "mission", "mission_get", "missions"]),
+    action: z.enum(["create", "edit", "render", "get", "list", "shots", "restyle", "versions", "voice", "mission", "mission_render", "mission_get", "missions"]),
     mission: z.record(z.string(), z.unknown()).optional().describe("mission : la mission production-mission.v1"),
-    brand_kit: z.record(z.string(), z.unknown()).optional().describe("mission : la charte brand-kit.v1 de la marque visée"),
-    missionId: z.string().trim().min(6).max(80).optional().describe("mission_get : mission_id"),
+    brand_kit: z.record(z.string(), z.unknown()).optional().describe("mission : la charte brand-kit.v1 de la marque visée, telle que publiée"),
+    motion_profile: z.record(z.string(), z.unknown()).optional().describe("mission : profil motion facultatif de la marque (hors contrat EBOS)"),
+    accept_cost: z.boolean().optional().describe("mission_render : true pour lancer le rendu après avoir lu son coût"),
+    missionId: z.string().trim().min(3).max(80).optional().describe("mission_render, mission_get : mission_id"),
     brand: z.string().trim().max(40).optional().describe("missions : filtrer par marque"),
     count: z.number().int().min(1).max(3).optional().describe("versions : nombre de copies (2 par défaut)"),
     id: z.number().int().positive().optional().describe("Animation (edit, restyle, render, get)"),
@@ -435,19 +438,32 @@ export const animations = defineTool({
     music: z.enum(MUSIC_KEYS).optional().describe("edit : musique libre de droits composée par l'application (calme, dynamique, inspirant) ou none"),
     sfx: z.boolean().optional().describe("edit : bruitages calés sur l'animation (souffle aux transitions, clic à l'arrivée d'un point, carillon à la révélation), sous la musique ; activés par défaut à la création"),
   }),
-  run: async ({ action, id, postId, cohortId, brief, destination, format, render, footage, voice, sceneIndexes, title, scenes, sceneIndex, sceneFields, music, count, sfx, mission, brand_kit, missionId, brand }, { clientId, clientName, now }) => {
+  run: async ({ action, id, postId, cohortId, brief, destination, format, render, footage, voice, sceneIndexes, title, scenes, sceneIndex, sceneFields, music, count, sfx, mission, brand_kit, motion_profile, accept_cost, missionId, brand }, { clientId, clientName, now }) => {
+    if (action === "mission" || action === "mission_render") {
+      // A write for another brand: Ben's grant, checked at every call, never an aggregates client.
+      const refusal = await producerRefusal(clientId);
+      if (refusal) throw new ToolError(refusal);
+    }
     if (action === "mission") {
       if (!mission || !brand_kit) throw new ToolError("mission et brand_kit requis.");
-      const r = await receiveMission({ mission, brandKit: brand_kit, format, render, client: { clientId, clientName } }, now);
+      if (render) throw new ToolError("Rien n'est rendu à la réception : mission_render donne le coût, puis lance le rendu avec accept_cost: true.");
+      const r = await receiveMission({ mission, brandKit: brand_kit, motionProfile: motion_profile, client: { clientId, clientName } }, now);
       if (!r.ok) throw new ToolError(`${r.error}${r.problems?.length ? ` ${r.problems.join(" ")}` : ""}`);
-      return { mission: r.mission, production: r.message, ...(r.duplicate ? { doublon: true } : {}) };
+      return { ...r.mission, production: r.message, ...(r.duplicate ? { doublon: true } : {}) };
+    }
+    if (action === "mission_render") {
+      if (!missionId) throw new ToolError("missionId requis.");
+      await expireStaleRenders(now);
+      const r = await renderMission({ missionId, acceptCost: accept_cost === true, client: { clientId, clientName } }, now);
+      if (!r.ok) throw new ToolError(r.error);
+      return { ...r.mission, rendu: r.rendered ? "lancé" : "non lancé", coutRendu: r.estimate, production: r.message };
     }
     if (action === "mission_get") {
       if (!missionId) throw new ToolError("missionId requis.");
       await expireStaleRenders(now);
       const m = await getMission(missionId, now);
       if (!m) throw new ToolError(`Aucune mission ${missionId}.`);
-      return { mission: m };
+      return m;
     }
     if (action === "missions") return { missions: await listMissions({ brand }, now) };
     if (action === "list") {
@@ -469,6 +485,11 @@ export const animations = defineTool({
       return { animation: animationLinks(r.animation), ...(r.warning ? { clips: r.warning } : {}), ...(spoken ? { voixOff: spoken.ok ? `${spoken.seconds} s` : spoken.error } : {}), rendu: rendered ? (rendered.ok ? rendered.message : rendered.error) : "Pas encore rendue : action render quand le scénario convient." };
     }
     if (!id) throw new ToolError("id requis.");
+    if (["shots", "voice", "versions", "restyle", "render"].includes(action)) {
+      // A video for another brand renders only through its mission (cost said and accepted first), without MiniMax.
+      const target = await getAnimation(id);
+      if (target?.external) throw new ToolError(action === "render" ? "Vidéo d'une mission : mission_render (missionId) donne le coût puis lance le rendu." : "Vidéo d'une mission : ni plans MiniMax, ni voix off, ni copies, ni nouveau style hors de sa mission.");
+    }
     if (action === "shots") {
       const r = await generateShots(id, sceneIndexes);
       if (!r.ok) throw new ToolError(r.error);

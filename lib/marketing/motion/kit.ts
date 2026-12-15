@@ -1,4 +1,5 @@
 import type { BrandKit } from "@/lib/brand-kit/schema";
+import type { MotionProfile } from "@/lib/production/motion-profile";
 
 import type { Ground, ProductSceneType } from "./product-scenes";
 
@@ -61,8 +62,9 @@ export function motionPalette(kit: BrandKit): MotionPalette {
 }
 
 export function motionFonts(kit: BrandKit): MotionFonts {
-  const mono = kit.typography.mono;
-  return { display: kit.typography.display.family, text: kit.typography.body.family, displayUrl: kit.typography.display.url, textUrl: kit.typography.body.url, ...(mono ? { mono: mono.family, monoUrl: mono.url } : {}) };
+  const { display, body, mono } = kit.typography;
+  // A face without file (url null) is a system face or one the engine ships (BUNDLED_FONTS).
+  return { display: display.family, text: body.family, displayUrl: display.url ?? undefined, textUrl: body.url ?? undefined, ...(mono.url ? { mono: mono.family, monoUrl: mono.url } : {}) };
 }
 
 const asMotion = (p: { background: string; surface: string; text: string; accent: string; accent_alt: string }): MotionPalette => ({ night: p.background, night2: p.surface, paper: p.text, green: p.accent, greenDeep: p.accent_alt, placeholder: mixHex(p.background, p.surface, 0.3) });
@@ -73,22 +75,26 @@ export function isLight(hex: string): boolean {
 }
 
 /**
- * The brand's world for its videos, when its kit has the extensions
- * (functional palette, logos per ground, mascot, footer, motion). Null for a
- * kit without them, which keeps the one ground it always had.
+ * The brand's world for its videos: its canonical kit (the light variant,
+ * a logo per ground) with the motion profile the agent gave beside it
+ * (lib/production/motion-profile.ts: product colours, mascot, footer, scenes,
+ * grounds). Null without profile: the video keeps the one ground it always had.
  */
-export function brandWorld(kit: BrandKit): BrandWorld | null {
-  const ext = kit.palette.functional || kit.mascot || kit.footer || kit.motion || kit.logos.some((l) => l.on);
-  if (!ext) return null;
+export function brandWorld(kit: BrandKit, profile?: MotionProfile | null): BrandWorld | null {
+  if (!profile) return null;
   const p = kit.palette;
-  const f = p.functional ?? {};
+  const f = profile.roles ?? {};
   const dark = asMotion(p);
   const grounds: BrandWorld["grounds"] = { dark: f.stage ? { ...asMotion({ ...p, background: f.stage, surface: f.stage_deep ?? p.surface }), green: f.neon ?? p.accent } : dark };
-  if (p.light) grounds.light = asMotion(p.light);
+  const light = p.variants?.light;
+  if (light) grounds.light = asMotion({ ...p, ...light });
   grounds.night = { ...dark, green: f.neon ?? p.accent };
   if (f.story) grounds.story = { ...asMotion({ ...p, background: f.story, surface: mixHex(f.story, "#ffffff", 0.08) }), green: f.ai ?? p.accent, greenDeep: f.badge ?? p.accent_alt };
-  const order = (kit.motion?.grounds ?? ["dark", "light", "night"]).filter((g) => grounds[g]);
-  const logo = (on: "dark" | "light") => kit.logos.find((l) => l.on === on && l.usage === "small")?.url ?? kit.logos.find((l) => l.on === on)?.url;
+  const order = (profile.grounds ?? ["dark", "light", "night"]).filter((g) => grounds[g]);
+  const logo = (on: "dark" | "light") => {
+    const fit = kit.logos.filter((l) => l.background === on || l.background === "any");
+    return (fit.find((l) => l.usage === "small") ?? fit.find((l) => l.usage === "wordmark") ?? fit[0])?.url;
+  };
   const logoUrls: BrandWorld["logoUrls"] = {};
   const onDark = logo("dark") ?? footerLogoUrl(kit) ?? undefined;
   const onLight = logo("light");
@@ -99,15 +105,15 @@ export function brandWorld(kit: BrandKit): BrandWorld | null {
     order: order.length ? order : ["dark"],
     roles: { neon: f.neon ?? p.accent, ai: f.ai ?? p.accent, service: f.service ?? p.accent_alt, artifact: f.artifact ?? p.accent, danger: f.danger ?? p.accent_alt, info: f.info ?? p.accent, badge: f.badge ?? p.muted },
     logoUrls,
-    ...(kit.mascot ? { mascotUrl: kit.mascot.url } : {}),
-    signature: kit.footer?.signature ?? true,
-    scenes: kit.motion?.scenes ?? [],
+    ...(profile.mascot ? { mascotUrl: profile.mascot.url } : {}),
+    signature: profile.footer_signature ?? true,
+    scenes: profile.scenes ?? [],
   };
 }
 
 /** The logo the footer may carry: the small one first, then the mono, then the primary. */
 export function footerLogoUrl(kit: BrandKit): string | null {
-  for (const usage of ["small", "mono", "primary"] as const) {
+  for (const usage of ["small", "wordmark", "mono", "primary", "icon"] as const) {
     const logo = kit.logos.find((l) => l.usage === usage);
     if (logo) return logo.url;
   }
@@ -119,7 +125,8 @@ export function footerLogoUrl(kit: BrandKit): string | null {
  * signature line (by default the kit's cta_url without its scheme), `dots`
  * the programme days (0 for a brand without them).
  */
-export function motionKitFromBrand(kit: BrandKit, opts: { domain?: string; dots?: number; external?: boolean } = {}) {
+export function motionKitFromBrand(kit: BrandKit, opts: { domain?: string; dots?: number; external?: boolean; profile?: MotionProfile | null } = {}) {
+  const world = opts.external ? brandWorld(kit, opts.profile) : null;
   return {
     signature: kit.signature,
     domain: opts.domain ?? kit.cta_url.replace(/^https:\/\//, "").replace(/\/$/, ""),
@@ -127,8 +134,9 @@ export function motionKitFromBrand(kit: BrandKit, opts: { domain?: string; dots?
     ...(opts.external ? { brandId: kit.brand_id } : {}),
     palette: motionPalette(kit),
     fonts: motionFonts(kit),
-    ...(opts.external ? { language: kit.voice.languages[0] ?? "fr" } : {}),
-    ...(opts.external && brandWorld(kit) ? { world: brandWorld(kit)! } : {}),
+    // The words the templates add themselves exist in French and English.
+    ...(opts.external ? { language: kit.voice.languages[0] === "fr" ? ("fr" as const) : ("en" as const) } : {}),
+    ...(world ? { world } : {}),
     ...(opts.external && footerLogoUrl(kit) ? { logoUrl: footerLogoUrl(kit)! } : {}),
   };
 }

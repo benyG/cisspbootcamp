@@ -3,34 +3,41 @@ import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { brandKitSha256 } from "@/lib/brand-kit/fingerprint";
-import { brandKitSchema } from "@/lib/brand-kit/schema";
+import { productionMissionSchema } from "@/lib/production/mission";
 
 import { syntheticMission } from "./helpers/production-fixtures";
 
 /**
- * Productions for another brand (production-mission.v1) over a mocked
- * database and a mocked writer: checked before any paid call, written with
- * the brand's kit and facts only, never tied to a post, cost billed to the
- * brand, delivered only once Ben validated the file he saw.
+ * Productions for another brand (production-mission.v1, canonical) over a
+ * mocked database and a mocked writer: checked before any paid call,
+ * written with the brand's kit and facts only, never rendered on receipt,
+ * rendered once after the cost is acknowledged, delivered only once Ben
+ * validated the file he saw. Idempotent on mission_id and content.
  */
-type Mission = Record<string, unknown> & { missionId: string; status: string; animationId: number | null; requestId: number | null; mission: unknown; costUsd: unknown; costUnknown: boolean; costParts: unknown; assetRef: string | null; error: string | null };
-const store = vi.hoisted(() => ({ missions: [] as Mission[], animations: [] as Array<Record<string, unknown>>, logs: [] as Array<{ type: string; payload: Record<string, unknown> }> }));
+type Row = Record<string, unknown> & { id: number; missionId: string; status: string; animationId: number | null; requestId: number | null; error: string | null };
+const store = vi.hoisted(() => ({ missions: [] as Row[], animations: [] as Array<Record<string, unknown>>, logs: [] as Array<{ type: string; payload: Record<string, unknown> }> }));
+const matches = vi.hoisted(() => (row: Record<string, unknown>, where: Record<string, unknown>) => Object.entries(where).every(([k, v]) => row[k] === v));
 const db = vi.hoisted(() => ({
   productionMission: {
-    findUnique: vi.fn(async ({ where }: { where: { missionId?: string; animationId?: number } }) => store.missions.find((m) => (where.missionId ? m.missionId === where.missionId : m.animationId === where.animationId)) ?? null),
-    findUniqueOrThrow: vi.fn(async ({ where }: { where: { missionId: string } }) => store.missions.find((m) => m.missionId === where.missionId)!),
+    findUnique: vi.fn(async ({ where }: { where: Record<string, unknown> }) => store.missions.find((m) => matches(m, where)) ?? null),
+    findUniqueOrThrow: vi.fn(async ({ where }: { where: Record<string, unknown> }) => store.missions.find((m) => matches(m, where))!),
     findMany: vi.fn(async () => store.missions),
     create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
-      const row = { id: store.missions.length + 1, animationId: null, requestId: null, assetRef: null, error: null, costUsd: null, costUnknown: true, costParts: null, createdAt: new Date(), updatedAt: new Date(), ...data } as unknown as Mission;
+      if (store.missions.some((m) => m.missionId === data.missionId)) throw new Error("Unique constraint");
+      const row = { id: store.missions.length + 1, animationId: null, requestId: null, assetRef: null, error: null, motionProfile: null, costUsd: null, costUnknown: true, costParts: null, createdAt: new Date(), updatedAt: new Date(), ...data } as unknown as Row;
       store.missions.push(row);
       return row;
     }),
-    update: vi.fn(async ({ where, data }: { where: { missionId?: string; id?: number }; data: Record<string, unknown> }) => {
-      const row = store.missions.find((m) => (where.missionId ? m.missionId === where.missionId : m.id === where.id))!;
+    update: vi.fn(async ({ where, data }: { where: Record<string, unknown>; data: Record<string, unknown> }) => {
+      const row = store.missions.find((m) => matches(m, where))!;
       Object.assign(row, data);
       return row;
     }),
-    updateMany: vi.fn(async () => ({ count: 0 })),
+    updateMany: vi.fn(async ({ where, data }: { where: Record<string, unknown>; data: Record<string, unknown> }) => {
+      const rows = store.missions.filter((m) => matches(m, where));
+      rows.forEach((r) => Object.assign(r, data));
+      return { count: rows.length };
+    }),
   },
   marketingAnimation: {
     create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
@@ -50,17 +57,20 @@ vi.mock("@/lib/db", () => ({ prisma: db }));
 
 const writer = vi.hoisted(() => ({ writeText: vi.fn() }));
 vi.mock("@/lib/ai/writer", () => writer);
-const motion = vi.hoisted(() => ({ EXTERNAL_KIND: "ext", requestRender: vi.fn(async () => ({ ok: true, message: "Rendu lancé." })) }));
+const motion = vi.hoisted(() => ({ EXTERNAL_KIND: "ext", requestRender: vi.fn(async (id: number) => { const a = store.animations.find((x) => x.id === id)!; a.status = "rendering"; return { ok: true, message: "Rendu lancé." }; }) }));
 vi.mock("@/lib/marketing/motion/server", () => motion);
 const requests = vi.hoisted(() => ({ createRequest: vi.fn(async () => ({ id: 501, expiresAt: new Date("2026-12-22") })) }));
 vi.mock("@/lib/mcp/requests", () => requests);
 
-import { deliverMission, getMission, onMissionRendered, receiveMission } from "@/lib/production/server";
+import { checkMission, deliverMission, getMission, missionContentSha256, onExternalAnimationEdited, onMissionRendered, receiveMission, renderMission } from "@/lib/production/server";
 
 const kit = JSON.parse(readFileSync("tests/fixtures/brand-kits/ctffactory.synthetic.json", "utf8")) as Record<string, unknown>;
-const sha = brandKitSha256(brandKitSchema.parse(kit));
+const worldKit = JSON.parse(readFileSync("tests/fixtures/brand-kits/ctffactory.world.synthetic.json", "utf8")) as Record<string, unknown>;
+const profile = JSON.parse(readFileSync("tests/fixtures/motion-profiles/ctffactory.synthetic.json", "utf8")) as Record<string, unknown>;
+const sha = brandKitSha256(kit);
 const client = { clientId: "client-prod", clientName: "Agent de production" };
 const now = new Date("2026-12-15T10:00:00Z");
+const MID = "ebos-mission-test-0001";
 const raw = (over: Record<string, unknown>) => ({ type: "hook", seconds: 4, text: "", keyword: "", value: "", label: "", title: "", items: [], caption: "", heading: "", rows: [], button: "", url: "", cells: [], trend: "up", answer: 0, shot: "", ...over });
 const storyboard = (hook = "Your team, ready for the next CTF") => JSON.stringify({
   title: "Practise on real challenges",
@@ -73,6 +83,7 @@ const storyboard = (hook = "Your team, ready for the next CTF") => JSON.stringif
     raw({ type: "cta", text: "Ready to train your team?", button: "Try it", url: "ctffactory.example.test" }),
   ],
 });
+const receive = (over: Record<string, unknown> = {}, extra: { motionProfile?: unknown; brandKit?: unknown } = {}) => receiveMission({ mission: { ...syntheticMission(sha), ...over }, brandKit: extra.brandKit ?? kit, motionProfile: extra.motionProfile, client }, now);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -85,20 +96,43 @@ beforeEach(() => {
   });
 });
 
+describe("checkMission", () => {
+  it("accepts the EBOS synthetic fixture (kit + mission 001) as published", () => {
+    const ebosKit = JSON.parse(readFileSync("tests/fixtures/ebos/brand-kits/ctffactory.json", "utf8")) as unknown;
+    const ebosMission = JSON.parse(readFileSync("tests/fixtures/ebos/missions/example-ctf-video-001.json", "utf8")) as unknown;
+    const r = checkMission(ebosMission, ebosKit, undefined, now);
+    expect(r.ok ? [] : r.problems).toEqual([]);
+    expect(r).toMatchObject({ ok: true, kitSha256: "3eef1804bda888a39da714af6acc20758adb803670ec96eb6d34fc2c1e6f26b7" });
+  });
+
+  it("refuses a profile of another brand, an unknown profile field, and a kit file the relay would refuse", () => {
+    expect(checkMission(syntheticMission(sha), kit, { ...profile, brand_id: "examboot" }, now)).toMatchObject({ ok: false, problems: expect.arrayContaining([expect.stringContaining("profil motion est celui de « examboot »")]) });
+    expect(checkMission(syntheticMission(sha), kit, { ...profile, palette: {} }, now)).toMatchObject({ ok: false, error: "Profil motion refusé." });
+    const internal = { ...kit, logos: [{ usage: "small", format: "png", url: "https://files.internal/logo.png", background: "any" }] };
+    expect(checkMission({ ...syntheticMission(brandKitSha256(internal)) }, internal, undefined, now)).toMatchObject({ ok: false, problems: expect.arrayContaining([expect.stringContaining("adresse refusée par le relais")]) });
+  });
+
+  it("fingerprints the kit as received: the same document reordered has the same hash, a changed field another", () => {
+    const reordered = Object.fromEntries(Object.entries(kit).reverse());
+    expect(brandKitSha256(reordered)).toBe(sha);
+    expect(brandKitSha256({ ...kit, version: "0.1.1" })).not.toBe(sha);
+  });
+});
+
 describe("receiveMission", () => {
   it("refuses an incoherent mission before any paid call, and stores nothing", async () => {
-    const r = await receiveMission({ mission: { ...syntheticMission(sha), brand_kit_sha256: "f".repeat(64) }, brandKit: kit, client }, now);
+    const r = await receive({ brand_kit_sha256: "f".repeat(64) });
     expect(r).toMatchObject({ ok: false, error: expect.stringContaining("incohérente") });
     expect(writer.writeText).not.toHaveBeenCalled();
     expect(store.missions).toHaveLength(0);
     expect(store.logs.map((l) => l.type)).toEqual(["production_mission_refused"]);
   });
 
-  it("writes the video with the brand's kit and facts, without post, voice or this platform's scenes", async () => {
-    const r = await receiveMission({ mission: syntheticMission(sha), brandKit: kit, client, render: true }, now);
+  it("writes the storyboard with the brand's kit and facts, and renders nothing on receipt", async () => {
+    const r = await receive();
     expect(r.ok).toBe(true);
     const call = writer.writeText.mock.calls[0]![0] as { system: string; prompt: string; attribution: unknown };
-    expect(call.attribution).toEqual({ brand: "ctffactory", mission: "ebos-mission-test-0001" });
+    expect(call.attribution).toEqual({ brand: "ctffactory", mission: MID });
     expect(call.system).toContain("Textes à l'écran en anglais");
     expect(call.prompt).toContain("FAITS PUBLIABLES DE LA MARQUE");
     expect(call.prompt).not.toMatch(/cohorte|CISSP Bootcamp/i);
@@ -107,53 +141,111 @@ describe("receiveMission", () => {
     const sb = JSON.parse(animation.storyboard as string) as { noVoice: boolean; scenes: Array<{ type: string }> };
     expect(sb.noVoice).toBe(true);
     expect(sb.scenes.map((s) => s.type)).not.toContain("domains");
-    expect(motion.requestRender).toHaveBeenCalledWith(animation.id, now);
+    expect(motion.requestRender).not.toHaveBeenCalled();
     if (!r.ok) return;
-    expect(r.mission).toMatchObject({ mission_id: "ebos-mission-test-0001", target_brand: "ctffactory", brand_kit_version: "0.1.0", brand_kit_sha256: sha, status: "requested", animation_id: animation.id, asset_ref: null });
+    // The view is the canonical document, valid against production-mission.v1.
+    expect(productionMissionSchema.safeParse(r.mission.mission).success).toBe(true);
+    expect(r.mission.mission).toMatchObject({ mission_id: MID, status: "requested", asset_ref: null, cost: { amount: null, currency: null, unknown: true } });
+    expect(r.mission.suivi).toMatchObject({ animation_id: animation.id, brand_kit_sha256: sha, motion_profile: false });
     // The writing is measured and billed to the brand; the render is not measured: unknown, never 0.
-    expect(r.mission.cost).toMatchObject({ amount: null, unknown: true });
-    expect(r.mission.cost.parts[0]).toMatchObject({ usd: 0.0042 });
+    expect(r.mission.suivi.cout_detail[0]).toMatchObject({ usd: 0.0042 });
+    expect(r.mission.suivi.cout_detail.some((p) => p.usd === null)).toBe(true);
   });
 
-  it("refuses a figure the facts do not supply, and renders nothing", async () => {
+  it("keeps a figure the facts do not supply off screen, and the same mission sent again retries the writing", async () => {
     writer.writeText.mockResolvedValueOnce({ ok: true, text: storyboard("98 % of teams finish faster"), provider: "openai", model: "gpt-test" });
-    const r = await receiveMission({ mission: syntheticMission(sha), brandKit: kit, client, render: true }, now);
+    const r = await receive();
     expect(r).toMatchObject({ ok: false, error: expect.stringContaining("98") });
     expect(store.animations).toHaveLength(0);
-    expect(motion.requestRender).not.toHaveBeenCalled();
-    expect(store.missions[0]).toMatchObject({ status: "failed" });
+    expect(store.missions[0]).toMatchObject({ status: "requested", error: expect.stringContaining("98") });
+    const again = await receive();
+    expect(again.ok).toBe(true);
+    expect(writer.writeText).toHaveBeenCalledTimes(2);
+    expect(store.animations).toHaveLength(1);
   });
 
-  it("never produces the same mission twice", async () => {
-    await receiveMission({ mission: syntheticMission(sha), brandKit: kit, client }, now);
-    const again = await receiveMission({ mission: syntheticMission(sha), brandKit: kit, client }, now);
-    expect(again).toMatchObject({ ok: true, duplicate: true });
+  it("is idempotent: same content once, other content refused, a status change alone is the same mission", async () => {
+    await receive();
+    expect(await receive()).toMatchObject({ ok: true, duplicate: true });
+    expect(await receive({ status: "draft" })).toMatchObject({ ok: true, duplicate: true });
+    expect(await receive({ brief: { ...syntheticMission(sha).brief, objective: "Something else." } })).toMatchObject({ ok: false, error: expect.stringContaining("autre contenu") });
+    expect(await receive({}, { motionProfile: profile })).toMatchObject({ ok: false, error: expect.stringContaining("autre contenu") });
     expect(writer.writeText).toHaveBeenCalledTimes(1);
     expect(store.animations).toHaveLength(1);
+    expect(missionContentSha256({ ...syntheticMission(sha), status: "draft", cost: { amount: 1, currency: "USD", unknown: false } })).toBe(missionContentSha256(syntheticMission(sha)));
+  });
+
+  it("stores the motion profile beside the kit and offers its product scenes", async () => {
+    const worldSha = brandKitSha256(worldKit);
+    const r = await receive({ brand_kit_sha256: worldSha }, { brandKit: worldKit, motionProfile: profile });
+    expect(r.ok).toBe(true);
+    expect(store.missions[0]!.motionProfile).toEqual(profile);
+    const call = writer.writeText.mock.calls[0]![0] as { system: string };
+    expect(call.system).toContain("- terminal :");
+  });
+});
+
+describe("render step", () => {
+  it("says the cost first and launches nothing without accept_cost", async () => {
+    await receive();
+    const r = await renderMission({ missionId: MID, acceptCost: false, client }, now);
+    expect(r).toMatchObject({ ok: true, rendered: false, estimate: { amount: null, unknown: true } });
+    if (r.ok) expect(r.estimate.parts.find((p) => p.what.includes("MiniMax"))).toMatchObject({ usd: 0 });
+    expect(motion.requestRender).not.toHaveBeenCalled();
+  });
+
+  it("renders once after acceptance, traced, and never twice", async () => {
+    await receive();
+    const r = await renderMission({ missionId: MID, acceptCost: true, client }, now);
+    expect(r).toMatchObject({ ok: true, rendered: true });
+    expect(motion.requestRender).toHaveBeenCalledTimes(1);
+    expect(store.logs.find((l) => l.type === "production_mission_render_accepted")).toBeTruthy();
+    expect(await renderMission({ missionId: MID, acceptCost: true, client }, now)).toMatchObject({ ok: false, error: expect.stringContaining("déjà en cours") });
+    store.animations[0]!.status = "ready";
+    expect(await renderMission({ missionId: MID, acceptCost: true, client }, now)).toMatchObject({ ok: false, error: expect.stringContaining("déjà fait") });
+    expect(motion.requestRender).toHaveBeenCalledTimes(1);
   });
 });
 
 describe("validation and delivery", () => {
-  it("asks Ben to validate the rendered file, and delivers only that file", async () => {
-    await receiveMission({ mission: syntheticMission(sha), brandKit: kit, client }, now);
+  it("asks Ben to validate the rendered file, and delivers only that file, with an opaque reference", async () => {
+    await receive();
     const animation = store.animations[0]!;
     Object.assign(animation, { status: "ready", blobPathname: "marketing/animations/70-a.mp4" });
     await onMissionRendered(animation.id as number, "marketing/animations/70-a.mp4", now);
-    expect(requests.createRequest).toHaveBeenCalledWith("content_brand_delivery", { missionId: "ebos-mission-test-0001", animationId: animation.id, pathname: "marketing/animations/70-a.mp4" }, expect.stringContaining("Rien n'est publié"), { clientId: "client-prod", clientName: "Agent de production" }, now, "animations");
-    expect((await getMission("ebos-mission-test-0001", now))).toMatchObject({ status: "awaiting_validation", validation_request_id: 501, asset_ref: null });
+    expect(requests.createRequest).toHaveBeenCalledWith("content_brand_delivery", { missionId: MID, animationId: animation.id, pathname: "marketing/animations/70-a.mp4" }, expect.stringContaining("Rien n'est publié"), { clientId: "client-prod", clientName: "Agent de production" }, now, "animations");
+    const waiting = (await getMission(MID, now))!;
+    expect(waiting.mission).toMatchObject({ status: "awaiting_validation", asset_ref: "formations:animation/70" });
+    expect(productionMissionSchema.safeParse(waiting.mission).success).toBe(true);
+    expect(waiting.suivi.validation_request_id).toBe(501);
+
+    // Edits stop once the deliverable waits for validation (no way back to requested in EBOS).
+    expect(await onExternalAnimationEdited(animation.id as number, JSON.parse(storyboard()) as never)).toContain("ne se modifie plus");
 
     // Re-rendered after the request: the old request cannot deliver the new file.
     Object.assign(animation, { blobPathname: "marketing/animations/70-b.mp4" });
-    expect(await deliverMission({ missionId: "ebos-mission-test-0001", animationId: animation.id as number, pathname: "marketing/animations/70-a.mp4" })).toMatchObject({ ok: false });
-    expect(await deliverMission({ missionId: "ebos-mission-test-0001", animationId: animation.id as number, pathname: "marketing/animations/70-b.mp4" })).toMatchObject({ ok: true });
-    expect(await getMission("ebos-mission-test-0001", now)).toMatchObject({ status: "delivered", asset_ref: "marketing/animations/70-b.mp4" });
+    expect(await deliverMission({ missionId: MID, animationId: animation.id as number, pathname: "marketing/animations/70-a.mp4" })).toMatchObject({ ok: false });
+    expect(await deliverMission({ missionId: MID, animationId: animation.id as number, pathname: "marketing/animations/70-b.mp4" })).toMatchObject({ ok: true });
+    const delivered = (await getMission(MID, now))!;
+    expect(delivered.mission).toMatchObject({ status: "delivered", asset_ref: "formations:animation/70" });
+    expect(JSON.stringify(delivered.mission)).not.toContain("marketing/animations");
+    // Terminal: never delivered twice.
+    expect(await deliverMission({ missionId: MID, animationId: animation.id as number, pathname: "marketing/animations/70-b.mp4" })).toMatchObject({ ok: false });
+  });
+
+  it("stays requested, with the reason, when the validation request cannot be created", async () => {
+    await receive();
+    requests.createRequest.mockRejectedValueOnce(new Error("db down"));
+    await onMissionRendered(70, "marketing/animations/70-a.mp4", now);
+    expect(store.missions[0]).toMatchObject({ status: "requested", error: expect.stringContaining("Demande de validation non créée") });
   });
 
   it("reports a refused validation as rejected", async () => {
-    await receiveMission({ mission: syntheticMission(sha), brandKit: kit, client }, now);
-    store.missions[0]!.status = "awaiting_validation";
-    store.missions[0]!.requestId = 501;
+    await receive();
+    Object.assign(store.missions[0]!, { status: "awaiting_validation", requestId: 501, assetRef: "formations:animation/70" });
     db.mcpRequest.findUnique.mockResolvedValueOnce({ status: "rejected", expiresAt: new Date("2026-12-22") } as never);
-    expect(await getMission("ebos-mission-test-0001", now)).toMatchObject({ status: "rejected", asset_ref: null });
+    const v = (await getMission(MID, now))!;
+    expect(v.mission).toMatchObject({ status: "rejected", asset_ref: null });
+    expect(productionMissionSchema.safeParse(v.mission).success).toBe(true);
   });
 });

@@ -10,16 +10,20 @@ import { brandWorld, motionKitFromBrand } from "@/lib/marketing/motion/kit";
 import { PRODUCT_SCENE_TYPES } from "@/lib/marketing/motion/product-scenes";
 import { MOTION_FORMATS, type RawScene, SCENE_TYPES, type Storyboard, hasProductScene, normalizeScene, normalizeStoryboard, storyboardSchema, totalSeconds } from "@/lib/marketing/motion/storyboard";
 import { acceptedType, kitAssetUrl } from "@/lib/production/assets";
+import { motionProfileSchema } from "@/lib/production/motion-profile";
 
 import { recordingCtx } from "./helpers/recording-ctx";
 
 /**
  * The product scenes and the brand world (CTFFactory pilot, validated by Ben
  * on 15/12): grounds per scene, a logo per ground, the mascot, the footer
- * without signature, twelve product scenes. Synthetic kit only (fake URLs).
+ * without signature, twelve product scenes. The kit is canonical
+ * (brand-kit.v1); what the engine adds comes from the motion profile beside
+ * it. Synthetic files only (fake URLs).
  */
 const world = brandKitSchema.parse(JSON.parse(readFileSync("tests/fixtures/brand-kits/ctffactory.world.synthetic.json", "utf8")));
 const plain = brandKitSchema.parse(JSON.parse(readFileSync("tests/fixtures/brand-kits/ctffactory.synthetic.json", "utf8")));
+const profile = motionProfileSchema.parse(JSON.parse(readFileSync("tests/fixtures/motion-profiles/ctffactory.synthetic.json", "utf8")));
 
 const raw = (over: Partial<RawScene>): RawScene => ({ type: "hook", seconds: 3, text: "", keyword: "", value: "", label: "", title: "", items: [], caption: "", heading: "", rows: [], button: "", url: "", ...over });
 
@@ -53,7 +57,7 @@ function boards(): Storyboard[] {
 const img = (width: number, height: number) => ({ source: {} as CanvasImageSource, width, height });
 
 function worldKit(): MotionKit {
-  const k = motionKitFromBrand(world, { external: true });
+  const k = motionKitFromBrand(world, { external: true, profile });
   return { ...k, logos: { dark: img(400, 100), light: img(401, 100) }, mascot: img(1024, 1536) };
 }
 
@@ -65,9 +69,9 @@ function record(kit: MotionKit, storyboard: Storyboard, format: keyof typeof MOT
   return r;
 }
 
-describe("brand-kit extensions (world)", () => {
-  it("parses the extensions and turns them into a world: grounds, roles, logos per ground, mascot, no signature", () => {
-    const w = brandWorld(world)!;
+describe("motion profile (world)", () => {
+  it("turns the canonical kit and the profile into a world: grounds, roles, logos per ground, mascot, no signature", () => {
+    const w = brandWorld(world, profile)!;
     expect(Object.keys(w.grounds).sort()).toEqual(["dark", "light", "night", "story"]);
     expect(w.order).toEqual(["dark", "light", "night", "story"]);
     expect(w.grounds.dark!.night).toBe("#0C2A1C");
@@ -81,19 +85,27 @@ describe("brand-kit extensions (world)", () => {
     expect(w.scenes).toEqual([...PRODUCT_SCENE_TYPES]);
   });
 
-  it("gives no world to a kit without extensions, nor to this platform's brands", () => {
-    expect(brandWorld(plain)).toBeNull();
+  it("gives no world without a profile, nor to this platform's brands", () => {
+    expect(brandWorld(world)).toBeNull();
+    expect(brandWorld(plain, null)).toBeNull();
     expect(brandWorld(builtinBrandKit("cert"))).toBeNull();
     expect(brandWorld(builtinBrandKit("ia"))).toBeNull();
     expect("world" in motionKitFromBrand(builtinBrandKit("cert"), {})).toBe(false);
   });
 
-  it("refuses an unknown scene, ground or mascot format", () => {
-    const bad = (patch: Record<string, unknown>) => brandKitSchema.safeParse({ ...world, ...patch }).success;
-    expect(bad({ motion: { scenes: ["domains"] } })).toBe(false);
-    expect(bad({ motion: { grounds: ["neon"] } })).toBe(false);
-    expect(bad({ mascot: { url: "https://brand.example.test/m.svg", format: "svg", usage: "x" } })).toBe(false);
-    expect(bad({ footer: { signature: "no" } })).toBe(false);
+  it("refuses an unknown scene, ground, role or mascot format, and keeps the kit canonical", () => {
+    const bad = (patch: Record<string, unknown>) => motionProfileSchema.safeParse({ ...profile, ...patch }).success;
+    expect(bad({})).toBe(true);
+    expect(bad({ scenes: ["domains"] })).toBe(false);
+    expect(bad({ grounds: ["neon"] })).toBe(false);
+    expect(bad({ mascot: { url: "https://brand.example.test/m.svg", format: "svg" } })).toBe(false);
+    expect(bad({ mascot: { url: "http://brand.example.test/m.png", format: "png" } })).toBe(false);
+    expect(bad({ footer_signature: "no" })).toBe(false);
+    expect(bad({ roles: { glow: "#00FF00" } })).toBe(false);
+    expect(bad({ extra: true })).toBe(false);
+    // The engine's extensions never go inside the kit: brand-kit.v1 refuses them.
+    expect(brandKitSchema.safeParse({ ...world, motion: { scenes: ["fan"] } }).success).toBe(false);
+    expect(brandKitSchema.safeParse({ ...world, mascot: profile.mascot }).success).toBe(false);
   });
 });
 
@@ -124,22 +136,22 @@ describe("product scenes in the storyboard", () => {
 });
 
 describe("writing for a brand with product scenes", () => {
-  it("offers a brand the product scenes its kit lists, and only those", () => {
-    expect(externalSceneTypes(world)).toEqual(expect.arrayContaining([...PRODUCT_SCENE_TYPES, "hook", "cta"]));
-    expect(externalSceneTypes(plain)).not.toContain("fan");
-    const rules = externalRules(world);
+  it("offers a brand the product scenes its profile lists, and only those", () => {
+    expect(externalSceneTypes(profile)).toEqual(expect.arrayContaining([...PRODUCT_SCENE_TYPES, "hook", "cta"]));
+    expect(externalSceneTypes(null)).not.toContain("fan");
+    const rules = externalRules(world, profile);
     expect(rules).toContain("- terminal :");
     expect(rules).toContain("Aucun chiffre dans les scènes terminal, topology, scoreboard et story");
-    expect(externalRules(plain)).not.toContain("- terminal :");
-    const one = { ...world, motion: { scenes: ["badge" as const] } };
-    expect(externalRules(one)).toContain("- badge :");
-    expect(externalRules(one)).not.toContain("- fan :");
+    expect(externalRules(world)).not.toContain("- terminal :");
+    const one = { ...profile, scenes: ["badge" as const] };
+    expect(externalRules(world, one)).toContain("- badge :");
+    expect(externalRules(world, one)).not.toContain("- fan :");
   });
 });
 
 describe("grounds per scene", () => {
   it("puts each scene on a ground the brand allows, never twice the same in a row when there is a choice, the story on its stage", () => {
-    const w = brandWorld(world)!;
+    const w = brandWorld(world, profile)!;
     for (const b of boards()) {
       const g = sceneGrounds(b, w);
       expect(g).toHaveLength(b.scenes.length);
@@ -156,11 +168,11 @@ describe("grounds per scene", () => {
   });
 
   it("varies the alternation with the seed, and keeps to the grounds the kit lists", () => {
-    const w = brandWorld(world)!;
+    const w = brandWorld(world, profile)!;
     const b = boards()[1]!;
     const seen = new Set([0, 1, 2, 3, 4, 5].map((k) => sceneGrounds({ ...b, seed: 500 + k * 13 }, w).join(",")));
     expect(seen.size).toBeGreaterThan(1);
-    const dark = brandWorld({ ...world, motion: { ...world.motion, grounds: ["dark", "night"] } })!;
+    const dark = brandWorld(world, { ...profile, grounds: ["dark", "night"] })!;
     for (const g of sceneGrounds({ ...b }, dark)) expect(["dark", "night"]).toContain(g);
   });
 });
@@ -192,18 +204,18 @@ describe("drawing a brand world", () => {
   });
 
   it("draws without a mascot or logos loaded (the files are optional)", () => {
-    const kit = motionKitFromBrand(world, { external: true });
+    const kit = motionKitFromBrand(world, { external: true, profile });
     for (const b of boards()) expect(() => record(kit, b, "vertical")).not.toThrow();
   });
 });
 
 describe("brand files of a world", () => {
   it("relays the mascot, the logo of each ground and the mono face, of their own types", () => {
-    expect(kitAssetUrl(world, "mascot")).toBe("https://brand.example.test/ctffactory/mascot.png");
-    expect(kitAssetUrl(world, "logo_dark")).toBe("https://brand.example.test/ctffactory/logo-small-light-text.png");
-    expect(kitAssetUrl(world, "logo_light")).toBe("https://brand.example.test/ctffactory/logo-small-dark-text.png");
+    expect(kitAssetUrl(world, "mascot", profile)).toBe("https://brand.example.test/ctffactory/mascot.png");
+    expect(kitAssetUrl(world, "logo_dark", profile)).toBe("https://brand.example.test/ctffactory/logo-small-light-text.png");
+    expect(kitAssetUrl(world, "logo_light", profile)).toBe("https://brand.example.test/ctffactory/logo-small-dark-text.png");
     expect(kitAssetUrl(world, "mono")).toBe("https://fonts.example.test/jetbrains-mono-400.woff2");
-    expect(kitAssetUrl(plain, "mascot")).toBeNull();
+    expect(kitAssetUrl(world, "mascot")).toBeNull();
     expect(kitAssetUrl(plain, "logo_light")).toBeNull();
     expect(acceptedType("mascot", "image/png")).toBe(true);
     expect(acceptedType("mascot", "image/svg+xml")).toBe(false);

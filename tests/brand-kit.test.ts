@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { builtinBrandKit, isBuiltinBrand } from "@/lib/brand-kit/builtin";
 import { brandKitSha256 } from "@/lib/brand-kit/fingerprint";
-import { brandKitSchema, canonicalJson, engineReadiness } from "@/lib/brand-kit/schema";
+import { brandKitProblems, brandKitSchema, canonicalJson, engineReadiness } from "@/lib/brand-kit/schema";
 import { motionKit } from "@/lib/marketing/motion/server";
 
 const synthetic = () => JSON.parse(readFileSync("tests/fixtures/brand-kits/ctffactory.synthetic.json", "utf8")) as Record<string, unknown>;
@@ -17,13 +17,15 @@ describe("brand-kit.v1", () => {
     expect(isBuiltinBrand("cissp") && isBuiltinBrand("ia") && !isBuiltinBrand("ctffactory")).toBe(true);
   });
 
-  it("is strict: no unknown field, no bad colour, no signed URL, no e-mail or phone", () => {
+  it("is strict: no unknown field, no bad colour, no signed URL; no secret nor real e-mail address", () => {
     expect(brandKitSchema.safeParse({ ...synthetic(), secret: "x" }).success).toBe(false);
     expect(brandKitSchema.safeParse({ ...synthetic(), palette: { ...(synthetic().palette as object), accent: "green" } }).success).toBe(false);
     expect(brandKitSchema.safeParse({ ...synthetic(), cta_url: "https://ctffactory.example.test/?token=abc" }).success).toBe(false);
     expect(brandKitSchema.safeParse({ ...synthetic(), cta_url: "http://ctffactory.example.test" }).success).toBe(false);
-    expect(brandKitSchema.safeParse({ ...synthetic(), signature: "Écrire à contact@ctffactory.example.test" }).success).toBe(false);
-    expect(brandKitSchema.safeParse({ ...synthetic(), forbidden: ["Appeler le +33 6 12 34 56 78"] }).success).toBe(false);
+    const now = new Date("2026-12-15T10:00:00Z");
+    expect(brandKitProblems(brandKitSchema.parse({ ...synthetic(), signature: "Écrire à contact@ctffactory.com" }), now)).not.toEqual([]);
+    expect(brandKitProblems(brandKitSchema.parse({ ...synthetic(), signature: "Écrire à contact@ctffactory.example.test" }), now)).toEqual([]);
+    expect(brandKitProblems(brandKitSchema.parse({ ...synthetic(), video_style: "sk_live_0123456789abcdef" }), now)).not.toEqual([]);
   });
 
   it("has a fingerprint that does not depend on the order of the keys", () => {
@@ -38,7 +40,7 @@ describe("brand-kit.v1", () => {
   it("asks a file for any face the engine does not ship", () => {
     const kit = brandKitSchema.parse(synthetic());
     expect(engineReadiness(kit)).toEqual([]);
-    const missing = brandKitSchema.parse({ ...synthetic(), typography: { display: { family: "Space Grotesk" }, body: { family: "Inter" } } });
+    const missing = brandKitSchema.parse({ ...synthetic(), typography: { display: { family: "Space Grotesk", url: null }, body: { family: "Inter", url: null }, mono: { family: "monospace", url: null } } });
     expect(engineReadiness(missing)).toEqual(["Police display « Space Grotesk » sans fichier (typography.display.url)."]);
   });
 

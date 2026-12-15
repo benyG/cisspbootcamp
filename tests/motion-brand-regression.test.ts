@@ -68,6 +68,7 @@ describe("motion render for an external brand (synthetic CTFFactory kit)", () =>
 
   it("has no programme dots and shows the kit's address", () => {
     expect(motion).toMatchObject({ dots: 0, domain: "ctffactory.example.test", brandId: "ctffactory", signature: "CTFFactory — Services Examboot" });
+    expect("world" in motion).toBe(false);
   });
 
   it("draws the brand's logo before the signature when the page loaded it", () => {

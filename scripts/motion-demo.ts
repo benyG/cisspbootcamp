@@ -6,7 +6,8 @@
  * uploaded or published; no AI is called (the storyboard is given).
  *
  *   pnpm motion:demo --kit tests/fixtures/brand-kits/ctffactory.synthetic.json \
- *     --storyboard docs/production/demo-storyboard.json --out /tmp/demo [--format portrait] [--video]
+ *     --storyboard docs/production/demo-storyboard.json --out /tmp/demo [--format portrait] [--video] \
+ *     [--profile tests/fixtures/motion-profiles/ctffactory.synthetic.json]
  *
  * The kit's files (faces, logos, mascot) are fetched here, as the site's relay does
  * (app/api/marketing/animations/[id]/marque); a file that does not load
@@ -21,18 +22,20 @@ import { parseArgs } from "node:util";
 import { chromium } from "@playwright/test";
 
 import { brandKitSchema } from "@/lib/brand-kit/schema";
+import { motionProfileSchema } from "@/lib/production/motion-profile";
 import { motionKitFromBrand } from "@/lib/marketing/motion/kit";
 import { FPS, MOTION_FORMATS, type MotionFormat, storyboardSchema, totalSeconds } from "@/lib/marketing/motion/storyboard";
 
 async function main() {
-  const { values } = parseArgs({ options: { kit: { type: "string" }, storyboard: { type: "string" }, out: { type: "string" }, format: { type: "string", default: "portrait" }, video: { type: "boolean", default: false } } });
+  const { values } = parseArgs({ options: { kit: { type: "string" }, storyboard: { type: "string" }, out: { type: "string" }, format: { type: "string", default: "portrait" }, video: { type: "boolean", default: false }, profile: { type: "string" } } });
   if (!values.kit || !values.storyboard || !values.out) throw new Error("--kit, --storyboard et --out sont requis.");
   const format = values.format as MotionFormat;
   if (!(format in MOTION_FORMATS)) throw new Error(`Format inconnu : ${format}`);
 
   const kit = brandKitSchema.parse(JSON.parse(readFileSync(values.kit, "utf8")));
   const storyboard = storyboardSchema.parse(JSON.parse(readFileSync(values.storyboard, "utf8")));
-  const motion = motionKitFromBrand(kit, { external: true });
+  const profile = values.profile ? motionProfileSchema.parse(JSON.parse(readFileSync(values.profile, "utf8"))) : null;
+  const motion = motionKitFromBrand(kit, { external: true, profile });
   const { width, height } = MOTION_FORMATS[format];
   mkdirSync(values.out, { recursive: true });
 

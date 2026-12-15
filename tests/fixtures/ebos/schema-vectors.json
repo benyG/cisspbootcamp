@@ -1,0 +1,3493 @@
+{
+ "source": "ebos.production._schema_errors (jsonschema Draft202012Validator), services_examboot-ops 2fe5d3cb",
+ "brand_kit": [
+  {
+   "name": "fixture",
+   "valid": true,
+   "document": {
+    "contract": "brand-kit.v1",
+    "brand_id": "ctffactory",
+    "version": "0.1.0-synthetic",
+    "updated_on": "2026-12-15",
+    "palette": {
+     "background": "#010302",
+     "surface": "#0B1410",
+     "text": "#E8F5EC",
+     "muted": "#7F9A8A",
+     "accent": "#0AFF63",
+     "accent_alt": "#05C34B",
+     "default_mode": "dark",
+     "variants": {
+      "light": {
+       "background": "#FFFFFF",
+       "text": "#0B1410",
+       "accent": "#0A9E4B"
+      }
+     }
+    },
+    "typography": {
+     "display": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-bold.woff2",
+      "license": "OFL-1.1"
+     },
+     "body": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-regular.woff2",
+      "license": "OFL-1.1"
+     },
+     "mono": {
+      "family": "JetBrains Mono",
+      "url": "https://assets.example.org/fonts/jetbrains-mono.woff2",
+      "license": "OFL-1.1"
+     }
+    },
+    "logos": [
+     {
+      "usage": "primary",
+      "format": "svg",
+      "url": "https://assets.example.org/ctffactory/logo.svg",
+      "background": "dark"
+     },
+     {
+      "usage": "small",
+      "format": "png",
+      "url": "https://assets.example.org/ctffactory/logo-small.png",
+      "background": "any"
+     }
+    ],
+    "photo_style": "Exemple synthétique : postes de travail sombres, terminaux, lumière verte discrète, aucun visage identifiable.",
+    "video_style": "Exemple synthétique : rythme net, texte à l'écran lisible sans le son, transitions courtes, fin sur le logo.",
+    "voice": {
+     "tone": "Exemple synthétique : direct, technique, sans exagération.",
+     "register": "« nous », vouvoiement",
+     "languages": [
+      "en",
+      "fr"
+     ]
+    },
+    "forbidden": {
+     "claims": [
+      "gain de temps non prouvé",
+      "conformité réglementaire garantie",
+      "statistique sans source",
+      "prix hors catalogue"
+     ],
+     "expressions": [
+      "hacker en capuche"
+     ],
+     "representations": [
+      "personnes réelles sans accord"
+     ]
+    },
+    "signature": "CTFFactory — Services ExamBoot (exemple synthétique)",
+    "cta_url": "https://ctffactory.example.org/"
+   }
+  },
+  {
+   "name": "extra top field",
+   "valid": false,
+   "document": {
+    "contract": "brand-kit.v1",
+    "brand_id": "ctffactory",
+    "version": "0.1.0-synthetic",
+    "updated_on": "2026-12-15",
+    "palette": {
+     "background": "#010302",
+     "surface": "#0B1410",
+     "text": "#E8F5EC",
+     "muted": "#7F9A8A",
+     "accent": "#0AFF63",
+     "accent_alt": "#05C34B",
+     "default_mode": "dark",
+     "variants": {
+      "light": {
+       "background": "#FFFFFF",
+       "text": "#0B1410",
+       "accent": "#0A9E4B"
+      }
+     }
+    },
+    "typography": {
+     "display": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-bold.woff2",
+      "license": "OFL-1.1"
+     },
+     "body": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-regular.woff2",
+      "license": "OFL-1.1"
+     },
+     "mono": {
+      "family": "JetBrains Mono",
+      "url": "https://assets.example.org/fonts/jetbrains-mono.woff2",
+      "license": "OFL-1.1"
+     }
+    },
+    "logos": [
+     {
+      "usage": "primary",
+      "format": "svg",
+      "url": "https://assets.example.org/ctffactory/logo.svg",
+      "background": "dark"
+     },
+     {
+      "usage": "small",
+      "format": "png",
+      "url": "https://assets.example.org/ctffactory/logo-small.png",
+      "background": "any"
+     }
+    ],
+    "photo_style": "Exemple synthétique : postes de travail sombres, terminaux, lumière verte discrète, aucun visage identifiable.",
+    "video_style": "Exemple synthétique : rythme net, texte à l'écran lisible sans le son, transitions courtes, fin sur le logo.",
+    "voice": {
+     "tone": "Exemple synthétique : direct, technique, sans exagération.",
+     "register": "« nous », vouvoiement",
+     "languages": [
+      "en",
+      "fr"
+     ]
+    },
+    "forbidden": {
+     "claims": [
+      "gain de temps non prouvé",
+      "conformité réglementaire garantie",
+      "statistique sans source",
+      "prix hors catalogue"
+     ],
+     "expressions": [
+      "hacker en capuche"
+     ],
+     "representations": [
+      "personnes réelles sans accord"
+     ]
+    },
+    "signature": "CTFFactory — Services ExamBoot (exemple synthétique)",
+    "cta_url": "https://ctffactory.example.org/",
+    "motion": {}
+   }
+  },
+  {
+   "name": "bad brand_id",
+   "valid": false,
+   "document": {
+    "contract": "brand-kit.v1",
+    "brand_id": "CTF",
+    "version": "0.1.0-synthetic",
+    "updated_on": "2026-12-15",
+    "palette": {
+     "background": "#010302",
+     "surface": "#0B1410",
+     "text": "#E8F5EC",
+     "muted": "#7F9A8A",
+     "accent": "#0AFF63",
+     "accent_alt": "#05C34B",
+     "default_mode": "dark",
+     "variants": {
+      "light": {
+       "background": "#FFFFFF",
+       "text": "#0B1410",
+       "accent": "#0A9E4B"
+      }
+     }
+    },
+    "typography": {
+     "display": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-bold.woff2",
+      "license": "OFL-1.1"
+     },
+     "body": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-regular.woff2",
+      "license": "OFL-1.1"
+     },
+     "mono": {
+      "family": "JetBrains Mono",
+      "url": "https://assets.example.org/fonts/jetbrains-mono.woff2",
+      "license": "OFL-1.1"
+     }
+    },
+    "logos": [
+     {
+      "usage": "primary",
+      "format": "svg",
+      "url": "https://assets.example.org/ctffactory/logo.svg",
+      "background": "dark"
+     },
+     {
+      "usage": "small",
+      "format": "png",
+      "url": "https://assets.example.org/ctffactory/logo-small.png",
+      "background": "any"
+     }
+    ],
+    "photo_style": "Exemple synthétique : postes de travail sombres, terminaux, lumière verte discrète, aucun visage identifiable.",
+    "video_style": "Exemple synthétique : rythme net, texte à l'écran lisible sans le son, transitions courtes, fin sur le logo.",
+    "voice": {
+     "tone": "Exemple synthétique : direct, technique, sans exagération.",
+     "register": "« nous », vouvoiement",
+     "languages": [
+      "en",
+      "fr"
+     ]
+    },
+    "forbidden": {
+     "claims": [
+      "gain de temps non prouvé",
+      "conformité réglementaire garantie",
+      "statistique sans source",
+      "prix hors catalogue"
+     ],
+     "expressions": [
+      "hacker en capuche"
+     ],
+     "representations": [
+      "personnes réelles sans accord"
+     ]
+    },
+    "signature": "CTFFactory — Services ExamBoot (exemple synthétique)",
+    "cta_url": "https://ctffactory.example.org/"
+   }
+  },
+  {
+   "name": "version without patch",
+   "valid": false,
+   "document": {
+    "contract": "brand-kit.v1",
+    "brand_id": "ctffactory",
+    "version": "1.0",
+    "updated_on": "2026-12-15",
+    "palette": {
+     "background": "#010302",
+     "surface": "#0B1410",
+     "text": "#E8F5EC",
+     "muted": "#7F9A8A",
+     "accent": "#0AFF63",
+     "accent_alt": "#05C34B",
+     "default_mode": "dark",
+     "variants": {
+      "light": {
+       "background": "#FFFFFF",
+       "text": "#0B1410",
+       "accent": "#0A9E4B"
+      }
+     }
+    },
+    "typography": {
+     "display": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-bold.woff2",
+      "license": "OFL-1.1"
+     },
+     "body": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-regular.woff2",
+      "license": "OFL-1.1"
+     },
+     "mono": {
+      "family": "JetBrains Mono",
+      "url": "https://assets.example.org/fonts/jetbrains-mono.woff2",
+      "license": "OFL-1.1"
+     }
+    },
+    "logos": [
+     {
+      "usage": "primary",
+      "format": "svg",
+      "url": "https://assets.example.org/ctffactory/logo.svg",
+      "background": "dark"
+     },
+     {
+      "usage": "small",
+      "format": "png",
+      "url": "https://assets.example.org/ctffactory/logo-small.png",
+      "background": "any"
+     }
+    ],
+    "photo_style": "Exemple synthétique : postes de travail sombres, terminaux, lumière verte discrète, aucun visage identifiable.",
+    "video_style": "Exemple synthétique : rythme net, texte à l'écran lisible sans le son, transitions courtes, fin sur le logo.",
+    "voice": {
+     "tone": "Exemple synthétique : direct, technique, sans exagération.",
+     "register": "« nous », vouvoiement",
+     "languages": [
+      "en",
+      "fr"
+     ]
+    },
+    "forbidden": {
+     "claims": [
+      "gain de temps non prouvé",
+      "conformité réglementaire garantie",
+      "statistique sans source",
+      "prix hors catalogue"
+     ],
+     "expressions": [
+      "hacker en capuche"
+     ],
+     "representations": [
+      "personnes réelles sans accord"
+     ]
+    },
+    "signature": "CTFFactory — Services ExamBoot (exemple synthétique)",
+    "cta_url": "https://ctffactory.example.org/"
+   }
+  },
+  {
+   "name": "prerelease version",
+   "valid": true,
+   "document": {
+    "contract": "brand-kit.v1",
+    "brand_id": "ctffactory",
+    "version": "1.2.3-rc.1",
+    "updated_on": "2026-12-15",
+    "palette": {
+     "background": "#010302",
+     "surface": "#0B1410",
+     "text": "#E8F5EC",
+     "muted": "#7F9A8A",
+     "accent": "#0AFF63",
+     "accent_alt": "#05C34B",
+     "default_mode": "dark",
+     "variants": {
+      "light": {
+       "background": "#FFFFFF",
+       "text": "#0B1410",
+       "accent": "#0A9E4B"
+      }
+     }
+    },
+    "typography": {
+     "display": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-bold.woff2",
+      "license": "OFL-1.1"
+     },
+     "body": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-regular.woff2",
+      "license": "OFL-1.1"
+     },
+     "mono": {
+      "family": "JetBrains Mono",
+      "url": "https://assets.example.org/fonts/jetbrains-mono.woff2",
+      "license": "OFL-1.1"
+     }
+    },
+    "logos": [
+     {
+      "usage": "primary",
+      "format": "svg",
+      "url": "https://assets.example.org/ctffactory/logo.svg",
+      "background": "dark"
+     },
+     {
+      "usage": "small",
+      "format": "png",
+      "url": "https://assets.example.org/ctffactory/logo-small.png",
+      "background": "any"
+     }
+    ],
+    "photo_style": "Exemple synthétique : postes de travail sombres, terminaux, lumière verte discrète, aucun visage identifiable.",
+    "video_style": "Exemple synthétique : rythme net, texte à l'écran lisible sans le son, transitions courtes, fin sur le logo.",
+    "voice": {
+     "tone": "Exemple synthétique : direct, technique, sans exagération.",
+     "register": "« nous », vouvoiement",
+     "languages": [
+      "en",
+      "fr"
+     ]
+    },
+    "forbidden": {
+     "claims": [
+      "gain de temps non prouvé",
+      "conformité réglementaire garantie",
+      "statistique sans source",
+      "prix hors catalogue"
+     ],
+     "expressions": [
+      "hacker en capuche"
+     ],
+     "representations": [
+      "personnes réelles sans accord"
+     ]
+    },
+    "signature": "CTFFactory — Services ExamBoot (exemple synthétique)",
+    "cta_url": "https://ctffactory.example.org/"
+   }
+  },
+  {
+   "name": "hex 3 digits",
+   "valid": false,
+   "document": {
+    "contract": "brand-kit.v1",
+    "brand_id": "ctffactory",
+    "version": "0.1.0-synthetic",
+    "updated_on": "2026-12-15",
+    "palette": {
+     "background": "#010302",
+     "surface": "#0B1410",
+     "text": "#E8F5EC",
+     "muted": "#7F9A8A",
+     "accent": "#0f0",
+     "accent_alt": "#05C34B",
+     "default_mode": "dark",
+     "variants": {
+      "light": {
+       "background": "#FFFFFF",
+       "text": "#0B1410",
+       "accent": "#0A9E4B"
+      }
+     }
+    },
+    "typography": {
+     "display": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-bold.woff2",
+      "license": "OFL-1.1"
+     },
+     "body": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-regular.woff2",
+      "license": "OFL-1.1"
+     },
+     "mono": {
+      "family": "JetBrains Mono",
+      "url": "https://assets.example.org/fonts/jetbrains-mono.woff2",
+      "license": "OFL-1.1"
+     }
+    },
+    "logos": [
+     {
+      "usage": "primary",
+      "format": "svg",
+      "url": "https://assets.example.org/ctffactory/logo.svg",
+      "background": "dark"
+     },
+     {
+      "usage": "small",
+      "format": "png",
+      "url": "https://assets.example.org/ctffactory/logo-small.png",
+      "background": "any"
+     }
+    ],
+    "photo_style": "Exemple synthétique : postes de travail sombres, terminaux, lumière verte discrète, aucun visage identifiable.",
+    "video_style": "Exemple synthétique : rythme net, texte à l'écran lisible sans le son, transitions courtes, fin sur le logo.",
+    "voice": {
+     "tone": "Exemple synthétique : direct, technique, sans exagération.",
+     "register": "« nous », vouvoiement",
+     "languages": [
+      "en",
+      "fr"
+     ]
+    },
+    "forbidden": {
+     "claims": [
+      "gain de temps non prouvé",
+      "conformité réglementaire garantie",
+      "statistique sans source",
+      "prix hors catalogue"
+     ],
+     "expressions": [
+      "hacker en capuche"
+     ],
+     "representations": [
+      "personnes réelles sans accord"
+     ]
+    },
+    "signature": "CTFFactory — Services ExamBoot (exemple synthétique)",
+    "cta_url": "https://ctffactory.example.org/"
+   }
+  },
+  {
+   "name": "palette extra",
+   "valid": false,
+   "document": {
+    "contract": "brand-kit.v1",
+    "brand_id": "ctffactory",
+    "version": "0.1.0-synthetic",
+    "updated_on": "2026-12-15",
+    "palette": {
+     "background": "#010302",
+     "surface": "#0B1410",
+     "text": "#E8F5EC",
+     "muted": "#7F9A8A",
+     "accent": "#0AFF63",
+     "accent_alt": "#05C34B",
+     "default_mode": "dark",
+     "variants": {
+      "light": {
+       "background": "#FFFFFF",
+       "text": "#0B1410",
+       "accent": "#0A9E4B"
+      }
+     },
+     "neon": "#00ff00"
+    },
+    "typography": {
+     "display": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-bold.woff2",
+      "license": "OFL-1.1"
+     },
+     "body": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-regular.woff2",
+      "license": "OFL-1.1"
+     },
+     "mono": {
+      "family": "JetBrains Mono",
+      "url": "https://assets.example.org/fonts/jetbrains-mono.woff2",
+      "license": "OFL-1.1"
+     }
+    },
+    "logos": [
+     {
+      "usage": "primary",
+      "format": "svg",
+      "url": "https://assets.example.org/ctffactory/logo.svg",
+      "background": "dark"
+     },
+     {
+      "usage": "small",
+      "format": "png",
+      "url": "https://assets.example.org/ctffactory/logo-small.png",
+      "background": "any"
+     }
+    ],
+    "photo_style": "Exemple synthétique : postes de travail sombres, terminaux, lumière verte discrète, aucun visage identifiable.",
+    "video_style": "Exemple synthétique : rythme net, texte à l'écran lisible sans le son, transitions courtes, fin sur le logo.",
+    "voice": {
+     "tone": "Exemple synthétique : direct, technique, sans exagération.",
+     "register": "« nous », vouvoiement",
+     "languages": [
+      "en",
+      "fr"
+     ]
+    },
+    "forbidden": {
+     "claims": [
+      "gain de temps non prouvé",
+      "conformité réglementaire garantie",
+      "statistique sans source",
+      "prix hors catalogue"
+     ],
+     "expressions": [
+      "hacker en capuche"
+     ],
+     "representations": [
+      "personnes réelles sans accord"
+     ]
+    },
+    "signature": "CTFFactory — Services ExamBoot (exemple synthétique)",
+    "cta_url": "https://ctffactory.example.org/"
+   }
+  },
+  {
+   "name": "default_mode light",
+   "valid": true,
+   "document": {
+    "contract": "brand-kit.v1",
+    "brand_id": "ctffactory",
+    "version": "0.1.0-synthetic",
+    "updated_on": "2026-12-15",
+    "palette": {
+     "background": "#010302",
+     "surface": "#0B1410",
+     "text": "#E8F5EC",
+     "muted": "#7F9A8A",
+     "accent": "#0AFF63",
+     "accent_alt": "#05C34B",
+     "default_mode": "light",
+     "variants": {
+      "light": {
+       "background": "#FFFFFF",
+       "text": "#0B1410",
+       "accent": "#0A9E4B"
+      }
+     }
+    },
+    "typography": {
+     "display": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-bold.woff2",
+      "license": "OFL-1.1"
+     },
+     "body": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-regular.woff2",
+      "license": "OFL-1.1"
+     },
+     "mono": {
+      "family": "JetBrains Mono",
+      "url": "https://assets.example.org/fonts/jetbrains-mono.woff2",
+      "license": "OFL-1.1"
+     }
+    },
+    "logos": [
+     {
+      "usage": "primary",
+      "format": "svg",
+      "url": "https://assets.example.org/ctffactory/logo.svg",
+      "background": "dark"
+     },
+     {
+      "usage": "small",
+      "format": "png",
+      "url": "https://assets.example.org/ctffactory/logo-small.png",
+      "background": "any"
+     }
+    ],
+    "photo_style": "Exemple synthétique : postes de travail sombres, terminaux, lumière verte discrète, aucun visage identifiable.",
+    "video_style": "Exemple synthétique : rythme net, texte à l'écran lisible sans le son, transitions courtes, fin sur le logo.",
+    "voice": {
+     "tone": "Exemple synthétique : direct, technique, sans exagération.",
+     "register": "« nous », vouvoiement",
+     "languages": [
+      "en",
+      "fr"
+     ]
+    },
+    "forbidden": {
+     "claims": [
+      "gain de temps non prouvé",
+      "conformité réglementaire garantie",
+      "statistique sans source",
+      "prix hors catalogue"
+     ],
+     "expressions": [
+      "hacker en capuche"
+     ],
+     "representations": [
+      "personnes réelles sans accord"
+     ]
+    },
+    "signature": "CTFFactory — Services ExamBoot (exemple synthétique)",
+    "cta_url": "https://ctffactory.example.org/"
+   }
+  },
+  {
+   "name": "default_mode bad",
+   "valid": false,
+   "document": {
+    "contract": "brand-kit.v1",
+    "brand_id": "ctffactory",
+    "version": "0.1.0-synthetic",
+    "updated_on": "2026-12-15",
+    "palette": {
+     "background": "#010302",
+     "surface": "#0B1410",
+     "text": "#E8F5EC",
+     "muted": "#7F9A8A",
+     "accent": "#0AFF63",
+     "accent_alt": "#05C34B",
+     "default_mode": "dim",
+     "variants": {
+      "light": {
+       "background": "#FFFFFF",
+       "text": "#0B1410",
+       "accent": "#0A9E4B"
+      }
+     }
+    },
+    "typography": {
+     "display": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-bold.woff2",
+      "license": "OFL-1.1"
+     },
+     "body": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-regular.woff2",
+      "license": "OFL-1.1"
+     },
+     "mono": {
+      "family": "JetBrains Mono",
+      "url": "https://assets.example.org/fonts/jetbrains-mono.woff2",
+      "license": "OFL-1.1"
+     }
+    },
+    "logos": [
+     {
+      "usage": "primary",
+      "format": "svg",
+      "url": "https://assets.example.org/ctffactory/logo.svg",
+      "background": "dark"
+     },
+     {
+      "usage": "small",
+      "format": "png",
+      "url": "https://assets.example.org/ctffactory/logo-small.png",
+      "background": "any"
+     }
+    ],
+    "photo_style": "Exemple synthétique : postes de travail sombres, terminaux, lumière verte discrète, aucun visage identifiable.",
+    "video_style": "Exemple synthétique : rythme net, texte à l'écran lisible sans le son, transitions courtes, fin sur le logo.",
+    "voice": {
+     "tone": "Exemple synthétique : direct, technique, sans exagération.",
+     "register": "« nous », vouvoiement",
+     "languages": [
+      "en",
+      "fr"
+     ]
+    },
+    "forbidden": {
+     "claims": [
+      "gain de temps non prouvé",
+      "conformité réglementaire garantie",
+      "statistique sans source",
+      "prix hors catalogue"
+     ],
+     "expressions": [
+      "hacker en capuche"
+     ],
+     "representations": [
+      "personnes réelles sans accord"
+     ]
+    },
+    "signature": "CTFFactory — Services ExamBoot (exemple synthétique)",
+    "cta_url": "https://ctffactory.example.org/"
+   }
+  },
+  {
+   "name": "variant partial",
+   "valid": true,
+   "document": {
+    "contract": "brand-kit.v1",
+    "brand_id": "ctffactory",
+    "version": "0.1.0-synthetic",
+    "updated_on": "2026-12-15",
+    "palette": {
+     "background": "#010302",
+     "surface": "#0B1410",
+     "text": "#E8F5EC",
+     "muted": "#7F9A8A",
+     "accent": "#0AFF63",
+     "accent_alt": "#05C34B",
+     "default_mode": "dark",
+     "variants": {
+      "light": {
+       "background": "#ffffff"
+      }
+     }
+    },
+    "typography": {
+     "display": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-bold.woff2",
+      "license": "OFL-1.1"
+     },
+     "body": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-regular.woff2",
+      "license": "OFL-1.1"
+     },
+     "mono": {
+      "family": "JetBrains Mono",
+      "url": "https://assets.example.org/fonts/jetbrains-mono.woff2",
+      "license": "OFL-1.1"
+     }
+    },
+    "logos": [
+     {
+      "usage": "primary",
+      "format": "svg",
+      "url": "https://assets.example.org/ctffactory/logo.svg",
+      "background": "dark"
+     },
+     {
+      "usage": "small",
+      "format": "png",
+      "url": "https://assets.example.org/ctffactory/logo-small.png",
+      "background": "any"
+     }
+    ],
+    "photo_style": "Exemple synthétique : postes de travail sombres, terminaux, lumière verte discrète, aucun visage identifiable.",
+    "video_style": "Exemple synthétique : rythme net, texte à l'écran lisible sans le son, transitions courtes, fin sur le logo.",
+    "voice": {
+     "tone": "Exemple synthétique : direct, technique, sans exagération.",
+     "register": "« nous », vouvoiement",
+     "languages": [
+      "en",
+      "fr"
+     ]
+    },
+    "forbidden": {
+     "claims": [
+      "gain de temps non prouvé",
+      "conformité réglementaire garantie",
+      "statistique sans source",
+      "prix hors catalogue"
+     ],
+     "expressions": [
+      "hacker en capuche"
+     ],
+     "representations": [
+      "personnes réelles sans accord"
+     ]
+    },
+    "signature": "CTFFactory — Services ExamBoot (exemple synthétique)",
+    "cta_url": "https://ctffactory.example.org/"
+   }
+  },
+  {
+   "name": "font url null",
+   "valid": true,
+   "document": {
+    "contract": "brand-kit.v1",
+    "brand_id": "ctffactory",
+    "version": "0.1.0-synthetic",
+    "updated_on": "2026-12-15",
+    "palette": {
+     "background": "#010302",
+     "surface": "#0B1410",
+     "text": "#E8F5EC",
+     "muted": "#7F9A8A",
+     "accent": "#0AFF63",
+     "accent_alt": "#05C34B",
+     "default_mode": "dark",
+     "variants": {
+      "light": {
+       "background": "#FFFFFF",
+       "text": "#0B1410",
+       "accent": "#0A9E4B"
+      }
+     }
+    },
+    "typography": {
+     "display": {
+      "family": "Inter",
+      "url": null,
+      "license": "OFL-1.1"
+     },
+     "body": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-regular.woff2",
+      "license": "OFL-1.1"
+     },
+     "mono": {
+      "family": "JetBrains Mono",
+      "url": "https://assets.example.org/fonts/jetbrains-mono.woff2",
+      "license": "OFL-1.1"
+     }
+    },
+    "logos": [
+     {
+      "usage": "primary",
+      "format": "svg",
+      "url": "https://assets.example.org/ctffactory/logo.svg",
+      "background": "dark"
+     },
+     {
+      "usage": "small",
+      "format": "png",
+      "url": "https://assets.example.org/ctffactory/logo-small.png",
+      "background": "any"
+     }
+    ],
+    "photo_style": "Exemple synthétique : postes de travail sombres, terminaux, lumière verte discrète, aucun visage identifiable.",
+    "video_style": "Exemple synthétique : rythme net, texte à l'écran lisible sans le son, transitions courtes, fin sur le logo.",
+    "voice": {
+     "tone": "Exemple synthétique : direct, technique, sans exagération.",
+     "register": "« nous », vouvoiement",
+     "languages": [
+      "en",
+      "fr"
+     ]
+    },
+    "forbidden": {
+     "claims": [
+      "gain de temps non prouvé",
+      "conformité réglementaire garantie",
+      "statistique sans source",
+      "prix hors catalogue"
+     ],
+     "expressions": [
+      "hacker en capuche"
+     ],
+     "representations": [
+      "personnes réelles sans accord"
+     ]
+    },
+    "signature": "CTFFactory — Services ExamBoot (exemple synthétique)",
+    "cta_url": "https://ctffactory.example.org/"
+   }
+  },
+  {
+   "name": "font url missing",
+   "valid": false,
+   "document": {
+    "contract": "brand-kit.v1",
+    "brand_id": "ctffactory",
+    "version": "0.1.0-synthetic",
+    "updated_on": "2026-12-15",
+    "palette": {
+     "background": "#010302",
+     "surface": "#0B1410",
+     "text": "#E8F5EC",
+     "muted": "#7F9A8A",
+     "accent": "#0AFF63",
+     "accent_alt": "#05C34B",
+     "default_mode": "dark",
+     "variants": {
+      "light": {
+       "background": "#FFFFFF",
+       "text": "#0B1410",
+       "accent": "#0A9E4B"
+      }
+     }
+    },
+    "typography": {
+     "display": {
+      "family": "Inter",
+      "license": "OFL-1.1"
+     },
+     "body": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-regular.woff2",
+      "license": "OFL-1.1"
+     },
+     "mono": {
+      "family": "JetBrains Mono",
+      "url": "https://assets.example.org/fonts/jetbrains-mono.woff2",
+      "license": "OFL-1.1"
+     }
+    },
+    "logos": [
+     {
+      "usage": "primary",
+      "format": "svg",
+      "url": "https://assets.example.org/ctffactory/logo.svg",
+      "background": "dark"
+     },
+     {
+      "usage": "small",
+      "format": "png",
+      "url": "https://assets.example.org/ctffactory/logo-small.png",
+      "background": "any"
+     }
+    ],
+    "photo_style": "Exemple synthétique : postes de travail sombres, terminaux, lumière verte discrète, aucun visage identifiable.",
+    "video_style": "Exemple synthétique : rythme net, texte à l'écran lisible sans le son, transitions courtes, fin sur le logo.",
+    "voice": {
+     "tone": "Exemple synthétique : direct, technique, sans exagération.",
+     "register": "« nous », vouvoiement",
+     "languages": [
+      "en",
+      "fr"
+     ]
+    },
+    "forbidden": {
+     "claims": [
+      "gain de temps non prouvé",
+      "conformité réglementaire garantie",
+      "statistique sans source",
+      "prix hors catalogue"
+     ],
+     "expressions": [
+      "hacker en capuche"
+     ],
+     "representations": [
+      "personnes réelles sans accord"
+     ]
+    },
+    "signature": "CTFFactory — Services ExamBoot (exemple synthétique)",
+    "cta_url": "https://ctffactory.example.org/"
+   }
+  },
+  {
+   "name": "font http url",
+   "valid": false,
+   "document": {
+    "contract": "brand-kit.v1",
+    "brand_id": "ctffactory",
+    "version": "0.1.0-synthetic",
+    "updated_on": "2026-12-15",
+    "palette": {
+     "background": "#010302",
+     "surface": "#0B1410",
+     "text": "#E8F5EC",
+     "muted": "#7F9A8A",
+     "accent": "#0AFF63",
+     "accent_alt": "#05C34B",
+     "default_mode": "dark",
+     "variants": {
+      "light": {
+       "background": "#FFFFFF",
+       "text": "#0B1410",
+       "accent": "#0A9E4B"
+      }
+     }
+    },
+    "typography": {
+     "display": {
+      "family": "Inter",
+      "url": "http://fonts.example.test/a.woff2",
+      "license": "OFL-1.1"
+     },
+     "body": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-regular.woff2",
+      "license": "OFL-1.1"
+     },
+     "mono": {
+      "family": "JetBrains Mono",
+      "url": "https://assets.example.org/fonts/jetbrains-mono.woff2",
+      "license": "OFL-1.1"
+     }
+    },
+    "logos": [
+     {
+      "usage": "primary",
+      "format": "svg",
+      "url": "https://assets.example.org/ctffactory/logo.svg",
+      "background": "dark"
+     },
+     {
+      "usage": "small",
+      "format": "png",
+      "url": "https://assets.example.org/ctffactory/logo-small.png",
+      "background": "any"
+     }
+    ],
+    "photo_style": "Exemple synthétique : postes de travail sombres, terminaux, lumière verte discrète, aucun visage identifiable.",
+    "video_style": "Exemple synthétique : rythme net, texte à l'écran lisible sans le son, transitions courtes, fin sur le logo.",
+    "voice": {
+     "tone": "Exemple synthétique : direct, technique, sans exagération.",
+     "register": "« nous », vouvoiement",
+     "languages": [
+      "en",
+      "fr"
+     ]
+    },
+    "forbidden": {
+     "claims": [
+      "gain de temps non prouvé",
+      "conformité réglementaire garantie",
+      "statistique sans source",
+      "prix hors catalogue"
+     ],
+     "expressions": [
+      "hacker en capuche"
+     ],
+     "representations": [
+      "personnes réelles sans accord"
+     ]
+    },
+    "signature": "CTFFactory — Services ExamBoot (exemple synthétique)",
+    "cta_url": "https://ctffactory.example.org/"
+   }
+  },
+  {
+   "name": "font url query",
+   "valid": false,
+   "document": {
+    "contract": "brand-kit.v1",
+    "brand_id": "ctffactory",
+    "version": "0.1.0-synthetic",
+    "updated_on": "2026-12-15",
+    "palette": {
+     "background": "#010302",
+     "surface": "#0B1410",
+     "text": "#E8F5EC",
+     "muted": "#7F9A8A",
+     "accent": "#0AFF63",
+     "accent_alt": "#05C34B",
+     "default_mode": "dark",
+     "variants": {
+      "light": {
+       "background": "#FFFFFF",
+       "text": "#0B1410",
+       "accent": "#0A9E4B"
+      }
+     }
+    },
+    "typography": {
+     "display": {
+      "family": "Inter",
+      "url": "https://fonts.example.test/a.woff2?v=1",
+      "license": "OFL-1.1"
+     },
+     "body": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-regular.woff2",
+      "license": "OFL-1.1"
+     },
+     "mono": {
+      "family": "JetBrains Mono",
+      "url": "https://assets.example.org/fonts/jetbrains-mono.woff2",
+      "license": "OFL-1.1"
+     }
+    },
+    "logos": [
+     {
+      "usage": "primary",
+      "format": "svg",
+      "url": "https://assets.example.org/ctffactory/logo.svg",
+      "background": "dark"
+     },
+     {
+      "usage": "small",
+      "format": "png",
+      "url": "https://assets.example.org/ctffactory/logo-small.png",
+      "background": "any"
+     }
+    ],
+    "photo_style": "Exemple synthétique : postes de travail sombres, terminaux, lumière verte discrète, aucun visage identifiable.",
+    "video_style": "Exemple synthétique : rythme net, texte à l'écran lisible sans le son, transitions courtes, fin sur le logo.",
+    "voice": {
+     "tone": "Exemple synthétique : direct, technique, sans exagération.",
+     "register": "« nous », vouvoiement",
+     "languages": [
+      "en",
+      "fr"
+     ]
+    },
+    "forbidden": {
+     "claims": [
+      "gain de temps non prouvé",
+      "conformité réglementaire garantie",
+      "statistique sans source",
+      "prix hors catalogue"
+     ],
+     "expressions": [
+      "hacker en capuche"
+     ],
+     "representations": [
+      "personnes réelles sans accord"
+     ]
+    },
+    "signature": "CTFFactory — Services ExamBoot (exemple synthétique)",
+    "cta_url": "https://ctffactory.example.org/"
+   }
+  },
+  {
+   "name": "font url port",
+   "valid": true,
+   "document": {
+    "contract": "brand-kit.v1",
+    "brand_id": "ctffactory",
+    "version": "0.1.0-synthetic",
+    "updated_on": "2026-12-15",
+    "palette": {
+     "background": "#010302",
+     "surface": "#0B1410",
+     "text": "#E8F5EC",
+     "muted": "#7F9A8A",
+     "accent": "#0AFF63",
+     "accent_alt": "#05C34B",
+     "default_mode": "dark",
+     "variants": {
+      "light": {
+       "background": "#FFFFFF",
+       "text": "#0B1410",
+       "accent": "#0A9E4B"
+      }
+     }
+    },
+    "typography": {
+     "display": {
+      "family": "Inter",
+      "url": "https://fonts.example.test:8443/a.woff2",
+      "license": "OFL-1.1"
+     },
+     "body": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-regular.woff2",
+      "license": "OFL-1.1"
+     },
+     "mono": {
+      "family": "JetBrains Mono",
+      "url": "https://assets.example.org/fonts/jetbrains-mono.woff2",
+      "license": "OFL-1.1"
+     }
+    },
+    "logos": [
+     {
+      "usage": "primary",
+      "format": "svg",
+      "url": "https://assets.example.org/ctffactory/logo.svg",
+      "background": "dark"
+     },
+     {
+      "usage": "small",
+      "format": "png",
+      "url": "https://assets.example.org/ctffactory/logo-small.png",
+      "background": "any"
+     }
+    ],
+    "photo_style": "Exemple synthétique : postes de travail sombres, terminaux, lumière verte discrète, aucun visage identifiable.",
+    "video_style": "Exemple synthétique : rythme net, texte à l'écran lisible sans le son, transitions courtes, fin sur le logo.",
+    "voice": {
+     "tone": "Exemple synthétique : direct, technique, sans exagération.",
+     "register": "« nous », vouvoiement",
+     "languages": [
+      "en",
+      "fr"
+     ]
+    },
+    "forbidden": {
+     "claims": [
+      "gain de temps non prouvé",
+      "conformité réglementaire garantie",
+      "statistique sans source",
+      "prix hors catalogue"
+     ],
+     "expressions": [
+      "hacker en capuche"
+     ],
+     "representations": [
+      "personnes réelles sans accord"
+     ]
+    },
+    "signature": "CTFFactory — Services ExamBoot (exemple synthétique)",
+    "cta_url": "https://ctffactory.example.org/"
+   }
+  },
+  {
+   "name": "no logos",
+   "valid": false,
+   "document": {
+    "contract": "brand-kit.v1",
+    "brand_id": "ctffactory",
+    "version": "0.1.0-synthetic",
+    "updated_on": "2026-12-15",
+    "palette": {
+     "background": "#010302",
+     "surface": "#0B1410",
+     "text": "#E8F5EC",
+     "muted": "#7F9A8A",
+     "accent": "#0AFF63",
+     "accent_alt": "#05C34B",
+     "default_mode": "dark",
+     "variants": {
+      "light": {
+       "background": "#FFFFFF",
+       "text": "#0B1410",
+       "accent": "#0A9E4B"
+      }
+     }
+    },
+    "typography": {
+     "display": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-bold.woff2",
+      "license": "OFL-1.1"
+     },
+     "body": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-regular.woff2",
+      "license": "OFL-1.1"
+     },
+     "mono": {
+      "family": "JetBrains Mono",
+      "url": "https://assets.example.org/fonts/jetbrains-mono.woff2",
+      "license": "OFL-1.1"
+     }
+    },
+    "logos": [],
+    "photo_style": "Exemple synthétique : postes de travail sombres, terminaux, lumière verte discrète, aucun visage identifiable.",
+    "video_style": "Exemple synthétique : rythme net, texte à l'écran lisible sans le son, transitions courtes, fin sur le logo.",
+    "voice": {
+     "tone": "Exemple synthétique : direct, technique, sans exagération.",
+     "register": "« nous », vouvoiement",
+     "languages": [
+      "en",
+      "fr"
+     ]
+    },
+    "forbidden": {
+     "claims": [
+      "gain de temps non prouvé",
+      "conformité réglementaire garantie",
+      "statistique sans source",
+      "prix hors catalogue"
+     ],
+     "expressions": [
+      "hacker en capuche"
+     ],
+     "representations": [
+      "personnes réelles sans accord"
+     ]
+    },
+    "signature": "CTFFactory — Services ExamBoot (exemple synthétique)",
+    "cta_url": "https://ctffactory.example.org/"
+   }
+  },
+  {
+   "name": "logo bad usage",
+   "valid": false,
+   "document": {
+    "contract": "brand-kit.v1",
+    "brand_id": "ctffactory",
+    "version": "0.1.0-synthetic",
+    "updated_on": "2026-12-15",
+    "palette": {
+     "background": "#010302",
+     "surface": "#0B1410",
+     "text": "#E8F5EC",
+     "muted": "#7F9A8A",
+     "accent": "#0AFF63",
+     "accent_alt": "#05C34B",
+     "default_mode": "dark",
+     "variants": {
+      "light": {
+       "background": "#FFFFFF",
+       "text": "#0B1410",
+       "accent": "#0A9E4B"
+      }
+     }
+    },
+    "typography": {
+     "display": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-bold.woff2",
+      "license": "OFL-1.1"
+     },
+     "body": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-regular.woff2",
+      "license": "OFL-1.1"
+     },
+     "mono": {
+      "family": "JetBrains Mono",
+      "url": "https://assets.example.org/fonts/jetbrains-mono.woff2",
+      "license": "OFL-1.1"
+     }
+    },
+    "logos": [
+     {
+      "usage": "banner",
+      "format": "svg",
+      "url": "https://assets.example.org/ctffactory/logo.svg",
+      "background": "dark"
+     },
+     {
+      "usage": "small",
+      "format": "png",
+      "url": "https://assets.example.org/ctffactory/logo-small.png",
+      "background": "any"
+     }
+    ],
+    "photo_style": "Exemple synthétique : postes de travail sombres, terminaux, lumière verte discrète, aucun visage identifiable.",
+    "video_style": "Exemple synthétique : rythme net, texte à l'écran lisible sans le son, transitions courtes, fin sur le logo.",
+    "voice": {
+     "tone": "Exemple synthétique : direct, technique, sans exagération.",
+     "register": "« nous », vouvoiement",
+     "languages": [
+      "en",
+      "fr"
+     ]
+    },
+    "forbidden": {
+     "claims": [
+      "gain de temps non prouvé",
+      "conformité réglementaire garantie",
+      "statistique sans source",
+      "prix hors catalogue"
+     ],
+     "expressions": [
+      "hacker en capuche"
+     ],
+     "representations": [
+      "personnes réelles sans accord"
+     ]
+    },
+    "signature": "CTFFactory — Services ExamBoot (exemple synthétique)",
+    "cta_url": "https://ctffactory.example.org/"
+   }
+  },
+  {
+   "name": "logo jpg",
+   "valid": false,
+   "document": {
+    "contract": "brand-kit.v1",
+    "brand_id": "ctffactory",
+    "version": "0.1.0-synthetic",
+    "updated_on": "2026-12-15",
+    "palette": {
+     "background": "#010302",
+     "surface": "#0B1410",
+     "text": "#E8F5EC",
+     "muted": "#7F9A8A",
+     "accent": "#0AFF63",
+     "accent_alt": "#05C34B",
+     "default_mode": "dark",
+     "variants": {
+      "light": {
+       "background": "#FFFFFF",
+       "text": "#0B1410",
+       "accent": "#0A9E4B"
+      }
+     }
+    },
+    "typography": {
+     "display": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-bold.woff2",
+      "license": "OFL-1.1"
+     },
+     "body": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-regular.woff2",
+      "license": "OFL-1.1"
+     },
+     "mono": {
+      "family": "JetBrains Mono",
+      "url": "https://assets.example.org/fonts/jetbrains-mono.woff2",
+      "license": "OFL-1.1"
+     }
+    },
+    "logos": [
+     {
+      "usage": "primary",
+      "format": "jpg",
+      "url": "https://assets.example.org/ctffactory/logo.svg",
+      "background": "dark"
+     },
+     {
+      "usage": "small",
+      "format": "png",
+      "url": "https://assets.example.org/ctffactory/logo-small.png",
+      "background": "any"
+     }
+    ],
+    "photo_style": "Exemple synthétique : postes de travail sombres, terminaux, lumière verte discrète, aucun visage identifiable.",
+    "video_style": "Exemple synthétique : rythme net, texte à l'écran lisible sans le son, transitions courtes, fin sur le logo.",
+    "voice": {
+     "tone": "Exemple synthétique : direct, technique, sans exagération.",
+     "register": "« nous », vouvoiement",
+     "languages": [
+      "en",
+      "fr"
+     ]
+    },
+    "forbidden": {
+     "claims": [
+      "gain de temps non prouvé",
+      "conformité réglementaire garantie",
+      "statistique sans source",
+      "prix hors catalogue"
+     ],
+     "expressions": [
+      "hacker en capuche"
+     ],
+     "representations": [
+      "personnes réelles sans accord"
+     ]
+    },
+    "signature": "CTFFactory — Services ExamBoot (exemple synthétique)",
+    "cta_url": "https://ctffactory.example.org/"
+   }
+  },
+  {
+   "name": "logo extra on",
+   "valid": false,
+   "document": {
+    "contract": "brand-kit.v1",
+    "brand_id": "ctffactory",
+    "version": "0.1.0-synthetic",
+    "updated_on": "2026-12-15",
+    "palette": {
+     "background": "#010302",
+     "surface": "#0B1410",
+     "text": "#E8F5EC",
+     "muted": "#7F9A8A",
+     "accent": "#0AFF63",
+     "accent_alt": "#05C34B",
+     "default_mode": "dark",
+     "variants": {
+      "light": {
+       "background": "#FFFFFF",
+       "text": "#0B1410",
+       "accent": "#0A9E4B"
+      }
+     }
+    },
+    "typography": {
+     "display": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-bold.woff2",
+      "license": "OFL-1.1"
+     },
+     "body": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-regular.woff2",
+      "license": "OFL-1.1"
+     },
+     "mono": {
+      "family": "JetBrains Mono",
+      "url": "https://assets.example.org/fonts/jetbrains-mono.woff2",
+      "license": "OFL-1.1"
+     }
+    },
+    "logos": [
+     {
+      "usage": "primary",
+      "format": "svg",
+      "url": "https://assets.example.org/ctffactory/logo.svg",
+      "background": "dark",
+      "on": "dark"
+     },
+     {
+      "usage": "small",
+      "format": "png",
+      "url": "https://assets.example.org/ctffactory/logo-small.png",
+      "background": "any"
+     }
+    ],
+    "photo_style": "Exemple synthétique : postes de travail sombres, terminaux, lumière verte discrète, aucun visage identifiable.",
+    "video_style": "Exemple synthétique : rythme net, texte à l'écran lisible sans le son, transitions courtes, fin sur le logo.",
+    "voice": {
+     "tone": "Exemple synthétique : direct, technique, sans exagération.",
+     "register": "« nous », vouvoiement",
+     "languages": [
+      "en",
+      "fr"
+     ]
+    },
+    "forbidden": {
+     "claims": [
+      "gain de temps non prouvé",
+      "conformité réglementaire garantie",
+      "statistique sans source",
+      "prix hors catalogue"
+     ],
+     "expressions": [
+      "hacker en capuche"
+     ],
+     "representations": [
+      "personnes réelles sans accord"
+     ]
+    },
+    "signature": "CTFFactory — Services ExamBoot (exemple synthétique)",
+    "cta_url": "https://ctffactory.example.org/"
+   }
+  },
+  {
+   "name": "forbidden as list",
+   "valid": false,
+   "document": {
+    "contract": "brand-kit.v1",
+    "brand_id": "ctffactory",
+    "version": "0.1.0-synthetic",
+    "updated_on": "2026-12-15",
+    "palette": {
+     "background": "#010302",
+     "surface": "#0B1410",
+     "text": "#E8F5EC",
+     "muted": "#7F9A8A",
+     "accent": "#0AFF63",
+     "accent_alt": "#05C34B",
+     "default_mode": "dark",
+     "variants": {
+      "light": {
+       "background": "#FFFFFF",
+       "text": "#0B1410",
+       "accent": "#0A9E4B"
+      }
+     }
+    },
+    "typography": {
+     "display": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-bold.woff2",
+      "license": "OFL-1.1"
+     },
+     "body": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-regular.woff2",
+      "license": "OFL-1.1"
+     },
+     "mono": {
+      "family": "JetBrains Mono",
+      "url": "https://assets.example.org/fonts/jetbrains-mono.woff2",
+      "license": "OFL-1.1"
+     }
+    },
+    "logos": [
+     {
+      "usage": "primary",
+      "format": "svg",
+      "url": "https://assets.example.org/ctffactory/logo.svg",
+      "background": "dark"
+     },
+     {
+      "usage": "small",
+      "format": "png",
+      "url": "https://assets.example.org/ctffactory/logo-small.png",
+      "background": "any"
+     }
+    ],
+    "photo_style": "Exemple synthétique : postes de travail sombres, terminaux, lumière verte discrète, aucun visage identifiable.",
+    "video_style": "Exemple synthétique : rythme net, texte à l'écran lisible sans le son, transitions courtes, fin sur le logo.",
+    "voice": {
+     "tone": "Exemple synthétique : direct, technique, sans exagération.",
+     "register": "« nous », vouvoiement",
+     "languages": [
+      "en",
+      "fr"
+     ]
+    },
+    "forbidden": [
+     "x"
+    ],
+    "signature": "CTFFactory — Services ExamBoot (exemple synthétique)",
+    "cta_url": "https://ctffactory.example.org/"
+   }
+  },
+  {
+   "name": "forbidden missing key",
+   "valid": false,
+   "document": {
+    "contract": "brand-kit.v1",
+    "brand_id": "ctffactory",
+    "version": "0.1.0-synthetic",
+    "updated_on": "2026-12-15",
+    "palette": {
+     "background": "#010302",
+     "surface": "#0B1410",
+     "text": "#E8F5EC",
+     "muted": "#7F9A8A",
+     "accent": "#0AFF63",
+     "accent_alt": "#05C34B",
+     "default_mode": "dark",
+     "variants": {
+      "light": {
+       "background": "#FFFFFF",
+       "text": "#0B1410",
+       "accent": "#0A9E4B"
+      }
+     }
+    },
+    "typography": {
+     "display": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-bold.woff2",
+      "license": "OFL-1.1"
+     },
+     "body": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-regular.woff2",
+      "license": "OFL-1.1"
+     },
+     "mono": {
+      "family": "JetBrains Mono",
+      "url": "https://assets.example.org/fonts/jetbrains-mono.woff2",
+      "license": "OFL-1.1"
+     }
+    },
+    "logos": [
+     {
+      "usage": "primary",
+      "format": "svg",
+      "url": "https://assets.example.org/ctffactory/logo.svg",
+      "background": "dark"
+     },
+     {
+      "usage": "small",
+      "format": "png",
+      "url": "https://assets.example.org/ctffactory/logo-small.png",
+      "background": "any"
+     }
+    ],
+    "photo_style": "Exemple synthétique : postes de travail sombres, terminaux, lumière verte discrète, aucun visage identifiable.",
+    "video_style": "Exemple synthétique : rythme net, texte à l'écran lisible sans le son, transitions courtes, fin sur le logo.",
+    "voice": {
+     "tone": "Exemple synthétique : direct, technique, sans exagération.",
+     "register": "« nous », vouvoiement",
+     "languages": [
+      "en",
+      "fr"
+     ]
+    },
+    "forbidden": {
+     "claims": [
+      "gain de temps non prouvé",
+      "conformité réglementaire garantie",
+      "statistique sans source",
+      "prix hors catalogue"
+     ],
+     "expressions": [
+      "hacker en capuche"
+     ]
+    },
+    "signature": "CTFFactory — Services ExamBoot (exemple synthétique)",
+    "cta_url": "https://ctffactory.example.org/"
+   }
+  },
+  {
+   "name": "signature too long",
+   "valid": false,
+   "document": {
+    "contract": "brand-kit.v1",
+    "brand_id": "ctffactory",
+    "version": "0.1.0-synthetic",
+    "updated_on": "2026-12-15",
+    "palette": {
+     "background": "#010302",
+     "surface": "#0B1410",
+     "text": "#E8F5EC",
+     "muted": "#7F9A8A",
+     "accent": "#0AFF63",
+     "accent_alt": "#05C34B",
+     "default_mode": "dark",
+     "variants": {
+      "light": {
+       "background": "#FFFFFF",
+       "text": "#0B1410",
+       "accent": "#0A9E4B"
+      }
+     }
+    },
+    "typography": {
+     "display": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-bold.woff2",
+      "license": "OFL-1.1"
+     },
+     "body": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-regular.woff2",
+      "license": "OFL-1.1"
+     },
+     "mono": {
+      "family": "JetBrains Mono",
+      "url": "https://assets.example.org/fonts/jetbrains-mono.woff2",
+      "license": "OFL-1.1"
+     }
+    },
+    "logos": [
+     {
+      "usage": "primary",
+      "format": "svg",
+      "url": "https://assets.example.org/ctffactory/logo.svg",
+      "background": "dark"
+     },
+     {
+      "usage": "small",
+      "format": "png",
+      "url": "https://assets.example.org/ctffactory/logo-small.png",
+      "background": "any"
+     }
+    ],
+    "photo_style": "Exemple synthétique : postes de travail sombres, terminaux, lumière verte discrète, aucun visage identifiable.",
+    "video_style": "Exemple synthétique : rythme net, texte à l'écran lisible sans le son, transitions courtes, fin sur le logo.",
+    "voice": {
+     "tone": "Exemple synthétique : direct, technique, sans exagération.",
+     "register": "« nous », vouvoiement",
+     "languages": [
+      "en",
+      "fr"
+     ]
+    },
+    "forbidden": {
+     "claims": [
+      "gain de temps non prouvé",
+      "conformité réglementaire garantie",
+      "statistique sans source",
+      "prix hors catalogue"
+     ],
+     "expressions": [
+      "hacker en capuche"
+     ],
+     "representations": [
+      "personnes réelles sans accord"
+     ]
+    },
+    "signature": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "cta_url": "https://ctffactory.example.org/"
+   }
+  },
+  {
+   "name": "cta http",
+   "valid": false,
+   "document": {
+    "contract": "brand-kit.v1",
+    "brand_id": "ctffactory",
+    "version": "0.1.0-synthetic",
+    "updated_on": "2026-12-15",
+    "palette": {
+     "background": "#010302",
+     "surface": "#0B1410",
+     "text": "#E8F5EC",
+     "muted": "#7F9A8A",
+     "accent": "#0AFF63",
+     "accent_alt": "#05C34B",
+     "default_mode": "dark",
+     "variants": {
+      "light": {
+       "background": "#FFFFFF",
+       "text": "#0B1410",
+       "accent": "#0A9E4B"
+      }
+     }
+    },
+    "typography": {
+     "display": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-bold.woff2",
+      "license": "OFL-1.1"
+     },
+     "body": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-regular.woff2",
+      "license": "OFL-1.1"
+     },
+     "mono": {
+      "family": "JetBrains Mono",
+      "url": "https://assets.example.org/fonts/jetbrains-mono.woff2",
+      "license": "OFL-1.1"
+     }
+    },
+    "logos": [
+     {
+      "usage": "primary",
+      "format": "svg",
+      "url": "https://assets.example.org/ctffactory/logo.svg",
+      "background": "dark"
+     },
+     {
+      "usage": "small",
+      "format": "png",
+      "url": "https://assets.example.org/ctffactory/logo-small.png",
+      "background": "any"
+     }
+    ],
+    "photo_style": "Exemple synthétique : postes de travail sombres, terminaux, lumière verte discrète, aucun visage identifiable.",
+    "video_style": "Exemple synthétique : rythme net, texte à l'écran lisible sans le son, transitions courtes, fin sur le logo.",
+    "voice": {
+     "tone": "Exemple synthétique : direct, technique, sans exagération.",
+     "register": "« nous », vouvoiement",
+     "languages": [
+      "en",
+      "fr"
+     ]
+    },
+    "forbidden": {
+     "claims": [
+      "gain de temps non prouvé",
+      "conformité réglementaire garantie",
+      "statistique sans source",
+      "prix hors catalogue"
+     ],
+     "expressions": [
+      "hacker en capuche"
+     ],
+     "representations": [
+      "personnes réelles sans accord"
+     ]
+    },
+    "signature": "CTFFactory — Services ExamBoot (exemple synthétique)",
+    "cta_url": "http://ctffactory.example.test/"
+   }
+  },
+  {
+   "name": "updated_on bad",
+   "valid": false,
+   "document": {
+    "contract": "brand-kit.v1",
+    "brand_id": "ctffactory",
+    "version": "0.1.0-synthetic",
+    "updated_on": "2026-13-45",
+    "palette": {
+     "background": "#010302",
+     "surface": "#0B1410",
+     "text": "#E8F5EC",
+     "muted": "#7F9A8A",
+     "accent": "#0AFF63",
+     "accent_alt": "#05C34B",
+     "default_mode": "dark",
+     "variants": {
+      "light": {
+       "background": "#FFFFFF",
+       "text": "#0B1410",
+       "accent": "#0A9E4B"
+      }
+     }
+    },
+    "typography": {
+     "display": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-bold.woff2",
+      "license": "OFL-1.1"
+     },
+     "body": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-regular.woff2",
+      "license": "OFL-1.1"
+     },
+     "mono": {
+      "family": "JetBrains Mono",
+      "url": "https://assets.example.org/fonts/jetbrains-mono.woff2",
+      "license": "OFL-1.1"
+     }
+    },
+    "logos": [
+     {
+      "usage": "primary",
+      "format": "svg",
+      "url": "https://assets.example.org/ctffactory/logo.svg",
+      "background": "dark"
+     },
+     {
+      "usage": "small",
+      "format": "png",
+      "url": "https://assets.example.org/ctffactory/logo-small.png",
+      "background": "any"
+     }
+    ],
+    "photo_style": "Exemple synthétique : postes de travail sombres, terminaux, lumière verte discrète, aucun visage identifiable.",
+    "video_style": "Exemple synthétique : rythme net, texte à l'écran lisible sans le son, transitions courtes, fin sur le logo.",
+    "voice": {
+     "tone": "Exemple synthétique : direct, technique, sans exagération.",
+     "register": "« nous », vouvoiement",
+     "languages": [
+      "en",
+      "fr"
+     ]
+    },
+    "forbidden": {
+     "claims": [
+      "gain de temps non prouvé",
+      "conformité réglementaire garantie",
+      "statistique sans source",
+      "prix hors catalogue"
+     ],
+     "expressions": [
+      "hacker en capuche"
+     ],
+     "representations": [
+      "personnes réelles sans accord"
+     ]
+    },
+    "signature": "CTFFactory — Services ExamBoot (exemple synthétique)",
+    "cta_url": "https://ctffactory.example.org/"
+   }
+  },
+  {
+   "name": "voice extra",
+   "valid": false,
+   "document": {
+    "contract": "brand-kit.v1",
+    "brand_id": "ctffactory",
+    "version": "0.1.0-synthetic",
+    "updated_on": "2026-12-15",
+    "palette": {
+     "background": "#010302",
+     "surface": "#0B1410",
+     "text": "#E8F5EC",
+     "muted": "#7F9A8A",
+     "accent": "#0AFF63",
+     "accent_alt": "#05C34B",
+     "default_mode": "dark",
+     "variants": {
+      "light": {
+       "background": "#FFFFFF",
+       "text": "#0B1410",
+       "accent": "#0A9E4B"
+      }
+     }
+    },
+    "typography": {
+     "display": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-bold.woff2",
+      "license": "OFL-1.1"
+     },
+     "body": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-regular.woff2",
+      "license": "OFL-1.1"
+     },
+     "mono": {
+      "family": "JetBrains Mono",
+      "url": "https://assets.example.org/fonts/jetbrains-mono.woff2",
+      "license": "OFL-1.1"
+     }
+    },
+    "logos": [
+     {
+      "usage": "primary",
+      "format": "svg",
+      "url": "https://assets.example.org/ctffactory/logo.svg",
+      "background": "dark"
+     },
+     {
+      "usage": "small",
+      "format": "png",
+      "url": "https://assets.example.org/ctffactory/logo-small.png",
+      "background": "any"
+     }
+    ],
+    "photo_style": "Exemple synthétique : postes de travail sombres, terminaux, lumière verte discrète, aucun visage identifiable.",
+    "video_style": "Exemple synthétique : rythme net, texte à l'écran lisible sans le son, transitions courtes, fin sur le logo.",
+    "voice": {
+     "tone": "Exemple synthétique : direct, technique, sans exagération.",
+     "register": "« nous », vouvoiement",
+     "languages": [
+      "en",
+      "fr"
+     ],
+     "address": "vous"
+    },
+    "forbidden": {
+     "claims": [
+      "gain de temps non prouvé",
+      "conformité réglementaire garantie",
+      "statistique sans source",
+      "prix hors catalogue"
+     ],
+     "expressions": [
+      "hacker en capuche"
+     ],
+     "representations": [
+      "personnes réelles sans accord"
+     ]
+    },
+    "signature": "CTFFactory — Services ExamBoot (exemple synthétique)",
+    "cta_url": "https://ctffactory.example.org/"
+   }
+  }
+ ],
+ "mission": [
+  {
+   "name": "fixture",
+   "valid": true,
+   "document": {
+    "contract": "production-mission.v1",
+    "mission_id": "example-ctf-video-001",
+    "created_on": "2026-12-15T09:00:00Z",
+    "requested_by": {
+     "role": "direction_marketing"
+    },
+    "capability": "video_motion",
+    "target_brand": "ctffactory",
+    "brand_kit_version": "0.1.0-synthetic",
+    "brand_kit_sha256": "3eef1804bda888a39da714af6acc20758adb803670ec96eb6d34fc2c1e6f26b7",
+    "brief": {
+     "objective": "Exemple synthétique : présenter la génération de défis CTF à des responsables de formation.",
+     "audience": "Responsables de formation cybersécurité",
+     "channel": "linkedin",
+     "max_duration_s": 40,
+     "language": "fr"
+    },
+    "facts": [
+     {
+      "label": "défis disponibles (exemple)",
+      "value": 100,
+      "unit": "défis",
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     },
+     {
+      "label": "catégories couvertes (exemple)",
+      "value": "10+",
+      "unit": null,
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     }
+    ],
+    "provider": {
+     "product": "formations",
+     "tool": "animations"
+    },
+    "status": "draft",
+    "asset_ref": null,
+    "cost": {
+     "amount": null,
+     "currency": null,
+     "unknown": true
+    }
+   }
+  },
+  {
+   "name": "draft to requested",
+   "valid": true,
+   "document": {
+    "contract": "production-mission.v1",
+    "mission_id": "example-ctf-video-001",
+    "created_on": "2026-12-15T09:00:00Z",
+    "requested_by": {
+     "role": "direction_marketing"
+    },
+    "capability": "video_motion",
+    "target_brand": "ctffactory",
+    "brand_kit_version": "0.1.0-synthetic",
+    "brand_kit_sha256": "3eef1804bda888a39da714af6acc20758adb803670ec96eb6d34fc2c1e6f26b7",
+    "brief": {
+     "objective": "Exemple synthétique : présenter la génération de défis CTF à des responsables de formation.",
+     "audience": "Responsables de formation cybersécurité",
+     "channel": "linkedin",
+     "max_duration_s": 40,
+     "language": "fr"
+    },
+    "facts": [
+     {
+      "label": "défis disponibles (exemple)",
+      "value": 100,
+      "unit": "défis",
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     },
+     {
+      "label": "catégories couvertes (exemple)",
+      "value": "10+",
+      "unit": null,
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     }
+    ],
+    "provider": {
+     "product": "formations",
+     "tool": "animations"
+    },
+    "status": "requested",
+    "asset_ref": null,
+    "cost": {
+     "amount": null,
+     "currency": null,
+     "unknown": true
+    }
+   }
+  },
+  {
+   "name": "extra top field",
+   "valid": false,
+   "document": {
+    "contract": "production-mission.v1",
+    "mission_id": "example-ctf-video-001",
+    "created_on": "2026-12-15T09:00:00Z",
+    "requested_by": {
+     "role": "direction_marketing"
+    },
+    "capability": "video_motion",
+    "target_brand": "ctffactory",
+    "brand_kit_version": "0.1.0-synthetic",
+    "brand_kit_sha256": "3eef1804bda888a39da714af6acc20758adb803670ec96eb6d34fc2c1e6f26b7",
+    "brief": {
+     "objective": "Exemple synthétique : présenter la génération de défis CTF à des responsables de formation.",
+     "audience": "Responsables de formation cybersécurité",
+     "channel": "linkedin",
+     "max_duration_s": 40,
+     "language": "fr"
+    },
+    "facts": [
+     {
+      "label": "défis disponibles (exemple)",
+      "value": 100,
+      "unit": "défis",
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     },
+     {
+      "label": "catégories couvertes (exemple)",
+      "value": "10+",
+      "unit": null,
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     }
+    ],
+    "provider": {
+     "product": "formations",
+     "tool": "animations"
+    },
+    "status": "draft",
+    "asset_ref": null,
+    "cost": {
+     "amount": null,
+     "currency": null,
+     "unknown": true
+    },
+    "budget_limit": 10
+   }
+  },
+  {
+   "name": "bad mission_id",
+   "valid": false,
+   "document": {
+    "contract": "production-mission.v1",
+    "mission_id": "Mission_1",
+    "created_on": "2026-12-15T09:00:00Z",
+    "requested_by": {
+     "role": "direction_marketing"
+    },
+    "capability": "video_motion",
+    "target_brand": "ctffactory",
+    "brand_kit_version": "0.1.0-synthetic",
+    "brand_kit_sha256": "3eef1804bda888a39da714af6acc20758adb803670ec96eb6d34fc2c1e6f26b7",
+    "brief": {
+     "objective": "Exemple synthétique : présenter la génération de défis CTF à des responsables de formation.",
+     "audience": "Responsables de formation cybersécurité",
+     "channel": "linkedin",
+     "max_duration_s": 40,
+     "language": "fr"
+    },
+    "facts": [
+     {
+      "label": "défis disponibles (exemple)",
+      "value": 100,
+      "unit": "défis",
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     },
+     {
+      "label": "catégories couvertes (exemple)",
+      "value": "10+",
+      "unit": null,
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     }
+    ],
+    "provider": {
+     "product": "formations",
+     "tool": "animations"
+    },
+    "status": "draft",
+    "asset_ref": null,
+    "cost": {
+     "amount": null,
+     "currency": null,
+     "unknown": true
+    }
+   }
+  },
+  {
+   "name": "created_on offset",
+   "valid": false,
+   "document": {
+    "contract": "production-mission.v1",
+    "mission_id": "example-ctf-video-001",
+    "created_on": "2026-12-15T09:00:00+01:00",
+    "requested_by": {
+     "role": "direction_marketing"
+    },
+    "capability": "video_motion",
+    "target_brand": "ctffactory",
+    "brand_kit_version": "0.1.0-synthetic",
+    "brand_kit_sha256": "3eef1804bda888a39da714af6acc20758adb803670ec96eb6d34fc2c1e6f26b7",
+    "brief": {
+     "objective": "Exemple synthétique : présenter la génération de défis CTF à des responsables de formation.",
+     "audience": "Responsables de formation cybersécurité",
+     "channel": "linkedin",
+     "max_duration_s": 40,
+     "language": "fr"
+    },
+    "facts": [
+     {
+      "label": "défis disponibles (exemple)",
+      "value": 100,
+      "unit": "défis",
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     },
+     {
+      "label": "catégories couvertes (exemple)",
+      "value": "10+",
+      "unit": null,
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     }
+    ],
+    "provider": {
+     "product": "formations",
+     "tool": "animations"
+    },
+    "status": "draft",
+    "asset_ref": null,
+    "cost": {
+     "amount": null,
+     "currency": null,
+     "unknown": true
+    }
+   }
+  },
+  {
+   "name": "requested_by string",
+   "valid": false,
+   "document": {
+    "contract": "production-mission.v1",
+    "mission_id": "example-ctf-video-001",
+    "created_on": "2026-12-15T09:00:00Z",
+    "requested_by": "direction",
+    "capability": "video_motion",
+    "target_brand": "ctffactory",
+    "brand_kit_version": "0.1.0-synthetic",
+    "brand_kit_sha256": "3eef1804bda888a39da714af6acc20758adb803670ec96eb6d34fc2c1e6f26b7",
+    "brief": {
+     "objective": "Exemple synthétique : présenter la génération de défis CTF à des responsables de formation.",
+     "audience": "Responsables de formation cybersécurité",
+     "channel": "linkedin",
+     "max_duration_s": 40,
+     "language": "fr"
+    },
+    "facts": [
+     {
+      "label": "défis disponibles (exemple)",
+      "value": 100,
+      "unit": "défis",
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     },
+     {
+      "label": "catégories couvertes (exemple)",
+      "value": "10+",
+      "unit": null,
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     }
+    ],
+    "provider": {
+     "product": "formations",
+     "tool": "animations"
+    },
+    "status": "draft",
+    "asset_ref": null,
+    "cost": {
+     "amount": null,
+     "currency": null,
+     "unknown": true
+    }
+   }
+  },
+  {
+   "name": "capability unknown",
+   "valid": false,
+   "document": {
+    "contract": "production-mission.v1",
+    "mission_id": "example-ctf-video-001",
+    "created_on": "2026-12-15T09:00:00Z",
+    "requested_by": {
+     "role": "direction_marketing"
+    },
+    "capability": "podcast",
+    "target_brand": "ctffactory",
+    "brand_kit_version": "0.1.0-synthetic",
+    "brand_kit_sha256": "3eef1804bda888a39da714af6acc20758adb803670ec96eb6d34fc2c1e6f26b7",
+    "brief": {
+     "objective": "Exemple synthétique : présenter la génération de défis CTF à des responsables de formation.",
+     "audience": "Responsables de formation cybersécurité",
+     "channel": "linkedin",
+     "max_duration_s": 40,
+     "language": "fr"
+    },
+    "facts": [
+     {
+      "label": "défis disponibles (exemple)",
+      "value": 100,
+      "unit": "défis",
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     },
+     {
+      "label": "catégories couvertes (exemple)",
+      "value": "10+",
+      "unit": null,
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     }
+    ],
+    "provider": {
+     "product": "formations",
+     "tool": "animations"
+    },
+    "status": "draft",
+    "asset_ref": null,
+    "cost": {
+     "amount": null,
+     "currency": null,
+     "unknown": true
+    }
+   }
+  },
+  {
+   "name": "capability visual",
+   "valid": true,
+   "document": {
+    "contract": "production-mission.v1",
+    "mission_id": "example-ctf-video-001",
+    "created_on": "2026-12-15T09:00:00Z",
+    "requested_by": {
+     "role": "direction_marketing"
+    },
+    "capability": "visual",
+    "target_brand": "ctffactory",
+    "brand_kit_version": "0.1.0-synthetic",
+    "brand_kit_sha256": "3eef1804bda888a39da714af6acc20758adb803670ec96eb6d34fc2c1e6f26b7",
+    "brief": {
+     "objective": "Exemple synthétique : présenter la génération de défis CTF à des responsables de formation.",
+     "audience": "Responsables de formation cybersécurité",
+     "channel": "linkedin",
+     "max_duration_s": 40,
+     "language": "fr"
+    },
+    "facts": [
+     {
+      "label": "défis disponibles (exemple)",
+      "value": 100,
+      "unit": "défis",
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     },
+     {
+      "label": "catégories couvertes (exemple)",
+      "value": "10+",
+      "unit": null,
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     }
+    ],
+    "provider": {
+     "product": "formations",
+     "tool": "animations"
+    },
+    "status": "draft",
+    "asset_ref": null,
+    "cost": {
+     "amount": null,
+     "currency": null,
+     "unknown": true
+    }
+   }
+  },
+  {
+   "name": "duration null",
+   "valid": true,
+   "document": {
+    "contract": "production-mission.v1",
+    "mission_id": "example-ctf-video-001",
+    "created_on": "2026-12-15T09:00:00Z",
+    "requested_by": {
+     "role": "direction_marketing"
+    },
+    "capability": "video_motion",
+    "target_brand": "ctffactory",
+    "brand_kit_version": "0.1.0-synthetic",
+    "brand_kit_sha256": "3eef1804bda888a39da714af6acc20758adb803670ec96eb6d34fc2c1e6f26b7",
+    "brief": {
+     "objective": "Exemple synthétique : présenter la génération de défis CTF à des responsables de formation.",
+     "audience": "Responsables de formation cybersécurité",
+     "channel": "linkedin",
+     "max_duration_s": null,
+     "language": "fr"
+    },
+    "facts": [
+     {
+      "label": "défis disponibles (exemple)",
+      "value": 100,
+      "unit": "défis",
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     },
+     {
+      "label": "catégories couvertes (exemple)",
+      "value": "10+",
+      "unit": null,
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     }
+    ],
+    "provider": {
+     "product": "formations",
+     "tool": "animations"
+    },
+    "status": "draft",
+    "asset_ref": null,
+    "cost": {
+     "amount": null,
+     "currency": null,
+     "unknown": true
+    }
+   }
+  },
+  {
+   "name": "duration 0",
+   "valid": false,
+   "document": {
+    "contract": "production-mission.v1",
+    "mission_id": "example-ctf-video-001",
+    "created_on": "2026-12-15T09:00:00Z",
+    "requested_by": {
+     "role": "direction_marketing"
+    },
+    "capability": "video_motion",
+    "target_brand": "ctffactory",
+    "brand_kit_version": "0.1.0-synthetic",
+    "brand_kit_sha256": "3eef1804bda888a39da714af6acc20758adb803670ec96eb6d34fc2c1e6f26b7",
+    "brief": {
+     "objective": "Exemple synthétique : présenter la génération de défis CTF à des responsables de formation.",
+     "audience": "Responsables de formation cybersécurité",
+     "channel": "linkedin",
+     "max_duration_s": 0,
+     "language": "fr"
+    },
+    "facts": [
+     {
+      "label": "défis disponibles (exemple)",
+      "value": 100,
+      "unit": "défis",
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     },
+     {
+      "label": "catégories couvertes (exemple)",
+      "value": "10+",
+      "unit": null,
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     }
+    ],
+    "provider": {
+     "product": "formations",
+     "tool": "animations"
+    },
+    "status": "draft",
+    "asset_ref": null,
+    "cost": {
+     "amount": null,
+     "currency": null,
+     "unknown": true
+    }
+   }
+  },
+  {
+   "name": "duration float",
+   "valid": false,
+   "document": {
+    "contract": "production-mission.v1",
+    "mission_id": "example-ctf-video-001",
+    "created_on": "2026-12-15T09:00:00Z",
+    "requested_by": {
+     "role": "direction_marketing"
+    },
+    "capability": "video_motion",
+    "target_brand": "ctffactory",
+    "brand_kit_version": "0.1.0-synthetic",
+    "brand_kit_sha256": "3eef1804bda888a39da714af6acc20758adb803670ec96eb6d34fc2c1e6f26b7",
+    "brief": {
+     "objective": "Exemple synthétique : présenter la génération de défis CTF à des responsables de formation.",
+     "audience": "Responsables de formation cybersécurité",
+     "channel": "linkedin",
+     "max_duration_s": 12.5,
+     "language": "fr"
+    },
+    "facts": [
+     {
+      "label": "défis disponibles (exemple)",
+      "value": 100,
+      "unit": "défis",
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     },
+     {
+      "label": "catégories couvertes (exemple)",
+      "value": "10+",
+      "unit": null,
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     }
+    ],
+    "provider": {
+     "product": "formations",
+     "tool": "animations"
+    },
+    "status": "draft",
+    "asset_ref": null,
+    "cost": {
+     "amount": null,
+     "currency": null,
+     "unknown": true
+    }
+   }
+  },
+  {
+   "name": "duration 601",
+   "valid": false,
+   "document": {
+    "contract": "production-mission.v1",
+    "mission_id": "example-ctf-video-001",
+    "created_on": "2026-12-15T09:00:00Z",
+    "requested_by": {
+     "role": "direction_marketing"
+    },
+    "capability": "video_motion",
+    "target_brand": "ctffactory",
+    "brand_kit_version": "0.1.0-synthetic",
+    "brand_kit_sha256": "3eef1804bda888a39da714af6acc20758adb803670ec96eb6d34fc2c1e6f26b7",
+    "brief": {
+     "objective": "Exemple synthétique : présenter la génération de défis CTF à des responsables de formation.",
+     "audience": "Responsables de formation cybersécurité",
+     "channel": "linkedin",
+     "max_duration_s": 601,
+     "language": "fr"
+    },
+    "facts": [
+     {
+      "label": "défis disponibles (exemple)",
+      "value": 100,
+      "unit": "défis",
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     },
+     {
+      "label": "catégories couvertes (exemple)",
+      "value": "10+",
+      "unit": null,
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     }
+    ],
+    "provider": {
+     "product": "formations",
+     "tool": "animations"
+    },
+    "status": "draft",
+    "asset_ref": null,
+    "cost": {
+     "amount": null,
+     "currency": null,
+     "unknown": true
+    }
+   }
+  },
+  {
+   "name": "language missing",
+   "valid": true,
+   "document": {
+    "contract": "production-mission.v1",
+    "mission_id": "example-ctf-video-001",
+    "created_on": "2026-12-15T09:00:00Z",
+    "requested_by": {
+     "role": "direction_marketing"
+    },
+    "capability": "video_motion",
+    "target_brand": "ctffactory",
+    "brand_kit_version": "0.1.0-synthetic",
+    "brand_kit_sha256": "3eef1804bda888a39da714af6acc20758adb803670ec96eb6d34fc2c1e6f26b7",
+    "brief": {
+     "objective": "Exemple synthétique : présenter la génération de défis CTF à des responsables de formation.",
+     "audience": "Responsables de formation cybersécurité",
+     "channel": "linkedin",
+     "max_duration_s": 40
+    },
+    "facts": [
+     {
+      "label": "défis disponibles (exemple)",
+      "value": 100,
+      "unit": "défis",
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     },
+     {
+      "label": "catégories couvertes (exemple)",
+      "value": "10+",
+      "unit": null,
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     }
+    ],
+    "provider": {
+     "product": "formations",
+     "tool": "animations"
+    },
+    "status": "draft",
+    "asset_ref": null,
+    "cost": {
+     "amount": null,
+     "currency": null,
+     "unknown": true
+    }
+   }
+  },
+  {
+   "name": "language FR",
+   "valid": false,
+   "document": {
+    "contract": "production-mission.v1",
+    "mission_id": "example-ctf-video-001",
+    "created_on": "2026-12-15T09:00:00Z",
+    "requested_by": {
+     "role": "direction_marketing"
+    },
+    "capability": "video_motion",
+    "target_brand": "ctffactory",
+    "brand_kit_version": "0.1.0-synthetic",
+    "brand_kit_sha256": "3eef1804bda888a39da714af6acc20758adb803670ec96eb6d34fc2c1e6f26b7",
+    "brief": {
+     "objective": "Exemple synthétique : présenter la génération de défis CTF à des responsables de formation.",
+     "audience": "Responsables de formation cybersécurité",
+     "channel": "linkedin",
+     "max_duration_s": 40,
+     "language": "FR"
+    },
+    "facts": [
+     {
+      "label": "défis disponibles (exemple)",
+      "value": 100,
+      "unit": "défis",
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     },
+     {
+      "label": "catégories couvertes (exemple)",
+      "value": "10+",
+      "unit": null,
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     }
+    ],
+    "provider": {
+     "product": "formations",
+     "tool": "animations"
+    },
+    "status": "draft",
+    "asset_ref": null,
+    "cost": {
+     "amount": null,
+     "currency": null,
+     "unknown": true
+    }
+   }
+  },
+  {
+   "name": "fact value bool",
+   "valid": false,
+   "document": {
+    "contract": "production-mission.v1",
+    "mission_id": "example-ctf-video-001",
+    "created_on": "2026-12-15T09:00:00Z",
+    "requested_by": {
+     "role": "direction_marketing"
+    },
+    "capability": "video_motion",
+    "target_brand": "ctffactory",
+    "brand_kit_version": "0.1.0-synthetic",
+    "brand_kit_sha256": "3eef1804bda888a39da714af6acc20758adb803670ec96eb6d34fc2c1e6f26b7",
+    "brief": {
+     "objective": "Exemple synthétique : présenter la génération de défis CTF à des responsables de formation.",
+     "audience": "Responsables de formation cybersécurité",
+     "channel": "linkedin",
+     "max_duration_s": 40,
+     "language": "fr"
+    },
+    "facts": [
+     {
+      "label": "défis disponibles (exemple)",
+      "value": true,
+      "unit": "défis",
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     },
+     {
+      "label": "catégories couvertes (exemple)",
+      "value": "10+",
+      "unit": null,
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     }
+    ],
+    "provider": {
+     "product": "formations",
+     "tool": "animations"
+    },
+    "status": "draft",
+    "asset_ref": null,
+    "cost": {
+     "amount": null,
+     "currency": null,
+     "unknown": true
+    }
+   }
+  },
+  {
+   "name": "fact unit missing",
+   "valid": false,
+   "document": {
+    "contract": "production-mission.v1",
+    "mission_id": "example-ctf-video-001",
+    "created_on": "2026-12-15T09:00:00Z",
+    "requested_by": {
+     "role": "direction_marketing"
+    },
+    "capability": "video_motion",
+    "target_brand": "ctffactory",
+    "brand_kit_version": "0.1.0-synthetic",
+    "brand_kit_sha256": "3eef1804bda888a39da714af6acc20758adb803670ec96eb6d34fc2c1e6f26b7",
+    "brief": {
+     "objective": "Exemple synthétique : présenter la génération de défis CTF à des responsables de formation.",
+     "audience": "Responsables de formation cybersécurité",
+     "channel": "linkedin",
+     "max_duration_s": 40,
+     "language": "fr"
+    },
+    "facts": [
+     {
+      "label": "défis disponibles (exemple)",
+      "value": 100,
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     },
+     {
+      "label": "catégories couvertes (exemple)",
+      "value": "10+",
+      "unit": null,
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     }
+    ],
+    "provider": {
+     "product": "formations",
+     "tool": "animations"
+    },
+    "status": "draft",
+    "asset_ref": null,
+    "cost": {
+     "amount": null,
+     "currency": null,
+     "unknown": true
+    }
+   }
+  },
+  {
+   "name": "fact extra",
+   "valid": false,
+   "document": {
+    "contract": "production-mission.v1",
+    "mission_id": "example-ctf-video-001",
+    "created_on": "2026-12-15T09:00:00Z",
+    "requested_by": {
+     "role": "direction_marketing"
+    },
+    "capability": "video_motion",
+    "target_brand": "ctffactory",
+    "brand_kit_version": "0.1.0-synthetic",
+    "brand_kit_sha256": "3eef1804bda888a39da714af6acc20758adb803670ec96eb6d34fc2c1e6f26b7",
+    "brief": {
+     "objective": "Exemple synthétique : présenter la génération de défis CTF à des responsables de formation.",
+     "audience": "Responsables de formation cybersécurité",
+     "channel": "linkedin",
+     "max_duration_s": 40,
+     "language": "fr"
+    },
+    "facts": [
+     {
+      "label": "défis disponibles (exemple)",
+      "value": 100,
+      "unit": "défis",
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures",
+      "source_url": "https://x.example.test"
+     },
+     {
+      "label": "catégories couvertes (exemple)",
+      "value": "10+",
+      "unit": null,
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     }
+    ],
+    "provider": {
+     "product": "formations",
+     "tool": "animations"
+    },
+    "status": "draft",
+    "asset_ref": null,
+    "cost": {
+     "amount": null,
+     "currency": null,
+     "unknown": true
+    }
+   }
+  },
+  {
+   "name": "no facts",
+   "valid": true,
+   "document": {
+    "contract": "production-mission.v1",
+    "mission_id": "example-ctf-video-001",
+    "created_on": "2026-12-15T09:00:00Z",
+    "requested_by": {
+     "role": "direction_marketing"
+    },
+    "capability": "video_motion",
+    "target_brand": "ctffactory",
+    "brand_kit_version": "0.1.0-synthetic",
+    "brand_kit_sha256": "3eef1804bda888a39da714af6acc20758adb803670ec96eb6d34fc2c1e6f26b7",
+    "brief": {
+     "objective": "Exemple synthétique : présenter la génération de défis CTF à des responsables de formation.",
+     "audience": "Responsables de formation cybersécurité",
+     "channel": "linkedin",
+     "max_duration_s": 40,
+     "language": "fr"
+    },
+    "facts": [],
+    "provider": {
+     "product": "formations",
+     "tool": "animations"
+    },
+    "status": "draft",
+    "asset_ref": null,
+    "cost": {
+     "amount": null,
+     "currency": null,
+     "unknown": true
+    }
+   }
+  },
+  {
+   "name": "status failed",
+   "valid": false,
+   "document": {
+    "contract": "production-mission.v1",
+    "mission_id": "example-ctf-video-001",
+    "created_on": "2026-12-15T09:00:00Z",
+    "requested_by": {
+     "role": "direction_marketing"
+    },
+    "capability": "video_motion",
+    "target_brand": "ctffactory",
+    "brand_kit_version": "0.1.0-synthetic",
+    "brand_kit_sha256": "3eef1804bda888a39da714af6acc20758adb803670ec96eb6d34fc2c1e6f26b7",
+    "brief": {
+     "objective": "Exemple synthétique : présenter la génération de défis CTF à des responsables de formation.",
+     "audience": "Responsables de formation cybersécurité",
+     "channel": "linkedin",
+     "max_duration_s": 40,
+     "language": "fr"
+    },
+    "facts": [
+     {
+      "label": "défis disponibles (exemple)",
+      "value": 100,
+      "unit": "défis",
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     },
+     {
+      "label": "catégories couvertes (exemple)",
+      "value": "10+",
+      "unit": null,
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     }
+    ],
+    "provider": {
+     "product": "formations",
+     "tool": "animations"
+    },
+    "status": "failed",
+    "asset_ref": null,
+    "cost": {
+     "amount": null,
+     "currency": null,
+     "unknown": true
+    }
+   }
+  },
+  {
+   "name": "draft with asset_ref",
+   "valid": false,
+   "document": {
+    "contract": "production-mission.v1",
+    "mission_id": "example-ctf-video-001",
+    "created_on": "2026-12-15T09:00:00Z",
+    "requested_by": {
+     "role": "direction_marketing"
+    },
+    "capability": "video_motion",
+    "target_brand": "ctffactory",
+    "brand_kit_version": "0.1.0-synthetic",
+    "brand_kit_sha256": "3eef1804bda888a39da714af6acc20758adb803670ec96eb6d34fc2c1e6f26b7",
+    "brief": {
+     "objective": "Exemple synthétique : présenter la génération de défis CTF à des responsables de formation.",
+     "audience": "Responsables de formation cybersécurité",
+     "channel": "linkedin",
+     "max_duration_s": 40,
+     "language": "fr"
+    },
+    "facts": [
+     {
+      "label": "défis disponibles (exemple)",
+      "value": 100,
+      "unit": "défis",
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     },
+     {
+      "label": "catégories couvertes (exemple)",
+      "value": "10+",
+      "unit": null,
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     }
+    ],
+    "provider": {
+     "product": "formations",
+     "tool": "animations"
+    },
+    "status": "draft",
+    "asset_ref": "formations:animation/1",
+    "cost": {
+     "amount": null,
+     "currency": null,
+     "unknown": true
+    }
+   }
+  },
+  {
+   "name": "awaiting without asset_ref",
+   "valid": false,
+   "document": {
+    "contract": "production-mission.v1",
+    "mission_id": "example-ctf-video-001",
+    "created_on": "2026-12-15T09:00:00Z",
+    "requested_by": {
+     "role": "direction_marketing"
+    },
+    "capability": "video_motion",
+    "target_brand": "ctffactory",
+    "brand_kit_version": "0.1.0-synthetic",
+    "brand_kit_sha256": "3eef1804bda888a39da714af6acc20758adb803670ec96eb6d34fc2c1e6f26b7",
+    "brief": {
+     "objective": "Exemple synthétique : présenter la génération de défis CTF à des responsables de formation.",
+     "audience": "Responsables de formation cybersécurité",
+     "channel": "linkedin",
+     "max_duration_s": 40,
+     "language": "fr"
+    },
+    "facts": [
+     {
+      "label": "défis disponibles (exemple)",
+      "value": 100,
+      "unit": "défis",
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     },
+     {
+      "label": "catégories couvertes (exemple)",
+      "value": "10+",
+      "unit": null,
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     }
+    ],
+    "provider": {
+     "product": "formations",
+     "tool": "animations"
+    },
+    "status": "awaiting_validation",
+    "asset_ref": null,
+    "cost": {
+     "amount": null,
+     "currency": null,
+     "unknown": true
+    }
+   }
+  },
+  {
+   "name": "awaiting with asset_ref",
+   "valid": true,
+   "document": {
+    "contract": "production-mission.v1",
+    "mission_id": "example-ctf-video-001",
+    "created_on": "2026-12-15T09:00:00Z",
+    "requested_by": {
+     "role": "direction_marketing"
+    },
+    "capability": "video_motion",
+    "target_brand": "ctffactory",
+    "brand_kit_version": "0.1.0-synthetic",
+    "brand_kit_sha256": "3eef1804bda888a39da714af6acc20758adb803670ec96eb6d34fc2c1e6f26b7",
+    "brief": {
+     "objective": "Exemple synthétique : présenter la génération de défis CTF à des responsables de formation.",
+     "audience": "Responsables de formation cybersécurité",
+     "channel": "linkedin",
+     "max_duration_s": 40,
+     "language": "fr"
+    },
+    "facts": [
+     {
+      "label": "défis disponibles (exemple)",
+      "value": 100,
+      "unit": "défis",
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     },
+     {
+      "label": "catégories couvertes (exemple)",
+      "value": "10+",
+      "unit": null,
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     }
+    ],
+    "provider": {
+     "product": "formations",
+     "tool": "animations"
+    },
+    "status": "awaiting_validation",
+    "asset_ref": "formations:animation/12",
+    "cost": {
+     "amount": null,
+     "currency": null,
+     "unknown": true
+    }
+   }
+  },
+  {
+   "name": "asset_ref url",
+   "valid": false,
+   "document": {
+    "contract": "production-mission.v1",
+    "mission_id": "example-ctf-video-001",
+    "created_on": "2026-12-15T09:00:00Z",
+    "requested_by": {
+     "role": "direction_marketing"
+    },
+    "capability": "video_motion",
+    "target_brand": "ctffactory",
+    "brand_kit_version": "0.1.0-synthetic",
+    "brand_kit_sha256": "3eef1804bda888a39da714af6acc20758adb803670ec96eb6d34fc2c1e6f26b7",
+    "brief": {
+     "objective": "Exemple synthétique : présenter la génération de défis CTF à des responsables de formation.",
+     "audience": "Responsables de formation cybersécurité",
+     "channel": "linkedin",
+     "max_duration_s": 40,
+     "language": "fr"
+    },
+    "facts": [
+     {
+      "label": "défis disponibles (exemple)",
+      "value": 100,
+      "unit": "défis",
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     },
+     {
+      "label": "catégories couvertes (exemple)",
+      "value": "10+",
+      "unit": null,
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     }
+    ],
+    "provider": {
+     "product": "formations",
+     "tool": "animations"
+    },
+    "status": "delivered",
+    "asset_ref": "https://blob.example.test/a.mp4?token=x",
+    "cost": {
+     "amount": null,
+     "currency": null,
+     "unknown": true
+    }
+   }
+  },
+  {
+   "name": "cost unknown with amount",
+   "valid": false,
+   "document": {
+    "contract": "production-mission.v1",
+    "mission_id": "example-ctf-video-001",
+    "created_on": "2026-12-15T09:00:00Z",
+    "requested_by": {
+     "role": "direction_marketing"
+    },
+    "capability": "video_motion",
+    "target_brand": "ctffactory",
+    "brand_kit_version": "0.1.0-synthetic",
+    "brand_kit_sha256": "3eef1804bda888a39da714af6acc20758adb803670ec96eb6d34fc2c1e6f26b7",
+    "brief": {
+     "objective": "Exemple synthétique : présenter la génération de défis CTF à des responsables de formation.",
+     "audience": "Responsables de formation cybersécurité",
+     "channel": "linkedin",
+     "max_duration_s": 40,
+     "language": "fr"
+    },
+    "facts": [
+     {
+      "label": "défis disponibles (exemple)",
+      "value": 100,
+      "unit": "défis",
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     },
+     {
+      "label": "catégories couvertes (exemple)",
+      "value": "10+",
+      "unit": null,
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     }
+    ],
+    "provider": {
+     "product": "formations",
+     "tool": "animations"
+    },
+    "status": "draft",
+    "asset_ref": null,
+    "cost": {
+     "amount": 1,
+     "currency": "USD",
+     "unknown": true
+    }
+   }
+  },
+  {
+   "name": "cost known",
+   "valid": true,
+   "document": {
+    "contract": "production-mission.v1",
+    "mission_id": "example-ctf-video-001",
+    "created_on": "2026-12-15T09:00:00Z",
+    "requested_by": {
+     "role": "direction_marketing"
+    },
+    "capability": "video_motion",
+    "target_brand": "ctffactory",
+    "brand_kit_version": "0.1.0-synthetic",
+    "brand_kit_sha256": "3eef1804bda888a39da714af6acc20758adb803670ec96eb6d34fc2c1e6f26b7",
+    "brief": {
+     "objective": "Exemple synthétique : présenter la génération de défis CTF à des responsables de formation.",
+     "audience": "Responsables de formation cybersécurité",
+     "channel": "linkedin",
+     "max_duration_s": 40,
+     "language": "fr"
+    },
+    "facts": [
+     {
+      "label": "défis disponibles (exemple)",
+      "value": 100,
+      "unit": "défis",
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     },
+     {
+      "label": "catégories couvertes (exemple)",
+      "value": "10+",
+      "unit": null,
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     }
+    ],
+    "provider": {
+     "product": "formations",
+     "tool": "animations"
+    },
+    "status": "draft",
+    "asset_ref": null,
+    "cost": {
+     "amount": 0.42,
+     "currency": "USD",
+     "unknown": false
+    }
+   }
+  },
+  {
+   "name": "cost known no currency",
+   "valid": false,
+   "document": {
+    "contract": "production-mission.v1",
+    "mission_id": "example-ctf-video-001",
+    "created_on": "2026-12-15T09:00:00Z",
+    "requested_by": {
+     "role": "direction_marketing"
+    },
+    "capability": "video_motion",
+    "target_brand": "ctffactory",
+    "brand_kit_version": "0.1.0-synthetic",
+    "brand_kit_sha256": "3eef1804bda888a39da714af6acc20758adb803670ec96eb6d34fc2c1e6f26b7",
+    "brief": {
+     "objective": "Exemple synthétique : présenter la génération de défis CTF à des responsables de formation.",
+     "audience": "Responsables de formation cybersécurité",
+     "channel": "linkedin",
+     "max_duration_s": 40,
+     "language": "fr"
+    },
+    "facts": [
+     {
+      "label": "défis disponibles (exemple)",
+      "value": 100,
+      "unit": "défis",
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     },
+     {
+      "label": "catégories couvertes (exemple)",
+      "value": "10+",
+      "unit": null,
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     }
+    ],
+    "provider": {
+     "product": "formations",
+     "tool": "animations"
+    },
+    "status": "draft",
+    "asset_ref": null,
+    "cost": {
+     "amount": 0.42,
+     "currency": null,
+     "unknown": false
+    }
+   }
+  },
+  {
+   "name": "cost negative",
+   "valid": false,
+   "document": {
+    "contract": "production-mission.v1",
+    "mission_id": "example-ctf-video-001",
+    "created_on": "2026-12-15T09:00:00Z",
+    "requested_by": {
+     "role": "direction_marketing"
+    },
+    "capability": "video_motion",
+    "target_brand": "ctffactory",
+    "brand_kit_version": "0.1.0-synthetic",
+    "brand_kit_sha256": "3eef1804bda888a39da714af6acc20758adb803670ec96eb6d34fc2c1e6f26b7",
+    "brief": {
+     "objective": "Exemple synthétique : présenter la génération de défis CTF à des responsables de formation.",
+     "audience": "Responsables de formation cybersécurité",
+     "channel": "linkedin",
+     "max_duration_s": 40,
+     "language": "fr"
+    },
+    "facts": [
+     {
+      "label": "défis disponibles (exemple)",
+      "value": 100,
+      "unit": "défis",
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     },
+     {
+      "label": "catégories couvertes (exemple)",
+      "value": "10+",
+      "unit": null,
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     }
+    ],
+    "provider": {
+     "product": "formations",
+     "tool": "animations"
+    },
+    "status": "draft",
+    "asset_ref": null,
+    "cost": {
+     "amount": -1,
+     "currency": "USD",
+     "unknown": false
+    }
+   }
+  },
+  {
+   "name": "sha uppercase",
+   "valid": false,
+   "document": {
+    "contract": "production-mission.v1",
+    "mission_id": "example-ctf-video-001",
+    "created_on": "2026-12-15T09:00:00Z",
+    "requested_by": {
+     "role": "direction_marketing"
+    },
+    "capability": "video_motion",
+    "target_brand": "ctffactory",
+    "brand_kit_version": "0.1.0-synthetic",
+    "brand_kit_sha256": "3EEF1804BDA888A39DA714AF6ACC20758ADB803670EC96EB6D34FC2C1E6F26B7",
+    "brief": {
+     "objective": "Exemple synthétique : présenter la génération de défis CTF à des responsables de formation.",
+     "audience": "Responsables de formation cybersécurité",
+     "channel": "linkedin",
+     "max_duration_s": 40,
+     "language": "fr"
+    },
+    "facts": [
+     {
+      "label": "défis disponibles (exemple)",
+      "value": 100,
+      "unit": "défis",
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     },
+     {
+      "label": "catégories couvertes (exemple)",
+      "value": "10+",
+      "unit": null,
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+     }
+    ],
+    "provider": {
+     "product": "formations",
+     "tool": "animations"
+    },
+    "status": "draft",
+    "asset_ref": null,
+    "cost": {
+     "amount": null,
+     "currency": null,
+     "unknown": true
+    }
+   }
+  }
+ ]
+}

@@ -18,29 +18,31 @@ const mission = (over: Partial<ProductionMission> = {}) => productionMissionSche
 
 describe("production-mission.v1", () => {
   it("accepts a coherent mission", () => {
-    expect(missionProblems(mission(), kit, sha, now, 40)).toEqual([]);
+    expect(missionProblems(mission(), kit, sha, now)).toEqual([]);
   });
 
   it("refuses a mission whose brand, kit version or fingerprint do not match the kit received", () => {
-    expect(missionProblems(mission({ target_brand: "examboot" }), kit, sha, now, 40).join(" ")).toContain("la charte reçue est celle de « ctffactory »");
-    expect(missionProblems(mission({ brand_kit_version: "0.2.0" }), kit, sha, now, 40).join(" ")).toContain("Version de charte");
-    expect(missionProblems(mission({ brand_kit_sha256: "0".repeat(64) }), kit, sha, now, 40).join(" ")).toContain("empreinte sha256");
+    expect(missionProblems(mission({ target_brand: "examboot" }), kit, sha, now).join(" ")).toContain("la charte reçue est celle de « ctffactory »");
+    expect(missionProblems(mission({ brand_kit_version: "0.2.0" }), kit, sha, now).join(" ")).toContain("Version de charte");
+    expect(missionProblems(mission({ brand_kit_sha256: "0".repeat(64) }), kit, sha, now).join(" ")).toContain("empreinte sha256");
   });
 
-  it("refuses facts from another product or dated in the future, another capability or provider, and this platform's brands", () => {
-    const m = mission({ facts: [{ label: "Learners", value: 1200, unit: "", as_of: "2026-12-01", source_product: "formations", source_tool: "ebos_leads" }, { label: "Accounts", value: 250, unit: "", as_of: "2027-01-01", source_product: "ctffactory", source_tool: "publishable_figures" }] });
-    const p = missionProblems(m, kit, sha, now, 40).join(" ");
-    expect(p).toContain("fourni par « formations »");
-    expect(p).toContain("daté dans le futur");
-    expect(missionProblems(mission({ capability: "visual" }), kit, sha, now, 40).join(" ")).toContain("video_motion seulement");
-    expect(missionProblems(mission({ provider: { product: "examboot", tool: "animations" } }), kit, sha, now, 40).join(" ")).toContain("Fournisseur attendu");
-    expect(missionProblems(mission({ status: "delivered" }), kit, sha, now, 40).join(" ")).toContain("requested");
+  it("refuses facts from another product or dated after the mission, another capability or provider, and this platform's brands", () => {
+    const m = mission({ facts: [{ label: "Learners", value: 1200, unit: null, as_of: "2026-12-01", source_product: "formations", source_tool: "ebos_leads" }, { label: "Accounts", value: 250, unit: null, as_of: "2027-01-01", source_product: "ctffactory", source_tool: "publishable_figures" }] });
+    const p = missionProblems(m, kit, sha, now).join(" ");
+    expect(p).toContain("seul « ctffactory » fournit");
+    expect(p).toContain("daté après la création");
+    expect(missionProblems(mission({ capability: "visual" }), kit, sha, now).join(" ")).toContain("video_motion seulement");
+    expect(missionProblems(mission({ provider: { product: "examboot", tool: "animations" } }), kit, sha, now).join(" ")).toContain("Fournisseur attendu");
+    expect(missionProblems(mission({ status: "delivered", asset_ref: "formations:animation/1" }), kit, sha, now).join(" ")).toContain("requested");
+    expect(missionProblems(mission({ brief: { ...mission().brief, max_duration_s: null } }), kit, sha, now).join(" ")).toContain("durée maximale");
     const cissp = { ...kit, brand_id: "cissp" };
-    expect(missionProblems(mission({ target_brand: "cissp" }), cissp, brandKitSha256(cissp), now, 40).join(" ")).toContain("marque de cette plateforme");
+    expect(missionProblems(mission({ target_brand: "cissp" }), cissp, brandKitSha256(cissp), now).join(" ")).toContain("marque de cette plateforme");
   });
 
   it("refuses a person's name as requester and unknown fields", () => {
     expect(productionMissionSchema.safeParse({ ...syntheticMission(sha), requested_by: "Jean Dupont" }).success).toBe(false);
+    expect(productionMissionSchema.safeParse({ ...syntheticMission(sha), requested_by: { role: "Jean Dupont" } }).success).toBe(false);
     expect(productionMissionSchema.safeParse({ ...syntheticMission(sha), contact: "x" }).success).toBe(false);
   });
 
@@ -60,11 +62,13 @@ describe("production-mission.v1", () => {
 describe("writing for another brand", () => {
   const rules = externalRules(kit);
 
-  it("speaks the brand's language and keeps none of this platform's programmes", () => {
-    expect(rules).toContain("Textes à l'écran en anglais");
+  it("speaks the brand's language and register and keeps none of this platform's programmes", () => {
+    expect(rules).toContain("Textes à l'écran en anglais, registre : we, never I");
     expect(rules).not.toContain("vouvoiement");
+    expect(externalRules(kit, null, "fr")).toContain("Textes à l'écran en français");
     expect(rules).toContain("CTFFactory — Services Examboot");
-    expect(rules).toContain("Unproven time savings");
+    expect(rules).toContain("Affirmations interdites par la marque : Unproven time savings");
+    expect(rules).toContain("Représentations interdites par la marque : real people without consent");
     expect(rules).not.toMatch(/- (product|domains|riskmatrix|dashboard|inbox|draft) :/);
     expect(rules).not.toContain("Une scène product");
     expect(rules).toContain("Ne nomme jamais CISSP Bootcamp");
@@ -72,7 +76,7 @@ describe("writing for another brand", () => {
   });
 
   it("gives the facts as data lines", () => {
-    expect(factsForBrand(mission().facts)).toContain("- Customer accounts (at least) : 250 (au 2026-12-15)");
+    expect(factsForBrand(mission().facts)).toContain("- Customer accounts (at least) : 250 (au 2026-12-14)");
     expect(factsForBrand([])).toContain("aucun chiffre");
   });
 
