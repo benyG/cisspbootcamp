@@ -79,5 +79,6 @@ export const AI_FEATURES = {
   pilot: "Pilote automatique",
   cycle: "Cycle de la semaine (stratégie)",
   agent_videographer: "Videographer (agent interne)",
+  agent_copywriter: "Copywriter (agent interne)",
 } as const;
 export type AiFeature = keyof typeof AI_FEATURES;

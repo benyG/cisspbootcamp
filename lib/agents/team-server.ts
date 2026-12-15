@@ -7,7 +7,7 @@ import { type PilotAction, runPilotAgent } from "@/lib/pilot/agent";
 import { AGENTS, displayName } from "./registry";
 import { effectiveSkill } from "./skill-store-server";
 import { skillInstructions } from "./skills";
-import { INTERNAL_NOTE, TEAM_FEATURE, TEAM_MAX_TOOL_CALLS, TEAM_RUNNERS, TRIAL_NOTE, type TeamRunner, type TeamSettings, resolveTeamSettings, teamAllows, teamGuard, teamRunDue, teamSettingsSchema } from "./team";
+import { TEAM_FEATURE, internalNote, TEAM_MAX_TOOL_CALLS, TEAM_RUNNERS, TRIAL_NOTE, type TeamRunner, type TeamSettings, resolveTeamSettings, teamAllows, teamGuard, teamRunDue, teamSettingsSchema } from "./team";
 
 /**
  * The internal agents' runs (Ben, 15/12): settings in site settings
@@ -43,9 +43,9 @@ export async function lastTeamRuns(id: TeamRunner, take = 5): Promise<TeamRun[]>
 }
 
 /** The skill as the agent reads it: its SKILL.md, and the shared rules it points to. */
-function instructionsOf(skill: Awaited<ReturnType<typeof effectiveSkill>>): string {
+function instructionsOf(id: TeamRunner, skill: Awaited<ReturnType<typeof effectiveSkill>>): string {
   const rules = skill.files["references/regles-communes.md"];
-  return [skillInstructions(skill), rules ? `\n\n# references/regles-communes.md\n\n${rules}` : "", `\n\n${INTERNAL_NOTE}`].join("");
+  return [skillInstructions(skill), rules ? `\n\n# references/regles-communes.md\n\n${rules}` : "", `\n\n${internalNote(id)}`].join("");
 }
 
 export type TeamOutcome = "off" | "stopped" | "not_due" | "running" | "done" | "incomplete" | "failed";
@@ -78,7 +78,7 @@ async function execute(id: TeamRunner, settings: TeamSettings, trigger: "cron" |
     mode,
     brief: settings.brief,
     now,
-    instructions: instructionsOf(skill),
+    instructions: instructionsOf(id, skill),
     as: {
       clientId: `agent:${id}`,
       clientName: displayName(id),

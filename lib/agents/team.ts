@@ -12,7 +12,7 @@ import { AGENTS, type AgentId } from "./registry";
  */
 
 /** The agents that can run inside the platform today (the Dispatcher runs as the pilot). */
-export const TEAM_RUNNERS = ["videographer"] as const satisfies readonly AgentId[];
+export const TEAM_RUNNERS = ["videographer", "copywriter"] as const satisfies readonly AgentId[];
 export type TeamRunner = (typeof TEAM_RUNNERS)[number];
 export const isTeamRunner = (id: string): id is TeamRunner => (TEAM_RUNNERS as readonly string[]).includes(id);
 
@@ -22,7 +22,7 @@ export const TEAM_MODE_LABEL: Record<TeamMode, string> = { off: "Arrêté", tria
 
 /** Tool calls per run at most, and the run's AI line in the budget. */
 export const TEAM_MAX_TOOL_CALLS = 12;
-export const TEAM_FEATURE = { videographer: "agent_videographer" } as const satisfies Record<TeamRunner, string>;
+export const TEAM_FEATURE = { videographer: "agent_videographer", copywriter: "agent_copywriter" } as const satisfies Record<TeamRunner, string>;
 
 export const teamSettingsSchema = z.object({
   mode: z.enum(TEAM_MODES).default("off"),
@@ -72,19 +72,68 @@ export function videographerGuard(mode: TeamMode, tool: string, args: unknown): 
   return null;
 }
 
+/** Copywriter calls that cost AI writing: how many a run may make. */
+export const COPYWRITER_QUOTAS: Record<string, number> = { suggest_post_topics: 2, generate_posts: 2, catch_up_drafts: 1, draft_followup: 6, request_email: 6, request_linkedin_publish: 2 };
+
+/**
+ * Why the Copywriter may not make this call, or null. It has ChatGPT write
+ * (generate_posts, draft_followup…) and asks through the delegation
+ * (request_email, request_linkedin_publish); it never schedules or marks a
+ * publication, never rewrites a text itself, never touches the editorial
+ * line, a testimonial, a setting or MiniMax visuals; each writing call has
+ * a quota per run (`used` counts the calls already made). In trial,
+ * reading only. Pure.
+ */
+export function copywriterGuard(mode: TeamMode, tool: string, args: unknown, used: Record<string, number> = {}): string | null {
+  const a = (args && typeof args === "object" ? args : {}) as Record<string, unknown>;
+  if (tool === "marketing_posts") return a.action === "results" ? null : `marketing_posts ${String(a.action ?? "")} : réservé à Ben ou au Videographer (visuels MiniMax). Lecture seule (results).`;
+  if (tool === "schedule_post") return "Programmer un post le publiera ce jour-là : Ben relit et programme lui-même. Listez le post prêt dans « En attente de vous ».";
+  if (tool === "edit_post") return "Les textes sont écrits par ChatGPT : ne réécrivez pas un post vous-même. Relancez generate_posts avec de meilleurs paramètres ou signalez-le à Ben.";
+  if (tool === "editorial_line") return "La ligne éditoriale est celle de Ben : proposez un changement dans votre rapport.";
+  if (tool === "testimonial_draft") return "Un témoignage vient d'une vraie personne : seul Ben l'enregistre.";
+  if (!(tool in COPYWRITER_QUOTAS)) return null;
+  if (mode === "trial") return "Mode essai : lecture seule. Écrivez ce que vous auriez fait.";
+  if ((used[tool] ?? 0) >= COPYWRITER_QUOTAS[tool]!) return `${tool} : quota du passage atteint (${COPYWRITER_QUOTAS[tool]}). Gardez la suite pour demain.`;
+  return null;
+}
+
+/** The guard of one run (a fresh one per run: the Copywriter's quotas count within it). */
 export function teamGuard(id: TeamRunner, mode: TeamMode): (tool: string, args: unknown) => string | null {
   switch (id) {
     case "videographer":
       return (tool, args) => videographerGuard(mode, tool, args);
+    case "copywriter": {
+      const used: Record<string, number> = {};
+      return (tool, args) => {
+        const refused = copywriterGuard(mode, tool, args, used);
+        if (!refused) used[tool] = (used[tool] ?? 0) + 1;
+        return refused;
+      };
+    }
   }
 }
 
+const COMMON_NOTE = [
+  "MODE INTERNE : tu travailles dans la plateforme, seul, sans Ben en direct. Tu ne peux pas lui poser de question pendant le passage. Un outil refusé ne se contourne pas : note-le pour Ben.",
+  "Le plan du cycle de la semaine est exécuté par le Dispatcher : lis list_requests et ne refais pas ce qui attend déjà Ben.",
+];
+const REPORT_NOTE = "Fin du passage : réponds sans outil, par ton rapport à Ben, en français, court et concret, en trois parties titrées « Fait », « En attente de vous » et « Pour demain ».";
+const AGENT_NOTE: Record<TeamRunner, string[]> = {
+  videographer: [
+    "Toute dépense (plans ou voix MiniMax, rendu) : ne la lance pas. Prépare ce qui est gratuit et liste la dépense dans « En attente de vous », avec son coût s'il est connu.",
+    "Avant de créer une vidéo pour un post, vérifie avec animations list (postId) qu'il n'en a pas déjà une : le Dispatcher en crée aussi.",
+  ],
+  copywriter: [
+    "Ton passage complète le plan du Dispatcher : des idées de sujets, des brouillons pour les jours du calendrier de communication encore vides, des relances aux prospects qui ont donné leur accord et qui n'ont pas déjà une relance en attente.",
+    "Tu ne programmes ni ne publies rien : un post prêt va dans « En attente de vous », avec son numéro.",
+  ],
+};
+
 /** What an internal agent is told beyond its skill: how it works here, and how it reports. */
-export const INTERNAL_NOTE = [
-  "MODE INTERNE : tu travailles dans la plateforme, seul, sans Ben en direct. Tu ne peux pas lui poser de question pendant le passage.",
-  "Toute dépense (plans ou voix MiniMax, rendu) : ne la lance pas. Prépare ce qui est gratuit et liste la dépense dans « En attente de vous », avec son coût s'il est connu.",
-  "Avant de créer une vidéo pour un post, vérifie avec animations list (postId) qu'il n'en a pas déjà une : le Dispatcher en crée aussi.",
-  "Fin du passage : réponds sans outil, par ton rapport à Ben, en français, court et concret, en trois parties titrées « Fait », « En attente de vous » et « Pour demain ».",
-].join("\n");
+export function internalNote(id: TeamRunner): string {
+  return [...COMMON_NOTE, ...AGENT_NOTE[id], REPORT_NOTE].join("\n");
+}
+/** The Videographer's, kept for reading. */
+export const INTERNAL_NOTE = internalNote("videographer");
 
 export const TRIAL_NOTE = "MODE ESSAI : tu n'as que la lecture. Ne fais rien : regarde ce qu'il faut et écris dans ton rapport, partie « Fait », ce que tu AURAIS fait (outil et effet), au conditionnel.";

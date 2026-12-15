@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { AGENTS } from "@/lib/agents/registry";
-import { INTERNAL_NOTE, TEAM_RUNNERS, resolveTeamSettings, teamAllows, teamRunDue, videographerGuard } from "@/lib/agents/team";
+import { COPYWRITER_QUOTAS, INTERNAL_NOTE, TEAM_RUNNERS, copywriterGuard, internalNote, resolveTeamSettings, teamAllows, teamGuard, teamRunDue, videographerGuard } from "@/lib/agents/team";
 
 /**
  * The internal agents besides the Dispatcher (Ben, 15/12): off by default,
@@ -11,8 +11,9 @@ import { INTERNAL_NOTE, TEAM_RUNNERS, resolveTeamSettings, teamAllows, teamRunDu
  */
 describe("internal agents", () => {
   it("are off by default and run once a day after their hour", () => {
-    expect(TEAM_RUNNERS).toEqual(["videographer"]);
-    expect(AGENTS.videographer.internal).toBe(true);
+    expect(TEAM_RUNNERS).toEqual(["videographer", "copywriter"]);
+    for (const id of TEAM_RUNNERS) expect(AGENTS[id].internal).toBe(true);
+    expect(AGENTS.strategist.internal).toBe(false);
     const s = resolveTeamSettings(null);
     expect(s).toEqual({ mode: "off", brief: "", hourUtc: 9 });
     expect(teamRunDue(s, new Date("2026-12-16T10:00:00Z"), false)).toBe(false);
@@ -59,5 +60,38 @@ describe("internal agents", () => {
     expect(INTERNAL_NOTE).toContain("ne la lance pas");
     expect(INTERNAL_NOTE).toContain("animations list");
     expect(INTERNAL_NOTE).toContain("En attente de vous");
+  });
+
+  it("the Copywriter has ChatGPT write and asks through the delegation, never schedules, publishes or rewrites itself", () => {
+    const on = (tool: string, args: unknown = {}) => copywriterGuard("on", tool, args);
+    expect(on("generate_posts", { cohortId: 1 })).toBeNull();
+    expect(on("draft_followup", { leadId: 1 })).toBeNull();
+    expect(on("request_email", { leadId: 1 })).toBeNull();
+    expect(on("request_linkedin_publish", { postId: 1 })).toBeNull();
+    expect(on("marketing_posts", { action: "results" })).toBeNull();
+    expect(on("schedule_post", { postId: 1, day: "2026-12-20" })).toContain("Ben relit et programme");
+    expect(on("edit_post", { postId: 1, text: "x".repeat(20) })).toContain("écrits par ChatGPT");
+    expect(on("editorial_line", { action: "save" })).toContain("ligne éditoriale");
+    expect(on("testimonial_draft", {})).toContain("vraie personne");
+    for (const action of ["mark_published", "set_media", "set_test_threshold", "generate_visual", "generate_video"]) expect(on("marketing_posts", { action }), action).toContain("réservé");
+    expect(teamAllows("copywriter", { name: "animations", level: "write" })).toBe(false);
+    expect(teamAllows("copywriter", { name: "blog_draft", level: "write" })).toBe(false);
+    expect(copywriterGuard("trial", "generate_posts", {})).toContain("lecture seule");
+  });
+
+  it("the Copywriter's writing calls have a quota per run, counted afresh each run", () => {
+    const guard = teamGuard("copywriter", "on");
+    for (let i = 0; i < COPYWRITER_QUOTAS.generate_posts!; i++) expect(guard("generate_posts", {})).toBeNull();
+    expect(guard("generate_posts", {})).toContain("quota du passage");
+    expect(guard("draft_followup", {})).toBeNull();
+    // A refused call does not use the quota; a new run starts from zero.
+    expect(teamGuard("copywriter", "on")("generate_posts", {})).toBeNull();
+  });
+
+  it("each agent gets its own note, with the shared ones", () => {
+    expect(internalNote("copywriter")).toContain("ne programmes ni ne publies");
+    expect(internalNote("copywriter")).toContain("list_requests");
+    expect(internalNote("copywriter")).not.toContain("animations list");
+    expect(internalNote("videographer")).toContain("animations list");
   });
 });

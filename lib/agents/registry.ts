@@ -70,9 +70,9 @@ export const AGENTS: Record<AgentId, AgentDef> = {
     mission: "Fait écrire par ChatGPT les posts, les idées de sujets, les relances et les brouillons de témoignage, dans la ligne éditoriale.",
     engine: "ChatGPT",
     tools: ["suggest_post_topics", "generate_posts", "edit_post", "marketing_posts", "editorial_line", "schedule_post", "draft_followup", "request_email", "request_linkedin_publish", "catch_up_drafts", "testimonial_draft"],
-    features: ["studio", "followup", "ideas", "scanner"],
+    features: ["studio", "followup", "ideas", "scanner", "agent_copywriter"],
     limits: ["Rien n'est envoyé ni publié sans ta validation ou ta délégation.", "Aucun chiffre, témoignage ou promesse inventés.", "Écrit seulement aux personnes qui ont donné leur accord."],
-    internal: false,
+    internal: true,
     links: [{ href: "/admin/marketing", label: "Marketing" }, { href: "/admin/marketing/calendrier", label: "Calendrier de communication" }],
   },
   "seo-blogger": {
