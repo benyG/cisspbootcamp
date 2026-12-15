@@ -26,7 +26,15 @@ export type WriteInput = {
   json?: { name: string; schema: Record<string, unknown> };
   /** What to say when the call fails for a reason we cannot name. */
   failure: string;
+  /** Images the model looks at with the prompt, as data URLs (rapport studio vidéo, piste 8: the frames of a video). */
+  images?: string[];
 };
+
+/** The user's message: the prompt alone, or the prompt then the images, seen at low detail (cheap, enough to judge a frame). Pure, tested. */
+export function userContent(prompt: string, images?: string[]): string | Array<{ type: "text"; text: string } | { type: "image_url"; image_url: { url: string; detail: "low" } }> {
+  if (!images?.length) return prompt;
+  return [{ type: "text", text: prompt }, ...images.map((url) => ({ type: "image_url" as const, image_url: { url, detail: "low" as const } }))];
+}
 
 export type WriteResult =
   | { ok: true; text: string; provider: "openai"; model: string }
@@ -84,7 +92,7 @@ async function writeWithOpenai(input: WriteInput, model: string): Promise<WriteR
       body: JSON.stringify({
         model,
         max_completion_tokens: input.maxTokens,
-        messages: [{ role: "system", content: input.system }, { role: "user", content: input.prompt }],
+        messages: [{ role: "system", content: input.system }, { role: "user", content: userContent(input.prompt, input.images) }],
         ...(input.json ? { response_format: { type: "json_schema", json_schema: { name: input.json.name, strict: true, schema: input.json.schema } } } : {}),
       }),
       signal: AbortSignal.timeout(240_000),

@@ -13,7 +13,7 @@ import type { MotionKit } from "@/lib/marketing/motion/draw";
 import { stagingWarnings } from "@/lib/marketing/motion/staging";
 import { TRANSITIONS, TRANSITION_LABELS, CUT_TRANSITION, newSeed, type Transition } from "@/lib/marketing/motion/style";
 import { exportCarousel } from "@/lib/marketing/motion/carousel";
-import { saveSceneStill } from "@/lib/marketing/motion/still";
+import { saveSceneStill, sceneThumbnails } from "@/lib/marketing/motion/still";
 import { canExportMp4, exportMp4, uploadMp4 } from "@/lib/marketing/motion/export";
 import type { AnimationView, ClipView } from "@/lib/marketing/motion/server";
 import { CISSP_DOMAINS, CUT_KEYS, CUT_REASONS, type CutReason, MOTION_FORMATS, SCENE_MAX_SECONDS, SCENE_MIN_SECONDS, TONES, TONE_KEYS, type Tone, type MotionFormat, type Risk, SCENE_TYPES, TRENDS, TREND_LABEL, SHOT_MAX, clipIds, type Scene, type SceneType, type Storyboard, storyboardSchema, totalSeconds } from "@/lib/marketing/motion/storyboard";
@@ -65,6 +65,7 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
   const [sfx, setSfx] = useState<boolean>(Boolean(initial.storyboard.sfx));
   const [concept, setConcept] = useState(initial.storyboard.concept);
   const [noVoice, setNoVoice] = useState<boolean>(Boolean(initial.storyboard.noVoice));
+  const [withImages, setWithImages] = useState(true);
   const [subtitles, setSubtitles] = useState<boolean>(Boolean(initial.storyboard.subtitles));
   // « Audit et correction » (Ben, 11/12): the verdict, and the words before the correction, to undo it.
   const [audit, setAudit] = useState<AuditResult | null>(null);
@@ -224,13 +225,16 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
             <button type="button" disabled={pending || !check.success} className={primary} onClick={() => run(async () => {
               setMessage(null);
               if (!check.success) return;
-              const r = await auditAnimationAction({ id: animation.id, storyboard: check.data });
+              // The pictures too (rapport studio vidéo, piste 8): one small image per plan, drawn here.
+              const stills = withImages ? await sceneThumbnails(check.data, kit, format).catch(() => undefined) : undefined;
+              const r = await auditAnimationAction({ id: animation.id, storyboard: check.data, ...(stills ? { stills } : {}) });
               if (!r.ok) { setMessage({ ok: false, text: r.error }); return; }
               setAudit(r.audit);
               if (r.audit.changed) { setBeforeAudit(scenes); setScenes(r.audit.storyboard.scenes); }
             })}><SearchCheck className="size-4" aria-hidden />{pending && !audit ? "ChatGPT relit la vidéo…" : "Audit et correction"}</button>
             {beforeAudit && <button type="button" className={ghost} onClick={() => { setScenes(beforeAudit); setBeforeAudit(null); }}><Undo2 className="size-4" aria-hidden />Annuler la correction</button>}
           </div>
+          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={withImages} onChange={(e) => setWithImages(e.target.checked)} className="size-4 accent-[#17B890]" />Regarder aussi les images des plans (lisibilité, accord avec la voix, plans qui se ressemblent)</label>
           {!audit && <p className="text-xs text-muted">ChatGPT note les textes sur 4 groupes de critères (accroche et clarté, valeur et démonstration, offre et appel à l’action, confiance et ton), avant et après sa correction, et réécrit les plans qui ne portent pas. Les plans et la mise en scène ne bougent pas ; rien n’est enregistré sans vous.</p>}
           {audit && (
             <div className="flex flex-col gap-2">

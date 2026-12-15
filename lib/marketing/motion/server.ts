@@ -664,7 +664,15 @@ export async function advancePendingFinalVideos(now = new Date()): Promise<numbe
  * not) judged by ChatGPT against the brand's criteria, with a corrected
  * version. Nothing is saved: Ben keeps the correction or undoes it.
  */
-export async function auditAnimation(id: number, draft: unknown): Promise<Result<{ audit: AuditResult }>> {
+/** Plans' images an audit may look at: small JPEG or PNG data URLs, one per plan at most. Pure, tested. */
+export function validStills(stills: unknown, plans: number): string[] {
+  if (!Array.isArray(stills)) return [];
+  return stills.filter((s): s is string => typeof s === "string" && /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(s) && s.length <= STILL_DATA_MAX).slice(0, plans);
+}
+/** Largest image of a plan sent to the audit (a thumbnail, not the full frame). */
+export const STILL_DATA_MAX = 400_000;
+
+export async function auditAnimation(id: number, draft: unknown, stills?: unknown): Promise<Result<{ audit: AuditResult }>> {
   const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { kind: true, postId: true } });
   if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
   const parsed = storyboardSchema.safeParse(draft);
@@ -672,9 +680,12 @@ export async function auditAnimation(id: number, draft: unknown): Promise<Result
   const kind: MarketingKind = row.kind === "ia" ? "ia" : "cert";
   const ctx = row.postId ? await postContext(row.postId) : null;
   const editorial = editorialForModel(await loadEditorial(ctx?.ok ? ctx.kind : kind));
+  const images = validStills(stills, parsed.data.scenes.length);
   const r = await auditStoryboard({
     kind: ctx?.ok ? ctx.kind : kind,
     storyboard: parsed.data,
+    // The pictures too (piste 8), when the editor drew them: one per plan, or none.
+    ...(images.length === parsed.data.scenes.length ? { stills: images } : {}),
     editorial,
     ...(ctx?.ok ? { facts: factsForModel(ctx.facts), post: ctx.post.text, destination: { forModel: ALL_DESTINATIONS[ctx.destination].forModel, url: displayUrl(destinationUrl(ctx.destination)) } } : {}),
   });
