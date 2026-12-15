@@ -247,3 +247,54 @@ export function voiceEnd(storyboard: Pick<Storyboard, "scenes">, lineSeconds: Ar
 export function planVoiceUrl(url: string, plan: number, pathname: string): string {
   return `${url}${url.includes("?") ? "&" : "?"}plan=${plan}&v=${encodeURIComponent(pathname.slice(-16))}`;
 }
+
+// --- Burned-in captions (rapport studio vidéo, piste 5) -----------------------
+
+/** Words shown at once in a caption: short enough to read at a glance. */
+export const CAPTION_WORDS = 7;
+
+/** A line cut into caption chunks: at punctuation when it can, else every few words. Pure, tested. */
+export function captionChunks(line: string, most = CAPTION_WORDS): string[] {
+  const out: string[] = [];
+  let current: string[] = [];
+  for (const w of line.split(/\s+/).filter(Boolean)) {
+    current.push(w);
+    const ends = /[.!?…;:,]$/.test(w);
+    if (current.length >= most || (ends && current.length >= Math.ceil(most / 2))) {
+      out.push(current.join(" "));
+      current = [];
+    }
+  }
+  if (current.length) {
+    // A last word or two joins the chunk before rather than standing alone.
+    if (current.length <= 2 && out.length) out[out.length - 1] = `${out[out.length - 1]} ${current.join(" ")}`;
+    else out.push(current.join(" "));
+  }
+  return out;
+}
+
+/**
+ * The caption on screen at time t: the chunk of the line being heard, each
+ * chunk shown for its share of the line's real length (or of its estimated
+ * one for a voice read in one block). Null when nothing is said, or when
+ * the video has no voice. Pure, tested.
+ */
+export function captionAt(storyboard: Pick<Storyboard, "scenes" | "voice" | "noVoice">, t: number): string | null {
+  if (!storyboard.voice || storyboard.noVoice) return null;
+  const lines = planLines(storyboard);
+  const secs = lines.map((line, i) => (line ? (storyboard.voice?.lines?.[i]?.seconds ?? words(line) / WORDS_PER_SECOND) : null));
+  const starts = lineStarts(storyboard, secs);
+  for (const [i, start] of starts.entries()) {
+    const length = secs[i];
+    if (start === null || !length || t < start || t >= start + length) continue;
+    const chunks = captionChunks(lines[i]!);
+    const total = chunks.reduce((n, c) => n + words(c), 0);
+    let at = start;
+    for (const c of chunks) {
+      at += (length * words(c)) / total;
+      if (t < at) return c;
+    }
+    return chunks[chunks.length - 1] ?? null;
+  }
+  return null;
+}

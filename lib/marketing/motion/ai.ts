@@ -5,6 +5,7 @@ import type { MarketingKind } from "@/lib/marketing/plan";
 import { AUDIT_CRITERIA, AUDIT_GROUPS, AUDIT_SCHEMA, type AuditResult, type CorrectedScene, applyCorrections, auditBrief } from "./audit";
 import { MUSIC_KEYS, type MusicKey } from "./music";
 import { CUT_KEYS, CUT_REASONS, MAX_SHOTS, MAX_SCENES, MAX_TOTAL_SECONDS, MIN_SCENES, MOTION_FORMATS, type MotionFormat, type RawScene, SCENE_MAX_SECONDS, SCENE_MIN_SECONDS, SCENE_TYPES, type Storyboard, TONE_KEYS, TONES, normalizeStoryboard } from "./storyboard";
+import { FORMAT_RULES } from "./formats";
 import { TONE_MUSIC, TRANSITIONS } from "./style";
 
 /**
@@ -112,6 +113,7 @@ export async function writeStoryboard(input: StoryboardInput): Promise<{ ok: tru
 export function stagingRules(format: MotionFormat = "vertical"): string {
   return [
   `Tu es réalisateur de courtes vidéos pour la marque, ici au format ${MOTION_FORMATS[format].label}. Tu penses d'abord une idée de mise en scène, puis tu la découpes plan par plan. Les effets viennent après l'idée, jamais avant.`,
+  `Où elle sera vue : ${FORMAT_RULES[format].platforms}. ${FORMAT_RULES[format].advice}`,
   "Principe de mise en scène : un geste ou un détail attire l'œil, le mouvement révèle le personnage, la démonstration répond au problème posé, puis le retour au personnage donne un sens humain au résultat. C'est un principe, pas un ordre de plans : crée tes propres personnages, situations, images et transitions. N'emprunte rien à une publicité existante.",
   "La vidéo peut accélérer, respirer, changer de registre ou ménager une surprise. Un silence, une réaction ou un changement d'échelle peuvent faire autant qu'un effet graphique. Aucun ordre de scènes n'est obligatoire et aucune recette ne s'applique à tous les sujets.",
   `Le ton se choisit d'après le sujet : ${TONE_KEYS.map((t) => `${t} (${TONES[t]})`).join(", ")}. L'humour est facultatif. Quand il est là, il vient d'une situation que le public reconnaît ; on rit d'une situation, jamais d'une personne, ni du public, ni d'un candidat. Pas de peur, pas de moquerie.`,

@@ -1,5 +1,7 @@
 import { BRAND_COLORS, type BrandColors, rgbOf } from "../brand";
-import { CISSP_DOMAINS, type Risk, type Scene, type Storyboard, type Trend } from "./storyboard";
+import { FORMAT_RULES } from "./formats";
+import { CISSP_DOMAINS, MOTION_FORMATS, type MotionFormat, type Risk, type Scene, type Storyboard, type Trend } from "./storyboard";
+import { captionAt } from "./voice";
 import { type Accent, type Entrance, type SceneStyle, type Transition, type VideoStyle, rng, stagedStyle } from "./style";
 import { clamp01, countUp, draftTiming, easeOut, paceFor, sceneAt, stagger, wrapWords } from "./timeline";
 
@@ -29,7 +31,8 @@ type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 type Word = { text: string; green: boolean };
 type Box = { x: number; y: number; w: number; h: number };
 /** What every scene template receives. */
-type Frame = { box: Box; u: number; local: number; duration: number; w: number; h: number; k: number; st: SceneStyle; t: number; fitted?: boolean; still?: boolean; clip?: ClipFrame | null };
+/** w is the frame's size unit (its shorter side: the width but in 16:9), fw its full width. */
+type Frame = { box: Box; u: number; local: number; duration: number; w: number; fw?: number; h: number; k: number; st: SceneStyle; t: number; fitted?: boolean; still?: boolean; clip?: ClipFrame | null };
 
 /**
  * The palette of the frame being drawn. The templates read C and the soft
@@ -2017,7 +2020,10 @@ function sceneDraft(ctx: Ctx, scene: Extract<Scene, { type: "draft" }>, f: Frame
  * what the plan must show, so the cut can be judged before paying for it.
  */
 function sceneShot(ctx: Ctx, scene: Extract<Scene, { type: "shot" }>, f: Frame) {
-  const { u, local, w, h, k } = f;
+  const { u, local, h, k } = f;
+  // The filmed plan fills the whole frame (fw); its caption is sized on the frame's unit.
+  const w = f.fw ?? f.w;
+  const tw = f.w;
   if (f.clip) {
     const scale = Math.max(w / f.clip.width, h / f.clip.height) * (1 + 0.04 * clamp01(local / Math.max(1, f.duration)));
     const dw = f.clip.width * scale;
@@ -2048,7 +2054,7 @@ function sceneShot(ctx: Ctx, scene: Extract<Scene, { type: "shot" }>, f: Frame) 
   ctx.fillRect(0, h * 0.55, w, h * 0.45);
   if (!scene.caption) return;
   const box = { x: 70 * u, y: h * 0.66, w: w - 140 * u, h: h * 0.14 };
-  const c = fit(ctx, plain(scene.caption), 0.058 * w * k, box.w, box.h, 700, TEXT_FONT, 1.18);
+  const c = fit(ctx, plain(scene.caption), 0.058 * tw * k, box.w, box.h, 700, TEXT_FONT, 1.18);
   ctx.save();
   ctx.shadowColor = "rgba(0,0,0,0.55)";
   ctx.shadowBlur = 18 * u;
@@ -2274,7 +2280,7 @@ function drawClip(ctx: Ctx, frame: ClipFrame, w: number, h: number, alpha: numbe
  */
 export function drawFrame(ctx: Ctx, storyboard: Storyboard, kit: MotionKit, width: number, height: number, t: number, clipFrame?: (sceneIndex: number) => ClipFrame | null) {
   setPalette(kit);
-  const u = width / 1080;
+  const { u, unit, box, k, band } = frameLayout(storyboard, width, height, false);
   const vs = videoStyle(storyboard);
   PACE = vs.pace ?? 1;
   const clock = sceneAt(storyboard.scenes.map((s) => s.seconds), t);
@@ -2285,11 +2291,6 @@ export function drawFrame(ctx: Ctx, storyboard: Storyboard, kit: MotionKit, widt
   const foreground = scene?.type === "shot";
   const clip = scene?.clip ? clipFrame?.(clock.index) ?? null : null;
   const st = vs.scenes[clock.index];
-  const pad = 80 * u;
-  const top = (height > width ? 200 : 110) * u;
-  const bottom = height - pad - 78 * u - 90 * u;
-  const box = { x: pad, y: top, w: width - 2 * pad, h: bottom - top };
-  const k = height >= width * 1.5 ? 1.18 : 1;
   // How the plan comes in (Ben, 11/12): the first plan too when its entrance is set by hand. A masking
   // entrance (circle, shutter, slats) uncovers the new plan over the previous one, held on its last frame.
   const mask = Boolean(st && MASKING.has(st.transition));
@@ -2303,7 +2304,7 @@ export function drawFrame(ctx: Ctx, storyboard: Storyboard, kit: MotionKit, widt
     if (prev.type !== "shot" || pclip) {
       ctx.save();
       if (pclip && prev.type !== "shot") drawClip(ctx, pclip, width, height, 1);
-      drawScene(ctx, prev, { box, u, local: prev.seconds, duration: prev.seconds, w: width, h: height, k, st: pst, t, clip: pclip });
+      drawScene(ctx, prev, { box, u, local: prev.seconds, duration: prev.seconds, w: unit, fw: width, h: height, k, st: pst, t, clip: pclip });
       ctx.restore();
     }
   }
@@ -2321,7 +2322,7 @@ export function drawFrame(ctx: Ctx, storyboard: Storyboard, kit: MotionKit, widt
     }
     applyOut(ctx, vs.scenes[clock.index + 1]?.transition, easeOut(clock.exit), width, height, u);
     applyCamera(ctx, st.camera, clock.duration ? clock.local / clock.duration : 0, width, height, u);
-    drawScene(ctx, scene, { box, u, local: clock.local, duration: clock.duration, w: width, h: height, k, st, t, clip });
+    drawScene(ctx, scene, { box, u, local: clock.local, duration: clock.duration, w: unit, fw: width, h: height, k, st, t, clip });
     ctx.restore();
     if (foreground) drawFooter(ctx, kit, width, height, u, clock.progress);
     if (overlay) {
@@ -2330,6 +2331,67 @@ export function drawFrame(ctx: Ctx, storyboard: Storyboard, kit: MotionKit, widt
       ctx.restore();
     }
   }
+  if (band) drawCaption2(ctx, captionAt(storyboard, t), band, u);
+  ctx.restore();
+}
+
+/**
+ * Where a frame's scene sits (rapport studio vidéo, piste 5): sizes follow
+ * the frame's shorter side, so 16:9 reads like the others; with captions,
+ * the scene leaves them a band above the footer, inside the zone the
+ * platform's interface leaves free. Without captions, every format keeps
+ * the layout it always had.
+ */
+function frameLayout(storyboard: Storyboard, width: number, height: number, still: boolean) {
+  const unit = Math.min(width, height);
+  const u = unit / 1080;
+  const pad = 80 * u;
+  const top = (still ? 150 : height > width ? 200 : 110) * u;
+  const bottom = height - pad - 78 * u - 90 * u;
+  const k = height >= width * 1.5 ? 1.18 : 1;
+  if (!storyboard.subtitles || still) return { u, unit, k, band: null, box: { x: pad, y: top, w: width - 2 * pad, h: bottom - top } };
+  const safe = FORMAT_RULES[formatOf(width, height)].safe;
+  const left = Math.max(pad, safe.left * width);
+  const right = Math.max(pad, safe.right * width);
+  const bandH = 130 * u;
+  const bandBottom = Math.min(height - pad - 78 * u - 24 * u, height * (1 - safe.bottom));
+  const band = { x: left, y: bandBottom - bandH, w: width - left - right, h: bandH };
+  return { u, unit, k, band, box: { x: left, y: top, w: width - left - right, h: Math.min(bottom, band.y - 20 * u) - top } };
+}
+
+/** The format a canvas size draws: the one of the nearest shape. */
+function formatOf(width: number, height: number): MotionFormat {
+  const ratio = width / height;
+  return (Object.keys(MOTION_FORMATS) as MotionFormat[]).reduce((best, f) => (Math.abs(MOTION_FORMATS[f].width / MOTION_FORMATS[f].height - ratio) < Math.abs(MOTION_FORMATS[best].width / MOTION_FORMATS[best].height - ratio) ? f : best));
+}
+
+/** A burned-in caption: the words being heard, on a dark band in the brand's colours, at most two lines. */
+function drawCaption2(ctx: Ctx, text: string | null, band: Box, u: number) {
+  if (!text) return;
+  let size = 42 * u;
+  let lines: string[] = [];
+  for (;;) {
+    ctx.font = `700 ${Math.round(size)}px "${TEXT_FONT}", system-ui, sans-serif`;
+    lines = wrapWords(plain(text), band.w - 60 * u, (q) => ctx.measureText(q).width, size * 0.26).map((l) => l.map((wd) => wd.text).join(" "));
+    if (lines.length <= 2 || size <= 28 * u) break;
+    size *= 0.9;
+  }
+  lines = lines.slice(0, 2);
+  const lh = size * 1.22;
+  const widest = Math.max(...lines.map((l) => ctx.measureText(l).width));
+  const pw = Math.min(band.w, widest + 56 * u);
+  const ph = lines.length * lh + 28 * u;
+  const x = band.x + (band.w - pw) / 2;
+  const y = band.y + band.h - ph;
+  ctx.save();
+  ctx.globalAlpha = 1;
+  roundRect(ctx, x, y, pw, ph, 18 * u);
+  ctx.fillStyle = `${NIGHT_SOFT}0.82)`;
+  ctx.fill();
+  ctx.fillStyle = C.paper;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+  lines.forEach((l, i) => ctx.fillText(l, band.x + band.w / 2, y + 14 * u + size * 0.92 + i * lh));
   ctx.restore();
 }
 
@@ -2355,7 +2417,7 @@ export function drawSceneStill(ctx: Ctx, storyboard: Storyboard, kit: MotionKit,
 
 function drawStill(ctx: Ctx, storyboard: Storyboard, kit: MotionKit, width: number, height: number, index: number, paged: boolean) {
   setPalette(kit);
-  const u = width / 1080;
+  const { u, unit, box, k } = frameLayout(storyboard, width, height, true);
   const vs = videoStyle(storyboard);
   PACE = vs.pace ?? 1;
   const scene = storyboard.scenes[index];
@@ -2368,12 +2430,9 @@ function drawStill(ctx: Ctx, storyboard: Storyboard, kit: MotionKit, width: numb
   drawBackground(ctx, width, height, index * 3.1, progress, vs);
   drawFooter(ctx, kit, width, height, u, progress);
   const pad = 80 * u;
-  const top = 150 * u;
-  const bottom = height - pad - 78 * u - 90 * u;
-  const box = { x: pad, y: top, w: width - 2 * pad, h: bottom - top };
   // Settled: every part of the scene has arrived; no camera, no transition.
   const settled = { ...st, entrance: st.entrance === "type" ? ("rise" as const) : st.entrance };
-  drawScene(ctx, scene, { box, u, local: scene.seconds + 4, duration: scene.seconds, w: width, h: height, k: height >= width * 1.5 ? 1.18 : 1, st: settled, t: index * 3.1, still: true });
+  drawScene(ctx, scene, { box, u, local: scene.seconds + 4, duration: scene.seconds, w: unit, fw: width, h: height, k, st: settled, t: index * 3.1, still: true });
   if (!paged) {
     ctx.restore();
     return;
