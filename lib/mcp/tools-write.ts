@@ -17,10 +17,11 @@ import { prisma } from "@/lib/db";
 import { sendAdminTestEmail } from "@/lib/health/test-email";
 import { ALL_DESTINATIONS, ALL_PILLARS, CHANNELS, FORMATS } from "@/lib/marketing/plan";
 import { MUSIC_KEYS } from "@/lib/marketing/motion/music";
-import { MOTION_FORMAT_KEYS, SCENE_TYPES } from "@/lib/marketing/motion/storyboard";
+import { MAX_SCENES, MAX_TOTAL_SECONDS, MOTION_FORMAT_KEYS, MOTION_FORMATS, SCENE_TYPES, TONE_KEYS, TONES } from "@/lib/marketing/motion/storyboard";
+import { treatmentPlans } from "@/lib/marketing/motion/staging";
 import { loadVideoArticle } from "@/lib/marketing/motion/article";
 import { minimaxEnabled } from "@/lib/minimax";
-import { type AnimationView, addVoiceover, createAnimation, expireStaleRenders, produceFinalVideo, generateShots, getAnimation, headlessRenderEnabled, listAnimations, requestRender, restyleAnimation, updateAnimation, animationVersions } from "@/lib/marketing/motion/server";
+import { type AnimationView, addVoiceover, auditAnimation, createAnimation, expireStaleRenders, produceFinalVideo, generateShots, getAnimation, headlessRenderEnabled, listAnimations, proposeTreatments, requestRender, restyleAnimation, stageTreatment, updateAnimation, animationVersions } from "@/lib/marketing/motion/server";
 import { planPost, scheduleDay } from "@/lib/marketing/schedule";
 import { producerRefusal } from "@/lib/production/permission";
 import { getMission, listMissions, receiveMission, renderMission } from "@/lib/production/server";
@@ -402,26 +403,34 @@ export const animations = defineTool({
   name: "animations",
   title: "Vidéos animées (motion design)",
   description: [
-    "Vidéos animées aux couleurs de la marque (CISSP Bootcamp ou Bâtisseur IA, selon la cohorte) : une idée de mise en scène découpée plan par plan, avec textes, schémas, éléments du produit et plans filmés (MiniMax, personnes fictives) quand le sujet s'y prête, et une phrase de voix off par plan. Chaque vidéo a son propre style (fond animé, transitions, apparition des textes, mise en page) tiré de sa graine : deux vidéos ne se ressemblent pas.",
-    "create : l'IA de rédaction écrit le scénario à partir d'un post (postId), d'un article de blog publié ou programmé (blogPostId : le short raconte l'article et son appel à l'action mène à lui ; cohortId facultatif pour les faits de l'offre) ou d'une consigne (brief + cohortId, destination facultative) ; format vertical (TikTok, statuts), square (groupes) ou portrait (LinkedIn) ; footage: true = « Les deux » : Claude décrit aussi un plan MiniMax (une personne, un lieu, un détail ou un objet, selon le sujet) derrière 1 à 3 scènes et les clips sont lancés aussitôt (chacun facturé par MiniMax) ; render: true avec un postId ou un blogPostId = « Produire la vidéo finale » : l'application enchaîne seule les plans MiniMax (footage, par défaut si MiniMax est configuré), la voix off (voice, par défaut), puis le montage MP4 dès que les plans sont prêts (5 à 10 minutes, un plan raté est laissé de côté) ; suivre avec get jusqu'au statut ready. Sans postId, render lance le rendu (refusé tant que les clips ne sont pas prêts).",
+    "Vidéos animées aux couleurs de la marque (CISSP Bootcamp ou Bâtisseur IA, selon la cohorte ou l'article) : une idée de mise en scène découpée plan par plan, avec textes, schémas, éléments du produit et plans filmés (MiniMax, personnes fictives) quand le sujet s'y prête, une phrase de voix off par plan et ce qu'on doit voir à chaque moment. Chaque vidéo a son propre style (fond animé, transitions, apparition des textes, mise en page) tiré de sa graine, et un rythme qui suit son ton : deux vidéos ne se ressemblent pas.",
+    `Formats : ${MOTION_FORMAT_KEYS.map((f) => `${f} (${MOTION_FORMATS[f].label})`).join(", ")}.`,
+    "create : le réalisateur (IA de rédaction) écrit la mise en scène à partir d'un post (postId), d'un article de blog publié ou programmé (blogPostId : le short raconte l'article et son appel à l'action mène à lui ; cohortId facultatif pour les faits de l'offre) ou d'une consigne (brief + cohortId, destination facultative) ; footage: true = plans filmés MiniMax décrits et lancés aussitôt (chacun facturé par MiniMax), sinon des scènes animées seulement ; render: true avec un postId ou un blogPostId = « Produire la vidéo finale » : l'application enchaîne seule les plans MiniMax (footage, par défaut si MiniMax est configuré), la voix off (voice, par défaut), puis le montage MP4 dès que les plans sont prêts (5 à 10 minutes, un plan raté est laissé de côté) ; suivre avec get jusqu'au statut ready. Sans postId ni blogPostId, render lance le rendu (refusé tant que les clips ne sont pas prêts). Les sous-titres incrustés sont mis par défaut là où la plateforme le demande.",
+    "treatments (postId, count 1 à 3, brief facultatif) : comme le Studio, propose 1 à 3 mises en scène réellement différentes d'un post, gardées sur le post, rien n'est créé ; stage (postId, index à partir de 0, format facultatif) : monte la mise en scène choisie telle quelle en brouillon.",
+    "audit (id) : le directeur de création juge les mots de la vidéo (quatre groupes notés de 0 à 10, avant et après correction) et propose une version corrigée ; apply: true l'enregistre (un rendu existant redevient brouillon), sinon rien n'est changé.",
     "shots : lance les clips MiniMax des scènes qui décrivent un plan (champ shot) et n'ont pas de clip, ou des scènes sceneIndexes ; 3 au plus par appel. Dans edit, sceneFields peut changer shot (anglais) ou clip (n° d'un clip prêt, voir get › available ; null = fond de la marque).",
-    `edit : remplace le titre, le format, la musique (music : calme, dynamique, inspirant ou none ; libre de droits, composée par l'application) ou toutes les scènes (scenes, 3 à 8, la dernière de type cta, 1 à 10 s chacune (10 s pour un plan chargé en texte), 40 s en tout) ; ou change une scène (sceneIndex + sceneFields). Types : ${Object.entries(SCENE_TYPES).map(([k, v]) => `${k} (${v})`).join(" ; ")}. Champs : hook et statement {text, keyword} ; figure {value, label} ; list {title, items[]} ; product {title, caption, heading, rows[], button} ; steps {title, items[] (3 à 5)} ; messages {title, items[] (2 à 4)} ; beforeafter {title, items[] (avant), rows[] (après)} ; riskmatrix {title, cells[] ({label, likelihood 1-3, impact 1-3}, 1 à 3), caption} ; chart {title, items[] (repères, 3 à 6), trend (up, down, plateau, dip), caption} ; compare {title, label, heading, items[], rows[]} ; timeline {title, items[] (moments), rows[] (repères dans le temps)} ; decision {title (question), items[] (options), rows[] (conséquences), answer (n° de la bonne option)} ; domains {title, answer (domaine CISSP 1-8), caption} ; flow {title, items[] (3 à 5 étapes), caption} ; dashboard {title, items[] (3 ou 4 tâches), caption} ; inbox {title, items[] (3 à 5 messages), caption} ; cta {text, button, url} ; tous {type, seconds}. Un rendu existant redevient brouillon.`,
+    `edit : remplace le titre, le format, la musique (music : calme, dynamique, inspirant ou none ; libre de droits, composée par l'application), le concept (concept : {treatment, tone} ; tone ${TONE_KEYS.map((t) => `${t} (${TONES[t]})`).join(", ")} ; le ton règle le rythme, les transitions et la musique par défaut), la voix (noVoice: true = sans voix off), les sous-titres (subtitles) ou toutes les scènes (scenes, 3 à ${MAX_SCENES}, la dernière de type cta, 1 à 10 s chacune, ${MAX_TOTAL_SECONDS} s en tout) ; ou change une scène (sceneIndex + sceneFields). Types : ${Object.entries(SCENE_TYPES).map(([k, v]) => `${k} (${v})`).join(" ; ")}. Champs : hook et statement {text, keyword} ; figure {value, label} ; list {title, items[]} ; product {title, caption, heading, rows[], button} ; steps {title, items[] (3 à 5)} ; messages {title, items[] (2 à 4)} ; beforeafter {title, items[] (avant), rows[] (après)} ; riskmatrix {title, cells[] ({label, likelihood 1-3, impact 1-3}, 1 à 3), caption} ; chart {title, items[] (repères, 3 à 6), trend (up, down, plateau, dip), caption} ; compare {title, label, heading, items[], rows[]} ; timeline {title, items[] (moments), rows[] (repères dans le temps)} ; decision {title (question), items[] (options), rows[] (conséquences), answer (n° de la bonne option)} ; domains {title, answer (domaine CISSP 1-8), caption} ; flow {title, items[] (3 à 5 étapes), caption} ; dashboard {title, items[] (3 ou 4 tâches), caption} ; inbox {title, items[] (3 à 5 messages), caption} ; draft {title, text, label, caption} ; shot {caption, shot} ; cta {text, button, url} ; tous {type, seconds, beat {see (ce qu'on doit voir et pourquoi), action, reveal, cut}, audio {line (la phrase de la voix sur ce plan), silence}, transition}. Un rendu existant redevient brouillon.`,
     "restyle : même texte, nouveau style (nouvelle graine) ; un rendu existant redevient brouillon. versions (id, count 1 à 3, 2 par défaut) : crée des copies avec les mêmes textes et des styles nettement différents (autre fond, autre entrée), en brouillon sur le même post.",
-    "render : fabrique le MP4 sans personne (navigateur sans écran, 2 à 5 minutes) ; suivre avec get. get / list (postId facultatif) : scénario, statut (draft, rendering, ready, failed), lien de l'éditeur et du MP4 (session admin).",
-    "voice (id) : ajoute la voix off (MiniMax lit les textes des scènes, mixée sous la musique au rendu) ; à faire avant render, ou relancer render ensuite. La voix off est aussi lue automatiquement quand les textes changent (edit) et avant chaque rendu, sauf si le scénario porte noVoice: true. create accepte aussi voice: true (voix off avant le rendu).",
-    "Le rendu produit aussi le carrousel (PDF, une page par scène) pour LinkedIn. Rien n'est publié ici : pour publier la vidéo ou le carrousel avec son post, schedule_post (animationId, carousel) ou produce_and_schedule.",
+    "render : fabrique le MP4 sans personne (navigateur sans écran, 2 à 5 minutes) ; suivre avec get. get / list (postId ou blogPostId facultatif) : scénario, statut (draft, rendering, ready, failed), lien de l'éditeur et du MP4 (session admin).",
+    "voice (id) : lit la voix off plan par plan (MiniMax lit la phrase de voix de chaque plan, chaque plan prend la durée de sa phrase, la musique baisse sous la voix) ; à faire avant render, ou relancer render ensuite. La voix off est aussi lue automatiquement quand les textes changent (edit) et avant chaque rendu, sauf si le scénario porte noVoice: true. create accepte aussi voice: true (voix off avant le rendu).",
+    "Le rendu produit aussi le carrousel (PDF, une page par scène) pour LinkedIn. Les images fixes d'une scène se font depuis l'éditeur de l'admin (il faut un navigateur pour les dessiner). Rien n'est publié ici : pour publier la vidéo ou le carrousel avec son post, schedule_post (animationId, carousel) ou produce_and_schedule.",
     "Production pour une autre marque (EBOS, contrats canoniques production-mission.v1 et brand-kit.v1) : permission « production pour une autre marque » accordée par Ben nécessaire (jamais pour une application « Agrégats seulement »). mission : la mission (mission), la charte de la marque telle que publiée (brand_kit, son empreinte sha256 canonique doit être celle de la mission) et, facultatif, le profil motion (motion_profile : couleurs produit, mascotte, scènes produit, sols ; adaptation de ce moteur, hors contrat). Avant tout appel payant, l'application vérifie le catalogue EBOS (marque, fournisseur formations/animations), la version et l'empreinte de la charte, les faits (produit propriétaire de la marque, pas datés après la mission) et les fichiers de la charte (https public) ; sinon rien n'est produit. Le même mission_id n'est produit qu'une fois (même contenu : la mission telle qu'elle est ; autre contenu : refusé). La vidéo est écrite avec la charte et les seuls faits de la marque (aucun autre chiffre à l'écran, ni plans MiniMax ni voix off) ; rien n'est rendu à la réception. mission_render (missionId) : sans accept_cost, le coût du rendu (en partie inconnu, jamais présenté comme nul) sans rien lancer ; avec accept_cost: true, lance le rendu une fois. Une fois rendue, la vidéo attend la validation de Ben (Demandes, « Livraison d'une vidéo à une autre marque ») ; elle n'est jamais programmée ni publiée sur les canaux de CISSP Bootcamp. mission_get (missionId) : la mission canonique à jour (status, asset_ref opaque, cost) et le suivi. missions (brand facultatif) : les dernières missions. Une vidéo de mission ne passe ni par render, shots, voice, versions ni restyle.",
   ].join(" "),
   level: "write",
   input: z.object({
-    action: z.enum(["create", "edit", "render", "get", "list", "shots", "restyle", "versions", "voice", "mission", "mission_render", "mission_get", "missions"]),
+    action: z.enum(["create", "edit", "render", "get", "list", "shots", "restyle", "versions", "voice", "treatments", "stage", "audit", "mission", "mission_render", "mission_get", "missions"]),
     mission: z.record(z.string(), z.unknown()).optional().describe("mission : la mission production-mission.v1"),
     brand_kit: z.record(z.string(), z.unknown()).optional().describe("mission : la charte brand-kit.v1 de la marque visée, telle que publiée"),
     motion_profile: z.record(z.string(), z.unknown()).optional().describe("mission : profil motion facultatif de la marque (hors contrat EBOS)"),
     accept_cost: z.boolean().optional().describe("mission_render : true pour lancer le rendu après avoir lu son coût"),
     missionId: z.string().trim().min(3).max(80).optional().describe("mission_render, mission_get : mission_id"),
     brand: z.string().trim().max(40).optional().describe("missions : filtrer par marque"),
-    count: z.number().int().min(1).max(3).optional().describe("versions : nombre de copies (2 par défaut)"),
+    count: z.number().int().min(1).max(3).optional().describe("versions : nombre de copies (2 par défaut) ; treatments : nombre de mises en scène (3 par défaut)"),
+    index: z.number().int().min(0).max(2).optional().describe("stage : la mise en scène à monter, à partir de 0 (voir treatments)"),
+    apply: z.boolean().optional().describe("audit : enregistrer la version corrigée"),
+    noVoice: z.boolean().optional().describe("edit : true = sans voix off (la vidéo garde sa musique) ; false = voix lue de nouveau"),
+    subtitles: z.boolean().optional().describe("edit : sous-titres incrustés, calés sur la voix"),
+    concept: z.object({ treatment: z.string().trim().min(1).max(200), tone: z.enum(TONE_KEYS) }).optional().describe("edit : l'idée de mise en scène en une phrase et son ton"),
     id: z.number().int().positive().optional().describe("Animation (edit, restyle, render, get)"),
     postId: z.number().int().positive().optional(),
     blogPostId: z.number().int().positive().optional().describe("create / list : un article de blog publié ou programmé que le short raconte (son adresse est dans l'appel à l'action)"),
@@ -434,13 +443,13 @@ export const animations = defineTool({
     voice: z.boolean().optional().describe("create : ajouter la voix off avant le rendu"),
     sceneIndexes: z.array(z.number().int().min(0).max(9)).max(3).optional().describe("shots : scènes dont lancer le clip, à partir de 0"),
     title: z.string().trim().min(1).max(120).optional(),
-    scenes: z.array(z.record(z.string(), z.unknown())).max(8).optional().describe("edit : toutes les scènes, dans l'ordre"),
+    scenes: z.array(z.record(z.string(), z.unknown())).max(MAX_SCENES).optional().describe("edit : toutes les scènes, dans l'ordre"),
     sceneIndex: z.number().int().min(0).max(9).optional().describe("edit : numéro de la scène à changer, à partir de 0"),
     sceneFields: z.record(z.string(), z.unknown()).optional().describe("edit : champs de la scène sceneIndex à remplacer"),
     music: z.enum(MUSIC_KEYS).optional().describe("edit : musique libre de droits composée par l'application (calme, dynamique, inspirant) ou none"),
     sfx: z.boolean().optional().describe("edit : bruitages calés sur l'animation (souffle aux transitions, clic à l'arrivée d'un point, carillon à la révélation), sous la musique ; activés par défaut à la création"),
   }),
-  run: async ({ action, id, postId, blogPostId, cohortId, brief, destination, format, render, footage, voice, sceneIndexes, title, scenes, sceneIndex, sceneFields, music, count, sfx, mission, brand_kit, motion_profile, accept_cost, missionId, brand }, { clientId, clientName, now }) => {
+  run: async ({ action, id, postId, blogPostId, cohortId, brief, destination, format, render, footage, voice, sceneIndexes, title, scenes, sceneIndex, sceneFields, music, count, sfx, mission, brand_kit, motion_profile, accept_cost, missionId, brand, index, apply, noVoice, subtitles, concept }, { clientId, clientName, now }) => {
     if (action === "mission" || action === "mission_render") {
       // A write for another brand: Ben's grant, checked at every call, never an aggregates client.
       const refusal = await producerRefusal(clientId);
@@ -471,6 +480,18 @@ export const animations = defineTool({
     if (action === "list") {
       await expireStaleRenders(now);
       return { animations: (await listAnimations({ postId, blogPostId })).map((a) => ({ id: a.id, postId: a.postId, blogPostId: a.blogPostId, titre: a.title, format: a.format, statut: a.status, scenes: a.storyboard.scenes.length })), renduAutomatique: headlessRenderEnabled() };
+    }
+    if (action === "treatments") {
+      if (!postId) throw new ToolError("postId requis.");
+      const r = await proposeTreatments({ postId, count: count ?? 3, brief });
+      if (!r.ok) throw new ToolError(r.error);
+      return { miseEnScene: r.treatments.map((t, i) => ({ index: i, titre: t.title, idee: t.storyboard.concept?.treatment ?? "", ton: t.storyboard.concept?.tone ?? null, plans: treatmentPlans(t.storyboard) })), suite: "stage (postId, index) monte celle qui convient en brouillon." };
+    }
+    if (action === "stage") {
+      if (!postId || index === undefined) throw new ToolError("postId et index requis.");
+      const r = await stageTreatment({ postId, index, format, createdBy: `mcp:${clientName}` });
+      if (!r.ok) throw new ToolError(r.error);
+      return { animation: animationLinks(r.animation) };
     }
     if (action === "create" && render && (postId || blogPostId)) {
       // One call, the finished MP4 (11/12): shots, voice-over and render chained by the app, as « Produire la vidéo finale ».
@@ -527,6 +548,17 @@ export const animations = defineTool({
       if (!r.ok) throw new ToolError(r.error);
       return r;
     }
+    if (action === "audit") {
+      const before = await getAnimation(id);
+      if (!before) throw new ToolError(`Aucune animation n°${id}.`);
+      const r = await auditAnimation(id, before.storyboard);
+      if (!r.ok) throw new ToolError(r.error);
+      const { storyboard, ...audit } = r.audit;
+      if (!apply || !audit.changed) return { audit, enregistre: false, ...(audit.changed ? { suite: "apply: true pour enregistrer la version corrigée." } : {}) };
+      const saved = await updateAnimation(id, { storyboard });
+      if (!saved.ok) throw new ToolError(saved.error);
+      return { audit, enregistre: true, animation: animationLinks(saved.animation) };
+    }
     const current = await getAnimation(id);
     if (!current) throw new ToolError(`Aucune animation n°${id}.`);
     let nextScenes: unknown[] | undefined = undefined;
@@ -539,8 +571,13 @@ export const animations = defineTool({
     }
     const nextMusic = music ?? current.storyboard.music ?? "none";
     const nextSfx = sfx ?? Boolean(current.storyboard.sfx);
-    const next = nextScenes || music || sfx !== undefined ? { scenes: nextScenes ?? current.storyboard.scenes, ...(nextMusic !== "none" ? { music: nextMusic } : {}), ...(current.storyboard.seed !== undefined ? { seed: current.storyboard.seed } : {}), ...(nextSfx ? { sfx: true } : {}), ...(current.external ? { noVoice: true } : {}) } : undefined;
-    if (next === undefined && !title && !format) throw new ToolError("Rien à changer : scenes, sceneIndex + sceneFields, music, sfx, title ou format.");
+    // The rest of the storyboard (concept, voice, noVoice, seed) is kept: an edit changes only what it names.
+    const kept = { ...current.storyboard, music: undefined, sfx: undefined };
+    // A video for another brand stays without voice (#193), whatever the edit asks.
+    const flags = { ...(concept ? { concept } : {}), ...(noVoice !== undefined ? { noVoice: noVoice || undefined } : {}), ...(subtitles !== undefined ? { subtitles: subtitles || undefined } : {}), ...(current.external ? { noVoice: true } : {}) };
+    const changes = nextScenes || music || sfx !== undefined || concept || noVoice !== undefined || subtitles !== undefined;
+    const next = changes ? { ...kept, ...flags, scenes: nextScenes ?? current.storyboard.scenes, ...(nextMusic !== "none" ? { music: nextMusic } : {}), ...(nextSfx ? { sfx: true } : {}) } : undefined;
+    if (next === undefined && !title && !format) throw new ToolError("Rien à changer : scenes, sceneIndex + sceneFields, music, sfx, concept, noVoice, subtitles, title ou format.");
     const r = await updateAnimation(id, { storyboard: next, title, format });
     if (!r.ok) throw new ToolError(r.error);
     return { ok: true, animation: animationLinks(r.animation) };
