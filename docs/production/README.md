@@ -72,7 +72,7 @@ action: "missions", brand: "ctffactory"
 
 - **Permission d'écriture distincte** : `mission` et `mission_render` exigent la permission « production pour une autre marque », accordée par Ben client par client (Admin › Prise MCP › Applications connectées ; `lib/production/permission.ts`). Elle est refusée à une application en lecture seule et à une application « Agrégats seulement » : le collecteur EBOS ne peut ni la recevoir ni s'en servir, même si elle a été accordée avant. Elle est revérifiée à chaque appel ; une vérification impossible refuse l'appel.
 - **Idempotence** : la même `mission_id` n'est produite qu'une fois. L'empreinte du contenu de la mission (`mission_sha256`, sans `status`, `asset_ref` ni `cost`) est gardée : même contenu, la mission est renvoyée telle qu'elle est (et son écriture est relancée si elle avait échoué, par un seul appel) ; autre contenu ou autre profil, refus.
-- **Coût avant rendu** : rien n'est rendu à la réception. `mission_render` sans `accept_cost` donne le coût du rendu sans rien lancer : aucun appel MiniMax (0), minutes de rendu et stockage non mesurés, donc total inconnu, jamais 0. Avec `accept_cost: true`, l'acceptation est journalisée, les chiffres à l'écran et les fichiers sont revérifiés, et le rendu est demandé une fois : un rendu en cours ou un MP4 déjà fait ne sont pas relancés.
+- **Coût avant rendu** : rien n'est rendu à la réception. `mission_render` sans `accept_cost` donne le coût du rendu sans rien lancer : aucun appel MiniMax (0), minutes de rendu et stockage non mesurés, donc total inconnu, jamais 0. Avec `accept_cost: true`, l'acceptation est journalisée, les chiffres à l'écran et les fichiers sont revérifiés, et le rendu est demandé une fois : un rendu en cours ou un MP4 déjà fait ne sont pas relancés, et deux acceptations simultanées ne lancent qu'un rendu.
 - Une vidéo de mission ne passe ni par `render`, `shots`, `voice`, `versions` ni `restyle`. Elle se modifie (`edit`) tant que la mission est `requested`, puis plus du tout.
 
 ## 5. Relais des fichiers de la marque
@@ -82,7 +82,7 @@ Le logo, les polices et la mascotte passent par le site (`/api/marketing/animati
 - **Adresse** : seulement les fichiers de la charte et du profil de la mission ; https, nom d'hôte (pas d'IP), port 443, sans identifiant, paramètre ni fragment, pas de nom local ou interne.
 - **Résolution DNS** : chaque adresse obtenue est vérifiée dans la résolution même du socket (privées, réservées, boucle locale, lien local, IPv6 locales, adresses IPv4 encapsulées). Un nom qui change entre la vérification et la connexion (DNS rebinding) est donc refusé aussi.
 - **Redirections** : jamais suivies.
-- **Taille** : 2 Mo au plus, contrôlés sur l'en-tête puis pendant la lecture.
+- **Taille et durée** : 2 Mo au plus, contrôlés sur l'en-tête puis pendant la lecture ; 15 secondes au plus pour toute la lecture, même si le serveur envoie ses octets un à un.
 - **Type** : celui annoncé et celui des premiers octets (PNG, WebP, SVG, police) doivent convenir à l'usage. La réponse porte `nosniff` et une CSP `sandbox`.
 - **Empreinte** : les premiers octets servis pour un fichier sont épinglés (sha256 sur la mission) ; d'autres octets plus tard sont refusés (409).
 

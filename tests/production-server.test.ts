@@ -19,7 +19,8 @@ const store = vi.hoisted(() => ({ missions: [] as Row[], animations: [] as Array
 const matches = vi.hoisted(() => (row: Record<string, unknown>, where: Record<string, unknown>) => Object.entries(where).every(([k, v]) => row[k] === v));
 const db = vi.hoisted(() => ({
   productionMission: {
-    findUnique: vi.fn(async ({ where }: { where: Record<string, unknown> }) => store.missions.find((m) => matches(m, where)) ?? null),
+    // A copy, as a database returns: a later write does not change a row already read.
+    findUnique: vi.fn(async ({ where }: { where: Record<string, unknown> }) => { const m = store.missions.find((x) => matches(x, where)); return m ? { ...m } : null; }),
     findUniqueOrThrow: vi.fn(async ({ where }: { where: Record<string, unknown> }) => store.missions.find((m) => matches(m, where))!),
     findMany: vi.fn(async () => store.missions),
     create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
@@ -30,12 +31,12 @@ const db = vi.hoisted(() => ({
     }),
     update: vi.fn(async ({ where, data }: { where: Record<string, unknown>; data: Record<string, unknown> }) => {
       const row = store.missions.find((m) => matches(m, where))!;
-      Object.assign(row, data);
+      Object.assign(row, data, { updatedAt: new Date() });
       return row;
     }),
     updateMany: vi.fn(async ({ where, data }: { where: Record<string, unknown>; data: Record<string, unknown> }) => {
       const rows = store.missions.filter((m) => matches(m, where));
-      rows.forEach((r) => Object.assign(r, data));
+      rows.forEach((r) => Object.assign(r, data, { updatedAt: new Date() }));
       return { count: rows.length };
     }),
   },
@@ -204,6 +205,14 @@ describe("render step", () => {
     store.animations[0]!.status = "ready";
     expect(await renderMission({ missionId: MID, acceptCost: true, client }, now)).toMatchObject({ ok: false, error: expect.stringContaining("déjà fait") });
     expect(motion.requestRender).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders once when two acceptances arrive at the same moment", async () => {
+    await receive();
+    const [a, b] = await Promise.all([renderMission({ missionId: MID, acceptCost: true, client }, now), renderMission({ missionId: MID, acceptCost: true, client }, now)]);
+    expect([a.ok, b.ok].filter(Boolean)).toHaveLength(1);
+    expect(motion.requestRender).toHaveBeenCalledTimes(1);
+    expect(store.missions[0]).toMatchObject({ status: "requested", error: null });
   });
 });
 

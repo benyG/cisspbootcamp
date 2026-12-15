@@ -112,15 +112,19 @@ export type Fetched = { ok: true; bytes: Uint8Array; type: string; sha256: strin
 /**
  * Reads a public https file: refused before any byte when the URL or one of
  * the addresses is not public; a redirect is an error (never followed); the
- * body stops at `maxBytes`. `lookup` and `get` are for tests.
+ * body stops at `maxBytes`; the whole read stops at `deadlineMs` (a server
+ * that answers a byte at a time cannot hold it open). `lookup` and `get`
+ * are for tests.
  */
-export function fetchPublic(url: string, opts: { maxBytes: number; timeoutMs?: number; lookup?: Lookup; get?: Get }): Promise<Fetched> {
+export function fetchPublic(url: string, opts: { maxBytes: number; timeoutMs?: number; deadlineMs?: number; lookup?: Lookup; get?: Get }): Promise<Fetched> {
   if (!isPublicAssetUrl(url)) return Promise.resolve({ ok: false, error: "Adresse refusée (https public sans paramètre attendu)." });
   return new Promise((resolve) => {
     let settled = false;
+    const timer: { deadline?: ReturnType<typeof setTimeout> } = {};
     const done = (r: Fetched) => {
       if (!settled) {
         settled = true;
+        clearTimeout(timer.deadline);
         resolve(r);
       }
     };
@@ -164,6 +168,10 @@ export function fetchPublic(url: string, opts: { maxBytes: number; timeoutMs?: n
       req.destroy();
       done({ ok: false, error: "Délai dépassé." });
     });
+    timer.deadline = setTimeout(() => {
+      req.destroy();
+      done({ ok: false, error: "Délai dépassé." });
+    }, opts.deadlineMs ?? 20_000);
     req.on("error", (e: NodeJS.ErrnoException) => done({ ok: false, error: e.code === "EPRIVATE" ? "Adresse non publique refusée." : "Réseau injoignable." }));
   });
 }

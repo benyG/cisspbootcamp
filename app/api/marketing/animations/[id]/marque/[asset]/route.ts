@@ -30,7 +30,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const profile = mission?.motionProfile ? motionProfileSchema.safeParse(mission.motionProfile) : null;
   const url = kit.success ? kitAssetUrl(kit.data, asset as BrandAsset, profile?.success ? profile.data : null) : null;
   if (!mission || !url) return new NextResponse("Pas de fichier pour cette marque", { status: 404 });
-  const got = await fetchPublic(url, { maxBytes: ASSET_MAX_BYTES, timeoutMs: 10_000 });
+  const got = await fetchPublic(url, { maxBytes: ASSET_MAX_BYTES, timeoutMs: 10_000, deadlineMs: 15_000 });
   if (!got.ok) return new NextResponse(`Fichier de la marque refusé : ${got.error}`, { status: 502 });
   if (!acceptedType(asset as BrandAsset, got.type) || !acceptedBytes(asset as BrandAsset, got.bytes)) return new NextResponse("Type de fichier inattendu", { status: 502 });
   const pin = pinVerdict(mission.assetsSha256, asset as BrandAsset, url, got.sha256);

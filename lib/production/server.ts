@@ -344,6 +344,9 @@ export async function renderMission(input: { missionId: string; acceptCost: bool
   }
   const outside = numbersOutsideFacts(sceneTexts(storyboard), (row.mission as ProductionMission).facts);
   if (outside.length) return { ok: false, error: `Chiffres absents des faits de la marque : ${outside.slice(0, 6).join(", ")}. Rien n'est rendu.` };
+  // One acceptance renders once: two calls at the same moment cannot both pass (optimistic claim on the row).
+  const claim = await prisma.productionMission.updateMany({ where: { id: row.id, status: "requested", updatedAt: row.updatedAt }, data: { error: "Rendu en cours de lancement." } });
+  if (!claim.count) return { ok: false, error: "Une autre demande de rendu de cette mission est en cours : rien n'est relancé." };
   await prisma.actionLog.create({ data: { type: "production_mission_render_accepted", payload: { missionId: row.missionId, animationId: row.animationId, by: `mcp:${input.client.clientName}`.slice(0, 80), estimate: { amount: estimate.amount, unknown: estimate.unknown } } } });
   const r = await requestRender(row.animationId, now);
   if (!r.ok) {

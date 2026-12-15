@@ -18,6 +18,21 @@ import { type Get, type Lookup, fetchPublic, guardedLookup, isPrivateAddress } f
 const kit = brandKitSchema.parse(JSON.parse(readFileSync("tests/fixtures/brand-kits/ctffactory.synthetic.json", "utf8")));
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
 
+/** A fake https.get that answers its headers and then a byte now and then, never ending. */
+function dribblingGet(): Get {
+  return ((_options: unknown, onResponse: (res: unknown) => void) => {
+    const req = new EventEmitter() as EventEmitter & { destroy: () => void };
+    let timer: ReturnType<typeof setInterval> | undefined;
+    req.destroy = () => clearInterval(timer);
+    queueMicrotask(() => {
+      const res = Object.assign(new PassThrough(), { statusCode: 200, headers: { "content-type": "image/png" } });
+      onResponse(res);
+      timer = setInterval(() => res.write(Buffer.from([0])), 5);
+    });
+    return req;
+  }) as unknown as Get;
+}
+
 /** A fake https.get: answers with a status, headers and body chunks, and records the options it was given. */
 function fakeGet(status: number, headers: Record<string, string>, chunks: Uint8Array[], seen: Array<Record<string, unknown>> = []): Get {
   return ((options: Record<string, unknown>, onResponse: (res: unknown) => void) => {
@@ -78,6 +93,10 @@ describe("brand files relayed for the drawing page", () => {
     expect(await fetchPublic("https://brand.example.test/logo.png", { maxBytes: 1000, get: fakeGet(302, { location: "http://169.254.169.254/" }, []) })).toMatchObject({ ok: false, error: expect.stringContaining("Redirection refusée") });
     expect(await fetchPublic("https://brand.example.test/logo.png", { maxBytes: 1000, get: fakeGet(404, {}, []) })).toMatchObject({ ok: false });
     expect(await fetchPublic("https://10.0.0.1/logo.png", { maxBytes: 1000, get: fakeGet(200, {}, [PNG]) })).toMatchObject({ ok: false, error: expect.stringContaining("Adresse refusée") });
+  });
+
+  it("stops a server that dribbles its file at the overall deadline", async () => {
+    expect(await fetchPublic("https://brand.example.test/a.png", { maxBytes: 1_000_000, deadlineMs: 60, get: dribblingGet() })).toMatchObject({ ok: false, error: "Délai dépassé." });
   });
 
   it("stops at the byte ceiling, declared or streamed", async () => {
