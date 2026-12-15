@@ -17,7 +17,7 @@ import { auditStoryboard, writeStoryboard, writeTreatments } from "./ai";
 import type { AuditResult } from "./audit";
 import type { MotionKit } from "./draw";
 import { distinctSeeds, newSeed, seedOf } from "./style";
-import { WORDS_PER_SECOND, fitPlansToVoice, lengthenLastPlan, narration, voiceDue } from "./voice";
+import { fitPlansToLines, fitPlansToVoice, lengthenLastPlan, planLines, secondsFor, voiceDue, voiceEnd, voiceKey } from "./voice";
 import { clipsStillComing, settleClips } from "./final";
 import { studioCut, treatmentsOf, type StoredTreatment, withTreatments } from "./staging";
 import { MAX_SHOTS, MOTION_FORMATS, type MotionFormat, type Storyboard, clipIds, displayUrl, formatForChannel, storyboardSchema } from "./storyboard";
@@ -498,30 +498,42 @@ export async function expireStaleRenders(now = new Date()): Promise<void> {
 }
 
 /**
- * Gives an animation its voice-over (lot 6): the scenes' words (voice.ts)
- * read by MiniMax, stored privately and referenced in the storyboard; the
- * render mixes it over the music. A failure leaves the video without voice,
- * never without its picture.
+ * Gives an animation its voice-over (lot 6; plan by plan since the rapport
+ * studio vidéo, piste 2): each plan's line is read on its own by MiniMax, so
+ * its real length is known; the plans are fitted to their lines (the
+ * estimated fitting stays as the safety net) and each line starts with its
+ * plan. MiniMax bills by character: the same words cost the same, in one
+ * call or in several. A failure leaves the video without voice, never
+ * without its picture.
  */
 export async function addVoiceover(id: number): Promise<Result<{ seconds: number }>> {
   const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { storyboard: true } });
   if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
   const parsed = storyboardSchema.safeParse(JSON.parse(row.storyboard));
   if (!parsed.success) return { ok: false, error: "Storyboard illisible." };
-  // Plans too short for their lines are lengthened first (Ben, 11/12): the voice is heard whole.
-  const fitted = fitPlansToVoice(parsed.data);
-  const text = narration(fitted);
-  if (!text) return { ok: false, error: "Rien à lire dans cette vidéo." };
-  const speech = await generateSpeech(text);
-  if (!speech.ok) return speech;
-  const file = await put(`marketing/voices/animation-${id}.mp3`, Buffer.from(speech.bytes), { access: "private", contentType: "audio/mpeg", addRandomSuffix: true });
-  const seconds = speech.seconds ?? Math.round((text.split(" ").length / WORDS_PER_SECOND) * 10) / 10;
-  // The real reading longer than the video: the last plan lasts until it ends, within its 10 s and the 40 s;
-  // beyond, the preview and the MP4 still wait for the voice (withVoiceRoom).
-  const end = lengthenLastPlan(fitted, seconds + 0.8);
+  // The safety net first: plans too short for their estimated lines are lengthened (Ben, 11/12).
+  const estimated = fitPlansToVoice(parsed.data);
+  const lines = planLines(estimated);
+  if (!lines.some(Boolean)) return { ok: false, error: "Rien à lire dans cette vidéo." };
+  const read: Array<{ pathname: string; seconds: number } | null> = [];
+  for (const [i, line] of lines.entries()) {
+    if (!line) {
+      read.push(null);
+      continue;
+    }
+    const speech = await generateSpeech(line);
+    if (!speech.ok) return { ok: false, error: `Voix off du plan ${i + 1} : ${speech.error}` };
+    const file = await put(`marketing/voices/animation-${id}-plan-${i + 1}.mp3`, Buffer.from(speech.bytes), { access: "private", contentType: "audio/mpeg", addRandomSuffix: true });
+    read.push({ pathname: file.pathname, seconds: speech.seconds ?? secondsFor(line) });
+  }
+  const said = read.map((r) => r?.seconds ?? 0);
+  // Each plan as long as its line really lasts; the video ends after the last one.
+  const fitted = fitPlansToLines(estimated, said);
+  const end = voiceEnd(fitted, said);
+  const last = lengthenLastPlan(fitted, end + 0.8);
   // The words it was read from: when they change, the voice is read again (ensureVoice).
-  await prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify({ ...end, voice: { pathname: file.pathname, seconds, text } }) } });
-  return { ok: true, seconds };
+  await prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify({ ...last, voice: { pathname: "", seconds: Math.round(end * 10) / 10, text: voiceKey(last), lines: read } }) } });
+  return { ok: true, seconds: Math.round(end * 10) / 10 };
 }
 
 /**

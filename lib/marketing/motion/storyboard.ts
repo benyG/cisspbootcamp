@@ -186,7 +186,15 @@ export const storyboardSchema = z
     /** Sound cues on the animation's events (Ben, 08/12: whooshes, ticks, a chime), mixed under the music. Absent = none. */
     sfx: z.boolean().optional(),
     /** The voice-over (lot 6): an MP3 in private storage, read by the render and mixed over the music. Absent = none. */
-    voice: z.object({ pathname: z.string().max(255), seconds: z.number().min(0).max(120), text: z.string().max(4000).optional() }).optional(),
+    voice: z
+      .object({
+        pathname: z.string().max(255),
+        seconds: z.number().min(0).max(120),
+        text: z.string().max(4000).optional(),
+        /** Read plan by plan (rapport studio vidéo, piste 2): one file per plan that speaks, null for a silent one; `pathname` is then empty. */
+        lines: z.array(z.object({ pathname: z.string().max(255), seconds: z.number().min(0).max(60) }).nullable()).max(MAX_SCENES).optional(),
+      })
+      .optional(),
     /** « Sans voix off » (Ben, 11/12): otherwise the voice is read automatically from the words, and read again when they change. */
     noVoice: z.boolean().optional(),
     /** The staging idea (Ben, 10/12): the treatment in one sentence and the tone. Absent on older videos. */
