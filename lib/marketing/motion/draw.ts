@@ -2401,11 +2401,16 @@ function sceneHookWorld(ctx: Ctx, scene: Extract<Scene, { type: "hook" }>, f: Fr
   const { box, u, local, st, t } = f;
   const stageTop = box.y + box.h * 0.6;
   const stageH = box.h * 0.4;
-  const p = stagger(local, 0.25, 0.6);
-  ctx.save();
-  ctx.globalAlpha *= p;
-  stagePanel(ctx, box.x - 36 * u, stageTop + (1 - p) * 60 * u, box.w + 72 * u, stageH, 36 * u, u, t);
-  ctx.restore();
+  // The stage rises into place, revealed at full strength (a fading dark panel would look grey on the light shell).
+  const p = easeInOut((local - 0.15) / 0.7);
+  if (p > 0) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(box.x - 60 * u, stageTop - 10 * u, box.w + 120 * u, stageH + 20 * u);
+    ctx.clip();
+    stagePanel(ctx, box.x - 36 * u, stageTop + (1 - p) * (stageH + 20 * u), box.w + 72 * u, stageH, 36 * u, u, t);
+    ctx.restore();
+  }
   const mh = box.h * 0.52;
   const m = K?.mascot;
   const mw = m ? (m.width / m.height) * mh : 0;
@@ -3666,12 +3671,21 @@ export function drawFrame(ctx: Ctx, storyboard: Storyboard, kit: MotionKit, widt
   ctx.textAlign = "left";
   drawBackground(ctx, width, height, t, clock.progress, vs);
   if (grounds && entering && !under && clock.index > 0 && grounds[clock.index - 1] !== grounds[clock.index]) {
-    // The ground changes with the plan: the previous one fades out over the new one.
+    // The ground changes with the plan: the new one sweeps in from the left behind a neon edge.
+    const edge = width * inP;
     ctx.save();
-    ctx.globalAlpha = 1 - inP;
+    ctx.beginPath();
+    ctx.rect(edge, 0, width - edge, height);
+    ctx.clip();
     applyGround(grounds[clock.index - 1]);
     drawBackground(ctx, width, height, t, clock.progress, vs);
     applyGround(grounds[clock.index]);
+    ctx.restore();
+    ctx.save();
+    ctx.shadowColor = kit.world!.roles.neon;
+    ctx.shadowBlur = 24 * u;
+    ctx.fillStyle = kit.world!.roles.neon;
+    ctx.fillRect(edge - 3 * u, 0, 6 * u, height);
     ctx.restore();
   }
   const bare = (s: Scene | undefined) => s?.type === "shot" || s?.type === "outro";
