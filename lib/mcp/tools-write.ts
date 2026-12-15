@@ -18,6 +18,7 @@ import { sendAdminTestEmail } from "@/lib/health/test-email";
 import { ALL_DESTINATIONS, ALL_PILLARS, CHANNELS, FORMATS } from "@/lib/marketing/plan";
 import { MUSIC_KEYS } from "@/lib/marketing/motion/music";
 import { MOTION_FORMAT_KEYS, SCENE_TYPES } from "@/lib/marketing/motion/storyboard";
+import { loadVideoArticle } from "@/lib/marketing/motion/article";
 import { minimaxEnabled } from "@/lib/minimax";
 import { type AnimationView, addVoiceover, createAnimation, expireStaleRenders, produceFinalVideo, generateShots, getAnimation, headlessRenderEnabled, listAnimations, requestRender, restyleAnimation, updateAnimation, animationVersions } from "@/lib/marketing/motion/server";
 import { planPost, scheduleDay } from "@/lib/marketing/schedule";
@@ -402,7 +403,7 @@ export const animations = defineTool({
   title: "Vidéos animées (motion design)",
   description: [
     "Vidéos animées aux couleurs de la marque (CISSP Bootcamp ou Bâtisseur IA, selon la cohorte) : une idée de mise en scène découpée plan par plan, avec textes, schémas, éléments du produit et plans filmés (MiniMax, personnes fictives) quand le sujet s'y prête, et une phrase de voix off par plan. Chaque vidéo a son propre style (fond animé, transitions, apparition des textes, mise en page) tiré de sa graine : deux vidéos ne se ressemblent pas.",
-    "create : l'IA de rédaction écrit le scénario à partir d'un post (postId) ou d'une consigne (brief + cohortId, destination facultative) ; format vertical (TikTok, statuts), square (groupes) ou portrait (LinkedIn) ; footage: true = « Les deux » : Claude décrit aussi un plan MiniMax (une personne, un lieu, un détail ou un objet, selon le sujet) derrière 1 à 3 scènes et les clips sont lancés aussitôt (chacun facturé par MiniMax) ; render: true avec un postId = « Produire la vidéo finale » : l'application enchaîne seule les plans MiniMax (footage, par défaut si MiniMax est configuré), la voix off (voice, par défaut), puis le montage MP4 dès que les plans sont prêts (5 à 10 minutes, un plan raté est laissé de côté) ; suivre avec get jusqu'au statut ready. Sans postId, render lance le rendu (refusé tant que les clips ne sont pas prêts).",
+    "create : l'IA de rédaction écrit le scénario à partir d'un post (postId), d'un article de blog publié ou programmé (blogPostId : le short raconte l'article et son appel à l'action mène à lui ; cohortId facultatif pour les faits de l'offre) ou d'une consigne (brief + cohortId, destination facultative) ; format vertical (TikTok, statuts), square (groupes) ou portrait (LinkedIn) ; footage: true = « Les deux » : Claude décrit aussi un plan MiniMax (une personne, un lieu, un détail ou un objet, selon le sujet) derrière 1 à 3 scènes et les clips sont lancés aussitôt (chacun facturé par MiniMax) ; render: true avec un postId ou un blogPostId = « Produire la vidéo finale » : l'application enchaîne seule les plans MiniMax (footage, par défaut si MiniMax est configuré), la voix off (voice, par défaut), puis le montage MP4 dès que les plans sont prêts (5 à 10 minutes, un plan raté est laissé de côté) ; suivre avec get jusqu'au statut ready. Sans postId, render lance le rendu (refusé tant que les clips ne sont pas prêts).",
     "shots : lance les clips MiniMax des scènes qui décrivent un plan (champ shot) et n'ont pas de clip, ou des scènes sceneIndexes ; 3 au plus par appel. Dans edit, sceneFields peut changer shot (anglais) ou clip (n° d'un clip prêt, voir get › available ; null = fond de la marque).",
     `edit : remplace le titre, le format, la musique (music : calme, dynamique, inspirant ou none ; libre de droits, composée par l'application) ou toutes les scènes (scenes, 3 à 8, la dernière de type cta, 1 à 10 s chacune (10 s pour un plan chargé en texte), 40 s en tout) ; ou change une scène (sceneIndex + sceneFields). Types : ${Object.entries(SCENE_TYPES).map(([k, v]) => `${k} (${v})`).join(" ; ")}. Champs : hook et statement {text, keyword} ; figure {value, label} ; list {title, items[]} ; product {title, caption, heading, rows[], button} ; steps {title, items[] (3 à 5)} ; messages {title, items[] (2 à 4)} ; beforeafter {title, items[] (avant), rows[] (après)} ; riskmatrix {title, cells[] ({label, likelihood 1-3, impact 1-3}, 1 à 3), caption} ; chart {title, items[] (repères, 3 à 6), trend (up, down, plateau, dip), caption} ; compare {title, label, heading, items[], rows[]} ; timeline {title, items[] (moments), rows[] (repères dans le temps)} ; decision {title (question), items[] (options), rows[] (conséquences), answer (n° de la bonne option)} ; domains {title, answer (domaine CISSP 1-8), caption} ; flow {title, items[] (3 à 5 étapes), caption} ; dashboard {title, items[] (3 ou 4 tâches), caption} ; inbox {title, items[] (3 à 5 messages), caption} ; cta {text, button, url} ; tous {type, seconds}. Un rendu existant redevient brouillon.`,
     "restyle : même texte, nouveau style (nouvelle graine) ; un rendu existant redevient brouillon. versions (id, count 1 à 3, 2 par défaut) : crée des copies avec les mêmes textes et des styles nettement différents (autre fond, autre entrée), en brouillon sur le même post.",
@@ -423,6 +424,7 @@ export const animations = defineTool({
     count: z.number().int().min(1).max(3).optional().describe("versions : nombre de copies (2 par défaut)"),
     id: z.number().int().positive().optional().describe("Animation (edit, restyle, render, get)"),
     postId: z.number().int().positive().optional(),
+    blogPostId: z.number().int().positive().optional().describe("create / list : un article de blog publié ou programmé que le short raconte (son adresse est dans l'appel à l'action)"),
     cohortId: z.number().int().positive().optional(),
     brief: z.string().trim().max(1200).optional(),
     destination: z.enum(keys(ALL_DESTINATIONS)).optional(),
@@ -438,7 +440,7 @@ export const animations = defineTool({
     music: z.enum(MUSIC_KEYS).optional().describe("edit : musique libre de droits composée par l'application (calme, dynamique, inspirant) ou none"),
     sfx: z.boolean().optional().describe("edit : bruitages calés sur l'animation (souffle aux transitions, clic à l'arrivée d'un point, carillon à la révélation), sous la musique ; activés par défaut à la création"),
   }),
-  run: async ({ action, id, postId, cohortId, brief, destination, format, render, footage, voice, sceneIndexes, title, scenes, sceneIndex, sceneFields, music, count, sfx, mission, brand_kit, motion_profile, accept_cost, missionId, brand }, { clientId, clientName, now }) => {
+  run: async ({ action, id, postId, blogPostId, cohortId, brief, destination, format, render, footage, voice, sceneIndexes, title, scenes, sceneIndex, sceneFields, music, count, sfx, mission, brand_kit, motion_profile, accept_cost, missionId, brand }, { clientId, clientName, now }) => {
     if (action === "mission" || action === "mission_render") {
       // A write for another brand: Ben's grant, checked at every call, never an aggregates client.
       const refusal = await producerRefusal(clientId);
@@ -468,21 +470,23 @@ export const animations = defineTool({
     if (action === "missions") return { missions: await listMissions({ brand }, now) };
     if (action === "list") {
       await expireStaleRenders(now);
-      return { animations: (await listAnimations({ postId })).map((a) => ({ id: a.id, postId: a.postId, titre: a.title, format: a.format, statut: a.status, scenes: a.storyboard.scenes.length })), renduAutomatique: headlessRenderEnabled() };
+      return { animations: (await listAnimations({ postId, blogPostId })).map((a) => ({ id: a.id, postId: a.postId, blogPostId: a.blogPostId, titre: a.title, format: a.format, statut: a.status, scenes: a.storyboard.scenes.length })), renduAutomatique: headlessRenderEnabled() };
     }
-    if (action === "create" && render && postId) {
+    if (action === "create" && render && (postId || blogPostId)) {
       // One call, the finished MP4 (11/12): shots, voice-over and render chained by the app, as « Produire la vidéo finale ».
-      const r = await produceFinalVideo({ postId, format, brief, footage: footage ?? minimaxEnabled(), voice: voice ?? true, createdBy: `mcp:${clientName}` }, now);
+      const r = await produceFinalVideo({ postId, blogPostId, cohortId, format, brief, footage: footage ?? minimaxEnabled(), voice: voice ?? true, createdBy: `mcp:${clientName}` }, now);
       if (!r.ok) throw new ToolError(r.error);
-      return { animation: animationLinks(r.animation), production: r.message, suite: "Suivre avec get (statut ready = MP4 prêt), puis schedule_post (animationId) ou produce_and_schedule pour le publier." };
+      const article = blogPostId ? await loadVideoArticle(blogPostId) : null;
+      return { animation: animationLinks(r.animation), ...(article && !("error" in article) ? { lienSuivi: article.link } : {}), production: r.message, suite: "Suivre avec get (statut ready = MP4 prêt), puis schedule_post (animationId) ou produce_and_schedule pour le publier." };
     }
     if (action === "create") {
-      const r = await createAnimation({ postId, cohortId, brief, destination, format, footage, createdBy: `mcp:${clientName}` });
+      const r = await createAnimation({ postId, blogPostId, cohortId, brief, destination, format, footage, createdBy: `mcp:${clientName}` });
       if (!r.ok) throw new ToolError(r.error);
       // The voice-over goes in before the render, which mixes it (lot 6).
       const spoken = voice ? await addVoiceover(r.animation.id) : null;
       const rendered = render ? await requestRender(r.animation.id, now) : null;
-      return { animation: animationLinks(r.animation), ...(r.warning ? { clips: r.warning } : {}), ...(spoken ? { voixOff: spoken.ok ? `${spoken.seconds} s` : spoken.error } : {}), rendu: rendered ? (rendered.ok ? rendered.message : rendered.error) : "Pas encore rendue : action render quand le scénario convient." };
+      const article = blogPostId ? await loadVideoArticle(blogPostId) : null;
+      return { animation: animationLinks(r.animation), ...(article && !("error" in article) ? { lienSuivi: article.link } : {}), ...(r.warning ? { clips: r.warning } : {}), ...(spoken ? { voixOff: spoken.ok ? `${spoken.seconds} s` : spoken.error } : {}), rendu: rendered ? (rendered.ok ? rendered.message : rendered.error) : "Pas encore rendue : action render quand le scénario convient." };
     }
     if (!id) throw new ToolError("id requis.");
     if (["shots", "voice", "versions", "restyle", "render"].includes(action)) {

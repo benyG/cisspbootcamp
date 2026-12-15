@@ -19,6 +19,7 @@ import { motionProfileSchema } from "@/lib/production/motion-profile";
 import { PROGRESS_DOTS } from "../brand";
 import { motionKitFromBrand } from "./kit";
 import { auditStoryboard, writeStoryboard, writeTreatments } from "./ai";
+import { loadVideoArticle } from "./article";
 import type { AuditResult } from "./audit";
 import type { MotionKit } from "./draw";
 import { distinctSeeds, newSeed, seedOf } from "./style";
@@ -89,6 +90,8 @@ const EXTERNAL_REFUSED = "Production pour une autre marque : ni plans MiniMax, n
 export type AnimationView = {
   id: number;
   postId: number | null;
+  /** The blog article the short tells, when it tells one (piste 4). */
+  blogPostId: number | null;
   kind: MarketingKind;
   format: MotionFormat;
   title: string;
@@ -116,6 +119,7 @@ export function toView(row: Row): AnimationView {
   return {
     id: row.id,
     postId: row.postId,
+    blogPostId: row.blogPostId ?? null,
     kind: row.kind === "ia" ? "ia" : "cert",
     external: row.kind === EXTERNAL_KIND,
     format: (row.format in MOTION_FORMATS ? row.format : "vertical") as MotionFormat,
@@ -153,14 +157,17 @@ export async function getAnimation(id: number, opts: { sync?: boolean } = {}): P
   return row ? withClips(row, opts.sync) : null;
 }
 
-export async function listAnimations(filter: { postId?: number; take?: number } = {}): Promise<AnimationView[]> {
-  const rows = await prisma.marketingAnimation.findMany({ where: filter.postId ? { postId: filter.postId } : {}, orderBy: { createdAt: "desc" }, take: filter.take ?? 20 });
+export async function listAnimations(filter: { postId?: number; blogPostId?: number; take?: number } = {}): Promise<AnimationView[]> {
+  const where = { ...(filter.postId ? { postId: filter.postId } : {}), ...(filter.blogPostId ? { blogPostId: filter.blogPostId } : {}) };
+  const rows = await prisma.marketingAnimation.findMany({ where, orderBy: { createdAt: "desc" }, take: filter.take ?? 20 });
   return rows.map(toView);
 }
 
 export type CreateInput = {
   /** From a post (its text, subject, destination and cohort)… */
   postId?: number;
+  /** …or from a published blog article (piste 4): the short tells it and leads to it; a cohort is then optional. */
+  blogPostId?: number;
   /** …or from a brief, for a cohort. */
   cohortId?: number;
   brief?: string;
@@ -175,6 +182,7 @@ type Result<T> = ({ ok: true } & T) | { ok: false; error: string };
 
 /** Writes the staged storyboard (idea of staging, voice line per plan) and keeps it as a draft. Nothing is published. */
 export async function createAnimation(input: CreateInput): Promise<Result<{ animation: AnimationView; warning?: string }>> {
+  if (input.blogPostId) return createFromArticle({ ...input, blogPostId: input.blogPostId });
   let cohortId = input.cohortId ?? null;
   let post: { id: number; text: string; topic: string | null; destination: string; channel: string; video: string | null } | null = null;
   if (input.postId) {
@@ -222,6 +230,39 @@ export async function createAnimation(input: CreateInput): Promise<Result<{ anim
     const shots = await generateShots(row.id);
     const animation = await getAnimation(row.id);
     return { ok: true, animation: animation!, ...(shots.ok ? {} : { warning: shots.error }) };
+  }
+  return { ok: true, animation: await withClips(row) };
+}
+
+/**
+ * Du blog au short (rapport studio vidéo, piste 4) : the story is built from
+ * the article, not from a template, and its call to action shows the
+ * article's address. A cohort, when given, adds its facts (dates, prices);
+ * otherwise the article is the only source of figures.
+ */
+async function createFromArticle(input: CreateInput & { blogPostId: number }): Promise<Result<{ animation: AnimationView; warning?: string }>> {
+  const article = await loadVideoArticle(input.blogPostId);
+  if ("error" in article) return { ok: false, error: article.error };
+  const facts = input.cohortId ? await cohortFacts(input.cohortId) : null;
+  if (input.cohortId && !facts) return { ok: false, error: `Aucune cohorte n°${input.cohortId}.` };
+  const format = input.format ?? "vertical";
+  const written = await writeStoryboard({
+    kind: article.kind,
+    facts: facts ? factsForModel(facts) : "Aucune offre à présenter dans cette vidéo : les seuls chiffres permis sont ceux de l'article.",
+    editorial: editorialForModel(await loadEditorial(article.kind)),
+    article: { title: article.title, matter: article.matter },
+    brief: input.brief?.trim() || undefined,
+    destination: { forModel: `l'article « ${article.title} » sur le blog`, url: displayUrl(article.url) },
+    footage: Boolean(input.footage),
+    format,
+  });
+  if (!written.ok) return written;
+  const row = await prisma.marketingAnimation.create({
+    data: { postId: null, blogPostId: article.id, kind: article.kind, format, title: written.title, storyboard: JSON.stringify({ ...written.storyboard, seed: newSeed(), sfx: true }), createdBy: input.createdBy.slice(0, 80) },
+  });
+  if (input.footage) {
+    const shots = await generateShots(row.id);
+    return { ok: true, animation: (await getAnimation(row.id))!, ...(shots.ok ? {} : { warning: shots.error }) };
   }
   return { ok: true, animation: await withClips(row) };
 }
@@ -619,11 +660,12 @@ export async function ensureVoice(id: number): Promise<{ state: "fresh" | "made"
  * render is asked. Nothing is published.
  */
 export async function produceFinalVideo(
-  input: { postId: number; format?: MotionFormat; brief?: string; voice?: boolean; footage?: boolean; createdBy: string },
+  input: { postId?: number; blogPostId?: number; cohortId?: number; format?: MotionFormat; brief?: string; voice?: boolean; footage?: boolean; createdBy: string },
   now = new Date(),
 ): Promise<Result<{ animation: AnimationView; state: FinalState; message: string }>> {
   if (!headlessRenderEnabled()) return { ok: false, error: "Le montage automatique demande GITHUB_RENDER_TOKEN sur Vercel (page Santé)." };
-  const made = await createAnimation({ postId: input.postId, format: input.format, brief: input.brief, footage: input.footage ?? minimaxEnabled(), createdBy: input.createdBy });
+  if (!input.postId && !input.blogPostId) return { ok: false, error: "Donnez un post (postId) ou un article (blogPostId)." };
+  const made = await createAnimation({ postId: input.postId, blogPostId: input.blogPostId, cohortId: input.cohortId, format: input.format, brief: input.brief, footage: input.footage ?? minimaxEnabled(), createdBy: input.createdBy });
   if (!made.ok) return made;
   await prisma.marketingAnimation.update({ where: { id: made.animation.id }, data: { autoRender: input.voice === false ? "silent" : "voice" } });
   const step = await advanceFinalVideo(made.animation.id, now);

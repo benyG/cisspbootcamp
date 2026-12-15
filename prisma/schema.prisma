@@ -907,11 +907,15 @@ model MarketingAnimation {
   clips             MarketingVideo[]
   /// The mission when the video is made for another brand (production-mission.v1); kind is then "ext".
   mission           ProductionMission?
+  /// The blog article the short tells (rapport studio vidéo, piste 4): its call to action leads to it.
+  blogPostId        Int?             @map("blog_post_id")
+  blogPost          BlogPost?        @relation(fields: [blogPostId], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@index([postId])
+  @@index([blogPostId])
   @@index([createdAt])
   @@map("marketing_animations")
 }
@@ -1594,6 +1598,8 @@ model BlogPost {
   /// Sent by an agent with its creation: the same key twice returns the same article (no duplicate on a retry).
   idempotencyKey String? @unique @map("idempotency_key") @db.VarChar(80)
   revisions   BlogPostRevision[]
+  /// The shorts that tell this article (rapport studio vidéo, piste 4).
+  animations  MarketingAnimation[]
   createdAt   DateTime  @default(now()) @map("created_at")
   updatedAt   DateTime  @updatedAt @map("updated_at")
 

@@ -176,6 +176,8 @@ export type StoryboardInput = {
   cut?: string;
   /** A production for another brand (production-mission.v1): its kit, its mission id (cost attribution). */
   brand?: { kit: BrandKit; profile?: MotionProfile | null; language?: string; missionId: string };
+  /** A blog article the video tells (rapport studio vidéo, piste 4): its title and its text as the writer reads it. */
+  article?: { title: string; matter: string };
 };
 
 /**
@@ -339,6 +341,7 @@ export async function writeTreatments(input: TreatmentsInput): Promise<{ ok: tru
     input.facts,
     "",
     input.post ? `LE POST QUE LA VIDÉO ACCOMPAGNE (reprends son idée, pas forcément sa forme) :\n${input.post}` : null,
+    input.article ? `L'ARTICLE QUE LA VIDÉO RACONTE (raconte-le comme une histoire plutôt que de le résumer ; la vidéo donne envie de lire l'article, vers lequel mène l'appel à l'action) :\n${input.article.matter}` : null,
     input.topic ? `Sujet : ${input.topic}` : null,
     input.brief ? `${input.brand ? "Brief de la mission" : "Consigne de Ben"} : ${input.brief}` : null,
     input.cut ? `Le découpage TikTok déjà écrit pour ce post (une piste parmi d'autres) :\n${input.cut}` : null,
