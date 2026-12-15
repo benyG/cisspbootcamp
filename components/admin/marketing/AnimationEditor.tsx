@@ -66,6 +66,7 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
   const [sfx, setSfx] = useState<boolean>(Boolean(initial.storyboard.sfx));
   const [concept, setConcept] = useState(initial.storyboard.concept);
   const [noVoice, setNoVoice] = useState<boolean>(Boolean(initial.storyboard.noVoice));
+  const [subtitles, setSubtitles] = useState<boolean>(Boolean(initial.storyboard.subtitles));
   // « Audit et correction » (Ben, 11/12): the verdict, and the words before the correction, to undo it.
   const [audit, setAudit] = useState<AuditResult | null>(null);
   const [beforeAudit, setBeforeAudit] = useState<Scene[] | null>(null);
@@ -75,11 +76,11 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
   const [exportable, setExportable] = useState<boolean | null>(null);
   const [pending, run] = useTransition();
 
-  const check = useMemo(() => storyboardSchema.safeParse({ scenes, ...(music !== "none" ? { music } : {}), ...(seed !== undefined ? { seed } : {}), ...(sfx ? { sfx } : {}), ...(concept ? { concept } : {}), ...(noVoice ? { noVoice } : {}) }), [scenes, music, seed, sfx, concept, noVoice]);
+  const check = useMemo(() => storyboardSchema.safeParse({ scenes, ...(music !== "none" ? { music } : {}), ...(seed !== undefined ? { seed } : {}), ...(sfx ? { sfx } : {}), ...(concept ? { concept } : {}), ...(noVoice ? { noVoice } : {}), ...(subtitles ? { subtitles } : {}) }), [scenes, music, seed, sfx, concept, noVoice, subtitles]);
   const [preview, setPreview] = useState<Storyboard>(initial.storyboard);
   useEffect(() => { if (check.success) setPreview(check.data); }, [check]);
   useEffect(() => { canExportMp4(format).then(setExportable).catch(() => setExportable(false)); }, [format]);
-  const dirty = JSON.stringify({ title, format, music, seed, sfx, concept, noVoice, scenes }) !== JSON.stringify({ title: animation.title, format: animation.format, music: animation.storyboard.music ?? "none", seed: animation.storyboard.seed, sfx: Boolean(animation.storyboard.sfx), concept: animation.storyboard.concept, noVoice: Boolean(animation.storyboard.noVoice), scenes: animation.storyboard.scenes });
+  const dirty = JSON.stringify({ title, format, music, seed, sfx, concept, noVoice, subtitles, scenes }) !== JSON.stringify({ title: animation.title, format: animation.format, music: animation.storyboard.music ?? "none", seed: animation.storyboard.seed, sfx: Boolean(animation.storyboard.sfx), concept: animation.storyboard.concept, noVoice: Boolean(animation.storyboard.noVoice), subtitles: Boolean(animation.storyboard.subtitles), scenes: animation.storyboard.scenes });
 
   // « Les deux »: the scenes' MiniMax clips, loaded as they become ready.
   const clips = useMemo(() => new ClipLibrary(clipUrl(initial.id)), [initial.id]);
@@ -127,7 +128,7 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
   };
 
   async function save(): Promise<AnimationView | null> {
-    const r = await saveAnimation({ id: animation.id, title, format, storyboard: { scenes, ...(music !== "none" ? { music } : {}), ...(seed !== undefined ? { seed } : {}), ...(sfx ? { sfx } : {}), ...(concept ? { concept } : {}), ...(noVoice ? { noVoice } : {}), ...(animation.storyboard.voice ? { voice: animation.storyboard.voice } : {}) } });
+    const r = await saveAnimation({ id: animation.id, title, format, storyboard: { scenes, ...(music !== "none" ? { music } : {}), ...(seed !== undefined ? { seed } : {}), ...(sfx ? { sfx } : {}), ...(concept ? { concept } : {}), ...(noVoice ? { noVoice } : {}), ...(subtitles ? { subtitles } : {}), ...(animation.storyboard.voice ? { voice: animation.storyboard.voice } : {}) } });
     if (!r.ok) { setMessage({ ok: false, text: r.error }); return null; }
     setAnimation(r.animation);
     setScenes(r.animation.storyboard.scenes);
@@ -135,6 +136,7 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
     setSfx(Boolean(r.animation.storyboard.sfx));
     setConcept(r.animation.storyboard.concept);
     setNoVoice(Boolean(r.animation.storyboard.noVoice));
+    setSubtitles(Boolean(r.animation.storyboard.subtitles));
     setBeforeAudit(null);
     const voice = r.animation.storyboard.voice;
     const reread = voice && voice.text !== animation.storyboard.voice?.text;
@@ -271,6 +273,7 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
         <div className="flex flex-col gap-1.5 rounded-xl border border-line bg-white p-3 text-sm">
           <p className="flex items-center gap-1.5 font-semibold"><Mic className="size-4" aria-hidden />Voix off</p>
           <label className="flex items-center gap-2"><input type="checkbox" checked={!noVoice} onChange={(e) => setNoVoice(!e.target.checked)} className="size-4 accent-[#17B890]" />Lue automatiquement par MiniMax, à chaque enregistrement des textes</label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={subtitles} onChange={(e) => setSubtitles(e.target.checked)} className="size-4 accent-[#17B890]" />Sous-titres incrustés, calés sur la voix (pour ceux qui regardent sans le son)</label>
           {noVoice ? <p className="text-xs text-muted">Sans voix off : la vidéo garde sa musique et ses bruitages.</p>
             : !footage ? <p className="text-xs text-muted">MiniMax n’est pas configuré : pas de voix off possible.</p>
             : animation.storyboard.voice && !voiceDue({ ...animation.storyboard, scenes }) ? <p className="text-xs text-accent-ink">Voix off prête ({Math.round(animation.storyboard.voice.seconds)} s) : elle s’entend dans l’aperçu et sera dans le MP4.</p>

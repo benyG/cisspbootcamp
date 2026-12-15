@@ -29,6 +29,8 @@ export const MOTION_FORMATS = {
   vertical: { label: "Vertical 9:16 (TikTok, statuts)", width: 1080, height: 1920 },
   square: { label: "Carré 1:1 (groupes WhatsApp)", width: 1080, height: 1080 },
   portrait: { label: "Portrait 4:5 (LinkedIn)", width: 1080, height: 1350 },
+  /** Rapport studio vidéo, piste 5 : YouTube and wide screens. */
+  landscape: { label: "Horizontal 16:9 (YouTube)", width: 1920, height: 1080 },
 } as const;
 export type MotionFormat = keyof typeof MOTION_FORMATS;
 export const MOTION_FORMAT_KEYS = Object.keys(MOTION_FORMATS) as [MotionFormat, ...MotionFormat[]];
@@ -214,6 +216,8 @@ export const storyboardSchema = z
       .optional(),
     /** « Sans voix off » (Ben, 11/12): otherwise the voice is read automatically from the words, and read again when they change. */
     noVoice: z.boolean().optional(),
+    /** Captions burned in, timed on the voice (rapport studio vidéo, piste 5); the layout leaves them their band. Absent = none. */
+    subtitles: z.boolean().optional(),
     /** The staging idea (Ben, 10/12): the treatment in one sentence and the tone. Absent on older videos. */
     concept: z.object({ treatment: z.string().trim().min(1).max(200), tone: z.enum(TONE_KEYS) }).optional(),
   })

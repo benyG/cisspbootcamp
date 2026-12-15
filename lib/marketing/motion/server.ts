@@ -20,6 +20,7 @@ import { PROGRESS_DOTS } from "../brand";
 import { motionKitFromBrand } from "./kit";
 import { auditStoryboard, writeStoryboard, writeTreatments } from "./ai";
 import { loadVideoArticle } from "./article";
+import { FORMAT_RULES } from "./formats";
 import type { AuditResult } from "./audit";
 import type { MotionKit } from "./draw";
 import { distinctSeeds, newSeed, seedOf } from "./style";
@@ -221,8 +222,8 @@ export async function createAnimation(input: CreateInput): Promise<Result<{ anim
       kind,
       format,
       title: written.title,
-      // A fresh seed: this video's own look (style.ts).
-      storyboard: JSON.stringify({ ...written.storyboard, seed: newSeed(), sfx: true }),
+      // A fresh seed: this video's own look (style.ts); captions as the platform calls for (formats.ts).
+      storyboard: JSON.stringify({ ...written.storyboard, seed: newSeed(), sfx: true, ...(FORMAT_RULES[format].subtitles ? { subtitles: true } : {}) }),
       createdBy: input.createdBy.slice(0, 80),
     },
   });
@@ -258,7 +259,7 @@ async function createFromArticle(input: CreateInput & { blogPostId: number }): P
   });
   if (!written.ok) return written;
   const row = await prisma.marketingAnimation.create({
-    data: { postId: null, blogPostId: article.id, kind: article.kind, format, title: written.title, storyboard: JSON.stringify({ ...written.storyboard, seed: newSeed(), sfx: true }), createdBy: input.createdBy.slice(0, 80) },
+    data: { postId: null, blogPostId: article.id, kind: article.kind, format, title: written.title, storyboard: JSON.stringify({ ...written.storyboard, seed: newSeed(), sfx: true, ...(FORMAT_RULES[format].subtitles ? { subtitles: true } : {}) }), createdBy: input.createdBy.slice(0, 80) },
   });
   if (input.footage) {
     const shots = await generateShots(row.id);
@@ -323,13 +324,14 @@ export async function stageTreatment(input: { postId: number; index: number; for
   if (!post) return { ok: false, error: `Aucun post n°${input.postId}.` };
   const chosen = treatmentsOf(post.video)[input.index];
   if (!chosen) return { ok: false, error: "Ce découpage n'existe plus : proposez de nouvelles mises en scène." };
+  const format = input.format ?? formatForChannel(post.channel);
   const row = await prisma.marketingAnimation.create({
     data: {
       postId: post.id,
       kind: marketingKind(post.cohort?.program ?? "cissp"),
-      format: input.format ?? formatForChannel(post.channel),
+      format,
       title: chosen.title,
-      storyboard: JSON.stringify({ ...chosen.storyboard, seed: chosen.storyboard.seed ?? newSeed(), sfx: chosen.storyboard.sfx ?? true }),
+      storyboard: JSON.stringify({ ...chosen.storyboard, seed: chosen.storyboard.seed ?? newSeed(), sfx: chosen.storyboard.sfx ?? true, ...(chosen.storyboard.subtitles ?? FORMAT_RULES[format].subtitles ? { subtitles: true } : {}) }),
       createdBy: input.createdBy.slice(0, 80),
     },
   });

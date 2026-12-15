@@ -178,10 +178,10 @@ describe("grounds per scene", () => {
 });
 
 describe("drawing a brand world", () => {
-  it("draws every product scene in the three formats without error, with the kit's colours only", () => {
+  it("draws every product scene in the four formats (16:9 included, rapport piste 5) without error, with the kit's colours only", () => {
     const kit = worldKit();
     for (const b of boards()) {
-      for (const format of ["vertical", "square", "portrait"] as const) {
+      for (const format of ["vertical", "square", "portrait", "landscape"] as const) {
         const r = record(kit, b, format);
         const log = JSON.stringify(r.log).toLowerCase();
         expect(log).toContain("#0c2a1c");
@@ -220,5 +220,26 @@ describe("brand files of a world", () => {
     expect(acceptedType("mascot", "image/png")).toBe(true);
     expect(acceptedType("mascot", "image/svg+xml")).toBe(false);
     expect(acceptedType("mono", "font/woff2")).toBe(true);
+  });
+});
+
+describe("the studio's subtitles in a brand's own face (rapport piste 5)", () => {
+  const line = "Your exercises, without the complexity.";
+  const voiced = () => {
+    const b = boards()[0]!;
+    return { ...b, subtitles: true, voice: { pathname: "", seconds: 3, lines: b.scenes.map((_, i) => (i === 0 ? { pathname: "v0.mp3", seconds: 3 } : null)) }, scenes: b.scenes.map((s, i) => ({ ...s, audio: { line: i === 0 ? line : "", silence: i !== 0 } })) } as Storyboard;
+  };
+
+  it("burns the words heard into a band, in the brand's face, in 16:9 too", () => {
+    for (const format of ["vertical", "landscape"] as const) {
+      const log = JSON.stringify(record(worldKit(), voiced(), format).log);
+      expect(log, format).toContain("Your exercises,");
+      expect(log.toLowerCase()).not.toContain("inter tight");
+    }
+  });
+
+  it("shows none on a mission's video, which has no voice (#193)", () => {
+    const log = JSON.stringify(record(worldKit(), { ...voiced(), noVoice: true }, "vertical").log);
+    expect(log).not.toContain("Your exercises,");
   });
 });
