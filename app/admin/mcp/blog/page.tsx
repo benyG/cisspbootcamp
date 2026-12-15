@@ -4,7 +4,7 @@ import Link from "next/link";
 
 import { SITES, SITE_KEYS } from "@/lib/blog";
 import { loadGrants } from "@/lib/blog-agent-server";
-import { PILOT_CLIENT_ID, SCOPES, SCOPE_KEYS, scopesOf } from "@/lib/blog-permissions";
+import { PILOT_CLIENT_ID, SEO_BLOGGER_CLIENT_ID, SCOPES, SCOPE_KEYS, scopesOf } from "@/lib/blog-permissions";
 import { prisma } from "@/lib/db";
 import { automationRuns } from "@/lib/guardrails";
 import { loadGuardrails } from "@/lib/guardrails-server";
@@ -31,7 +31,7 @@ export default async function BlogAgentsPage({ searchParams }: { searchParams: P
     loadGuardrails(),
     prisma.actionLog.findMany({ where: { type: { in: Object.keys(ACTIONS) } }, orderBy: { createdAt: "desc" }, take: 15, select: { id: true, type: true, payload: true, createdAt: true } }),
   ]);
-  const agents = [...clients.map((c) => ({ id: c.clientId, name: c.name, note: c.readOnly ? "Autorisée en lecture seule : elle ne voit pas les outils d’écriture, quelles que soient ces cases. Reconnectez-la avec « Lecture et actions » pour qu’elle écrive." : null })), { id: PILOT_CLIENT_ID, name: "Pilote automatique", note: null }];
+  const agents = [...clients.map((c) => ({ id: c.clientId, name: c.name, note: c.readOnly ? "Autorisée en lecture seule : elle ne voit pas les outils d’écriture, quelles que soient ces cases. Reconnectez-la avec « Lecture et actions » pour qu’elle écrive." : null })), { id: PILOT_CLIENT_ID, name: "Pilote automatique", note: null }, { id: SEO_BLOGGER_CLIENT_ID, name: "SEO blogger (agent interne de l’Équipe IA)", note: "Travaille dans la plateforme quand vous l’activez (Équipe IA)." }];
   const running = automationRuns(guardrails, "blogAgents");
 
   return (

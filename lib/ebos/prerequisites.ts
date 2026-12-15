@@ -1,5 +1,5 @@
 import type { BlogSite } from "@/lib/blog";
-import { PILOT_CLIENT_ID, type Grants, can } from "@/lib/blog-permissions";
+import { PILOT_CLIENT_ID, SEO_BLOGGER_CLIENT_ID, type Grants, can } from "@/lib/blog-permissions";
 import type { PublishSettings } from "@/lib/cycle/publish";
 import { type Guardrails, type AutomationKey, automationRuns } from "@/lib/guardrails";
 import { type Delegation, chosenLevel } from "@/lib/mcp/delegation";
@@ -150,7 +150,7 @@ const scheduledChain = (i: PrerequisiteInput): Missing[] => [...wake(i), ...guar
 /** Who can publish on a blog site without Ben: a connected client or the pilot with blog:publish or blog:schedule. */
 function blogAgent(i: PrerequisiteInput, site: BlogSite): Missing[] {
   const out = [...guard(i, "blogAgents", "Blog : publication par un agent")];
-  const actors = [...i.mcpClients.filter((c) => !c.readOnly).map((c) => c.clientId), PILOT_CLIENT_ID];
+  const actors = [...i.mcpClients.filter((c) => !c.readOnly).map((c) => c.clientId), PILOT_CLIENT_ID, SEO_BLOGGER_CLIENT_ID];
   const granted = actors.some((id) => can(i.blogGrants, id, "blog:publish", site) || can(i.blogGrants, id, "blog:schedule", site));
   if (!granted) out.push({ code: `blog:${site}:grant`, label: `Aucun agent n’a blog:publish ou blog:schedule sur le blog ${site}`, fix: "Admin › Prise MCP › Blog et SEO : accorder la permission à l’agent voulu (les brouillons restent possibles sans)." });
   return out;

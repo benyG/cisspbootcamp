@@ -82,9 +82,9 @@ export const AGENTS: Record<AgentId, AgentDef> = {
     mission: "Choisit les sujets d'après le référencement, rédige et illustre les articles des deux blogs, les contrôle et les publie si tu le lui accordes.",
     engine: "Agent connecté (Claude) ; contrôle de l'application",
     tools: ["blog_guide", "blog_posts", "blog_check", "blog_draft", "blog_image", "blog_publish", "blog_update", "blog_unpublish", "blog_performance", "seo_overview", "seo_audit"],
-    features: [],
+    features: ["agent_seo_blogger"],
     limits: ["Publie seulement sur les blogs où tu le lui as accordé, au rythme fixé.", "Un article ne part qu'avec un contrôle sans erreur.", "Le Bâtisseur IA ne nomme jamais Ben."],
-    internal: false,
+    internal: true,
     links: [{ href: "/admin/blog", label: "Blog" }, { href: "/admin/mcp/blog", label: "Droits du blog" }],
   },
   videographer: {

@@ -116,6 +116,9 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                           {WEEKDAY_LABEL.map((d, i) => <option key={d} value={i}>Le {d} seulement</option>)}
                         </select>
                       </label>
+                      {id === "seo-blogger" && (
+                        <label className="flex items-center gap-2"><input type="checkbox" name="paidImages" defaultChecked={settings.paidImages} />Il peut générer l’image d’un article (MiniMax, facturée), une par passage au plus</label>
+                      )}
                       <label className="grid gap-1">Consignes permanentes
                         <textarea name="brief" defaultValue={settings.brief} maxLength={1500} rows={3} className="rounded-lg border border-line px-2 py-1.5" />
                       </label>

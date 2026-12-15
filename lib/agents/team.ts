@@ -12,7 +12,7 @@ import { AGENTS, type AgentId } from "./registry";
  */
 
 /** The agents that can run inside the platform today (the Dispatcher runs as the pilot). */
-export const TEAM_RUNNERS = ["videographer", "copywriter", "strategist"] as const satisfies readonly AgentId[];
+export const TEAM_RUNNERS = ["videographer", "copywriter", "strategist", "seo-blogger"] as const satisfies readonly AgentId[];
 export type TeamRunner = (typeof TEAM_RUNNERS)[number];
 export const isTeamRunner = (id: string): id is TeamRunner => (TEAM_RUNNERS as readonly string[]).includes(id);
 
@@ -22,7 +22,7 @@ export const TEAM_MODE_LABEL: Record<TeamMode, string> = { off: "Arrêté", tria
 
 /** Tool calls per run at most, and the run's AI line in the budget. */
 export const TEAM_MAX_TOOL_CALLS = 12;
-export const TEAM_FEATURE = { videographer: "agent_videographer", copywriter: "agent_copywriter", strategist: "agent_strategist" } as const satisfies Record<TeamRunner, string>;
+export const TEAM_FEATURE = { videographer: "agent_videographer", copywriter: "agent_copywriter", strategist: "agent_strategist", "seo-blogger": "agent_seo_blogger" } as const satisfies Record<TeamRunner, string>;
 
 export const teamSettingsSchema = z.object({
   mode: z.enum(TEAM_MODES).default("off"),
@@ -32,12 +32,14 @@ export const teamSettingsSchema = z.object({
   hourUtc: z.coerce.number().int().min(0).max(23).default(9),
   /** Only on this day of the week (0 = Sunday, 1 = Monday…), or every day. */
   weekday: z.preprocess((v) => (v === "" || v === undefined ? null : v), z.coerce.number().int().min(0).max(6).nullable()).default(null),
+  /** SEO blogger: may it generate an article's image (MiniMax, billed)? Ben's choice, off by default. */
+  paidImages: z.preprocess((v) => v === true || v === "on" || v === "true", z.boolean()).default(false),
 });
 export type TeamSettings = z.infer<typeof teamSettingsSchema>;
 
 export function resolveTeamSettings(raw: unknown): TeamSettings {
   const parsed = teamSettingsSchema.safeParse(raw ?? {});
-  return parsed.success ? parsed.data : { mode: "off", brief: "", hourUtc: 9, weekday: null };
+  return parsed.success ? parsed.data : { mode: "off", brief: "", hourUtc: 9, weekday: null, paidImages: false };
 }
 
 /** Whether the day's run is due: on or trial, on its weekday if it has one, past its hour, not run yet today. Pure. */
@@ -111,13 +113,40 @@ export function strategistGuard(tool: string): string | null {
   return null;
 }
 
+/** SEO blogger calls that write: how many a run may make. */
+export const SEO_BLOGGER_QUOTAS: Record<string, number> = { blog_draft: 2, blog_update: 3, blog_image: 1, blog_publish: 1 };
+
+/**
+ * Why the SEO blogger may not make this call, or null. Its blog grants
+ * (Admin › Prise MCP › Blog et SEO) and the publication pace are checked by
+ * the blog tools themselves; here: the article image is billed (MiniMax),
+ * so it needs Ben's « images payantes » switch; unpublishing stays Ben's;
+ * a quota per run on each writing call; in trial, reading only. Pure.
+ */
+export function seoBloggerGuard(mode: TeamMode, tool: string, used: Record<string, number> = {}, paidImages = false): string | null {
+  if (tool === "blog_unpublish") return "Retirer un article reste la décision de Ben : signalez-le dans votre rapport.";
+  if (!(tool in SEO_BLOGGER_QUOTAS)) return null;
+  if (mode === "trial") return "Mode essai : lecture seule. Écrivez ce que vous auriez fait.";
+  if (tool === "blog_image" && !paidImages) return "L'image d'un article est payante (MiniMax) : Ben ne l'a pas autorisée pour l'agent interne. Laissez l'article prêt et listez l'image à faire dans « En attente de vous ».";
+  if ((used[tool] ?? 0) >= SEO_BLOGGER_QUOTAS[tool]!) return `${tool} : quota du passage atteint (${SEO_BLOGGER_QUOTAS[tool]}). Gardez la suite pour demain.`;
+  return null;
+}
+
 /** The guard of one run (a fresh one per run: the Copywriter's quotas count within it). */
-export function teamGuard(id: TeamRunner, mode: TeamMode): (tool: string, args: unknown) => string | null {
+export function teamGuard(id: TeamRunner, mode: TeamMode, settings?: { paidImages?: boolean }): (tool: string, args: unknown) => string | null {
   switch (id) {
     case "videographer":
       return (tool, args) => videographerGuard(mode, tool, args);
     case "strategist":
       return (tool) => strategistGuard(tool);
+    case "seo-blogger": {
+      const used: Record<string, number> = {};
+      return (tool) => {
+        const refused = seoBloggerGuard(mode, tool, used, settings?.paidImages ?? false);
+        if (!refused && tool in SEO_BLOGGER_QUOTAS) used[tool] = (used[tool] ?? 0) + 1;
+        return refused;
+      };
+    }
     case "copywriter": {
       const used: Record<string, number> = {};
       return (tool, args) => {
@@ -142,6 +171,10 @@ const AGENT_NOTE: Record<TeamRunner, string[]> = {
   strategist: [
     "Tu lis, mesures et recommandes : tu n'exécutes rien. Ton rapport est l'analyse : où en est chaque cohorte ouverte par rapport à son objectif, ce qui marche, ce qui bloque, et au plus trois ajustements, chacun avec le constat chiffré, l'action, l'agent qui l'exécute et comment on saura que ça a marché.",
     "Chaque chiffre vient d'un outil ; une donnée manquante est dite manquante.",
+  ],
+  "seo-blogger": [
+    "Un article à la fois, choisi d'après le référencement (seo_overview, seo_audit) et les articles déjà en ligne (blog_posts) : blog_guide du blog, blog_draft, blog_check jusqu'à zéro erreur.",
+    "Tu publies seulement si Ben t'a accordé blog:publish sur ce blog (Prise MCP › Blog et SEO) ; sinon l'article reste prêt et va dans « En attente de vous ». Un article ne part jamais sans image : si tu ne peux pas la générer, liste-la pour Ben.",
   ],
   copywriter: [
     "Ton passage complète le plan du Dispatcher : des idées de sujets, des brouillons pour les jours du calendrier de communication encore vides, des relances aux prospects qui ont donné leur accord et qui n'ont pas déjà une relance en attente.",

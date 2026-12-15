@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { AGENTS } from "@/lib/agents/registry";
-import { COPYWRITER_QUOTAS, INTERNAL_NOTE, TEAM_RUNNERS, copywriterGuard, internalNote, strategistGuard, resolveTeamSettings, teamAllows, teamGuard, teamRunDue, videographerGuard } from "@/lib/agents/team";
+import { COPYWRITER_QUOTAS, INTERNAL_NOTE, TEAM_RUNNERS, copywriterGuard, internalNote, seoBloggerGuard, strategistGuard, resolveTeamSettings, teamAllows, teamGuard, teamRunDue, videographerGuard } from "@/lib/agents/team";
 
 /**
  * The internal agents besides the Dispatcher (Ben, 15/12): off by default,
@@ -11,11 +11,11 @@ import { COPYWRITER_QUOTAS, INTERNAL_NOTE, TEAM_RUNNERS, copywriterGuard, intern
  */
 describe("internal agents", () => {
   it("are off by default and run once a day after their hour", () => {
-    expect(TEAM_RUNNERS).toEqual(["videographer", "copywriter", "strategist"]);
+    expect(TEAM_RUNNERS).toEqual(["videographer", "copywriter", "strategist", "seo-blogger"]);
     for (const id of TEAM_RUNNERS) expect(AGENTS[id].internal).toBe(true);
-    expect(AGENTS["seo-blogger"].internal).toBe(false);
+    expect(AGENTS.dispatcher.internal).toBe(true);
     const s = resolveTeamSettings(null);
-    expect(s).toEqual({ mode: "off", brief: "", hourUtc: 9, weekday: null });
+    expect(s).toEqual({ mode: "off", brief: "", hourUtc: 9, weekday: null, paidImages: false });
     expect(teamRunDue(s, new Date("2026-12-16T10:00:00Z"), false)).toBe(false);
     const on = { ...s, mode: "on" as const };
     expect(teamRunDue(on, new Date("2026-12-16T08:59:00Z"), false)).toBe(false);
@@ -107,5 +107,26 @@ describe("internal agents", () => {
     expect(teamRunDue(monday, new Date("2026-12-21T07:00:00Z"), false)).toBe(true);
     expect(teamRunDue(monday, new Date("2026-12-22T07:00:00Z"), false)).toBe(false);
     expect(resolveTeamSettings({ mode: "on", weekday: "" }).weekday).toBeNull();
+  });
+
+  it("the SEO blogger drafts and checks, publishes only within Ben's grants, and needs his switch for a billed image", () => {
+    const on = (tool: string, paid = false) => seoBloggerGuard("on", tool, {}, paid);
+    expect(on("blog_draft")).toBeNull();
+    expect(on("blog_check")).toBeNull();
+    expect(on("blog_publish")).toBeNull();
+    expect(on("blog_image")).toContain("payante");
+    expect(on("blog_image", true)).toBeNull();
+    expect(on("blog_unpublish")).toContain("décision de Ben");
+    expect(seoBloggerGuard("trial", "blog_draft")).toContain("lecture seule");
+    expect(seoBloggerGuard("trial", "seo_audit")).toBeNull();
+    expect(teamAllows("seo-blogger", { name: "blog_draft", level: "write" })).toBe(true);
+    expect(teamAllows("seo-blogger", { name: "generate_posts", level: "write" })).toBe(false);
+    const guard = teamGuard("seo-blogger", "on", { paidImages: true });
+    expect(guard("blog_image", {})).toBeNull();
+    expect(guard("blog_image", {})).toContain("quota du passage");
+    expect(guard("blog_publish", {})).toBeNull();
+    expect(guard("blog_publish", {})).toContain("quota du passage");
+    expect(resolveTeamSettings({ mode: "on", paidImages: "on" }).paidImages).toBe(true);
+    expect(internalNote("seo-blogger")).toContain("blog:publish");
   });
 });

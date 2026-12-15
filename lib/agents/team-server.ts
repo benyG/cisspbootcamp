@@ -28,7 +28,7 @@ export async function loadTeamSettings(id: TeamRunner): Promise<TeamSettings> {
 export async function saveTeamSettings(id: TeamRunner, raw: unknown): Promise<TeamSettings> {
   const next = teamSettingsSchema.parse(raw);
   await prisma.siteSetting.upsert({ where: { key: KEY(id) }, create: { key: KEY(id), value: next }, update: { value: next } });
-  await prisma.actionLog.create({ data: { type: "agent_run_settings_saved", payload: { agent: id, mode: next.mode, hourUtc: next.hourUtc, weekday: next.weekday, by: "ben" } } });
+  await prisma.actionLog.create({ data: { type: "agent_run_settings_saved", payload: { agent: id, mode: next.mode, hourUtc: next.hourUtc, weekday: next.weekday, paidImages: next.paidImages, by: "ben" } } });
   return next;
 }
 
@@ -84,7 +84,7 @@ async function execute(id: TeamRunner, settings: TeamSettings, trigger: "cron" |
       clientName: displayName(id),
       feature: TEAM_FEATURE[id],
       allow: (tool) => teamAllows(id, tool),
-      guard: teamGuard(id, mode),
+      guard: teamGuard(id, mode, settings),
       trialNote: TRIAL_NOTE,
       maxToolCalls: TEAM_MAX_TOOL_CALLS,
     },

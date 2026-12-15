@@ -33,6 +33,8 @@ export const DEFAULT_SCOPES: readonly Scope[] = ["blog:read", "blog:write", "seo
 
 /** The automatic pilot calls the same tools under this client id (lib/pilot/agent.ts). */
 export const PILOT_CLIENT_ID = "pilot";
+/** The SEO blogger of the AI team, when it runs inside the platform (lib/agents/team-server.ts). */
+export const SEO_BLOGGER_CLIENT_ID = "agent:seo-blogger";
 
 export const DEFAULT_MAX_PER_DAY = 2;
 export const DEFAULT_MIN_GAP_MINUTES = 120;

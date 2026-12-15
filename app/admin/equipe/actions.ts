@@ -70,7 +70,7 @@ export async function saveTeamSettingsAction(formData: FormData) {
   let message = "Réglages enregistrés.";
   let ok = true;
   try {
-    const next = await saveTeamSettings(id, { mode: formData.get("mode"), brief: formData.get("brief") ?? "", hourUtc: formData.get("hourUtc") ?? 9, weekday: formData.get("weekday") ?? "" });
+    const next = await saveTeamSettings(id, { mode: formData.get("mode"), brief: formData.get("brief") ?? "", hourUtc: formData.get("hourUtc") ?? 9, weekday: formData.get("weekday") ?? "", paidImages: formData.get("paidImages") === "on" });
     message = `Réglages enregistrés : ${TEAM_MODE_LABEL[next.mode]}.`;
   } catch {
     ok = false;
