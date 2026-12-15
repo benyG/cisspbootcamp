@@ -41,6 +41,10 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split("/").pop()
   await mkdir(dist, { recursive: true });
   const built = await buildAll();
   for (const b of built) await writeFile(join(dist, b.file), b.data);
+  // The same files as text, imported by the app (lib/agents/skills.ts): the skills the internal agents run with by default.
+  const bundle = {};
+  for (const agent of AGENTS) bundle[agent] = { version: VERSION, files: Object.fromEntries([...(await skillEntries(agent))].map(([path, data]) => [path.slice(path.indexOf("/") + 1), data.toString("utf8")])) };
+  await writeFile(join(dist, "bundle.json"), JSON.stringify(bundle, null, 2) + "\n");
   await writeFile(join(dist, "manifest.json"), JSON.stringify(built.map((b) => ({ agent: b.agent, version: b.version, file: b.file, sha256: b.sha256, bytes: b.bytes })), null, 2) + "\n");
   console.log(built.map((b) => `${b.file} ${b.bytes} o`).join("\n"));
 }

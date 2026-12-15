@@ -5,6 +5,9 @@ import { env } from "@/lib/env";
 import { automationRuns } from "@/lib/guardrails";
 import { loadGuardrails } from "@/lib/guardrails-server";
 
+import { effectiveSkill } from "@/lib/agents/skill-store-server";
+import { skillInstructions } from "@/lib/agents/skills";
+
 import { type PilotAction, runPilotAgent } from "./agent";
 import { acquireLease, markOnce, releaseLease } from "@/lib/leases";
 
@@ -81,9 +84,12 @@ export async function runPilot(opts: { now?: Date; trigger?: "cron" | "admin"; f
 async function execute(settings: PilotSettings, trigger: "cron" | "resume" | "admin", maxToolCalls: number, now: Date, resume?: string): Promise<{ outcome: RunOutcome; runId: number }> {
   const run = await prisma.pilotRun.create({ data: { mode: settings.mode, trigger, startedAt: now } });
   const actions: PilotAction[] = [];
+  // The Dispatcher's skill (imported by Ben, or the repository's): the pilot's instructions.
+  const skill = await effectiveSkill("dispatcher");
   const result = await runPilotAgent({
     mode: settings.mode as Exclude<PilotSettings["mode"], "off">,
     brief: settings.brief,
+    instructions: skillInstructions(skill),
     now,
     maxToolCalls,
     resume,
@@ -101,7 +107,7 @@ async function execute(settings: PilotSettings, trigger: "cron" | "resume" | "ad
     where: { id: run.id },
     data: { status: result.status, report: result.report || null, actions: result.actions as unknown as Prisma.InputJsonValue, error: result.error?.slice(0, 500) ?? null, finishedAt: new Date() },
   });
-  await prisma.actionLog.create({ data: { type: "pilot_run", payload: { runId: run.id, mode: settings.mode, trigger, status: result.status, actions: result.actions.length } } }).catch(() => undefined);
+  await prisma.actionLog.create({ data: { type: "pilot_run", payload: { runId: run.id, mode: settings.mode, trigger, status: result.status, actions: result.actions.length, skill: { origin: skill.origin, sha256: skill.sha256.slice(0, 12) } } } }).catch(() => undefined);
 
   const link = `${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/admin/pilote`;
   const incomplete = result.status !== "done";

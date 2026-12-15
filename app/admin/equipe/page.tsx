@@ -7,9 +7,10 @@ import { PORTRAIT_MAX_BYTES, NAME_MAX } from "@/lib/agents/profiles";
 import { loadProfiles } from "@/lib/agents/profiles-server";
 import { AGENTS, AGENT_IDS, teamActivity } from "@/lib/agents/registry";
 import { skillOf } from "@/lib/agents/skill-download";
+import { effectiveSkill } from "@/lib/agents/skill-store-server";
 import { prisma } from "@/lib/db";
 
-import { saveAgentProfileAction } from "./actions";
+import { saveAgentProfileAction, saveAgentSkillAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Équipe IA", robots: { index: false, follow: false } };
@@ -26,8 +27,9 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
   const now = new Date();
   const weekAgo = new Date(now.getTime() - 7 * 86_400_000);
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-  const [profiles, calls, usage] = await Promise.all([
+  const [profiles, skills, calls, usage] = await Promise.all([
     loadProfiles(),
+    Promise.all(AGENT_IDS.map((id) => effectiveSkill(id))),
     prisma.actionLog.findMany({ where: { type: "mcp_call", createdAt: { gte: weekAgo } }, select: { payload: true }, take: 5000 }),
     prisma.actionLog.findMany({ where: { type: "ai_usage", createdAt: { gte: monthStart } }, select: { payload: true }, take: 5000 }),
   ]);
@@ -51,6 +53,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
           const profile = profiles[id];
           const done = activity[id];
           const skill = skillOf(id);
+          const running = skills[AGENT_IDS.indexOf(id)]!;
           const initial = (profile.name ?? agent.system).slice(0, 1).toUpperCase();
           return (
             <li key={id} className="flex flex-col rounded-xl border border-line bg-white p-4 text-sm">
@@ -68,6 +71,10 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
               </div>
               <p className="mt-3">{agent.mission}</p>
               <p className="mt-2 text-xs text-muted">Moteur : {agent.engine}</p>
+              <p className="mt-1 text-xs">
+                <b>Travaille :</b> {agent.internal ? "dans la plateforme, avec sa skill" : "depuis Claude ou ChatGPT (moteur interne à venir)"}
+                {" · "}<b>Skill :</b> {running.origin === "imported" ? `importée le ${running.importedAt.slice(0, 10)} (${running.sha256.slice(0, 8)})` : `version du dépôt ${running.version}`}
+              </p>
               <p className="mt-2 text-xs"><b>Cette semaine :</b> {done.calls} appel{done.calls > 1 ? "s" : ""} d’outils{done.failed ? `, dont ${done.failed} en échec` : ""} · <b>IA ce mois :</b> {usd.format(done.usd)}</p>
               <details className="mt-2 text-xs">
                 <summary className="cursor-pointer font-semibold">Outils et limites</summary>
@@ -80,6 +87,22 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
               <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">
                 {skill && <a href={`/admin/equipe/skill/${id}`} className="inline-flex items-center gap-1 rounded-lg border border-line px-3 py-1.5 text-xs font-semibold"><Download className="size-3.5" aria-hidden />Skill {skill.version}</a>}
               </div>
+              <details className="mt-2 text-xs">
+                <summary className="cursor-pointer font-semibold">Importer une skill</summary>
+                <p className="mt-1 text-muted">Une skill donne les consignes de l’agent, rien de plus : ses outils, la délégation et les plafonds restent ceux de l’application.</p>
+                <form action={saveAgentSkillAction} className="mt-2 grid gap-2">
+                  <input type="hidden" name="agent" value={id} />
+                  <input type="file" name="skill" accept=".zip,application/zip" />
+                  <button className="justify-self-start rounded-lg bg-accent px-3 py-1.5 font-semibold text-white">Importer</button>
+                </form>
+                {running.origin === "imported" && (
+                  <form action={saveAgentSkillAction} className="mt-2">
+                    <input type="hidden" name="agent" value={id} />
+                    <input type="hidden" name="restore" value="yes" />
+                    <button className="rounded-lg border border-line px-3 py-1.5 font-semibold">Revenir à la version du dépôt</button>
+                  </form>
+                )}
+              </details>
               <details className="mt-2 text-xs">
                 <summary className="cursor-pointer font-semibold">Prénom et visage</summary>
                 <form action={saveAgentProfileAction} className="mt-2 grid gap-2">

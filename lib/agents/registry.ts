@@ -32,6 +32,8 @@ export type AgentDef = {
   features: readonly AiFeature[];
   /** What it never does on its own. */
   limits: readonly string[];
+  /** Whether it already runs inside the platform with its skill (the others work from Claude or ChatGPT for now). */
+  internal: boolean;
   /** Where Ben follows its work in the admin. */
   links: ReadonlyArray<{ href: string; label: string }>;
 };
@@ -46,6 +48,7 @@ export const AGENTS: Record<AgentId, AgentDef> = {
     tools: ["pilot_overview", "action_queue", "pilot_runs", "weekly_cycle", "cycle_plan", "list_requests", "delegation_settings", "set_playbook_mode", "request_catch_up", "communication_calendar", "health_check", "journal"],
     features: ["pilot", "validator"],
     limits: ["Ne décide rien hors de la délégation que tu as réglée.", "N'écrit pas lui-même les textes : il les fait écrire par Copywriter.", "Ne paie, ne supprime et ne change aucun prix."],
+    internal: true,
     links: [{ href: "/admin/pilote", label: "Pilote automatique" }, { href: "/admin/cycle", label: "Cycle de la semaine" }],
   },
   strategist: {
@@ -57,6 +60,7 @@ export const AGENTS: Record<AgentId, AgentDef> = {
     tools: ["analyst", "analyst_report", "funnel_report", "marketing_overview", "payments_overview", "ads_and_promos", "list_cohorts"],
     features: ["cycle", "analyst", "news", "watch"],
     limits: ["Analyse et recommande : n'exécute pas le plan.", "N'invente aucun chiffre : seulement ceux mesurés par l'application."],
+    internal: false,
     links: [{ href: "/admin/cycle", label: "Cycle de la semaine" }, { href: "/admin/tunnel", label: "Tunnel" }],
   },
   copywriter: {
@@ -68,6 +72,7 @@ export const AGENTS: Record<AgentId, AgentDef> = {
     tools: ["suggest_post_topics", "generate_posts", "edit_post", "marketing_posts", "editorial_line", "schedule_post", "draft_followup", "request_email", "request_linkedin_publish", "catch_up_drafts", "testimonial_draft"],
     features: ["studio", "followup", "ideas", "scanner"],
     limits: ["Rien n'est envoyé ni publié sans ta validation ou ta délégation.", "Aucun chiffre, témoignage ou promesse inventés.", "Écrit seulement aux personnes qui ont donné leur accord."],
+    internal: false,
     links: [{ href: "/admin/marketing", label: "Marketing" }, { href: "/admin/marketing/calendrier", label: "Calendrier de communication" }],
   },
   "seo-blogger": {
@@ -79,6 +84,7 @@ export const AGENTS: Record<AgentId, AgentDef> = {
     tools: ["blog_guide", "blog_posts", "blog_check", "blog_draft", "blog_image", "blog_publish", "blog_update", "blog_unpublish", "blog_performance", "seo_overview", "seo_audit"],
     features: [],
     limits: ["Publie seulement sur les blogs où tu le lui as accordé, au rythme fixé.", "Un article ne part qu'avec un contrôle sans erreur.", "Le Bâtisseur IA ne nomme jamais Ben."],
+    internal: false,
     links: [{ href: "/admin/blog", label: "Blog" }, { href: "/admin/mcp/blog", label: "Droits du blog" }],
   },
   videographer: {
@@ -90,6 +96,7 @@ export const AGENTS: Record<AgentId, AgentDef> = {
     tools: ["animations", "produce_and_schedule"],
     features: ["motion"],
     limits: ["Te demande avant toute dépense (plans, voix, rendus) : le coût d'abord.", "Ne publie rien : la vidéo part avec son post, ou attend ta validation pour une autre marque.", "Respecte la charte de chaque marque."],
+    internal: false,
     links: [{ href: "/admin/marketing/animations", label: "Studio vidéo" }],
   },
 };

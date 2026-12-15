@@ -108,7 +108,8 @@ describe("skills", () => {
       const front = /^---\nname: ([a-z0-9-]+)\ndescription: (.+)\n---\n/.exec(md);
       expect(front?.[1], id).toBe(`cisspbootcamp-${id}`);
       expect(front![2]!.length).toBeLessThanOrEqual(1024);
-      expect(md).toContain("references/regles-communes.md");
+      // The Dispatcher's skill is the pilot's instructions word for word; the others point to the shared rules (in every ZIP).
+      if (id !== "dispatcher") expect(md).toContain("references/regles-communes.md");
       // Every tool named in backquotes exists (actions of a tool, like `animations` get, are words after it).
       for (const m of md.matchAll(/`([a-z][a-z0-9_]+)`/g)) {
         const word = m[1]!;

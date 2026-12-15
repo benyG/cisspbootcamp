@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { agentIdSchema } from "@/lib/agents/profiles";
 import { removeAgentPortrait, saveAgentName, saveAgentPortrait } from "@/lib/agents/profiles-server";
+import { importAgentSkill, restoreAgentSkill } from "@/lib/agents/skill-store-server";
 
 async function requireAdmin() {
   const session = await auth();
@@ -32,4 +33,29 @@ export async function saveAgentProfileAction(formData: FormData) {
   }
   revalidatePath("/admin/equipe");
   return back(message);
+}
+
+/** Imports a skill ZIP for one agent, or goes back to the repository's version. */
+export async function saveAgentSkillAction(formData: FormData) {
+  await requireAdmin();
+  const id = agentIdSchema.safeParse(String(formData.get("agent") ?? ""));
+  if (!id.success) return back("Agent inconnu.", false);
+  const file = formData.get("skill");
+  const restore = formData.get("restore") === "yes";
+  if (!restore && (!(file instanceof File) || file.size === 0)) return back("Choisissez le fichier ZIP de la skill.", false);
+  let result: { ok: boolean; message: string };
+  try {
+    if (restore) {
+      await restoreAgentSkill(id.data);
+      result = { ok: true, message: "Skill du dépôt rétablie." };
+    } else {
+      const f = file as File;
+      const r = await importAgentSkill(id.data, new Uint8Array(await f.arrayBuffer()), f.name);
+      result = { ok: true, message: `Skill importée (empreinte ${r.sha256.slice(0, 12)}).` };
+    }
+  } catch (error) {
+    result = { ok: false, message: error instanceof Error ? error.message : "Import impossible." };
+  }
+  revalidatePath("/admin/equipe");
+  return back(result.message, result.ok);
 }
