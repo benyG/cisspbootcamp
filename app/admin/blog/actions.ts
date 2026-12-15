@@ -9,6 +9,8 @@ import { postSchema } from "@/lib/blog";
 import { BlogAgentError } from "@/lib/blog-agent-server";
 import { generateBlogCover } from "@/lib/blog-image-server";
 import { BEN, deleteBlogPost, saveBlogPost } from "@/lib/blog-server";
+import { createAnimation } from "@/lib/marketing/motion/server";
+import { MOTION_FORMAT_KEYS } from "@/lib/marketing/motion/storyboard";
 
 async function requireAdmin() {
   const session = await auth();
@@ -65,4 +67,19 @@ export async function generateCoverAction(formData: FormData) {
     redirect(`/admin/blog/${id}?image=${encodeURIComponent(e instanceof BlogAgentError ? e.message : "La génération a échoué : réessayez.")}`);
   }
   redirect(`/admin/blog/${id}?ok=1`);
+}
+
+/**
+ * « Créer le short » (rapport studio vidéo, piste 4) : the short that tells
+ * this article, written from it, its call to action leading to it. It opens
+ * as a draft in the studio; nothing is rendered or published here. Plans
+ * filmed by MiniMax only when asked (they are billed).
+ */
+export async function createShortAction(formData: FormData) {
+  await requireAdmin();
+  const parsed = z.object({ id: z.coerce.number().int().positive(), format: z.enum(MOTION_FORMAT_KEYS).catch("vertical"), footage: z.literal("on").optional(), brief: z.string().trim().max(1200).optional() }).safeParse(Object.fromEntries(formData));
+  if (!parsed.success) redirect("/admin/blog");
+  const r = await createAnimation({ blogPostId: parsed.data.id, format: parsed.data.format, footage: parsed.data.footage === "on", brief: parsed.data.brief || undefined, createdBy: "admin" });
+  if (!r.ok) redirect(`/admin/blog/${parsed.data.id}?short=${encodeURIComponent(r.error)}`);
+  redirect(`/admin/marketing/animations/${r.animation.id}`);
 }

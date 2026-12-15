@@ -173,7 +173,12 @@ export const blogPublish = defineTool({
     "Met un article en ligne maintenant (permission blog:publish) ou le programme à la date at (ISO 8601, permission blog:schedule). Refusé si le contrôle a des erreurs (le rapport est joint), si la limite de publications d’agent est atteinte ou si Ben a arrêté la publication par les agents. Republier un article déjà en ligne ne fait rien (already: true). Renvoie id, titre, état, adresse publique, date, lien admin, rapport, auteur et, pour une mise en ligne immédiate, la vérification de la page et du sitemap (si verification n’est pas ok, le cache se met à jour : revérifiez avec blog_posts id + verify).",
   level: "write",
   input: z.object({ id, at: z.iso.datetime({ offset: true }).optional().describe("Date de mise en ligne future ; absente : maintenant") }),
-  run: ({ id: postId, at }, ctx) => guard(() => publishAsAgent(actorOf(ctx), postId, { at: at ? new Date(at) : undefined, now: ctx.now })),
+  run: ({ id: postId, at }, ctx) =>
+    guard(async () => {
+      const r = await publishAsAgent(actorOf(ctx), postId, { at: at ? new Date(at) : undefined, now: ctx.now });
+      // Du blog au short (rapport studio vidéo, piste 4) : the short is proposed, never launched on its own.
+      return { ...r, short: `Pour le short qui raconte cet article : animations create avec blogPostId ${postId} (render: true pour la vidéo finale).` };
+    }),
 });
 
 export const blogUpdate = defineTool({
