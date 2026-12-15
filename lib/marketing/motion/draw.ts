@@ -1,4 +1,4 @@
-import { BRAND_COLORS as C } from "../brand";
+import { DEFAULT_MOTION_FONTS, DEFAULT_MOTION_PALETTE, type MotionFonts, type MotionPalette, rgbaPrefix } from "./kit";
 import { CISSP_DOMAINS, type Risk, type Scene, type Storyboard, type Trend } from "./storyboard";
 import { type Accent, type Entrance, type SceneStyle, type Transition, type VideoStyle, rng, stagedStyle } from "./style";
 import { clamp01, countUp, draftTiming, easeOut, paceFor, sceneAt, stagger, wrapWords } from "./timeline";
@@ -13,11 +13,30 @@ import { clamp01, countUp, draftTiming, easeOut, paceFor, sceneAt, stagger, wrap
  * the charter: night blue, one green, off-white, the signature line.
  */
 
-/** What changes from one brand to the other. */
-export type MotionKit = { signature: string; domain: string; dots: number };
+/**
+ * What changes from one brand to the other (brand-kit.v1, lib/marketing/motion/kit.ts):
+ * the signature line, the colours and the faces. Without palette or fonts, a
+ * video keeps the colours and faces it always had.
+ */
+export type MotionKit = {
+  signature: string;
+  domain: string;
+  /** One dot per day of a programme on the signature line; 0 for a brand without programme days. */
+  dots: number;
+  /** The brand id of an external brand's kit (absent for this platform's own brands). */
+  brandId?: string;
+  palette?: MotionPalette;
+  fonts?: MotionFonts;
+  /** The language of the words the templates add themselves (« Avant », « Faites glisser »…): the kit's first language. */
+  language?: "fr" | "en";
+  /** The brand's logo file (public https URL from its kit); prepareKit (export.ts) loads it into `logo`. */
+  logoUrl?: string;
+  /** The loaded logo, drawn before the signature. */
+  logo?: { source: CanvasImageSource; width: number; height: number } | null;
+};
 
-export const DISPLAY_FONT = "Inter Tight";
-export const TEXT_FONT = "Inter";
+export const DISPLAY_FONT = DEFAULT_MOTION_FONTS.display;
+export const TEXT_FONT = DEFAULT_MOTION_FONTS.text;
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 type Word = { text: string; green: boolean };
@@ -25,8 +44,30 @@ type Box = { x: number; y: number; w: number; h: number };
 /** What every scene template receives. */
 type Frame = { box: Box; u: number; local: number; duration: number; w: number; h: number; k: number; st: SceneStyle; t: number; fitted?: boolean; still?: boolean; clip?: ClipFrame | null };
 
-const GREEN_SOFT = "rgba(23,184,144,";
-const PAPER_SOFT = "rgba(247,248,246,";
+// The brand of the frame being drawn (applyKit): drawing is synchronous, one frame at a time.
+let C: MotionPalette = DEFAULT_MOTION_PALETTE;
+let F: MotionFonts = DEFAULT_MOTION_FONTS;
+let GREEN_SOFT = rgbaPrefix(C.green);
+let PAPER_SOFT = rgbaPrefix(C.paper);
+let NIGHT_SOFT = rgbaPrefix(C.night);
+let NIGHT2_SOFT = rgbaPrefix(C.night2);
+
+/** The few words the templates write themselves, in the brand's language. */
+const UI = {
+  fr: { before: "Avant", after: "Après", running: "En marche", shot: "Plan filmé", swipe: "Faites glisser", likelihood: "Probabilité →", impact: "Impact →" },
+  en: { before: "Before", after: "After", running: "Running", shot: "Filmed shot", swipe: "Swipe", likelihood: "Likelihood →", impact: "Impact →" },
+} as const;
+let T: (typeof UI)[keyof typeof UI] = UI.fr;
+
+function applyKit(kit: MotionKit) {
+  T = UI[kit.language ?? "fr"];
+  C = kit.palette ?? DEFAULT_MOTION_PALETTE;
+  F = kit.fonts ?? DEFAULT_MOTION_FONTS;
+  GREEN_SOFT = rgbaPrefix(C.green);
+  PAPER_SOFT = rgbaPrefix(C.paper);
+  NIGHT_SOFT = rgbaPrefix(C.night);
+  NIGHT2_SOFT = rgbaPrefix(C.night2);
+}
 
 const font = (ctx: Ctx, weight: number, size: number, family: string) => {
   ctx.font = `${weight} ${Math.round(size)}px "${family}", system-ui, sans-serif`;
@@ -357,7 +398,7 @@ function drawBackground(ctx: Ctx, w: number, h: number, t: number, progress: num
     }
     case "split": {
       const sx = w * (0.62 + 0.06 * Math.sin(T * 0.25));
-      ctx.fillStyle = "rgba(20,50,79,0.55)";
+      ctx.fillStyle = `${NIGHT2_SOFT}0.55)`;
       ctx.beginPath();
       ctx.moveTo(sx, 0);
       ctx.lineTo(w, 0);
@@ -402,14 +443,33 @@ function drawFooter(ctx: Ctx, kit: MotionKit, w: number, h: number, u: number, p
     }
   }
   ctx.textBaseline = "alphabetic";
-  font(ctx, 600, 36 * u, TEXT_FONT);
+  // The brand's logo before the signature, when its kit has one (loaded by the drawing page).
+  let signX = pad;
+  if (kit.logo && kit.logo.width > 0 && kit.logo.height > 0) {
+    const lh = 44 * u;
+    const lw = Math.min((kit.logo.width / kit.logo.height) * lh, 220 * u);
+    ctx.drawImage(kit.logo.source, pad, h - pad - lh * 0.82, lw, lh);
+    signX = pad + lw + 18 * u;
+  }
+  font(ctx, 600, 36 * u, F.text);
+  // A long signature (another brand's) gets smaller rather than run into the address, and the address
+  // gives way before they overlap. The address's width at its size: text widths scale with the size.
+  const room = w - pad - (ctx.measureText(kit.domain).width * 26) / 36 - 24 * u - signX;
+  const sw = ctx.measureText(kit.signature).width;
+  let showDomain = true;
+  if (sw > room) {
+    font(ctx, 600, Math.max(24 * u, (36 * u * room) / sw), F.text);
+    showDomain = ctx.measureText(kit.signature).width <= room;
+  }
   ctx.fillStyle = C.paper;
-  ctx.fillText(kit.signature, pad, h - pad);
-  font(ctx, 600, 26 * u, TEXT_FONT);
-  ctx.globalAlpha = 0.7;
-  const dw = ctx.measureText(kit.domain).width;
-  ctx.fillText(kit.domain, w - pad - dw, h - pad);
-  ctx.globalAlpha = 1;
+  ctx.fillText(kit.signature, signX, h - pad);
+  if (showDomain) {
+    font(ctx, 600, 26 * u, F.text);
+    ctx.globalAlpha = 0.7;
+    const dw = ctx.measureText(kit.domain).width;
+    ctx.fillText(kit.domain, w - pad - dw, h - pad);
+    ctx.globalAlpha = 1;
+  }
 }
 
 // --- Scenes ----------------------------------------------------------------
@@ -424,7 +484,7 @@ function sceneHeadline(ctx: Ctx, scene: Extract<Scene, { type: "hook" | "stateme
   const quote = !hook && st.variant === 1;
   const panel = !hook && st.variant === 2;
   const inset = (scene.type === "statement" && st.variant === 0) || quote ? 40 * u : panel ? 56 * u : 0;
-  const { size, lines } = fit(ctx, words, start, box.w - inset * (panel ? 2 : 1), box.h * 0.75, 800, DISPLAY_FONT, lh);
+  const { size, lines } = fit(ctx, words, start, box.w - inset * (panel ? 2 : 1), box.h * 0.75, 800, F.display, lh);
   const height = lines.length * size * lh;
   const top = place(box, height + (panel ? 112 * u : 0), st.valign) + (panel ? 56 * u : 0);
   const left = box.x + (panel ? inset : 0);
@@ -432,7 +492,7 @@ function sceneHeadline(ctx: Ctx, scene: Extract<Scene, { type: "hook" | "stateme
     // The keyword, huge and faint, drifting behind the line.
     const key = scene.keyword.trim();
     ctx.save();
-    font(ctx, 800, w * 0.34, DISPLAY_FONT);
+    font(ctx, 800, w * 0.34, F.display);
     ctx.globalAlpha = 0.07 * easeOut(local / 0.8);
     ctx.strokeStyle = C.green;
     ctx.lineWidth = 3 * u;
@@ -454,12 +514,12 @@ function sceneHeadline(ctx: Ctx, scene: Extract<Scene, { type: "hook" | "stateme
     ctx.save();
     ctx.globalAlpha *= p;
     roundRect(ctx, box.x, top - 56 * u, box.w * (0.9 + 0.1 * p), height + 112 * u, 32 * u);
-    ctx.fillStyle = "rgba(20,50,79,0.85)";
+    ctx.fillStyle = `${NIGHT2_SOFT}0.85)`;
     ctx.fill();
     ctx.restore();
   } else if (quote) {
     ctx.save();
-    font(ctx, 800, size * 2.2, DISPLAY_FONT);
+    font(ctx, 800, size * 2.2, F.display);
     ctx.globalAlpha *= easeOut(local / 0.5);
     ctx.fillStyle = C.green;
     ctx.fillText("«", box.x - 10 * u, top + size * 1.1);
@@ -470,7 +530,7 @@ function sceneHeadline(ctx: Ctx, scene: Extract<Scene, { type: "hook" | "stateme
   } else {
     drawDecor(ctx, f, box.x, top, box.w, height);
   }
-  drawText(ctx, lines, size, left + (panel ? 0 : inset), top, lh, local, { weight: 800, family: DISPLAY_FONT, align: panel || quote || !hook ? "left" : st.align, width: box.w - inset * (panel ? 2 : 1), entrance: st.entrance, accent: st.accent });
+  drawText(ctx, lines, size, left + (panel ? 0 : inset), top, lh, local, { weight: 800, family: F.display, align: panel || quote || !hook ? "left" : st.align, width: box.w - inset * (panel ? 2 : 1), entrance: st.entrance, accent: st.accent });
 }
 
 function sceneFigure(ctx: Ctx, scene: Extract<Scene, { type: "figure" }>, f: Frame) {
@@ -479,11 +539,11 @@ function sceneFigure(ctx: Ctx, scene: Extract<Scene, { type: "figure" }>, f: Fra
   const center = ring || st.align === "center";
   const shown = countUp(scene.value, clamp01(local / 1.1));
   let size = (ring ? 0.17 : 0.3) * w;
-  font(ctx, 800, size, DISPLAY_FONT);
+  font(ctx, 800, size, F.display);
   const full = ctx.measureText(scene.value).width;
   const room = ring ? box.w * 0.5 : box.w;
   if (full > room) size *= room / full;
-  const label = fit(ctx, plain(scene.label), 0.058 * w * k, box.w, box.h * 0.3, 600, TEXT_FONT, 1.2);
+  const label = fit(ctx, plain(scene.label), 0.058 * w * k, box.w, box.h * 0.3, 600, F.text, 1.2);
   const disc = ring ? Math.min(box.w * 0.72, box.h * 0.5) : 0;
   const height = (ring ? disc : size) + 40 * u + label.lines.length * label.size * 1.2;
   const top = place(box, height, st.valign);
@@ -503,14 +563,14 @@ function sceneFigure(ctx: Ctx, scene: Extract<Scene, { type: "figure" }>, f: Fra
     ctx.beginPath();
     ctx.arc(rx, ry, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * easeInOut(local / 1.2));
     ctx.stroke();
-    font(ctx, 800, size, DISPLAY_FONT);
+    font(ctx, 800, size, F.display);
     ctx.globalAlpha *= p;
     ctx.fillStyle = C.paper;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(shown, rx, ry + (1 - p) * 30 * u);
   } else {
-    font(ctx, 800, size, DISPLAY_FONT);
+    font(ctx, 800, size, F.display);
     ctx.globalAlpha *= p;
     ctx.fillStyle = C.green;
     ctx.textAlign = center ? "center" : "left";
@@ -518,16 +578,16 @@ function sceneFigure(ctx: Ctx, scene: Extract<Scene, { type: "figure" }>, f: Fra
     ctx.fillText(shown, center ? box.x + box.w / 2 : box.x, top + size * 0.86 + (1 - p) * 40 * u);
   }
   ctx.restore();
-  drawText(ctx, label.lines, label.size, box.x, top + (ring ? disc : size) + 40 * u, 1.2, local, { weight: 600, family: TEXT_FONT, align: center ? "center" : "left", width: box.w, delay: 0.5, step: 0.04, entrance: st.entrance === "type" ? "rise" : st.entrance, accent: "color" });
+  drawText(ctx, label.lines, label.size, box.x, top + (ring ? disc : size) + 40 * u, 1.2, local, { weight: 600, family: F.text, align: center ? "center" : "left", width: box.w, delay: 0.5, step: 0.04, entrance: st.entrance === "type" ? "rise" : st.entrance, accent: "color" });
 }
 
 function sceneList(ctx: Ctx, scene: Extract<Scene, { type: "list" }>, f: Frame) {
   const { box, u, local, w, k, st } = f;
   const A = ctx.globalAlpha;
-  const title = fit(ctx, plain(scene.title), 0.075 * w * k, box.w, box.h * 0.28, 800, DISPLAY_FONT, 1.08);
+  const title = fit(ctx, plain(scene.title), 0.075 * w * k, box.w, box.h * 0.28, 800, F.display, 1.08);
   const itemSize = 0.05 * w * k;
   const cards = st.variant === 2;
-  font(ctx, 600, itemSize, TEXT_FONT);
+  font(ctx, 600, itemSize, F.text);
   const indent = cards ? 60 * u : 92 * u;
   const itemLines = scene.items.map((item) => wrapWords(plain(item), box.w - indent - (cards ? 40 * u : 0), (s) => ctx.measureText(s).width, itemSize * 0.26));
   const rowGap = cards ? 30 * u : 44 * u;
@@ -535,7 +595,7 @@ function sceneList(ctx: Ctx, scene: Extract<Scene, { type: "list" }>, f: Frame) 
   const titleH = title.lines.length * title.size * 1.08;
   const height = titleH + 60 * u + itemsHeight;
   let top = place(box, height, st.valign);
-  drawText(ctx, title.lines, title.size, box.x, top, 1.08, local, { weight: 800, family: DISPLAY_FONT, align: st.align, width: box.w, entrance: st.entrance, accent: "color" });
+  drawText(ctx, title.lines, title.size, box.x, top, 1.08, local, { weight: 800, family: F.display, align: st.align, width: box.w, entrance: st.entrance, accent: "color" });
   top += titleH + 60 * u;
   itemLines.forEach((lines, i) => {
     const p = stagger(local, 0.45 + i * 0.32, 0.45);
@@ -546,12 +606,12 @@ function sceneList(ctx: Ctx, scene: Extract<Scene, { type: "list" }>, f: Frame) 
       const from = i % 2 === 0 ? -1 : 1;
       ctx.translate(from * (1 - p) * box.w * 0.25, 0);
       roundRect(ctx, box.x, top, box.w, blockH, 22 * u);
-      ctx.fillStyle = "rgba(20,50,79,0.9)";
+      ctx.fillStyle = `${NIGHT2_SOFT}0.9)`;
       ctx.fill();
       ctx.fillStyle = C.green;
       ctx.fillRect(box.x, top + 18 * u, 8 * u, blockH - 36 * u);
     } else if (st.variant === 1) {
-      font(ctx, 800, itemSize * 1.25, DISPLAY_FONT);
+      font(ctx, 800, itemSize * 1.25, F.display);
       ctx.fillStyle = C.green;
       ctx.fillText(String(i + 1).padStart(2, "0"), box.x, top + itemSize * 1.0 + (1 - p) * 24 * u);
     } else {
@@ -569,7 +629,7 @@ function sceneList(ctx: Ctx, scene: Extract<Scene, { type: "list" }>, f: Frame) 
       if (ck > 0.5) ctx.lineTo(box.x + 21 * u + 15 * u * (ck - 0.5) * 2 + shift, top + itemSize * 0.56 + 9 * u - 18 * u * (ck - 0.5) * 2);
       ctx.stroke();
     }
-    font(ctx, 600, itemSize, TEXT_FONT);
+    font(ctx, 600, itemSize, F.text);
     ctx.fillStyle = C.paper;
     const tx = box.x + (cards ? 40 * u : indent) + (cards ? 0 : (1 - p) * 20 * u);
     const ty = top + (cards ? 22 * u : 0);
@@ -583,9 +643,9 @@ function sceneProduct(ctx: Ctx, scene: Extract<Scene, { type: "product" }>, f: F
   const { box, u, local, w, k, st } = f;
   const A = ctx.globalAlpha;
   const { x, w: bw, h: bh } = box;
-  const title = fit(ctx, plain(scene.title), 0.068 * w * k, bw, bh * 0.2, 800, DISPLAY_FONT, 1.08);
+  const title = fit(ctx, plain(scene.title), 0.068 * w * k, bw, bh * 0.2, 800, F.display, 1.08);
   const titleH = title.lines.length * title.size * 1.08;
-  const caption = fit(ctx, plain(scene.caption), 0.042 * w * k, bw, bh * 0.16, 600, TEXT_FONT, 1.25);
+  const caption = fit(ctx, plain(scene.caption), 0.042 * w * k, bw, bh * 0.16, 600, F.text, 1.25);
   const captionH = caption.lines.length * caption.size * 1.25;
   const want = (r: number) => 120 * u + r * 1.37 + scene.rows.length * r * 2.1 + 30 * u + r * 2 + 48 * u;
   const room = bh - titleH - captionH - 180 * u;
@@ -593,7 +653,7 @@ function sceneProduct(ctx: Ctx, scene: Extract<Scene, { type: "product" }>, f: F
   const rowSize = 0.038 * w * s;
   const cardH = want(rowSize);
   let top = place(box, titleH + 50 * u + cardH + 50 * u + captionH, st.valign);
-  drawText(ctx, title.lines, title.size, x, top, 1.08, local, { weight: 800, family: DISPLAY_FONT, align: "left", width: bw, entrance: st.entrance, accent: "color" });
+  drawText(ctx, title.lines, title.size, x, top, 1.08, local, { weight: 800, family: F.display, align: "left", width: bw, entrance: st.entrance, accent: "color" });
   top += titleH + 50 * u;
   const p = stagger(local, 0.3, 0.7);
   ctx.save();
@@ -619,12 +679,12 @@ function sceneProduct(ctx: Ctx, scene: Extract<Scene, { type: "product" }>, f: F
   for (let i = 0; i < 3; i++) {
     ctx.beginPath();
     ctx.arc(x + 44 * u + i * 30 * u, top + 42 * u, 8 * u, 0, Math.PI * 2);
-    ctx.fillStyle = i === 0 ? C.green : "rgba(20,50,79,0.25)";
+    ctx.fillStyle = i === 0 ? C.green : `${NIGHT2_SOFT}0.25)`;
     ctx.fill();
   }
   const inner = x + 48 * u;
   const headSize = rowSize * 1.37;
-  font(ctx, 800, headSize, DISPLAY_FONT);
+  font(ctx, 800, headSize, F.display);
   ctx.fillStyle = C.night;
   ctx.fillText(scene.heading, inner, top + 80 * u + headSize);
   let ry = top + 120 * u + headSize;
@@ -632,20 +692,20 @@ function sceneProduct(ctx: Ctx, scene: Extract<Scene, { type: "product" }>, f: F
     const rp = stagger(local, 0.75 + i * 0.25, 0.4);
     ctx.globalAlpha = A * p * rp;
     roundRect(ctx, inner - 12 * u + (1 - rp) * 30 * u, ry, bw - 72 * u, rowSize * 1.75, 16 * u);
-    ctx.fillStyle = "rgba(20,50,79,0.06)";
+    ctx.fillStyle = `${NIGHT2_SOFT}0.06)`;
     ctx.fill();
     ctx.beginPath();
     ctx.arc(inner + 12 * u, ry + rowSize * 0.875, 9 * u * Math.max(s, 0.5), 0, Math.PI * 2);
     ctx.fillStyle = C.green;
     ctx.fill();
-    font(ctx, 600, rowSize, TEXT_FONT);
+    font(ctx, 600, rowSize, F.text);
     ctx.fillStyle = C.night2;
     ctx.fillText(row, inner + 40 * u, ry + rowSize * 1.22);
     ry += rowSize * 2.1;
   });
   ctx.globalAlpha = A * p * stagger(local, 0.85 + scene.rows.length * 0.25, 0.4);
   const bSize = rowSize * 1.05;
-  font(ctx, 800, bSize, TEXT_FONT);
+  font(ctx, 800, bSize, F.text);
   const bwidth = ctx.measureText(scene.button).width + 80 * u;
   const by = ry + 30 * u;
   roundRect(ctx, inner - 12 * u, by, bwidth, bSize * 1.9, bSize * 0.95);
@@ -657,7 +717,7 @@ function sceneProduct(ctx: Ctx, scene: Extract<Scene, { type: "product" }>, f: F
   top += cardH + 50 * u;
   ctx.save();
   ctx.globalAlpha = A * 0.85;
-  drawText(ctx, caption.lines, caption.size, x, top, 1.25, local, { weight: 600, family: TEXT_FONT, align: "left", width: bw, delay: 1.0, step: 0.03, entrance: "rise", accent: "color" });
+  drawText(ctx, caption.lines, caption.size, x, top, 1.25, local, { weight: 600, family: F.text, align: "left", width: bw, delay: 1.0, step: 0.03, entrance: "rise", accent: "color" });
   ctx.restore();
 }
 
@@ -665,14 +725,14 @@ function sceneProduct(ctx: Ctx, scene: Extract<Scene, { type: "product" }>, f: F
 function sceneSteps(ctx: Ctx, scene: Extract<Scene, { type: "steps" }>, f: Frame) {
   const { box, u, local, w, k, st } = f;
   const A = ctx.globalAlpha;
-  const title = fit(ctx, plain(scene.title), 0.07 * w * k, box.w, box.h * 0.24, 800, DISPLAY_FONT, 1.08);
+  const title = fit(ctx, plain(scene.title), 0.07 * w * k, box.w, box.h * 0.24, 800, F.display, 1.08);
   const titleH = title.lines.length * title.size * 1.08;
   const n = scene.items.length;
   const labelSize = 0.046 * w * k;
   const rowH = Math.min(150 * u * k, (box.h - titleH - 80 * u) / n);
   const height = titleH + 70 * u + rowH * n;
   const top = place(box, height, st.valign);
-  drawText(ctx, title.lines, title.size, box.x, top, 1.08, local, { weight: 800, family: DISPLAY_FONT, align: st.align, width: box.w, entrance: st.entrance, accent: "color" });
+  drawText(ctx, title.lines, title.size, box.x, top, 1.08, local, { weight: 800, family: F.display, align: st.align, width: box.w, entrance: st.entrance, accent: "color" });
   const y0 = top + titleH + 70 * u;
   if (st.variant === 2) {
     // A staircase of cards, each one a step further right, sliding in one after the other.
@@ -687,13 +747,13 @@ function sceneSteps(ctx: Ctx, scene: Extract<Scene, { type: "steps" }>, f: Frame
       ctx.globalAlpha = A * p;
       ctx.translate((1 - p) * -box.w * 0.2, 0);
       roundRect(ctx, cx, cy, cardW, rowH - 16 * u, 22 * u);
-      ctx.fillStyle = i === n - 1 ? C.green : "rgba(20,50,79,0.92)";
+      ctx.fillStyle = i === n - 1 ? C.green : `${NIGHT2_SOFT}0.92)`;
       ctx.fill();
-      font(ctx, 800, (rowH - 16 * u) * 0.5, DISPLAY_FONT);
+      font(ctx, 800, (rowH - 16 * u) * 0.5, F.display);
       ctx.fillStyle = i === n - 1 ? C.night : C.green;
       ctx.textBaseline = "middle";
       ctx.fillText(String(i + 1).padStart(2, "0"), cx + 28 * u, cy + (rowH - 16 * u) / 2);
-      font(ctx, 700, labelSize, TEXT_FONT);
+      font(ctx, 700, labelSize, F.text);
       ctx.fillStyle = i === n - 1 ? C.night : C.paper;
       const lx = cx + 28 * u + (rowH - 16 * u) * 0.75;
       const lines = wrapWords(plain(item), cx + cardW - lx - 24 * u, (q) => ctx.measureText(q).width, labelSize * 0.26);
@@ -733,14 +793,14 @@ function sceneSteps(ctx: Ctx, scene: Extract<Scene, { type: "steps" }>, f: Frame
     ctx.lineWidth = 6 * u;
     ctx.strokeStyle = C.green;
     ctx.stroke();
-    font(ctx, 800, 30 * u, DISPLAY_FONT);
+    font(ctx, 800, 30 * u, F.display);
     ctx.fillStyle = C.green;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(String(i + 1), nodeX(i), nodeY(i) + 1 * u);
     ctx.textAlign = "left";
     ctx.textBaseline = "alphabetic";
-    font(ctx, 600, labelSize, TEXT_FONT);
+    font(ctx, 600, labelSize, F.text);
     ctx.fillStyle = C.paper;
     const lx = nodeX(i) + 60 * u + (1 - p) * 24 * u;
     const lines = wrapWords(plain(item), box.x + box.w - lx, (s) => ctx.measureText(s).width, labelSize * 0.26);
@@ -758,7 +818,7 @@ function sceneMessages(ctx: Ctx, scene: Extract<Scene, { type: "messages" }>, f:
   const frameW = toasts ? box.w : Math.min(box.w, 760 * u);
   const fx = toasts ? box.x : st.align === "center" ? box.x + (box.w - frameW) / 2 : box.x;
   const inner = frameW - (toasts ? 120 * u : 120 * u);
-  font(ctx, 600, size, TEXT_FONT);
+  font(ctx, 600, size, F.text);
   const bubbles = scene.items.map((m) => wrapWords(plain(m), inner, (s) => ctx.measureText(s).width, size * 0.26));
   const bubbleH = (l: Word[][]) => l.length * size * 1.25 + (toasts ? 96 * u : 48 * u);
   const contentH = bubbles.reduce((a, l) => a + bubbleH(l) + 24 * u, 0);
@@ -781,7 +841,7 @@ function sceneMessages(ctx: Ctx, scene: Extract<Scene, { type: "messages" }>, f:
     ctx.globalAlpha = A * p;
     ctx.translate(0, (1 - p) * 60 * u);
     roundRect(ctx, fx, top, frameW, height, 48 * u);
-    ctx.fillStyle = "rgba(20,50,79,0.92)";
+    ctx.fillStyle = `${NIGHT2_SOFT}0.92)`;
     ctx.fill();
     ctx.strokeStyle = `${GREEN_SOFT}0.35)`;
     ctx.lineWidth = 3 * u;
@@ -790,14 +850,14 @@ function sceneMessages(ctx: Ctx, scene: Extract<Scene, { type: "messages" }>, f:
     ctx.arc(fx + 64 * u, top + 56 * u, 24 * u, 0, Math.PI * 2);
     ctx.fillStyle = C.green;
     ctx.fill();
-    font(ctx, 800, 34 * u, TEXT_FONT);
+    font(ctx, 800, 34 * u, F.text);
     ctx.fillStyle = C.paper;
     ctx.fillText(scene.title, fx + 104 * u, top + 68 * u);
     ctx.restore();
   } else {
     ctx.save();
     ctx.globalAlpha = A * stagger(local, 0, 0.4);
-    font(ctx, 800, 30 * u, TEXT_FONT);
+    font(ctx, 800, 30 * u, F.text);
     ctx.fillStyle = C.green;
     ctx.fillText(scene.title.toUpperCase(), fx, top + 50 * u);
     ctx.restore();
@@ -833,14 +893,14 @@ function sceneMessages(ctx: Ctx, scene: Extract<Scene, { type: "messages" }>, f:
         roundRect(ctx, fx + 28 * u, y + 26 * u, 44 * u, 44 * u, 12 * u);
         ctx.fillStyle = C.green;
         ctx.fill();
-        font(ctx, 600, 28 * u, TEXT_FONT);
+        font(ctx, 600, 28 * u, F.text);
         ctx.fillStyle = C.night2;
         ctx.fillText(scene.title, fx + 90 * u, y + 58 * u);
         const tw = ctx.measureText("maintenant").width;
         ctx.globalAlpha = A * p * 0.6;
         ctx.fillText("maintenant", fx + frameW - 28 * u - tw, y + 56 * u);
         ctx.globalAlpha = A * p;
-        font(ctx, 600, size, TEXT_FONT);
+        font(ctx, 600, size, F.text);
         ctx.fillStyle = C.night;
         lines.forEach((line, li) => ctx.fillText(line.map((wd) => wd.text).join(" "), fx + 28 * u, y + 96 * u + size * 0.9 + li * size * 1.25));
       } else {
@@ -850,7 +910,7 @@ function sceneMessages(ctx: Ctx, scene: Extract<Scene, { type: "messages" }>, f:
         roundRect(ctx, 0, -bh, widest + 48 * u, bh, 30 * u);
         ctx.fillStyle = i % 2 === 0 ? C.paper : C.green;
         ctx.fill();
-        font(ctx, 600, size, TEXT_FONT);
+        font(ctx, 600, size, F.text);
         ctx.fillStyle = C.night;
         lines.forEach((line, li) => ctx.fillText(line.map((wd) => wd.text).join(" "), 24 * u, -bh + 24 * u + size * 0.92 + li * size * 1.25));
       }
@@ -865,33 +925,33 @@ function sceneMessages(ctx: Ctx, scene: Extract<Scene, { type: "messages" }>, f:
 function sceneBeforeAfter(ctx: Ctx, scene: Extract<Scene, { type: "beforeafter" }>, f: Frame) {
   const { box, u, local, w, k, st, duration } = f;
   const A = ctx.globalAlpha;
-  const title = fit(ctx, plain(scene.title), 0.068 * w * k, box.w, box.h * 0.22, 800, DISPLAY_FONT, 1.08);
+  const title = fit(ctx, plain(scene.title), 0.068 * w * k, box.w, box.h * 0.22, 800, F.display, 1.08);
   const titleH = title.lines.length * title.size * 1.08;
   const size = 0.04 * w * k;
   const colW = st.variant === 0 ? (box.w - 30 * u) / 2 : box.w;
-  font(ctx, 600, size, TEXT_FONT);
+  font(ctx, 600, size, F.text);
   const wrapAll = (items: string[]) => items.map((t) => wrapWords(plain(t), colW - 90 * u, (s) => ctx.measureText(s).width, size * 0.26));
   const before = wrapAll(scene.items);
   const after = wrapAll(scene.rows);
   const listH = (ls: Word[][][]) => ls.reduce((a, l) => a + l.length * size * 1.25 + 34 * u, 0);
   const cardH = 120 * u + Math.max(listH(before), listH(after)) + 30 * u;
   const top = place(box, titleH + 60 * u + cardH, st.valign);
-  drawText(ctx, title.lines, title.size, box.x, top, 1.08, local, { weight: 800, family: DISPLAY_FONT, align: st.align, width: box.w, entrance: st.entrance, accent: "color" });
+  drawText(ctx, title.lines, title.size, box.x, top, 1.08, local, { weight: 800, family: F.display, align: st.align, width: box.w, entrance: st.entrance, accent: "color" });
   const cy = top + titleH + 60 * u;
   const card = (x: number, label: string, lines: Word[][][], good: boolean, alpha: number) => {
     ctx.save();
     ctx.globalAlpha = A * alpha;
     roundRect(ctx, x, cy, colW, cardH, 30 * u);
-    ctx.fillStyle = good ? "rgba(23,184,144,0.16)" : "rgba(20,50,79,0.9)";
+    ctx.fillStyle = good ? `${GREEN_SOFT}0.16)` : `${NIGHT2_SOFT}0.9)`;
     ctx.fill();
     ctx.strokeStyle = good ? C.green : `${PAPER_SOFT}0.18)`;
     ctx.lineWidth = 3 * u;
     ctx.stroke();
-    font(ctx, 800, 30 * u, TEXT_FONT);
+    font(ctx, 800, 30 * u, F.text);
     ctx.fillStyle = good ? C.green : `${PAPER_SOFT}0.6)`;
     ctx.fillText(label.toUpperCase(), x + 36 * u, cy + 66 * u);
     let ly = cy + 120 * u;
-    font(ctx, 600, size, TEXT_FONT);
+    font(ctx, 600, size, F.text);
     lines.forEach((l) => {
       ctx.fillStyle = good ? C.green : `${PAPER_SOFT}0.45)`;
       ctx.fillText(good ? "✓" : "–", x + 36 * u, ly + size * 0.9);
@@ -903,14 +963,14 @@ function sceneBeforeAfter(ctx: Ctx, scene: Extract<Scene, { type: "beforeafter" 
   };
   const turn = Math.min(duration * 0.5, 1.6);
   if (st.variant === 0) {
-    card(box.x, "Avant", before, false, stagger(local, 0.25, 0.5));
+    card(box.x, T.before, before, false, stagger(local, 0.25, 0.5));
     const wipe = easeInOut((local - turn) / 0.8);
     if (wipe > 0) {
       ctx.save();
       ctx.beginPath();
       ctx.rect(box.x + colW + 30 * u, cy - 10 * u, colW * wipe + 10 * u, cardH + 20 * u);
       ctx.clip();
-      card(box.x + colW + 30 * u, "Après", after, true, 1);
+      card(box.x + colW + 30 * u, T.after, after, true, 1);
       ctx.restore();
       ctx.fillStyle = C.green;
       ctx.fillRect(box.x + colW + 30 * u + colW * wipe - 4 * u, cy - 20 * u, 8 * u, cardH + 40 * u);
@@ -924,7 +984,7 @@ function sceneBeforeAfter(ctx: Ctx, scene: Extract<Scene, { type: "beforeafter" 
     ctx.translate(0, cy + cardH / 2);
     ctx.scale(1, Math.max(0.02, sy));
     ctx.translate(0, -(cy + cardH / 2));
-    card(box.x, showAfter ? "Après" : "Avant", showAfter ? after : before, showAfter, stagger(local, 0.25, 0.5));
+    card(box.x, showAfter ? T.after : T.before, showAfter ? after : before, showAfter, stagger(local, 0.25, 0.5));
     ctx.restore();
   }
 }
@@ -937,9 +997,9 @@ function sceneBeforeAfter(ctx: Ctx, scene: Extract<Scene, { type: "beforeafter" 
 function sceneRiskMatrix(ctx: Ctx, scene: Extract<Scene, { type: "riskmatrix" }>, f: Frame) {
   const { box, u, local, w, k, st } = f;
   const A = ctx.globalAlpha;
-  const title = fit(ctx, plain(scene.title), 0.064 * w * k, box.w, box.h * 0.18, 800, DISPLAY_FONT, 1.08);
+  const title = fit(ctx, plain(scene.title), 0.064 * w * k, box.w, box.h * 0.18, 800, F.display, 1.08);
   const titleH = title.lines.length * title.size * 1.08;
-  const caption = fit(ctx, plain(scene.caption), 0.04 * w * k, box.w, box.h * 0.14, 600, TEXT_FONT, 1.25);
+  const caption = fit(ctx, plain(scene.caption), 0.04 * w * k, box.w, box.h * 0.14, 600, F.text, 1.25);
   const captionH = caption.lines.length * caption.size * 1.25;
   // Square or landscape: the legend goes beside the grid, not under it.
   const side = box.w > box.h * 0.9;
@@ -951,7 +1011,7 @@ function sceneRiskMatrix(ctx: Ctx, scene: Extract<Scene, { type: "riskmatrix" }>
     : Math.min(box.w - axis - 20 * u, box.h - titleH - captionH - legendH - 200 * u);
   const height = titleH + 50 * u + grid + axis + (side ? 0 : 30 * u + legendH) + 30 * u + captionH;
   const top = place(box, height, st.valign);
-  drawText(ctx, title.lines, title.size, box.x, top, 1.08, local, { weight: 800, family: DISPLAY_FONT, align: st.align, width: box.w, entrance: st.entrance, accent: "color" });
+  drawText(ctx, title.lines, title.size, box.x, top, 1.08, local, { weight: 800, family: F.display, align: st.align, width: box.w, entrance: st.entrance, accent: "color" });
   const gx = side ? box.x + axis : box.x + axis + (box.w - axis - grid) / 2;
   const gy = top + titleH + 50 * u;
   const cell = grid / 3;
@@ -1013,13 +1073,13 @@ function sceneRiskMatrix(ctx: Ctx, scene: Extract<Scene, { type: "riskmatrix" }>
   ctx.lineTo(gx, gy + grid);
   ctx.lineTo(gx + grid, gy + grid);
   ctx.stroke();
-  font(ctx, 600, 30 * u, TEXT_FONT);
+  font(ctx, 600, 30 * u, F.text);
   ctx.fillStyle = `${PAPER_SOFT}0.75)`;
-  ctx.fillText("Probabilité →", gx, gy + grid + 44 * u);
+  ctx.fillText(T.likelihood, gx, gy + grid + 44 * u);
   ctx.save();
   ctx.translate(gx - 22 * u, gy + grid);
   ctx.rotate(-Math.PI / 2);
-  ctx.fillText("Impact →", 0, 0);
+  ctx.fillText(T.impact, 0, 0);
   ctx.restore();
   // The risks, dropping into their cells.
   const worst = scene.cells.reduce((best, c, i) => (c.likelihood * c.impact > scene.cells[best]!.likelihood * scene.cells[best]!.impact ? i : best), 0);
@@ -1046,7 +1106,7 @@ function sceneRiskMatrix(ctx: Ctx, scene: Extract<Scene, { type: "riskmatrix" }>
     else ctx.arc(x, y - (1 - p) * 120 * u, 34 * u, 0, Math.PI * 2);
     ctx.fillStyle = i === worst ? C.green : C.paper;
     ctx.fill();
-    font(ctx, 800, 30 * u, DISPLAY_FONT);
+    font(ctx, 800, 30 * u, F.display);
     ctx.fillStyle = C.night;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -1060,16 +1120,16 @@ function sceneRiskMatrix(ctx: Ctx, scene: Extract<Scene, { type: "riskmatrix" }>
   scene.cells.forEach((r, i) => {
     const p = stagger(local, 1.3 + i * 0.35, 0.4);
     ctx.globalAlpha = A * p;
-    font(ctx, 800, legendSize, TEXT_FONT);
+    font(ctx, 800, legendSize, F.text);
     ctx.fillStyle = i === worst ? C.green : C.paper;
     ctx.fillText(`${i + 1}.`, lx + (1 - p) * 20 * u, ly + legendSize);
-    font(ctx, 600, legendSize, TEXT_FONT);
+    font(ctx, 600, legendSize, F.text);
     ctx.fillStyle = C.paper;
     ctx.fillText(r.label, lx + legendSize * 1.8 + (1 - p) * 20 * u, ly + legendSize);
     ly += legendSize * 1.5;
   });
   ctx.restore();
-  drawText(ctx, caption.lines, caption.size, box.x, side ? gy + grid + axis + 20 * u : ly + 30 * u, 1.25, local, { weight: 600, family: TEXT_FONT, align: "left", width: box.w, delay: 1.5 + scene.cells.length * 0.35, step: 0.03, entrance: "rise", accent: "color" });
+  drawText(ctx, caption.lines, caption.size, box.x, side ? gy + grid + axis + 20 * u : ly + 30 * u, 1.25, local, { weight: 600, family: F.text, align: "left", width: box.w, delay: 1.5 + scene.cells.length * 0.35, step: 0.03, entrance: "rise", accent: "color" });
 }
 
 function sceneCta(ctx: Ctx, scene: Extract<Scene, { type: "cta" }>, f: Frame) {
@@ -1077,16 +1137,16 @@ function sceneCta(ctx: Ctx, scene: Extract<Scene, { type: "cta" }>, f: Frame) {
   const A = ctx.globalAlpha;
   const { x, w: bw } = box;
   const center = st.align === "center";
-  const head = fit(ctx, plain(scene.text), 0.085 * w * k, bw, box.h * 0.4, 800, DISPLAY_FONT, 1.08);
+  const head = fit(ctx, plain(scene.text), 0.085 * w * k, bw, box.h * 0.4, 800, F.display, 1.08);
   const headH = head.lines.length * head.size * 1.08;
   const bSize = 0.052 * w * k;
   const pillH = bSize * 2.1;
   const height = headH + 70 * u + pillH + 60 * u + 0.045 * w * k;
   let top = place(box, height, st.valign);
-  drawText(ctx, head.lines, head.size, x, top, 1.08, local, { weight: 800, family: DISPLAY_FONT, align: center ? "center" : "left", width: bw, entrance: st.entrance, accent: "color" });
+  drawText(ctx, head.lines, head.size, x, top, 1.08, local, { weight: 800, family: F.display, align: center ? "center" : "left", width: bw, entrance: st.entrance, accent: "color" });
   top += headH + 70 * u;
   const p = stagger(local, 0.45, 0.5);
-  font(ctx, 800, bSize, TEXT_FONT);
+  font(ctx, 800, bSize, F.text);
   const arrow = st.variant === 1;
   const outline = st.variant === 2;
   const label = arrow ? `${scene.button}  →` : scene.button;
@@ -1126,7 +1186,7 @@ function sceneCta(ctx: Ctx, scene: Extract<Scene, { type: "cta" }>, f: Frame) {
   const q = stagger(local, 0.8, 0.5);
   ctx.save();
   ctx.globalAlpha = A * q;
-  font(ctx, 600, 0.045 * w * k, TEXT_FONT);
+  font(ctx, 600, 0.045 * w * k, F.text);
   ctx.fillStyle = C.paper;
   ctx.textAlign = center ? "center" : "left";
   const ux = center ? x + bw / 2 : x;
@@ -1160,23 +1220,23 @@ function shrink(ctx: Ctx, f: Frame, total: number, redraw: (g: Frame) => void): 
 
 /** The scene's title, fitted; drawn where `top` says. */
 function titleBlock(ctx: Ctx, f: Frame, title: string, scale = 0.068, share = 0.2) {
-  const t = fit(ctx, plain(title), scale * f.w * f.k, f.box.w, f.box.h * share, 800, DISPLAY_FONT, 1.08);
+  const t = fit(ctx, plain(title), scale * f.w * f.k, f.box.w, f.box.h * share, 800, F.display, 1.08);
   return { ...t, h: t.lines.length * t.size * 1.08 };
 }
 function drawTitle(ctx: Ctx, f: Frame, t: { lines: Word[][]; size: number }, top: number) {
-  drawText(ctx, t.lines, t.size, f.box.x, top, 1.08, f.local, { weight: 800, family: DISPLAY_FONT, align: f.st.align, width: f.box.w, entrance: f.st.entrance, accent: "color" });
+  drawText(ctx, t.lines, t.size, f.box.x, top, 1.08, f.local, { weight: 800, family: F.display, align: f.st.align, width: f.box.w, entrance: f.st.entrance, accent: "color" });
 }
 /** A caption under a scene, arriving once the drawing is done. */
 function captionBlock(ctx: Ctx, f: Frame, text: string) {
-  const c = fit(ctx, plain(text), 0.04 * f.w * f.k, f.box.w, f.box.h * 0.14, 600, TEXT_FONT, 1.25);
+  const c = fit(ctx, plain(text), 0.04 * f.w * f.k, f.box.w, f.box.h * 0.14, 600, F.text, 1.25);
   return { ...c, h: c.lines.length * c.size * 1.25 };
 }
 function drawCaption(ctx: Ctx, f: Frame, c: { lines: Word[][]; size: number }, top: number, delay: number) {
-  drawText(ctx, c.lines, c.size, f.box.x, top, 1.25, f.local, { weight: 600, family: TEXT_FONT, align: f.st.align, width: f.box.w, delay, step: 0.03, entrance: "rise", accent: "color" });
+  drawText(ctx, c.lines, c.size, f.box.x, top, 1.25, f.local, { weight: 600, family: F.text, align: f.st.align, width: f.box.w, delay, step: 0.03, entrance: "rise", accent: "color" });
 }
 /** Wrapped lines of plain text at a size and width, drawn from a top-left or a centre. */
 function paragraph(ctx: Ctx, text: string, size: number, width: number, weight = 600) {
-  font(ctx, weight, size, TEXT_FONT);
+  font(ctx, weight, size, F.text);
   return wrapWords(plain(text), width, (s) => ctx.measureText(s).width, size * 0.26).map((l) => l.map((wd) => wd.text).join(" "));
 }
 function fillLines(ctx: Ctx, lines: string[], x: number, top: number, size: number, lh = 1.2, align: "left" | "center" = "left") {
@@ -1232,7 +1292,7 @@ function sceneChart(ctx: Ctx, scene: Extract<Scene, { type: "chart" }>, f: Frame
     ctx.lineTo(gx + box.w, gy + (chartH * g) / 4);
     ctx.stroke();
   }
-  font(ctx, 600, labelSize, TEXT_FONT);
+  font(ctx, 600, labelSize, F.text);
   ctx.fillStyle = `${PAPER_SOFT}0.75)`;
   ctx.textAlign = "center";
   scene.items.forEach((label, i) => {
@@ -1326,7 +1386,7 @@ function sceneCompare(ctx: Ctx, scene: Extract<Scene, { type: "compare" }>, f: F
     ctx.translate((1 - p) * (side ? 60 : -60) * u, 0);
     if (!table) {
       roundRect(ctx, x, y0, colW, headH + bodyH + 30 * u, 28 * u);
-      ctx.fillStyle = side ? "rgba(23,184,144,0.14)" : "rgba(20,50,79,0.88)";
+      ctx.fillStyle = side ? `${GREEN_SOFT}0.14)` : `${NIGHT2_SOFT}0.88)`;
       ctx.fill();
       ctx.strokeStyle = side ? C.green : `${PAPER_SOFT}0.16)`;
       ctx.lineWidth = 3 * u;
@@ -1335,7 +1395,7 @@ function sceneCompare(ctx: Ctx, scene: Extract<Scene, { type: "compare" }>, f: F
       ctx.fillStyle = side ? C.green : `${PAPER_SOFT}0.35)`;
       ctx.fillRect(x, y0 + headH - 8 * u, colW, 5 * u);
     }
-    font(ctx, 800, 0.034 * w * k, TEXT_FONT);
+    font(ctx, 800, 0.034 * w * k, F.text);
     ctx.fillStyle = side ? C.green : `${PAPER_SOFT}0.7)`;
     ctx.fillText((side ? scene.heading : scene.label).toUpperCase(), x + (table ? 0 : 30 * u), y0 + headH * 0.62);
     ctx.restore();
@@ -1349,10 +1409,10 @@ function sceneCompare(ctx: Ctx, scene: Extract<Scene, { type: "compare" }>, f: F
       ctx.save();
       ctx.globalAlpha = A * p;
       ctx.translate((1 - p) * (side ? 40 : -40) * u, 0);
-      font(ctx, 800, size, TEXT_FONT);
+      font(ctx, 800, size, F.text);
       ctx.fillStyle = side ? C.green : `${PAPER_SOFT}0.45)`;
       ctx.fillText(side ? "✓" : "–", x, y + size * 0.9);
-      font(ctx, 600, size, TEXT_FONT);
+      font(ctx, 600, size, F.text);
       ctx.fillStyle = side ? C.paper : `${PAPER_SOFT}0.72)`;
       fillLines(ctx, lines, x + size * 1.2, y, size);
       ctx.restore();
@@ -1379,7 +1439,7 @@ function sceneCompare(ctx: Ctx, scene: Extract<Scene, { type: "compare" }>, f: F
   ctx.strokeStyle = C.green;
   ctx.lineWidth = 4 * u;
   ctx.stroke();
-  font(ctx, 800, 26 * u, DISPLAY_FONT);
+  font(ctx, 800, 26 * u, F.display);
   ctx.fillStyle = C.paper;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
@@ -1432,7 +1492,7 @@ function sceneTimeline(ctx: Ctx, scene: Extract<Scene, { type: "timeline" }>, f:
     ctx.strokeStyle = C.green;
     ctx.stroke();
     // The date as a green pill, then the event.
-    font(ctx, 800, markSize, TEXT_FONT);
+    font(ctx, 800, markSize, F.text);
     const mw = ctx.measureText(scene.rows[i] ?? "").width + 36 * u;
     const mx = right ? tx + (1 - p) * 30 * u : tx - mw - (1 - p) * 30 * u;
     roundRect(ctx, mx, y, mw, markSize * 1.9, markSize * 0.95);
@@ -1440,7 +1500,7 @@ function sceneTimeline(ctx: Ctx, scene: Extract<Scene, { type: "timeline" }>, f:
     ctx.fill();
     ctx.fillStyle = C.green;
     ctx.fillText(scene.rows[i] ?? "", mx + 18 * u, y + markSize * 1.3);
-    font(ctx, 600, size, TEXT_FONT);
+    font(ctx, 600, size, F.text);
     ctx.fillStyle = C.paper;
     fillLines(ctx, blocks[i]!, right ? tx + (1 - p) * 30 * u : tx - (1 - p) * 30 * u, y + markSize * 1.9 + 14 * u, size, 1.2, right ? "left" : "left");
     if (!right) {
@@ -1511,20 +1571,20 @@ function sceneDecision(ctx: Ctx, scene: Extract<Scene, { type: "decision" }>, f:
     const dim = chosen > 0 && !good ? 1 - 0.55 * chosen : 1;
     ctx.globalAlpha = A * p * dim;
     roundRect(ctx, x, y, optW, optH(i), 22 * u);
-    ctx.fillStyle = good && chosen > 0 ? `rgba(23,184,144,${0.12 + 0.2 * chosen})` : "rgba(20,50,79,0.92)";
+    ctx.fillStyle = good && chosen > 0 ? `${GREEN_SOFT}${0.12 + 0.2 * chosen})` : `${NIGHT2_SOFT}0.92)`;
     ctx.fill();
     ctx.strokeStyle = good && chosen > 0 ? C.green : `${PAPER_SOFT}0.18)`;
     ctx.lineWidth = 3 * u;
     ctx.stroke();
     ctx.fillStyle = C.paper;
-    font(ctx, 700, optSize, TEXT_FONT);
+    font(ctx, 700, optSize, F.text);
     fillLines(ctx, opts[i]!, x + 24 * u, y + 22 * u, optSize);
     if (good && chosen > 0) {
       ctx.beginPath();
       ctx.arc(x + optW - 4 * u, y + 4 * u, 26 * u * chosen, 0, Math.PI * 2);
       ctx.fillStyle = C.green;
       ctx.fill();
-      font(ctx, 800, 28 * u, TEXT_FONT);
+      font(ctx, 800, 28 * u, F.text);
       ctx.fillStyle = C.night;
       ctx.textAlign = "center";
       ctx.fillText("✓", x + optW - 4 * u, y + 14 * u);
@@ -1533,7 +1593,7 @@ function sceneDecision(ctx: Ctx, scene: Extract<Scene, { type: "decision" }>, f:
     // The consequence of each option, once the choice is made.
     const q = stagger(local, reveal + 0.2 + i * 0.12, 0.4);
     ctx.globalAlpha = A * q * dim;
-    font(ctx, 600, outSize, TEXT_FONT);
+    font(ctx, 600, outSize, F.text);
     ctx.fillStyle = good ? C.green : `${PAPER_SOFT}0.7)`;
     fillLines(ctx, outs[i] ?? [], x + 24 * u, y + optH(i) + 14 * u, outSize);
   });
@@ -1568,9 +1628,9 @@ function sceneDomains(ctx: Ctx, scene: Extract<Scene, { type: "domains" }>, f: F
       const on = (light > 0 && i === pick) || (light <= 0 && i === scan && local > 0.5);
       ctx.globalAlpha = A * p * (light > 0 && i !== pick ? 0.45 : 1);
       roundRect(ctx, x, y, tw, th, 18 * u);
-      ctx.fillStyle = on ? C.green : "rgba(20,50,79,0.9)";
+      ctx.fillStyle = on ? C.green : `${NIGHT2_SOFT}0.9)`;
       ctx.fill();
-      font(ctx, 800, th * 0.34, DISPLAY_FONT);
+      font(ctx, 800, th * 0.34, F.display);
       ctx.fillStyle = on ? C.night : C.green;
       ctx.fillText(String(i + 1), x + 22 * u, y + th * 0.46);
       const ns = Math.min(0.026 * w * k, th * 0.22);
@@ -1598,12 +1658,12 @@ function sceneDomains(ctx: Ctx, scene: Extract<Scene, { type: "domains" }>, f: F
       ctx.arc(cx, cy, R, a0, a1);
       ctx.arc(cx, cy, r, a1, a0, true);
       ctx.closePath();
-      ctx.fillStyle = on ? C.green : "rgba(20,50,79,0.95)";
+      ctx.fillStyle = on ? C.green : `${NIGHT2_SOFT}0.95)`;
       ctx.fill();
       ctx.strokeStyle = `${GREEN_SOFT}0.55)`;
       ctx.lineWidth = 2 * u;
       ctx.stroke();
-      font(ctx, 800, R * 0.13, DISPLAY_FONT);
+      font(ctx, 800, R * 0.13, F.display);
       ctx.fillStyle = on ? C.night : C.green;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
@@ -1614,14 +1674,14 @@ function sceneDomains(ctx: Ctx, scene: Extract<Scene, { type: "domains" }>, f: F
     const ns = r * 0.2;
     ctx.fillStyle = C.paper;
     const lines = paragraph(ctx, CISSP_DOMAINS[pick]!, ns, r * 1.6, 700);
-    font(ctx, 700, ns, TEXT_FONT);
+    font(ctx, 700, ns, F.text);
     fillLines(ctx, lines, cx, cy - (lines.length * ns * 1.15) / 2 - ns * 0.15, ns, 1.15, "center");
     ctx.textBaseline = "alphabetic";
   }
   ctx.restore();
   if (side) {
-    const c = fit(ctx, plain(scene.caption), 0.042 * w * k, box.w - size - 50 * u, size, 600, TEXT_FONT, 1.25);
-    drawText(ctx, c.lines, c.size, box.x + size + 50 * u, y0 + size / 2 - (c.lines.length * c.size * 1.25) / 2, 1.25, local, { weight: 600, family: TEXT_FONT, align: "left", width: box.w - size - 50 * u, delay: 1.6, step: 0.03, entrance: "rise", accent: "color" });
+    const c = fit(ctx, plain(scene.caption), 0.042 * w * k, box.w - size - 50 * u, size, 600, F.text, 1.25);
+    drawText(ctx, c.lines, c.size, box.x + size + 50 * u, y0 + size / 2 - (c.lines.length * c.size * 1.25) / 2, 1.25, local, { weight: 600, family: F.text, align: "left", width: box.w - size - 50 * u, delay: 1.6, step: 0.03, entrance: "rise", accent: "color" });
   } else drawCaption(ctx, f, cap, y0 + size + 40 * u, 1.6);
 }
 
@@ -1634,7 +1694,7 @@ function sceneFlow(ctx: Ctx, scene: Extract<Scene, { type: "flow" }>, f: Frame) 
   const size = 0.042 * w * k;
   const loop = st.variant === 1;
   const avail = box.h - title.h - cap.h - 140 * u;
-  font(ctx, 700, size, TEXT_FONT);
+  font(ctx, 700, size, F.text);
   const longest = Math.max(...scene.items.flatMap((t) => t.split(/\s+/)).map((wd) => ctx.measureText(wd).width));
   // Wide enough for the longest word: a single long word cannot wrap.
   const nodeW = Math.max(loop ? Math.min(340 * u, box.w * 0.4) : Math.min(box.w * 0.66, 600 * u), Math.min(longest + 56 * u, box.w * 0.48));
@@ -1701,13 +1761,13 @@ function sceneFlow(ctx: Ctx, scene: Extract<Scene, { type: "flow" }>, f: Frame) 
     roundRect(ctx, x - nodeW / 2, y - nodeH / 2, nodeW, nodeH, 22 * u);
     ctx.fillStyle = C.night;
     ctx.fill();
-    ctx.fillStyle = lit ? "rgba(23,184,144,0.22)" : "rgba(20,50,79,0.95)";
+    ctx.fillStyle = lit ? `${GREEN_SOFT}0.22)` : `${NIGHT2_SOFT}0.95)`;
     ctx.fill();
     ctx.strokeStyle = lit ? C.green : `${PAPER_SOFT}0.2)`;
     ctx.lineWidth = 3 * u;
     ctx.stroke();
     ctx.fillStyle = C.paper;
-    font(ctx, 700, size, TEXT_FONT);
+    font(ctx, 700, size, F.text);
     fillLines(ctx, labels[i]!, x, y - (labels[i]!.length * size * 1.2) / 2 - size * 0.05, size, 1.2, "center");
   });
   ctx.restore();
@@ -1735,20 +1795,20 @@ function sceneDashboard(ctx: Ctx, scene: Extract<Scene, { type: "dashboard" }>, 
   ctx.globalAlpha = A * p;
   ctx.translate(0, (1 - p) * 50 * u);
   roundRect(ctx, box.x, top, box.w, cardH, 32 * u);
-  ctx.fillStyle = light ? C.paper : "rgba(20,50,79,0.95)";
+  ctx.fillStyle = light ? C.paper : `${NIGHT2_SOFT}0.95)`;
   ctx.fill();
   ctx.strokeStyle = light ? "transparent" : `${GREEN_SOFT}0.4)`;
   ctx.lineWidth = 3 * u;
   ctx.stroke();
   const ink = light ? C.night : C.paper;
-  const soft = light ? "rgba(7,26,51,0.55)" : `${PAPER_SOFT}0.6)`;
+  const soft = light ? `${NIGHT_SOFT}0.55)` : `${PAPER_SOFT}0.6)`;
   // Header: the tool's name and a live dot.
-  font(ctx, 800, 0.04 * w * k, DISPLAY_FONT);
+  font(ctx, 800, 0.04 * w * k, F.display);
   ctx.fillStyle = ink;
   ctx.fillText(scene.title, box.x + 40 * u, top + 74 * u);
   const live = 0.5 + 0.5 * Math.sin(local * 5);
-  font(ctx, 700, 28 * u, TEXT_FONT);
-  const tag = "En marche";
+  font(ctx, 700, 28 * u, F.text);
+  const tag = T.running;
   const tw = ctx.measureText(tag).width;
   ctx.beginPath();
   ctx.arc(box.x + box.w - 40 * u - tw - 24 * u, top + 66 * u, 9 * u, 0, Math.PI * 2);
@@ -1763,17 +1823,17 @@ function sceneDashboard(ctx: Ctx, scene: Extract<Scene, { type: "dashboard" }>, 
     const state = local >= doneAt(i) ? "done" : local >= doneAt(i) - step * 0.6 ? "run" : "wait";
     if (state === "done") done++;
     ctx.globalAlpha = A * p * q;
-    ctx.fillStyle = light ? "rgba(7,26,51,0.08)" : `${PAPER_SOFT}0.1)`;
+    ctx.fillStyle = light ? `${NIGHT_SOFT}0.08)` : `${PAPER_SOFT}0.1)`;
     ctx.fillRect(box.x + 40 * u, y - 4 * u, box.w - 80 * u, 2 * u);
-    font(ctx, 600, size, TEXT_FONT);
+    font(ctx, 600, size, F.text);
     ctx.fillStyle = ink;
     fillLines(ctx, tasks[i]!, box.x + 40 * u, y + 18 * u, size);
     const px = box.x + box.w - 40 * u - pillW;
     const py = y + rowH(i) / 2 - 30 * u;
     roundRect(ctx, px, py, pillW, 60 * u, 30 * u);
-    ctx.fillStyle = state === "done" ? C.green : state === "run" ? `${GREEN_SOFT}0.18)` : light ? "rgba(7,26,51,0.07)" : `${PAPER_SOFT}0.08)`;
+    ctx.fillStyle = state === "done" ? C.green : state === "run" ? `${GREEN_SOFT}0.18)` : light ? `${NIGHT_SOFT}0.07)` : `${PAPER_SOFT}0.08)`;
     ctx.fill();
-    font(ctx, 700, 30 * u, TEXT_FONT);
+    font(ctx, 700, 30 * u, F.text);
     ctx.fillStyle = state === "done" ? (light ? C.paper : C.night) : state === "run" ? (light ? C.greenDeep : C.green) : soft;
     ctx.textAlign = "center";
     ctx.fillText(state === "done" ? "✓ Fait" : state === "run" ? "En cours…" : "En attente", px + pillW / 2, py + 41 * u);
@@ -1786,7 +1846,7 @@ function sceneDashboard(ctx: Ctx, scene: Extract<Scene, { type: "dashboard" }>, 
   const by = top + cardH - 50 * u;
   ctx.globalAlpha = A * p;
   roundRect(ctx, bx, by, bw, 12 * u, 6 * u);
-  ctx.fillStyle = light ? "rgba(7,26,51,0.08)" : `${PAPER_SOFT}0.1)`;
+  ctx.fillStyle = light ? `${NIGHT_SOFT}0.08)` : `${PAPER_SOFT}0.1)`;
   ctx.fill();
   const fill = clamp01((local - 0.9) / (step * n));
   if (fill > 0) {
@@ -1794,7 +1854,7 @@ function sceneDashboard(ctx: Ctx, scene: Extract<Scene, { type: "dashboard" }>, 
     ctx.fillStyle = C.green;
     ctx.fill();
   }
-  font(ctx, 700, 28 * u, TEXT_FONT);
+  font(ctx, 700, 28 * u, F.text);
   ctx.fillStyle = soft;
   const count = `${done} / ${n}`;
   ctx.fillText(count, bx + bw - ctx.measureText(count).width, by - 14 * u);
@@ -1825,10 +1885,10 @@ function sceneInbox(ctx: Ctx, scene: Extract<Scene, { type: "inbox" }>, f: Frame
   const p = easeOut(local / 0.5);
   ctx.globalAlpha = A * p;
   roundRect(ctx, box.x, cy, box.w, cardH, 30 * u);
-  ctx.fillStyle = "rgba(20,50,79,0.95)";
+  ctx.fillStyle = `${NIGHT2_SOFT}0.95)`;
   ctx.fill();
   const left = scene.items.filter((_, i) => local < goneAt(i) + 0.45).length;
-  font(ctx, 800, 36 * u, TEXT_FONT);
+  font(ctx, 800, 36 * u, F.text);
   ctx.fillStyle = C.paper;
   ctx.fillText("Boîte de réception", box.x + 36 * u, cy + 64 * u);
   // The unread counter, going down to zero.
@@ -1858,7 +1918,7 @@ function sceneInbox(ctx: Ctx, scene: Extract<Scene, { type: "inbox" }>, f: Frame
         // A green band revealed behind the message as it swipes away.
         ctx.fillStyle = C.green;
         ctx.fillRect(box.x, y, Math.min(shift, box.w), h - 4 * u);
-        font(ctx, 800, 30 * u, TEXT_FONT);
+        font(ctx, 800, 30 * u, F.text);
         ctx.fillStyle = C.night;
         ctx.fillText("✓ Traité", box.x + 36 * u, y + h / 2 + 10 * u);
       }
@@ -1866,7 +1926,7 @@ function sceneInbox(ctx: Ctx, scene: Extract<Scene, { type: "inbox" }>, f: Frame
       ctx.beginPath();
       ctx.rect(box.x, y, box.w, h);
       ctx.clip();
-      ctx.fillStyle = "rgba(20,50,79,1)";
+      ctx.fillStyle = `${NIGHT2_SOFT}1)`;
       ctx.fillRect(box.x, y, box.w, h);
       ctx.beginPath();
       ctx.arc(box.x + 64 * u, y + 28 * u + size * 0.6, 26 * u, 0, Math.PI * 2);
@@ -1876,7 +1936,7 @@ function sceneInbox(ctx: Ctx, scene: Extract<Scene, { type: "inbox" }>, f: Frame
       ctx.arc(box.x + box.w - 50 * u, y + 28 * u + size * 0.6, 9 * u, 0, Math.PI * 2);
       ctx.fillStyle = C.green;
       ctx.fill();
-      font(ctx, 600, size, TEXT_FONT);
+      font(ctx, 600, size, F.text);
       ctx.fillStyle = C.paper;
       fillLines(ctx, subjects[i]!, box.x + 112 * u, y + 24 * u, size);
       ctx.fillStyle = `${PAPER_SOFT}0.08)`;
@@ -1888,7 +1948,7 @@ function sceneInbox(ctx: Ctx, scene: Extract<Scene, { type: "inbox" }>, f: Frame
   if (!left) {
     const e = stagger(local, goneAt(n - 1) + 0.45, 0.4);
     ctx.globalAlpha = A * e;
-    font(ctx, 800, 0.045 * w * k, DISPLAY_FONT);
+    font(ctx, 800, 0.045 * w * k, F.display);
     ctx.fillStyle = C.green;
     ctx.textAlign = "center";
     ctx.fillText("Boîte vide", box.x + box.w / 2, cy + 100 * u + Math.min(listH, 220 * u) / 2 + 20 * u);
@@ -1907,16 +1967,16 @@ function sceneDraft(ctx: Ctx, scene: Extract<Scene, { type: "draft" }>, f: Frame
   const { box, u, local, w, k, st } = f;
   const A = ctx.globalAlpha;
   const { x, w: bw, h: bh } = box;
-  const title = fit(ctx, plain(scene.title), 0.068 * w * k, bw, bh * 0.2, 800, DISPLAY_FONT, 1.08);
+  const title = fit(ctx, plain(scene.title), 0.068 * w * k, bw, bh * 0.2, 800, F.display, 1.08);
   const titleH = title.lines.length * title.size * 1.08;
-  const caption = scene.caption ? fit(ctx, plain(scene.caption), 0.042 * w * k, bw, bh * 0.14, 600, TEXT_FONT, 1.25) : null;
+  const caption = scene.caption ? fit(ctx, plain(scene.caption), 0.042 * w * k, bw, bh * 0.14, 600, F.text, 1.25) : null;
   const captionH = caption ? caption.lines.length * caption.size * 1.25 : 0;
   const bodySize = 0.05 * w * k;
   const lines = paragraph(ctx, scene.text, bodySize, bw - 112 * u, 600);
   const badgeSize = 0.04 * w * k;
   const cardH = 110 * u + lines.length * bodySize * 1.32 + 40 * u + badgeSize * 2.1 + 44 * u;
   let top = place(box, titleH + 50 * u + cardH + (caption ? 50 * u + captionH : 0), st.valign);
-  drawText(ctx, title.lines, title.size, x, top, 1.08, local, { weight: 800, family: DISPLAY_FONT, align: "left", width: bw, entrance: st.entrance, accent: "color" });
+  drawText(ctx, title.lines, title.size, x, top, 1.08, local, { weight: 800, family: F.display, align: "left", width: bw, entrance: st.entrance, accent: "color" });
   top += titleH + 50 * u;
   const p = stagger(local, 0.25, 0.55);
   ctx.save();
@@ -1930,16 +1990,16 @@ function sceneDraft(ctx: Ctx, scene: Extract<Scene, { type: "draft" }>, f: Frame
   ctx.fill();
   ctx.shadowColor = "transparent";
   const inner = x + 56 * u;
-  font(ctx, 700, 0.03 * w * k, TEXT_FONT);
-  ctx.fillStyle = "rgba(20,50,79,0.55)";
+  font(ctx, 700, 0.03 * w * k, F.text);
+  ctx.fillStyle = `${NIGHT2_SOFT}0.55)`;
   ctx.fillText("Brouillon de réponse", inner, top + 64 * u);
-  ctx.fillStyle = "rgba(20,50,79,0.12)";
+  ctx.fillStyle = `${NIGHT2_SOFT}0.12)`;
   ctx.fillRect(inner, top + 84 * u, bw - 112 * u, 2 * u);
   // The reply types itself in.
   const timing = draftTiming(scene.text.length, f.duration);
   const total = scene.text.length;
   const shown = f.still ? total : Math.floor(total * clamp01((local - timing.typeFrom) / (timing.typeTo - timing.typeFrom)));
-  font(ctx, 600, bodySize, TEXT_FONT);
+  font(ctx, 600, bodySize, F.text);
   ctx.fillStyle = C.night;
   let left = shown;
   let ly = top + 110 * u;
@@ -1952,7 +2012,7 @@ function sceneDraft(ctx: Ctx, scene: Extract<Scene, { type: "draft" }>, f: Frame
   // The state, apart from the text: nothing has gone out yet.
   const b = f.still ? 1 : stagger(local, timing.badgeAt, 0.35);
   if (b > 0) {
-    font(ctx, 800, badgeSize, TEXT_FONT);
+    font(ctx, 800, badgeSize, F.text);
     const bw2 = ctx.measureText(scene.label).width + 96 * u;
     const by = ly + 40 * u;
     ctx.save();
@@ -1977,7 +2037,7 @@ function sceneDraft(ctx: Ctx, scene: Extract<Scene, { type: "draft" }>, f: Frame
     top += cardH + 50 * u;
     ctx.save();
     ctx.globalAlpha = A * 0.85;
-    drawText(ctx, caption.lines, caption.size, x, top, 1.25, local, { weight: 600, family: TEXT_FONT, align: "left", width: bw, delay: f.still ? 0 : timing.badgeAt + 0.2, step: 0.03, entrance: "rise", accent: "color" });
+    drawText(ctx, caption.lines, caption.size, x, top, 1.25, local, { weight: 600, family: F.text, align: "left", width: bw, delay: f.still ? 0 : timing.badgeAt + 0.2, step: 0.03, entrance: "rise", accent: "color" });
     ctx.restore();
   }
 }
@@ -1997,34 +2057,34 @@ function sceneShot(ctx: Ctx, scene: Extract<Scene, { type: "shot" }>, f: Frame) 
     ctx.drawImage(f.clip.source, (w - dw) / 2, (h - dh) / 2, dw, dh);
   } else {
     ctx.save();
-    ctx.fillStyle = "#0b2238";
+    ctx.fillStyle = C.placeholder;
     ctx.fillRect(0, 0, w, h);
     ctx.strokeStyle = PAPER_SOFT + "0.35)";
     ctx.lineWidth = 3 * u;
     ctx.setLineDash([18 * u, 14 * u]);
     ctx.strokeRect(60 * u, 160 * u, w - 120 * u, h - 420 * u);
     ctx.setLineDash([]);
-    font(ctx, 800, 30 * u, TEXT_FONT);
+    font(ctx, 800, 30 * u, F.text);
     ctx.fillStyle = C.green;
     ctx.fillText("PLAN FILMÉ À GÉNÉRER", 100 * u, 230 * u);
     ctx.fillStyle = PAPER_SOFT + "0.85)";
-    const lines = paragraph(ctx, scene.beat?.action || scene.shot || "Plan filmé", 40 * u, w - 200 * u, 600);
+    const lines = paragraph(ctx, scene.beat?.action || scene.shot || T.shot, 40 * u, w - 200 * u, 600);
     fillLines(ctx, lines.slice(0, 8), 100 * u, 270 * u, 40 * u, 1.3);
     ctx.restore();
   }
   // A soft shade under the subtitle, so it reads on any image.
   const shade = ctx.createLinearGradient(0, h * 0.55, 0, h);
-  shade.addColorStop(0, "rgba(7,26,51,0)");
-  shade.addColorStop(1, "rgba(7,26,51,0.78)");
+  shade.addColorStop(0, `${NIGHT_SOFT}0)`);
+  shade.addColorStop(1, `${NIGHT_SOFT}0.78)`);
   ctx.fillStyle = shade;
   ctx.fillRect(0, h * 0.55, w, h * 0.45);
   if (!scene.caption) return;
   const box = { x: 70 * u, y: h * 0.66, w: w - 140 * u, h: h * 0.14 };
-  const c = fit(ctx, plain(scene.caption), 0.058 * w * k, box.w, box.h, 700, TEXT_FONT, 1.18);
+  const c = fit(ctx, plain(scene.caption), 0.058 * w * k, box.w, box.h, 700, F.text, 1.18);
   ctx.save();
   ctx.shadowColor = "rgba(0,0,0,0.55)";
   ctx.shadowBlur = 18 * u;
-  drawText(ctx, c.lines, c.size, box.x, box.y, 1.18, local, { weight: 700, family: TEXT_FONT, align: "center", width: box.w, delay: 0.15, step: 0.05, entrance: "rise", accent: "color" });
+  drawText(ctx, c.lines, c.size, box.x, box.y, 1.18, local, { weight: 700, family: F.text, align: "center", width: box.w, delay: 0.15, step: 0.05, entrance: "rise", accent: "color" });
   ctx.restore();
 }
 
@@ -2164,7 +2224,7 @@ function applyIn(ctx: Ctx, kind: Transition, p: number, w: number, h: number, u:
         ctx.fillStyle = C.night;
         for (let y = 0; y < h; y += 9 * u) ctx.fillRect(0, y, w, 3 * u);
         ctx.globalAlpha = 1 - p;
-        font(ctx, 800, 64 * u, DISPLAY_FONT);
+        font(ctx, 800, 64 * u, F.display);
         ctx.fillStyle = C.paper;
         ctx.fillText("◀◀", w - 200 * u, 150 * u);
         ctx.globalAlpha = 1;
@@ -2228,13 +2288,13 @@ function drawClip(ctx: Ctx, frame: ClipFrame, w: number, h: number, alpha: numbe
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.drawImage(frame.source, (w - dw) / 2, (h - dh) / 2, dw, dh);
-  ctx.fillStyle = "rgba(7,26,51,0.58)";
+  ctx.fillStyle = `${NIGHT_SOFT}0.58)`;
   ctx.fillRect(0, 0, w, h);
   const veil = ctx.createLinearGradient(0, 0, 0, h);
-  veil.addColorStop(0, "rgba(7,26,51,0.35)");
-  veil.addColorStop(0.3, "rgba(7,26,51,0)");
-  veil.addColorStop(0.62, "rgba(7,26,51,0.1)");
-  veil.addColorStop(1, "rgba(7,26,51,0.92)");
+  veil.addColorStop(0, `${NIGHT_SOFT}0.35)`);
+  veil.addColorStop(0.3, `${NIGHT_SOFT}0)`);
+  veil.addColorStop(0.62, `${NIGHT_SOFT}0.1)`);
+  veil.addColorStop(1, `${NIGHT_SOFT}0.92)`);
   ctx.fillStyle = veil;
   ctx.fillRect(0, 0, w, h);
   ctx.restore();
@@ -2245,6 +2305,7 @@ function drawClip(ctx: Ctx, frame: ClipFrame, w: number, h: number, alpha: numbe
  * frame of the scene's background clip, when it has one and it is loaded.
  */
 export function drawFrame(ctx: Ctx, storyboard: Storyboard, kit: MotionKit, width: number, height: number, t: number, clipFrame?: (sceneIndex: number) => ClipFrame | null) {
+  applyKit(kit);
   const u = width / 1080;
   const vs = videoStyle(storyboard);
   const clock = sceneAt(storyboard.scenes.map((s) => s.seconds), t);
@@ -2324,6 +2385,7 @@ export function drawSceneStill(ctx: Ctx, storyboard: Storyboard, kit: MotionKit,
 }
 
 function drawStill(ctx: Ctx, storyboard: Storyboard, kit: MotionKit, width: number, height: number, index: number, paged: boolean) {
+  applyKit(kit);
   const u = width / 1080;
   const vs = videoStyle(storyboard);
   const scene = storyboard.scenes[index];
@@ -2347,14 +2409,14 @@ function drawStill(ctx: Ctx, storyboard: Storyboard, kit: MotionKit, width: numb
     return;
   }
   // Page number, top right.
-  font(ctx, 800, 30 * u, TEXT_FONT);
+  font(ctx, 800, 30 * u, F.text);
   ctx.fillStyle = C.green;
   const label = `${String(index + 1).padStart(2, "0")} / ${String(n).padStart(2, "0")}`;
   ctx.fillText(label, width - pad - ctx.measureText(label).width, pad + 10 * u);
   if (index < n - 1) {
     // The swipe invitation, bottom right, between the scene and the signature line.
-    const label2 = index === 0 ? "Faites glisser" : "";
-    font(ctx, 700, 26 * u, TEXT_FONT);
+    const label2 = index === 0 ? T.swipe : "";
+    font(ctx, 700, 26 * u, F.text);
     const tw = label2 ? ctx.measureText(label2).width + 24 * u : 0;
     const r = 26 * u;
     const cy = height - pad - 78 * u - 52 * u;

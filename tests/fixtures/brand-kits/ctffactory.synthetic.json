@@ -1,0 +1,36 @@
+{
+  "brand_id": "ctffactory",
+  "version": "0.1.0",
+  "updated_on": "2026-12-15",
+  "palette": {
+    "background": "#010302",
+    "surface": "#0B1410",
+    "text": "#E8F5EC",
+    "muted": "#8FA597",
+    "accent": "#0AFF63",
+    "accent_alt": "#05C34B",
+    "light": {
+      "background": "#FFFFFF",
+      "surface": "#F1F5F2",
+      "text": "#06120B",
+      "muted": "#55665C",
+      "accent": "#0A9E4B",
+      "accent_alt": "#087A3A"
+    }
+  },
+  "typography": {
+    "display": { "family": "JetBrains Mono", "url": "https://fonts.example.test/jetbrains-mono-800.woff2" },
+    "body": { "family": "Inter" },
+    "mono": { "family": "JetBrains Mono", "url": "https://fonts.example.test/jetbrains-mono-400.woff2" }
+  },
+  "logos": [
+    { "usage": "primary", "format": "svg", "url": "https://brand.example.test/ctffactory/logo.svg" },
+    { "usage": "small", "format": "png", "url": "https://brand.example.test/ctffactory/logo-small.png" }
+  ],
+  "photo_style": "SYNTHETIC FIXTURE: dark, focused screens and hands at work; no hooded hacker.",
+  "video_style": "SYNTHETIC FIXTURE: calm terminal-like shots, green accent, no readable text.",
+  "voice": { "tone": "SYNTHETIC FIXTURE: we, never I; plain and factual.", "address": "none", "languages": ["en"] },
+  "forbidden": ["Unproven time savings", "Regulatory compliance claims", "Guarantees", "Prices outside the catalogue", "Statistics without a source"],
+  "signature": "CTFFactory — Services Examboot",
+  "cta_url": "https://ctffactory.example.test"
+}

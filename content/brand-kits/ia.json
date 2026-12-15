@@ -1,0 +1,42 @@
+{
+  "brand_id": "ia",
+  "version": "1.0.0",
+  "updated_on": "2026-12-15",
+  "palette": {
+    "background": "#071A33",
+    "surface": "#14324F",
+    "text": "#F7F8F6",
+    "muted": "#607085",
+    "accent": "#17B890",
+    "accent_alt": "#0F8E73",
+    "light": {
+      "background": "#FFFFFF",
+      "surface": "#E6EEF8",
+      "text": "#071A33",
+      "muted": "#607085",
+      "accent": "#0B6E56",
+      "accent_alt": "#2F6FB5"
+    }
+  },
+  "typography": {
+    "display": { "family": "Inter Tight" },
+    "body": { "family": "Inter" }
+  },
+  "logos": [],
+  "photo_style": "Photographie documentaire réaliste dans le contexte réel du public (lancement, cabinet, commerce, équipe de service) en Afrique de l'Ouest ou centrale ; personnes fictives au travail ; touches de vert émeraude et de bleu plan.",
+  "video_style": "Plans documentaires calmes, caméra posée, faible profondeur de champ, ombres bleu nuit et lumière chaude ; écrans flous, jamais de texte ni de logo dans l'image.",
+  "voice": {
+    "tone": "L'équipe parle au nom d'ExamBoot : concret, sans jargon, exemples de test, jamais de gain chiffré promis.",
+    "address": "vous",
+    "languages": ["fr"]
+  },
+  "forbidden": [
+    "Nommer Ben ou un formateur",
+    "Gain chiffré promis",
+    "Partenariat avec Anthropic",
+    "Robots, humanoïdes, cerveaux lumineux, mains robotiques",
+    "Emoji"
+  ],
+  "signature": "Bâtisseur IA",
+  "cta_url": "https://batisseur-ia.com"
+}
