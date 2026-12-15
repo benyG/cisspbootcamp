@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { ClipLibrary } from "@/lib/marketing/motion/clips";
 import { type MotionKit, drawFrame } from "@/lib/marketing/motion/draw";
-import { loadMotionFonts } from "@/lib/marketing/motion/export";
+import { prepareKit } from "@/lib/marketing/motion/export";
 import { renderSoundtrack, soundtrackKey } from "@/lib/marketing/motion/soundtrack";
 import { withVoiceRoom } from "@/lib/marketing/motion/voice";
 import { MOTION_FORMATS, type MotionFormat, type Storyboard, totalSeconds } from "@/lib/marketing/motion/storyboard";
@@ -16,7 +16,10 @@ import { sceneAt } from "@/lib/marketing/motion/timeline";
  * at a lower resolution for the screen, with play, pause and a time bar.
  * With « Les deux », the scene's MiniMax clip plays behind the text.
  */
-export function AnimationPlayer({ storyboard: board, kit, format, clips, voice }: { storyboard: Storyboard; kit: MotionKit; format: MotionFormat; clips?: ClipLibrary; voice?: string }) {
+export function AnimationPlayer({ storyboard: board, kit: brandKit, format, clips, voice }: { storyboard: Storyboard; kit: MotionKit; format: MotionFormat; clips?: ClipLibrary; voice?: string }) {
+  // The brand's faces and logo, loaded before the first frame (brand-kit.v1); a missing file is shown, not hidden.
+  const [kit, setKit] = useState<MotionKit>(brandKit);
+  const [kitError, setKitError] = useState<string | null>(null);
   // The preview lasts until its voice has finished, as the MP4 will (Ben, 11/12).
   const storyboard = useMemo(() => (voice ? withVoiceRoom(board) : board), [board, voice]);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -64,8 +67,13 @@ export function AnimationPlayer({ storyboard: board, kit, format, clips, voice }
   const scale = 0.5;
 
   useEffect(() => {
-    loadMotionFonts().catch(() => undefined).finally(() => setReady(true));
-  }, []);
+    let cancelled = false;
+    prepareKit(brandKit)
+      .then((k) => { if (!cancelled) { setKit(k); setKitError(null); } })
+      .catch((e: unknown) => { if (!cancelled) setKitError(e instanceof Error ? e.message : "Charte de marque incomplète."); })
+      .finally(() => { if (!cancelled) setReady(true); });
+    return () => { cancelled = true; };
+  }, [brandKit]);
 
   // One loop draws every frame (clips keep moving); time advances only while playing.
   useEffect(() => {
@@ -96,7 +104,8 @@ export function AnimationPlayer({ storyboard: board, kit, format, clips, voice }
 
   return (
     <div className="flex w-full max-w-xs flex-col gap-2">
-      <canvas ref={canvas} width={width * scale} height={height * scale} className="w-full rounded-lg bg-[#071A33] shadow" aria-label="Aperçu de l'animation" />
+      <canvas ref={canvas} width={width * scale} height={height * scale} className="w-full rounded-lg shadow" style={{ background: kit.palette?.night ?? "#071A33" }} aria-label="Aperçu de l'animation" />
+      {kitError && <p role="alert" className="text-xs text-red-700">{kitError}</p>}
       <div className="flex items-center gap-2">
         <button type="button" onClick={() => setPlaying((p) => !p)} className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-white" aria-label={playing ? "Pause" : "Lecture"}>
           {playing ? <Pause className="size-4" aria-hidden /> : <Play className="size-4" aria-hidden />}

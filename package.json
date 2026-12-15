@@ -16,7 +16,8 @@
     "db:seed": "sh scripts/db-seed.sh",
     "ebos:contract": "tsx scripts/ebos-contract.ts",
     "db:studio": "prisma studio",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "motion:demo": "tsx scripts/motion-demo.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

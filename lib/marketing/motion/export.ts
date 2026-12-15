@@ -29,6 +29,65 @@ export function loadMotionFonts(): Promise<void> {
   })());
 }
 
+const prepared = new Map<string, Promise<MotionKit>>();
+
+/**
+ * The kit with everything its brand needs loaded (brand-kit.v1): the
+ * engine's own faces, the faces the kit gives by URL and its logo. A file
+ * that does not load is an explicit error naming it, never a silent
+ * system font or a missing logo (the brand would not be respected).
+ */
+export function prepareKit(kit: MotionKit): Promise<MotionKit> {
+  const key = JSON.stringify([kit.fonts ?? null, kit.logoUrl ?? null, kit.world?.logoUrls ?? null, kit.world?.mascotUrl ?? null]);
+  let p = prepared.get(key);
+  if (!p) {
+    p = (async () => {
+      await loadMotionFonts();
+      const fonts = kit.fonts;
+      for (const [family, url] of fonts ? ([[fonts.display, fonts.displayUrl], [fonts.text, fonts.textUrl], [fonts.mono ?? "", fonts.monoUrl]] as const) : []) {
+        if (!url || !family) continue;
+        try {
+          const face = new FontFace(family, `url("${url}")`, { weight: "100 900" });
+          await face.load();
+          document.fonts.add(face);
+        } catch {
+          throw new Error(`Police « ${family} » introuvable ou refusée : ${url}`);
+        }
+      }
+      const out: MotionKit = { ...kit };
+      if (kit.logoUrl) out.logo = await loadImage(kit.logoUrl, "Logo");
+      // Another brand's world: the logo made for each ground, and its mascot.
+      const world = kit.world;
+      if (world) {
+        out.logos = {};
+        for (const on of ["dark", "light"] as const) {
+          const url = world.logoUrls[on];
+          if (url) out.logos[on] = await loadImage(url, "Logo");
+        }
+        if (world.mascotUrl) out.mascot = await loadImage(world.mascotUrl, "Mascotte");
+      }
+      return out;
+    })();
+    p.catch(() => prepared.delete(key));
+    prepared.set(key, p);
+  }
+  return p;
+}
+
+/** A file of the brand drawn as an image; an explicit error naming it when it does not load. */
+async function loadImage(url: string, what: string): Promise<{ source: CanvasImageSource; width: number; height: number }> {
+  try {
+    const res = await fetch(url, { mode: "cors" });
+    if (!res.ok) throw new Error(String(res.status));
+    const img = new Image();
+    img.src = URL.createObjectURL(await res.blob());
+    await img.decode();
+    return { source: img, width: img.naturalWidth || 200, height: img.naturalHeight || 100 };
+  } catch {
+    throw new Error(`${what} introuvable ou refusé : ${url}`);
+  }
+}
+
 export const CODEC = "avc1.640028";
 
 export async function canExportMp4(format: MotionFormat): Promise<boolean> {
@@ -76,10 +135,10 @@ async function encodeMusic(buffer: AudioBuffer, codec: AudioCodec, addChunk: (ch
 }
 
 /** `clips`: the background clips (« Les deux »); every clip the storyboard plays must load. */
-export async function exportMp4(board: Storyboard, kit: MotionKit, format: MotionFormat, onProgress?: (share: number) => void, clips?: ClipLibrary, voiceUrl?: string): Promise<Mp4> {
+export async function exportMp4(board: Storyboard, brandKit: MotionKit, format: MotionFormat, onProgress?: (share: number) => void, clips?: ClipLibrary, voiceUrl?: string): Promise<Mp4> {
   // The video lasts until its voice has finished (Ben, 11/12): never a sentence cut at the end.
   const storyboard = voiceUrl ? withVoiceRoom(board) : board;
-  await loadMotionFonts();
+  const kit = await prepareKit(brandKit);
   const ids = clipIds(storyboard);
   if (ids.length && !clips) throw new Error("Plans vidéo indisponibles.");
   if (clips) await clips.load(ids, true);

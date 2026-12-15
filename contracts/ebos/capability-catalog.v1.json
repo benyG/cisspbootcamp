@@ -1,0 +1,26 @@
+{
+  "contract": "capability-catalog.v1",
+  "version": "1.0.0",
+  "updated_on": "2026-12-15",
+  "brands": [
+    {"brand_id": "ctffactory", "owner_product": "ctffactory", "label": "CTFFactory"},
+    {"brand_id": "cissp", "owner_product": "formations", "label": "CISSP Bootcamp"},
+    {"brand_id": "ia", "owner_product": "formations", "label": "Bâtisseur IA"},
+    {"brand_id": "examboot", "owner_product": "examboot", "label": "ExamBoot"}
+  ],
+  "capabilities": [
+    {
+      "entry_id": "video-motion.formations.animations",
+      "capability": "video_motion",
+      "provider": {"product": "formations", "label": "CISSP Bootcamp", "tool": "animations"},
+      "serves": ["ctffactory"],
+      "state": "pilot",
+      "adaptation": "L'outil animations doit accepter brand_kit (brand-kit.v1) et facts, livrer sans programmer ni publier, et rattacher le coût à la marque cible.",
+      "inputs": ["brand-kit.v1", "production-mission.v1"],
+      "outputs": ["video/mp4"],
+      "human_validation": "required",
+      "publishes": false,
+      "notes": "Pilote : une vidéo CTFFactory produite par le moteur motion de CISSP Bootcamp."
+    }
+  ]
+}
