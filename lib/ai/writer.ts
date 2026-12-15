@@ -1,5 +1,5 @@
 import { type AiFeature, type UsageLike } from "@/lib/ai-usage";
-import { aiBudgetGate, recordAiUsage } from "@/lib/ai-usage-server";
+import { type AiAttribution, aiBudgetGate, recordAiUsage } from "@/lib/ai-usage-server";
 import { prisma } from "@/lib/db";
 import { reportIntegrationError } from "@/lib/integration-alerts-server";
 
@@ -26,6 +26,8 @@ export type WriteInput = {
   json?: { name: string; schema: Record<string, unknown> };
   /** What to say when the call fails for a reason we cannot name. */
   failure: string;
+  /** For a production for another brand: the brand and mission its cost is billed to. */
+  attribution?: AiAttribution;
 };
 
 export type WriteResult =
@@ -95,7 +97,7 @@ async function writeWithOpenai(input: WriteInput, model: string): Promise<WriteR
       await reportIntegrationError("openai", { status: res.status, code: body?.error?.code, type: body?.error?.type });
       return { ok: false, kind: "api", error: openaiErrorMessage(res.status, body) };
     }
-    await recordAiUsage(input.feature, { model, usage: openaiUsage(body?.usage) });
+    await recordAiUsage(input.feature, { model, usage: openaiUsage(body?.usage) }, new Date(), input.attribution);
     const choice = body?.choices?.[0];
     if (choice?.message?.refusal || choice?.finish_reason === "content_filter") return { ok: false, kind: "refusal", error: "Le modèle a refusé cette demande." };
     if (choice?.finish_reason === "length") return { ok: false, kind: "max_tokens", error: "Réponse coupée. Réessayez." };

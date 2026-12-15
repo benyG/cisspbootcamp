@@ -905,6 +905,8 @@ model MarketingAnimation {
   /// admin, or mcp:<client name> when an agent ordered it.
   createdBy         String           @default("admin") @map("created_by") @db.VarChar(80)
   clips             MarketingVideo[]
+  /// The mission when the video is made for another brand (production-mission.v1); kind is then "ext".
+  mission           ProductionMission?
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -1618,3 +1620,51 @@ model BlogPostRevision {
   @@index([postId, createdAt])
   @@map("blog_post_revisions")
 }
+
+/// production-mission.v1 (EBOS): a production asked of this platform for another brand.
+/// The brand's kit is kept as received, so the deliverable can always be traced to the charter it used.
+model ProductionMission {
+  id              Int                 @id @default(autoincrement())
+  /// The mission's own id (EBOS), unique: the same mission is never produced twice.
+  missionId       String              @unique @map("mission_id") @db.VarChar(80)
+  /// A role, never a person's name.
+  requestedBy     String              @map("requested_by") @db.VarChar(60)
+  capability      String              @db.VarChar(24)
+  targetBrand     String              @map("target_brand") @db.VarChar(40)
+  brandKitVersion String              @map("brand_kit_version") @db.VarChar(20)
+  brandKitSha256  String              @map("brand_kit_sha256") @db.Char(64)
+  /// The brand kit as received (brand-kit.v1).
+  brandKit        Json                @map("brand_kit")
+  /// The mission as received (production-mission.v1).
+  mission         Json
+  /// Canonical sha256 of the mission as received, without its follow-up fields (status, asset_ref, cost): the same mission_id with other content is refused.
+  missionSha256   String              @map("mission_sha256") @db.Char(64)
+  /// The motion profile sent beside the kit (provider adaptation, lib/production/motion-profile.ts), when there is one.
+  motionProfile   Json?               @map("motion_profile")
+  /// sha256 of each brand file the first time it was relayed (logo, faces, mascot): a file changed in the meantime is refused.
+  assetsSha256    Json?               @map("assets_sha256")
+  /// EBOS lifecycle: requested | awaiting_validation | delivered | rejected | expired
+  status          String              @default("requested") @db.VarChar(24)
+  animationId     Int?                @unique @map("animation_id")
+  animation       MarketingAnimation? @relation(fields: [animationId], references: [id], onDelete: SetNull)
+  /// The deliverable's opaque reference (formations:animation/<id>), never a URL nor a storage path.
+  assetRef        String?             @map("asset_ref") @db.VarChar(200)
+  /// The validation request in Admin › Prise MCP › Demandes.
+  requestId       Int?                @map("request_id")
+  /// Null while a part of the cost is unknown (never 0 by default).
+  costUsd         Decimal?            @map("cost_usd") @db.Decimal(10, 4)
+  costUnknown     Boolean             @default(true) @map("cost_unknown")
+  /// The parts of the cost, each known or not (JSON).
+  costParts       Json?               @map("cost_parts")
+  error           String?             @db.VarChar(300)
+  /// The MCP client that sent the mission (mcp:<name>) and its id, the author of the validation request.
+  createdBy       String              @map("created_by") @db.VarChar(80)
+  clientId        String?             @map("client_id") @db.VarChar(80)
+  createdAt       DateTime            @default(now()) @map("created_at")
+  updatedAt       DateTime            @updatedAt @map("updated_at")
+
+  @@index([targetBrand, createdAt])
+  @@index([status])
+  @@map("production_missions")
+}
+

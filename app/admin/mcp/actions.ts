@@ -18,6 +18,7 @@ import { loadDelegation, saveDelegation } from "@/lib/mcp/delegation-server";
 import { REQUEST_KINDS, decideRequest } from "@/lib/mcp/requests";
 import { editRequest } from "@/lib/mcp/request-edit";
 import { setEmailSupervisor } from "@/lib/mcp/email-supervision";
+import { setProductionAgent } from "@/lib/production/permission";
 
 async function requireAdmin() {
   const session = await auth();
@@ -144,4 +145,14 @@ export async function saveEmailSupervisorAction(formData: FormData) {
   await setEmailSupervisor(clientId, enabled);
   revalidatePath("/admin/mcp");
   redirect("/admin/mcp?ok=" + encodeURIComponent(enabled ? "Supervision des courriels accordée." : "Supervision des courriels retirée."));
+}
+
+/** Only the authenticated administrator can let an agent produce for another brand (EBOS missions); never an aggregates client. */
+export async function saveProductionAgentAction(formData: FormData) {
+  await requireAdmin();
+  const clientId = String(formData.get("clientId") ?? "");
+  const enabled = formData.get("enabled") === "yes";
+  const r = await setProductionAgent(clientId, enabled);
+  revalidatePath("/admin/mcp");
+  redirect("/admin/mcp?ok=" + encodeURIComponent(!r.ok ? r.error : enabled ? "Production pour une autre marque accordée." : "Production pour une autre marque retirée."));
 }

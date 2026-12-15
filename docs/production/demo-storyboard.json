@@ -1,0 +1,12 @@
+{
+  "seed": 424242,
+  "sfx": true,
+  "noVoice": true,
+  "scenes": [
+    { "type": "hook", "seconds": 3, "text": "Brand kit rendering test", "keyword": "rendering" },
+    { "type": "list", "seconds": 4, "title": "What the kit drives", "items": ["Palette", "Typography", "Logo and signature"] },
+    { "type": "figure", "seconds": 3, "value": "250+", "label": "synthetic figure, from the mission's facts" },
+    { "type": "steps", "seconds": 4, "title": "Mission flow", "items": ["Check the kit", "Write and render", "Validate", "Deliver"] },
+    { "type": "cta", "seconds": 3, "text": "Test render, not for publication", "button": "Review", "url": "ctffactory.example.test" }
+  ]
+}

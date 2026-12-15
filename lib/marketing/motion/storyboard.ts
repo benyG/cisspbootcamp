@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { MUSIC_KEYS } from "./music";
+import { PRODUCT_SCENE_TYPES, type ProductSceneType } from "./product-scenes";
 import { TRANSITIONS } from "./style";
 
 /**
@@ -102,6 +103,8 @@ export const TRENDS = ["up", "down", "plateau", "dip"] as const;
 export type Trend = (typeof TRENDS)[number];
 export const TREND_LABEL: Record<Trend, string> = { up: "Monte", down: "Descend", plateau: "Monte puis se stabilise", dip: "Baisse puis remonte" };
 export type SceneType = keyof typeof SCENE_TYPES;
+/** Every scene type a storyboard may hold: the platform's, and the product scenes a brand's kit allows (product-scenes.ts). */
+export type AnySceneType = SceneType | ProductSceneType;
 
 const text = (max: number) => z.string().trim().min(1, "Texte vide.").max(max, `${max} caractères au plus.`);
 
@@ -168,6 +171,19 @@ export const sceneSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("draft"), ...base, title: text(45), text: text(160), label: text(24), caption: z.string().trim().max(80).default("") }),
   z.object({ type: z.literal("shot"), ...base, caption: z.string().trim().max(60).default("") }),
   z.object({ type: z.literal("cta"), ...base, text: text(70), button: text(26), url: text(48) }),
+  // The product scenes (product-scenes.ts): only for a brand whose kit lists them.
+  z.object({ type: z.literal("fan"), ...base, title: text(45), items: z.array(text(30)).min(2).max(3), rows: z.array(text(16)).min(2).max(3), caption: z.string().trim().max(50).default(""), label: z.string().trim().max(18).default("") }),
+  z.object({ type: z.literal("graph"), ...base, title: text(45), label: text(18), items: z.array(text(26)).min(3).max(4), caption: z.string().trim().max(80).default("") }),
+  z.object({ type: z.literal("topology"), ...base, title: text(45), items: z.array(text(16)).min(4).max(5), label: text(18) }),
+  z.object({ type: z.literal("terminal"), ...base, title: text(45), items: z.array(text(34)).min(3).max(5), rows: z.array(z.string().trim().max(34)).max(5), label: text(34) }),
+  z.object({ type: z.literal("scoreboard"), ...base, title: text(45), items: z.array(text(20)).min(3).max(4) }),
+  z.object({ type: z.literal("story"), ...base, title: text(45), text: text(140), items: z.array(text(26)).min(2).max(3), rows: z.array(text(46)).min(2).max(3) }),
+  z.object({ type: z.literal("lesson"), ...base, title: text(45), heading: text(40), label: text(20), items: z.array(text(30)).min(2).max(4) }),
+  z.object({ type: z.literal("badge"), ...base, title: text(32), label: text(20), caption: z.string().trim().max(80).default("") }),
+  z.object({ type: z.literal("levels"), ...base, title: text(45), items: z.array(text(10)).min(3).max(4), answer: z.number().int().min(1).max(4) }),
+  z.object({ type: z.literal("categories"), ...base, title: text(45), items: z.array(text(14)).min(4).max(8) }),
+  z.object({ type: z.literal("split"), ...base, title: text(30), text: text(30), label: text(16), heading: text(16), items: z.array(text(30)).min(1).max(2), rows: z.array(text(30)).min(1).max(2) }),
+  z.object({ type: z.literal("outro"), ...base, text: text(60) }),
 ]);
 export type Scene = z.infer<typeof sceneSchema>;
 
@@ -323,8 +339,69 @@ function typedScene(raw: RawScene, fallbackUrl: string): Scene | null {
     case "cta":
       return { type: "cta", seconds, text: cut(raw.text, 70) || "Faites le premier pas", button: cut(raw.button, 26) || "Je commence", url: cut(raw.url || fallbackUrl, 48) };
     default:
-      return null;
+      return (PRODUCT_SCENE_TYPES as readonly string[]).includes(raw.type) ? productScene(raw, seconds) : null;
   }
+}
+
+/** A product scene (product-scenes.ts) from the model's flat object, clipped to its limits; null when it lacks what it shows. */
+function productScene(raw: RawScene, seconds: number): Scene | null {
+  const title = cut(raw.title, 45);
+  switch (raw.type as ProductSceneType) {
+    case "fan": {
+      const items = list(raw.items, 30, 3);
+      const rows = items.map((_, i) => cut(raw.rows?.[i], 16)).filter(Boolean);
+      return title && items.length >= 2 && rows.length === items.length ? { type: "fan", seconds, title, items, rows, caption: cut(raw.caption || raw.text, 50), label: cut(raw.label, 18) } : null;
+    }
+    case "graph": {
+      const items = list(raw.items, 26, 4);
+      return title && raw.label?.trim() && items.length >= 3 ? { type: "graph", seconds, title, label: cut(raw.label, 18), items, caption: cut(raw.caption || raw.text, 80) } : null;
+    }
+    case "topology": {
+      const items = list(raw.items, 16, 5);
+      return title && items.length >= 4 ? { type: "topology", seconds, title, items, label: cut(raw.label, 18) || "Flag" } : null;
+    }
+    case "terminal": {
+      const items = list(raw.items, 34, 5);
+      return title && items.length >= 3 && raw.label?.trim() ? { type: "terminal", seconds, title, items, rows: items.map((_, i) => cut(raw.rows?.[i], 34)), label: cut(raw.label, 34) } : null;
+    }
+    case "scoreboard": {
+      const items = list(raw.items, 20, 4);
+      return title && items.length >= 3 ? { type: "scoreboard", seconds, title, items } : null;
+    }
+    case "story": {
+      const items = list(raw.items, 26, 3);
+      const rows = list(raw.rows, 46, 3);
+      return title && raw.text?.trim() && items.length >= 2 && rows.length >= 2 ? { type: "story", seconds, title, text: cut(raw.text, 140), items, rows } : null;
+    }
+    case "lesson": {
+      const items = list(raw.items, 30, 4);
+      return title && raw.heading?.trim() && items.length >= 2 ? { type: "lesson", seconds, title, heading: cut(raw.heading, 40), label: cut(raw.label, 20) || "Lab", items } : null;
+    }
+    case "badge":
+      return raw.title?.trim() && raw.label?.trim() ? { type: "badge", seconds, title: cut(raw.title, 32), label: cut(raw.label, 20), caption: cut(raw.caption || raw.text, 80) } : null;
+    case "levels": {
+      const items = list(raw.items, 10, 4);
+      return title && items.length >= 3 ? { type: "levels", seconds, title, items, answer: Math.min(items.length, Math.max(1, Math.round(Number(raw.answer) || items.length))) } : null;
+    }
+    case "categories": {
+      const items = list(raw.items, 14, 8);
+      return title && items.length >= 4 ? { type: "categories", seconds, title, items } : null;
+    }
+    case "split": {
+      const items = list(raw.items, 30, 2);
+      const rows = list(raw.rows, 30, 2);
+      return raw.title?.trim() && raw.text?.trim() && items.length && rows.length
+        ? { type: "split", seconds, title: cut(raw.title, 30), text: cut(raw.text, 30), label: cut(raw.label, 16) || "A", heading: cut(raw.heading, 16) || "B", items, rows }
+        : null;
+    }
+    case "outro":
+      return raw.text?.trim() ? { type: "outro", seconds, text: cut(raw.text, 60) } : null;
+  }
+}
+
+/** Whether a storyboard holds a product scene (only a brand whose kit allows them may have one). */
+export function hasProductScene(storyboard: { scenes: Array<{ type: string }> }): boolean {
+  return storyboard.scenes.some((s) => (PRODUCT_SCENE_TYPES as readonly string[]).includes(s.type));
 }
 
 /** The model's scenes as a valid storyboard: known types only, one CTA last, within the limits. */

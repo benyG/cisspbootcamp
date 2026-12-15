@@ -43,6 +43,24 @@ function spoken(scene: Scene): string[] {
     case "riskmatrix":
     case "domains":
       return [scene.title, scene.caption];
+    // The product scenes of another brand (product-scenes.ts): their title, and the line that carries the idea.
+    case "story":
+      return [scene.title, scene.text];
+    case "graph":
+    case "badge":
+      return [scene.title, ...(scene.caption ? [scene.caption] : [])];
+    case "split":
+      return [scene.title, scene.text];
+    case "outro":
+      return [scene.text];
+    case "fan":
+    case "topology":
+    case "terminal":
+    case "scoreboard":
+    case "lesson":
+    case "levels":
+    case "categories":
+      return [scene.title];
   }
 }
 

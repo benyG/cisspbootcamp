@@ -1,0 +1,48 @@
+{
+  "contract": "production-mission.v1",
+  "mission_id": "example-ctf-video-001",
+  "created_on": "2026-12-15T09:00:00Z",
+  "requested_by": {
+    "role": "direction_marketing"
+  },
+  "capability": "video_motion",
+  "target_brand": "ctffactory",
+  "brand_kit_version": "0.1.0-synthetic",
+  "brand_kit_sha256": "3eef1804bda888a39da714af6acc20758adb803670ec96eb6d34fc2c1e6f26b7",
+  "brief": {
+    "objective": "Exemple synthétique : présenter la génération de défis CTF à des responsables de formation.",
+    "audience": "Responsables de formation cybersécurité",
+    "channel": "linkedin",
+    "max_duration_s": 40,
+    "language": "fr"
+  },
+  "facts": [
+    {
+      "label": "défis disponibles (exemple)",
+      "value": 100,
+      "unit": "défis",
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+    },
+    {
+      "label": "catégories couvertes (exemple)",
+      "value": "10+",
+      "unit": null,
+      "as_of": "2026-12-14",
+      "source_product": "ctffactory",
+      "source_tool": "publishable_figures"
+    }
+  ],
+  "provider": {
+    "product": "formations",
+    "tool": "animations"
+  },
+  "status": "draft",
+  "asset_ref": null,
+  "cost": {
+    "amount": null,
+    "currency": null,
+    "unknown": true
+  }
+}

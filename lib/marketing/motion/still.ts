@@ -1,5 +1,5 @@
 import { type MotionKit, drawSceneStill } from "./draw";
-import { loadMotionFonts } from "./export";
+import { prepareKit } from "./export";
 import { MOTION_FORMATS, type MotionFormat, type Storyboard } from "./storyboard";
 
 /** Largest still accepted by the server (a Vercel function takes 4.5 MB). */
@@ -10,8 +10,8 @@ export const STILL_MAX_BYTES = 4_000_000;
  * drawn in the browser, then kept as a visual of the post: it can be
  * scheduled or published on LinkedIn like a generated photo.
  */
-export async function saveSceneStill(animationId: number, storyboard: Storyboard, kit: MotionKit, format: MotionFormat, sceneIndex: number): Promise<{ imageId: number }> {
-  await loadMotionFonts();
+export async function saveSceneStill(animationId: number, storyboard: Storyboard, brandKit: MotionKit, format: MotionFormat, sceneIndex: number): Promise<{ imageId: number }> {
+  const kit = await prepareKit(brandKit);
   const { width, height } = MOTION_FORMATS[format];
   const canvas = document.createElement("canvas");
   canvas.width = width;

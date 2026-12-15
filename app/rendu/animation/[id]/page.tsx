@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { AutoRender } from "@/components/admin/marketing/AutoRender";
-import { getAnimation, motionKit, verifyRenderToken } from "@/lib/marketing/motion/server";
+import { animationKit, getAnimation, verifyRenderToken } from "@/lib/marketing/motion/server";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Rendu", robots: { index: false, follow: false } };
@@ -18,5 +18,5 @@ export default async function RenderPage({ params, searchParams }: { params: Pro
   if (!Number.isInteger(id) || id <= 0 || !verifyRenderToken(id, t)) notFound();
   const animation = await getAnimation(id);
   if (!animation) notFound();
-  return <AutoRender id={id} token={t!} storyboard={animation.storyboard} kit={motionKit(animation.kind)} format={animation.format} />;
+  return <AutoRender id={id} token={t!} storyboard={animation.storyboard} kit={await animationKit(animation, t)} format={animation.format} />;
 }
