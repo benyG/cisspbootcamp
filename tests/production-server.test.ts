@@ -84,6 +84,11 @@ const storyboard = (hook = "Your team, ready for the next CTF") => JSON.stringif
     raw({ type: "cta", text: "Ready to train your team?", button: "Try it", url: "ctffactory.example.test" }),
   ],
 });
+/** What the staging writer answers (piste 1: every storyboard is a staged treatment). */
+const treatments = (hook?: string) => {
+  const sb = JSON.parse(storyboard(hook)) as { title: string; music: string; scenes: Array<Record<string, unknown>> };
+  return JSON.stringify({ treatments: [{ title: sb.title, treatment: "Une équipe se prépare.", tone: "", music: sb.music, scenes: sb.scenes.map((sc) => ({ ...sc, action: "", reveal: "", cut: "", voice: "", silence: true, transition: "" })) }] });
+};
 const receive = (over: Record<string, unknown> = {}, extra: { motionProfile?: unknown; brandKit?: unknown } = {}) => receiveMission({ mission: { ...syntheticMission(sha), ...over }, brandKit: extra.brandKit ?? kit, motionProfile: extra.motionProfile, client }, now);
 
 beforeEach(() => {
@@ -93,7 +98,7 @@ beforeEach(() => {
   store.logs = [];
   writer.writeText.mockImplementation(async (input: { attribution?: { mission: string } }) => {
     store.logs.push({ type: "ai_usage", payload: { feature: "motion", usd: 0.0042, mission: input.attribution?.mission } });
-    return { ok: true, text: storyboard(), provider: "openai", model: "gpt-test" };
+    return { ok: true, text: treatments(), provider: "openai", model: "gpt-test" };
   });
 });
 
@@ -154,7 +159,7 @@ describe("receiveMission", () => {
   });
 
   it("keeps a figure the facts do not supply off screen, and the same mission sent again retries the writing", async () => {
-    writer.writeText.mockResolvedValueOnce({ ok: true, text: storyboard("98 % of teams finish faster"), provider: "openai", model: "gpt-test" });
+    writer.writeText.mockResolvedValueOnce({ ok: true, text: treatments("98 % of teams finish faster"), provider: "openai", model: "gpt-test" });
     const r = await receive();
     expect(r).toMatchObject({ ok: false, error: expect.stringContaining("98") });
     expect(store.animations).toHaveLength(0);
