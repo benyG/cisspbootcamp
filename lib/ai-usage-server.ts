@@ -45,7 +45,10 @@ export async function aiBudgetGate(feature: AiFeature, now = new Date()): Promis
 }
 
 /** Logs one response and warns Ben when it crosses 80 % or 100 % of the budget. Never throws. */
-export async function recordAiUsage(feature: AiFeature, response: { model?: string; usage?: UsageLike | null }, now = new Date()): Promise<void> {
+/** `attribution`: the brand and mission a production for another brand is billed to (production-mission.v1). */
+export type AiAttribution = { brand: string; mission: string };
+
+export async function recordAiUsage(feature: AiFeature, response: { model?: string; usage?: UsageLike | null }, now = new Date(), attribution?: AiAttribution): Promise<void> {
   try {
     const usd = costUsd(response.model, response.usage);
     const before = await aiSpendThisMonth(now);
@@ -53,7 +56,7 @@ export async function recordAiUsage(feature: AiFeature, response: { model?: stri
       data: {
         type: "ai_usage",
         leadId: null,
-        payload: { feature, model: response.model ?? "inconnu", usd, input: response.usage?.input_tokens ?? 0, output: response.usage?.output_tokens ?? 0, cacheRead: response.usage?.cache_read_input_tokens ?? 0, cacheWrite: response.usage?.cache_creation_input_tokens ?? 0, searches: response.usage?.server_tool_use?.web_search_requests ?? 0 },
+        payload: { feature, model: response.model ?? "inconnu", usd, input: response.usage?.input_tokens ?? 0, output: response.usage?.output_tokens ?? 0, cacheRead: response.usage?.cache_read_input_tokens ?? 0, cacheWrite: response.usage?.cache_creation_input_tokens ?? 0, searches: response.usage?.server_tool_use?.web_search_requests ?? 0, ...(attribution ? { brand: attribution.brand, mission: attribution.mission } : {}) },
       },
     });
     // A call that worked closes an open « clé refusée » or « crédit épuisé » alert of its provider.

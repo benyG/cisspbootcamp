@@ -12,7 +12,11 @@ import { ALL_DESTINATIONS, type Destination, type MarketingKind, destinationsFor
 import { generateSpeech, minimaxEnabled, startVideo, syncVideo } from "@/lib/minimax";
 import { safeEquals } from "@/lib/tokens";
 
-import { PROGRESS_DOTS, SIGNATURE } from "../brand";
+import { builtinBrandKit } from "@/lib/brand-kit/builtin";
+import { brandKitSchema } from "@/lib/brand-kit/schema";
+
+import { PROGRESS_DOTS } from "../brand";
+import { motionKitFromBrand } from "./kit";
 import { auditStoryboard, writeStoryboard, writeTreatments } from "./ai";
 import type { AuditResult } from "./audit";
 import type { MotionKit } from "./draw";
@@ -30,10 +34,33 @@ import { MAX_SHOTS, MOTION_FORMATS, type MotionFormat, type Storyboard, clipIds,
  * headless Chrome of the GitHub workflow render-animation.yml.
  */
 
-/** The brand kit of a video: signature, address, one dot per day of the programme. */
+/**
+ * The brand kit of a video of this platform's brands (content/brand-kits,
+ * brand-kit.v1): signature, colours and faces from the kit; the address and
+ * one dot per day of the programme from the platform.
+ */
 export function motionKit(kind: MarketingKind): MotionKit {
-  if (kind === "ia") return { signature: "Bâtisseur IA", domain: iaDomain() ?? displayUrl(env.NEXT_PUBLIC_APP_URL), dots: IA_JOURNEES };
-  return { signature: SIGNATURE, domain: displayUrl(env.NEXT_PUBLIC_APP_URL), dots: PROGRESS_DOTS };
+  if (kind === "ia") return motionKitFromBrand(builtinBrandKit("ia"), { domain: iaDomain() ?? displayUrl(env.NEXT_PUBLIC_APP_URL), dots: IA_JOURNEES });
+  return motionKitFromBrand(builtinBrandKit("cert"), { domain: displayUrl(env.NEXT_PUBLIC_APP_URL), dots: PROGRESS_DOTS });
+}
+
+/**
+ * The kit an animation is drawn with: its mission's brand kit when it was
+ * made for another brand (production-mission.v1), never this platform's.
+ */
+export async function animationKit(view: AnimationView, renderToken?: string): Promise<MotionKit> {
+  if (!view.external) return motionKit(view.kind);
+  const mission = await prisma.productionMission.findUnique({ where: { animationId: view.id }, select: { brandKit: true } });
+  const kit = brandKitSchema.safeParse(mission?.brandKit);
+  if (!kit.success) throw new Error(`Charte de marque introuvable pour l'animation n°${view.id}.`);
+  const motion = motionKitFromBrand(kit.data, { external: true });
+  // The brand's files come through this site (app/api/marketing/animations/[id]/marque): no other origin is needed.
+  const relay = (asset: string) => `/api/marketing/animations/${view.id}/marque/${asset}${renderToken ? `?t=${encodeURIComponent(renderToken)}` : ""}`;
+  return {
+    ...motion,
+    fonts: { ...motion.fonts, displayUrl: motion.fonts.displayUrl ? relay("display") : undefined, textUrl: motion.fonts.textUrl ? relay("body") : undefined },
+    ...(motion.logoUrl ? { logoUrl: relay("logo") } : {}),
+  };
 }
 
 /** The full address a destination leads to (the IA pages live on their own domain once set). */
@@ -41,6 +68,10 @@ export function destinationUrl(destination: Destination): string {
   const path = ALL_DESTINATIONS[destination].path;
   return path.startsWith("/ia") ? iaUrl(path, env.NEXT_PUBLIC_APP_URL) : `${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}${path}`;
 }
+
+/** The kind of an animation made for another brand: its kit is its mission's (lib/production). */
+export const EXTERNAL_KIND = "ext";
+const EXTERNAL_REFUSED = "Production pour une autre marque : ni plans MiniMax, ni voix off, ni audit, ni copies dans ce pilote (la charte et les faits de la marque seuls).";
 
 export type AnimationView = {
   id: number;
@@ -57,6 +88,8 @@ export type AnimationView = {
   renderedAt: string | null;
   /** « Produire la vidéo finale »: the app mounts and renders on its own once the clips are ready. */
   auto: boolean;
+  /** Made for another brand (production-mission.v1): drawn with its mission's kit, never published here. */
+  external: boolean;
   /** « Les deux »: the MiniMax clips the scenes play, and those ready to pick (the post's and the animation's). */
   clips: ClipView[];
   available: ClipView[];
@@ -71,6 +104,7 @@ export function toView(row: Row): AnimationView {
     id: row.id,
     postId: row.postId,
     kind: row.kind === "ia" ? "ia" : "cert",
+    external: row.kind === EXTERNAL_KIND,
     format: (row.format in MOTION_FORMATS ? row.format : "vertical") as MotionFormat,
     title: row.title,
     storyboard: storyboardSchema.parse(JSON.parse(row.storyboard)),
@@ -255,6 +289,7 @@ export async function generateShots(id: number, sceneIndexes?: number[]): Promis
   if (!minimaxEnabled()) return { ok: false, error: "MiniMax n'est pas configuré (MINIMAX_API_KEY) : les scènes restent sur le fond de la marque." };
   const row = await prisma.marketingAnimation.findUnique({ where: { id } });
   if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
+  if (row.kind === EXTERNAL_KIND) return { ok: false, error: EXTERNAL_REFUSED };
   const view = toView(row);
   const scenes = view.storyboard.scenes.map((sc) => ({ ...sc }));
   const wanted = scenes
@@ -299,6 +334,7 @@ export async function restyleAnimation(id: number): Promise<Result<{ animation: 
 export async function animationVersions(id: number, count = 2): Promise<Result<{ animations: AnimationView[] }>> {
   const row = await prisma.marketingAnimation.findUnique({ where: { id } });
   if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
+  if (row.kind === EXTERNAL_KIND) return { ok: false, error: EXTERNAL_REFUSED };
   const view = toView(row);
   const types = view.storyboard.scenes.map((s) => s.type);
   const current = seedOf(view.storyboard);
@@ -346,6 +382,11 @@ export async function updateAnimation(id: number, patch: { storyboard?: unknown;
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
       return { ok: false, error: `Scénario refusé : ${issue?.path.length ? `${issue.path.join(".")} : ` : ""}${issue?.message ?? "invalide"}` };
+    }
+    // A video for another brand keeps to its brand's facts, and its mission goes back to production.
+    if (row.kind === EXTERNAL_KIND) {
+      const refused = await (await import("@/lib/production/server")).onExternalAnimationEdited(id, parsed.data);
+      if (refused) return { ok: false, error: `Scénario refusé : ${refused}` };
     }
     // An edit keeps the video's look unless it brings its own seed.
     const seed = parsed.data.seed ?? toView(row).storyboard.seed;
@@ -463,9 +504,11 @@ export async function pendingClips(id: number): Promise<string | null> {
 /** Records the uploaded MP4 (from the admin export or the headless render). */
 export async function attachRender(id: number, pathname: string, now = new Date()): Promise<Result<object>> {
   if (!pathname.startsWith(blobPrefix(id)) || !pathname.endsWith(".mp4")) return { ok: false, error: "Fichier inattendu." };
-  const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { id: true } });
+  const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { id: true, kind: true } });
   if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
   await prisma.marketingAnimation.update({ where: { id }, data: { status: "ready", error: null, blobPathname: pathname, renderedAt: now } });
+  // A video for another brand waits for Ben's validation before it is delivered (lib/production).
+  if (row.kind === EXTERNAL_KIND) await (await import("@/lib/production/server")).onMissionRendered(id, pathname, now);
   return { ok: true };
 }
 
@@ -480,6 +523,7 @@ export async function attachCarousel(id: number, pathname: string): Promise<Resu
 
 export async function failRender(id: number, error: string): Promise<void> {
   await prisma.marketingAnimation.updateMany({ where: { id }, data: { status: "failed", error: error.slice(0, 300) } });
+  await (await import("@/lib/production/server")).onMissionRenderFailed(id, error);
 }
 
 /** Renders asked long ago and never delivered are marked failed (called on reads). */
@@ -488,6 +532,8 @@ export async function expireStaleRenders(now = new Date()): Promise<void> {
     where: { status: "rendering", renderRequestedAt: { lt: new Date(now.getTime() - RENDER_GIVE_UP_MINUTES * 60_000) } },
     data: { status: "failed", error: "Le rendu n'a pas abouti : relancez-le." },
   });
+  // Their missions say so too.
+  await prisma.productionMission.updateMany({ where: { status: "requested", animation: { status: "failed" } }, data: { status: "failed", error: "Le rendu n'a pas abouti : relancez-le." } });
 }
 
 /**
@@ -497,8 +543,9 @@ export async function expireStaleRenders(now = new Date()): Promise<void> {
  * never without its picture.
  */
 export async function addVoiceover(id: number): Promise<Result<{ seconds: number }>> {
-  const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { storyboard: true } });
+  const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { storyboard: true, kind: true } });
   if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
+  if (row.kind === EXTERNAL_KIND) return { ok: false, error: EXTERNAL_REFUSED };
   const parsed = storyboardSchema.safeParse(JSON.parse(row.storyboard));
   if (!parsed.success) return { ok: false, error: "Storyboard illisible." };
   // Plans too short for their lines are lengthened first (Ben, 11/12): the voice is heard whole.
@@ -604,6 +651,7 @@ export async function advancePendingFinalVideos(now = new Date()): Promise<numbe
 export async function auditAnimation(id: number, draft: unknown): Promise<Result<{ audit: AuditResult }>> {
   const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { kind: true, postId: true } });
   if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
+  if (row.kind === EXTERNAL_KIND) return { ok: false, error: EXTERNAL_REFUSED };
   const parsed = storyboardSchema.safeParse(draft);
   if (!parsed.success) return { ok: false, error: `Scénario incomplet : ${parsed.error.issues[0]?.message ?? "corrigez les plans signalés"}.` };
   const kind: MarketingKind = row.kind === "ia" ? "ia" : "cert";

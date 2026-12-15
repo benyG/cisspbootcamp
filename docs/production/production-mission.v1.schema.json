@@ -1,0 +1,208 @@
+{
+  "$id": "https://www.cisspbootcamp.online/contracts/production-mission.v1.schema.json",
+  "title": "Mission de production",
+  "x-contract": "production-mission.v1",
+  "x-consumer": "formations (cisspbootcamp), moteur motion",
+  "x-reference": "services_examboot-ops docs/missions/PROMPTS-PRODUCTION-INTER-MARQUES.md",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "mission_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{5,79}$"
+    },
+    "created_on": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-]\\d{2}:\\d{2})))$"
+        }
+      ]
+    },
+    "requested_by": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_:-]{0,59}$"
+    },
+    "capability": {
+      "type": "string",
+      "enum": [
+        "video_motion",
+        "visual",
+        "carousel"
+      ]
+    },
+    "target_brand": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{1,39}$"
+    },
+    "brand_kit_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "brand_kit_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "brief": {
+      "type": "object",
+      "properties": {
+        "objective": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "audience": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "channel": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_:-]{0,29}$"
+        },
+        "max_duration_s": {
+          "type": "integer",
+          "minimum": 6,
+          "maximum": 60
+        }
+      },
+      "required": [
+        "objective",
+        "audience",
+        "channel",
+        "max_duration_s"
+      ],
+      "additionalProperties": false
+    },
+    "facts": {
+      "maxItems": 20,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "value": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string",
+            "maxLength": 24
+          },
+          "as_of": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "source_product": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_:-]{0,39}$"
+          },
+          "source_tool": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_:-]{0,59}$"
+          }
+        },
+        "required": [
+          "label",
+          "value",
+          "unit",
+          "as_of",
+          "source_product",
+          "source_tool"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "provider": {
+      "type": "object",
+      "properties": {
+        "product": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_:-]{0,39}$"
+        },
+        "tool": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_:-]{0,59}$"
+        }
+      },
+      "required": [
+        "product",
+        "tool"
+      ],
+      "additionalProperties": false
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "requested",
+        "awaiting_validation",
+        "delivered",
+        "rejected",
+        "expired"
+      ]
+    },
+    "asset_ref": {
+      "anyOf": [
+        {
+          "type": "string",
+          "maxLength": 255
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "cost": {
+      "type": "object",
+      "properties": {
+        "amount": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "unknown": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "amount",
+        "currency",
+        "unknown"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "mission_id",
+    "created_on",
+    "requested_by",
+    "capability",
+    "target_brand",
+    "brand_kit_version",
+    "brand_kit_sha256",
+    "brief",
+    "facts",
+    "provider",
+    "status"
+  ],
+  "additionalProperties": false
+}

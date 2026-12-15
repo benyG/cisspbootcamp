@@ -21,6 +21,7 @@ import { MOTION_FORMAT_KEYS, SCENE_TYPES } from "@/lib/marketing/motion/storyboa
 import { minimaxEnabled } from "@/lib/minimax";
 import { type AnimationView, addVoiceover, createAnimation, expireStaleRenders, produceFinalVideo, generateShots, getAnimation, headlessRenderEnabled, listAnimations, requestRender, restyleAnimation, updateAnimation, animationVersions } from "@/lib/marketing/motion/server";
 import { planPost, scheduleDay } from "@/lib/marketing/schedule";
+import { getMission, listMissions, receiveMission } from "@/lib/production/server";
 import { env } from "@/lib/env";
 import { draftLeadFollowup, generateStudioPosts, topicIdeas } from "@/lib/marketing/studio";
 import { PLAYBOOK_IDS, PLAYBOOKS, MODES } from "@/lib/playbooks/rules";
@@ -407,10 +408,15 @@ export const animations = defineTool({
     "render : fabrique le MP4 sans personne (navigateur sans écran, 2 à 5 minutes) ; suivre avec get. get / list (postId facultatif) : scénario, statut (draft, rendering, ready, failed), lien de l'éditeur et du MP4 (session admin).",
     "voice (id) : ajoute la voix off (MiniMax lit les textes des scènes, mixée sous la musique au rendu) ; à faire avant render, ou relancer render ensuite. La voix off est aussi lue automatiquement quand les textes changent (edit) et avant chaque rendu, sauf si le scénario porte noVoice: true. create accepte aussi voice: true (voix off avant le rendu).",
     "Le rendu produit aussi le carrousel (PDF, une page par scène) pour LinkedIn. Rien n'est publié ici : pour publier la vidéo ou le carrousel avec son post, schedule_post (animationId, carousel) ou produce_and_schedule.",
+    "Production pour une autre marque (EBOS) : mission = une mission production-mission.v1 (mission) avec la charte brand-kit.v1 de la marque (brand_kit). Avant tout appel payant, l'application vérifie que la marque, la version et l'empreinte sha256 de la charte correspondent à la mission, que les faits viennent de la marque et ne sont pas datés dans le futur ; sinon rien n'est produit. La vidéo est écrite avec la charte et les seuls faits de la marque (aucun autre chiffre à l'écran, pas de cohorte, pas de scènes propres au CISSP ou au Bâtisseur IA, ni plans MiniMax ni voix off), dessinée aux couleurs, polices et logo de la charte ; render: true lance aussi le rendu. Une fois rendue, elle attend la validation de Ben (Demandes, « Livraison d'une vidéo à une autre marque ») avant d'être remise ; elle n'est jamais programmée ni publiée sur les canaux de CISSP Bootcamp. mission_get (missionId) : statut (requested, awaiting_validation, delivered, rejected, expired, failed), vidéo, livrable, coût mesuré (inconnu = unknown: true, jamais 0 par défaut). missions (brand facultatif) : les dernières missions.",
   ].join(" "),
   level: "write",
   input: z.object({
-    action: z.enum(["create", "edit", "render", "get", "list", "shots", "restyle", "versions", "voice"]),
+    action: z.enum(["create", "edit", "render", "get", "list", "shots", "restyle", "versions", "voice", "mission", "mission_get", "missions"]),
+    mission: z.record(z.string(), z.unknown()).optional().describe("mission : la mission production-mission.v1"),
+    brand_kit: z.record(z.string(), z.unknown()).optional().describe("mission : la charte brand-kit.v1 de la marque visée"),
+    missionId: z.string().trim().min(6).max(80).optional().describe("mission_get : mission_id"),
+    brand: z.string().trim().max(40).optional().describe("missions : filtrer par marque"),
     count: z.number().int().min(1).max(3).optional().describe("versions : nombre de copies (2 par défaut)"),
     id: z.number().int().positive().optional().describe("Animation (edit, restyle, render, get)"),
     postId: z.number().int().positive().optional(),
@@ -429,7 +435,21 @@ export const animations = defineTool({
     music: z.enum(MUSIC_KEYS).optional().describe("edit : musique libre de droits composée par l'application (calme, dynamique, inspirant) ou none"),
     sfx: z.boolean().optional().describe("edit : bruitages calés sur l'animation (souffle aux transitions, clic à l'arrivée d'un point, carillon à la révélation), sous la musique ; activés par défaut à la création"),
   }),
-  run: async ({ action, id, postId, cohortId, brief, destination, format, render, footage, voice, sceneIndexes, title, scenes, sceneIndex, sceneFields, music, count, sfx }, { clientName, now }) => {
+  run: async ({ action, id, postId, cohortId, brief, destination, format, render, footage, voice, sceneIndexes, title, scenes, sceneIndex, sceneFields, music, count, sfx, mission, brand_kit, missionId, brand }, { clientId, clientName, now }) => {
+    if (action === "mission") {
+      if (!mission || !brand_kit) throw new ToolError("mission et brand_kit requis.");
+      const r = await receiveMission({ mission, brandKit: brand_kit, format, render, client: { clientId, clientName } }, now);
+      if (!r.ok) throw new ToolError(`${r.error}${r.problems?.length ? ` ${r.problems.join(" ")}` : ""}`);
+      return { mission: r.mission, production: r.message, ...(r.duplicate ? { doublon: true } : {}) };
+    }
+    if (action === "mission_get") {
+      if (!missionId) throw new ToolError("missionId requis.");
+      await expireStaleRenders(now);
+      const m = await getMission(missionId, now);
+      if (!m) throw new ToolError(`Aucune mission ${missionId}.`);
+      return { mission: m };
+    }
+    if (action === "missions") return { missions: await listMissions({ brand }, now) };
     if (action === "list") {
       await expireStaleRenders(now);
       return { animations: (await listAnimations({ postId })).map((a) => ({ id: a.id, postId: a.postId, titre: a.title, format: a.format, statut: a.status, scenes: a.storyboard.scenes.length })), renduAutomatique: headlessRenderEnabled() };
@@ -494,7 +514,7 @@ export const animations = defineTool({
     }
     const nextMusic = music ?? current.storyboard.music ?? "none";
     const nextSfx = sfx ?? Boolean(current.storyboard.sfx);
-    const next = nextScenes || music || sfx !== undefined ? { scenes: nextScenes ?? current.storyboard.scenes, ...(nextMusic !== "none" ? { music: nextMusic } : {}), ...(current.storyboard.seed !== undefined ? { seed: current.storyboard.seed } : {}), ...(nextSfx ? { sfx: true } : {}) } : undefined;
+    const next = nextScenes || music || sfx !== undefined ? { scenes: nextScenes ?? current.storyboard.scenes, ...(nextMusic !== "none" ? { music: nextMusic } : {}), ...(current.storyboard.seed !== undefined ? { seed: current.storyboard.seed } : {}), ...(nextSfx ? { sfx: true } : {}), ...(current.external ? { noVoice: true } : {}) } : undefined;
     if (next === undefined && !title && !format) throw new ToolError("Rien à changer : scenes, sceneIndex + sceneFields, music, sfx, title ou format.");
     const r = await updateAnimation(id, { storyboard: next, title, format });
     if (!r.ok) throw new ToolError(r.error);

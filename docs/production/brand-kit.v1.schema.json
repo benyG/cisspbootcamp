@@ -1,0 +1,281 @@
+{
+  "$id": "https://www.cisspbootcamp.online/contracts/brand-kit.v1.schema.json",
+  "title": "Charte de marque",
+  "x-contract": "brand-kit.v1",
+  "x-consumer": "formations (cisspbootcamp), moteur motion",
+  "x-reference": "services_examboot-ops docs/missions/PROMPTS-PRODUCTION-INTER-MARQUES.md",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "brand_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{1,39}$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "updated_on": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "palette": {
+      "type": "object",
+      "properties": {
+        "background": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "surface": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "text": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "muted": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "accent": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "accent_alt": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "light": {
+          "type": "object",
+          "properties": {
+            "background": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "surface": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "text": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "muted": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "accent": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "accent_alt": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            }
+          },
+          "required": [
+            "background",
+            "surface",
+            "text",
+            "muted",
+            "accent",
+            "accent_alt"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "background",
+        "surface",
+        "text",
+        "muted",
+        "accent",
+        "accent_alt"
+      ],
+      "additionalProperties": false
+    },
+    "typography": {
+      "type": "object",
+      "properties": {
+        "display": {
+          "type": "object",
+          "properties": {
+            "family": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "url": {
+              "type": "string",
+              "maxLength": 400,
+              "format": "uri"
+            }
+          },
+          "required": [
+            "family"
+          ],
+          "additionalProperties": false
+        },
+        "body": {
+          "type": "object",
+          "properties": {
+            "family": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "url": {
+              "type": "string",
+              "maxLength": 400,
+              "format": "uri"
+            }
+          },
+          "required": [
+            "family"
+          ],
+          "additionalProperties": false
+        },
+        "mono": {
+          "type": "object",
+          "properties": {
+            "family": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "url": {
+              "type": "string",
+              "maxLength": 400,
+              "format": "uri"
+            }
+          },
+          "required": [
+            "family"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "display",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "logos": {
+      "maxItems": 12,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "usage": {
+            "type": "string",
+            "enum": [
+              "primary",
+              "mono",
+              "small"
+            ]
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "svg",
+              "png"
+            ]
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 400,
+            "format": "uri"
+          }
+        },
+        "required": [
+          "usage",
+          "format",
+          "url"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "photo_style": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "video_style": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "voice": {
+      "type": "object",
+      "properties": {
+        "tone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "address": {
+          "type": "string",
+          "enum": [
+            "tu",
+            "vous",
+            "none"
+          ]
+        },
+        "languages": {
+          "minItems": 1,
+          "maxItems": 2,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "fr",
+              "en"
+            ]
+          }
+        }
+      },
+      "required": [
+        "tone",
+        "address",
+        "languages"
+      ],
+      "additionalProperties": false
+    },
+    "forbidden": {
+      "maxItems": 40,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      }
+    },
+    "signature": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "cta_url": {
+      "type": "string",
+      "maxLength": 400,
+      "format": "uri"
+    }
+  },
+  "required": [
+    "brand_id",
+    "version",
+    "updated_on",
+    "palette",
+    "typography",
+    "logos",
+    "photo_style",
+    "video_style",
+    "voice",
+    "forbidden",
+    "signature",
+    "cta_url"
+  ],
+  "additionalProperties": false
+}
