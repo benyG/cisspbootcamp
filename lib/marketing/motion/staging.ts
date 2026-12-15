@@ -76,6 +76,7 @@ function onScreen(s: Storyboard["scenes"][number]): string {
     case "hook":
     case "statement":
     case "cta":
+    case "outro":
       return s.text;
     case "shot":
       return s.caption;

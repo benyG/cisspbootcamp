@@ -4,9 +4,10 @@ import { brandKitSha256 } from "@/lib/brand-kit/fingerprint";
 import { type BrandKit, brandKitSchema } from "@/lib/brand-kit/schema";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
-import { factsForBrand, writeStoryboard } from "@/lib/marketing/motion/ai";
+import { externalSceneTypes, factsForBrand, writeStoryboard } from "@/lib/marketing/motion/ai";
 import { EXTERNAL_KIND, requestRender } from "@/lib/marketing/motion/server";
 import { MAX_TOTAL_SECONDS, type MotionFormat, type Scene, type Storyboard, displayUrl, totalSeconds } from "@/lib/marketing/motion/storyboard";
+import { PRODUCT_SCENE_TYPES } from "@/lib/marketing/motion/product-scenes";
 import { newSeed } from "@/lib/marketing/motion/style";
 
 import { type CostPart, MISSION_STATUS_LABEL, type MissionStatus, type ProductionMission, missionCost, missionProblems, numbersOutsideFacts, productionMissionSchema } from "./mission";
@@ -235,6 +236,11 @@ export async function onExternalAnimationEdited(animationId: number, storyboard:
   const row = await prisma.productionMission.findUnique({ where: { animationId } });
   if (!row) return null;
   const facts = (row.mission as ProductionMission).facts;
+  // A product scene only when the brand's kit lists it (brand-kit extension motion.scenes).
+  const kit = brandKitSchema.safeParse(row.brandKit);
+  const allowed = kit.success ? externalSceneTypes(kit.data) : [];
+  const foreign = storyboard.scenes.filter((s) => (PRODUCT_SCENE_TYPES as readonly string[]).includes(s.type) && !allowed.includes(s.type)).map((s) => s.type);
+  if (foreign.length) return `Scènes absentes de la charte de la marque : ${[...new Set(foreign)].join(", ")}.`;
   const outside = numbersOutsideFacts(sceneTexts(storyboard), facts);
   if (outside.length) return `Chiffres absents des faits de la marque : ${outside.slice(0, 6).join(", ")}.`;
   await prisma.productionMission.update({ where: { id: row.id }, data: { status: "requested", error: null, assetRef: null } });

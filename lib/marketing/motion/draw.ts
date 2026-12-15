@@ -1,5 +1,6 @@
-import { DEFAULT_MOTION_FONTS, DEFAULT_MOTION_PALETTE, type MotionFonts, type MotionPalette, rgbaPrefix } from "./kit";
-import { CISSP_DOMAINS, type Risk, type Scene, type Storyboard, type Trend } from "./storyboard";
+import { type BrandWorld, DEFAULT_MOTION_FONTS, DEFAULT_MOTION_PALETTE, type MotionFonts, type MotionPalette, isLight, mixHex, rgbaPrefix } from "./kit";
+import { type Ground, PRODUCT_SCENE_TYPES } from "./product-scenes";
+import { type AnySceneType, CISSP_DOMAINS, type Risk, type Scene, type Storyboard, type Trend } from "./storyboard";
 import { type Accent, type Entrance, type SceneStyle, type Transition, type VideoStyle, rng, stagedStyle } from "./style";
 import { clamp01, countUp, draftTiming, easeOut, paceFor, sceneAt, stagger, wrapWords } from "./timeline";
 
@@ -33,7 +34,14 @@ export type MotionKit = {
   logoUrl?: string;
   /** The loaded logo, drawn before the signature. */
   logo?: { source: CanvasImageSource; width: number; height: number } | null;
+  /** A brand with extensions (grounds, mascot, product scenes): what its kit adds (kit.ts brandWorld). */
+  world?: BrandWorld;
+  /** The world's files, loaded by prepareKit: the logo for each ground and the mascot. */
+  logos?: Partial<Record<"dark" | "light", Img>>;
+  mascot?: Img | null;
 };
+
+type Img = { source: CanvasImageSource; width: number; height: number };
 
 export const DISPLAY_FONT = DEFAULT_MOTION_FONTS.display;
 export const TEXT_FONT = DEFAULT_MOTION_FONTS.text;
@@ -54,19 +62,29 @@ let NIGHT2_SOFT = rgbaPrefix(C.night2);
 
 /** The few words the templates write themselves, in the brand's language. */
 const UI = {
-  fr: { before: "Avant", after: "Après", running: "En marche", shot: "Plan filmé", swipe: "Faites glisser", likelihood: "Probabilité →", impact: "Impact →" },
-  en: { before: "Before", after: "After", running: "Running", shot: "Filmed shot", swipe: "Swipe", likelihood: "Likelihood →", impact: "Impact →" },
+  fr: { before: "Avant", after: "Après", running: "En marche", shot: "Plan filmé", swipe: "Faites glisser", likelihood: "Probabilité →", impact: "Impact →", go: "C'est parti →", live: "Topologie en direct", zones: ["PUBLIC", "DMZ", "INTERNE"], accepted: "Drapeau validé", cast: "Rôles", path: "Chemin d'attaque", verified: "Badge vérifié" },
+  en: { before: "Before", after: "After", running: "Running", shot: "Filmed shot", swipe: "Swipe", likelihood: "Likelihood →", impact: "Impact →", go: "Let's go →", live: "Live topology", zones: ["PUBLIC", "DMZ / VPN", "INTERNAL"], accepted: "Flag accepted", cast: "Cast", path: "Attack path", verified: "Valid credential" },
 } as const;
 let T: (typeof UI)[keyof typeof UI] = UI.fr;
 
-function applyKit(kit: MotionKit) {
-  T = UI[kit.language ?? "fr"];
-  C = kit.palette ?? DEFAULT_MOTION_PALETTE;
-  F = kit.fonts ?? DEFAULT_MOTION_FONTS;
+// The kit and world of the frame being drawn (another brand's world: grounds, logos, mascot).
+let K: MotionKit | null = null;
+let W: BrandWorld | null = null;
+
+function setPalette(p: MotionPalette) {
+  C = p;
   GREEN_SOFT = rgbaPrefix(C.green);
   PAPER_SOFT = rgbaPrefix(C.paper);
   NIGHT_SOFT = rgbaPrefix(C.night);
   NIGHT2_SOFT = rgbaPrefix(C.night2);
+}
+
+function applyKit(kit: MotionKit) {
+  T = UI[kit.language ?? "fr"];
+  F = kit.fonts ?? DEFAULT_MOTION_FONTS;
+  K = kit;
+  W = kit.world ?? null;
+  setPalette(kit.palette ?? DEFAULT_MOTION_PALETTE);
 }
 
 const font = (ctx: Ctx, weight: number, size: number, family: string) => {
@@ -420,6 +438,7 @@ function drawBackground(ctx: Ctx, w: number, h: number, t: number, progress: num
 
 /** The signature line: one dot per day, filled as the video moves on; brand name and address. */
 function drawFooter(ctx: Ctx, kit: MotionKit, w: number, h: number, u: number, progress: number) {
+  if (kit.world && !kit.world.signature) return drawWorldFooter(ctx, kit, w, h, u, progress);
   const pad = 80 * u;
   const dot = 12 * u;
   const y = h - pad - 78 * u;
@@ -445,10 +464,11 @@ function drawFooter(ctx: Ctx, kit: MotionKit, w: number, h: number, u: number, p
   ctx.textBaseline = "alphabetic";
   // The brand's logo before the signature, when its kit has one (loaded by the drawing page).
   let signX = pad;
-  if (kit.logo && kit.logo.width > 0 && kit.logo.height > 0) {
+  const logo = kit.world ? groundLogo() : kit.logo;
+  if (logo && logo.width > 0 && logo.height > 0) {
     const lh = 44 * u;
-    const lw = Math.min((kit.logo.width / kit.logo.height) * lh, 220 * u);
-    ctx.drawImage(kit.logo.source, pad, h - pad - lh * 0.82, lw, lh);
+    const lw = Math.min((logo.width / logo.height) * lh, 220 * u);
+    ctx.drawImage(logo.source, pad, h - pad - lh * 0.82, lw, lh);
     signX = pad + lw + 18 * u;
   }
   font(ctx, 600, 36 * u, F.text);
@@ -2089,6 +2109,7 @@ function sceneShot(ctx: Ctx, scene: Extract<Scene, { type: "shot" }>, f: Frame) 
 }
 
 function drawScene(ctx: Ctx, scene: Scene, f: Frame) {
+  if (W && productScene(ctx, scene, f)) return;
   switch (scene.type) {
     case "shot":
       return sceneShot(ctx, scene, f);
@@ -2096,7 +2117,7 @@ function drawScene(ctx: Ctx, scene: Scene, f: Frame) {
       return sceneDraft(ctx, scene, f);
     case "hook":
     case "statement":
-      return sceneHeadline(ctx, scene, f);
+      return W && K?.mascot && scene.type === "hook" ? sceneHookWorld(ctx, scene, f) : sceneHeadline(ctx, scene, f);
     case "figure":
       return sceneFigure(ctx, scene, f);
     case "list":
@@ -2128,8 +2149,1322 @@ function drawScene(ctx: Ctx, scene: Scene, f: Frame) {
     case "inbox":
       return sceneInbox(ctx, scene, f);
     case "cta":
-      return sceneCta(ctx, scene, f);
+      return W ? sceneCtaWorld(ctx, scene, f) : sceneCta(ctx, scene, f);
   }
+}
+
+// --- Another brand's world (CTFFactory pilot, validated by Ben on 15/12) ----
+//
+// A kit with extensions (kit.ts brandWorld) gives its videos several grounds
+// (its dark product stage, its light shell, its night, its story stage), a
+// logo per ground, a mascot drawn as it is (never redrawn, never flipped) and
+// the product scenes below. Nothing here runs for a kit without a world, so
+// CISSP Bootcamp and Bâtisseur IA draw exactly what they always drew.
+
+/** The grounds a scene type prefers, in order; the others rotate through the brand's order. */
+const PREFERRED_GROUNDS: Partial<Record<AnySceneType, Ground[]>> = {
+  hook: ["light", "dark", "night"],
+  cta: ["dark", "night"],
+  figure: ["dark", "night", "light"],
+  fan: ["dark", "night", "light"],
+  graph: ["night", "dark"],
+  topology: ["light", "dark", "night"],
+  terminal: ["night", "dark", "light"],
+  scoreboard: ["dark", "night", "light"],
+  story: ["story"],
+  lesson: ["light"],
+  badge: ["light", "dark", "night"],
+  levels: ["dark", "night", "light"],
+  categories: ["light", "dark", "night"],
+  split: ["light"],
+  outro: ["light", "dark", "night"],
+};
+
+const groundCache = new WeakMap<Storyboard, { world: BrandWorld; grounds: Ground[] }>();
+
+/**
+ * The ground of every scene of a video for a brand with a world: the scene's
+ * preferred ground when the brand allows it, never twice the same in a row
+ * when there is a choice, drawn from the video's seed (another seed, another
+ * alternation). Pure.
+ */
+export function sceneGrounds(storyboard: Storyboard, world: BrandWorld): Ground[] {
+  const hit = groundCache.get(storyboard);
+  if (hit && hit.world === world) return hit.grounds;
+  const allowed = world.order.filter((g) => world.grounds[g]);
+  const r = rng((videoStyle(storyboard).seed ^ 0x2545f491) >>> 0);
+  const grounds: Ground[] = [];
+  storyboard.scenes.forEach((s, i) => {
+    const preferred = (PREFERRED_GROUNDS[s.type] ?? []).filter((g) => allowed.includes(g));
+    // The story stage is kept for the story layer; the other scenes rotate through the rest.
+    const rest = allowed.filter((g) => g !== "story");
+    let pool = preferred.length ? preferred : rest.length ? rest : allowed;
+    if (pool.length > 1 && i > 0) pool = pool.filter((g) => g !== grounds[i - 1]);
+    grounds.push(pool[Math.floor(r() * pool.length)] ?? allowed[0] ?? "dark");
+  });
+  groundCache.set(storyboard, { world, grounds });
+  return grounds;
+}
+
+function applyGround(g: Ground | undefined) {
+  const p = g && W?.grounds[g];
+  if (!p) return;
+  setPalette(p);
+}
+
+const MONO = () => F.mono ?? F.text;
+const onLight = () => isLight(C.night);
+/** Secondary text on the current ground. */
+const muted = () => mixHex(C.paper, C.night, 0.42);
+/** The ink of a white card, whatever the ground. */
+const ink = () => W?.grounds.light?.paper ?? "#14251B";
+const deepGreen = () => W?.grounds.light?.greenDeep ?? C.greenDeep;
+const soft = (hex: string, a: number) => `${rgbaPrefix(hex)}${a})`;
+
+/** The logo made for the current ground: the dark-text one on a light ground. */
+function groundLogo(): Img | null {
+  const pick = onLight() ? K?.logos?.light : K?.logos?.dark;
+  const logo = pick ?? K?.logo ?? null;
+  return logo && logo.width > 0 && logo.height > 0 ? logo : null;
+}
+
+/** The footer of a brand without signature text (Ben, 15/12): the progress line, its logo on the left, its site on the right. */
+function drawWorldFooter(ctx: Ctx, kit: MotionKit, w: number, h: number, u: number, progress: number) {
+  const pad = 80 * u;
+  const y = h - pad - 78 * u;
+  const span = w - 2 * pad;
+  ctx.globalAlpha = 0.3;
+  ctx.fillStyle = C.green;
+  ctx.fillRect(pad, y - 1 * u, span, 2 * u);
+  ctx.globalAlpha = 1;
+  ctx.fillRect(pad, y - 1 * u, span * progress, 2 * u);
+  const logo = groundLogo();
+  if (logo) {
+    const lh = 50 * u;
+    const lw = Math.min((logo.width / logo.height) * lh, 300 * u);
+    ctx.drawImage(logo.source, pad, h - pad - lh * 0.8, lw, lh);
+  }
+  ctx.textBaseline = "alphabetic";
+  font(ctx, 700, 30 * u, MONO());
+  ctx.fillStyle = C.green;
+  ctx.fillText(kit.domain, w - pad - ctx.measureText(kit.domain).width, h - pad);
+}
+
+/** The words of a title in the product's two tones: after its first comma or full stop, the accent. */
+function twoTone(title: string): Word[] {
+  const words = plain(title);
+  const at = words.findIndex((wd, i) => i < words.length - 1 && /[,.:;]$/.test(wd.text));
+  return at < 0 ? words : words.map((wd, i) => ({ ...wd, green: i > at }));
+}
+
+/** A two-tone title, its accent part starting on its own line. */
+function fitTitle(ctx: Ctx, title: string, start: number, maxWidth: number, maxHeight: number) {
+  const words = twoTone(title);
+  const head = words.filter((wd) => !wd.green);
+  const tail = words.filter((wd) => wd.green);
+  let size = start;
+  for (;;) {
+    font(ctx, 800, size, F.display);
+    const m = (s: string) => ctx.measureText(s).width;
+    const lines = [...wrapWords(head, maxWidth, m, size * 0.26), ...(tail.length ? wrapWords(tail, maxWidth, m, size * 0.26) : [])];
+    if (lines.length * size * 1.04 <= maxHeight || size <= start * 0.45) return { size, lines, h: lines.length * size * 1.04 };
+    size *= 0.92;
+  }
+}
+function drawWTitle(ctx: Ctx, f: Frame, t: { lines: Word[][]; size: number }, top: number, align: "left" | "center" = "left", x = f.box.x, width = f.box.w) {
+  return drawText(ctx, t.lines, t.size, x, top, 1.04, f.local, { weight: 800, family: F.display, align, width, entrance: f.st.entrance, accent: "color" });
+}
+
+/** Lines of a text in a card, cut to `max` lines (the last one ends with an ellipsis). */
+function cardLines(ctx: Ctx, text: string, size: number, width: number, max: number, weight = 700, family = F.text) {
+  font(ctx, weight, size, family);
+  const lines = wrapWords(plain(text), width, (s) => ctx.measureText(s).width, size * 0.26).map((l) => l.map((wd) => wd.text).join(" "));
+  if (lines.length <= max) return lines;
+  const kept = lines.slice(0, max);
+  kept[max - 1] = `${kept[max - 1]!.replace(/[\s.,;:]+$/, "")}…`;
+  return kept;
+}
+
+/** One line of text cut to a width, with an ellipsis. */
+function clip1(ctx: Ctx, text: string, width: number) {
+  if (ctx.measureText(text).width <= width) return text;
+  let s = text;
+  while (s.length > 1 && ctx.measureText(`${s}…`).width > width) s = s.slice(0, -1);
+  return `${s.trimEnd()}…`;
+}
+
+/** A pill: a tinted capsule with a short mono label. */
+function pill(ctx: Ctx, text: string, x: number, y: number, size: number, colour: string, align: "left" | "center" = "left") {
+  font(ctx, 700, size, MONO());
+  const label = text.toLocaleUpperCase(T === UI.en ? "en" : "fr");
+  const tw = ctx.measureText(label).width;
+  const pw = tw + size * 1.6;
+  const ph = size * 1.9;
+  const px = align === "center" ? x - pw / 2 : x;
+  roundRect(ctx, px, y, pw, ph, ph / 2);
+  ctx.fillStyle = soft(colour, 0.12);
+  ctx.fill();
+  ctx.lineWidth = Math.max(1, size * 0.07);
+  ctx.strokeStyle = soft(colour, 0.4);
+  ctx.stroke();
+  ctx.fillStyle = colour;
+  ctx.textBaseline = "middle";
+  ctx.fillText(label, px + size * 0.8, y + ph / 2 + size * 0.05);
+  ctx.textBaseline = "alphabetic";
+  return { w: pw, h: ph };
+}
+
+/** A card: white on a light ground (or when asked), the deep surface on a dark one. */
+function card(ctx: Ctx, x: number, y: number, w: number, h: number, r: number, white = onLight()) {
+  ctx.save();
+  if (white) {
+    ctx.shadowColor = "rgba(8,32,20,0.16)";
+    ctx.shadowBlur = r * 1.2;
+    ctx.shadowOffsetY = r * 0.35;
+  }
+  roundRect(ctx, x, y, w, h, r);
+  ctx.fillStyle = white ? "#FFFFFF" : `${NIGHT2_SOFT}0.92)`;
+  ctx.fill();
+  ctx.restore();
+  roundRect(ctx, x, y, w, h, r);
+  ctx.lineWidth = Math.max(1, r * 0.06);
+  ctx.strokeStyle = white ? mixHex(ink(), "#FFFFFF", 0.86) : `${GREEN_SOFT}0.28)`;
+  ctx.stroke();
+}
+
+/** The mascot, as its file is (never redrawn, never flipped), with a neon halo behind it. Returns its width. */
+function drawMascot(ctx: Ctx, x: number, y: number, h: number, alpha: number, halo = true) {
+  const m = K?.mascot;
+  if (!m || m.width <= 0 || m.height <= 0 || alpha <= 0) return 0;
+  const mw = (m.width / m.height) * h;
+  const A = ctx.globalAlpha;
+  if (halo && W) {
+    const g = ctx.createRadialGradient(x + mw / 2, y + h * 0.5, 0, x + mw / 2, y + h * 0.5, mw * 0.8);
+    g.addColorStop(0, soft(W.roles.neon, 0.26 * alpha));
+    g.addColorStop(1, soft(W.roles.neon, 0));
+    ctx.fillStyle = g;
+    ctx.fillRect(x - mw * 0.4, y - h * 0.2, mw * 1.8, h * 1.4);
+  }
+  ctx.globalAlpha = A * alpha;
+  ctx.drawImage(m.source, x, y, mw, h);
+  ctx.globalAlpha = A;
+  return mw;
+}
+
+/** The mascot rising in a corner of a scene, stopped by the footer line. */
+function mascotCameo(ctx: Ctx, f: Frame, share: number, side: "right" | "left" = "right", delay = 0.7) {
+  const m = K?.mascot;
+  if (!m) return;
+  const { box, u, local, w, h } = f;
+  const mh = box.h * share;
+  const mw = (m.width / m.height) * mh;
+  const p = stagger(local, delay, 0.8);
+  const x = side === "right" ? box.x + box.w - mw + 30 * u : box.x - 30 * u;
+  const y = box.y + box.h - mh + 70 * u + (1 - p) * mh * 0.35;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, w, h - 80 * u - 78 * u - 6 * u);
+  ctx.clip();
+  drawMascot(ctx, x, y, mh, p);
+  ctx.restore();
+}
+
+/** The dark product stage on any ground: the brand's stage gradient and its grid. */
+function stagePanel(ctx: Ctx, x: number, y: number, w: number, h: number, r: number, u: number, t: number) {
+  const dark = W?.grounds.dark ?? C;
+  ctx.save();
+  roundRect(ctx, x, y, w, h, r);
+  const g = ctx.createLinearGradient(x, y, x + w * 0.4, y + h);
+  g.addColorStop(0, mixHex(dark.night, "#ffffff", 0.04));
+  g.addColorStop(0.5, dark.night);
+  g.addColorStop(1, dark.night2);
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.clip();
+  const cell = 64 * u;
+  const off = (t * 10 * u) % cell;
+  ctx.strokeStyle = soft(dark.green, 0.08);
+  ctx.lineWidth = Math.max(1, u);
+  ctx.beginPath();
+  for (let gx = x - cell + off; gx < x + w; gx += cell) { ctx.moveTo(gx, y); ctx.lineTo(gx, y + h); }
+  for (let gy = y - cell + off; gy < y + h; gy += cell) { ctx.moveTo(x, gy); ctx.lineTo(x + w, gy); }
+  ctx.stroke();
+  ctx.restore();
+  roundRect(ctx, x, y, w, h, r);
+  ctx.lineWidth = 2 * u;
+  ctx.strokeStyle = soft(dark.green, 0.3);
+  ctx.stroke();
+}
+
+/** T01: the promise on the brand's shell, its product stage below and the mascot rising out of it. */
+function sceneHookWorld(ctx: Ctx, scene: Extract<Scene, { type: "hook" }>, f: Frame) {
+  const { box, u, local, st, t } = f;
+  const stageTop = box.y + box.h * 0.6;
+  const stageH = box.h * 0.4;
+  const p = stagger(local, 0.25, 0.6);
+  ctx.save();
+  ctx.globalAlpha *= p;
+  stagePanel(ctx, box.x - 36 * u, stageTop + (1 - p) * 60 * u, box.w + 72 * u, stageH, 36 * u, u, t);
+  ctx.restore();
+  const mh = box.h * 0.52;
+  const m = K?.mascot;
+  const mw = m ? (m.width / m.height) * mh : 0;
+  const left = st.variant === 1;
+  const mx = left ? box.x + 10 * u : box.x + box.w - mw - 10 * u;
+  const q = stagger(local, 0.55, 0.9);
+  drawMascot(ctx, mx, stageTop + stageH - mh + 10 * u + (1 - q) * mh * 0.4, mh, q);
+  sceneHeadline(ctx, { ...scene, type: "hook" }, { ...f, box: { ...box, h: box.h * 0.56 }, st: { ...st, valign: "top", align: "left", variant: 0, accent: "color" } });
+}
+
+/** T15: the mascot asks its question in a bubble, the button pulses under it. */
+function sceneCtaWorld(ctx: Ctx, scene: Extract<Scene, { type: "cta" }>, f: Frame) {
+  const { box, u, local, w, k } = f;
+  const A = ctx.globalAlpha;
+  const m = K?.mascot;
+  const mh = box.h * 0.66;
+  const mw = m ? (m.width / m.height) * mh : 0;
+  const q = stagger(local, 0.1, 0.9);
+  if (m) drawMascot(ctx, box.x + box.w - mw + 40 * u, box.y + box.h - mh + 60 * u + (1 - q) * mh * 0.5, mh, q);
+  // The bubble.
+  const bw = Math.min(box.w * 0.62, box.w - (m ? mw * 0.45 : 0));
+  const size = 0.05 * w * k;
+  const lines = cardLines(ctx, scene.text, size, bw - 64 * u, 4, 750);
+  const bh = 48 * u + lines.length * size * 1.18 + 26 * u + 30 * u * k + 36 * u;
+  const by = box.y + box.h * 0.16;
+  const b = stagger(local, 0.55, 0.5);
+  ctx.save();
+  ctx.globalAlpha = A * b;
+  ctx.translate(box.x + bw, by + bh);
+  ctx.scale(0.85 + 0.15 * b, 0.85 + 0.15 * b);
+  ctx.translate(-(box.x + bw), -(by + bh));
+  card(ctx, box.x, by, bw, bh, 30 * u, true);
+  ctx.beginPath();
+  ctx.moveTo(box.x + bw - 4 * u, by + bh * 0.45);
+  ctx.lineTo(box.x + bw + 34 * u, by + bh * 0.62);
+  ctx.lineTo(box.x + bw - 4 * u, by + bh * 0.72);
+  ctx.closePath();
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fill();
+  font(ctx, 750, size, F.text);
+  ctx.fillStyle = ink();
+  fillLines(ctx, lines, box.x + 32 * u, by + 40 * u, size, 1.18);
+  font(ctx, 700, 30 * u * k, F.text);
+  ctx.fillStyle = deepGreen();
+  ctx.fillText(T.go, box.x + 32 * u, by + bh - 36 * u);
+  ctx.restore();
+  // The button.
+  const label = `${scene.button}  →`;
+  let bSize = 0.046 * w * k;
+  font(ctx, 800, bSize, F.text);
+  while (ctx.measureText(label).width + 90 * u > box.w * 0.82 && bSize > 0.03 * w * k) {
+    bSize *= 0.94;
+    font(ctx, 800, bSize, F.text);
+  }
+  const pw = Math.min(box.w * 0.82, ctx.measureText(label).width + 90 * u);
+  const ph = bSize * 2.1;
+  const py = box.y + box.h * 0.74;
+  const p = stagger(local, 1.0, 0.5);
+  const pulse = 1 + 0.03 * Math.sin(Math.max(0, local - 1.5) * Math.PI * 1.6) * clamp01(local - 1.5);
+  ctx.save();
+  ctx.globalAlpha = A * p;
+  ctx.translate(box.x + pw / 2, py + ph / 2);
+  ctx.scale(pulse, pulse);
+  ctx.shadowColor = soft(C.green, 0.55);
+  ctx.shadowBlur = 40 * u;
+  roundRect(ctx, -pw / 2, -ph / 2, pw, ph, 18 * u);
+  ctx.fillStyle = C.green;
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = isLight(C.green) ? mixHex(C.night, "#000000", 0.5) : "#FFFFFF";
+  ctx.textBaseline = "middle";
+  font(ctx, 800, bSize, F.text);
+  ctx.fillText(clip1(ctx, label, pw - 60 * u), -pw / 2 + 45 * u, 2 * u);
+  ctx.restore();
+  const url = scene.url.replace(/^https?:\/\//, "").replace(/^www\./, "");
+  if (url && url !== K?.domain) {
+    ctx.save();
+    ctx.globalAlpha = A * stagger(local, 1.3, 0.5);
+    font(ctx, 700, 26 * u, MONO());
+    ctx.fillStyle = muted();
+    ctx.fillText(clip1(ctx, url, box.w * 0.6), box.x, py + ph + 50 * u);
+    ctx.restore();
+  }
+}
+
+/** T02: a fan of exercise cards, each rising and tilting into place. */
+function sceneFan(ctx: Ctx, scene: Extract<Scene, { type: "fan" }>, f: Frame) {
+  const { box, u, local, w, k, st } = f;
+  const A = ctx.globalAlpha;
+  const t = fitTitle(ctx, scene.title, 0.074 * w * k, box.w, box.h * 0.26);
+  drawWTitle(ctx, f, t, box.y);
+  const n = scene.items.length;
+  const areaTop = box.y + t.h + 70 * u;
+  const backW = box.w * (n === 3 ? 0.47 : 0.56);
+  const backH = 200 * u * k;
+  const frontW = box.w * 0.72;
+  const frontH = 200 * u * k + (scene.caption ? 44 * u * k : 0);
+  const mirror = st.variant === 1 ? -1 : 1;
+  const colours = n === 3 ? [W!.roles.info, W!.roles.danger, deepGreen()] : [W!.roles.danger, deepGreen()];
+  const slots = n === 3
+    ? [{ x: 0, y: 0.06, a: -7 }, { x: 0.53, y: 0, a: 6 }, { x: 0.14, y: 0.3, a: 0 }]
+    : [{ x: 0.02, y: 0.04, a: -6 }, { x: 0.26, y: 0.3, a: 0 }];
+  scene.items.forEach((title, i) => {
+    const front = i === n - 1;
+    const cw = front ? frontW : backW;
+    const ch = front ? frontH : backH;
+    const s = slots[i]!;
+    const x0 = box.x + box.w * s.x;
+    const cx = mirror === 1 ? x0 + cw / 2 : box.x + box.w - (x0 - box.x) - cw / 2;
+    const cy = areaTop + (box.h - (areaTop - box.y)) * s.y + ch / 2;
+    const p = stagger(local, 0.4 + i * 0.32, 0.6);
+    if (p <= 0) return;
+    ctx.save();
+    ctx.globalAlpha = A * p * (front ? 1 : 0.94);
+    ctx.translate(cx, cy + (1 - p) * 260 * u);
+    ctx.rotate(((s.a * mirror * p) * Math.PI) / 180);
+    card(ctx, -cw / 2, -ch / 2, cw, ch, 26 * u, true);
+    const pad = 30 * u;
+    // Its genre, in the bar.
+    font(ctx, 800, 22 * u * k, MONO());
+    ctx.fillStyle = colours[i]!;
+    ctx.fillText(`◆ ${scene.rows[i]!.toLocaleUpperCase(T === UI.en ? "en" : "fr")}`, -cw / 2 + pad, -ch / 2 + 46 * u * k);
+    ctx.fillStyle = mixHex(ink(), "#FFFFFF", 0.88);
+    ctx.fillRect(-cw / 2, -ch / 2 + 70 * u * k, cw, 2 * u);
+    if (front && scene.label) {
+      font(ctx, 800, 20 * u * k, MONO());
+      ctx.fillStyle = deepGreen();
+      const lw = ctx.measureText(`● ${scene.label}`).width;
+      ctx.fillText(`● ${scene.label}`, cw / 2 - pad - lw, -ch / 2 + 46 * u * k);
+    }
+    const tsize = (front ? 40 : 34) * u * k;
+    const lines = cardLines(ctx, title, tsize, cw - 2 * pad, 2, 800, F.display);
+    font(ctx, 800, tsize, F.display);
+    ctx.fillStyle = ink();
+    fillLines(ctx, lines, -cw / 2 + pad, -ch / 2 + 96 * u * k, tsize, 1.1);
+    if (front && scene.caption) {
+      font(ctx, 600, 26 * u * k, F.text);
+      ctx.fillStyle = mixHex(ink(), "#FFFFFF", 0.4);
+      ctx.fillText(clip1(ctx, scene.caption, cw - 2 * pad), -cw / 2 + pad, -ch / 2 + 110 * u * k + lines.length * tsize * 1.1 + 22 * u);
+    }
+    ctx.restore();
+  });
+}
+
+/** T03: the scenario graph: the AI composer pulses, the edges draw themselves, the nodes light up. */
+function sceneGraph(ctx: Ctx, scene: Extract<Scene, { type: "graph" }>, f: Frame) {
+  const { box, u, local, w, k, st, t: time } = f;
+  const A = ctx.globalAlpha;
+  const tt = fitTitle(ctx, scene.title, 0.074 * w * k, box.w, box.h * 0.24);
+  drawWTitle(ctx, f, tt, box.y);
+  const R = W!.roles;
+  const n = scene.items.length;
+  const colours = n === 3 ? [R.service, R.artifact, R.neon] : [R.service, R.ai, R.artifact, R.neon];
+  const capH = scene.caption ? 90 * u : 0;
+  const top = box.y + tt.h + 80 * u;
+  const bottom = box.y + box.h - capH;
+  const midY = (top + bottom) / 2;
+  const col = st.variant === 1;
+  const rr = Math.min(110 * u * k, (bottom - top) * 0.16);
+  const cx = col ? box.x + box.w / 2 : box.x + rr + 30 * u;
+  const cy = col ? top + rr + 20 * u : midY;
+  const nodeW = col ? box.w * 0.46 : box.w * 0.56;
+  const nodeH = 104 * u * k;
+  const nodes = scene.items.map((_, i) => {
+    if (col) {
+      const row = Math.floor(i / 2);
+      const rows = Math.ceil(n / 2);
+      const y0 = cy + rr + 110 * u;
+      const gap = Math.min(170 * u * k, (bottom - y0 - nodeH) / Math.max(rows - 1, 1));
+      return { x: i % 2 === 0 ? box.x : box.x + box.w - nodeW, y: y0 + row * gap + (i % 2) * 50 * u };
+    }
+    const span = bottom - top - nodeH;
+    return { x: box.x + box.w - nodeW - (i % 2 === 0 ? 0 : 50 * u), y: top + (span * i) / Math.max(n - 1, 1) };
+  });
+  // The composer.
+  const p0 = stagger(local, 0.3, 0.5);
+  ctx.save();
+  ctx.globalAlpha = A * p0;
+  const pulse = 0.5 + 0.5 * Math.sin(time * 3);
+  ctx.strokeStyle = soft(R.ai, 0.25 + 0.2 * pulse);
+  ctx.lineWidth = 3 * u;
+  ctx.setLineDash([6 * u, 8 * u]);
+  ctx.beginPath();
+  ctx.arc(cx, cy, rr * (1.28 + 0.06 * pulse), 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.arc(cx, cy, rr, 0, Math.PI * 2);
+  ctx.fillStyle = soft(R.ai, 0.12);
+  ctx.fill();
+  ctx.lineWidth = 5 * u;
+  ctx.strokeStyle = R.ai;
+  ctx.stroke();
+  ctx.strokeStyle = C.paper;
+  ctx.lineWidth = 4 * u;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  for (let j = 0; j < 4; j++) {
+    const a = (j * Math.PI) / 4 + time * 0.6;
+    ctx.moveTo(cx + Math.cos(a) * rr * 0.32, cy + Math.sin(a) * rr * 0.32);
+    ctx.lineTo(cx - Math.cos(a) * rr * 0.32, cy - Math.sin(a) * rr * 0.32);
+  }
+  ctx.stroke();
+  font(ctx, 800, 24 * u * k, MONO());
+  ctx.fillStyle = R.ai;
+  ctx.textAlign = "center";
+  ctx.fillText(scene.label.toLocaleUpperCase(T === UI.en ? "en" : "fr"), cx, cy + rr * 1.28 + 46 * u * k);
+  ctx.textAlign = "left";
+  ctx.restore();
+  // Edges, then nodes.
+  const step = pace(f, n, 0.7);
+  nodes.forEach((nd, i) => {
+    const e = clamp01((local - 0.7 - i * step) / 0.5);
+    if (e <= 0) return;
+    const tx = col ? nd.x + nodeW / 2 : nd.x;
+    const ty = col ? nd.y : nd.y + nodeH / 2;
+    const sx = col ? cx : cx + rr;
+    const sy = col ? cy + rr : cy;
+    const mx = col ? sx : (sx + tx) / 2;
+    const my = col ? (sy + ty) / 2 : ty;
+    ctx.save();
+    ctx.globalAlpha = A;
+    ctx.strokeStyle = soft(colours[i]!, 0.75);
+    ctx.lineWidth = 3 * u;
+    ctx.setLineDash([9 * u, 9 * u]);
+    ctx.lineDashOffset = -time * 30 * u;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    for (let s = 1; s <= 24 * e; s++) {
+      const q = s / 24;
+      ctx.lineTo((1 - q) * (1 - q) * sx + 2 * (1 - q) * q * mx + q * q * tx, (1 - q) * (1 - q) * sy + 2 * (1 - q) * q * my + q * q * ty);
+    }
+    ctx.stroke();
+    ctx.restore();
+    const p = stagger(local, 0.7 + i * step + 0.4, 0.45);
+    if (p <= 0) return;
+    ctx.save();
+    ctx.globalAlpha = A * p;
+    ctx.shadowColor = soft(colours[i]!, 0.6);
+    ctx.shadowBlur = 30 * u * p;
+    roundRect(ctx, nd.x, nd.y, nodeW, nodeH, 18 * u);
+    ctx.fillStyle = `${NIGHT_SOFT}0.9)`;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 3 * u;
+    ctx.strokeStyle = colours[i]!;
+    ctx.stroke();
+    ctx.fillStyle = colours[i]!;
+    ctx.fillRect(nd.x + 26 * u, nd.y + nodeH / 2 - 11 * u, 22 * u, 22 * u);
+    const size = 30 * u * k;
+    const lines = cardLines(ctx, scene.items[i]!, size, nodeW - 90 * u, 2, 750);
+    ctx.fillStyle = C.paper;
+    fillLines(ctx, lines, nd.x + 66 * u, nd.y + nodeH / 2 - (lines.length * size * 1.1) / 2, size, 1.1);
+    ctx.restore();
+  });
+  if (scene.caption) {
+    const c = captionBlock(ctx, f, scene.caption);
+    ctx.save();
+    ctx.globalAlpha = A * 0.85;
+    drawCaption(ctx, f, c, bottom + 20 * u, 0.9 + n * step);
+    ctx.restore();
+  }
+}
+
+/** T04: a live network: the attack path runs from the attacker, machine after machine, to the flag. */
+function sceneTopology(ctx: Ctx, scene: Extract<Scene, { type: "topology" }>, f: Frame) {
+  const { box, u, local, w, k, st, t: time } = f;
+  const A = ctx.globalAlpha;
+  const tt = fitTitle(ctx, scene.title, 0.074 * w * k, box.w, box.h * 0.22);
+  drawWTitle(ctx, f, tt, box.y);
+  const R = W!.roles;
+  const px = box.x - 20 * u;
+  const pw = box.w + 40 * u;
+  const py = box.y + tt.h + 70 * u;
+  const ph = Math.min(box.y + box.h - py, 900 * u * k);
+  const p0 = stagger(local, 0.3, 0.5);
+  ctx.save();
+  ctx.globalAlpha = A * p0;
+  card(ctx, px, py, pw, ph, 28 * u);
+  font(ctx, 800, 22 * u * k, MONO());
+  ctx.fillStyle = C.green;
+  ctx.fillText(`● ${T.live.toLocaleUpperCase(T === UI.en ? "en" : "fr")}`, px + 34 * u, py + 54 * u * k);
+  const zx = (i: number) => px + 26 * u + i * ((pw - 52 * u) / 3);
+  const zw = (pw - 52 * u) / 3 - 16 * u;
+  const zy = py + 90 * u * k;
+  const zh = ph - 90 * u * k - 30 * u;
+  ctx.setLineDash([8 * u, 8 * u]);
+  ctx.lineWidth = 2 * u;
+  ctx.strokeStyle = onLight() ? mixHex(C.paper, "#FFFFFF", 0.78) : `${GREEN_SOFT}0.25)`;
+  for (let i = 0; i < 3; i++) {
+    roundRect(ctx, zx(i), zy, zw, zh, 14 * u);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  font(ctx, 700, 18 * u * k, MONO());
+  ctx.fillStyle = muted();
+  T.zones.forEach((z, i) => ctx.fillText(z, zx(i) + 16 * u, zy + 34 * u));
+  ctx.restore();
+  // The machines: the attacker in the public zone, the gateway in the middle one, the rest inside, the flag last.
+  const n = scene.items.length;
+  const nodeW = zw - 24 * u;
+  const nodeH = 92 * u * k;
+  const inner = scene.items.slice(2);
+  const fracs = st.variant === 1 ? inner.map((_, i) => 0.62 - i * 0.2) : inner.map((_, i) => 0.22 + i * 0.2);
+  const flagF = st.variant === 1 ? 0.12 : 0.82;
+  const pts = [
+    { x: zx(0) + 12 * u, y: zy + zh * 0.45 },
+    { x: zx(1) + 12 * u, y: zy + zh * 0.45 },
+    ...fracs.map((fy) => ({ x: zx(2) + 12 * u, y: zy + zh * fy })),
+  ];
+  const flag = { x: zx(2) + zw / 2, y: zy + zh * flagF + nodeH / 2 };
+  const path = [...pts.map((q) => ({ x: q.x + nodeW / 2, y: q.y + nodeH / 2 })), flag];
+  const reach = clamp01((local - 0.9) / Math.max(0.8, f.duration - 2)) * (path.length - 1);
+  // The attack path, dashed red, advancing.
+  ctx.save();
+  ctx.globalAlpha = A;
+  ctx.strokeStyle = R.danger;
+  ctx.lineWidth = 4 * u;
+  ctx.setLineDash([12 * u, 10 * u]);
+  ctx.lineDashOffset = -time * 40 * u;
+  ctx.beginPath();
+  ctx.moveTo(path[0]!.x, path[0]!.y);
+  for (let i = 1; i < path.length; i++) {
+    const seg = clamp01(reach - (i - 1));
+    if (seg <= 0) break;
+    ctx.lineTo(lerp(path[i - 1]!.x, path[i]!.x, seg), lerp(path[i - 1]!.y, path[i]!.y, seg));
+  }
+  ctx.stroke();
+  ctx.setLineDash([]);
+  const head = Math.min(path.length - 1, Math.floor(reach));
+  const hs = reach - head;
+  const hx = head < path.length - 1 ? lerp(path[head]!.x, path[head + 1]!.x, hs) : path[head]!.x;
+  const hy = head < path.length - 1 ? lerp(path[head]!.y, path[head + 1]!.y, hs) : path[head]!.y;
+  if (local > 0.9) {
+    ctx.fillStyle = R.danger;
+    ctx.beginPath();
+    ctx.arc(hx, hy, 10 * u, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+  pts.forEach((q, i) => {
+    const p = stagger(local, 0.45 + i * 0.12, 0.45);
+    if (p <= 0 || i >= n) return;
+    const attacker = i === 0;
+    const lit = reach >= i - 0.02;
+    ctx.save();
+    ctx.globalAlpha = A * p;
+    roundRect(ctx, q.x, q.y, nodeW, nodeH, 14 * u);
+    ctx.fillStyle = onLight() ? "#FFFFFF" : `${NIGHT_SOFT}0.9)`;
+    ctx.fill();
+    ctx.lineWidth = 3 * u;
+    if (!attacker) ctx.setLineDash(lit ? [] : [7 * u, 6 * u]);
+    ctx.strokeStyle = attacker || (lit && i > 0 && reach > 0.02) ? (attacker ? R.danger : C.green) : `${GREEN_SOFT}0.6)`;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const size = 24 * u * k;
+    font(ctx, 750, size, F.text);
+    ctx.fillStyle = attacker ? R.danger : C.paper;
+    const lines = cardLines(ctx, scene.items[i]!, size, nodeW - 28 * u, 2, 750);
+    fillLines(ctx, lines, q.x + 14 * u, q.y + nodeH / 2 - (lines.length * size * 1.08) / 2, size, 1.08);
+    ctx.restore();
+  });
+  // The flag.
+  const fp = stagger(local, 0.6 + n * 0.12, 0.45);
+  const got = reach >= path.length - 1.02;
+  ctx.save();
+  ctx.globalAlpha = A * fp;
+  const d = 46 * u * k;
+  if (got) {
+    ctx.shadowColor = soft(R.service, 0.8);
+    ctx.shadowBlur = 40 * u * (0.6 + 0.4 * Math.sin(time * 5));
+  }
+  ctx.beginPath();
+  ctx.moveTo(flag.x, flag.y - d);
+  ctx.lineTo(flag.x + d, flag.y);
+  ctx.lineTo(flag.x, flag.y + d);
+  ctx.lineTo(flag.x - d, flag.y);
+  ctx.closePath();
+  ctx.fillStyle = got ? R.service : soft(R.service, 0.18);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.lineWidth = 3 * u;
+  ctx.strokeStyle = R.service;
+  ctx.stroke();
+  font(ctx, 800, 20 * u * k, MONO());
+  ctx.fillStyle = R.service;
+  ctx.textAlign = "center";
+  ctx.fillText(clip1(ctx, scene.label.toLocaleUpperCase(T === UI.en ? "en" : "fr"), zw), flag.x, flag.y + d + 34 * u * k);
+  ctx.textAlign = "left";
+  ctx.restore();
+}
+
+/** T05: a terminal: the commands type themselves, the answers fall, the flag is accepted. */
+function sceneTerminal(ctx: Ctx, scene: Extract<Scene, { type: "terminal" }>, f: Frame) {
+  const { box, u, local, w, k, still } = f;
+  const A = ctx.globalAlpha;
+  const tt = fitTitle(ctx, scene.title, 0.074 * w * k, box.w, box.h * 0.24);
+  drawWTitle(ctx, f, tt, box.y);
+  const R = W!.roles;
+  const x = box.x - 10 * u;
+  const tw = box.w + 20 * u;
+  const y = box.y + tt.h + 80 * u;
+  const size = 30 * u * k;
+  const lh = size * 1.55;
+  const lines: Array<{ kind: "cmd" | "out" | "flag" | "ok"; text: string }> = [];
+  scene.items.forEach((cmd, i) => {
+    lines.push({ kind: "cmd", text: cmd });
+    if (scene.rows[i]) lines.push({ kind: "out", text: scene.rows[i]! });
+  });
+  lines.push({ kind: "flag", text: scene.label }, { kind: "ok", text: T.accepted });
+  const th = Math.min(box.y + box.h - y, 110 * u + lines.length * lh + 50 * u);
+  const p0 = stagger(local, 0.25, 0.45);
+  ctx.save();
+  ctx.globalAlpha = A * p0;
+  roundRect(ctx, x, y, tw, th, 22 * u);
+  ctx.fillStyle = mixHex(C.night, "#000000", 0.6);
+  ctx.fill();
+  ctx.lineWidth = 2 * u;
+  ctx.strokeStyle = `${GREEN_SOFT}0.3)`;
+  ctx.stroke();
+  ["#FF5F57", "#FEBC2E", C.green].forEach((c, i) => {
+    ctx.beginPath();
+    ctx.arc(x + 36 * u + i * 30 * u, y + 38 * u, 9 * u, 0, Math.PI * 2);
+    ctx.fillStyle = c;
+    ctx.fill();
+  });
+  ctx.fillStyle = `${GREEN_SOFT}0.18)`;
+  ctx.fillRect(x, y + 74 * u, tw, 2 * u);
+  ctx.restore();
+  // Typed character by character, at a pace that ends a second before the plan.
+  const chars = lines.reduce((s, l) => s + (l.kind === "cmd" || l.kind === "flag" ? l.text.length + 2 : 6), 0);
+  const cps = still ? 1e6 : Math.max(24, chars / Math.max(1, f.duration - 1.6));
+  let clock = (local - 0.6) * cps;
+  ctx.save();
+  ctx.globalAlpha = A;
+  ctx.beginPath();
+  ctx.rect(x, y + 76 * u, tw, th - 76 * u);
+  ctx.clip();
+  font(ctx, 600, size, MONO());
+  const maxW = tw - 90 * u;
+  let cursor: { x: number; y: number } | null = null;
+  for (let i = 0; i < lines.length && clock > 0; i++) {
+    const l = lines[i]!;
+    const by = y + 110 * u + i * lh + size * 0.4;
+    const lx = x + 36 * u;
+    if (l.kind === "cmd" || l.kind === "flag") {
+      const full = l.kind === "flag" ? `submit ${l.text}` : l.text;
+      const shown = clip1(ctx, full, maxW).slice(0, Math.max(0, Math.floor(clock)));
+      ctx.fillStyle = C.green;
+      ctx.fillText("$", lx, by);
+      const sx = lx + size * 1.1;
+      if (l.kind === "flag" && shown.length > 7) {
+        ctx.fillStyle = C.paper;
+        ctx.fillText("submit", sx, by);
+        const fx = sx + ctx.measureText("submit ").width;
+        const ft = shown.slice(7);
+        const fw = ctx.measureText(ft).width;
+        ctx.fillStyle = `${GREEN_SOFT}0.16)`;
+        ctx.fillRect(fx - 6 * u, by - size * 0.95, fw + 12 * u, size * 1.3);
+        ctx.fillStyle = C.green;
+        ctx.fillText(ft, fx, by);
+        cursor = { x: fx + fw + 4 * u, y: by };
+      } else {
+        ctx.fillStyle = C.paper;
+        ctx.fillText(shown, sx, by);
+        cursor = { x: sx + ctx.measureText(shown).width + 4 * u, y: by };
+      }
+      clock -= full.length + 2;
+    } else {
+      ctx.fillStyle = l.kind === "ok" ? R.neon : muted();
+      const text = l.kind === "ok" ? `✓ ${l.text}` : l.text;
+      ctx.fillText(clip1(ctx, text, maxW), lx, by);
+      cursor = l.kind === "ok" ? { x: lx + ctx.measureText(text).width + 10 * u, y: by } : null;
+      clock -= 6;
+    }
+  }
+  if (cursor && (still || Math.floor(local * 2.4) % 2 === 0)) {
+    const cur = cursor as { x: number; y: number };
+    ctx.fillStyle = C.green;
+    ctx.fillRect(cur.x, cur.y - size * 0.85, size * 0.55, size);
+  }
+  ctx.restore();
+}
+
+/** T06: a live board of fictitious teams reordering; the leader pulses. Ranks only, never scores. */
+function sceneScoreboard(ctx: Ctx, scene: Extract<Scene, { type: "scoreboard" }>, f: Frame) {
+  const { box, u, local, w, k, st, t: time } = f;
+  const A = ctx.globalAlpha;
+  const tt = fitTitle(ctx, scene.title, 0.074 * w * k, box.w, box.h * 0.26);
+  drawWTitle(ctx, f, tt, box.y);
+  const R = W!.roles;
+  const n = scene.items.length;
+  const top = box.y + tt.h + 90 * u;
+  const rowH = Math.min(140 * u * k, (box.y + box.h - top) / n - 22 * u);
+  const gap = 22 * u;
+  // Where each team starts (rotated) and ends (the given order): the board reorders mid-plan.
+  const start = (i: number) => (i + 1) % n;
+  const move = easeInOut((local - Math.max(1.1, f.duration * 0.4)) / 0.8);
+  scene.items.forEach((team, i) => {
+    const slot = lerp(start(i), i, move);
+    const y = top + slot * (rowH + gap);
+    const p = stagger(local, 0.35 + start(i) * 0.12, 0.45);
+    if (p <= 0) return;
+    const lead = i === 0 && move >= 1;
+    ctx.save();
+    ctx.globalAlpha = A * p;
+    ctx.translate((1 - p) * 60 * u, 0);
+    if (lead) {
+      ctx.shadowColor = soft(C.green, 0.5);
+      ctx.shadowBlur = 24 * u * (0.6 + 0.4 * Math.sin(time * 5));
+    }
+    roundRect(ctx, box.x, y, box.w, rowH, 18 * u);
+    ctx.fillStyle = lead ? `${GREEN_SOFT}0.14)` : `${NIGHT2_SOFT}0.75)`;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = (lead ? 3 : 2) * u;
+    ctx.strokeStyle = lead ? C.green : `${GREEN_SOFT}0.2)`;
+    ctx.stroke();
+    const rank = Math.round(slot) + 1;
+    const mid = y + rowH / 2;
+    font(ctx, 800, 38 * u * k, MONO());
+    ctx.fillStyle = C.green;
+    ctx.textBaseline = "middle";
+    ctx.fillText(String(rank).padStart(2, "0"), box.x + 30 * u, mid);
+    font(ctx, 750, 36 * u * k, F.text);
+    ctx.fillStyle = C.paper;
+    const barW = st.variant === 1 ? 0 : box.w * 0.24;
+    ctx.fillText(clip1(ctx, team, box.w - 200 * u - barW), box.x + 120 * u * k, mid);
+    // The trend since the start of the plan.
+    const delta = start(i) - i;
+    const ax = box.x + box.w - 44 * u;
+    ctx.fillStyle = move < 1 ? muted() : delta > 0 ? C.green : delta < 0 ? R.danger : muted();
+    ctx.beginPath();
+    if (move >= 1 && delta !== 0) {
+      const s = delta > 0 ? -1 : 1;
+      ctx.moveTo(ax - 12 * u, mid - 7 * u * s);
+      ctx.lineTo(ax + 12 * u, mid - 7 * u * s);
+      ctx.lineTo(ax, mid + 9 * u * s);
+    } else {
+      ctx.rect(ax - 11 * u, mid - 2 * u, 22 * u, 4 * u);
+    }
+    ctx.fill();
+    if (barW) {
+      const bx = ax - 40 * u - barW;
+      roundRect(ctx, bx, mid - 6 * u, barW, 12 * u, 6 * u);
+      ctx.fillStyle = `${GREEN_SOFT}0.15)`;
+      ctx.fill();
+      roundRect(ctx, bx, mid - 6 * u, barW * (1 - 0.2 * slot) * stagger(local, 0.6, 0.8), 12 * u, 6 * u);
+      ctx.fillStyle = C.green;
+      ctx.fill();
+    }
+    ctx.textBaseline = "alphabetic";
+    ctx.restore();
+  });
+}
+
+const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((s) => s[0]!.toLocaleUpperCase("fr")).join("");
+
+/** T07: the story layer: the narrative, the cast, the attack path. */
+function sceneStory(ctx: Ctx, scene: Extract<Scene, { type: "story" }>, f: Frame) {
+  const { box, u, local, w, k } = f;
+  const A = ctx.globalAlpha;
+  const tt = fitTitle(ctx, scene.title, 0.074 * w * k, box.w, box.h * 0.22);
+  drawWTitle(ctx, f, tt, box.y);
+  const R = W!.roles;
+  const x = box.x;
+  const y = box.y + tt.h + 70 * u;
+  const size = 28 * u * k;
+  const pad = 34 * u;
+  const narrative = cardLines(ctx, scene.text, size, box.w - 2 * pad - 30 * u, 4, 600);
+  const roleH = 78 * u * k;
+  const stepH = 54 * u * k;
+  const ch = pad + narrative.length * size * 1.35 + 60 * u + 40 * u + scene.items.length * (roleH + 12 * u) + 50 * u + scene.rows.length * stepH + pad;
+  const p0 = stagger(local, 0.3, 0.5);
+  ctx.save();
+  ctx.globalAlpha = A * p0;
+  roundRect(ctx, x, y, box.w, ch, 26 * u);
+  ctx.fillStyle = `${NIGHT2_SOFT}0.8)`;
+  ctx.fill();
+  ctx.lineWidth = 2 * u;
+  ctx.strokeStyle = `${GREEN_SOFT}0.3)`;
+  ctx.stroke();
+  ctx.fillStyle = C.green;
+  ctx.fillRect(x + pad, y + pad, 5 * u, narrative.length * size * 1.35 * easeOut((local - 0.4) / 0.6));
+  font(ctx, 600, size, F.text);
+  ctx.fillStyle = C.paper;
+  ctx.globalAlpha = A * stagger(local, 0.5, 0.6);
+  fillLines(ctx, narrative, x + pad + 26 * u, y + pad, size, 1.35);
+  ctx.restore();
+  let cy = y + pad + narrative.length * size * 1.35 + 60 * u;
+  const header = (label: string, at: number, delay: number) => {
+    ctx.save();
+    ctx.globalAlpha = A * stagger(local, delay, 0.4);
+    font(ctx, 700, 20 * u * k, MONO());
+    ctx.fillStyle = muted();
+    ctx.fillText(label.toLocaleUpperCase(T === UI.en ? "en" : "fr"), x + pad, at);
+    ctx.restore();
+  };
+  header(`${T.cast} · ${scene.items.length}`, cy, 0.8);
+  cy += 22 * u;
+  const tints = [R.ai, R.info, R.service];
+  scene.items.forEach((role, i) => {
+    const p = stagger(local, 0.95 + i * 0.22, 0.45);
+    const last = i === scene.items.length - 1;
+    const ry = cy + i * (roleH + 12 * u);
+    ctx.save();
+    ctx.globalAlpha = A * p;
+    ctx.translate((1 - p) * 40 * u, 0);
+    if (last) {
+      roundRect(ctx, x + pad - 12 * u, ry, box.w - 2 * pad + 24 * u, roleH, 16 * u);
+      ctx.fillStyle = soft(R.service, 0.12);
+      ctx.fill();
+      ctx.lineWidth = 2 * u;
+      ctx.strokeStyle = soft(R.service, 0.6);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(x + pad + 24 * u, ry + roleH / 2, 24 * u * k, 0, Math.PI * 2);
+    ctx.fillStyle = tints[i % tints.length]!;
+    ctx.fill();
+    font(ctx, 800, 18 * u * k, F.text);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(initials(role), x + pad + 24 * u, ry + roleH / 2 + 1 * u);
+    ctx.textAlign = "left";
+    font(ctx, 750, 28 * u * k, F.text);
+    ctx.fillStyle = C.paper;
+    ctx.fillText(clip1(ctx, role, box.w - 2 * pad - 90 * u), x + pad + 70 * u * k, ry + roleH / 2 + 1 * u);
+    ctx.textBaseline = "alphabetic";
+    ctx.restore();
+  });
+  cy += scene.items.length * (roleH + 12 * u) + 40 * u;
+  const d0 = 1.1 + scene.items.length * 0.22;
+  header(T.path, cy, d0);
+  cy += 18 * u;
+  scene.rows.forEach((step, i) => {
+    const p = stagger(local, d0 + 0.2 + i * 0.25, 0.4);
+    const last = i === scene.rows.length - 1;
+    const sy = cy + i * stepH + stepH / 2;
+    ctx.save();
+    ctx.globalAlpha = A * p;
+    ctx.beginPath();
+    ctx.arc(x + pad + 14 * u, sy, 14 * u * k, 0, Math.PI * 2);
+    ctx.lineWidth = 2 * u;
+    ctx.strokeStyle = last ? R.neon : muted();
+    ctx.stroke();
+    font(ctx, 700, 17 * u * k, F.text);
+    ctx.fillStyle = last ? R.neon : muted();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(last ? "✓" : String(i + 1), x + pad + 14 * u, sy + 1 * u);
+    ctx.textAlign = "left";
+    font(ctx, 600, 24 * u * k, F.text);
+    ctx.fillStyle = last ? R.neon : C.paper;
+    ctx.fillText(clip1(ctx, step, box.w - 2 * pad - 60 * u), x + pad + 44 * u * k, sy + 1 * u);
+    ctx.textBaseline = "alphabetic";
+    ctx.restore();
+  });
+}
+
+/** T08: a learning card: the course, its tag, objectives ticking one after another; the last one still to win. */
+function sceneLesson(ctx: Ctx, scene: Extract<Scene, { type: "lesson" }>, f: Frame) {
+  const { box, u, local, w, k, t: time } = f;
+  const A = ctx.globalAlpha;
+  const tt = fitTitle(ctx, scene.title, 0.08 * w * k, box.w, box.h * 0.26);
+  drawWTitle(ctx, f, tt, box.y);
+  const R = W!.roles;
+  const pad = 40 * u;
+  const hs = 42 * u * k;
+  const head = cardLines(ctx, scene.heading, hs, box.w - 2 * pad, 2, 800, F.display);
+  const rowH = 70 * u * k;
+  const ch = pad + head.length * hs * 1.1 + 30 * u + 50 * u * k + 30 * u + scene.items.length * rowH + pad;
+  const y = Math.max(box.y + tt.h + 90 * u, place(box, ch, "center") + tt.h * 0.4);
+  const p0 = stagger(local, 0.35, 0.55);
+  const white = onLight();
+  const text = white ? ink() : C.paper;
+  ctx.save();
+  ctx.globalAlpha = A * p0;
+  ctx.translate(0, (1 - p0) * 60 * u);
+  card(ctx, box.x, y, box.w, ch, 28 * u);
+  font(ctx, 800, hs, F.display);
+  ctx.fillStyle = text;
+  fillLines(ctx, head, box.x + pad, y + pad, hs, 1.1);
+  const cy = y + pad + head.length * hs * 1.1 + 30 * u;
+  const tag = scene.label;
+  font(ctx, 700, 22 * u * k, F.text);
+  const tw = ctx.measureText(tag).width + 36 * u;
+  roundRect(ctx, box.x + pad, cy, tw, 46 * u * k, 23 * u * k);
+  ctx.fillStyle = soft(R.ai, white ? 0.16 : 0.22);
+  ctx.fill();
+  ctx.fillStyle = white ? mixHex(R.ai, "#000000", 0.4) : R.ai;
+  ctx.textBaseline = "middle";
+  ctx.fillText(tag, box.x + pad + 18 * u, cy + 24 * u * k);
+  ctx.textBaseline = "alphabetic";
+  ctx.restore();
+  const y0 = cy + 50 * u * k + 30 * u;
+  const step = pace(f, scene.items.length, 0.8);
+  scene.items.forEach((item, i) => {
+    const last = i === scene.items.length - 1;
+    const p = stagger(local, 0.7 + i * step, 0.4);
+    const done = !last && local > 0.9 + i * step;
+    const ry = y0 + i * rowH + rowH / 2;
+    const cx = box.x + pad + 18 * u * k;
+    ctx.save();
+    ctx.globalAlpha = A * p;
+    ctx.beginPath();
+    ctx.arc(cx, ry, 18 * u * k, 0, Math.PI * 2);
+    if (done) {
+      ctx.fillStyle = soft(R.neon, 0.25);
+      ctx.fill();
+      ctx.strokeStyle = deepGreen();
+      ctx.lineWidth = 4 * u;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(cx - 8 * u, ry);
+      ctx.lineTo(cx - 2 * u, ry + 7 * u);
+      ctx.lineTo(cx + 9 * u, ry - 7 * u);
+      ctx.stroke();
+    } else {
+      ctx.setLineDash([5 * u, 5 * u]);
+      ctx.lineWidth = 2 * u;
+      ctx.strokeStyle = last ? soft(C.green, 0.4 + 0.4 * Math.sin(time * 4) ** 2) : muted();
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    font(ctx, 650, 30 * u * k, F.text);
+    ctx.fillStyle = last ? mixHex(text, white ? "#FFFFFF" : C.night, 0.45) : text;
+    ctx.textBaseline = "middle";
+    ctx.fillText(clip1(ctx, item, box.w - 2 * pad - 70 * u), cx + 36 * u * k, ry + 1 * u);
+    ctx.textBaseline = "alphabetic";
+    ctx.restore();
+  });
+}
+
+/** T09: a verified badge: the ring draws itself, the medallion lands with a neon flash. */
+function sceneBadge(ctx: Ctx, scene: Extract<Scene, { type: "badge" }>, f: Frame) {
+  const { box, u, local, w, k } = f;
+  const A = ctx.globalAlpha;
+  const R = W!.roles;
+  const cx = box.x + box.w / 2;
+  const r = Math.min(box.w * 0.22, box.h * 0.18);
+  const ts = 0.07 * w * k;
+  const title = cardLines(ctx, scene.title, ts, box.w, 2, 800, F.display);
+  const capLines = scene.caption ? cardLines(ctx, scene.caption, 28 * u * k, box.w * 0.9, 2, 500) : [];
+  const height = 70 * u + 40 * u + 2 * r + 60 * u + title.length * ts * 1.05 + 30 * u + 50 * u * k + (capLines.length ? 40 * u + capLines.length * 36 * u * k : 0);
+  let y = place(box, height, "center");
+  ctx.save();
+  ctx.globalAlpha = A * stagger(local, 0.2, 0.4);
+  pill(ctx, `✓ ${T.verified}`, cx, y, 22 * u * k, onLight() ? deepGreen() : C.green, "center");
+  ctx.restore();
+  y += 70 * u + 40 * u;
+  const cy = y + r;
+  const ring = easeInOut((local - 0.35) / 0.9);
+  const land = stagger(local, 1.15, 0.45);
+  ctx.save();
+  ctx.globalAlpha = A;
+  if (land > 0) {
+    const g = ctx.createRadialGradient(cx, cy, r * 0.8, cx, cy, r * 1.6);
+    const flash = Math.max(0, 1 - Math.abs(local - 1.3) / 0.5);
+    g.addColorStop(0, soft(R.neon, 0.25 + 0.35 * flash));
+    g.addColorStop(1, soft(R.neon, 0));
+    ctx.fillStyle = g;
+    ctx.fillRect(cx - r * 1.7, cy - r * 1.7, r * 3.4, r * 3.4);
+  }
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fillStyle = onLight() ? "#FFFFFF" : `${NIGHT2_SOFT}0.9)`;
+  ctx.fill();
+  ctx.lineWidth = 9 * u;
+  ctx.strokeStyle = C.green;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ring);
+  ctx.stroke();
+  if (land > 0) {
+    ctx.translate(cx, cy);
+    ctx.scale(0.5 + 0.5 * land, 0.5 + 0.5 * land);
+    ctx.globalAlpha = A * land;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.32, 0, Math.PI * 2);
+    ctx.fillStyle = deepGreen();
+    ctx.fill();
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      const rr = i % 2 === 0 ? r * 0.24 : r * 0.1;
+      ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    }
+    ctx.closePath();
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fill();
+  }
+  ctx.restore();
+  y += 2 * r + 60 * u;
+  const q = stagger(local, 1.3, 0.5);
+  ctx.save();
+  ctx.globalAlpha = A * q;
+  font(ctx, 800, ts, F.display);
+  ctx.fillStyle = C.paper;
+  fillLines(ctx, title, cx, y + (1 - q) * 20 * u, ts, 1.05, "center");
+  y += title.length * ts * 1.05 + 30 * u;
+  pill(ctx, scene.label, cx, y, 22 * u * k, R.ai, "center");
+  y += 50 * u * k + 40 * u;
+  font(ctx, 500, 28 * u * k, F.text);
+  ctx.fillStyle = muted();
+  fillLines(ctx, capLines, cx, y, 28 * u * k, 1.3, "center");
+  ctx.restore();
+}
+
+/** T10: the difficulty levels: the choice runs along them and lands; the gauge fills; the mascot rises. */
+function sceneLevels(ctx: Ctx, scene: Extract<Scene, { type: "levels" }>, f: Frame) {
+  const { box, u, local, w, k, t: time } = f;
+  const A = ctx.globalAlpha;
+  const tt = fitTitle(ctx, scene.title, 0.08 * w * k, box.w, box.h * 0.26);
+  drawWTitle(ctx, f, tt, box.y);
+  const R = W!.roles;
+  const n = scene.items.length;
+  const colours = n === 4 ? [C.green, C.green, R.service, R.danger] : [C.green, R.service, R.danger];
+  const gap = 18 * u;
+  const bw = (box.w - gap * (n - 1)) / n;
+  const bh = 104 * u * k;
+  const y = box.y + tt.h + 110 * u;
+  const pick = scene.answer - 1;
+  const run = clamp01((local - 0.8) / 0.9) * pick;
+  const landed = local > 1.75;
+  scene.items.forEach((lvl, i) => {
+    const p = stagger(local, 0.35 + i * 0.1, 0.4);
+    const x = box.x + i * (bw + gap);
+    const on = landed && i === pick;
+    const hover = !landed && Math.abs(run - i) < 0.5 && local > 0.8;
+    ctx.save();
+    ctx.globalAlpha = A * p;
+    if (on) {
+      ctx.shadowColor = soft(colours[i]!, 0.7);
+      ctx.shadowBlur = 36 * u * (0.7 + 0.3 * Math.sin(time * 5));
+    }
+    roundRect(ctx, x, y, bw, bh, 16 * u);
+    ctx.fillStyle = on ? colours[i]! : hover ? soft(colours[i]!, 0.2) : `${NIGHT2_SOFT}0.7)`;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 3 * u;
+    ctx.strokeStyle = soft(colours[i]!, on ? 1 : 0.55);
+    ctx.stroke();
+    font(ctx, 800, Math.min(30 * u * k, bw * 0.16), MONO());
+    ctx.fillStyle = on ? "#FFFFFF" : colours[i]!;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(clip1(ctx, lvl.toLocaleUpperCase(T === UI.en ? "en" : "fr"), bw - 16 * u), x + bw / 2, y + bh / 2 + 2 * u);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    ctx.restore();
+  });
+  // The gauge: how far up the levels the choice is.
+  const gy = y + bh + 70 * u;
+  const fill = easeOut((local - 1.8) / 0.8) * (scene.answer / n);
+  ctx.save();
+  ctx.globalAlpha = A * stagger(local, 0.6, 0.4);
+  roundRect(ctx, box.x, gy, box.w, 14 * u, 7 * u);
+  ctx.fillStyle = `${GREEN_SOFT}0.15)`;
+  ctx.fill();
+  if (fill > 0) {
+    const g = ctx.createLinearGradient(box.x, 0, box.x + box.w, 0);
+    g.addColorStop(0, C.green);
+    g.addColorStop(1, colours[pick]!);
+    roundRect(ctx, box.x, gy, box.w * fill, 14 * u, 7 * u);
+    ctx.fillStyle = g;
+    ctx.fill();
+  }
+  ctx.restore();
+  mascotCameo(ctx, f, 0.46, "right", 1.2);
+}
+
+/** T12: the catalogue: a light and dark chequerboard of categories filling in cascade; the mascot looks on. */
+function sceneCategories(ctx: Ctx, scene: Extract<Scene, { type: "categories" }>, f: Frame) {
+  const { box, u, local, w, k } = f;
+  const A = ctx.globalAlpha;
+  const tt = fitTitle(ctx, scene.title, 0.08 * w * k, box.w, box.h * 0.26);
+  drawWTitle(ctx, f, tt, box.y);
+  const n = scene.items.length;
+  const gap = 18 * u;
+  const cw = (box.w - gap) / 2;
+  const rows = Math.ceil(n / 2);
+  const y0 = box.y + tt.h + 90 * u;
+  const chh = Math.min(100 * u * k, (box.h * 0.62 - tt.h) / rows - gap);
+  const stage = W?.grounds.dark ?? C;
+  scene.items.forEach((cat, i) => {
+    const col = i % 2;
+    const row = Math.floor(i / 2);
+    const x = box.x + col * (cw + gap);
+    const y = y0 + row * (chh + gap);
+    const p = stagger(local, 0.4 + i * 0.12, 0.4);
+    if (p <= 0) return;
+    const light = (row + col) % 2 === 0;
+    ctx.save();
+    ctx.globalAlpha = A * p;
+    ctx.translate(x + cw / 2, y + chh / 2);
+    ctx.scale(0.85 + 0.15 * p, 0.85 + 0.15 * p);
+    if (light) card(ctx, -cw / 2, -chh / 2, cw, chh, 16 * u, true);
+    else {
+      roundRect(ctx, -cw / 2, -chh / 2, cw, chh, 16 * u);
+      ctx.fillStyle = stage.night2;
+      ctx.fill();
+      ctx.lineWidth = 2 * u;
+      ctx.strokeStyle = soft(stage.green, 0.3);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(-cw / 2 + 34 * u, 0, 9 * u, 0, Math.PI * 2);
+    ctx.fillStyle = light ? deepGreen() : stage.green;
+    ctx.fill();
+    font(ctx, 750, 32 * u * k, F.text);
+    ctx.fillStyle = light ? ink() : "#FFFFFF";
+    ctx.textBaseline = "middle";
+    ctx.fillText(clip1(ctx, cat, cw - 80 * u), -cw / 2 + 60 * u, 2 * u);
+    ctx.textBaseline = "alphabetic";
+    ctx.restore();
+  });
+  const used = y0 + rows * (chh + gap) - box.y;
+  if (used < box.h * 0.66) mascotCameo(ctx, f, Math.min(0.4, 1 - used / box.h - 0.02), "right", 0.4 + n * 0.12);
+}
+
+/** T14: two views: the organizer's on the light shell, the player's on the dark stage, a neon line sweeping between. */
+function sceneSplit(ctx: Ctx, scene: Extract<Scene, { type: "split" }>, f: Frame) {
+  const { box, u, local, w, h, k } = f;
+  const A = ctx.globalAlpha;
+  const mid = w / 2;
+  const sweep = easeInOut((local - 0.2) / 0.7);
+  const edge = lerp(w, mid, sweep);
+  const footY = h - 80 * u - 78 * u - 30 * u;
+  const dark = W?.grounds.dark ?? C;
+  const neon = W!.roles.neon;
+  // The dark half, sliding in from the right, stopping above the footer.
+  ctx.save();
+  ctx.globalAlpha = A;
+  const g = ctx.createLinearGradient(edge, 0, w, footY);
+  g.addColorStop(0, dark.night);
+  g.addColorStop(1, dark.night2);
+  ctx.fillStyle = g;
+  roundRect(ctx, edge, -40 * u, w - edge + 40 * u, footY + 40 * u, 28 * u);
+  ctx.fill();
+  ctx.shadowColor = soft(neon, 0.8);
+  ctx.shadowBlur = 30 * u;
+  ctx.fillStyle = neon;
+  ctx.fillRect(edge - 3 * u, 0, 6 * u, footY);
+  ctx.restore();
+  const colW = mid - box.x - 40 * u;
+  const side = (x: number, tag: string, title: string, lines: string[], delay: number, isDark: boolean) => {
+    const keep = C;
+    if (isDark) setPalette(dark);
+    const p = stagger(local, delay, 0.5);
+    ctx.save();
+    ctx.globalAlpha = A * p;
+    let y = box.y + 40 * u;
+    pill(ctx, tag, x, y, 20 * u * k, isDark ? neon : deepGreen());
+    y += 80 * u * k;
+    const t = fitTitle(ctx, title, 0.06 * w * k, colW, box.h * 0.24);
+    drawWTitle(ctx, { ...f, local: f.local - delay }, t, y, "left", x, colW);
+    y += t.h + 50 * u;
+    const size = 26 * u * k;
+    const ch = 40 * u + lines.length * size * 1.7 + 30 * u;
+    if (isDark) {
+      roundRect(ctx, x, y, colW, ch, 18 * u);
+      ctx.fillStyle = mixHex(dark.night, "#000000", 0.55);
+      ctx.fill();
+      ctx.lineWidth = 2 * u;
+      ctx.strokeStyle = soft(neon, 0.3);
+      ctx.stroke();
+      font(ctx, 600, size, MONO());
+      lines.forEach((l, i) => {
+        ctx.fillStyle = i === 0 ? C.paper : neon;
+        ctx.fillText(clip1(ctx, `${i === 0 ? "$" : "✓"} ${l}`, colW - 50 * u), x + 24 * u, y + 40 * u + size + i * size * 1.7);
+      });
+    } else {
+      const wrapped = lines.map((l) => cardLines(ctx, l, size, colW - 50 * u, 2, 650));
+      const total = wrapped.reduce((n, l) => n + l.length, 0);
+      card(ctx, x, y, colW, 40 * u + total * size * 1.3 + (lines.length - 1) * size * 0.5 + 30 * u, 18 * u, true);
+      font(ctx, 650, size, F.text);
+      ctx.fillStyle = ink();
+      let ly = y + 40 * u;
+      for (const l of wrapped) {
+        fillLines(ctx, l, x + 24 * u, ly - size * 0.9 + size, size, 1.3);
+        ly += l.length * size * 1.3 + size * 0.5;
+      }
+    }
+    ctx.restore();
+    setPalette(keep);
+  };
+  side(box.x - 20 * u, scene.label, scene.title, scene.items, 0.3, false);
+  if (sweep > 0.6) side(mid + 40 * u, scene.heading, scene.text, scene.rows, 0.9, true);
+}
+
+/** T16: the closing card: the mascot, the logo, the motto and the site, without footer. */
+function sceneOutro(ctx: Ctx, scene: Extract<Scene, { type: "outro" }>, f: Frame) {
+  const { u, local, w, h, k } = f;
+  const A = ctx.globalAlpha;
+  const m = K?.mascot;
+  const mh = h * (h > w * 1.4 ? 0.34 : 0.4);
+  const mw = m ? (m.width / m.height) * mh : 0;
+  const logo = groundLogo();
+  const lh = 90 * u;
+  const lw = logo ? Math.min((logo.width / logo.height) * lh, w * 0.6) : 0;
+  const ms = 0.064 * w * k;
+  const motto = cardLines(ctx, scene.text, ms, w - 160 * u, 3, 800, F.display);
+  const total = (m ? mh + 50 * u : 0) + (logo ? lh + 60 * u : 0) + motto.length * ms * 1.1 + 50 * u + 40 * u;
+  let y = (h - total) / 2;
+  const q = stagger(local, 0.1, 0.9);
+  if (m) {
+    drawMascot(ctx, (w - mw) / 2, y + (1 - q) * 80 * u, mh, q);
+    y += mh + 50 * u;
+  }
+  if (logo) {
+    ctx.save();
+    ctx.globalAlpha = A * stagger(local, 0.6, 0.5);
+    ctx.drawImage(logo.source, (w - lw) / 2, y, lw, lh);
+    ctx.restore();
+    y += lh + 60 * u;
+  }
+  const p = stagger(local, 0.9, 0.6);
+  ctx.save();
+  ctx.globalAlpha = A * p;
+  font(ctx, 800, ms, F.display);
+  const g = ctx.createLinearGradient(w * 0.15, 0, w * 0.85, 0);
+  g.addColorStop(0, onLight() ? deepGreen() : C.greenDeep);
+  g.addColorStop(1, C.green);
+  ctx.fillStyle = g;
+  fillLines(ctx, motto, w / 2, y + (1 - p) * 20 * u, ms, 1.1, "center");
+  y += motto.length * ms * 1.1 + 50 * u;
+  ctx.globalAlpha = A * stagger(local, 1.2, 0.5);
+  font(ctx, 700, 34 * u, MONO());
+  ctx.fillStyle = C.paper;
+  ctx.textAlign = "center";
+  ctx.fillText(K?.domain ?? "", w / 2, y + 34 * u);
+  ctx.textAlign = "left";
+  ctx.restore();
+}
+
+/** The product scenes, laid out again smaller when the frame is too short for them (a square video). */
+function productScene(ctx: Ctx, scene: Scene, f: Frame): boolean {
+  if (!W || !(PRODUCT_SCENE_TYPES as readonly string[]).includes(scene.type)) return false;
+  const draw = (fr: Frame) => {
+    switch (scene.type) {
+      case "fan": return sceneFan(ctx, scene, fr);
+      case "graph": return sceneGraph(ctx, scene, fr);
+      case "topology": return sceneTopology(ctx, scene, fr);
+      case "terminal": return sceneTerminal(ctx, scene, fr);
+      case "scoreboard": return sceneScoreboard(ctx, scene, fr);
+      case "story": return sceneStory(ctx, scene, fr);
+      case "lesson": return sceneLesson(ctx, scene, fr);
+      case "badge": return sceneBadge(ctx, scene, fr);
+      case "levels": return sceneLevels(ctx, scene, fr);
+      case "categories": return sceneCategories(ctx, scene, fr);
+      case "split": return sceneSplit(ctx, scene, fr);
+      case "outro": return sceneOutro(ctx, scene, fr);
+    }
+  };
+  // The split and the closing card use the whole frame; the others are laid out for a tall frame.
+  if (scene.type === "split" || scene.type === "outro" || !shrink(ctx, f, 1150 * f.u, draw)) draw(f);
+  return true;
 }
 
 // --- Camera and transitions -----------------------------------------------
@@ -2309,9 +3644,6 @@ export function drawFrame(ctx: Ctx, storyboard: Storyboard, kit: MotionKit, widt
   const u = width / 1080;
   const vs = videoStyle(storyboard);
   const clock = sceneAt(storyboard.scenes.map((s) => s.seconds), t);
-  ctx.save();
-  ctx.textAlign = "left";
-  drawBackground(ctx, width, height, t, clock.progress, vs);
   const scene = storyboard.scenes[clock.index];
   const foreground = scene?.type === "shot";
   const clip = scene?.clip ? clipFrame?.(clock.index) ?? null : null;
@@ -2327,6 +3659,22 @@ export function drawFrame(ctx: Ctx, storyboard: Storyboard, kit: MotionKit, widt
   const inP = easeOut(clock.local / (mask ? MASK_SECONDS : 0.55));
   const entering = Boolean(scene && st) && (clock.index > 0 || Boolean(scene?.transition)) && inP < 1;
   const under = entering && mask && clock.index > 0;
+  // Another brand's world: each plan on its own ground; under a mask, the previous plan keeps its own.
+  const grounds = kit.world ? sceneGrounds(storyboard, kit.world) : null;
+  if (grounds) applyGround(grounds[under ? clock.index - 1 : clock.index]);
+  ctx.save();
+  ctx.textAlign = "left";
+  drawBackground(ctx, width, height, t, clock.progress, vs);
+  if (grounds && entering && !under && clock.index > 0 && grounds[clock.index - 1] !== grounds[clock.index]) {
+    // The ground changes with the plan: the previous one fades out over the new one.
+    ctx.save();
+    ctx.globalAlpha = 1 - inP;
+    applyGround(grounds[clock.index - 1]);
+    drawBackground(ctx, width, height, t, clock.progress, vs);
+    applyGround(grounds[clock.index]);
+    ctx.restore();
+  }
+  const bare = (s: Scene | undefined) => s?.type === "shot" || s?.type === "outro";
   if (under) {
     const prev = storyboard.scenes[clock.index - 1]!;
     const pst = vs.scenes[clock.index - 1]!;
@@ -2340,15 +3688,16 @@ export function drawFrame(ctx: Ctx, storyboard: Storyboard, kit: MotionKit, widt
   }
   // A background clip sits under the brand veil; a filmed plan is drawn by its scene, in the foreground.
   if (clip && !foreground && !under) drawClip(ctx, clip, width, height, Math.min(clamp01(clock.local / 0.35), easeOut(clock.exit) * 0.6 + 0.4));
-  if (!foreground) drawFooter(ctx, kit, width, height, u, clock.progress);
+  if (!foreground && !(grounds && bare(under ? storyboard.scenes[clock.index - 1] : scene))) drawFooter(ctx, kit, width, height, u, clock.progress);
   if (scene && st) {
     ctx.save();
     const overlay = entering ? applyIn(ctx, st.transition, inP, width, height, u) : null;
     // Inside the mask the new plan covers the old one: its own background, clip and footer.
     if (under) {
+      if (grounds) applyGround(grounds[clock.index]);
       drawBackground(ctx, width, height, t, clock.progress, vs);
       if (clip && !foreground) drawClip(ctx, clip, width, height, 1);
-      if (!foreground) drawFooter(ctx, kit, width, height, u, clock.progress);
+      if (!foreground && !(grounds && bare(scene))) drawFooter(ctx, kit, width, height, u, clock.progress);
     }
     applyOut(ctx, vs.scenes[clock.index + 1]?.transition, easeOut(clock.exit), width, height, u);
     applyCamera(ctx, st.camera, clock.duration ? clock.local / clock.duration : 0, width, height, u);
@@ -2393,10 +3742,11 @@ function drawStill(ctx: Ctx, storyboard: Storyboard, kit: MotionKit, width: numb
   if (!scene || !st) return;
   const n = storyboard.scenes.length;
   const progress = !paged ? 1 : n > 1 ? index / (n - 1) : 1;
+  if (kit.world) applyGround(sceneGrounds(storyboard, kit.world)[index]);
   ctx.save();
   ctx.textAlign = "left";
   drawBackground(ctx, width, height, index * 3.1, progress, vs);
-  drawFooter(ctx, kit, width, height, u, progress);
+  if (!(kit.world && scene.type === "outro")) drawFooter(ctx, kit, width, height, u, progress);
   const pad = 80 * u;
   const top = 150 * u;
   const bottom = height - pad - 78 * u - 90 * u;
