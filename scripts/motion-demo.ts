@@ -8,7 +8,7 @@
  *   pnpm motion:demo --kit tests/fixtures/brand-kits/ctffactory.synthetic.json \
  *     --storyboard docs/production/demo-storyboard.json --out /tmp/demo [--format portrait] [--video]
  *
- * The kit's files (faces, logo) are fetched here, as the site's relay does
+ * The kit's files (faces, logos, mascot) are fetched here, as the site's relay does
  * (app/api/marketing/animations/[id]/marque); a file that does not load
  * stops the demo with its name, as it stops a render.
  */
@@ -54,7 +54,9 @@ async function main() {
   const files = new Map<string, { body: Buffer; type: string }>();
   files.set(`${ORIGIN}/motion/inter-600-latin.woff`, { body: readFileSync("public/motion/inter-600-latin.woff"), type: "font/woff" });
   files.set(`${ORIGIN}/motion/inter-tight-800-latin.woff`, { body: readFileSync("public/motion/inter-tight-800-latin.woff"), type: "font/woff" });
-  for (const url of [motion.fonts.displayUrl, motion.fonts.textUrl, motion.logoUrl].filter((u): u is string => Boolean(u))) {
+  const world = motion.world;
+  for (const url of [motion.fonts.displayUrl, motion.fonts.textUrl, motion.fonts.monoUrl, motion.logoUrl, world?.logoUrls.dark, world?.logoUrls.light, world?.mascotUrl].filter((u): u is string => Boolean(u))) {
+    if (files.has(url)) continue;
     const res = await fetch(url, { redirect: "error" }).catch(() => null);
     if (!res?.ok) throw new Error(`Fichier de la charte introuvable : ${url}`);
     files.set(url, { body: Buffer.from(await res.arrayBuffer()), type: res.headers.get("content-type") ?? "application/octet-stream" });
@@ -71,7 +73,7 @@ async function main() {
     // tsx keeps function names with a __name helper: the page needs it for the functions sent to it.
     await page.addScriptTag({ content: "window.__name = (f) => f;" });
     await page.addScriptTag({ content: script });
-    const fonts = { display: motion.fonts.display, text: motion.fonts.text, displayUrl: motion.fonts.displayUrl, textUrl: motion.fonts.textUrl, logoUrl: motion.logoUrl };
+    const fonts = { display: motion.fonts.display, text: motion.fonts.text, mono: motion.fonts.mono, displayUrl: motion.fonts.displayUrl, textUrl: motion.fonts.textUrl, monoUrl: motion.fonts.monoUrl, logoUrl: motion.logoUrl, logoDark: world?.logoUrls.dark, logoLight: world?.logoUrls.light, mascotUrl: world?.mascotUrl };
     await page.evaluate(async ({ fonts, origin, width, height }) => {
       const add = async (family: string, url: string, weight: string) => {
         const face = new FontFace(family, `url("${url}")`, { weight });
@@ -82,13 +84,18 @@ async function main() {
       await add("Inter", `${origin}/motion/inter-600-latin.woff`, "600");
       if (fonts.displayUrl) await add(fonts.display, fonts.displayUrl, "100 900");
       if (fonts.textUrl) await add(fonts.text, fonts.textUrl, "100 900");
-      const w = window as unknown as { logo?: { source: HTMLImageElement; width: number; height: number } };
-      if (fonts.logoUrl) {
+      if (fonts.monoUrl && fonts.mono) await add(fonts.mono, fonts.monoUrl, "100 900");
+      type Img = { source: HTMLImageElement; width: number; height: number };
+      const w = window as unknown as { logo?: Img; logos?: { dark?: Img; light?: Img }; mascot?: Img };
+      const load = async (url: string): Promise<Img> => {
         const img = new Image();
-        img.src = URL.createObjectURL(await (await fetch(fonts.logoUrl)).blob());
+        img.src = URL.createObjectURL(await (await fetch(url)).blob());
         await img.decode();
-        w.logo = { source: img, width: img.naturalWidth || 200, height: img.naturalHeight || 100 };
-      }
+        return { source: img, width: img.naturalWidth || 200, height: img.naturalHeight || 100 };
+      };
+      if (fonts.logoUrl) w.logo = await load(fonts.logoUrl);
+      w.logos = { ...(fonts.logoDark ? { dark: await load(fonts.logoDark) } : {}), ...(fonts.logoLight ? { light: await load(fonts.logoLight) } : {}) };
+      if (fonts.mascotUrl) w.mascot = await load(fonts.mascotUrl);
       const canvas = document.querySelector("canvas")!;
       canvas.width = width;
       canvas.height = height;
@@ -96,10 +103,10 @@ async function main() {
 
     const draw = (fn: "frame" | "page", arg: number) =>
       page.evaluate(({ fn, arg, storyboard, kit, width, height }) => {
-        const w = window as unknown as { motion: { drawFrame: (...a: unknown[]) => void; drawCarouselPage: (...a: unknown[]) => void }; logo?: unknown };
+        const w = window as unknown as { motion: { drawFrame: (...a: unknown[]) => void; drawCarouselPage: (...a: unknown[]) => void }; logo?: unknown; logos?: unknown; mascot?: unknown };
         const ctx = document.querySelector("canvas")!.getContext("2d")!;
         ctx.setTransform(1, 0, 0, 1, 0, 0);
-        const k = { ...kit, logo: w.logo ?? null };
+        const k = { ...kit, logo: w.logo ?? null, logos: w.logos ?? {}, mascot: w.mascot ?? null };
         if (fn === "page") w.motion.drawCarouselPage(ctx, storyboard, k, width, height, arg);
         else w.motion.drawFrame(ctx, storyboard, k, width, height, arg);
         return document.querySelector("canvas")!.toDataURL("image/png").split(",")[1]!;

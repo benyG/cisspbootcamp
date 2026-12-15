@@ -29,6 +29,21 @@ Schéma : [`brand-kit.v1.schema.json`](brand-kit.v1.schema.json). Code : `lib/br
 - **Polices** : le moteur fournit « Inter » et « Inter Tight ». Toute autre police doit donner son fichier (woff2, woff, ttf ou otf). Sinon la mission est refusée avant toute dépense. Un fichier qui ne se charge pas arrête le rendu avec son nom : jamais de police système à la place.
 - **Fichiers de la marque** : le logo et les polices passent par le site (`/api/marketing/animations/[id]/marque/[asset]`). La marque n'a donc pas à autoriser d'autre origine (les logos de CTFFactory n'envoient pas d'en-tête CORS). Le relais ne lit que les fichiers de la charte de la mission : https, hôte public, type attendu, 2 Mo au plus.
 
+### Extensions facultatives (proposées pour brand-kit.v1.1)
+
+Validées par Ben le 15/12 sur prototypes, pour le pilote CTFFactory. Une charte sans ces champs garde exactement le rendu d'avant.
+
+- `palette.functional` : les couleurs du produit. `stage` et `stage_deep` donnent la scène produit sombre, `neon` la lueur, puis viennent les rôles `ai`, `service`, `artifact`, `danger`, `info` et `badge`, et `story` pour la scène des récits.
+- `logos[].on` : le fond pour lequel un logo est fait (`dark` = texte clair, `light` = texte foncé). Le moteur prend celui du fond de chaque scène.
+- `mascot` : PNG transparent dessiné tel quel, jamais redessiné ni retourné, avec sa consigne d'usage. Il apparaît en coin (accroche, niveaux, catégories) et toujours à la fin (appel à l'action avec bulle, clôture).
+- `footer.signature: false` : le pied de page ne garde que le logo à gauche et le site à droite.
+- `motion.scenes` : les scènes produit permises à la marque. Il y en a 12 (`lib/marketing/motion/product-scenes.ts`) : `fan`, `graph`, `topology`, `terminal`, `scoreboard`, `story`, `lesson`, `badge`, `levels`, `categories`, `split` et `outro`. Elles ne sont jamais proposées à CISSP Bootcamp ni au Bâtisseur IA : le serveur les refuse sur leurs vidéos, et sur une mission si la charte ne les liste pas.
+- `motion.grounds` : les fonds que la marque alterne (`dark`, `light`, `night`, `story`). Chaque scène a des fonds préférés ; la graine de la vidéo choisit parmi eux, jamais deux fois le même de suite quand il y a le choix. Le fond change avec un fondu, ou sous le masque de la transition.
+- Relais : `mascot`, `logo_dark`, `logo_light` et `mono` s'ajoutent aux fichiers servis par le site.
+- Rédaction : les consignes externes listent les scènes permises et leurs champs. Elles interdisent tout chiffre dans `terminal`, `topology`, `scoreboard` et `story` (ni IP, ni port, ni score) ; le drapeau s'écrit en lettres. La vérification stricte des chiffres contre les faits s'applique aussi à ces scènes. Le moteur dessine seulement des rangs (01, 02…), jamais de score.
+
+Fixture synthétique (URL fictives) : `tests/fixtures/brand-kits/ctffactory.world.synthetic.json`. Tests : `tests/motion-product-scenes.test.ts`.
+
 **Les marques de la plateforme** sont deux chartes en données : `content/brand-kits/cissp.json` et `ia.json`. Leur rendu ne change pas. `tests/motion-brand-regression.test.ts` compare chaque opération de dessin, pour tous les types de scène, aux empreintes enregistrées avant le changement (`tests/fixtures/motion-golden.json`, `scripts/motion-golden.ts`).
 
 ## 3. Mission `production-mission.v1`
@@ -106,10 +121,12 @@ Le script dessine chaque scène (PNG) et, avec `--video`, le MP4 (ffmpeg), dans 
 
 1. **Charte officielle** : à publier par CTFFactory (prompt 2 de la mission EBOS) dans un seul fichier, servi par un outil MCP `brand_kit` qui renvoie la charte et son sha256. Une charte provisoire a été tirée de `ctfgen/static/style.css` et des logos publics : couleurs #010302, #0B120F, #F2FFF6, accent #0AFF63 et #05C34B ; Inter et JetBrains Mono ; `logo-saas`. Elle a servi au rendu de démonstration remis à Ben. Elle n'est pas dans ce dépôt, pour ne pas y dupliquer la charte.
 2. **Faits** : ceux de l'outil `publishable_figures` de CTFFactory (arrondis vers le bas, datés), transmis tels quels dans `facts`, avec `source_product: "ctffactory"`.
-3. **Production** : après fusion et déploiement, `animations` › `mission` avec `render: true`. Le livrable attend ensuite la validation de Ben.
+3. **Charte enrichie et scènes produit** (Ben, 15/12) : une charte provisoire 0.2.0 ajoute les extensions ci-dessus. Elle reprend le design réel du site : coque claire #F5F9F6, scène produit #0C2A1C → #071710, néon #0AFF63, violet IA #A78BFA, orange service #F0B44C, cyan artefact #22D3EE, rouge #DC2626, bleu #3B82F6, scène récit #0D0A18 ; titres en Inter Tight, étiquettes en JetBrains Mono ; deux logos selon le fond ; le robot `robot-hero.png` en mascotte. Deux vidéos de 10 plans couvrent les 16 gabarits ; leur rendu a été remis à Ben en privé, avec trois graines pour montrer la variabilité. Cette charte n'est pas dans ce dépôt.
+4. **Production** : après fusion et déploiement, `animations` › `mission` avec `render: true`. Le livrable attend ensuite la validation de Ben.
 
 ## 8. Suites hors de ce PR
 
 - **Coût par marque dans `ebos_costs`** : il changerait le contrat agrégé épinglé par EBOS. À faire avec un réépinglage.
 - **Visuels fixes et carrousels d'images (`compose*.tsx`), plans MiniMax et voix off** : à paramétrer par charte dans un lot suivant.
-- **Variante claire de la palette** : non utilisée par le moteur motion, qui dessine sur fond sombre.
+- **Variante claire de la palette** : utilisée par le moteur motion seulement pour une charte qui a des extensions (fond `light`).
+- **Éditeur de l'admin** : les scènes produit s'y affichent mais leurs textes se modifient par l'outil MCP, pas encore par des champs dédiés.
