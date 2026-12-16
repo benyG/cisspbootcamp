@@ -74,14 +74,14 @@ function nextStepParagraph(analysis: ProfileAnalysis): string {
   switch (analysis.recommendation) {
     case "now":
       return (
-        "Prochaine étape : 15 minutes ensemble, pour vérifier que le format " +
+        "Prochaine étape : 10 minutes ensemble, pour vérifier que le format " +
         "vous convient et fixer votre date d'examen. Le lien pour réserver est ci-dessous. " +
         "D'ici là, si vous voulez tester votre raisonnement sur cinq questions d'entraînement CISSP, le lien du test est là aussi : dites-moi votre score. " +
         "Et si la question est aussi celle de l'après, poste, spécialisation, management, une heure de conseil carrière est là pour ça."
       );
     case "with_condition":
       return (
-        "Prochaine étape : 15 minutes ensemble, pour caler votre plan Associate of ISC² " +
+        "Prochaine étape : 10 minutes ensemble, pour caler votre plan Associate of ISC² " +
         "et fixer votre date d'examen. Le lien pour réserver est ci-dessous. " +
         "D'ici là, cinq questions d'entraînement CISSP vous diront où vous en êtes : le lien du test est là aussi."
       );

@@ -348,7 +348,7 @@ export default async function AdminHomePage() {
         {groups.hot.map((i) => i.kind === "hot" && (
           <Row key={`h${i.leadId}`} name={i.name} meta={i.readiness ? READINESS[i.readiness] : ""} heat={i.heat} leadId={i.leadId} note={i.inviteBody}>
             {i.waLink && <a href={i.waLink} target="_blank" rel="noopener" className={primary}>Inviter (WhatsApp)</a>}
-            <a href={`mailto:${i.email}?subject=${encodeURIComponent("15 minutes pour en parler ?")}&body=${encodeURIComponent(i.inviteBody)}`} className={ghost}>E-mail</a>
+            <a href={`mailto:${i.email}?subject=${encodeURIComponent("10 minutes pour en parler ?")}&body=${encodeURIComponent(i.inviteBody)}`} className={ghost}>E-mail</a>
             <form action={inviteToBook}><input type="hidden" name="leadId" value={i.leadId} /><button className={ghost}>Fait</button></form>
           </Row>
         ))}
