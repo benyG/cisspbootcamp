@@ -1,12 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { submitIaDiagnosticAction } from "@/app/(public)/ia/diagnostic/actions";
 import { iaPath } from "@/lib/ia-domain";
 import { rememberUtm } from "@/lib/tracking/client";
-import { ACTIVITIES, EASE, HOURS, type IaAnswers, TASKS, TOOLS } from "@/lib/ia-diagnostic";
+import { DiagnosisCard } from "@/components/ia/DiagnosisCard";
+import { ACTIVITIES, EASE, HOURS, type IaAnswers, TASKS, TOOLS, diagnose } from "@/lib/ia-diagnostic";
 import { track } from "@/lib/tracking/client";
 import { IA_COMPANY } from "@/lib/ia-brand";
 
@@ -25,7 +27,12 @@ const labelOf = (v: string | { label: string }) => (typeof v === "string" ? v : 
 const field = "w-full rounded-xl border border-line bg-white px-3.5 py-3 text-base";
 const label = "grid gap-1.5 text-[.9rem] font-bold";
 
-/** The Bâtisseur IA autonomy diagnostic (Ben, 03/11; 08/11): five questions, then the contact step. */
+/**
+ * The Bâtisseur IA autonomy diagnostic (Ben, 03/11; 08/11): five questions,
+ * then the result on screen at once, and an optional contact step to receive
+ * it by e-mail (Ben, 16/12: 2 271 visitors, 1 lead while the result waited
+ * behind the form). Each answered question is measured (ia_diagnostic_step).
+ */
 export function Diagnostic({ countries }: { countries: Option[] }) {
   const router = useRouter();
   const [step, setStep] = useState(0);
@@ -36,6 +43,7 @@ export function Diagnostic({ countries }: { countries: Option[] }) {
 
   function choose(id: keyof IaAnswers, value: string) {
     if (step === 0) track("ia_diagnostic_start");
+    track("ia_diagnostic_step", { step: step + 1, label: id });
     setAnswers((a) => ({ ...a, [id]: value }));
     setStep((s) => s + 1);
   }
@@ -92,16 +100,24 @@ export function Diagnostic({ countries }: { countries: Option[] }) {
         </div>
         <div className="flex items-center justify-between gap-3">
           {back || <span />}
-          {s.multi && <button type="button" disabled={tasks.length === 0} onClick={() => setStep((x) => x + 1)} className="rounded-[14px] bg-ink px-5 py-3 font-extrabold text-white disabled:opacity-50">Continuer</button>}
+          {s.multi && <button type="button" disabled={tasks.length === 0} onClick={() => { track("ia_diagnostic_step", { step: step + 1, label: s.id }); setStep((x) => x + 1); }} className="rounded-[14px] bg-ink px-5 py-3 font-extrabold text-white disabled:opacity-50">Continuer</button>}
         </div>
       </div>
     );
   }
 
+  const result = diagnose(answers as IaAnswers);
+
   return (
+    <div className="grid gap-5">
+    <div className="grid gap-4 rounded-[22px] border border-line bg-white p-5 shadow-[var(--shadow-card)] sm:p-6">
+      <p className="text-[.8rem] font-extrabold tracking-[.08em] text-accent uppercase">Votre résultat</p>
+      <h2 className="display text-[1.35rem] leading-tight font-black">Voici où en est l’autonomie de votre {result.project ? "projet" : "entreprise"}.</h2>
+      <DiagnosisCard d={result} />
+    </div>
     <form onSubmit={(e) => { e.preventDefault(); submit(e.currentTarget); }} className="grid gap-4 rounded-[22px] border border-line bg-white p-5 shadow-[var(--shadow-card)] sm:p-6" noValidate>
-      <h2 className="display text-[1.35rem] leading-tight font-black">Où vous envoyer le résultat ?</h2>
-      <p className="-mt-2 text-[.92rem] text-muted">Vous le voyez tout de suite à l’écran, et vous le recevez par e-mail.</p>
+      <h2 className="display text-[1.35rem] leading-tight font-black">Recevoir ce résultat par e-mail ?</h2>
+      <p className="-mt-2 text-[.92rem] text-muted">Facultatif. Vous le gardez, avec un lien pour réserver 10 minutes d’échange gratuit.</p>
       <label className={label}>Prénom<input name="firstName" required maxLength={80} autoComplete="given-name" className={field} /></label>
       <label className={label}>E-mail<input name="email" type="email" required maxLength={180} autoComplete="email" className={field} /></label>
       <label className={label}>Pays
@@ -117,8 +133,10 @@ export function Diagnostic({ countries }: { countries: Option[] }) {
         J&apos;accepte qu&apos;{IA_COMPANY} m&apos;envoie ce résultat et me recontacte au sujet du Bâtisseur IA. Désinscription en un clic dans chaque e-mail.
       </label>
       {error && <p role="alert" className="rounded-xl bg-red-50 px-3.5 py-2.5 text-[.92rem] text-red-800">{error}</p>}
-      <button disabled={pending} className="inline-flex items-center justify-center rounded-[14px] bg-ink px-5.5 py-4 font-extrabold text-white disabled:opacity-60">{pending ? "Calcul…" : "Voir mon résultat"}</button>
+      <button disabled={pending} className="inline-flex items-center justify-center rounded-[14px] bg-ink px-5.5 py-4 font-extrabold text-white disabled:opacity-60">{pending ? "Envoi…" : "Recevoir mon résultat"}</button>
       {back}
     </form>
+    <Link href={iaPath("/ia#programme")} className="text-center text-[.92rem] font-bold text-muted underline underline-offset-4">Voir le programme et le prix sans laisser mes coordonnées</Link>
+    </div>
   );
 }
