@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => {
   const tx = {
-    registration: { update: vi.fn(), create: vi.fn(), count: vi.fn(), deleteMany: vi.fn() },
+    registration: { update: vi.fn(), updateMany: vi.fn(async () => ({ count: 1 })), create: vi.fn(), count: vi.fn(), deleteMany: vi.fn() },
     lead: { update: vi.fn() },
     serviceOrder: { findFirst: vi.fn(), update: vi.fn() },
     seatHold: { updateMany: vi.fn() },
@@ -60,6 +60,14 @@ describe("Bâtisseur IA, inscription (Ben, 03/11)", () => {
     expect((await buildOffer(5, now, "ia")).offer?.cohort.id).toBe(1);
     expect(await buildOffer(5, now, "ia", 3)).toEqual({ offer: null, reason: "no_cohort" });
     expect(await buildOffer(5, now, "ia", 99)).toEqual({ offer: null, reason: "no_cohort" });
+  });
+
+  it("a confirmation that lost the race to another one does nothing more (EBOS P0-3)", async () => {
+    db.registration.findUnique.mockResolvedValue({ id: 9, reference: "CB-AAAA-BBBB", status: "pending", amountUsd: 39_000, creditUsd: 0, leadId: 5, cohortId: 2, method: "stripe", stripeSessionId: null, netticketTransactionId: null, lead, cohort: cohort(2, "2027-02-06T15:00:00Z") });
+    db.tx.registration.updateMany.mockResolvedValueOnce({ count: 0 });
+    expect(await markRegistrationPaid({ reference: "CB-AAAA-BBBB", amountPaidUsdCents: 39_000, paidAt: now })).toEqual({ ok: true, alreadyPaid: true });
+    expect(db.tx.iaSeat.upsert).not.toHaveBeenCalled();
+    expect(mail.sendEmail).not.toHaveBeenCalled();
   });
 
   it("takes the J1 seat when the payment is confirmed, once", async () => {

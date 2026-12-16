@@ -5,7 +5,7 @@ import type { PlanItem } from "@/lib/cycle/rules";
 type Row = { id: number; weekKey: string; day: string; type: string; change: unknown; before: unknown; itemId: string | null; status: string; reason: string; decidedBy: string | null; decidedAt: Date | null; createdAt: Date };
 const store = vi.hoisted(() => ({ cycle: null as null | Record<string, unknown>, settings: { mode: "auto" } as Record<string, unknown>, rows: [] as Row[] }));
 const db = vi.hoisted(() => ({
-  siteSetting: { findUnique: vi.fn(async () => ({ value: store.settings })), upsert: vi.fn(async () => ({})) },
+  siteSetting: { findUnique: vi.fn<(args?: { where: { key: string } }) => Promise<{ value: Record<string, unknown> }>>(async () => ({ value: store.settings })), upsert: vi.fn(async () => ({})) },
   weeklyCycle: {
     findUnique: vi.fn(async () => (store.cycle ? { id: 1, status: "active", createdAt: new Date(), updatedAt: new Date(), ...store.cycle } : null)),
     update: vi.fn(async ({ data }: { data: Record<string, unknown> }) => { store.cycle = { ...store.cycle, ...data }; return {}; }),
@@ -80,6 +80,22 @@ describe("reviewCycle", () => {
     expect((await adjustmentsWaiting(NOW)).map((a) => a.type)).toEqual(["move", "target"]);
     // Once a day.
     expect(await reviewCycle(NOW)).toMatchObject({ skipped: "Déjà fait aujourd’hui." });
+  });
+
+  it("after three automatic failures in the week, the cron's point makes no paid call; Ben's still does (EBOS #188)", async () => {
+    db.siteSetting.findUnique.mockImplementation(async (args?: { where: { key: string } }) => (args?.where.key === "auto-fail:cycle_review:2026-12-07" ? { value: { failures: 3 } as Record<string, unknown> } : { value: store.settings }));
+    expect(await reviewCycle(NOW)).toMatchObject({ ok: false, error: expect.stringContaining("suspendus") });
+    expect(create).not.toHaveBeenCalled();
+    create.mockResolvedValueOnce(answer([]));
+    expect(await reviewCycle(NOW, { force: true })).toMatchObject({ ok: true });
+    expect(create).toHaveBeenCalledTimes(1);
+    db.siteSetting.findUnique.mockImplementation(async () => ({ value: store.settings }));
+  });
+
+  it("counts an unreadable automatic point toward the ceiling", async () => {
+    create.mockResolvedValueOnce({ stop_reason: "end_turn", usage: {}, content: [{ type: "text", text: "{}" }] });
+    expect(await reviewCycle(NOW)).toMatchObject({ ok: false, error: expect.stringContaining("illisible") });
+    expect(db.siteSetting.upsert).toHaveBeenCalledWith(expect.objectContaining({ where: { key: "auto-fail:cycle_review:2026-12-07" } }));
   });
 
   it("proposes everything in « propose » mode", async () => {

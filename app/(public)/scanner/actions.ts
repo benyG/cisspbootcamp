@@ -185,11 +185,14 @@ export async function submitScanner(raw: SubmissionInput): Promise<SubmissionRes
       (examBootEnabled()
         ? `Envie de vous tester ? Cinq questions d'entraînement au niveau CISSP, corrigées, en dix minutes : ${env.NEXT_PUBLIC_APP_URL}/test-cissp?t=${resultToken}&from=email-resultat\n\n`
         : "") +
-      (context.cohort && analysis.readiness !== "not_yet"
+      // Every verdict has a way to the CISSP (Ben, 16/12/2026): under five
+      // years, the Associate of ISC² path, with the CC as another first step.
+      (analysis.readiness === "not_yet"
+        ? `Vous pouvez passer le CISSP dès maintenant : l'examen réussi fait de vous un Associate of ISC², et le titre suit quand vous réunissez les 5 ans d'expérience (vous avez 6 ans pour cela). Nous en parlons pendant l'appel gratuit de 10 minutes : ${env.NEXT_PUBLIC_APP_URL}/rdv?t=${resultToken}\nVous préférez une première certification avant ? La CC d'ISC², sans prérequis, préparée en 15 jours avec moi : ${env.NEXT_PUBLIC_APP_URL}/demarrer?t=${resultToken}\n\n`
+        : "") +
+      (context.cohort
         ? `Prix promotionnel de lancement : ${priceLabelFor(answers.country, context.tiers)}, garanti jusqu'au ${formatAdmissionDeadline(context.cohort.startsAt)} (fin des admissions de la cohorte de ${formatCohortMonth(context.cohort.startsAt)}).\n\n`
-        : analysis.readiness === "not_yet"
-          ? `Votre première marche : la certification CC d'ISC², sans prérequis, préparée en 15 jours avec moi, puis le CISSP en Associate of ISC² juste derrière. Votre première certification, dans la maison du CISSP : ${env.NEXT_PUBLIC_APP_URL}/demarrer?t=${resultToken}\nEt pour poser toute la trajectoire, une séance de conseil carrière : ${env.NEXT_PUBLIC_APP_URL}/rdv?type=approfondie&t=${resultToken}\n\n`
-          : "") +
+        : "") +
       `Je reviens vers vous personnellement sous 24 h.\n\nBen\nCoach CISSP\n\n—\nPour ne plus recevoir de messages : ${env.NEXT_PUBLIC_APP_URL}/desinscription/${lead.unsubscribeToken}`,
   });
 

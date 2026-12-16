@@ -39,13 +39,25 @@ export type TunnelReport = {
   examboot: { byPlacement: Array<{ placement: string; started: number; completed: number; averagePercent: number | null }> };
   /** Consulting (docs/OFFRES.md): views of a service page, payment clicks, paid orders, sessions booked. */
   services: Array<{ service: string; views: number; payClicks: number; paid: number; booked: number }>;
+  /** Bâtisseur IA diagnostic: started, reached per question (1 to 5), result seen on screen, finished with contact details. */
+  ia: { started: number; resultsSeen: number; submitted: number; dropoff: DropoffRow[]; worstDrop: { step: number; lostPercent: number } | null };
 };
+
+/** Questions of the Bâtisseur IA diagnostic (components/ia/Diagnostic.tsx). */
+const IA_DIAGNOSTIC_STEPS = 5;
 
 type CountRow = { name: string; visitors: bigint | number };
 
+/**
+ * Who an event belongs to: the visitor cookie, or the lead for a server-side
+ * event without one. Starts, steps and every other count use this same key,
+ * so they can be compared (Ben, 16/12/2026).
+ */
+const VISITOR_KEY = Prisma.sql`COALESCE(visitor_id, CONCAT('lead:', lead_id))`;
+
 async function distinctPerEvent(since: Date, until: Date): Promise<Partial<Record<EventName, number>>> {
   const rows = await prisma.$queryRaw<CountRow[]>(Prisma.sql`
-    SELECT name, COUNT(DISTINCT COALESCE(visitor_id, CONCAT('lead:', lead_id))) AS visitors
+    SELECT name, COUNT(DISTINCT ${VISITOR_KEY}) AS visitors
     FROM funnel_events
     WHERE created_at >= ${since} AND created_at < ${until}
     GROUP BY name`);
@@ -59,11 +71,11 @@ export async function tunnelReport(now = new Date()): Promise<TunnelReport> {
   const since = new Date(now.getTime() - WEEK_MS);
   const previousSince = new Date(since.getTime() - WEEK_MS);
 
-  const [current, previous, steps, sources, countries, ctas, faq, tests, services] = await Promise.all([
+  const [current, previous, steps, sources, countries, ctas, faq, tests, services, iaSteps] = await Promise.all([
     distinctPerEvent(since, until),
     distinctPerEvent(previousSince, since),
     prisma.$queryRaw<Array<{ step: number; visitors: bigint | number }>>(Prisma.sql`
-      SELECT step, COUNT(DISTINCT visitor_id) AS visitors
+      SELECT step, COUNT(DISTINCT ${VISITOR_KEY}) AS visitors
       FROM funnel_events
       WHERE name = 'scanner_step' AND step IS NOT NULL AND created_at >= ${since} AND created_at < ${until}
       GROUP BY step`),
@@ -121,11 +133,19 @@ export async function tunnelReport(now = new Date()): Promise<TunnelReport> {
         AND created_at >= ${since} AND created_at < ${until}
       GROUP BY SUBSTRING_INDEX(label, ':', 1)
       ORDER BY paid DESC, views DESC`),
+    prisma.$queryRaw<Array<{ step: number; visitors: bigint | number }>>(Prisma.sql`
+      SELECT step, COUNT(DISTINCT ${VISITOR_KEY}) AS visitors
+      FROM funnel_events
+      WHERE name = 'ia_diagnostic_step' AND step IS NOT NULL AND created_at >= ${since} AND created_at < ${until}
+      GROUP BY step`),
   ]);
 
   const reached = new Map<number, number>();
   for (const row of steps) reached.set(Number(row.step), Number(row.visitors));
   const dropoff = buildDropoff(reached, QUESTIONS.length);
+  const iaReached = new Map<number, number>();
+  for (const row of iaSteps) iaReached.set(Number(row.step), Number(row.visitors));
+  const iaDropoff = buildDropoff(iaReached, IA_DIAGNOSTIC_STEPS);
   const completion = completionRate(current.scanner_start ?? 0, current.scanner_submit ?? 0);
 
   return {
@@ -146,6 +166,7 @@ export async function tunnelReport(now = new Date()): Promise<TunnelReport> {
       byPlacement: tests.map((r) => ({ placement: r.placement ?? "?", started: Number(r.started), completed: Number(r.completed), averagePercent: r.average === null ? null : Math.round(Number(r.average)) })),
     },
     services: services.map((r) => ({ service: r.service ?? "?", views: Number(r.views), payClicks: Number(r.pay_clicks), paid: Number(r.paid), booked: Number(r.booked) })),
+    ia: { started: current.ia_diagnostic_start ?? 0, resultsSeen: current.ia_diagnostic_result_view ?? 0, submitted: current.ia_diagnostic_submit ?? 0, dropoff: iaDropoff, worstDrop: worstDrop(iaDropoff) },
   };
 }
 

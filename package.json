@@ -13,9 +13,11 @@
     "test:e2e": "playwright test",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "sh scripts/db-deploy.sh",
-    "db:seed": "tsx prisma/seed.ts",
+    "db:seed": "sh scripts/db-seed.sh",
+    "ebos:contract": "tsx scripts/ebos-contract.ts",
     "db:studio": "prisma studio",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "motion:demo": "tsx scripts/motion-demo.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
@@ -33,6 +35,7 @@
     "next-auth": "^5.0.0-beta.25",
     "pdf-lib": "^1.17.1",
     "pngjs": "7.0.0",
+    "qrcode-generator": "1.4.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "resend": "^6.28.1",

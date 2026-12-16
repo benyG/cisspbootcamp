@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:examboot:ebos:contracts:production:production-mission:v1",
+  "title": "Mission de production inter-marques (production-mission.v1)",
+  "description": "Description et suivi d'une mission de production confiée à un agent. EBOS décrit et suit la mission ; il n'écrit jamais dans une plateforme. Aucun renseignement personnel : le demandeur est un rôle.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract", "mission_id", "created_on", "requested_by", "capability", "target_brand",
+    "brand_kit_version", "brand_kit_sha256", "brief", "facts", "provider", "status",
+    "asset_ref", "cost"
+  ],
+  "properties": {
+    "contract": {"const": "production-mission.v1"},
+    "mission_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{2,63}$"},
+    "created_on": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    },
+    "requested_by": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["role"],
+      "properties": {
+        "role": {"type": "string", "pattern": "^[a-z][a-z0-9_]{1,31}$"}
+      }
+    },
+    "capability": {"enum": ["video_motion", "visual", "carousel"]},
+    "target_brand": {"type": "string", "pattern": "^[a-z][a-z0-9_]{1,31}$"},
+    "brand_kit_version": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$"
+    },
+    "brand_kit_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "brief": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["objective", "audience", "channel", "max_duration_s"],
+      "properties": {
+        "objective": {"type": "string", "minLength": 1, "maxLength": 500},
+        "audience": {"type": "string", "minLength": 1, "maxLength": 300},
+        "channel": {"type": "string", "pattern": "^[a-z][a-z0-9_]{1,31}$"},
+        "max_duration_s": {
+          "description": "Durée maximale en secondes ; null pour un livrable sans durée (visuel, carrousel).",
+          "oneOf": [{"type": "integer", "minimum": 1, "maximum": 600}, {"type": "null"}]
+        },
+        "language": {"type": "string", "pattern": "^[a-z]{2}$"}
+      }
+    },
+    "facts": {
+      "description": "Données publiables fournies par le produit propriétaire de la marque cible, et elles seules.",
+      "type": "array",
+      "maxItems": 30,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "value", "unit", "as_of", "source_product", "source_tool"],
+        "properties": {
+          "label": {"type": "string", "minLength": 1, "maxLength": 200},
+          "value": {"oneOf": [{"type": "number"}, {"type": "string", "minLength": 1, "maxLength": 200}]},
+          "unit": {"oneOf": [{"type": "string", "minLength": 1, "maxLength": 40}, {"type": "null"}]},
+          "as_of": {"type": "string", "format": "date", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+          "source_product": {"type": "string", "pattern": "^[a-z][a-z0-9_]{1,31}$"},
+          "source_tool": {"type": "string", "pattern": "^[a-z][a-z0-9_]{1,63}$"}
+        }
+      }
+    },
+    "provider": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["product", "tool"],
+      "properties": {
+        "product": {"type": "string", "pattern": "^[a-z][a-z0-9_]{1,31}$"},
+        "tool": {"type": "string", "pattern": "^[a-z][a-z0-9_]{1,63}$"}
+      }
+    },
+    "status": {"enum": ["draft", "requested", "awaiting_validation", "delivered", "rejected", "expired"]},
+    "asset_ref": {
+      "description": "Référence opaque du livrable chez le fournisseur. Jamais une URL signée ni un jeton.",
+      "oneOf": [
+        {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{2,199}$"},
+        {"type": "null"}
+      ]
+    },
+    "cost": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["amount", "currency", "unknown"],
+      "properties": {
+        "amount": {"oneOf": [{"type": "number", "minimum": 0}, {"type": "null"}]},
+        "currency": {"oneOf": [{"type": "string", "pattern": "^[A-Z]{3}$"}, {"type": "null"}]},
+        "unknown": {"type": "boolean"}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"unknown": {"const": true}}},
+          "then": {"properties": {"amount": {"type": "null"}}}
+        },
+        {
+          "if": {"properties": {"unknown": {"const": false}}},
+          "then": {"properties": {"amount": {"type": "number"}, "currency": {"type": "string"}}}
+        }
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"status": {"enum": ["draft", "requested"]}}},
+      "then": {"properties": {"asset_ref": {"type": "null"}}}
+    },
+    {
+      "if": {"properties": {"status": {"enum": ["awaiting_validation", "delivered"]}}},
+      "then": {"properties": {"asset_ref": {"type": "string"}}}
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import { acceptInBackground } from "@/lib/cron-kick";
 import { env } from "@/lib/env";
 import { runPilot } from "@/lib/pilot/server";
 import { safeEquals } from "@/lib/tokens";
@@ -14,5 +15,5 @@ export async function GET(request: NextRequest) {
   if (!env.CRON_SECRET || !safeEquals(header, `Bearer ${env.CRON_SECRET}`)) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
-  return NextResponse.json({ pilot: await runPilot({ trigger: "cron" }).catch(() => ({ outcome: "failed" })) });
+  return acceptInBackground("pilot", async () => ({ pilot: await runPilot({ trigger: "cron" }).catch(() => ({ outcome: "failed" })) }));
 }

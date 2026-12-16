@@ -2,11 +2,23 @@
  * Discovery-call slots — SPECS A3.
  *
  * Pure: takes the coach's weekly availability, the busy intervals read from
- * Google Calendar, and "now"; returns bookable 15-minute starts. Recomputed on
+ * Google Calendar, and "now"; returns bookable starts on a 15-minute grid. Recomputed on
  * every display, never cached beyond 60 s (CLAUDE.md).
  */
 
+/**
+ * The grid of the free-call slots, and the window each one checks. The free
+ * call itself lasts 10 minutes since 16/12/2026 (DISCOVERY_CALL_MINUTES in
+ * lib/booking.ts): the grid and the buffer were kept as they were.
+ */
 export const SLOT_MINUTES = 15;
+
+/**
+ * The free CISSP/CC call (Ben, 16/12/2026: "Quinze minutes, c'est beaucoup"):
+ * 10 minutes, like the Bâtisseur IA call. Only the call is shorter: the
+ * Google event and the texts; the grid above and the buffer are unchanged.
+ */
+export const DISCOVERY_CALL_MINUTES = 10;
 export const BUFFER_MINUTES = 5;
 export const MIN_NOTICE_HOURS = 12;
 export const MAX_DAYS_AHEAD = 14;
@@ -49,7 +61,7 @@ export type SlotInput = {
   coachTimeZone: string;
   busy: readonly Interval[];
   now: Date;
-  /** Defaults to the 15-minute discovery call. */
+  /** Defaults to the discovery grid (15-minute slots). */
   shape?: SlotShape;
 };
 

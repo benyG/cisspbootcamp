@@ -97,7 +97,7 @@ export async function sendDiagnosis(id: number, message?: string | null, now = n
             ? `La formation CC en 15 jours : ${app}/demarrer?t=${response.resultToken}\n`
             : "") +
           `Réserver une séance de conseil carrière : ${app}/conseil?t=${response.resultToken}\n`
-        : `Réserver 15 minutes : ${app}/rdv?t=${response.resultToken}\n`) +
+        : `Réserver 10 minutes : ${app}/rdv?t=${response.resultToken}\n`) +
       (examBootEnabled() ? `Tester votre raisonnement sur 5 questions d'entraînement CISSP : ${app}/test-cissp?t=${response.resultToken}&from=relance\n` : "") +
       `Revoir votre analyse : ${resultUrl}\n\n` +
       `—\nPour ne plus recevoir de messages : ${unsubscribeUrl}`,

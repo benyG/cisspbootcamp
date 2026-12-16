@@ -4,10 +4,13 @@ import { CERTIFICATIONS, CISSP_DOMAINS } from "@/lib/scoring";
  * The scanner questionnaire — one screen per question on mobile (SPECS A2).
  *
  * Wording validated by Ben on 19/09/2026 from his previous intake form.
- * Order matters: experience opens because it decides ISC² eligibility — the
- * one thing every prospect wants to know — and the country closes, because
- * asked first it reads as intrusive. Two labels are filled at render time:
- * the price in the budget question, the cohort month in the availability one.
+ * Shortened on 16/12/2026 (docs/INSTRUCTIONS-PARCOURS-VISITEUR.md): five
+ * screens decide the verdict — experience, situation, degree, certifications,
+ * country — and the six others are optional, asked after the verdict in a
+ * block the prospect can skip. Experience opens because it decides ISC²
+ * eligibility; the country closes, because asked first it reads as intrusive.
+ * Two optional labels are filled at render time: the price of the visitor's
+ * own tier in the budget question, the cohort month in the availability one.
  */
 
 export type Option = { value: string; label: string; hint?: string };
@@ -48,6 +51,7 @@ export const CERTIFICATION_LABELS: Record<
   other: "Une autre certification",
 };
 
+/** The five screens before the verdict, in this order. */
 export const QUESTIONS: Question[] = [
   {
     id: "experience",
@@ -94,6 +98,19 @@ export const QUESTIONS: Question[] = [
     })),
   },
   {
+    id: "country",
+    kind: "country",
+    label: "Dernière question : dans quel pays résidez-vous ?",
+    hint: "Pour afficher le bon tarif et la bonne devise.",
+  },
+];
+
+/**
+ * Asked after the verdict, all optional ("Aidez Ben à préparer votre
+ * appel"). The country is known by then, so the budget names one price.
+ */
+export const OPTIONAL_QUESTIONS: Question[] = [
+  {
     id: "domains",
     kind: "multi",
     label: "Quels domaines du CISSP votre expérience couvre-t-elle ?",
@@ -134,8 +151,8 @@ export const QUESTIONS: Question[] = [
   {
     id: "budget",
     kind: "single",
-    // {{price}} is the prospect's tier when the country is known, otherwise
-    // both tiers — the country is asked last, on purpose.
+    // {{price}} is the price of the prospect's own tier: the country is
+    // always answered before this optional question.
     label: "Une inscription à {{price}} est-elle envisageable pour vous ?",
     hint:
       "Ce montant couvre la formation et la préparation. Les frais d'examen ISC² " +
@@ -158,13 +175,10 @@ export const QUESTIONS: Question[] = [
       { value: "unsure", label: "Je ne sais pas encore" },
     ],
   },
-  {
-    id: "country",
-    kind: "country",
-    label: "Dernière question : dans quel pays résidez-vous ?",
-    hint: "Pour afficher le bon tarif et la bonne devise.",
-  },
 ];
+
+/** Every question, for labels in the admin (tunnel, diagnostics). */
+export const ALL_QUESTIONS: Question[] = [...QUESTIONS, ...OPTIONAL_QUESTIONS];
 
 /** Countries offered in the first screen, francophone Africa first. */
 export const COUNTRIES: Option[] = [

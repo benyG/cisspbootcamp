@@ -30,7 +30,10 @@ paiement → reçu PDF → place en cohorte.
 
 Rien à taper. Une fusion dans `main` déclenche Vercel, qui exécute
 `pnpm db:deploy && pnpm db:seed && pnpm build` (`vercel.json`) : migrations en
-attente, jeu de données de départ (idempotent), puis build.
+attente, jeu de données de départ (idempotent), puis build. Un build de
+prévisualisation (pull request) saute migrations et seed : il ne touche jamais
+la base de production (`scripts/db-guard.sh`), sauf si une base distincte lui
+est déclarée (`DATABASE_URL` en portée Preview et `PREVIEW_DATABASE_ISOLATED=1`).
 
 Vérifier après chaque déploiement :
 
@@ -107,21 +110,30 @@ Le domaine `cisspbootcamp.online` doit être vérifié dans Resend (enregistreme
 DNS SPF et DKIM chez Hostinger). Sans clé, les e-mails sont écrits dans les
 logs Vercel au lieu d'être envoyés : rien ne bloque, mais rien ne part.
 
-### Rappels automatiques (GitHub Actions)
+### Rappels automatiques (ordonnanceur Cloudflare)
 
-Le plan Vercel Hobby n'autorise qu'un cron par jour. Les rappels d'appel (24 h
-et 1 h avant) et le suivi des paiements mobile money passent donc par
-`.github/workflows/reminders.yml`, toutes les 15 min. Deux secrets à créer sur
-GitHub (Settings → Secrets and variables → Actions) :
+Le plan Vercel Hobby n'autorise qu'un cron par jour, et la planification de
+GitHub Actions ne tournait qu'environ deux fois par jour. Le réveil toutes les
+15 min (rappels d'appel 24 h et 1 h avant, suivi des paiements mobile money,
+cycle, pilote, contrôles de santé) vient donc d'un Worker Cloudflare gratuit,
+`scheduler/cloudflare-worker.js`, déployé sous le nom `cisspbootcamp-scheduler`
+avec la planification `*/15 * * * *`.
 
-- `APP_URL` = `https://cisspbootcamp.online`
-- `CRON_SECRET` = la même valeur que sur Vercel
+- Côté Cloudflare : variable `APP_URL` = `https://www.cisspbootcamp.online`,
+  secret `CRON_TOKEN` (un jeton propre au Worker, distinct de `CRON_SECRET`).
+- Côté Vercel : `CRON_EXTERNAL_SHA256` = l'empreinte SHA-256 (hex) de ce jeton.
+  Le site ne stocke jamais le jeton ; il n'ouvre au Worker que
+  `/api/cron/reminders` et `/api/cron/netticket`.
+- Révoquer : supprimer le secret `CRON_TOKEN` du Worker (ou le Worker) et vider
+  `CRON_EXTERNAL_SHA256`. `CRON_SECRET` n'est pas touché.
+- Secours : le cron quotidien Vercel (07:05 UTC) et, à la main,
+  Actions › reminders › Run workflow (secrets GitHub `APP_URL` et `CRON_SECRET`).
+- La carte Santé compte ces passages comme « autre » ; sans passage depuis 2 h,
+  le contrôle horaire envoie une alerte à Ben avec les étapes de vérification.
 
-Sans eux, le workflow échoue à chaque exécution (onglet Actions du dépôt).
-GitHub suspend un workflow planifié après 60 jours sans commit ; un commit
-le relance. Sur Vercel Pro : remettre
+Sur Vercel Pro : remettre
 `{ "path": "/api/cron/reminders", "schedule": "*/15 * * * *" }` dans
-`vercel.json` et supprimer le workflow.
+`vercel.json`, puis supprimer le Worker et `CRON_EXTERNAL_SHA256`.
 
 ### ExamBoot (test CISSP en 5 questions)
 

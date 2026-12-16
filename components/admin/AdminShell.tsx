@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, Gauge, Home, Megaphone, Menu, RefreshCw, Search, X } from "lucide-react";
+import { ChevronDown, Gauge, Home, Megaphone, Menu, Search, Users, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
@@ -16,8 +16,8 @@ const BARE = ["/admin/connexion"];
 /** The four pages Ben opens most, always one tap away on a phone. */
 const QUICK: AdminNavItem[] = [
   { href: "/admin", label: "Accueil", icon: Home },
-  { href: "/admin/controle", label: "Contrôle", icon: Gauge },
-  { href: "/admin/cycle", label: "Cycle", icon: RefreshCw },
+  { href: "/admin/controle", label: "Pilotage", icon: Gauge },
+  { href: "/admin/leads", label: "Leads", icon: Users },
   { href: "/admin/marketing", label: "Marketing", icon: Megaphone },
 ];
 

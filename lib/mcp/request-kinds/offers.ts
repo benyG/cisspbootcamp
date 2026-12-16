@@ -1,11 +1,14 @@
 import { z } from "zod";
 
+import { createPartnerCode, createReferralCodes, setPromoActive } from "@/lib/admin-ops/promos";
 import { confirmEnterpriseDeposit, deleteEnterpriseRequest, deleteQuoteRequest, deleteTestimonialRecord, saveEnterpriseCatalog, saveService, saveTestimonial, testimonialSchema } from "@/lib/admin-ops/offers";
 import { prisma } from "@/lib/db";
 import { offerSchema as catalogSchema } from "@/lib/enterprise";
 import { loadOffer } from "@/lib/enterprise-server";
 import { sha256 } from "@/lib/mcp/oauth";
 import { sendOnboardingDocuments } from "@/lib/onboarding";
+import { PROGRAM_CODES } from "@/lib/programs";
+import { MAX_PERCENT } from "@/lib/promo";
 import { SERVICE_CODES } from "@/lib/services";
 
 import { type RequestKindDef, defineKind } from "../request-kind";
@@ -31,6 +34,22 @@ export const OFFERS_KINDS: Record<string, RequestKindDef> = {
       prices: z.array(z.object({ tier: z.string().min(1).max(32), amountUsd: z.number().int().min(0).max(1_000_000), netticketTicketCode: z.string().trim().max(64).nullable() })).max(20),
     }),
     execute: (p) => saveService(p.code, { active: p.active, prices: p.prices.map((x) => ({ tier: x.tier, amountUsdCents: x.amountUsd * 100, netticketTicketCode: x.netticketTicketCode || null })) }),
+  }),
+
+  // A discount on the price paid (Ben, 16/12, réponse 7): created or switched on with his yes; switching off stays immediate.
+  offers_promo_code: defineKind({
+    label: "Code promo : création ou activation",
+    payload: z.discriminatedUnion("action", [
+      z.object({ action: z.literal("create_partner"), code: z.string().min(3).max(24), label: z.string().min(1).max(120), percent: z.number().int().min(1).max(MAX_PERCENT), program: z.enum(PROGRAM_CODES).nullable(), validUntil: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(), maxUses: z.number().int().min(1).max(10_000).nullable() }),
+      z.object({ action: z.literal("create_referrals"), program: z.enum(PROGRAM_CODES), percent: z.number().int().min(1).max(MAX_PERCENT) }),
+      z.object({ action: z.literal("activate"), code: z.string().min(3).max(24) }),
+    ]),
+    execute: (p, now) =>
+      p.action === "create_partner"
+        ? createPartnerCode({ code: p.code, label: p.label, percent: p.percent, program: p.program, validUntil: p.validUntil ? new Date(`${p.validUntil}T00:00:00Z`) : null, maxUses: p.maxUses })
+        : p.action === "create_referrals"
+          ? createReferralCodes(p.program, p.percent, now)
+          : setPromoActive({ code: p.code }, true),
   }),
 
   offers_deletion: defineKind({

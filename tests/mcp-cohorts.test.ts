@@ -9,7 +9,7 @@ const db = vi.hoisted(() => {
     replayItem: { findUnique: vi.fn(async () => null as unknown), create: vi.fn(async () => ({ id: 3 })), update: vi.fn(async () => ({})) },
     replayAccess: { findUnique: vi.fn(async () => null as unknown), update: vi.fn(async () => ({})) },
     evaluationRecipient: { findUnique: vi.fn(async () => null as unknown) },
-    siteSetting: { findUnique: vi.fn(async () => null as unknown), upsert: vi.fn(async () => ({})) },
+    siteSetting: { findUnique: vi.fn(async () => null as unknown), create: vi.fn(async () => ({})), update: vi.fn(async () => ({})), upsert: vi.fn(async () => ({})) },
     mcpRequest: {
       create: vi.fn(async () => ({ id: 21, expiresAt: new Date("2026-12-05T10:00:00Z") })),
       updateMany: vi.fn(async () => ({ count: 1 })),

@@ -1,9 +1,28 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod/v4";
 
+// site_settings in memory, with its primary key: a second create of a key fails as MySQL would (P2002).
+const store = vi.hoisted(() => ({ rows: new Map<string, { key: string; value: unknown; updatedAt: Date }>(), pilot: null as unknown }));
 const db = vi.hoisted(() => ({
-  siteSetting: { findUnique: vi.fn(async () => null as unknown), upsert: vi.fn(async () => ({})) },
-  pilotRun: { updateMany: vi.fn(async () => ({ count: 0 })), count: vi.fn(async () => 0), findFirst: vi.fn(async () => null as unknown), create: vi.fn(async () => ({ id: 3 })), update: vi.fn(async () => ({})) },
+  siteSetting: {
+    findUnique: vi.fn(async ({ where }: { where: { key: string } }) => (where.key === "pilot" ? (store.pilot ? { key: "pilot", value: store.pilot } : null) : store.rows.get(where.key) ?? null) as unknown),
+    upsert: vi.fn(async () => ({})),
+    create: vi.fn(async ({ data }: { data: { key: string; value: unknown } }) => {
+      await new Promise((r) => setTimeout(r, 0));
+      if (store.rows.has(data.key)) throw Object.assign(new Error("Unique constraint"), { code: "P2002" });
+      const row = { ...data, updatedAt: new Date() };
+      store.rows.set(data.key, row);
+      return row;
+    }),
+    updateMany: vi.fn(async ({ where, data }: { where: { key: string; updatedAt: Date }; data: { value: unknown } }) => {
+      const row = store.rows.get(where.key);
+      if (!row || row.updatedAt !== where.updatedAt) return { count: 0 };
+      store.rows.set(where.key, { ...row, value: data.value, updatedAt: new Date(row.updatedAt.getTime() + 1) });
+      return { count: 1 };
+    }),
+    deleteMany: vi.fn(async ({ where }: { where: { key: string } }) => ({ count: store.rows.delete(where.key) ? 1 : 0 })),
+  },
+  pilotRun: { updateMany: vi.fn(async () => ({ count: 0 })), findMany: vi.fn(async () => [] as unknown[]), create: vi.fn(async () => ({ id: 3 })), update: vi.fn(async () => ({})) },
   actionLog: { create: vi.fn(async () => ({})) },
 }));
 vi.mock("@/lib/db", () => ({ prisma: db }));
@@ -35,7 +54,7 @@ vi.mock("@anthropic-ai/sdk", () => {
 process.env.ANTHROPIC_API_KEY ??= "test-key";
 
 import { runPilotAgent } from "@/lib/pilot/agent";
-import { pilotAllows, pilotDue, resolvePilot, shortArgs } from "@/lib/pilot/rules";
+import { PILOT_MAX_TOOL_CALLS, pilotAllows, pilotDue, pilotPlan, resolvePilot, shortArgs } from "@/lib/pilot/rules";
 import { runPilot } from "@/lib/pilot/server";
 
 const now = new Date("2026-11-28T08:00:00Z");
@@ -60,6 +79,34 @@ describe("pilot rules", () => {
     expect(pilotDue(now, new Date("2026-11-28T07:15:00Z"))).toBe(false);
     expect(pilotDue(now, new Date("2026-11-27T07:15:00Z"))).toBe(true);
     expect(shortArgs({ text: "x".repeat(500) }).length).toBeLessThanOrEqual(300);
+  });
+});
+
+describe("the same loop for another agent of the team", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    calls.read = 0;
+    calls.act = 0;
+  });
+
+  it("runs with its identity, its tools, its budget line and its guard", async () => {
+    const { recordAiUsage, aiBudgetGate } = await import("@/lib/ai-usage-server");
+    model.create.mockResolvedValueOnce(toolTurn).mockResolvedValueOnce(reportTurn);
+    const r = await runPilotAgent({
+      mode: "on", brief: "", now, instructions: "Consignes du Videographer.",
+      as: { clientId: "agent:videographer", clientName: "Videographer", feature: "agent_videographer", allow: () => true, guard: (tool) => (tool === "act" ? "Dépense à faire valider par Ben." : null), maxToolCalls: 5 },
+    });
+    expect(calls.read).toBe(1);
+    // Refused by its guard before the tool runs.
+    expect(calls.act).toBe(0);
+    expect(r.actions).toEqual([{ tool: "look", ok: true, args: "{}" }, { tool: "act", ok: false, args: "{\"n\":1}" }]);
+    expect(db.actionLog.create).toHaveBeenCalledWith({ data: { type: "mcp_call", payload: { tool: "look", ok: true, client: "Videographer", clientId: "agent:videographer" } } });
+    expect(aiBudgetGate).toHaveBeenCalledWith("agent_videographer");
+    expect(recordAiUsage).toHaveBeenCalledWith("agent_videographer", expect.anything());
+    const second = model.create.mock.calls[1]![0] as { messages: Array<{ content: unknown }> };
+    expect(JSON.stringify(second.messages)).toContain("Dépense à faire valider par Ben.");
+    const first = model.create.mock.calls[0]![0] as { system: Array<{ text: string }> };
+    expect(first.system[0]!.text).toBe("Consignes du Videographer.");
   });
 });
 
@@ -101,35 +148,109 @@ describe("pilot agent", () => {
     const r = await runPilotAgent({ mode: "on", brief: "", now });
     expect(r.actions.length).toBeLessThanOrEqual(24);
     expect(r.report).toContain("Fait");
-    expect(r.status).toBe("stopped");
+    // Cut by the ceiling: incomplete, even though the report reads as finished (EBOS P0-1).
+    expect(r.status).toBe("incomplete");
+    expect(r.error).toContain("Plafond");
+  });
+
+  it("a resumed run only gets the calls the day has left, and reads what was already done", async () => {
+    model.create.mockImplementation(async (args: { tool_choice: { type: string } }) => (args.tool_choice.type === "none" ? reportTurn : toolTurn));
+    const r = await runPilotAgent({ mode: "on", brief: "", now, maxToolCalls: 3, resume: "REPRISE : déjà fait : act" });
+    expect(r.actions.length).toBeLessThanOrEqual(3);
+    expect(r.status).toBe("incomplete");
+    const first = model.create.mock.calls[0]![0] as { messages: Array<{ content: string }> };
+    expect(first.messages[0]!.content).toContain("Reprise du passage du jour");
+    expect(first.messages[0]!.content).toContain("REPRISE : déjà fait : act");
+  });
+});
+
+describe("pilotPlan (EBOS P0-1)", () => {
+  const run = (status: string, actions = 0, trigger = "cron") => ({ trigger, status, actions });
+  it("one run a day after its hour; one resume after a crash, within the day's ceiling", () => {
+    expect(pilotPlan(new Date("2026-11-28T06:59:00Z"), [])).toEqual({ kind: "none", reason: "before_hour" });
+    expect(pilotPlan(now, [])).toEqual({ kind: "new", maxToolCalls: PILOT_MAX_TOOL_CALLS });
+    for (const status of ["done", "incomplete", "stopped"]) expect(pilotPlan(now, [run(status, 5)]).kind).toBe("none");
+    expect(pilotPlan(now, [run("running", 2)])).toEqual({ kind: "none", reason: "running" });
+    expect(pilotPlan(now, [run("failed", 10)])).toEqual({ kind: "resume", maxToolCalls: PILOT_MAX_TOOL_CALLS - 10 });
+    expect(pilotPlan(now, [run("failed", 10), run("failed", 4, "resume")])).toEqual({ kind: "none", reason: "resumed_once" });
+    expect(pilotPlan(now, [run("failed", PILOT_MAX_TOOL_CALLS)])).toEqual({ kind: "none", reason: "ceiling_reached" });
+    // Ben's run of the day counts as the day's run; his « Lancer maintenant » is a voluntary relaunch.
+    expect(pilotPlan(now, [run("done", 3, "admin")]).kind).toBe("none");
+    expect(pilotPlan(now, [run("done", 3)], true)).toEqual({ kind: "admin", maxToolCalls: PILOT_MAX_TOOL_CALLS });
   });
 });
 
 describe("runPilot", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    store.rows.clear();
+    store.pilot = null;
     guard.value = { stopped: false, stoppedAt: null, off: [], aiBudgetUsd: 30, pressurePerWeek: 2 };
     model.create.mockReset();
+    db.pilotRun.findMany.mockResolvedValue([]);
   });
 
   it("does nothing when off, stopped, or already run today", async () => {
     expect((await runPilot({ now })).outcome).toBe("off");
-    db.siteSetting.findUnique.mockResolvedValue({ key: "pilot", value: { mode: "trial", brief: "" } });
+    store.pilot = { mode: "trial", brief: "" };
     guard.value = { ...guard.value, stopped: true };
     expect((await runPilot({ now })).outcome).toBe("stopped");
     guard.value = { ...guard.value, stopped: false, off: ["pilot"] };
     expect((await runPilot({ now })).outcome).toBe("stopped");
     guard.value = { ...guard.value, off: [] };
-    db.pilotRun.findFirst.mockResolvedValueOnce({ startedAt: new Date("2026-11-28T07:20:00Z") });
+    db.pilotRun.findMany.mockResolvedValueOnce([{ id: 1, trigger: "cron", status: "done", actions: [], error: null }]);
     expect((await runPilot({ now })).outcome).toBe("not_due");
     expect(db.pilotRun.create).not.toHaveBeenCalled();
   });
 
   it("runs, stores the report and e-mails it to Ben", async () => {
-    db.siteSetting.findUnique.mockResolvedValue({ key: "pilot", value: { mode: "trial", brief: "" } });
+    store.pilot = { mode: "trial", brief: "" };
     model.create.mockResolvedValueOnce(reportTurn);
     expect(await runPilot({ now })).toEqual({ outcome: "done", runId: 3 });
     expect(db.pilotRun.update).toHaveBeenLastCalledWith(expect.objectContaining({ where: { id: 3 }, data: expect.objectContaining({ status: "done", report: expect.stringContaining("Fait") }) }));
     expect(mail.sendEmail).toHaveBeenCalledWith(expect.objectContaining({ subject: expect.stringContaining("essai") }));
+    // The lease is given back: the next tick is not blocked.
+    expect([...store.rows.keys()].some((k) => k === "lease:pilot:run")).toBe(false);
+  });
+
+  it("two simultaneous ticks start one run only", async () => {
+    store.pilot = { mode: "on", brief: "" };
+    model.create.mockResolvedValue(reportTurn);
+    const [a, b] = await Promise.all([runPilot({ now }), runPilot({ now })]);
+    expect([a.outcome, b.outcome].sort()).toEqual(["done", "running"]);
+    expect(db.pilotRun.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("the day's run starts once even when the lease was freed between two ticks", async () => {
+    store.pilot = { mode: "on", brief: "" };
+    model.create.mockResolvedValue(reportTurn);
+    await runPilot({ now });
+    // The second tick read an empty day before the first run was stored: the day's mark still stops it.
+    expect((await runPilot({ now })).outcome).toBe("not_due");
+    expect(db.pilotRun.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("resumes a crashed run once, with what it already did and only the calls left; says so", async () => {
+    store.pilot = { mode: "on", brief: "" };
+    db.pilotRun.findMany.mockResolvedValue([{ id: 1, trigger: "cron", status: "failed", error: "Interrompu (délai dépassé).", actions: Array.from({ length: 20 }, () => ({ tool: "act", ok: true, args: "{\"n\":1}" })) }]);
+    model.create.mockImplementation(async (args: { tool_choice: { type: string } }) => (args.tool_choice.type === "none" ? reportTurn : toolTurn));
+    expect((await runPilot({ now })).outcome).toBe("incomplete");
+    expect(db.pilotRun.create).toHaveBeenCalledWith({ data: expect.objectContaining({ trigger: "resume" }) });
+    const first = model.create.mock.calls[0]![0] as { messages: Array<{ content: string }> };
+    expect(first.messages[0]!.content).toContain("Interrompu (délai dépassé)");
+    expect(first.messages[0]!.content).toContain("act {\"n\":1}");
+    // 24 a day: 20 used before the crash, 4 left.
+    const stored = (db.pilotRun.update.mock.calls.at(-1) as unknown as [{ data: { actions: unknown[]; status: string } }])[0];
+    expect(stored.data.actions.length).toBeLessThanOrEqual(4);
+    expect(mail.sendEmail).toHaveBeenCalledWith(expect.objectContaining({ subject: expect.stringContaining("reprise · passage incomplet"), text: expect.stringContaining("Passage incomplet") }));
+    // The resume happens once.
+    expect((await runPilot({ now })).outcome).toBe("not_due");
+  });
+
+  it("a held lease (another run, even Ben's) keeps the tick out", async () => {
+    store.pilot = { mode: "on", brief: "" };
+    store.rows.set("lease:pilot:run", { key: "lease:pilot:run", value: { holder: "admin:1", expiresAt: new Date(now.getTime() + 60_000).toISOString() }, updatedAt: new Date() });
+    expect((await runPilot({ now })).outcome).toBe("running");
+    expect(db.pilotRun.create).not.toHaveBeenCalled();
   });
 });

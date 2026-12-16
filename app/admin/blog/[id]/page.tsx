@@ -9,14 +9,16 @@ import { iaOrigin } from "@/lib/ia-domain";
 
 import { TEMPLATES } from "@/lib/marketing/templates";
 
-import { generateCoverAction, removeArticle } from "../actions";
+import { MOTION_FORMATS } from "@/lib/marketing/motion/storyboard";
+
+import { createShortAction, generateCoverAction, removeArticle } from "../actions";
 
 export const dynamic = "force-dynamic";
 
 /** One article to write, reread, program or publish (Ben, 11/12/2026). */
-export default async function AdminArticlePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; blog?: string; image?: string }> }) {
+export default async function AdminArticlePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; blog?: string; image?: string; short?: string }> }) {
   const { id: raw } = await params;
-  const { ok, blog, image } = await searchParams;
+  const { ok, blog, image, short } = await searchParams;
   const id = raw === "nouveau" ? undefined : Number(raw);
   if (id !== undefined && !Number.isInteger(id)) notFound();
   const post = id ? await prisma.blogPost.findUnique({ where: { id } }) : null;
@@ -26,6 +28,7 @@ export default async function AdminArticlePage({ params, searchParams }: { param
     ? { site: post.site, title: post.title, slug: post.slug, description: post.description, question: post.question ?? "", keyword: post.keyword ?? "", body: post.body, imageUrl: post.imageUrl ?? "", imageAlt: post.imageAlt ?? "", status: post.status, publishDay: post.publishAt ? post.publishAt.toISOString().slice(0, 10) : "" }
     : { site: blog === "ia" ? "ia" : "cissp", status: "draft" };
   const online = post ? isOnline(post, new Date()) : false;
+  const shorts = post ? await prisma.marketingAnimation.findMany({ where: { blogPostId: post.id }, orderBy: { createdAt: "desc" }, take: 5, select: { id: true, title: true, status: true } }) : [];
   const origin = post?.site === "ia" ? iaOrigin(env.NEXT_PUBLIC_APP_URL) : env.NEXT_PUBLIC_APP_URL;
 
   return (
@@ -55,6 +58,30 @@ export default async function AdminArticlePage({ params, searchParams }: { param
             </label>
             <button className="justify-self-start rounded-lg bg-ink px-4 py-2 font-semibold text-white">{post.imageUrl ? "Générer une nouvelle image" : "Générer l’image"}</button>
             <p className="text-xs text-muted">Une à deux minutes. L’image remplace la précédente.</p>
+          </form>
+        </section>
+      )}
+      {post && (post.status === "published" || post.status === "scheduled") && (
+        <section className="mt-5 rounded-xl border border-line bg-white p-4 text-sm">
+          <h2 className="font-bold">Short vidéo</h2>
+          <p className="mt-1 text-muted">Une courte vidéo qui raconte l’article comme une histoire et finit en invitant à le lire. Elle s’ouvre en brouillon dans le studio : rien n’est rendu ni publié ici.</p>
+          {short && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-red-800">{short}</p>}
+          {shorts.length > 0 && (
+            <ul className="mt-3 grid gap-1">
+              {shorts.map((s) => <li key={s.id}><Link href={`/admin/marketing/animations/${s.id}`} className="font-semibold text-accent underline">{s.title}</Link> <span className="text-muted">({s.status === "ready" ? "MP4 prêt" : s.status === "rendering" ? "rendu en cours" : "brouillon"})</span></li>)}
+            </ul>
+          )}
+          <form action={createShortAction} className="mt-3 grid gap-2">
+            <input type="hidden" name="id" value={post.id} />
+            <label className="grid gap-1"><span className="font-semibold">Format</span>
+              <select name="format" defaultValue="vertical" className="rounded-lg border border-line px-3 py-2 text-base">
+                {Object.entries(MOTION_FORMATS).map(([key, f]) => <option key={key} value={key}>{f.label}</option>)}
+              </select>
+            </label>
+            <label className="grid gap-1"><span className="font-semibold">Consigne (facultative)</span><input name="brief" maxLength={1200} placeholder="L’angle, le public, le ton…" className="rounded-lg border border-line px-3 py-2 text-base" /></label>
+            <label className="flex items-center gap-2"><input type="checkbox" name="footage" className="size-4" />Ajouter des plans filmés MiniMax (facturés par MiniMax)</label>
+            <button className="justify-self-start rounded-lg bg-ink px-4 py-2 font-semibold text-white">{shorts.length ? "Créer un autre short" : "Créer le short"}</button>
+            <p className="text-xs text-muted">Une à deux minutes pour l’écriture du scénario.</p>
           </form>
         </section>
       )}

@@ -3,27 +3,29 @@ import { CalendarCheck, Clock, Gift, Lightbulb } from "lucide-react";
 import Link from "next/link";
 
 import { SlotPicker } from "@/components/booking/SlotPicker";
-import { listSlots } from "@/lib/booking";
+import { DISCOVERY_CALL_MINUTES, listSlots } from "@/lib/booking";
 import { loadServices } from "@/lib/consulting";
 import { prisma } from "@/lib/db";
 import { groupByFormat, parseFormatKey } from "@/lib/services";
 
-import { bookWithResultToken, holdConsultingFormatSlot, holdSlotThenProfile } from "./actions";
+import { bookDirect, bookWithResultToken, holdConsultingFormatSlot } from "./actions";
 import { cisspMeta } from "@/lib/seo";
 
 export const metadata: Metadata = cisspMeta({
   title: "Prendre rendez-vous avec Ben, coach CISSP — CISSP Bootcamp",
-  description: "Un appel de 15 minutes, gratuit, pour parler de votre préparation au CISSP ou au CC. Choisissez un créneau à votre heure locale.",
+  description: "Un appel de 10 minutes, gratuit, pour parler de votre préparation au CISSP ou au CC. Choisissez un créneau à votre heure locale.",
   path: "/rdv",
 });
 export const dynamic = "force-dynamic";
 
 /**
  * The one door to an appointment (Ben, 24/09, evening). Two options, always
- * visible: the free 15-minute first contact, and the paid in-depth
- * consultation. In both cases the slot comes first and nothing is confirmed
- * before the profile analysis; for a paid session the palette of services
- * and prices only appears once a format and a slot are chosen.
+ * visible: the free 10-minute first contact, and the paid in-depth
+ * consultation. The free call is confirmed right here (Ben, 16/12/2026):
+ * the slot, who you are, your country and two questions, no analysis
+ * needed; a prospect whose analysis is known confirms in one click. For a
+ * paid session the palette of services and prices only appears once a
+ * format and a slot are chosen.
  */
 export default async function BookingPage({
   searchParams,
@@ -45,12 +47,12 @@ export default async function BookingPage({
       <p className="text-sm font-semibold tracking-wide text-[var(--color-accent)] uppercase">Rendez-vous avec Ben · coach CISSP</p>
       <h1 className="mt-2 text-3xl font-bold text-balance">{lead ? `${lead.firstName}, prenez rendez-vous.` : "Prendre rendez-vous avec Ben."}</h1>
       <p className="mt-2 text-[var(--color-muted)]">
-        Vous choisissez votre créneau. {lead ? "Votre analyse de profil est déjà faite : le rendez-vous se confirme au clic." : "Rien n’est confirmé avant votre analyse de profil : 3 minutes, et Ben arrive au rendez-vous en sachant à qui il parle."}
+        Vous choisissez votre créneau. {lead ? "Votre analyse de profil est déjà faite : le rendez-vous se confirme au clic." : "Quelques mots sur vous, et le rendez-vous est confirmé tout de suite."}
       </p>
 
       <nav className="mt-6 grid gap-2 sm:grid-cols-2" aria-label="Type de rendez-vous">
         <Link href={`/rdv?type=gratuit${tokenParam}`} aria-current={!paid ? "page" : undefined} className={option + (!paid ? " border-ink bg-ink text-white" : " bg-white")}>
-          <span className={"flex items-center gap-1.5 text-[.72rem] font-extrabold tracking-[.1em] uppercase " + (!paid ? "text-[#7be0c8]" : "text-accent")}><Gift className="size-4" aria-hidden />Rendez-vous gratuit · 15 min</span>
+          <span className={"flex items-center gap-1.5 text-[.72rem] font-extrabold tracking-[.1em] uppercase " + (!paid ? "text-[#7be0c8]" : "text-accent")}><Gift className="size-4" aria-hidden />Rendez-vous gratuit · {DISCOVERY_CALL_MINUTES} min</span>
           <b className="display mt-1 block text-lg">Premier contact, 0 USD, sans engagement</b>
           <span className={"mt-1 block text-[.88rem] " + (!paid ? "text-[#cbd5df]" : "text-muted")}>Faire le point sur votre profil et décider de la suite.</span>
         </Link>
@@ -66,14 +68,14 @@ export default async function BookingPage({
   );
 }
 
-/** Free first contact: the slots, then the questionnaire confirms (or the click, for a known prospect). */
+/** Free first contact: the slots, then a short form confirms it (or the click, for a known prospect). */
 async function FreeSlots({ token, known }: { token?: string; known: boolean }) {
   const listing = await listSlots();
   if (!listing.available) return <Closed />;
   return (
     <section>
-      <h2 className="flex items-center gap-2 text-xl font-bold"><CalendarCheck className="size-5 shrink-0 text-[var(--color-accent)]" aria-hidden />Rendez-vous gratuit : choisissez votre créneau de 15 minutes</h2>
-      <p className="mt-1 mb-4 text-sm text-[var(--color-muted)]">Appel vidéo, en français, sans paiement. {known ? "Confirmé dès votre clic." : "Ensuite, votre analyse de profil confirme le rendez-vous."}</p>
+      <h2 className="flex items-center gap-2 text-xl font-bold"><CalendarCheck className="size-5 shrink-0 text-[var(--color-accent)]" aria-hidden />Rendez-vous gratuit : choisissez votre créneau de {DISCOVERY_CALL_MINUTES} minutes</h2>
+      <p className="mt-1 mb-4 text-sm text-[var(--color-muted)]">Appel vidéo, en français, sans paiement. {known ? "Confirmé dès votre clic." : "Confirmé dès que vous avez rempli les quelques champs sous le créneau."}</p>
       {token && known ? (
         <SlotPicker
           slots={listing.slots.map((s) => s.toISOString())}
@@ -87,10 +89,22 @@ async function FreeSlots({ token, known }: { token?: string; known: boolean }) {
         <SlotPicker
           slots={listing.slots.map((s) => s.toISOString())}
           coachTimeZone={listing.coachTimeZone}
-          submitLabel="Retenir ce créneau, puis mon profil →"
-          onBook={async ({ start, timezone }) => {
+          askContact
+          askIntake
+          submitLabel="Confirmer ce rendez-vous"
+          onBook={async ({ start, timezone, contact }) => {
             "use server";
-            return holdSlotThenProfile({ start, timezone });
+            return bookDirect({
+              firstName: contact?.firstName ?? "",
+              lastName: contact?.lastName ?? "",
+              email: contact?.email ?? "",
+              country: contact?.country ?? "",
+              experience: contact?.experience as never,
+              examGoal: contact?.examGoal as never,
+              consent: contact?.consent as true,
+              start,
+              timezone,
+            });
           }}
         />
       )}
@@ -106,7 +120,7 @@ async function PaidSteps({ format, token, known }: { format?: string; token?: st
   const tokenParam = token ? `&t=${encodeURIComponent(token)}` : "";
 
   if (formats.length === 0) {
-    return <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-900">Les consultations ouvrent bientôt. En attendant, le premier contact de 15 minutes est ouvert.</p>;
+    return <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-900">Les consultations ouvrent bientôt. En attendant, le premier contact de {DISCOVERY_CALL_MINUTES} minutes est ouvert.</p>;
   }
 
   if (!chosen) {
@@ -161,7 +175,7 @@ function Closed() {
   return (
     <div className="grid gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-900">
       <p>La réservation est momentanément fermée. Réessayez un peu plus tard.</p>
-      <p className="text-sm">En attendant, <Link href="/#evaluation" className="font-semibold underline">faites l’analyse de votre profil</Link> (3 minutes) : Ben la reçoit et vous recontacte.</p>
+      <p className="text-sm">En attendant, <Link href="/#evaluation" className="font-semibold underline">faites l’analyse de votre profil</Link> (1 minute) : Ben la reçoit et vous recontacte.</p>
     </div>
   );
 }

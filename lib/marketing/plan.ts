@@ -64,7 +64,7 @@ export function artDirectionFor(kind: MarketingKind): string {
  * leads to the analysis, with the same tracking.
  */
 export const DESTINATIONS = {
-  scanner: { label: "Analyse de profil", path: "/scanner", forModel: "l'analyse de profil gratuite (11 questions, 3 minutes) : éligibilité, délai estimé, voie conseillée" },
+  scanner: { label: "Analyse de profil", path: "/scanner", forModel: "l'analyse de profil gratuite (5 questions, 1 minute) : éligibilité, délai estimé, voie conseillée" },
   test: { label: "Test CISSP (5 questions)", path: "/test", forModel: "un test gratuit de 5 questions d'entraînement originales, au niveau et dans l'esprit du CISSP, corrigées, sans compte, en 10 minutes ; il mène ensuite à l'analyse de profil" },
   conseil: { label: "Conseil carrière", path: "/conseil", forModel: "les séances de conseil carrière de Ben (bilan de carrière, évolution vers le management ou le poste de RSSI, reconversion…), payantes, avec prise de rendez-vous en ligne" },
   cohorte: { label: "Inscription à la cohorte", path: "/", forModel: "la page du bootcamp : programme, rythme, prix selon le pays et inscription à la prochaine cohorte" },

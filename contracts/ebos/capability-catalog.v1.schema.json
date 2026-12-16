@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:examboot:ebos:contracts:production:capability-catalog:v1",
+  "title": "Catalogue des capacités de production (capability-catalog.v1)",
+  "description": "Registre déclaratif : quelle capacité, quel produit fournisseur, quel outil MCP, quelles marques servies. Une donnée, pas une permission : EBOS ne l'utilise jamais pour appeler un outil.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract", "version", "updated_on", "brands", "capabilities"],
+  "properties": {
+    "contract": {"const": "capability-catalog.v1"},
+    "version": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$"
+    },
+    "updated_on": {"type": "string", "format": "date", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+    "brands": {
+      "description": "Marques connues et produit propriétaire (seul fournisseur légitime de leurs faits publiables).",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["brand_id", "owner_product", "label"],
+        "properties": {
+          "brand_id": {"type": "string", "pattern": "^[a-z][a-z0-9_]{1,31}$"},
+          "owner_product": {"type": "string", "pattern": "^[a-z][a-z0-9_]{1,31}$"},
+          "label": {"type": "string", "minLength": 1, "maxLength": 100}
+        }
+      }
+    },
+    "capabilities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "entry_id", "capability", "provider", "serves", "state", "adaptation",
+          "inputs", "outputs", "human_validation", "publishes"
+        ],
+        "properties": {
+          "entry_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9.-]{2,63}$"},
+          "capability": {"type": "string", "pattern": "^[a-z][a-z0-9_]{1,31}$"},
+          "provider": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["product", "label", "tool"],
+            "properties": {
+              "product": {"type": "string", "pattern": "^[a-z][a-z0-9_]{1,31}$"},
+              "label": {"type": "string", "minLength": 1, "maxLength": 100},
+              "tool": {"type": "string", "pattern": "^[a-z][a-z0-9_]{1,63}$"}
+            }
+          },
+          "serves": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]{1,31}$"}
+          },
+          "state": {"enum": ["pilot", "available", "suspended", "retired"]},
+          "adaptation": {
+            "description": "Adaptation encore requise chez le fournisseur ; null si aucune.",
+            "oneOf": [{"type": "string", "minLength": 1, "maxLength": 500}, {"type": "null"}]
+          },
+          "inputs": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {"enum": ["brand-kit.v1", "production-mission.v1"]}
+          },
+          "outputs": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {"enum": ["video/mp4", "image/png", "image/webp", "application/pdf"]}
+          },
+          "human_validation": {"const": "required"},
+          "publishes": {
+            "description": "Toujours false : un fournisseur livre, il ne publie jamais pour une autre marque.",
+            "const": false
+          },
+          "notes": {"type": "string", "maxLength": 500}
+        }
+      }
+    }
+  }
+}

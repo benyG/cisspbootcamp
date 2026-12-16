@@ -195,6 +195,72 @@ export const PLAN_STATUSES = ["planned", "drafted", "requested", "done", "waitin
 export type PlanStatus = (typeof PLAN_STATUSES)[number];
 export const PLAN_STATUS_LABEL: Record<PlanStatus, string> = { planned: "Prévu", drafted: "Contenu prêt (brouillon)", requested: "Demande faite (en validation)", done: "Fait", waiting_ben: "À vous", skipped: "Abandonné", failed: "Échec" };
 
+/**
+ * Fits the model's answer to the limits of cycleOutputSchema before it is
+ * validated (EBOS #188, 14/12). The JSON schema given to Claude cannot carry
+ * lengths or counts, so a long answer (a 21st plan item, a « details » over
+ * 800 characters) failed the whole cycle, paid, every hour. Strings are cut
+ * at their limit, lists keep their first items (the plan keeps its most
+ * urgent ones), integers are rounded into their range. Unknown shapes are
+ * left as they are: cycleOutputSchema still decides.
+ */
+export function fitCycleOutput(raw: unknown): unknown {
+  if (raw && typeof raw === "object" && Array.isArray((raw as { plan?: unknown }).plan)) {
+    const plan = (raw as { plan: unknown[] }).plan;
+    if (plan.length > MAX_PLAN_ITEMS) {
+      const rank = (i: unknown) => (typeof (i as { priority?: unknown })?.priority === "number" ? (i as { priority: number }).priority : 3);
+      const kept = new Set(plan.map((item, index) => ({ item, index })).sort((a, b) => rank(a.item) - rank(b.item) || a.index - b.index).slice(0, MAX_PLAN_ITEMS).map((e) => e.index));
+      raw = { ...(raw as object), plan: plan.filter((_, index) => kept.has(index)) };
+    }
+  }
+  // Preserve the human approval boundary before cutting any model text.
+  // normalizeCycle also checks the shortened text, but a financial instruction
+  // may be present only in the discarded tail of a title or details.
+  if (raw && typeof raw === "object" && Array.isArray((raw as { plan?: unknown }).plan)) {
+    const plan = (raw as { plan: unknown[] }).plan.map((item) => {
+      if (!item || typeof item !== "object" || Array.isArray(item)) return item;
+      const p = item as Record<string, unknown>;
+      const text = [p.title, p.details].filter((v): v is string => typeof v === "string").join(" ");
+      return p.kind === "ads" || /prix|tarif|promo|remise|réduction|paiement|rembours/i.test(text)
+        ? { ...p, autonomy: "ben" }
+        : item;
+    });
+    raw = { ...(raw as object), plan };
+  }
+  return fitTo(cycleOutputSchema, raw);
+}
+
+export function cut(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const head = text.slice(0, max - 1);
+  const space = head.lastIndexOf(" ");
+  return `${space > max - 40 ? head.slice(0, space) : head}…`;
+}
+
+/** Fits a value to a zod schema's lengths, counts and ranges (see fitCycleOutput). Validation stays with the schema. */
+export function fitTo(schema: z.ZodTypeAny, value: unknown): unknown {
+  if (schema instanceof z.ZodOptional || schema instanceof z.ZodDefault) return value === undefined ? value : fitTo(schema._def.innerType, value);
+  if (schema instanceof z.ZodObject && value && typeof value === "object" && !Array.isArray(value)) {
+    const shape = schema.shape as Record<string, z.ZodTypeAny>;
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, shape[k] ? fitTo(shape[k], v) : v]));
+  }
+  if (schema instanceof z.ZodArray && Array.isArray(value)) {
+    const max = schema._def.maxLength?.value;
+    return (max === undefined ? value : value.slice(0, max)).map((v) => fitTo(schema.element, v));
+  }
+  if (schema instanceof z.ZodString && typeof value === "string") return schema.maxLength === null ? value : cut(value, schema.maxLength);
+  if (schema instanceof z.ZodNumber && typeof value === "number" && Number.isFinite(value)) {
+    const n = schema.isInt ? Math.round(value) : value;
+    return Math.min(schema.maxValue ?? n, Math.max(schema.minValue ?? n, n));
+  }
+  return value;
+}
+
+/** Where a parsed answer still fails, without any of its text (for the logs). */
+export function schemaIssues(error: z.ZodError): string {
+  return error.issues.slice(0, 8).map((i) => `${i.path.join(".") || "(racine)"} ${i.code}`).join(" ; ");
+}
+
 /** The JSON schema given to Claude (strict: every property required). */
 export const CYCLE_JSON_SCHEMA = {
   type: "object",

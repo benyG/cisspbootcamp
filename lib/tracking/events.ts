@@ -32,7 +32,9 @@ export const EVENT_NAMES = [
   "quote_requested",
   "ia_view",
   "ia_diagnostic_start",
+  "ia_diagnostic_step",
   "ia_diagnostic_submit",
+  "ia_diagnostic_result_view",
   "enterprise_view",
   "enterprise_request",
   "enterprise_won",
@@ -63,9 +65,25 @@ export const CLIENT_EVENTS: readonly EventName[] = [
   "test_page_view",
   "ia_view",
   "ia_diagnostic_start",
+  "ia_diagnostic_step",
+  "ia_diagnostic_result_view",
   "blog_view",
   "blog_article_view",
 ];
+
+/**
+ * The start a first answer implies (Ben, 16/12/2026). The browser used to
+ * send the start and the first step as two requests at once: a visitor
+ * without the cookie yet got two different ids, so starts and steps were not
+ * counted the same way. Now the first step alone is sent, and /api/track
+ * records the start with the same visitor id.
+ */
+export function impliedStart(name: EventName, step: number | null | undefined): EventName | null {
+  if (step !== 1) return null;
+  if (name === "scanner_step") return "scanner_start";
+  if (name === "ia_diagnostic_step") return "ia_diagnostic_start";
+  return null;
+}
 
 /** The seven steps of the weekly funnel, in order, with their public wording. */
 export const FUNNEL_STEPS: ReadonlyArray<{ name: EventName; label: string }> = [

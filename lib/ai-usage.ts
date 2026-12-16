@@ -73,10 +73,17 @@ export const AI_FEATURES = {
   scanner: "Message après une analyse CISSP",
   assistant: "Assistant du site",
   watch: "Veille concurrents",
+  topics: "Banque de sujets",
+  research: "Recherche sourcée des vidéos",
+  free_scenes: "Scènes libres (code par Claude)",
   invoice: "Lecture de factures",
   motion: "Scénarios d’animation",
   validator: "Agent validateur (délégation)",
   pilot: "Pilote automatique",
   cycle: "Cycle de la semaine (stratégie)",
+  agent_videographer: "Videographer (agent interne)",
+  agent_copywriter: "Copywriter (agent interne)",
+  agent_strategist: "Strategist (agent interne)",
+  agent_seo_blogger: "SEO blogger (agent interne)",
 } as const;
 export type AiFeature = keyof typeof AI_FEATURES;

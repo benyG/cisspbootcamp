@@ -4,9 +4,10 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 
 import { submitScanner, type SubmissionInput } from "@/app/(public)/scanner/actions";
-import { formatUsdCents } from "@/lib/pricing";
 import { priceLabelFor, type ScannerContext } from "@/lib/scanner/context";
-import { COUNTRIES, QUESTIONS, type Question } from "@/lib/scanner/questions";
+import { COUNTRIES, OPTIONAL_QUESTIONS, QUESTIONS, type Question } from "@/lib/scanner/questions";
+import { VERDICT_BADGES, VERDICT_HEADLINES } from "@/lib/scanner/verdict";
+import { type ScannerAnswers, assessReadiness, buildReasons } from "@/lib/scoring";
 import { track } from "@/lib/tracking/client";
 
 type Answers = Record<string, string | string[] | boolean | number>;
@@ -24,10 +25,13 @@ type Props = {
 };
 
 /**
- * One question per screen (SPECS A2). Experience opens, country closes — the
- * prototype's assessment card, in the design tokens of app/globals.css.
- * Nothing is written before the prospect has consented; on success the
- * browser goes straight to the result page.
+ * One question per screen (SPECS A2), five screens (Ben, 16/12/2026).
+ * Experience opens, country closes. The verdict then shows at once, worked
+ * out here in the browser with the pure rules of lib/scoring.ts; the contact
+ * details come under it, as what sends the full analysis, books the call or
+ * opens registration. The six optional questions sit in a block the prospect
+ * can ignore. Nothing is written before the prospect has consented; on
+ * success the browser goes on to the result page.
  */
 export function ScannerWizard({ context, utm, initialCountry, title = "Analyse de votre profil" }: Props) {
   const router = useRouter();
@@ -41,21 +45,22 @@ export function ScannerWizard({ context, utm, initialCountry, title = "Analyse d
   const isCapture = step === QUESTIONS.length;
   const question = isCapture ? null : QUESTIONS[step];
 
-  const priceLabel = useMemo(() => {
-    const country = answers.country as string | undefined;
-    if (country) return priceLabelFor(country, context.tiers);
-    // Country is asked last: until then, name both tiers rather than guess.
-    const africa = context.tiers.find((t) => t.code === "africa");
-    const intl = context.tiers.find((t) => t.code === "international");
-    if (africa && intl) return `${formatUsdCents(africa.amountUsd)} en Afrique francophone, ${formatUsdCents(intl.amountUsd)} ailleurs`;
-    return "625 USD en Afrique francophone, 1 200 USD ailleurs";
-  }, [answers.country, context.tiers]);
+  // The budget is optional and asked after the country: one price, the visitor's own.
+  const priceLabel = useMemo(() => priceLabelFor(answers.country as string | undefined, context.tiers), [answers.country, context.tiers]);
 
   const label = (q: Question) => q.label.replace("{{price}}", priceLabel).replace("{{availability}}", context.availabilityLabel);
 
+  // The verdict, from the same pure rules the server applies on submission.
+  const verdict = useMemo(() => {
+    if (!isCapture) return null;
+    const submission = toSubmission(answers) as ScannerAnswers;
+    const readiness = assessReadiness(submission);
+    return { readiness, reason: buildReasons(submission, readiness)[0] ?? "" };
+  }, [isCapture, answers]);
+
   const advance = () => setStep((s) => s + 1);
   const answerAndAdvance = (id: string, value: Answers[string]) => {
-    if (step === 0) track("scanner_start");
+    // The first answer also counts as the start (recorded by /api/track, same visitor).
     track("scanner_step", { step: step + 1, label: id });
     setAnswers((current) => ({ ...current, [id]: value }));
     // A beat so the selected state is seen before the screen changes.
@@ -84,7 +89,7 @@ export function ScannerWizard({ context, utm, initialCountry, title = "Analyse d
   return (
     <div className="overflow-hidden rounded-[22px] border border-line bg-white shadow-[var(--shadow-panel)]">
       <div className="flex flex-col gap-3 border-b border-line px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-        <strong className="display text-base">{isCapture ? "Où envoyer votre analyse ?" : title}</strong>
+        <strong className="display text-base">{isCapture ? "Votre résultat" : title}</strong>
         <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 sm:w-48" aria-label={`Étape ${step + 1} sur ${total}`}>
           <div className="h-full rounded-full bg-accent-bright transition-[width] duration-300" style={{ width: `${Math.round(((step + 1) / total) * 100)}%` }} />
         </div>
@@ -93,7 +98,7 @@ export function ScannerWizard({ context, utm, initialCountry, title = "Analyse d
       <div className="px-5 py-6 sm:px-6">
         {question && (
           <section key={question.id} className="flex flex-col gap-4">
-            <p className="text-xs font-extrabold tracking-[.08em] text-accent uppercase">Question {step + 1} sur {QUESTIONS.length} <span className="font-semibold text-muted normal-case tracking-normal">· ~{Math.max(1, Math.ceil(((QUESTIONS.length - step) * 15) / 60))} min restante{Math.ceil(((QUESTIONS.length - step) * 15) / 60) > 1 ? "s" : ""}</span></p>
+            <p className="text-xs font-extrabold tracking-[.08em] text-accent uppercase">Question {step + 1} sur {QUESTIONS.length} <span className="font-semibold text-muted normal-case tracking-normal">· résultat immédiat</span></p>
             <h2 className="display text-[1.55rem] leading-[1.18] font-black">{label(question)}</h2>
             {question.hint && <p className="-mt-1 text-[.95rem] text-muted">{question.hint}</p>}
 
@@ -177,11 +182,16 @@ export function ScannerWizard({ context, utm, initialCountry, title = "Analyse d
           </section>
         )}
 
-        {isCapture && (
+        {isCapture && verdict && (
           <section className="flex flex-col gap-3">
-            <p className="text-xs font-extrabold tracking-[.08em] text-accent uppercase">Dernière étape</p>
-            <h2 className="display text-[1.55rem] leading-[1.18] font-black">Votre résultat s&apos;affiche tout de suite.</h2>
-            <p className="-mt-1 text-[.95rem] text-muted">Et vous le recevez par e-mail. Ben le lit aussi, et revient vers vous personnellement.</p>
+            <span className={`w-fit rounded-full px-3 py-1.5 text-[.82rem] font-extrabold ${VERDICT_BADGES[verdict.readiness].tone}`}>{VERDICT_BADGES[verdict.readiness].badge}</span>
+            <h2 className="display text-[1.55rem] leading-[1.18] font-black">{VERDICT_HEADLINES[verdict.readiness]}</h2>
+            {verdict.reason && <p className="-mt-1 text-[.95rem] text-ink-2">{verdict.reason}</p>}
+
+            <div className="mt-3 rounded-[18px] border border-line bg-[#fbfffd] p-4">
+              <h3 className="display text-[1.2rem] leading-tight font-black">Recevez votre analyse complète</h3>
+              <p className="mt-1 text-[.92rem] text-muted">Votre délai réaliste jusqu’à l’examen, votre prix et la suite : vos coordonnées servent à vous envoyer l’analyse, à réserver votre appel gratuit de 10 minutes avec Ben ou à vous inscrire.</p>
+            </div>
 
             <div className="grid grid-cols-2 gap-2.5">
               <Field label="Prénom" id="fn" error={errors["contact.firstName"]}><input id="fn" autoComplete="given-name" value={contact.firstName} onChange={(e) => setContact({ ...contact, firstName: e.target.value })} className={input} /></Field>
@@ -191,6 +201,16 @@ export function ScannerWizard({ context, utm, initialCountry, title = "Analyse d
             <Field label="WhatsApp (facultatif)" id="wa" hint="Format international, ex. +221 77 123 45 67" error={errors["contact.whatsapp"]}><input id="wa" type="tel" inputMode="tel" autoComplete="tel" value={contact.whatsapp} onChange={(e) => setContact({ ...contact, whatsapp: e.target.value.replace(/[\s.-]/g, "") })} className={input} /></Field>
             <Field label="Titre de votre poste actuel (facultatif)" id="jt"><input id="jt" autoComplete="organization-title" value={contact.jobTitle} onChange={(e) => setContact({ ...contact, jobTitle: e.target.value })} className={input} /></Field>
             <Field label="Vos objectifs et vos attentes (facultatif)" id="go" hint="Quelques lignes suffisent. Ben les lit avant de vous écrire."><textarea id="go" rows={3} value={contact.goals} onChange={(e) => setContact({ ...contact, goals: e.target.value })} className={input} /></Field>
+
+            <details className="rounded-[14px] border border-line bg-white px-4 py-3">
+              <summary className="cursor-pointer font-bold">Aidez Ben à préparer votre appel <span className="font-semibold text-muted">· facultatif</span></summary>
+              <p className="mt-2 text-[.88rem] text-muted">Six questions de plus, à ignorer si vous êtes pressé. Elles affinent votre délai et Ben arrive à l’appel mieux préparé.</p>
+              <div className="mt-3 grid gap-5">
+                {OPTIONAL_QUESTIONS.map((q) => (
+                  <OptionalQuestion key={q.id} question={q} label={label(q)} value={answers[q.id]} onChange={(value) => setAnswers((c) => { const next = { ...c }; if (value === undefined) delete next[q.id]; else next[q.id] = value; return next; })} />
+                ))}
+              </div>
+            </details>
 
             <label className="flex items-start gap-3 text-sm text-ink-2">
               <input id="consent" type="checkbox" checked={contact.consent} onChange={(e) => setContact({ ...contact, consent: e.target.checked })} className="mt-1 size-5 shrink-0 accent-accent" />
@@ -205,7 +225,7 @@ export function ScannerWizard({ context, utm, initialCountry, title = "Analyse d
 
             <div className="mt-2 flex items-center justify-between gap-3">
               <button type="button" onClick={() => setStep(step - 1)} className="px-1 py-2 font-bold text-muted">← Retour</button>
-              <button type="button" onClick={submit} disabled={pending} className={primary + " disabled:opacity-60"}>{pending ? "Analyse en cours…" : "Voir mon résultat →"}</button>
+              <button type="button" onClick={submit} disabled={pending} className={primary + " disabled:opacity-60"}>{pending ? "Envoi en cours…" : "Recevoir mon analyse →"}</button>
             </div>
           </section>
         )}
@@ -214,20 +234,55 @@ export function ScannerWizard({ context, utm, initialCountry, title = "Analyse d
   );
 }
 
+/** The five answers, plus each optional one only if it was given. */
 function toSubmission(answers: Answers): SubmissionInput["answers"] {
+  const optional = Object.fromEntries(
+    OPTIONAL_QUESTIONS.map((q) => [q.id, answers[q.id]]).filter(([, value]) => value !== undefined && !(Array.isArray(value) && value.length === 0)),
+  );
   return {
     country: String(answers.country ?? ""),
     professionalStatus: answers.professionalStatus as never,
     experience: answers.experience as never,
-    domains: (answers.domains as never[]) ?? [],
     hasFourYearDegree: Boolean(answers.hasFourYearDegree),
     certifications: (answers.certifications as never[]) ?? [],
-    englishReading: Number(answers.englishReading ?? 0),
-    examAttempt: answers.examAttempt as never,
-    examGoal: answers.examGoal as never,
-    budget: answers.budget as never,
-    cohortAvailability: answers.cohortAvailability as never,
+    ...optional,
   };
+}
+
+/** One optional question, compact: tap to choose, tap again to clear. */
+function OptionalQuestion({ question, label, value, onChange }: { question: Question; label: string; value: Answers[string] | undefined; onChange: (value: Answers[string] | undefined) => void }) {
+  if (question.kind === "country") return null;
+  const list = Array.isArray(value) ? (value as string[]) : [];
+  return (
+    <fieldset className="grid gap-2">
+      <legend className="mb-2 text-[.95rem] font-bold">{label}</legend>
+      {question.kind === "multi" ? (
+        <div className="grid gap-1.5">
+          {question.options.map((option) => {
+            const checked = list.includes(option.value);
+            return (
+              <label key={option.value} className="flex cursor-pointer items-start gap-2.5 text-[.92rem]">
+                <input type="checkbox" checked={checked} onChange={() => onChange(checked ? list.filter((v) => v !== option.value) : [...list, option.value])} className="mt-0.5 size-4.5 shrink-0 accent-accent" />
+                <span>{option.label}</span>
+              </label>
+            );
+          })}
+        </div>
+      ) : (
+        <div className={question.kind === "scale" ? "grid grid-cols-5 gap-1.5" : "flex flex-wrap gap-1.5"}>
+          {question.options.map((option) => {
+            const optionValue = question.kind === "scale" ? Number(option.value) : option.value;
+            const selected = value === optionValue;
+            return (
+              <button key={option.value} type="button" aria-pressed={selected} onClick={() => onChange(selected ? undefined : optionValue)} className={"rounded-full border px-3 py-2 text-[.9rem] font-bold " + (selected ? "border-accent bg-accent-soft text-accent-ink" : "border-line bg-white")}>
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </fieldset>
+  );
 }
 
 const input = "w-full rounded-xl border border-line bg-white px-3.5 py-3 text-base outline-none focus:border-accent focus:ring-2 focus:ring-accent/25";

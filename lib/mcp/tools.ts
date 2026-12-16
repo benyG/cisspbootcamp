@@ -222,12 +222,12 @@ export const paymentsOverview = defineTool({
 export const funnelReport = defineTool({
   name: "funnel_report",
   title: "Tunnel de la semaine",
-  description: "Le tunnel CISSP/CC des 7 derniers jours comparé aux 7 précédents : étapes (visites, analyses, résultats, appels, offres, paiements), abandons par question, sources, pays, clics sur les boutons, questions de FAQ ouvertes, tests ExamBoot, pages de conseil.",
+  description: "Le tunnel CISSP/CC des 7 derniers jours comparé aux 7 précédents : étapes (visites, analyses, résultats, appels, offres, paiements), abandons par question, sources, pays, clics sur les boutons, questions de FAQ ouvertes, tests ExamBoot, pages de conseil ; et le diagnostic Bâtisseur IA (commencés, atteints par question, résultats vus, terminés avec coordonnées).",
   level: "read",
   input: z.object({}),
   run: async (_args, { now }) => {
     const r = await tunnelReport(now);
-    return { du: r.since, au: r.until, etapes: r.funnel, abandons: r.dropoff, tauxDeFinAnalyse: r.completion, questionQuiFaitPerdre: r.worstDrop, sources: r.sources, pays: r.countries, boutons: r.ctas, faq: r.faq, retours: r.returns, examboot: r.examboot, conseil: r.services };
+    return { du: r.since, au: r.until, etapes: r.funnel, abandons: r.dropoff, tauxDeFinAnalyse: r.completion, questionQuiFaitPerdre: r.worstDrop, sources: r.sources, pays: r.countries, boutons: r.ctas, faq: r.faq, retours: r.returns, examboot: r.examboot, conseil: r.services, diagnosticIa: { commences: r.ia.started, resultatsVus: r.ia.resultsSeen, termines: r.ia.submitted, parQuestion: r.ia.dropoff, questionQuiFaitPerdre: r.ia.worstDrop } };
   },
 });
 

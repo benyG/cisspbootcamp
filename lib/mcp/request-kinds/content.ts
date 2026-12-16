@@ -16,6 +16,18 @@ const sha = z.string().length(64);
 const CHANGED = "a changé depuis la demande : rien n’a été fait. Demandez à Claude de la refaire.";
 
 export const CONTENT_KINDS: Record<string, RequestKindDef> = {
+  // A video made for another brand (production-mission.v1): handed over once Ben has seen it; never published here.
+  content_brand_delivery: defineKind({
+    label: "Livraison d’une vidéo à une autre marque",
+    payload: z.object({ missionId: z.string().min(6).max(80), animationId: id, pathname: z.string().min(1).max(255) }),
+    execute: async (p) => (await import("@/lib/production/server")).deliverMission(p),
+  }),
+  // A finished video of the studio (mission 2, piste 13): Ben's validation is its publication on the networks its brand allows.
+  content_video_publish: defineKind({
+    label: "Publication d’une vidéo du studio (réseaux autorisés)",
+    payload: z.union([z.object({ animationId: id }).strict(), z.object({ longVideoId: id }).strict()]),
+    execute: async (p) => (await import("@/lib/studio/publish-server")).publishVideo(p),
+  }),
   content_post_delete: defineKind({
     label: "Suppression d’un post",
     payload: z.object({ postId: id }),

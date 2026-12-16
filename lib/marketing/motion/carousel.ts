@@ -1,5 +1,5 @@
 import { type MotionKit, drawCarouselPage } from "./draw";
-import { loadMotionFonts } from "./export";
+import { prepareKit } from "./export";
 import { jpegPdf } from "./pdf";
 import type { Storyboard } from "./storyboard";
 
@@ -11,8 +11,8 @@ export const CAROUSEL = { width: 1080, height: 1350 } as const;
  * one 1080 × 1350 page per scene, in the video's own style, assembled into
  * a PDF to post as a « document » on LinkedIn.
  */
-export async function exportCarousel(storyboard: Storyboard, kit: MotionKit): Promise<Blob> {
-  await loadMotionFonts();
+export async function exportCarousel(storyboard: Storyboard, brandKit: MotionKit): Promise<Blob> {
+  const kit = await prepareKit(brandKit);
   const canvas = document.createElement("canvas");
   canvas.width = CAROUSEL.width;
   canvas.height = CAROUSEL.height;

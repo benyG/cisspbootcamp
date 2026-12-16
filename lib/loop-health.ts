@@ -64,8 +64,8 @@ export type Verdict = "ok" | "warn" | "fail";
 
 /**
  * Whether the site wakes up as it should.
- * ok: a frequent tick (GitHub, every 15 min) within WAKE_STALE_HOURS.
- * warn: only Vercel's daily pass arrives (the GitHub workflow does not run).
+ * ok: a frequent tick (the Cloudflare scheduler every 15 min, counted « other »; or GitHub) within WAKE_STALE_HOURS.
+ * warn: only Vercel's daily pass arrives (the 15-minute scheduler does not run).
  * fail: no pass at all for longer than that.
  */
 export function wakeVerdict(state: WakeState, now: Date): { verdict: Verdict; lastFrequentAt: string | null } {
@@ -88,10 +88,10 @@ export function ago(iso: string | Date | null, now: Date): string {
 
 /** The exact steps to restart the 15-minute tick (French, for Ben). */
 export const WAKE_FIX = [
-  "github.com › dépôt cisspbootcamp › Settings › Secrets and variables › Actions › New repository secret : APP_URL = https://www.cisspbootcamp.online",
-  "Même endroit : CRON_SECRET = exactement la même valeur que la variable CRON_SECRET sur Vercel (Vercel › projet cisspbootcamp › Settings › Environment Variables).",
-  "github.com › dépôt cisspbootcamp › Actions › reminders : si un bandeau indique que le workflow est désactivé (GitHub le met en pause après 60 jours sans commit), cliquez « Enable workflow ».",
-  "Toujours dans Actions › reminders › Run workflow : lancez-le une fois à la main ; l’étape doit être verte.",
+  "dash.cloudflare.com › Workers & Pages › cisspbootcamp-scheduler › Settings › Triggers : la planification « */15 * * * * » doit être présente ; onglet Logs ou Cron Events : les derniers passages doivent être en succès.",
+  "Même Worker › Settings › Variables and Secrets : APP_URL = https://www.cisspbootcamp.online et le secret CRON_TOKEN doivent exister.",
+  "Vercel › projet cisspbootcamp › Settings › Environment Variables : CRON_EXTERNAL_SHA256 doit contenir l’empreinte SHA-256 du CRON_TOKEN du Worker (sinon le site répond 401 au Worker).",
+  "En secours : github.com › dépôt cisspbootcamp › Actions › reminders › Run workflow lance un passage à la main.",
 ];
 
 /* ------------------------------------------------------------------ */
@@ -141,7 +141,7 @@ export function loopBulletin(i: BulletinInput): BulletinLine[] {
       w.verdict === "ok"
         ? `toutes les 15 min, dernier passage ${ago(w.lastFrequentAt, now)}`
         : w.verdict === "warn"
-          ? `seul le passage quotidien de Vercel arrive (GitHub : ${ago(w.lastFrequentAt, now)}) : la boucle ne tourne qu’une fois par jour`
+          ? `seul le passage quotidien de Vercel arrive (15 min : ${ago(w.lastFrequentAt, now)}) : la boucle ne tourne qu’une fois par jour`
           : `aucun passage depuis ${ago(i.wake.lastAt, now).replace("il y a ", "")} : rien ne tourne`,
   });
 

@@ -1,0 +1,114 @@
+{
+  "contract": "cisspbootcamp.aggregate.v1",
+  "tool": "ebos_leads",
+  "generatedAt": "2027-01-11T09:00:00.000Z",
+  "window": {
+    "days": 30,
+    "from": "2026-12-12T09:00:00.000Z",
+    "to": "2027-01-11T09:00:00.000Z"
+  },
+  "excludes": "admin_and_test_accounts",
+  "minBucket": 3,
+  "created": 8,
+  "consented": 7,
+  "unsubscribed": 1,
+  "byStatus": [
+    {
+      "key": "new",
+      "count": 3
+    },
+    {
+      "key": "booked",
+      "count": 1
+    },
+    {
+      "key": "called",
+      "count": 1
+    },
+    {
+      "key": "lost",
+      "count": 1
+    },
+    {
+      "key": "nurture",
+      "count": 1
+    },
+    {
+      "key": "registered",
+      "count": 1
+    }
+  ],
+  "byHeat": {
+    "hot": 3,
+    "warm": 2,
+    "cold": 3
+  },
+  "bySource": [
+    {
+      "key": "linkedin",
+      "count": 3
+    },
+    {
+      "key": "scanner",
+      "count": 3
+    },
+    {
+      "key": "other",
+      "count": 2
+    }
+  ],
+  "byCountry": [
+    {
+      "key": "cm",
+      "count": 3
+    },
+    {
+      "key": "sn",
+      "count": 3
+    },
+    {
+      "key": "other",
+      "count": 2
+    }
+  ],
+  "byTier": [
+    {
+      "key": "africa",
+      "count": 7
+    },
+    {
+      "key": "intl",
+      "count": 1
+    }
+  ],
+  "stock": {
+    "total": 10,
+    "contactable": 7,
+    "byStatus": [
+      {
+        "key": "new",
+        "count": 3
+      },
+      {
+        "key": "lost",
+        "count": 2
+      },
+      {
+        "key": "nurture",
+        "count": 2
+      },
+      {
+        "key": "booked",
+        "count": 1
+      },
+      {
+        "key": "called",
+        "count": 1
+      },
+      {
+        "key": "registered",
+        "count": 1
+      }
+    ]
+  }
+}

@@ -32,6 +32,9 @@ export function isDue(post: { scheduledFor: Date | null; publishedAt: Date | nul
 export const SCHEDULABLE_CHANNELS = ["linkedin", "facebook", "instagram"] as const;
 const CHANNEL_NAME: Record<(typeof SCHEDULABLE_CHANNELS)[number], string> = { linkedin: "LinkedIn", facebook: "Facebook", instagram: "Instagram" };
 
+/** The claim note of a post being published; it stays if the outcome is unknown. */
+export const UNCERTAIN_PREFIX = "Issue incertaine : publication commencée le";
+
 /** Publishes the posts whose day has come. Returns how many went out. */
 export async function publishDuePosts(now = new Date()): Promise<number> {
   const posts = await prisma.marketingPost.findMany({
@@ -43,6 +46,13 @@ export async function publishDuePosts(now = new Date()): Promise<number> {
   for (const post of posts) {
     if (!isDue(post, now)) continue;
     const channel = post.channel as (typeof SCHEDULABLE_CHANNELS)[number];
+    // Claimed before publishing (EBOS P0-1): two overlapping ticks never publish it twice. If the function dies
+    // mid-way, the post keeps this note and is not retried blindly: Ben checks the network first (unknown outcome).
+    const claimed = await prisma.marketingPost.updateMany({
+      where: { id: post.id, publishedAt: null, linkedinUrn: null, publishError: null },
+      data: { publishError: `${UNCERTAIN_PREFIX} ${now.toISOString().slice(0, 16).replace("T", " ")} UTC sans confirmation : vérifiez sur ${CHANNEL_NAME[channel]} avant de la relancer.` },
+    });
+    if (!claimed.count) continue;
     try {
       let image: { bytes: Uint8Array; type: string; alt: string } | null = null;
       let video: { bytes: Uint8Array; title: string; pathname: string } | null = null;
@@ -75,7 +85,7 @@ export async function publishDuePosts(now = new Date()): Promise<number> {
         const media: MetaMedia = video ? { kind: "video", pathname: video.pathname } : image ? { kind: "image", bytes: image.bytes } : null;
         await (channel === "facebook" ? publishOnFacebook : publishOnInstagram)({ text: post.text, media }, now);
       }
-      await prisma.marketingPost.update({ where: { id: post.id }, data: { linkedinUrn: urn, publishedAt: new Date(), autoDraft: false, media: document || video ? visual : post.media ?? (image ? visual : "text") } });
+      await prisma.marketingPost.update({ where: { id: post.id }, data: { publishError: null, linkedinUrn: urn, publishedAt: new Date(), autoDraft: false, media: document || video ? visual : post.media ?? (image ? visual : "text") } });
       done++;
     } catch (error) {
       const reason = (error instanceof Error ? error.message : `Publication refusée par ${CHANNEL_NAME[channel]}.`).slice(0, 300);

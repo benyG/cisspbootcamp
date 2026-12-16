@@ -7,18 +7,19 @@ import { auditAnimationAction, generateSceneShots, makeAnimationVersions, refres
 import { narration, voiceDue, voiceUrl } from "@/lib/marketing/motion/voice";
 import type { AuditResult } from "@/lib/marketing/motion/audit";
 import { AnimationPlayer } from "@/components/admin/marketing/AnimationPlayer";
-import { ClipLibrary, clipUrl } from "@/lib/marketing/motion/clips";
+import { ClipLibrary, clipUrl, imageUrl } from "@/lib/marketing/motion/clips";
 import { MUSIC, MUSIC_KEYS, type MusicKey } from "@/lib/marketing/motion/music";
 import type { MotionKit } from "@/lib/marketing/motion/draw";
 import { stagingWarnings } from "@/lib/marketing/motion/staging";
 import { TRANSITIONS, TRANSITION_LABELS, CUT_TRANSITION, newSeed, type Transition } from "@/lib/marketing/motion/style";
 import { exportCarousel } from "@/lib/marketing/motion/carousel";
-import { saveSceneStill } from "@/lib/marketing/motion/still";
+import { saveSceneStill, sceneThumbnails } from "@/lib/marketing/motion/still";
 import { canExportMp4, exportMp4, uploadMp4 } from "@/lib/marketing/motion/export";
 import type { AnimationView, ClipView } from "@/lib/marketing/motion/server";
-import { CISSP_DOMAINS, CUT_KEYS, CUT_REASONS, type CutReason, MOTION_FORMATS, SCENE_MAX_SECONDS, SCENE_MIN_SECONDS, TONES, TONE_KEYS, type Tone, type MotionFormat, type Risk, SCENE_TYPES, TRENDS, TREND_LABEL, SHOT_MAX, clipIds, type Scene, type SceneType, type Storyboard, storyboardSchema, totalSeconds } from "@/lib/marketing/motion/storyboard";
+import { PRODUCT_SCENE_LABELS } from "@/lib/marketing/motion/product-scenes";
+import { CISSP_DOMAINS, CUT_KEYS, CUT_REASONS, type CutReason, MOTION_FORMATS, SCENE_MAX_SECONDS, SCENE_MIN_SECONDS, TONES, TONE_KEYS, type Tone, type MotionFormat, type Risk, SCENE_TYPES, TRENDS, TREND_LABEL, SHOT_MAX, clipIds, imageIds, type Scene, type AnySceneType, type SceneType, type Storyboard, storyboardSchema, totalSeconds } from "@/lib/marketing/motion/storyboard";
 
-const SCENE_LABEL: Record<SceneType, string> = { hook: "Accroche", figure: "Chiffre", list: "Liste", product: "Écran du produit", statement: "Affirmation", steps: "Parcours en étapes", messages: "Messages / notifications", beforeafter: "Avant / après", riskmatrix: "Matrice des risques", chart: "Courbe", compare: "Comparaison", timeline: "Frise", decision: "Arbre de décision", domains: "Roue des 8 domaines (CISSP)", flow: "Flux / circuit", dashboard: "Tableau de bord automatique", inbox: "Boîte de réception qui se vide", shot: "Plan filmé (premier plan)", draft: "Brouillon à valider", cta: "Appel à l'action" };
+const SCENE_LABEL: Record<AnySceneType, string> = { hook: "Accroche", figure: "Chiffre", list: "Liste", product: "Écran du produit", statement: "Affirmation", steps: "Parcours en étapes", messages: "Messages / notifications", beforeafter: "Avant / après", riskmatrix: "Matrice des risques", chart: "Courbe", compare: "Comparaison", timeline: "Frise", decision: "Arbre de décision", domains: "Roue des 8 domaines (CISSP)", flow: "Flux / circuit", dashboard: "Tableau de bord automatique", inbox: "Boîte de réception qui se vide", shot: "Plan filmé (premier plan)", draft: "Brouillon à valider", cta: "Appel à l'action", free: "Scène libre (dessinée par Claude)", fan: "Cartes d'exercice (autre marque)", graph: "Graphe du scénario (autre marque)", topology: "Topologie (autre marque)", terminal: "Terminal (autre marque)", scoreboard: "Classement (autre marque)", story: "Couche scénario (autre marque)", lesson: "Fiche d'apprentissage (autre marque)", badge: "Badge (autre marque)", levels: "Niveaux (autre marque)", categories: "Catégories (autre marque)", split: "Deux vues (autre marque)", outro: "Clôture (autre marque)" };
 const input = "rounded-lg border border-line px-3 py-2 text-base";
 const ghost = "inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold hover:border-ink disabled:opacity-50";
 const primary = "inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-50";
@@ -26,6 +27,7 @@ const primary = "inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2
 function blank(type: SceneType): Scene {
   switch (type) {
     case "hook": return { type, seconds: 3, text: "Votre accroche", keyword: "" };
+    case "free": return { type, seconds: 5, text: "Ce que l'animation montre", keyword: "", code: "" };
     case "statement": return { type, seconds: 3, text: "Votre affirmation", keyword: "" };
     case "figure": return { type, seconds: 3, value: "15 jours", label: "La légende du chiffre" };
     case "list": return { type, seconds: 4, title: "Le titre", items: ["Premier point", "Deuxième point"] };
@@ -65,6 +67,8 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
   const [sfx, setSfx] = useState<boolean>(Boolean(initial.storyboard.sfx));
   const [concept, setConcept] = useState(initial.storyboard.concept);
   const [noVoice, setNoVoice] = useState<boolean>(Boolean(initial.storyboard.noVoice));
+  const [withImages, setWithImages] = useState(true);
+  const [subtitles, setSubtitles] = useState<boolean>(Boolean(initial.storyboard.subtitles));
   // « Audit et correction » (Ben, 11/12): the verdict, and the words before the correction, to undo it.
   const [audit, setAudit] = useState<AuditResult | null>(null);
   const [beforeAudit, setBeforeAudit] = useState<Scene[] | null>(null);
@@ -74,20 +78,22 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
   const [exportable, setExportable] = useState<boolean | null>(null);
   const [pending, run] = useTransition();
 
-  const check = useMemo(() => storyboardSchema.safeParse({ scenes, ...(music !== "none" ? { music } : {}), ...(seed !== undefined ? { seed } : {}), ...(sfx ? { sfx } : {}), ...(concept ? { concept } : {}), ...(noVoice ? { noVoice } : {}) }), [scenes, music, seed, sfx, concept, noVoice]);
+  const check = useMemo(() => storyboardSchema.safeParse({ scenes, ...(music !== "none" ? { music } : {}), ...(seed !== undefined ? { seed } : {}), ...(sfx ? { sfx } : {}), ...(concept ? { concept } : {}), ...(noVoice ? { noVoice } : {}), ...(subtitles ? { subtitles } : {}) }), [scenes, music, seed, sfx, concept, noVoice, subtitles]);
   const [preview, setPreview] = useState<Storyboard>(initial.storyboard);
   useEffect(() => { if (check.success) setPreview(check.data); }, [check]);
   useEffect(() => { canExportMp4(format).then(setExportable).catch(() => setExportable(false)); }, [format]);
-  const dirty = JSON.stringify({ title, format, music, seed, sfx, concept, noVoice, scenes }) !== JSON.stringify({ title: animation.title, format: animation.format, music: animation.storyboard.music ?? "none", seed: animation.storyboard.seed, sfx: Boolean(animation.storyboard.sfx), concept: animation.storyboard.concept, noVoice: Boolean(animation.storyboard.noVoice), scenes: animation.storyboard.scenes });
+  const dirty = JSON.stringify({ title, format, music, seed, sfx, concept, noVoice, subtitles, scenes }) !== JSON.stringify({ title: animation.title, format: animation.format, music: animation.storyboard.music ?? "none", seed: animation.storyboard.seed, sfx: Boolean(animation.storyboard.sfx), concept: animation.storyboard.concept, noVoice: Boolean(animation.storyboard.noVoice), subtitles: Boolean(animation.storyboard.subtitles), scenes: animation.storyboard.scenes });
 
   // « Les deux »: the scenes' MiniMax clips, loaded as they become ready.
-  const clips = useMemo(() => new ClipLibrary(clipUrl(initial.id)), [initial.id]);
+  const clips = useMemo(() => new ClipLibrary(clipUrl(initial.id), imageUrl(initial.id)), [initial.id]);
   useEffect(() => () => clips.dispose(), [clips]);
   const known = useMemo(() => new Map<number, ClipView>([...animation.available, ...animation.clips].map((c) => [c.id, c])), [animation]);
   const [, setLoaded] = useState(0);
   useEffect(() => {
     const ids = clipIds({ scenes }).filter((cid) => known.get(cid)?.ready && !clips.has(cid));
     if (ids.length) clips.load(ids).then(() => setLoaded((n) => n + 1)).catch(() => undefined);
+    const stills = imageIds({ scenes }).filter((iid) => !clips.hasImage(iid));
+    if (stills.length) clips.loadImages(stills).then(() => setLoaded((n) => n + 1)).catch(() => undefined);
   }, [scenes, known, clips]);
   const waitingClips = clipIds({ scenes }).filter((cid) => !known.get(cid)?.ready || !clips.has(cid));
   const clipsPending = clipIds({ scenes }).some((cid) => { const c = known.get(cid); return !c || c.status === "queued" || c.status === "processing"; });
@@ -126,7 +132,7 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
   };
 
   async function save(): Promise<AnimationView | null> {
-    const r = await saveAnimation({ id: animation.id, title, format, storyboard: { scenes, ...(music !== "none" ? { music } : {}), ...(seed !== undefined ? { seed } : {}), ...(sfx ? { sfx } : {}), ...(concept ? { concept } : {}), ...(noVoice ? { noVoice } : {}), ...(animation.storyboard.voice ? { voice: animation.storyboard.voice } : {}) } });
+    const r = await saveAnimation({ id: animation.id, title, format, storyboard: { scenes, ...(music !== "none" ? { music } : {}), ...(seed !== undefined ? { seed } : {}), ...(sfx ? { sfx } : {}), ...(concept ? { concept } : {}), ...(noVoice ? { noVoice } : {}), ...(subtitles ? { subtitles } : {}), ...(animation.storyboard.voice ? { voice: animation.storyboard.voice } : {}) } });
     if (!r.ok) { setMessage({ ok: false, text: r.error }); return null; }
     setAnimation(r.animation);
     setScenes(r.animation.storyboard.scenes);
@@ -134,6 +140,7 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
     setSfx(Boolean(r.animation.storyboard.sfx));
     setConcept(r.animation.storyboard.concept);
     setNoVoice(Boolean(r.animation.storyboard.noVoice));
+    setSubtitles(Boolean(r.animation.storyboard.subtitles));
     setBeforeAudit(null);
     const voice = r.animation.storyboard.voice;
     const reread = voice && voice.text !== animation.storyboard.voice?.text;
@@ -222,13 +229,16 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
             <button type="button" disabled={pending || !check.success} className={primary} onClick={() => run(async () => {
               setMessage(null);
               if (!check.success) return;
-              const r = await auditAnimationAction({ id: animation.id, storyboard: check.data });
+              // The pictures too (rapport studio vidéo, piste 8): one small image per plan, drawn here.
+              const stills = withImages ? await sceneThumbnails(check.data, kit, format).catch(() => undefined) : undefined;
+              const r = await auditAnimationAction({ id: animation.id, storyboard: check.data, ...(stills ? { stills } : {}) });
               if (!r.ok) { setMessage({ ok: false, text: r.error }); return; }
               setAudit(r.audit);
               if (r.audit.changed) { setBeforeAudit(scenes); setScenes(r.audit.storyboard.scenes); }
             })}><SearchCheck className="size-4" aria-hidden />{pending && !audit ? "ChatGPT relit la vidéo…" : "Audit et correction"}</button>
             {beforeAudit && <button type="button" className={ghost} onClick={() => { setScenes(beforeAudit); setBeforeAudit(null); }}><Undo2 className="size-4" aria-hidden />Annuler la correction</button>}
           </div>
+          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={withImages} onChange={(e) => setWithImages(e.target.checked)} className="size-4 accent-[#17B890]" />Regarder aussi les images des plans (lisibilité, accord avec la voix, plans qui se ressemblent)</label>
           {!audit && <p className="text-xs text-muted">ChatGPT note les textes sur 4 groupes de critères (accroche et clarté, valeur et démonstration, offre et appel à l’action, confiance et ton), avant et après sa correction, et réécrit les plans qui ne portent pas. Les plans et la mise en scène ne bougent pas ; rien n’est enregistré sans vous.</p>}
           {audit && (
             <div className="flex flex-col gap-2">
@@ -270,6 +280,7 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
         <div className="flex flex-col gap-1.5 rounded-xl border border-line bg-white p-3 text-sm">
           <p className="flex items-center gap-1.5 font-semibold"><Mic className="size-4" aria-hidden />Voix off</p>
           <label className="flex items-center gap-2"><input type="checkbox" checked={!noVoice} onChange={(e) => setNoVoice(!e.target.checked)} className="size-4 accent-[#17B890]" />Lue automatiquement par MiniMax, à chaque enregistrement des textes</label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={subtitles} onChange={(e) => setSubtitles(e.target.checked)} className="size-4 accent-[#17B890]" />Sous-titres incrustés, calés sur la voix (pour ceux qui regardent sans le son)</label>
           {noVoice ? <p className="text-xs text-muted">Sans voix off : la vidéo garde sa musique et ses bruitages.</p>
             : !footage ? <p className="text-xs text-muted">MiniMax n’est pas configuré : pas de voix off possible.</p>
             : animation.storyboard.voice && !voiceDue({ ...animation.storyboard, scenes }) ? <p className="text-xs text-accent-ink">Voix off prête ({Math.round(animation.storyboard.voice.seconds)} s) : elle s’entend dans l’aperçu et sera dans le MP4.</p>
@@ -428,11 +439,13 @@ function SceneFields({ scene, onChange }: { scene: Scene; onChange: (c: Partial<
       {scene.type === "draft" && <>{field("De quoi il s’agit (titre)", scene.title, "title", 45)}<label className="flex flex-col gap-1">Le brouillon (une seule réponse, lisible)<textarea rows={3} maxLength={160} value={scene.text} onChange={(e) => onChange({ text: e.target.value } as Partial<Scene>)} className={`${input} text-sm`} /></label>{field("État (badge, ex. « À valider »)", scene.label, "label", 24)}{field("Légende (facultative)", scene.caption, "caption", 80)}</>}
       {scene.type === "shot" && <>{field("Ligne à l’écran pendant le plan (facultatif, 60 caractères)", scene.caption, "caption", 60)}<p className="text-xs text-muted">Le plan filmé occupe tout l’écran. Choisissez son plan MiniMax ou décrivez-le ci-dessous ; sans plan, l’aperçu montre un cadre « plan à générer ».</p></>}
       {scene.type === "cta" && <>{field("Phrase", scene.text, "text", 70)}{field("Bouton", scene.button, "button", 26)}{field("Adresse affichée", scene.url, "url", 48)}</>}
+      {scene.type in PRODUCT_LABELS && <p className="text-xs text-muted">Scène produit d’une autre marque : ses textes se modifient par l’outil MCP (mission de production).</p>}
     </div>
   );
 }
 
 const LEVELS = ["", "Faible", "Moyen", "Élevé"];
+const PRODUCT_LABELS = PRODUCT_SCENE_LABELS;
 
 /** The risks on the matrix: a name, a likelihood and an impact, 1 to 3 risks. */
 function RiskFields({ cells, onChange }: { cells: Risk[]; onChange: (cells: Risk[]) => void }) {
@@ -473,6 +486,7 @@ function SceneStaging({ scene, previous, last, onChange }: { scene: Scene; previ
     <details className="mt-2 rounded-lg bg-slate-50 p-2.5" open={Boolean(scene.beat || scene.audio)}>
       <summary className="cursor-pointer font-semibold">Mise en scène de ce plan</summary>
       <div className="mt-2 grid gap-2">
+        <label className="flex flex-col gap-1">Ce qu’on doit voir à ce moment, et pourquoi<textarea rows={2} maxLength={200} value={beat.see ?? ""} onChange={(e) => setBeat({ see: e.target.value || undefined })} className={`${input} text-sm`} placeholder="L’intention de l’image, écrite par le réalisateur" /></label>
         <label className="flex flex-col gap-1">Ce qui se passe à l’image<textarea rows={2} maxLength={200} value={beat.action} onChange={(e) => setBeat({ action: e.target.value })} className={`${input} text-sm`} /></label>
         <label className="flex flex-col gap-1">Ce que le spectateur découvre<input maxLength={160} value={beat.reveal} onChange={(e) => setBeat({ reveal: e.target.value })} className={input} /></label>
         <label className="flex flex-col gap-1">Ce qu’il entend (la phrase de la voix sur ce plan)

@@ -1,0 +1,60 @@
+{
+  "contract": "cisspbootcamp.aggregate.v1",
+  "tool": "ebos_revenue",
+  "generatedAt": "2027-01-11T09:00:00.000Z",
+  "window": {
+    "days": 30,
+    "from": "2026-12-12T09:00:00.000Z",
+    "to": "2027-01-11T09:00:00.000Z"
+  },
+  "currency": "USD",
+  "unit": "cents",
+  "registrations": {
+    "paidCount": 3,
+    "firstPaymentsCents": 225000,
+    "balancePaymentsCents": 60000,
+    "collectedCents": 285000,
+    "discountCents": 10000,
+    "byProgram": [
+      {
+        "key": "cissp",
+        "count": 2,
+        "collectedCents": 180000
+      },
+      {
+        "key": "cc",
+        "count": 1,
+        "collectedCents": 45000
+      }
+    ],
+    "byMethod": [
+      {
+        "key": "stripe",
+        "count": 2,
+        "collectedCents": 180000
+      },
+      {
+        "key": "netticket",
+        "count": 1,
+        "collectedCents": 45000
+      }
+    ]
+  },
+  "pendingManual": {
+    "count": 1,
+    "amountCents": 45000
+  },
+  "balancesDue": {
+    "count": 1,
+    "amountCents": 60000
+  },
+  "consulting": {
+    "paidCount": 1,
+    "collectedCents": 6000
+  },
+  "enterpriseDeposits": {
+    "paidCount": 1,
+    "collectedCents": 150000
+  },
+  "totalCollectedCents": 441000
+}

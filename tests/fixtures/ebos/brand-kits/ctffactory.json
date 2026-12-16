@@ -1,0 +1,79 @@
+{
+  "contract": "brand-kit.v1",
+  "brand_id": "ctffactory",
+  "version": "0.1.0-synthetic",
+  "updated_on": "2026-12-15",
+  "palette": {
+    "background": "#010302",
+    "surface": "#0B1410",
+    "text": "#E8F5EC",
+    "muted": "#7F9A8A",
+    "accent": "#0AFF63",
+    "accent_alt": "#05C34B",
+    "default_mode": "dark",
+    "variants": {
+      "light": {
+        "background": "#FFFFFF",
+        "text": "#0B1410",
+        "accent": "#0A9E4B"
+      }
+    }
+  },
+  "typography": {
+    "display": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-bold.woff2",
+      "license": "OFL-1.1"
+    },
+    "body": {
+      "family": "Inter",
+      "url": "https://assets.example.org/fonts/inter-regular.woff2",
+      "license": "OFL-1.1"
+    },
+    "mono": {
+      "family": "JetBrains Mono",
+      "url": "https://assets.example.org/fonts/jetbrains-mono.woff2",
+      "license": "OFL-1.1"
+    }
+  },
+  "logos": [
+    {
+      "usage": "primary",
+      "format": "svg",
+      "url": "https://assets.example.org/ctffactory/logo.svg",
+      "background": "dark"
+    },
+    {
+      "usage": "small",
+      "format": "png",
+      "url": "https://assets.example.org/ctffactory/logo-small.png",
+      "background": "any"
+    }
+  ],
+  "photo_style": "Exemple synthétique : postes de travail sombres, terminaux, lumière verte discrète, aucun visage identifiable.",
+  "video_style": "Exemple synthétique : rythme net, texte à l'écran lisible sans le son, transitions courtes, fin sur le logo.",
+  "voice": {
+    "tone": "Exemple synthétique : direct, technique, sans exagération.",
+    "register": "« nous », vouvoiement",
+    "languages": [
+      "en",
+      "fr"
+    ]
+  },
+  "forbidden": {
+    "claims": [
+      "gain de temps non prouvé",
+      "conformité réglementaire garantie",
+      "statistique sans source",
+      "prix hors catalogue"
+    ],
+    "expressions": [
+      "hacker en capuche"
+    ],
+    "representations": [
+      "personnes réelles sans accord"
+    ]
+  },
+  "signature": "CTFFactory — Services ExamBoot (exemple synthétique)",
+  "cta_url": "https://ctffactory.example.org/"
+}

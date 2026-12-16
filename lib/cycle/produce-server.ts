@@ -61,7 +61,7 @@ export async function produceAndSchedule(input: ProduceInput, now = new Date()):
     prisma.actionLog.count({ where: { type: MCP_AUTOPUBLISH_LOG, createdAt: { gte: new Date(now.getTime() - WEEK_MS) } } }),
   ]);
   const why =
-    settings.mode !== "on" || !automationRuns(guardrails, "autoPublish") ? "la publication autonome n'est pas active dans la Tour de contrôle"
+    settings.mode !== "on" || !automationRuns(guardrails, "autoPublish") ? "la publication autonome n'est pas active dans Pilotage › Aujourd'hui"
     : !settings[audience] ? `la publication autonome n'est pas autorisée pour ${audience === "ia" ? "le Bâtisseur IA" : "les bootcamps CISSP et CC"}`
     : lastWeek >= settings.maxPerWeek ? `le quota de ${settings.maxPerWeek} post(s) programmés seuls par semaine est atteint`
     : null;

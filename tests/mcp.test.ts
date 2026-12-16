@@ -6,6 +6,8 @@ import { z } from "zod/v4";
 const db = vi.hoisted(() => ({
   mcpClient: { count: vi.fn(async () => 0), create: vi.fn(async () => ({})), findUnique: vi.fn(async () => null as unknown), update: vi.fn(async () => ({})), deleteMany: vi.fn(async () => ({})) },
   mcpToken: { findUnique: vi.fn(async () => null as unknown), update: vi.fn(async () => ({})), createMany: vi.fn(async () => ({})), deleteMany: vi.fn(async () => ({})), create: vi.fn(async () => ({})) },
+  // The aggregate allowlist (EBOS 2D): nobody listed here.
+  siteSetting: { findUnique: vi.fn(async () => null as unknown), upsert: vi.fn(async () => ({})), deleteMany: vi.fn(async () => ({})) },
   $transaction: vi.fn(async () => []),
 }));
 vi.mock("@/lib/db", () => ({ prisma: db }));
@@ -56,6 +58,8 @@ describe("MCP OAuth storage", () => {
   it("registers a public client and refuses a foreign http redirect", async () => {
     const out = await registerClient({ redirect_uris: ["https://claude.ai/api/mcp/auth_callback"], client_name: "Claude" }, now);
     expect(out).toMatchObject({ client_name: "Claude", token_endpoint_auth_method: "none" });
+    // The pilot's name is reserved (EBOS audit).
+    expect(await registerClient({ redirect_uris: ["https://claude.ai/api/mcp/auth_callback"], client_name: "Pilote automatique" }, now)).toMatchObject({ client_name: "Pilote automatique (application MCP)" });
     expect("client_secret" in out).toBe(false);
     expect(await registerClient({ redirect_uris: ["http://evil.example/cb"] }, now)).toMatchObject({ error: "invalid_redirect_uri" });
     db.mcpClient.count.mockResolvedValueOnce(30);
@@ -91,7 +95,7 @@ describe("MCP OAuth storage", () => {
 
   it("accepts only live access tokens of authorised clients", async () => {
     db.mcpToken.findUnique.mockResolvedValueOnce({ kind: "access", clientId: "mcp_x", expiresAt: later, client: { name: "Claude", authorizedAt: now, lastUsedAt: now } });
-    expect(await verifyAccessToken("t", now)).toEqual({ clientId: "mcp_x", name: "Claude" });
+    expect(await verifyAccessToken("t", now)).toEqual({ clientId: "mcp_x", name: "Claude", aggregate: false });
     db.mcpToken.findUnique.mockResolvedValueOnce({ kind: "access", clientId: "mcp_x", expiresAt: now, client: { name: "Claude", authorizedAt: now, lastUsedAt: now } });
     expect(await verifyAccessToken("t", now)).toBeNull();
     db.mcpToken.findUnique.mockResolvedValueOnce({ kind: "refresh", clientId: "mcp_x", expiresAt: later, client: { name: "Claude", authorizedAt: now, lastUsedAt: now } });

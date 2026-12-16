@@ -2,7 +2,7 @@ import { Filter } from "lucide-react";
 import Link from "next/link";
 
 import { SeeAlso } from "@/components/admin/SeeAlso";
-import { QUESTIONS } from "@/lib/scanner/questions";
+import { ALL_QUESTIONS } from "@/lib/scanner/questions";
 import { tunnelReport } from "@/lib/tracking/report";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +18,7 @@ const delta = (n: number | null) => (n === null ? "" : n >= 0 ? `+${n} %` : `${n
 export default async function TunnelPage() {
   const report = await tunnelReport();
   const fmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" });
-  const label = (id: string) => QUESTIONS.find((q) => q.id === id)?.label.replace(/\{\{.*?\}\}/g, "…") ?? id;
+  const label = (id: string) => ALL_QUESTIONS.find((q) => q.id === id)?.label.replace(/\{\{.*?\}\}/g, "…") ?? id;
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-8">

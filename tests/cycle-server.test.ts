@@ -1,8 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const store = vi.hoisted(() => ({ cycle: null as null | Record<string, unknown>, settings: { mode: "trial" } as Record<string, unknown> }));
+const store = vi.hoisted(() => ({ cycle: null as null | Record<string, unknown>, settings: { mode: "trial" } as Record<string, unknown>, leases: new Map<string, { key: string; value: unknown; updatedAt: Date }>() }));
 const db = vi.hoisted(() => ({
-  siteSetting: { findUnique: vi.fn(async ({ where }: { where: { key: string } }) => (where.key === "cycle" ? { value: store.settings } : null)), upsert: vi.fn(async () => ({})) },
+  siteSetting: {
+    findUnique: vi.fn(async ({ where }: { where: { key: string } }) => (where.key === "cycle" ? { value: store.settings } : store.leases.get(where.key) ?? null)),
+    upsert: vi.fn(async () => ({})),
+    // The leases (lib/leases.ts) on site_settings' primary key: a second create fails as MySQL would.
+    create: vi.fn(async ({ data }: { data: { key: string; value: unknown } }) => {
+      if (store.leases.has(data.key)) throw Object.assign(new Error("Unique constraint"), { code: "P2002" });
+      store.leases.set(data.key, { ...data, updatedAt: new Date() });
+      return {};
+    }),
+    updateMany: vi.fn(async ({ where, data }: { where: { key: string; updatedAt: Date }; data: { value: unknown } }) => {
+      const row = store.leases.get(where.key);
+      if (!row || row.updatedAt !== where.updatedAt) return { count: 0 };
+      store.leases.set(where.key, { ...row, value: data.value, updatedAt: new Date(row.updatedAt.getTime() + 1) });
+      return { count: 1 };
+    }),
+    deleteMany: vi.fn(async ({ where }: { where: { key: string } }) => ({ count: store.leases.delete(where.key) ? 1 : 0 })),
+  },
   weeklyCycle: {
     findUnique: vi.fn(async () => (store.cycle ? { id: 1, status: "active", createdAt: new Date(), updatedAt: new Date(), ...store.cycle } : null)),
     findFirst: vi.fn(async () => null),
@@ -43,6 +59,7 @@ const reply = (o: unknown) => ({ stop_reason: "end_turn", content: [{ type: "tex
 
 beforeEach(() => {
   vi.clearAllMocks();
+  store.leases.clear();
   store.cycle = null;
   store.settings = { mode: "trial" };
   process.env.ANTHROPIC_API_KEY = "test";
@@ -101,6 +118,55 @@ describe("writing the week's cycle (Ben, 08/12)", () => {
     store.settings = { mode: "off" };
     expect(await generateCycle(new Date())).toMatchObject({ ok: false, error: expect.stringContaining("arrêté") });
     expect(store.cycle).toBeNull();
+  });
+
+  it("never writes the same week twice at once (EBOS P0-1)", async () => {
+    let release: () => void = () => undefined;
+    create.mockImplementationOnce(() => new Promise((r) => { release = () => r(reply(answer)); }));
+    const first = generateCycle(new Date("2026-12-07T07:00:00Z"));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(await generateCycle(new Date("2026-12-07T07:01:00Z"), undefined, { byBen: true })).toMatchObject({ ok: false, error: expect.stringContaining("déjà en cours") });
+    release();
+    expect(await first).toMatchObject({ ok: true });
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(store.leases.has("lease:cycle:write:2026-12-07")).toBe(false);
+  });
+
+  it("after a failure, the cron backs off an hour with the reason logged; Ben's click does not wait", async () => {
+    create.mockResolvedValueOnce({ stop_reason: "refusal", content: [], usage: {} });
+    expect(await runCycle(new Date("2026-12-07T07:00:00Z"))).toBe("failed");
+    expect(db.actionLog.create).toHaveBeenCalledWith({ data: { type: "cycle_failed", payload: expect.objectContaining({ weekKey: "2026-12-07", by: "cron" }) } });
+    // The next ticks of the hour: no new paid call.
+    expect(await runCycle(new Date("2026-12-07T07:15:00Z"))).toBe("busy");
+    expect(await generateCycle(new Date("2026-12-07T07:20:00Z"))).toMatchObject({ ok: false, error: expect.stringContaining("nouvel essai automatique") });
+    expect(create).toHaveBeenCalledTimes(1);
+    create.mockResolvedValue(reply(answer));
+    expect(await generateCycle(new Date("2026-12-07T07:30:00Z"), undefined, { byBen: true })).toMatchObject({ ok: true });
+    // An hour later, the cron would have tried again by itself.
+    store.cycle = null;
+    expect(await runCycle(new Date("2026-12-07T08:31:00Z"))).toBe("written");
+  });
+
+  it("counts the cron's failures, not Ben's, toward the ceiling of automatic attempts (EBOS #188)", async () => {
+    create.mockResolvedValueOnce({ stop_reason: "refusal", content: [], usage: {} });
+    await generateCycle(new Date("2026-12-07T07:00:00Z"));
+    expect(db.siteSetting.upsert).toHaveBeenCalledWith(expect.objectContaining({ where: { key: "auto-fail:cycle:2026-12-07" } }));
+    vi.clearAllMocks();
+    store.leases.clear();
+    create.mockResolvedValueOnce({ stop_reason: "refusal", content: [], usage: {} });
+    await generateCycle(new Date("2026-12-07T07:00:00Z"), undefined, { byBen: true });
+    expect(db.siteSetting.upsert).not.toHaveBeenCalledWith(expect.objectContaining({ where: { key: "auto-fail:cycle:2026-12-07" } }));
+  });
+
+  it("after three automatic failures in the week, the cron makes no paid call; Ben still can", async () => {
+    store.leases.set("auto-fail:cycle:2026-12-07", { key: "auto-fail:cycle:2026-12-07", value: { failures: 3, lastAt: "2026-12-07T09:00:00.000Z" }, updatedAt: new Date() });
+    expect(await runCycle(new Date("2026-12-07T12:00:00Z"))).toBe("paused");
+    expect(await generateCycle(new Date("2026-12-07T13:00:00Z"))).toMatchObject({ ok: false, error: expect.stringContaining("suspendus") });
+    expect(create).not.toHaveBeenCalled();
+    create.mockResolvedValue(reply(answer));
+    expect(await generateCycle(new Date("2026-12-07T13:05:00Z"), undefined, { byBen: true })).toMatchObject({ ok: true });
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(db.siteSetting.deleteMany).toHaveBeenCalledWith({ where: { key: "auto-fail:cycle:2026-12-07" } });
   });
 
   it("from the cron: waits for Monday morning, writes once, then only measures", async () => {

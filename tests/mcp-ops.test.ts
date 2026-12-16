@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => ({
-  siteSetting: { findUnique: vi.fn(async () => null as unknown), upsert: vi.fn(async () => ({})) },
+  siteSetting: { findUnique: vi.fn(async () => null as unknown), create: vi.fn(async () => ({})), update: vi.fn(async () => ({})), upsert: vi.fn(async () => ({})) },
   actionLog: { findMany: vi.fn(async () => [] as unknown[]), create: vi.fn(async () => ({})) },
   googleCredential: { findUnique: vi.fn(async () => null as unknown), update: vi.fn(async () => ({})) },
   availabilityRule: { findMany: vi.fn(async () => [] as unknown[]), findUnique: vi.fn(async () => null as unknown), create: vi.fn(async () => ({ id: 8 })), delete: vi.fn(async () => ({})) },
@@ -20,7 +20,7 @@ const db = vi.hoisted(() => ({
     findUnique: vi.fn(async () => null as unknown),
     update: vi.fn(async () => ({})),
   },
-  $transaction: vi.fn(async (ops: unknown) => ops),
+  $transaction: vi.fn(async (ops: unknown): Promise<unknown> => (typeof ops === "function" ? (ops as (tx: unknown) => unknown)(db) : ops)),
 }));
 vi.mock("@/lib/db", () => ({ prisma: db }));
 // Delegation is tested in tests/mcp-delegation.test.ts: here every request waits for Ben.

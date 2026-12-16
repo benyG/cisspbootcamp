@@ -45,7 +45,7 @@ describe("MCP write tools", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("is lot 2: write level, object schemas without top-level unions", () => {
-    expect(WRITE_TOOLS.length).toBe(19);
+    expect(WRITE_TOOLS.length).toBe(23);
     expect(WRITE_TOOLS.every((t) => t.level === "write")).toBe(true);
     for (const t of toolListing(WRITE_TOOLS)) {
       expect(t.inputSchema.type).toBe("object");
@@ -111,8 +111,9 @@ describe("MCP write tools", () => {
     expect(db.marketingPost.update).toHaveBeenCalledWith({ where: { id: 1 }, data: { scheduledFor: new Date("2026-11-12T00:00:00Z"), scheduledImageId: null, scheduledAnimationId: null, publishError: null, autoDraft: false } });
   });
 
-  it("promo_codes checks its fields and switches a code off", async () => {
-    expect((await call("promo_codes", { action: "create_partner", code: "x", label: "P", percent: 10 })).error).toBe(true);
+  it("promo_codes only switches a code off; creating or activating one is a request for Ben", async () => {
+    expect((await call("promo_codes", { action: "create_partner", code: "partner10", label: "P", percent: 10 })).error).toBe(true);
+    expect((await call("promo_codes", { action: "activate", code: "partner10" })).error).toBe(true);
     db.promoCode.findUnique.mockResolvedValueOnce({ id: 2, code: "PARTNER10", active: true });
     expect((await call("promo_codes", { action: "deactivate", code: "partner10" })).text).toContain("désactivé");
     expect(db.promoCode.update).toHaveBeenCalledWith({ where: { id: 2 }, data: { active: false } });

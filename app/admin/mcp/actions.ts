@@ -11,11 +11,17 @@ import { loadGrants, saveGrants } from "@/lib/blog-agent-server";
 import { SCOPE_KEYS } from "@/lib/blog-permissions";
 import { authorizeSchema, redirectWith } from "@/lib/mcp/oauth";
 import { findClient, issueCode, revokeClient } from "@/lib/mcp/oauth-server";
+import { setAggregateClient } from "@/lib/mcp/aggregate-access";
 import { prisma } from "@/lib/db";
 import { DEFAULT_DAILY_CAP, LEVELS, type Level, MAX_DAILY_CAP, chosenLevel } from "@/lib/mcp/delegation";
-import { loadDelegation, saveDelegation } from "@/lib/mcp/delegation-server";
+import { LOWERED_KEY, loadDelegation, saveDelegation } from "@/lib/mcp/delegation-server";
+import { confirmEnrollment, disableApproval, startEnrollment } from "@/lib/mcp/approval";
+import { qrSvg } from "@/lib/qr";
 import { REQUEST_KINDS, decideRequest } from "@/lib/mcp/requests";
 import { editRequest } from "@/lib/mcp/request-edit";
+import { setEmailSupervisor } from "@/lib/mcp/email-supervision";
+import { setRequestSupervisor } from "@/lib/mcp/request-supervisors";
+import { setProductionAgent } from "@/lib/production/permission";
 
 async function requireAdmin() {
   const session = await auth();
@@ -35,7 +41,12 @@ async function readRequest(formData: FormData) {
 export async function approveMcpAccess(formData: FormData) {
   await requireAdmin();
   const req = await readRequest(formData);
-  const code = await issueCode({ clientId: req.client_id, redirectUri: req.redirect_uri, codeChallenge: req.code_challenge, readOnly: formData.get("access") !== "full" });
+  const access = formData.get("access");
+  // « Agrégats seulement » (EBOS 2D): listed before the code exists, so a failure never leaves it wider.
+  if (access === "aggregate") await setAggregateClient(req.client_id, true);
+  const code = await issueCode({ clientId: req.client_id, redirectUri: req.redirect_uri, codeChallenge: req.code_challenge, readOnly: access !== "full" });
+  // Re-authorized with more access: unlisted only once the new code exists (until then it stays restricted).
+  if (access !== "aggregate") await setAggregateClient(req.client_id, false);
   redirect(redirectWith(req.redirect_uri, { code, state: req.state }));
 }
 
@@ -54,13 +65,19 @@ export async function disconnectMcpClient(formData: FormData) {
   redirect("/admin/mcp?ok=" + encodeURIComponent("Application déconnectée."));
 }
 
+/** The version of the request on Ben's screen (EBOS recette): what he read is what runs. */
+function shownVersion(formData: FormData): number | undefined {
+  const v = Number(formData.get("revisions"));
+  return Number.isInteger(v) && v >= 0 ? v : undefined;
+}
+
 /** "Valider" or "Refuser" on a request Claude prepared (lot 3): only then does it run. */
 export async function decideMcpRequestAction(formData: FormData) {
   await requireAdmin();
   const requestId = Number(formData.get("requestId"));
   const approve = formData.get("decision") === "approve";
   if (!Number.isInteger(requestId) || requestId <= 0) redirect("/admin/mcp/demandes");
-  const result = await decideRequest(requestId, approve);
+  const result = await decideRequest(requestId, approve, new Date(), "ben", shownVersion(formData), { via: "admin" });
   revalidatePath("/admin");
   revalidatePath("/admin/mcp/demandes");
   redirect(`/admin/mcp/demandes?${result.ok ? "ok" : "erreur"}=${encodeURIComponent(`Demande n°${requestId} : ${result.ok ? result.message : result.error}`)}`);
@@ -79,9 +96,48 @@ export async function saveDelegationAction(formData: FormData) {
   const before = await loadDelegation();
   const saved = await saveDelegation({ levels: Object.fromEntries(Object.entries(levels).filter(([, l]) => l !== "ben")), dailyCap });
   await prisma.actionLog.create({ data: { type: "mcp_delegation_saved", payload: { before, after: saved } } });
+  // Ben has seen the levels brought down on 16/12: the notice goes.
+  await prisma.siteSetting.deleteMany({ where: { key: LOWERED_KEY } }).catch(() => undefined);
   revalidatePath("/admin/mcp/delegation");
   const delegated = Object.keys(saved.levels).length;
   redirect("/admin/mcp/delegation?ok=" + encodeURIComponent(delegated ? `Délégation enregistrée : ${delegated} type${delegated > 1 ? "s" : ""} de demande délégué${delegated > 1 ? "s" : ""}, ${saved.dailyCap} par jour au plus.` : "Délégation enregistrée : tout passe par vous."));
+}
+
+export type EnrollmentState = { secret: string; qr: string } | { error: string } | null;
+
+/**
+ * « Activer » / « Réinitialiser » the code validation (VALIDATION-CONVERSATION §3.1):
+ * a new secret, returned once to this page (never in a URL), as a QR code and
+ * in clear. It approves nothing until Ben types a first code from it.
+ */
+export async function startApprovalAction(): Promise<EnrollmentState> {
+  await requireAdmin();
+  try {
+    const { secret, uri } = await startEnrollment("Prise MCP");
+    return { secret, qr: qrSvg(uri) };
+  } catch (error) {
+    console.error("[mcp] approval enrollment", error instanceof Error ? error.message : error);
+    return { error: "Impossible de créer le code : la clé de chiffrement du serveur (GOOGLE_TOKEN_ENCRYPTION_KEY) manque ou est invalide." };
+  }
+}
+
+const delegationPage = (key: "ok" | "erreur", text: string) => redirect(`/admin/mcp/delegation?${key}=${encodeURIComponent(text)}#code`);
+
+export async function confirmApprovalAction(formData: FormData) {
+  await requireAdmin();
+  const code = z.string().trim().regex(/^\d{6}$/).safeParse(formData.get("code"));
+  if (!code.success) delegationPage("erreur", "Tapez les 6 chiffres affichés par l’application.");
+  const out = await confirmEnrollment(code.data!);
+  revalidatePath("/admin/mcp/delegation");
+  if (!out.ok) delegationPage("erreur", out.error);
+  delegationPage("ok", "Validation par code activée : vos agents peuvent maintenant vous demander votre code pour les demandes « Avec mon oui ».");
+}
+
+export async function disableApprovalAction() {
+  await requireAdmin();
+  await disableApproval();
+  revalidatePath("/admin/mcp/delegation");
+  delegationPage("ok", "Validation par code désactivée : les demandes « Avec mon oui » attendent votre clic dans Demandes.");
 }
 
 /** « Blog et SEO » (Ben, 11/12/2026): who may read, write, publish… on which blog. Effective at the agent's next call. */
@@ -109,14 +165,48 @@ export async function editMcpRequestAction(formData: FormData) {
   const requestId = Number(formData.get("requestId"));
   if (!Number.isInteger(requestId) || requestId <= 0) redirect("/admin/mcp/demandes");
   const values = Object.fromEntries([...formData.entries()].filter(([k]) => k.startsWith("f:")).map(([k, v]) => [k.slice(2), String(v)]));
-  const edited = await editRequest(requestId, values);
+  const edited = await editRequest(requestId, values, new Date(), shownVersion(formData));
   if (!edited.ok) redirect(`/admin/mcp/demandes?erreur=${encodeURIComponent(`Demande n°${requestId} : ${edited.error}`)}`);
   if (formData.get("then") !== "approve") {
     revalidatePath("/admin/mcp/demandes");
     redirect(`/admin/mcp/demandes?ok=${encodeURIComponent(`Demande n°${requestId} : ${edited.message}`)}`);
   }
-  const result = await decideRequest(requestId, true);
+  const result = await decideRequest(requestId, true, new Date(), "ben", edited.revisions, { via: "admin" });
   revalidatePath("/admin");
   revalidatePath("/admin/mcp/demandes");
   redirect(`/admin/mcp/demandes?${result.ok ? "ok" : "erreur"}=${encodeURIComponent(`Demande n°${requestId} : ${result.ok ? `modifiée puis validée. ${result.message}` : result.error}`)}`);
+}
+
+/** Only the authenticated administrator can grant cross-agent email supervision. */
+/** One click on a connected application (Ben, 16/12): from its next tool call, it may amend and refuse other agents' requests. */
+export async function saveRequestSupervisorAction(formData: FormData) {
+  await requireAdmin();
+  const clientId = String(formData.get("clientId") ?? "");
+  const enabled = formData.get("enabled") === "yes";
+  const client = await prisma.mcpClient.findUnique({ where: { clientId }, select: { authorizedAt: true, readOnly: true } });
+  if (!client?.authorizedAt || client.readOnly) redirect("/admin/mcp?ok=" + encodeURIComponent("Application non autorisée en lecture et actions."));
+  await setRequestSupervisor(clientId, enabled);
+  revalidatePath("/admin/mcp");
+  redirect("/admin/mcp?ok=" + encodeURIComponent(enabled ? "Supervision des demandes accordée : elle s'applique dès le prochain appel de l'agent." : "Supervision des demandes retirée."));
+}
+
+export async function saveEmailSupervisorAction(formData: FormData) {
+  await requireAdmin();
+  const clientId = String(formData.get("clientId") ?? "");
+  const enabled = formData.get("enabled") === "yes";
+  const client = await prisma.mcpClient.findUnique({ where: { clientId }, select: { authorizedAt: true, readOnly: true } });
+  if (!client?.authorizedAt || client.readOnly) redirect("/admin/mcp?ok=" + encodeURIComponent("Application non autorisée en lecture et actions."));
+  await setEmailSupervisor(clientId, enabled);
+  revalidatePath("/admin/mcp");
+  redirect("/admin/mcp?ok=" + encodeURIComponent(enabled ? "Supervision des courriels accordée." : "Supervision des courriels retirée."));
+}
+
+/** Only the authenticated administrator can let an agent produce for another brand (EBOS missions); never an aggregates client. */
+export async function saveProductionAgentAction(formData: FormData) {
+  await requireAdmin();
+  const clientId = String(formData.get("clientId") ?? "");
+  const enabled = formData.get("enabled") === "yes";
+  const r = await setProductionAgent(clientId, enabled);
+  revalidatePath("/admin/mcp");
+  redirect("/admin/mcp?ok=" + encodeURIComponent(!r.ok ? r.error : enabled ? "Production pour une autre marque accordée." : "Production pour une autre marque retirée."));
 }

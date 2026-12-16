@@ -63,13 +63,17 @@ Les outils appellent les mêmes fonctions que l'admin, avec la même validation 
 | `edit_post` | Modifier un post non publié (le lien suivi reste) | Studio |
 | `schedule_post` | Programmer ou déprogrammer un post (LinkedIn, Facebook ou Instagram, selon son canal) avec son visuel : `imageId` (photo), `animationId` (vidéo) ou `carousel` (le PDF de la vidéo, LinkedIn) | Studio › Programmer |
 | `produce_and_schedule` | Le circuit complet d'un post, comme l'agent interne du cycle : contrôles, relecture par Claude, visuel choisi et fabriqué (photo, vidéo avec voix off et musique, carrousel), programmation. Programme seul seulement dans l'autonomie réglée dans la Tour de contrôle ; sinon le post est rendu complet et attend Ben. Vidéo : rappeler l'outil quand le rendu est prêt | Cycle › Publication autonome |
-| `promo_codes` | Code partenaire, codes de parrainage, activer / désactiver | Codes promo |
+| `promo_codes` | Désactiver un code (créer ou activer un code passe par `request_promo_code`, 16/12) | Codes promo |
 | `ad_campaigns` | Créer une campagne suivie, dépense, terminer / réactiver | Pub payante |
 | `cohorts` | Créer, modifier, cocher une étape de campagne | Cohortes |
 | `set_playbook_mode` | Actif, essai ou arrêté | Playbooks |
 | `analyst` | Retenir, écarter, effacer, marquer fait, relancer l'analyse | Analyste |
 | `send_test_email` | E-mail de test à Ben uniquement | Santé des intégrations |
 | `animations` | Vidéos animées : scénario (IA) depuis un post ou une consigne, option « Les deux » (clips MiniMax en fond de 1 à 3 scènes), modification des scènes, voix off (`voice`), rendu MP4 sans personne (avec le carrousel PDF), statut et liens. `create` avec `postId` et `render: true` = « Produire la vidéo finale » : plans MiniMax, voix off et montage enchaînés par l'application, MP4 prêt en 5 à 10 minutes (suivre avec `get`). Rien n'est publié ici : `schedule_post` ou `produce_and_schedule` | Marketing › Animation |
+| `brands` | Marques et chartes du studio : liste, charte en service (fichier `studio-charter.v1` : `brand_kit` et `studio_profile`), import d'une nouvelle version (toujours en attente de Ben), faits publiables d'une marque. Une mission peut ne joindre que l'empreinte de sa charte enregistrée ; `animations create` avec `brand` produit pour une marque enregistrée hors mission | Marques |
+| `topics` | Banque de sujets de chaque marque : chaque idée collectée gardée avec ses sources, sa note, son orientation produit (aucune, légère, appuyée) et son statut. Collecte du lundi (Search Console, tendances Google, flux RSS de la marque, Google News, veille) par Claude, ou à la demande (`collect`). Flux RSS par marque (`feeds`, `feed_add`, `feed_remove`). Les idées de `suggest_post_topics` y sont gardées aussi | Sujets |
+| `long_videos` | Vidéos longues 16:9 (5 à 15 min) pour YouTube : recherche sourcée et plan des chapitres avec devis (`plan`), correction du plan (`plan_edit`), un scénario par chapitre (`write`), rendu chapitre par chapitre après acceptation du coût puis assemblage sans réencodage (`render`), chapitres YouTube dans la description (`get`) | Studio vidéo |
+| `studio_produce` | Une instruction, une vidéo prête à publier : recherche, scénario, scènes libres, plans filmés et voix dans le budget de la marque, contrôles gratuits, rendu, textes de publication par réseau, puis une seule demande de validation (la validation publie). Avec `minutes`, une vidéo longue enchaînée seule | Studio vidéo |
 
 Les outils et les boutons de l'admin appellent le même code (`lib/admin-ops/`, `lib/marketing/studio.ts`, `lib/marketing/schedule.ts`).
 
@@ -88,7 +92,10 @@ Chaque outil vérifie ce qu'il peut, écrit en clair ce qui va se passer et cré
 | `request_cohort_send` | Documents de préparation ou invitations aux séances, aux inscrits payés | Cohorte › Documents, Sessions |
 | `request_price_change` | Change le montant d'un programme pour un palier | Paramètres › Prix |
 | `request_deletion` | Supprime un prospect (RGPD) ou une cohorte vide ou dont les inscrits sont déplacés | Fiche › Supprimer, Cohorte › Supprimer |
-| `list_requests` | (lecture) Les demandes en attente et le résultat des dernières | — |
+| `list_requests` | (lecture) Les demandes en attente et le résultat des dernières ; pour les vôtres encore en attente, l'outil qui les a préparées et leurs arguments actuels (`status: pending` pour ne voir qu'elles) | — |
+| `approve_request` | (16/12) Exécute des demandes au niveau « Avec mon oui » avec le code à 6 chiffres que Ben vient de donner dans la conversation (voir « Validation dans la conversation ») | Demandes › Valider |
+
+**Modifier une demande en attente (13/12).** Quand Ben n'est pas d'accord sur un point, l'agent rappelle l'outil qui a préparé la demande avec tous ses arguments corrigés et `replaces: <numéro>`. Les vérifications sont refaites, la demande garde son numéro et sa délégation, son délai repart, et l'admin affiche « modifiée par l'agent ». Seul l'agent qui l'a préparée peut la modifier (ou un superviseur des demandes, voir plus bas), et seulement tant qu'elle attend Ben ; `replaces` est refusé sur un outil qui ne prépare pas de demande.
 
 Le statut `paid` ne vient donc jamais de Claude : il vient du clic de Ben sur la demande, qui est sa confirmation manuelle (CLAUDE.md, Paiement).
 
@@ -127,6 +134,7 @@ Règle de Ben : tout ce que l'admin fait, un agent peut le demander. Chaque outi
 | `record_invite_to_book` | Invitation à réserver envoyée par Ben : prospect « contacté », relances relancées | File d'actions › Fait |
 | `testimonial_draft` | Témoignage non publié, avec les mots réels d'un participant fournis par Ben | Témoignages |
 | `request_service_update` | Activer ou désactiver un service de conseil, ses prix par palier | Conseil › Enregistrer |
+| `request_promo_code` | Créer un code partenaire ou les codes de parrainage, activer un code (16/12) | Codes promo |
 | `request_offers_deletion` | Supprimer une demande de devis, une demande entreprise (pas si acompte payé) ou un témoignage | Devis, Entreprises IA, Témoignages |
 | `request_enterprise_deposit_confirmation` | Confirmer un acompte entreprise (demande signée, reçu, e-mail au client) | Entreprises IA › Confirmer l'acompte |
 | `request_enterprise_catalog_update` | Catalogue public Bâtisseur IA Entreprises (prix, contenus, options) | Entreprises IA › Offre |
@@ -200,15 +208,33 @@ Un agent connecté (ChatGPT, Claude, le pilote automatique) mène seul le travai
 
 Dans Admin › Prise MCP › Demandes, les demandes qui contiennent un texte destiné à quelqu'un ont un bloc « Modifier avant de valider » : objet et texte d'un e-mail à un prospect, message d'une analyse de diagnostic, texte d'un post LinkedIn, objet et contenu d'un gabarit. « Enregistrer » garde la modification, « Enregistrer et valider » l'exécute aussitôt. Le texte modifié repasse par la même validation que celui de l'agent ; le journal garde les deux versions (`mcp_request_edited`) ; une demande modifiée par Ben n'est plus décidée par la délégation. Montants, cibles, suppressions et envois groupés ne se modifient pas : on les refuse et on les refait depuis leur écran (`lib/mcp/request-edit.ts`).
 
-### Délégation (28/11)
+### Délégation (28/11, quatre niveaux depuis le 16/12)
 
-Admin › Prise MCP › Délégation : pour chaque type de demande, Ben choisit qui décide.
+Admin › Prise MCP › Délégation : pour chaque type de demande, Ben choisit qui décide. Spécification et réponses de Ben : `docs/VALIDATION-CONVERSATION.md`.
 
 - **Moi seul** (par défaut) : la demande attend son clic.
+- **Avec mon oui** : l'agent lit la demande à Ben dans la conversation ; si Ben est d'accord, il donne le code à 6 chiffres de l'application d'authentification de son téléphone, et l'agent appelle `approve_request`. Ben peut aussi valider dans Demandes. Voir « Validation dans la conversation » ci-dessous.
 - **Agent avec contrôle** : l'agent validateur (`lib/mcp/validator.ts`, un second appel à Claude) relit le résumé et les données exactes ; s'il approuve, la demande s'exécute ; dans le doute, elle attend Ben avec la remarque du validateur.
 - **Agent seul** : la demande s'exécute dès qu'elle est préparée.
 
-Toute exécution passe par le même chemin que le clic de Ben (`decideRequest`, une seule fois, journalisée avec `decidedBy`). Plafonds fixés par type dans `lib/mcp/delegation.ts` : l'argent (paiements, inscriptions directes, acomptes) et le desserrage des garde-fous restent toujours à Ben, ainsi que la purge de conservation ; ce qui est irréversible ou public va au plus jusqu'à « avec contrôle ». L'arrêt général des garde-fous suspend la délégation, et un plafond quotidien (20 par défaut) renvoie les suivantes à Ben. L'agent lit sa délégation (`delegation_settings`) mais ne peut pas la changer.
+Toute exécution passe par le même chemin que le clic de Ben (`decideRequest`, une seule fois, journalisée avec `decidedBy` : `ben`, `ben_chat`, `validator` ou `agent`). Plafonds fixés par type dans `lib/mcp/delegation.ts` (réponses de Ben du 16/12) :
+
+- **Moi seul, toujours** : l'argent reçu (paiements, inscriptions directes, acomptes entreprise), le desserrage des garde-fous, la purge de conservation.
+- **Avec mon oui au plus** : ce qui touche des personnes ou de l'argent à venir (e-mails, diagnostics, rattrapages, envois de cohorte, renvois de liens de séance et d'évaluation, invitations, publication LinkedIn, prix, codes promo `offers_promo_code`, services, identité des reçus `ops_business`), et les suppressions de prospect ou de cohorte (`deletion`).
+- **Avec contrôle au plus** : textes du site, catalogue entreprise, témoignages, gabarits, dates IA sans personne inscrite. Une date IA qui a des personnes (place sur la date, inscription ou place réservée sur sa cohorte d'entrée) et dont l'heure change ou qui ferme demande au moins « Avec mon oui » (`requestCeiling`).
+- **Agent seul possible** : activer un document, supprimer une échéance, ajouter une disponibilité.
+
+Au premier affichage de la page après le 16/12, les réglages enregistrés au-dessus de leur nouveau plafond sont abaissés (journal `mcp_delegation_saved`, avant et après), et la page liste les types passés à « Avec mon oui » jusqu'au prochain enregistrement. L'arrêt général des garde-fous suspend « Avec contrôle » et « Agent seul », pas « Avec mon oui » (c'est Ben qui dit oui). Le plafond quotidien (20 par défaut) ne compte que les décisions de l'agent et du validateur. L'agent lit sa délégation (`delegation_settings`) mais ne peut pas la changer.
+
+### Validation dans la conversation (16/12)
+
+Le site ne voit que l'appel de l'agent : un « oui » relayé ne prouve rien. La preuve est un **code TOTP à 6 chiffres** (RFC 6238, HMAC-SHA1, pas de 30 s, `lib/totp.ts`, sans dépendance) dont le secret n'existe que sur le serveur et sur le téléphone de Ben.
+
+- **Enrôlement** (Admin › Prise MCP › Délégation › Validation dans la conversation, session admin seulement) : « Activer » crée un secret, l'affiche une fois en QR code et en clair, puis demande un premier code. Le secret est chiffré au repos avec `lib/crypto.ts` (clé `GOOGLE_TOKEN_ENCRYPTION_KEY`) dans `site_settings` (`mcp-approval-totp`). « Réinitialiser » garde l'ancien code valable jusqu'à la confirmation du nouveau ; « Désactiver » : les types « Avec mon oui » attendent le clic de Ben. Aucun outil, aucune réponse, aucun journal ne contient le secret.
+- **Au moment de préparer** : au niveau « Avec mon oui », l'outil répond `statut: "attend le oui de Ben"`, `aLireABen`, `revisions`, `summarySha` (sha256 du résumé), `rappel` et `aValider`. `list_requests` donne aussi `niveau`, `revisions` et `summarySha` de chaque demande en attente, et `aLireABen` à ce niveau.
+- **`approve_request`** `{ code, requests: [{ id, revisions, summarySha }] (1 à 5), benWords }` : client OAuth « lecture et actions » seulement (jamais lecture seule, agrégats, pilote ni agents internes) ; validation par code active et non verrouillée ; chaque demande en attente, non expirée, à la version et au résumé lus à Ben, au niveau « Avec mon oui » au moment de l'appel, non supervisée. Si une seule ne va pas, rien n'est fait et le code n'est pas consommé. Puis le code (pas courant ou précédent, jamais déjà servi) est consommé une fois pour toutes les demandes, et chacune passe par `decideRequest(id, true, now, "ben_chat", revisions)`.
+- **Verrou** : 5 codes faux en 15 minutes verrouillent la validation 30 minutes (journal `mcp_approval_locked`, alerte en tête de la file d'actions).
+- **Traçabilité** : `mcp_requests.approved_via` (`admin` ou `code`), `approval_client_id`, `approval_summary_sha`, `approval_words` (la réponse de Ben citée par l'agent, une information, pas une preuve) ; journal `mcp_request_approved_by_code`. Admin › Demandes affiche « Validée par Ben avec son code, via <client>, le <date> » et le texte exact approuvé.
 
 ### Pilote automatique (28/11)
 
@@ -222,4 +248,17 @@ Admin › Piloter la journée › Pilote automatique. Une fois par jour (après 
 
 - **Connexions Google et LinkedIn** : elles demandent un navigateur (OAuth).
 - **Téléversements depuis l'ordinateur de Ben** : vidéos, labs, documents. L'import d'une vidéo depuis Google Drive, lui, passe par `replay_library`.
-- **Accès des clients MCP et validation des demandes** : un agent ne gère jamais ses propres accès et ne valide jamais ses propres demandes. La délégation, réglée par Ben, décide qui valide (voir ci-dessus).
+- **Accès des clients MCP et validation des demandes** : un agent ne gère jamais ses propres accès et ne valide jamais ses propres demandes. La délégation, réglée par Ben, décide qui valide (voir ci-dessus) ; au niveau « Avec mon oui », l'agent ne fait que transmettre le code de Ben.
+- **Code de validation** : activer, réinitialiser ou désactiver le code TOTP.
+
+### Supervision des relances en attente
+Dans Admin › Prise MCP › Applications connectées, Ben peut accorder ou retirer la supervision des courriels à un client autorisé en lecture et actions. Aucune permission par défaut ; contrôle par identifiant OAuth, pas par le nom du client.
+- `get_pending_email` : `requestId`, contenu complet d'une relance en attente, destinataire, auteur, version et statut. Permission de supervision requise.
+- `edit_pending_email` : `requestId`, `expectedVersion` (renvoyée par la lecture), `subject`, `text`. Corrige sur place, ne change ni le destinataire, ni le type, ni l'auteur initial. Vérifie le consentement, le contenu et le lien de réservation ; refuse une version périmée, une demande expirée ou traitée.
+- Une relance supervisée ne peut jamais être exécutée par la délégation automatique. Ben valide dans l'admin. L'identité du correcteur et la révision sont journalisées. Le mécanisme générique `replaces` reste limité aux demandes non supervisées de leur auteur.
+
+### Supervision des demandes (16/12/2026)
+Dans Admin › Prise MCP › Applications connectées, le bouton « Autoriser la supervision des demandes » accorde ce droit à un client autorisé en lecture et actions (SiteSetting `mcp_request_supervisors`, identifiant OAuth). Il est relu à chaque appel : il vaut dès l'appel suivant, sans reconnexion, sans nouveau client ; retiré, il cesse de même. Jamais pour le pilote interne ni une application « Agrégats seulement ».
+- Avec ce droit, un agent modifie avec `replaces` une demande en attente préparée par un autre agent, de tout type. L'auteur reste enregistré, la note dit qui a modifié et quels arguments ont changé (destinataire ou cible en premier). La demande passe à `humanReviewRequired` : ni le code de Ben (`approve_request`) ni la délégation ne la valident, seulement son clic dans l'admin.
+- `refuse_request` (`requestId`, `reason` obligatoire) : refuse une demande en attente, la sienne sans droit particulier, celle d'un autre agent avec ce droit. Rien n'est exécuté ; statut `rejected`, `decidedBy = agent_refusal`, la raison dans le résultat et au journal (`mcp_request_refused_by_agent`). Refus définitif : une demande corrigée se prépare à nouveau. Exclu du pilote interne.
+- Si un client MCP conserve l'ancien catalogue, actualiser le connecteur dans ChatGPT et ouvrir une nouvelle conversation.

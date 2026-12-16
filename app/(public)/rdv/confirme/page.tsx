@@ -23,7 +23,7 @@ export default async function BookingConfirmedPage({
 
   const booking = await prisma.booking.findUnique({
     where: { rescheduleToken: t },
-    include: { lead: { select: { firstName: true, source: true } }, serviceOrder: { select: { bookingToken: true } } },
+    include: { lead: { select: { firstName: true, _count: { select: { scannerResponses: true } } } }, serviceOrder: { select: { bookingToken: true } } },
   });
   if (!booking) notFound();
 
@@ -50,10 +50,13 @@ export default async function BookingConfirmedPage({
       {booking.kind === "discovery" && examBootEnabled() && (
         <PracticeTestBox placement="rdv-confirme" bookingToken={t} title="Avant l’appel : 5 questions pour que Ben cale ses conseils" text="Dix minutes, cinq questions d’entraînement au niveau CISSP. Ben voit votre score et arrive à l’appel avec des conseils pour vous, pas des généralités." />
       )}
-      {booking.lead.source === "direct_link" && (
-        <Link href="/scanner" className="mt-4 rounded-lg border border-[var(--color-accent)] px-5 py-3 text-center font-semibold text-[var(--color-accent)]">
-          Avant l&apos;appel : 3 minutes pour analyser votre profil →
-        </Link>
+      {booking.kind === "discovery" && booking.lead._count.scannerResponses === 0 && (
+        <div className="mt-4 rounded-xl border border-slate-200 p-4">
+          <p className="text-sm text-[var(--color-muted)]">Facultatif : votre rendez-vous est confirmé, sans rien de plus. Si vous avez une minute, l&apos;analyse de profil vous dit où vous en êtes pour le CISSP, et Ben l&apos;a sous les yeux pendant l&apos;appel.</p>
+          <Link href="/scanner" className="mt-3 block rounded-lg border border-[var(--color-accent)] px-5 py-3 text-center font-semibold text-[var(--color-accent)]">
+            Analyser mon profil (facultatif) →
+          </Link>
+        </div>
       )}
     </main>
   );

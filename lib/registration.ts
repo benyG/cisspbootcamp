@@ -329,9 +329,11 @@ export async function markRegistrationPaid(input: {
   const target = wanted && remainingSeats(wanted) > 0 ? wanted : selectRegistrationCohort(open, now, program);
   const moved = target !== null && target.id !== registration.cohortId;
 
-  await prisma.$transaction(async (tx) => {
-    await tx.registration.update({
-      where: { id: registration.id },
+  // Conditional (EBOS P0-3): two confirmations racing (a webhook delivered twice, the webhook and Ben's click)
+  // take the seat, issue the receipt and e-mail once; the second sees « already paid ».
+  const won = await prisma.$transaction(async (tx) => {
+    const claimed = await tx.registration.updateMany({
+      where: { id: registration.id, status: { not: "paid" } },
       data: {
         status: "paid",
         paidAt: input.paidAt,
@@ -340,6 +342,7 @@ export async function markRegistrationPaid(input: {
         cohortId: target?.id ?? registration.cohortId,
       },
     });
+    if (!claimed.count) return false;
     await tx.lead.update({ where: { id: registration.leadId }, data: { status: "registered", nextFollowupAt: null } });
     // The consulting hour that was deducted is now spent (docs/OFFRES.md §2).
     if (registration.creditUsd > 0) {
@@ -367,7 +370,9 @@ export async function markRegistrationPaid(input: {
     if (cohort && paid >= cohort.capacity && cohort.status === "open") {
       await tx.cohort.update({ where: { id: cohortId }, data: { status: "full" } });
     }
+    return true;
   });
+  if (!won) return { ok: true, alreadyPaid: true };
 
   // The public gauge must reflect this seat now, not in 60 s.
   revalidateTag(COHORTS_CACHE_TAG);
