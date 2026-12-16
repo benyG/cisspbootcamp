@@ -56,7 +56,7 @@ export default async function AdminHomePage() {
     cycle: items.filter((i) => i.kind === "cycle"),
     adjust: items.filter((i) => i.kind === "cycle_adjust"),
     ready: items.filter((i) => i.kind === "ready_post"),
-    mcp: items.filter((i) => i.kind === "mcp"),
+    mcp: items.filter((i) => i.kind === "mcp" || i.kind === "approval_locked"),
     drafts: items.filter((i) => i.kind === "drafts"),
     hot: items.filter((i) => i.kind === "hot"),
     hold: items.filter((i) => i.kind === "hold"),
@@ -119,7 +119,13 @@ export default async function AdminHomePage() {
         ))}
       </Group>
 
-      <Group icon={ShieldCheck} title="Demandes de Claude à valider" count={groups.mcp.reduce((n, i) => n + (i.kind === "mcp" ? i.count : 0), 0)}>
+      <Group icon={ShieldCheck} title="Demandes de Claude à valider" count={groups.mcp.reduce((n, i) => n + (i.kind === "mcp" ? i.count : 1), 0)}>
+        {groups.mcp.map((i) => i.kind === "approval_locked" && (
+          <li key="approval_locked" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-300 bg-red-50 px-3.5 py-3">
+            <span className="text-sm"><b>Validation par code verrouillée jusqu’à {new Date(i.until).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Abidjan" })} UTC</b><span className="block text-xs text-muted">5 codes faux en 15 minutes. Si ce n’était pas vous, réinitialisez votre code.</span></span>
+            <Link href="/admin/mcp/delegation#code" className={primary}>Voir</Link>
+          </li>
+        ))}
         {groups.mcp.map((i) => i.kind === "mcp" && (
           <li key="mcp" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-white px-3.5 py-3">
             <span className="text-sm"><b>{i.count} demande{i.count > 1 ? "s" : ""} préparée{i.count > 1 ? "s" : ""} par Claude</b><span className="block text-xs text-muted">paiement, envoi, publication, prix ou suppression : rien ne se fait sans votre clic</span></span>

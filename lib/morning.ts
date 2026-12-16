@@ -14,6 +14,7 @@ import { type BulletinLine, bulletinText, bulletinWorst } from "./loop-health";
  */
 export const TODO_LABELS: Record<QueueItem["kind"], [string, string]> = {
   mcp: ["demande de Claude à valider", "demandes de Claude à valider"],
+  approval_locked: ["validation par code verrouillée après des codes faux", "validations par code verrouillées après des codes faux"],
   review: ["message de relance à valider", "messages de relance à valider"],
   call: ["appel aujourd’hui", "appels aujourd’hui"],
   payment: ["paiement à confirmer", "paiements à confirmer"],
