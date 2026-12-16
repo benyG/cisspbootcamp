@@ -11,6 +11,8 @@ import { iaDomain, iaUrl } from "@/lib/ia-domain";
 import { cohortFacts, factsForModel } from "@/lib/marketing/data";
 import { editorialForModel, loadEditorial } from "@/lib/marketing/editorial";
 import { ALL_DESTINATIONS, type Destination, type MarketingKind, destinationsFor, marketingKind } from "@/lib/marketing/plan";
+import { MEDIA_PRICES, speechCost } from "@/lib/studio/budget";
+import { brandOfAnimation, gateSpend } from "@/lib/studio/budget-server";
 import { type VoiceChoice, generatePhoto, generateSpeech, minimaxEnabled, readBytes, startVideo, syncVideo } from "@/lib/minimax";
 import { type FreeImage, commonsSearchUrl, creditLine, openverseSearchUrl, pickImage, readCommons, readOpenverse } from "@/lib/media/free-images";
 import { fetchPublic } from "@/lib/production/safe-fetch";
@@ -288,7 +290,7 @@ export async function createAnimation(input: CreateInput): Promise<Result<{ anim
     },
   });
   if (input.footage) {
-    const shots = await generateShots(row.id);
+    const shots = await generateShots(row.id, undefined, input.createdBy);
     const animation = await getAnimation(row.id);
     return { ok: true, animation: animation!, ...(shots.ok ? {} : { warning: shots.error }) };
   }
@@ -336,7 +338,7 @@ async function createForBrand(input: CreateInput & { brand: string }): Promise<R
     },
   });
   if (input.footage) {
-    const shots = await generateShots(row.id);
+    const shots = await generateShots(row.id, undefined, input.createdBy);
     const animation = await getAnimation(row.id);
     return { ok: true, animation: animation!, ...(shots.ok ? {} : { warning: shots.error }) };
   }
@@ -370,7 +372,7 @@ async function createFromArticle(input: CreateInput & { blogPostId: number }): P
     data: { postId: null, blogPostId: article.id, kind: article.kind, format, title: written.title, storyboard: JSON.stringify({ ...written.storyboard, seed: newSeed(), sfx: true, ...(FORMAT_RULES[format].subtitles ? { subtitles: true } : {}) }), createdBy: input.createdBy.slice(0, 80) },
   });
   if (input.footage) {
-    const shots = await generateShots(row.id);
+    const shots = await generateShots(row.id, undefined, input.createdBy);
     return { ok: true, animation: (await getAnimation(row.id))!, ...(shots.ok ? {} : { warning: shots.error }) };
   }
   return { ok: true, animation: await withClips(row) };
@@ -461,7 +463,7 @@ async function firstFrameFor(imageId: number | null, animationId: number): Promi
  * on the scene at once; it shows once MiniMax is done (2 to 5 minutes).
  * Each clip is billed by MiniMax: MAX_SHOTS at most per call.
  */
-export async function generateShots(id: number, sceneIndexes?: number[]): Promise<Result<{ started: number[]; message: string }>> {
+export async function generateShots(id: number, sceneIndexes?: number[], by = "admin"): Promise<Result<{ started: number[]; message: string }>> {
   if (!minimaxEnabled()) return { ok: false, error: "MiniMax n'est pas configuré (MINIMAX_API_KEY) : les scènes restent sur le fond de la marque." };
   const row = await prisma.marketingAnimation.findUnique({ where: { id } });
   if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
@@ -474,6 +476,9 @@ export async function generateShots(id: number, sceneIndexes?: number[]): Promis
     .filter(({ sc, i }) => (sceneIndexes ? sceneIndexes.includes(i) : !sc.clip) && sc.shot?.trim())
     .slice(0, MAX_SHOTS);
   if (!wanted.length) return { ok: false, error: sceneIndexes ? "Ces scènes n'ont pas de plan décrit (shot) : décrivez-le d'abord." : "Aucune scène sans clip n'a de plan décrit (shot)." };
+  // The budget (piste 13): an agent spends within the brand's ceilings; Ben's own call is recorded.
+  const spend = await gateSpend({ brand: await brandOfAnimation(row), usd: wanted.length * MEDIA_PRICES.clip, what: `${wanted.length} plan(s) MiniMax`, by, animationId: row.longVideoId ? null : row.id, longVideoId: row.longVideoId });
+  if (!spend.ok) return spend;
   const started: number[] = [];
   const errors: string[] = [];
   for (const { sc, i } of wanted) {
@@ -694,6 +699,8 @@ export async function attachRender(id: number, pathname: string, now = new Date(
   if (row.kind === EXTERNAL_KIND) await (await import("@/lib/production/server")).onMissionRendered(id, pathname, now);
   // A chapter of a long video: the last one rendered starts the assembly (piste 10).
   if (row.longVideoId) await (await import("./long-server")).advanceLongVideo(row.longVideoId, now).catch(() => null);
+  // A studio video on autopilot: its publication is prepared and Ben's validation asked (piste 13).
+  else await (await import("./autopilot")).onAutopilotRendered(id, now).catch(() => null);
   return { ok: true };
 }
 
@@ -730,8 +737,8 @@ export async function expireStaleRenders(now = new Date()): Promise<void> {
  * call or in several. A failure leaves the video without voice, never
  * without its picture.
  */
-export async function addVoiceover(id: number): Promise<Result<{ seconds: number }>> {
-  const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { id: true, storyboard: true, kind: true, brandVersionId: true } });
+export async function addVoiceover(id: number, by = "admin"): Promise<Result<{ seconds: number }>> {
+  const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { id: true, storyboard: true, kind: true, brandVersionId: true, longVideoId: true } });
   if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
   if (missionBound(row)) return { ok: false, error: EXTERNAL_REFUSED };
   const { voice } = await mediaFor(row);
@@ -741,6 +748,8 @@ export async function addVoiceover(id: number): Promise<Result<{ seconds: number
   const estimated = fitPlansToVoice(parsed.data);
   const lines = planLines(estimated);
   if (!lines.some(Boolean)) return { ok: false, error: "Rien à lire dans cette vidéo." };
+  const spend = await gateSpend({ brand: await brandOfAnimation(row), usd: speechCost(lines.filter(Boolean).join(" ")), what: "voix off", by, animationId: row.longVideoId ? null : row.id, longVideoId: row.longVideoId });
+  if (!spend.ok) return spend;
   const read: Array<{ pathname: string; seconds: number } | null> = [];
   for (const [i, line] of lines.entries()) {
     if (!line) {
@@ -767,14 +776,14 @@ export async function addVoiceover(id: number): Promise<Result<{ seconds: number
  * the words are saved, and again whenever they change; skipped with
  * « Sans voix off ». A failure leaves the video with its music.
  */
-export async function ensureVoice(id: number): Promise<{ state: "fresh" | "made" | "off" | "failed"; error?: string }> {
+export async function ensureVoice(id: number, by = "admin"): Promise<{ state: "fresh" | "made" | "off" | "failed"; error?: string }> {
   if (!minimaxEnabled()) return { state: "off" };
   const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { storyboard: true } });
   const parsed = row ? storyboardSchema.safeParse(JSON.parse(row.storyboard)) : null;
   if (!parsed?.success) return { state: "failed", error: "Storyboard illisible." };
   if (parsed.data.noVoice) return { state: "off" };
   if (!voiceDue(parsed.data)) return { state: "fresh" };
-  const r = await addVoiceover(id).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : "voix off interrompue" }));
+  const r = await addVoiceover(id, by).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : "voix off interrompue" }));
   return r.ok ? { state: "made" } : { state: "failed", error: r.error };
 }
 
@@ -946,7 +955,7 @@ async function findFreeImage(query: string, aspect: number): Promise<FreeImage |
  * it is also the video's character or place: the first frame of its filmed
  * plans. A mission's video (EBOS) takes none until its cost counts them.
  */
-export async function addSceneImage(id: number, sceneIndex: number, input: { source: "minimax"; prompt: string } | { source: "free"; query: string }, opts: { move?: CameraMove; cast?: boolean; veil?: "light" } = {}): Promise<Result<{ image: StudioImageView; animation: AnimationView }>> {
+export async function addSceneImage(id: number, sceneIndex: number, input: { source: "minimax"; prompt: string } | { source: "free"; query: string }, opts: { move?: CameraMove; cast?: boolean; veil?: "light"; by?: string } = {}): Promise<Result<{ image: StudioImageView; animation: AnimationView }>> {
   const row = await prisma.marketingAnimation.findUnique({ where: { id } });
   if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
   if (missionBound(row)) return { ok: false, error: EXTERNAL_REFUSED };
@@ -961,6 +970,8 @@ export async function addSceneImage(id: number, sceneIndex: number, input: { sou
   if (input.source === "minimax") {
     if (!minimaxEnabled()) return { ok: false, error: "MiniMax n'est pas configuré (MINIMAX_API_KEY)." };
     if (!input.prompt.trim()) return { ok: false, error: "Décrivez l'image (en anglais)." };
+    const spend = await gateSpend({ brand: brandId, usd: MEDIA_PRICES.image, what: "image MiniMax", by: opts.by ?? "admin", animationId: row.longVideoId ? null : row.id, longVideoId: row.longVideoId });
+    if (!spend.ok) return spend;
     const photo = await generatePhoto(input.prompt, IMAGE_ASPECT[view.format], media.brand);
     if (!photo.ok) return photo;
     bytes = photo.bytes;
@@ -1087,7 +1098,7 @@ export async function createFromRequest(input: RequestInput, now = new Date()): 
   });
   if (topic) await markTopicUsed(topic.id, { kind: "video", id: row.id }, now).catch(() => undefined);
   if (input.footage) {
-    const shots = await generateShots(row.id);
+    const shots = await generateShots(row.id, undefined, input.createdBy);
     return { ok: true, animation: (await getAnimation(row.id))!, research: record, ...(shots.ok ? {} : { warning: shots.error }) };
   }
   return { ok: true, animation: await withClips(row), research: record };

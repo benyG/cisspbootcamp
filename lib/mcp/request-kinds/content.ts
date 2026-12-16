@@ -22,6 +22,12 @@ export const CONTENT_KINDS: Record<string, RequestKindDef> = {
     payload: z.object({ missionId: z.string().min(6).max(80), animationId: id, pathname: z.string().min(1).max(255) }),
     execute: async (p) => (await import("@/lib/production/server")).deliverMission(p),
   }),
+  // A finished video of the studio (mission 2, piste 13): Ben's validation is its publication on the networks its brand allows.
+  content_video_publish: defineKind({
+    label: "Publication d’une vidéo du studio (réseaux autorisés)",
+    payload: z.union([z.object({ animationId: id }).strict(), z.object({ longVideoId: id }).strict()]),
+    execute: async (p) => (await import("@/lib/studio/publish-server")).publishVideo(p),
+  }),
   content_post_delete: defineKind({
     label: "Suppression d’un post",
     payload: z.object({ postId: id }),

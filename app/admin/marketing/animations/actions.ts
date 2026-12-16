@@ -10,6 +10,8 @@ import { type AnimationView, addSceneImage, createFromRequest, updateResearch, a
 import type { StoredTreatment } from "@/lib/marketing/motion/staging";
 import { parseNoteLines } from "@/lib/research/research";
 import { planLongVideo, renderLongVideo, updateLongPlan, writeLongChapters } from "@/lib/marketing/motion/long-server";
+import { produceVideo } from "@/lib/marketing/motion/autopilot";
+import { editPublication } from "@/lib/studio/publication-server";
 
 async function requireAdmin() {
   const session = await auth();
@@ -213,4 +215,36 @@ export async function longStepAction(formData: FormData): Promise<void> {
   else r = await renderLongVideo(id, { acceptCost: true, by: "admin" });
   revalidatePath(`/admin/marketing/longues/${id}`);
   redirect(`/admin/marketing/longues/${id}?${r.ok ? "ok" : "erreur"}=${encodeURIComponent(r.ok ? ("message" in r && r.message ? r.message : "Fait.") : r.error)}`);
+}
+
+/** « Tout seul jusqu'à la validation » (piste 13): one instruction, the whole chain; Ben's validation request follows the render. */
+export async function produceAction(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const num = (k: string) => (formData.get(k) ? Number(formData.get(k)) : undefined);
+  const fmt = format.safeParse(String(formData.get("format") ?? "vertical"));
+  const orientation = String(formData.get("orientation") ?? "light");
+  const link = String(formData.get("link") ?? "").trim();
+  const r = await produceVideo({
+    request: String(formData.get("request") ?? ""),
+    link: link || undefined,
+    topicId: num("topicId"),
+    brand: String(formData.get("brand") ?? "") || undefined,
+    cohortId: num("cohortId"),
+    format: fmt.success ? fmt.data : "vertical",
+    seconds: num("seconds"),
+    orientation: orientation === "none" || orientation === "strong" ? orientation : "light",
+    footage: formData.get("footage") === "yes",
+    by: "admin",
+  });
+  if (!r.ok) redirect(`/admin/marketing/animations?erreur=${encodeURIComponent(r.error)}`);
+  redirect(`/admin/marketing/animations/${r.animation.id}?ok=${encodeURIComponent(r.steps.join(" "))}`);
+}
+
+/** Ben corrects a publication's texts before he validates it in Demandes. */
+export async function editPublicationAction(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const id = Number(formData.get("id"));
+  const r = await editPublication({ animationId: id }, { youtubeTitle: String(formData.get("youtubeTitle") ?? ""), youtube: String(formData.get("youtube") ?? ""), instagram: String(formData.get("instagram") ?? ""), tiktok: String(formData.get("tiktok") ?? "") });
+  revalidatePath(`/admin/marketing/animations/${id}`);
+  redirect(`/admin/marketing/animations/${id}?${r.ok ? "ok" : "erreur"}=${encodeURIComponent(r.ok ? "Textes de publication enregistrés." : r.error)}`);
 }

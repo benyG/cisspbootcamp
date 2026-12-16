@@ -1727,7 +1727,8 @@
         "animations",
         "brands",
         "topics",
-        "long_videos"
+        "long_videos",
+        "studio_produce"
       ],
       "endpoint": "POST /api/mcp",
       "input_schema": "lib/mcp/tools-content.ts#marketing_posts",

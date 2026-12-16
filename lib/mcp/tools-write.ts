@@ -28,6 +28,7 @@ import { isBuiltinBrand } from "@/lib/brand-kit/builtin";
 import { brandFactsSchema, charterFile } from "@/lib/brands/charter";
 import { activeCharter, brandFacts, brandVersions, importCharter, listBrands, saveBrandFacts } from "@/lib/brands/server";
 import { ensureFreeCode } from "@/lib/marketing/motion/free-code-server";
+import { produceLongVideo, produceVideo } from "@/lib/marketing/motion/autopilot";
 import { getLongVideo, listLongVideos, planLongVideo, renderLongVideo, updateLongPlan, writeLongChapters } from "@/lib/marketing/motion/long-server";
 import { addFeed, addTopic, collectTopics, getTopic, listFeeds, listTopics, markTopicUsed, removeFeed, updateTopic } from "@/lib/topics/server";
 import { ORIENTATIONS, TOPIC_STATUSES } from "@/lib/topics/topics";
@@ -551,7 +552,7 @@ export const animations = defineTool({
       if (target?.external && target.brandVersionId === null) throw new ToolError(action === "render" ? "Vidéo d'une mission : mission_render (missionId) donne le coût puis lance le rendu." : "Vidéo d'une mission : ni plans MiniMax, ni voix off, ni copies, ni nouveau style hors de sa mission.");
     }
     if (action === "shots") {
-      const r = await generateShots(id, sceneIndexes);
+      const r = await generateShots(id, sceneIndexes, `mcp:${clientName}`);
       if (!r.ok) throw new ToolError(r.error);
       return r;
     }
@@ -574,7 +575,7 @@ export const animations = defineTool({
     if (action === "voice") {
       const before = await getAnimation(id);
       if (!before) throw new ToolError(`Aucune animation n°${id}.`);
-      const r = await addVoiceover(id);
+      const r = await addVoiceover(id, `mcp:${clientName}`);
       if (!r.ok) throw new ToolError(r.error);
       return { ok: true, voixOff: `${r.seconds} s`, suite: before.status === "ready" ? "La vidéo était déjà rendue : relancez render pour l'entendre." : "Elle sera mixée au rendu (action render)." };
     }
@@ -601,7 +602,7 @@ export const animations = defineTool({
     if (action === "image") {
       if (sceneIndex === undefined || !imageText) throw new ToolError("sceneIndex et imageText requis.");
       const source = imageSource ?? "free";
-      const r = await addSceneImage(id, sceneIndex, source === "minimax" ? { source, prompt: imageText } : { source, query: imageText }, { move, cast, veil });
+      const r = await addSceneImage(id, sceneIndex, source === "minimax" ? { source, prompt: imageText } : { source, query: imageText }, { move, cast, veil, by: `mcp:${clientName}` });
       if (!r.ok) throw new ToolError(r.error);
       return { image: r.image, animation: animationLinks(r.animation) };
     }
@@ -865,4 +866,43 @@ export const longVideos = defineTool({
   },
 });
 
-export const WRITE_TOOLS: readonly ToolDef[] = [updateLead, recordCallOutcomeTool, markFollowupDone, seatHold, draftFollowupTool, suggestPostTopics, writerSettings, generatePosts, editPost, schedulePost, produceAndScheduleTool, promoCodes, adCampaigns, cohorts, setPlaybookMode, analystDecision, sendTestEmail, animations, longVideos, brands, topics, cyclePlan];
+export const studioProduce = defineTool({
+  name: "studio_produce",
+  title: "Studio : une vidéo de bout en bout",
+  description: [
+    "Une instruction, une vidéo prête à publier (Ben, 16/12) : à partir d'une phrase (request), d'une page (link) ou d'un sujet de la banque (topicId), le studio enchaîne seul la recherche sourcée, le scénario (ChatGPT), le code des scènes libres (Claude), les plans filmés MiniMax si footage (dans le budget), la voix de la marque, les contrôles gratuits (sous-titres, appel à l'action, voix, plans vides), le rendu, puis les textes de publication de chaque réseau (titre et description YouTube, légendes Instagram et TikTok, hashtags, crédits des images) et UNE demande de validation à Ben (Demandes). La validation de Ben publie (rien n'est publié avant).",
+    "Budget : un agent dépense sans demander dans le budget de la marque (2 $ par vidéo courte, 5 $ par vidéo longue, 25 $ par mois, sauf réglage de sa charte) ; au-delà, l'étape est refusée et dite. Avec minutes (5 à 15), une vidéo longue 16:9 : le plan maintenant, puis chapitres, rendu, assemblage et validation s'enchaînent seuls (toutes les 15 minutes).",
+  ].join(" "),
+  level: "write",
+  input: z.object({
+    request: z.string().trim().max(1200).optional(),
+    link: z.string().trim().max(500).optional(),
+    topicId: z.number().int().positive().optional(),
+    brand: z.string().trim().max(40).optional(),
+    cohortId: z.number().int().positive().optional(),
+    format: z.enum(MOTION_FORMAT_KEYS).optional(),
+    seconds: z.number().int().min(15).max(40).optional(),
+    minutes: z.number().min(5).max(15).optional(),
+    orientation: z.enum(["none", "light", "strong"]).optional(),
+    footage: z.boolean().optional(),
+    clips: z.number().int().min(0).max(36).optional(),
+    networks: z.array(z.enum(["youtube", "tiktok", "instagram"])).max(3).optional(),
+  }),
+  run: async (args, { clientId, clientName, now }) => {
+    if (args.brand && !isBuiltinBrand(args.brand)) {
+      const refusal = await producerRefusal(clientId);
+      if (refusal) throw new ToolError(refusal);
+    }
+    const by = `mcp:${clientName}`;
+    if (args.minutes) {
+      const r = await produceLongVideo({ ...args, minutes: args.minutes, by }, now);
+      if (!r.ok) throw new ToolError(r.error);
+      return { videoLongue: r.id, etapes: r.steps };
+    }
+    const r = await produceVideo({ ...args, by }, now);
+    if (!r.ok) throw new ToolError(r.error);
+    return { animation: animationLinks(r.animation), etapes: r.steps, suite: "Le rendu se termine seul ; les textes de publication et la demande de validation suivent. Rien n'est publié avant la validation de Ben." };
+  },
+});
+
+export const WRITE_TOOLS: readonly ToolDef[] = [updateLead, recordCallOutcomeTool, markFollowupDone, seatHold, draftFollowupTool, suggestPostTopics, writerSettings, generatePosts, editPost, schedulePost, produceAndScheduleTool, promoCodes, adCampaigns, cohorts, setPlaybookMode, analystDecision, sendTestEmail, animations, longVideos, studioProduce, brands, topics, cyclePlan];

@@ -920,6 +920,8 @@ model MarketingAnimation {
   longVideoId       Int?             @map("long_video_id")
   longVideo         LongVideo?       @relation(fields: [longVideoId], references: [id], onDelete: Cascade)
   chapterIndex      Int?             @map("chapter_index")
+  /// The publication prepared by the studio (mission 2, piste 13): texts per network, credits, checks, validation and its result.
+  publication       Json?
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -1836,6 +1838,8 @@ model LongVideo {
   blobPathname  String?              @map("blob_pathname") @db.VarChar(255)
   /// The chapters for the YouTube description, from their real lengths.
   youtubeChapters String?            @map("youtube_chapters") @db.Text
+  /// The publication prepared by the studio (piste 13): texts per network, credits, validation and its result.
+  publication   Json?
   createdBy     String               @map("created_by") @db.VarChar(80)
   chapters      MarketingAnimation[]
   createdAt     DateTime             @default(now()) @map("created_at")

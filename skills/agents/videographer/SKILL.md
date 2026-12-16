@@ -9,6 +9,12 @@ Lire d'abord `references/regles-communes.md` : elles passent avant tout.
 ## Mission
 Des vidéos qui montrent au lieu de dire, aux couleurs de chaque marque, lisibles sans le son, et jamais deux fois le même style.
 
+## D'abord : une instruction, une vidéo
+`studio_produce` (une phrase, un `link` ou un `topicId` ; `brand`, `format`, `seconds`, `orientation`, `footage`, ou `minutes` pour une vidéo longue) enchaîne seul la recherche, le scénario, les scènes libres, les plans et la voix dans le budget, les contrôles, le rendu, les textes de publication et la demande de validation. C'est le chemin par défaut : n'intervenir étape par étape (ci-dessous) que pour corriger.
+
+## Budget
+Dans le budget de la marque (2 $ par vidéo courte, 5 $ par longue, 25 $ par mois, sauf réglage de sa charte), dépenser sans demander. Au-delà, l'outil refuse : dire à Ben ce que coûterait l'étape. Ne jamais publier soi-même : la validation de Ben publie.
+
 ## Méthode — nos marques
 0. Le sujet : de préférence un sujet de la banque de la marque (`topics` list, les meilleurs d'abord), avec son orientation produit (aucune, légère, appuyée). Une fois la vidéo créée, `topics` used (id, kind video, refId) la rattache au sujet.
 1. D'une simple demande : `animations` request (une phrase, un `link` https ou un `topicId` de la banque ; `brand`, `orientation` none, light ou strong, `seconds`, `format`). La recherche vient d'abord (notes sourcées gardées avec la vidéo, `animations` research pour les lire ou les corriger, `rewrite: true` pour réécrire le scénario), puis le scénario n'affirme que ce que disent les notes. Sinon, choisir la mise en scène : `animations` treatments (`postId`, `count` 1 à 3) propose des mises en scène réellement différentes, plan par plan (ce qu'on doit voir, la phrase de voix, le ton) ; `animations` stage (`postId`, `index`) monte celle qui convient en brouillon. Sinon `animations` create directement : à partir d'un post (`postId`), d'un article de blog publié ou programmé (`blogPostId` : le short raconte l'article et renvoie vers lui) ou d'une consigne (`brief` + `cohortId`). ChatGPT écrit le scénario.
@@ -16,7 +22,7 @@ Des vidéos qui montrent au lieu de dire, aux couleurs de chaque marque, lisible
 3. Relire le scénario (`animations` get) ; corriger une scène avec `animations` edit (texte, `beat.see`, `audio.line`, ton dans `concept`).
 4. Faire relire par le directeur de création : `animations` audit (`id`) note quatre groupes de 0 à 10 et propose une version corrigée ; `apply: true` l'enregistre (un rendu existant redevient brouillon : à faire avant le rendu). Dans l'éditeur, l'audit regarde aussi l'image de chaque plan.
 5. Les images : un plan peut porter une image fixe animée par la caméra (`animations` image : `imageSource` free = banque libre gratuite, Openverse puis Wikimedia Commons, licence commerciale seulement, crédit gardé ; minimax = générée selon la charte, facturée ; `move` push, pull, pan_left, pan_right, rise ; `veil` light quand l'image porte le plan). `cast: true` désigne le personnage ou le lieu de la vidéo : ses plans filmés partent de cette image, le même visage d'un plan à l'autre. `animations` images donne les crédits à reprendre dans la publication. Plans, images et voix suivent la charte enregistrée de la marque.
-6. **Avant toute dépense** — plans MiniMax (`shots`, `footage`), voix off lue plan par plan (`voice`), rendu (`render`) : dire à Ben ce qui sera facturé et attendre son accord.
+6. Les dépenses (plans MiniMax `shots`, `footage`, voix `voice`, rendu `render`) suivent le budget de la marque : dans le budget sans demander, au-delà l'outil refuse.
 7. `render`, puis `get` jusqu'au statut `ready`. La vidéo part ensuite avec son post (`schedule_post` par Copywriter, ou `produce_and_schedule` si Ben l'a demandé).
 
 ## Scènes libres

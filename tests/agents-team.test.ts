@@ -33,18 +33,13 @@ describe("internal agents", () => {
     expect(teamAllows("videographer", { name: "send_test_email", level: "write" })).toBe(false);
   });
 
-  it("the Videographer prepares for free and leaves every spending to Ben", () => {
+  it("the Videographer spends within the budget (the tools hold the ceilings) and never publishes", () => {
     const on = (tool: string, args: unknown) => videographerGuard("on", tool, args);
-    expect(on("animations", { action: "create", postId: 3 })).toBeNull();
-    expect(on("animations", { action: "edit", id: 3, title: "x" })).toBeNull();
-    expect(on("animations", { action: "restyle", id: 3 })).toBeNull();
-    for (const action of ["shots", "voice", "render"]) expect(on("animations", { action, id: 3 }), action).toContain("Dépense à faire valider par Ben");
-    expect(on("animations", { action: "create", postId: 3, render: true })).toContain("Dépense");
-    expect(on("animations", { action: "create", postId: 3, footage: true })).toContain("Dépense");
-    expect(on("animations", { action: "create", postId: 3, voice: true })).toContain("Dépense");
-    expect(on("animations", { action: "mission_render", missionId: "m-1" })).toBeNull();
-    expect(on("animations", { action: "mission_render", missionId: "m-1", accept_cost: true })).toContain("Dépense");
-    expect(on("produce_and_schedule", { postId: 3 })).toContain("étapes payantes");
+    for (const action of ["create", "edit", "shots", "voice", "render", "image", "request", "code"]) expect(on("animations", { action, id: 3 }), action).toBeNull();
+    expect(on("animations", { action: "create", postId: 3, render: true, footage: true, voice: true })).toBeNull();
+    expect(on("animations", { action: "mission_render", missionId: "m-1", accept_cost: true })).toBeNull();
+    expect(on("long_videos", { action: "render", id: 2, accept_cost: true })).toBeNull();
+    expect(on("produce_and_schedule", { postId: 3 })).toContain("validation de Ben");
     expect(on("communication_calendar", {})).toBeNull();
   });
 
@@ -57,7 +52,8 @@ describe("internal agents", () => {
   });
 
   it("are told they work alone, list spending for Ben, and avoid the Dispatcher's duplicates", () => {
-    expect(INTERNAL_NOTE).toContain("ne la lance pas");
+    expect(INTERNAL_NOTE).toContain("dans le budget de la marque");
+    expect(INTERNAL_NOTE).toContain("Tu ne publies jamais");
     expect(INTERNAL_NOTE).toContain("animations list");
     expect(INTERNAL_NOTE).toContain("blogPostId");
     expect(INTERNAL_NOTE).toContain("animations audit");

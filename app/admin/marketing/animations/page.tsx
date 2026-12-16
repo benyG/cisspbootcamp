@@ -8,7 +8,7 @@ import { listAnimations } from "@/lib/marketing/motion/server";
 import { MOTION_FORMATS, MOTION_FORMAT_KEYS } from "@/lib/marketing/motion/storyboard";
 import { ORIENTATIONS, ORIENTATION_LABEL } from "@/lib/topics/topics";
 
-import { createFromRequestAction, planLongAction } from "./actions";
+import { createFromRequestAction, planLongAction, produceAction } from "./actions";
 import { LONG_STATE_LABEL, minutes } from "@/lib/marketing/motion/long";
 import { listLongVideos } from "@/lib/marketing/motion/long-server";
 
@@ -61,7 +61,11 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
           </label>
           <label className="text-sm">Durée <input name="seconds" type="number" min={15} max={40} defaultValue={30} className="ml-2 w-16 rounded border border-line px-2 py-1" /> s</label>
           <label className="text-sm">Cohorte (faits de l’offre, facultatif) <input name="cohortId" type="number" min={1} className="ml-2 w-20 rounded border border-line px-2 py-1" /></label>
-          <button className="w-fit rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white sm:col-span-2">Chercher et écrire</button>
+          <label className="text-sm sm:col-span-2"><input type="checkbox" name="footage" value="yes" className="mr-1" />Plans filmés MiniMax (facturés)</label>
+          <div className="flex flex-wrap gap-2 sm:col-span-2">
+            <button className="rounded-lg border border-line px-4 py-2 text-sm font-semibold">Chercher et écrire</button>
+            <button formAction={produceAction} className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Tout produire jusqu’à la validation</button>
+          </div>
         </form>
       </section>
 

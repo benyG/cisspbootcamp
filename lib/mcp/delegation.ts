@@ -94,6 +94,7 @@ export const KIND_POLICY: Record<string, Policy> = {
   content_document_delete: { max: "checked", why: IRREVERSIBLE },
   content_document_activate: { max: "agent" },
   content_brand_delivery: { max: "checked", why: "Livrable remis à une autre marque : au plus avec le contrôle du validateur." },
+  content_video_publish: { max: "ben", why: "Publication sur les réseaux : la validation de Ben est la publication (Ben, 16/12)." },
   // Operations
   ops_guardrails: { max: "ben", why: GUARD },
   ops_business: { max: "checked", why: "Identité imprimée sur les reçus : au plus avec le contrôle du validateur." },

@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { notesForWriter } from "@/lib/research/research";
 import { runResearch } from "@/lib/research/server";
+import { gateSpend } from "@/lib/studio/budget-server";
 import { safeEquals } from "@/lib/tokens";
 import { getTopic, markTopicUsed } from "@/lib/topics/server";
 import type { Orientation } from "@/lib/topics/topics";
@@ -181,12 +182,15 @@ export async function renderLongVideo(id: number, input: { acceptCost: boolean; 
   if (row.status === "planned") return { ok: false, error: "Écrivez d'abord les chapitres (long_write)." };
   if (row.status !== "written" && row.status !== "failed") return { ok: false, error: "Rendu déjà lancé." };
   if (!input.acceptCost) return { ok: true, launched: false, estimate, message: `Coût estimé : ${estimate.knownUsd} USD connus${estimate.complete ? "" : ", plus des parts non mesurées"}. Relancez avec accept_cost: true pour lancer le rendu.` };
+  // An agent accepts within the brand's ceiling for a long video (piste 13); each step then records its own spend.
+  const allowed = await gateSpend({ brand: row.brandId, usd: estimate.knownUsd, what: "vidéo longue (devis)", by: input.by, kind: "long", longVideoId: id, record: false }, now);
+  if (!allowed.ok) return allowed;
   await prisma.longVideo.update({ where: { id }, data: { status: "rendering", error: null, acceptedAt: now, acceptedBy: input.by.slice(0, 80) } });
   const plan = row.plan as unknown as LongPlan;
   const errors: string[] = [];
   for (const c of row.chapters) {
     if (c.status === "ready") continue;
-    if (plan.clips > 0) await generateShots(c.id).catch(() => undefined);
+    if (plan.clips > 0) await generateShots(c.id, undefined, input.by).catch(() => undefined);
     const r = await requestRender(c.id, now);
     if (!r.ok) errors.push(r.error);
   }
@@ -258,7 +262,9 @@ export async function advanceLongVideo(id: number, now = new Date()): Promise<Lo
 export async function advancePendingLongVideos(now = new Date()): Promise<number> {
   const rows = await prisma.longVideo.findMany({ where: { status: "rendering" }, select: { id: true }, take: 10 });
   for (const r of rows) await advanceLongVideo(r.id, now).catch(() => null);
-  return rows.length;
+  // The long videos on autopilot (piste 13) take their next step.
+  const auto = await (await import("./autopilot")).advanceAutopilotLongVideos(now).catch(() => 0);
+  return rows.length + auto;
 }
 
 /** The assembled MP4 is there: the video is ready, its YouTube chapters from the chapters' real lengths. */
