@@ -69,33 +69,76 @@ export function score(key: Exclude<MusicKey, "none">, seconds: number): Note[] {
   return notes.filter((n) => n.at < seconds);
 }
 
-/** Envelope gain at time t of the whole track: fade in, optional rise, fade out. */
-export function masterGain(t: number, seconds: number, rise: boolean): number {
+/** How much the music rises over the call to action (mission 2, piste 11). */
+export const FINALE_LIFT = 0.2;
+
+/** Envelope gain at time t of the whole track: fade in, optional rise, fade out, and the lift from the call to action on. */
+export function masterGain(t: number, seconds: number, rise: boolean, finaleFrom: number | null = null): number {
   const fadeIn = Math.min(1, t / 0.6);
   const fadeOut = Math.min(1, Math.max(0, (seconds - t) / 1.5));
   const build = rise ? 0.7 + 0.3 * Math.min(1, t / Math.max(seconds - 2, 1)) : 1;
-  return MASTER * fadeIn * fadeOut * build;
+  const finale = finaleFrom !== null && t >= finaleFrom ? 1 + FINALE_LIFT * Math.min(1, (t - finaleFrom) / 1.5) : 1;
+  return MASTER * fadeIn * fadeOut * build * finale;
 }
 
-/** Renders the music in the browser (OfflineAudioContext), stereo, exactly `seconds` long, with the sound cues if any. */
-export async function renderMusic(key: MusicKey, seconds: number, sampleRate = MUSIC_SAMPLE_RATE, cues: readonly Cue[] = []): Promise<AudioBuffer | null> {
-  if ((key === "none" && !cues.length) || typeof OfflineAudioContext === "undefined") return null;
+/**
+ * The music follows the story (mission 2, piste 11): a section per mood,
+ * from the plan (or the chapter) where it changes, crossfaded.
+ */
+export type MusicSection = { from: number; to: number; key: MusicKey };
+/** How long two moods overlap where the music changes. */
+export const CROSSFADE = 1.2;
+
+/** The sections of a storyboard: its music, then the mood a plan switches to (scene.music) until the next switch. Pure. */
+export function musicSections(scenes: ReadonlyArray<{ seconds: number; music?: MusicKey }>, base: MusicKey): MusicSection[] {
+  const out: MusicSection[] = [];
+  let t = 0;
+  let key = base;
+  let from = 0;
+  for (const sc of scenes) {
+    if (sc.music && sc.music !== key) {
+      if (t > from) out.push({ from, to: t, key });
+      key = sc.music;
+      from = t;
+    }
+    t += sc.seconds;
+  }
+  if (t > from) out.push({ from, to: t, key });
+  return out.filter((s) => s.key !== "none");
+}
+
+/** When the call to action starts (its last cta or outro plan): the music lifts from there. Pure. */
+export function finaleStart(scenes: ReadonlyArray<{ seconds: number; type: string }>): number | null {
+  let t = 0;
+  let at: number | null = null;
+  for (const sc of scenes) {
+    if (sc.type === "cta" || sc.type === "outro") at = t;
+    t += sc.seconds;
+  }
+  return at;
+}
+
+/** Renders the music in the browser (OfflineAudioContext), stereo, exactly `seconds` long, with the sound cues if any; one mood, or sections crossfaded. */
+export async function renderMusic(key: MusicKey | MusicSection[], seconds: number, sampleRate = MUSIC_SAMPLE_RATE, cues: readonly Cue[] = [], opts: { finaleFrom?: number | null } = {}): Promise<AudioBuffer | null> {
+  const sections = typeof key === "string" ? (key === "none" ? [] : [{ from: 0, to: seconds, key }]) : key.filter((s) => s.key !== "none");
+  if ((!sections.length && !cues.length) || typeof OfflineAudioContext === "undefined") return null;
   const length = Math.ceil(seconds * sampleRate);
   const ctx = new OfflineAudioContext(2, length, sampleRate);
   const noise = ctx.createBuffer(1, Math.ceil(0.6 * sampleRate), sampleRate);
   const data = noise.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
   // Alone, the cues can be louder; under music they stay behind it.
-  if (cues.length) playCues(ctx, noise, cues, seconds, key === "none" ? SFX_ALONE : SFX_LEVEL);
-  if (key === "none") return ctx.startRendering();
-  const m = MOODS[key];
+  if (cues.length) playCues(ctx, noise, cues, seconds, !sections.length ? SFX_ALONE : SFX_LEVEL);
+  if (!sections.length) return ctx.startRendering();
+  const first = MOODS[sections[0]!.key as Exclude<MusicKey, "none">];
+  const rise = sections.some((sec) => MOODS[sec.key as Exclude<MusicKey, "none">].rise);
 
   const master = ctx.createGain();
   master.gain.setValueAtTime(0, 0);
-  for (let t = 0; t <= seconds; t += 0.25) master.gain.linearRampToValueAtTime(masterGain(t, seconds, m.rise), t);
+  for (let t = 0; t <= seconds; t += 0.25) master.gain.linearRampToValueAtTime(masterGain(t, seconds, rise, opts.finaleFrom ?? null), t);
   // A short stereo echo gives the synth some air.
   const delay = ctx.createDelay(1);
-  delay.delayTime.value = (60 / m.bpm) * 0.75;
+  delay.delayTime.value = (60 / first.bpm) * 0.75;
   const feedback = ctx.createGain();
   feedback.gain.value = 0.25;
   const wet = ctx.createGain();
@@ -104,7 +147,30 @@ export async function renderMusic(key: MusicKey, seconds: number, sampleRate = M
   delay.connect(wet).connect(master);
   master.connect(ctx.destination);
 
-  for (const n of score(key, seconds)) {
+  sections.forEach((sec, i) => {
+    const half = CROSSFADE / 2;
+    const start = i === 0 ? 0 : Math.max(0, sec.from - half);
+    const stop = i === sections.length - 1 ? seconds : Math.min(seconds, sec.to + half);
+    const bus = ctx.createGain();
+    bus.gain.setValueAtTime(i === 0 ? 1 : 0, start);
+    if (i > 0) bus.gain.linearRampToValueAtTime(1, Math.min(stop, sec.from + half));
+    if (i < sections.length - 1) {
+      bus.gain.setValueAtTime(1, Math.max(start, sec.to - half));
+      bus.gain.linearRampToValueAtTime(0, stop);
+    }
+    bus.connect(master);
+    playMood(ctx, sec.key as Exclude<MusicKey, "none">, start, stop, noise, bus, delay);
+  });
+  return ctx.startRendering();
+}
+
+/** One mood's notes between two times, into a bus (its arpeggio also into the echo). */
+function playMood(ctx: OfflineAudioContext, key: Exclude<MusicKey, "none">, from: number, to: number, noise: AudioBuffer, out: AudioNode, delay: AudioNode) {
+  const m = MOODS[key];
+  const seconds = to;
+  const master = out;
+  for (const raw of score(key, to - from)) {
+    const n = { ...raw, at: raw.at + from };
     const end = Math.min(n.at + n.dur, seconds);
     if (n.voice === "kick") {
       const o = ctx.createOscillator();
@@ -160,7 +226,6 @@ export async function renderMusic(key: MusicKey, seconds: number, sampleRate = M
     o.start(n.at);
     o.stop(end + 0.05);
   }
-  return ctx.startRendering();
 }
 
 /** Level of the sound cues: under the picture, never in front of the music. */

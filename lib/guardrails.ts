@@ -36,6 +36,7 @@ export const AUTOMATIONS = {
   mondayReport: { label: "Rapport du lundi", detail: "Cohortes, bilan de la semaine et nouveau cycle, en un seul e-mail. Vous seul le recevez : il continue pendant l’arrêt général", global: false },
   morningDigest: { label: "E-mail du matin", detail: "Ce qui est à faire aujourd’hui et le bilan d’hier : pour vous seul", global: false },
   watch: { label: "Veille du marché (IA)", detail: "Le dimanche, concurrents et nouveautés, pour le rapport du lundi", global: true },
+  topics: { label: "Banque de sujets (IA)", detail: "Le lundi, la collecte des sujets de chaque marque : recherches, tendances, flux RSS et actualité", global: true },
   blogAgents: { label: "Blog : publication par un agent", detail: "Publier, programmer, modifier ou retirer un article depuis la prise MCP, selon les permissions de chaque agent (Prise MCP). Arrêté, les agents ne font plus que des brouillons", global: true },
   pilot: { label: "Pilote automatique (IA)", detail: "Chaque jour, l’agent fait avancer les campagnes dans les limites de la délégation (mode réglé dans Pilote)", global: true },
   team: { label: "Agents internes de l'équipe IA", detail: "Les agents de l’Équipe IA réglés pour travailler dans la plateforme (en plus du pilote)", global: true },

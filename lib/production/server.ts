@@ -2,6 +2,8 @@ import type { Prisma } from "@prisma/client";
 
 import { canonicalJson, canonicalSha256 } from "@/lib/brand-kit/canonical";
 import { brandKitSha256 } from "@/lib/brand-kit/fingerprint";
+import { motionProfileOf } from "@/lib/brands/charter";
+import { brandFacts, charterBySha, charterByVersionId, recordMissionCharter } from "@/lib/brands/server";
 import { type BrandKit, brandKitProblems, brandKitSchema } from "@/lib/brand-kit/schema";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
@@ -251,14 +253,26 @@ async function writeMission(c: Checked, client: Client, now: Date): Promise<Resu
   return { ok: true, mission: await missionView(row, now), message: `Scénario n°${animation.id} écrit à la charte ${kit.brand_id} ${kit.version}. Rien n'est rendu : mission_render donne le coût du rendu, puis le lance avec accept_cost: true.` };
 }
 
+/** The stored charter a mission names by its brand and fingerprint, when it came without its kit. */
+async function storedCharterFor(rawMission: unknown) {
+  const m = rawMission && typeof rawMission === "object" ? (rawMission as { target_brand?: unknown; brand_kit_sha256?: unknown }) : {};
+  if (typeof m.target_brand !== "string" || typeof m.brand_kit_sha256 !== "string") return null;
+  return charterBySha(m.target_brand, m.brand_kit_sha256);
+}
+
 /**
  * Receives a mission (the caller has checked the production permission):
  * checks it (nothing stored, nothing paid when it does not hold), records
  * it, and has the storyboard written. Never renders. Idempotent on
  * mission_id and content.
  */
-export async function receiveMission(input: { mission: unknown; brandKit: unknown; motionProfile?: unknown; client: Client }, now = new Date()): Promise<Result<{ mission: MissionView; duplicate?: true; message: string }>> {
-  const checked = checkMission(input.mission, input.brandKit, input.motionProfile, now);
+export async function receiveMission(input: { mission: unknown; brandKit?: unknown; motionProfile?: unknown; client: Client }, now = new Date()): Promise<Result<{ mission: MissionView; duplicate?: true; message: string }>> {
+  // The charter may be the one stored for the brand (Admin › Marques): the mission then names its fingerprint only.
+  const stored = input.brandKit === undefined || input.brandKit === null ? await storedCharterFor(input.mission) : null;
+  if ((input.brandKit === undefined || input.brandKit === null) && !stored) return { ok: false, error: "Pas de charte : joignez brand_kit, ou importez d'abord la charte de la marque (Admin › Marques) avec l'empreinte que nomme la mission." };
+  const brandKit = stored ? stored.rawKit : input.brandKit;
+  const motionProfile = input.motionProfile ?? (stored ? motionProfileOf(stored.profile) : undefined);
+  const checked = checkMission(input.mission, brandKit, motionProfile, now);
   if (!checked.ok) {
     await prisma.actionLog.create({ data: { type: "production_mission_refused", payload: { problems: (checked.problems ?? [checked.error]).slice(0, 8), by: `mcp:${input.client.clientName}`.slice(0, 80) } } }).catch(() => undefined);
     return checked;
@@ -288,7 +302,7 @@ export async function receiveMission(input: { mission: unknown; brandKit: unknow
         targetBrand: mission.target_brand,
         brandKitVersion: kit.version,
         brandKitSha256: kitSha256,
-        brandKit: input.brandKit as Prisma.InputJsonValue,
+        brandKit: brandKit as Prisma.InputJsonValue,
         mission: input.mission as Prisma.InputJsonValue,
         missionSha256,
         ...(profile ? { motionProfile: profile as unknown as Prisma.InputJsonValue } : {}),
@@ -305,6 +319,8 @@ export async function receiveMission(input: { mission: unknown; brandKit: unknow
     return { ok: false, error: "La mission n'a pas pu être enregistrée. Réessayez." };
   }
   await prisma.actionLog.create({ data: { type: "production_mission_received", payload: { missionId: mission.mission_id, brand: kit.brand_id, kitVersion: kit.version, profile: Boolean(profile) } } }).catch(() => undefined);
+  // The kit is kept for the brand's next productions (best effort: the mission does not depend on it).
+  if (!stored) await recordMissionCharter({ rawKit: brandKit, kit, sha256: kitSha256, profile: profile ?? null, missionId: mission.mission_id }, now).catch(() => undefined);
   return writeMission(checked, input.client, now);
 }
 
@@ -366,7 +382,7 @@ export async function renderMission(input: { missionId: string; acceptCost: bool
  */
 export async function onExternalAnimationEdited(animationId: number, storyboard: Storyboard): Promise<string | null> {
   const row = await prisma.productionMission.findUnique({ where: { animationId } });
-  if (!row) return null;
+  if (!row) return onBrandAnimationEdited(animationId, storyboard);
   if (row.status !== "requested") return `Mission « ${MISSION_STATUS_LABEL[row.status as MissionStatus] ?? row.status} » : sa vidéo ne se modifie plus.`;
   const facts = (row.mission as ProductionMission).facts;
   // A product scene only when the brand's motion profile lists it.
@@ -378,6 +394,19 @@ export async function onExternalAnimationEdited(animationId: number, storyboard:
   if (outside.length) return `Chiffres absents des faits de la marque : ${outside.slice(0, 6).join(", ")}.`;
   await prisma.productionMission.update({ where: { id: row.id }, data: { error: null, assetRef: null } });
   return null;
+}
+
+/** The same rules for a video made for a stored brand outside a mission: its profile's product scenes, its stored facts only. */
+async function onBrandAnimationEdited(animationId: number, storyboard: Storyboard): Promise<string | null> {
+  const anim = await prisma.marketingAnimation.findUnique({ where: { id: animationId }, select: { brandVersionId: true } });
+  const charter = anim?.brandVersionId ? await charterByVersionId(anim.brandVersionId) : null;
+  if (!charter) return null;
+  const allowed = externalSceneTypes(motionProfileOf(charter.profile));
+  const foreign = storyboard.scenes.filter((s) => (PRODUCT_SCENE_TYPES as readonly string[]).includes(s.type) && !allowed.includes(s.type)).map((s) => s.type);
+  if (foreign.length) return `Scènes absentes du profil de la marque : ${[...new Set(foreign)].join(", ")}.`;
+  const facts = (await brandFacts(charter.brandId)).map((f) => ({ ...f, source_product: charter.brandId, source_tool: "studio_brand" }));
+  const outside = numbersOutsideFacts(sceneTexts(storyboard), facts);
+  return outside.length ? `Chiffres absents des faits de la marque : ${outside.slice(0, 6).join(", ")}.` : null;
 }
 
 /**

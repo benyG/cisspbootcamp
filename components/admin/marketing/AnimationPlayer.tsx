@@ -94,7 +94,7 @@ export function AnimationPlayer({ storyboard: board, kit: brandKit, format, clip
         const clock = sceneAt(s.storyboard.scenes.map((x) => x.seconds), s.time);
         s.clips?.follow(s.storyboard.scenes[clock.index]?.clip, clock.local, s.playing);
         ctx.setTransform(scale, 0, 0, scale, 0, 0);
-        drawFrame(ctx, s.storyboard, s.kit, width, height, Math.min(s.time, length), s.clips ? (i) => s.clips!.frame(s.storyboard.scenes[i]?.clip) : undefined);
+        drawFrame(ctx, s.storyboard, s.kit, width, height, Math.min(s.time, length), s.clips ? (i) => s.clips!.sceneFrame(s.storyboard.scenes[i]) : undefined);
       }
       frame = requestAnimationFrame(tick);
     };

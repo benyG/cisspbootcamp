@@ -5,7 +5,7 @@ import { type MotionKit, DISPLAY_FONT, TEXT_FONT, drawFrame } from "./draw";
 import { MUSIC_SAMPLE_RATE } from "./music";
 import { renderSoundtrack } from "./soundtrack";
 import { withVoiceRoom } from "./voice";
-import { FPS, MOTION_FORMATS, type MotionFormat, type Storyboard, clipIds, totalSeconds } from "./storyboard";
+import { FPS, MOTION_FORMATS, type MotionFormat, type Storyboard, clipIds, imageIds, totalSeconds } from "./storyboard";
 import { frameCount, sceneAt } from "./timeline";
 
 /**
@@ -140,6 +140,7 @@ export async function exportMp4(board: Storyboard, brandKit: MotionKit, format: 
   const storyboard = voiceUrl ? withVoiceRoom(board) : board;
   const kit = await prepareKit(brandKit);
   const ids = clipIds(storyboard);
+  if (clips) await clips.loadImages(imageIds(storyboard), true);
   if (ids.length && !clips) throw new Error("Plans vidéo indisponibles.");
   if (clips) await clips.load(ids, true);
   const durations = storyboard.scenes.map((s) => s.seconds);
@@ -175,7 +176,7 @@ export async function exportMp4(board: Storyboard, brandKit: MotionKit, format: 
       const clip = storyboard.scenes[clock.index]?.clip;
       if (clip) await clips.seek(clip, clock.local);
     }
-    drawFrame(ctx, storyboard, kit, width, height, t, clips ? (index) => clips.frame(storyboard.scenes[index]?.clip) : undefined);
+    drawFrame(ctx, storyboard, kit, width, height, t, clips ? (index) => clips.sceneFrame(storyboard.scenes[index]) : undefined);
     const frame = new VideoFrame(canvas, { timestamp: Math.round((i * 1_000_000) / FPS), duration: Math.round(1_000_000 / FPS) });
     encoder.encode(frame, { keyFrame: i % (FPS * 2) === 0 });
     frame.close();

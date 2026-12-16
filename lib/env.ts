@@ -13,6 +13,9 @@ const schema = z.object({
   AUTH_SECRET: z.string().min(1),
   AUTH_GOOGLE_ID: z.string().default(""),
   AUTH_GOOGLE_SECRET: z.string().default(""),
+  /** TikTok Content Posting API (mission 2, piste 14): the app's client key and secret. */
+  TIKTOK_CLIENT_KEY: z.string().default(""),
+  TIKTOK_CLIENT_SECRET: z.string().default(""),
   NEXT_PUBLIC_APP_URL: z.string().url(),
   /** 32 bytes, base64. Required once Google Calendar is connected. */
   GOOGLE_TOKEN_ENCRYPTION_KEY: z.string().default(""),

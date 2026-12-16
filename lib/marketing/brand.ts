@@ -1,3 +1,5 @@
+import type { BrandKit as BrandKitDoc } from "@/lib/brand-kit/schema";
+
 import type { Channel, MarketingKind } from "./plan";
 import { IA_JOURNEES } from "@/lib/ia-days";
 import { MEDIA_IA_SCENE } from "@/lib/marketing/instructions";
@@ -101,11 +103,59 @@ function clip(text: string, max: number): string {
   return text.length <= max ? text : text.slice(0, max - 1).trimEnd() + "…";
 }
 
-/** The scene Ben asked for, wrapped in the brand's photography rules. */
-export function brandedImagePrompt(scene: string, kind: MarketingKind = "cert", look?: Pick<ImageLook, "layout" | "framing" | "light">): string {
-  const kit = brandKit(kind);
-  // The framing, the light and the quiet zone change with the visual's look (image-look.ts).
-  const fixed = `${kit.photoStyle} ${lookForPrompt(look)} ${kit.avoid}`;
+/**
+ * A brand's charter, for the generated media (mission 2, piste 6): MiniMax
+ * reads the stored charter of the brand (Admin › Marques); the rules written
+ * in this file are only the fallback of CISSP Bootcamp and Bâtisseur IA when
+ * no charter is stored. One recipe for every brand: a fixed technical block
+ * (realism, lens, the plan's role, no text nor logo in the picture), then
+ * the charter's photo or film style, its people, its look, its colours and
+ * what it never shows.
+ */
+export type CharterMedia = { kit: Pick<BrandKitDoc, "photo_style" | "video_style" | "palette" | "forbidden">; profile?: { image?: { people?: string; look?: string; avoid?: string } } | null };
+export type MediaBrand = MarketingKind | CharterMedia;
+
+const TECH_IMAGE = "Style: realistic editorial documentary photo, natural depth of field, real skin texture; not an illustration or 3D render.";
+const NO_TEXT = "Strictly no text, letters, numbers, logos or watermarks; screens blurred and unreadable.";
+const ROLE_MOTION = {
+  background: "Cinematic documentary look: slow, steady camera moves, discreet handheld feel, shallow depth of field, realistic motion.",
+  opening: "Cinematic documentary look with energy: one decisive camera move (tracking, dolly in, orbit or whip pan as written), a visible action in the very first second, natural motion with rhythm, shallow depth of field.",
+  performance: "Cinematic short-film look: the action or the facial reaction described is the whole point, readable in the first second and held long enough to land; natural acting, no talking and no lip movement toward the camera, a motivated camera (static for a reaction, a short push in for a realisation), shallow depth of field.",
+} as const;
+
+function charterColours(kit: CharterMedia["kit"]): string {
+  const p = kit.palette;
+  return `Brand colours only, as light, set or wardrobe touches: ${[p.background, p.surface, p.accent, p.accent_alt].join(", ")}; no other strong colour.`;
+}
+function charterAvoid(c: CharterMedia): string {
+  const avoid = [...c.kit.forbidden.representations, ...(c.profile?.image?.avoid ? [c.profile.image.avoid] : [])].join("; ");
+  return `${NO_TEXT}${avoid ? ` Never show: ${avoid}.` : ""}`;
+}
+
+/** The fixed blocks for a brand: its charter's, or (CISSP Bootcamp, Bâtisseur IA without a stored charter) this file's. Pure. */
+export function imageDirection(brand: MediaBrand, look?: Pick<ImageLook, "layout" | "framing" | "light">): string {
+  if (typeof brand === "string") {
+    const kit = brandKit(brand);
+    return `${kit.photoStyle} ${lookForPrompt(look)} ${kit.avoid}`;
+  }
+  const img = brand.profile?.image;
+  return [TECH_IMAGE, `Brand photo style: ${brand.kit.photo_style}`, img?.look ?? null, img?.people ? `People, when they appear: ${img.people}` : null, charterColours(brand.kit), lookForPrompt(look), charterAvoid(brand)].filter(Boolean).join(" ");
+}
+
+export function videoDirection(prompt: string, brand: MediaBrand, role: "background" | "opening" | "performance"): string {
+  if (typeof brand === "string") {
+    const kind = brand;
+    const kit = brandKit(kind);
+    const colours = kind === "ia" ? "Brand colours only: night blue #071A33, white, emerald green #17B890, plan blue #2F6FB5; no yellow." : "Brand colours only: night blue #071A33, white, deep green #0F8E73, pale mint #DFF8F0.";
+    return [role === "opening" ? OPENING_STYLE : role === "performance" ? PERFORMANCE_STYLE : VIDEO_STYLE, colours, kind === "ia" ? MEDIA_IA_SCENE : null, showsPeople(prompt) ? kit.videoPeople : null, kit.avoid].filter(Boolean).join(" ");
+  }
+  const img = brand.profile?.image;
+  return [ROLE_MOTION[role], `Brand film style: ${brand.kit.video_style}`, img?.look ?? null, showsPeople(prompt) && img?.people ? `People: ${img.people}` : null, charterColours(brand.kit), "No text, no logo, no subtitles on screen.", charterAvoid(brand)].filter(Boolean).join(" ");
+}
+
+/** The scene Ben asked for, wrapped in the brand's photography rules (its charter's, else this file's). */
+export function brandedImagePrompt(scene: string, brand: MediaBrand = "cert", look?: Pick<ImageLook, "layout" | "framing" | "light">): string {
+  const fixed = imageDirection(brand, look);
   return `${clip(scene.trim(), IMAGE_PROMPT_MAX - fixed.length - 2)}\n\n${fixed}`;
 }
 
@@ -120,10 +170,8 @@ export function showsPeople(shot: string): boolean {
 }
 
 /** A clip prompt; role "background" (under an animation's text: calm) or "opening" (alone, at the start of a TikTok: livelier). Camera moves in brackets kept as Ben wrote them) with the brand's film rules; the people's description only when the shot shows people. */
-export function brandedVideoPrompt(prompt: string, kind: MarketingKind = "cert", role: "background" | "opening" | "performance" = "background"): string {
-  const kit = brandKit(kind);
-  const colours = kind === "ia" ? "Brand colours only: night blue #071A33, white, emerald green #17B890, plan blue #2F6FB5; no yellow." : "Brand colours only: night blue #071A33, white, deep green #0F8E73, pale mint #DFF8F0.";
-  const fixed = [role === "opening" ? OPENING_STYLE : role === "performance" ? PERFORMANCE_STYLE : VIDEO_STYLE, colours, kind === "ia" ? MEDIA_IA_SCENE : null, showsPeople(prompt) ? kit.videoPeople : null, kit.avoid].filter(Boolean).join(" ");
+export function brandedVideoPrompt(prompt: string, brand: MediaBrand = "cert", role: "background" | "opening" | "performance" = "background"): string {
+  const fixed = videoDirection(prompt, brand, role);
   const room = VIDEO_PROMPT_MAX - fixed.length - 2;
   return `${clip(prompt.trim(), room)}\n\n${fixed}`;
 }
