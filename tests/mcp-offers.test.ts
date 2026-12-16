@@ -16,6 +16,7 @@ const db = vi.hoisted(() => {
     siteQuestion: { findUnique: fn(), findMany: fn([]), update: fn({}) },
     lead: { findUnique: fn(), update: fn({}) },
     document: { findMany: fn([]) },
+    promoCode: { findUnique: fn(), create: fn({}), update: fn({}), findMany: fn([]) },
     testimonial: { findUnique: fn(), findMany: fn([]), create: fn({ id: 31 }), update: fn({ id: 30 }), delete: fn({}) },
     mcpRequest: { create: fn({ id: 12, expiresAt: new Date("2026-12-05T10:00:00Z") }), updateMany: fn({ count: 1 }), findUnique: fn(), update: fn({}) },
     $transaction: vi.fn(async (arg: unknown): Promise<unknown> => (typeof arg === "function" ? (arg as (tx: unknown) => unknown)(db) : arg)),
@@ -62,8 +63,8 @@ describe("MCP offers, quotes and leads", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("lists object schemas with the right level, and domain-prefixed kinds", () => {
-    expect(OFFERS_TOOLS.length).toBe(16);
-    expect(new Set(OFFERS_TOOLS.map((t) => t.name)).size).toBe(16);
+    expect(OFFERS_TOOLS.length).toBe(17);
+    expect(new Set(OFFERS_TOOLS.map((t) => t.name)).size).toBe(17);
     for (const t of toolListing(OFFERS_TOOLS)) {
       expect(t.inputSchema.type).toBe("object");
       expect(t.inputSchema).not.toHaveProperty("oneOf");
@@ -74,6 +75,27 @@ describe("MCP offers, quotes and leads", () => {
     expect(["consulting_services", "company_requests", "site_questions", "list_testimonials"].map((n) => level[n])).toEqual(["read", "read", "read", "read"]);
     expect(Object.keys(OFFERS_KINDS).every((k) => k.startsWith("offers_"))).toBe(true);
     for (const n of ["testimonial_draft", "request_testimonial_publish"]) expect(OFFERS_TOOLS.find((t) => t.name === n)!.description).toContain("ne jamais en inventer");
+  });
+
+  it("request_promo_code only prepares a discount; Ben's yes creates or activates it", async () => {
+    expect((await call("request_promo_code", { action: "create_partner", code: "x", label: "P", percent: 10 })).text).toContain("3 à 24");
+    db.promoCode.findUnique.mockResolvedValueOnce({ active: true, percent: 10, label: "P" });
+    expect((await call("request_promo_code", { action: "create_partner", code: "partner10", label: "P", percent: 10 })).text).toContain("existe déjà");
+    const r = await call("request_promo_code", { action: "create_partner", code: "partner10", label: "Club Sécu", percent: 10, validUntil: "2027-01-31" });
+    expect(r.error).toBe(false);
+    expect(saved()).toMatchObject({ kind: "offers_promo_code", payload: { action: "create_partner", code: "PARTNER10", label: "Club Sécu", percent: 10, program: null, validUntil: "2027-01-31", maxUses: null } });
+    expect(saved().summary).toContain("10 % de remise");
+    expect(db.promoCode.create).not.toHaveBeenCalled();
+    db.promoCode.findUnique.mockResolvedValueOnce(null);
+    expect(await approve()).toEqual({ ok: true, message: "Code PARTNER10 créé." });
+    expect(db.promoCode.create).toHaveBeenCalledWith({ data: expect.objectContaining({ code: "PARTNER10", percent: 10, kind: "partner" }) });
+
+    db.promoCode.findUnique.mockResolvedValueOnce({ active: false, percent: 15, label: "Club" });
+    expect((await call("request_promo_code", { action: "activate", code: "club15" })).error).toBe(false);
+    expect(saved().payload).toEqual({ action: "activate", code: "CLUB15" });
+    db.promoCode.findUnique.mockResolvedValueOnce({ id: 4, code: "CLUB15", active: false });
+    expect(await approve()).toEqual({ ok: true, message: "Code CLUB15 activé." });
+    expect(db.promoCode.update).toHaveBeenCalledWith({ where: { id: 4 }, data: { active: true } });
   });
 
   it("consulting_services lists services and refuses an unknown order", async () => {

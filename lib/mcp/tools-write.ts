@@ -8,7 +8,7 @@ import { createAdCampaign, setAdActive, setAdSpend } from "@/lib/admin-ops/ads";
 import { markBetDone, setBetDecision } from "@/lib/admin-ops/analyst";
 import { createCohort, markCampaignDone, updateCohort } from "@/lib/admin-ops/cohorts";
 import { CALL_OUTCOMES, type OpResult, appendLeadNote, markLeadLost, markUnfinishedHandled, postponeFollowup, recordCallOutcome, recordFollowupSent, updateLeadFields } from "@/lib/admin-ops/leads";
-import { createPartnerCode, createReferralCodes, setPromoActive } from "@/lib/admin-ops/promos";
+import { setPromoActive } from "@/lib/admin-ops/promos";
 import { AD_CHANNEL_IDS, AD_DESTINATIONS } from "@/lib/ads";
 import { analystWeekKey } from "@/lib/analyst/rules";
 import { MANUAL_COHORT_STATUSES } from "@/lib/cohorts";
@@ -28,7 +28,6 @@ import { draftLeadFollowup, generateStudioPosts, topicIdeas } from "@/lib/market
 import { PLAYBOOK_IDS, PLAYBOOKS, MODES } from "@/lib/playbooks/rules";
 import { saveMode } from "@/lib/playbooks/server";
 import { PROGRAM_CODES } from "@/lib/programs";
-import { MAX_PERCENT } from "@/lib/promo";
 import { holdSeat, releaseHold } from "@/lib/seat-holds";
 
 import { type ToolDef, ToolError, defineTool } from "./protocol";
@@ -266,26 +265,13 @@ export const produceAndScheduleTool = defineTool({
 export const promoCodes = defineTool({
   name: "promo_codes",
   title: "Codes promo",
-  description: `Crée un code partenaire (create_partner : code, label, percent 1-${MAX_PERCENT}, programme ou tous, date de fin, nombre d'utilisations), crée les codes de parrainage des anciens d'un programme (create_referrals : program, percent), ou active / désactive un code (activate / deactivate : code). La remise s'applique au paiement par carte en une fois.`,
+  description: "Désactive un code promo tout de suite (deactivate : code). Créer un code ou en activer un donne une remise : cela passe par une demande que Ben valide (request_promo_code).",
   level: "write",
   input: z.object({
-    action: z.enum(["create_partner", "create_referrals", "activate", "deactivate"]),
-    code: z.string().trim().max(24).optional(),
-    label: z.string().trim().max(120).optional().describe("Nom du partenaire"),
-    percent: z.number().int().min(1).max(MAX_PERCENT).optional(),
-    program: z.enum(PROGRAM_CODES).optional().describe("Vide = tous les programmes"),
-    validUntil: day.optional(),
-    maxUses: z.number().int().min(1).max(10_000).optional(),
+    action: z.enum(["deactivate"]),
+    code: z.string().trim().min(1).max(24),
   }),
-  run: async ({ action, code, label, percent, program, validUntil, maxUses }, { now }) => {
-    if (action === "create_partner") return done(await createPartnerCode({ code: code ?? "", label: label ?? "", percent: percent ?? 0, program: program ?? null, validUntil: validUntil ? new Date(`${validUntil}T00:00:00Z`) : null, maxUses: maxUses ?? null }));
-    if (action === "create_referrals") {
-      if (!program || !percent) throw new ToolError("program et percent requis.");
-      return done(await createReferralCodes(program, percent, now));
-    }
-    if (!code) throw new ToolError("code requis.");
-    return done(await setPromoActive({ code: code.toUpperCase() }, action === "activate"));
-  },
+  run: async ({ code }) => done(await setPromoActive({ code: code.toUpperCase() }, false)),
 });
 
 export const adCampaigns = defineTool({
