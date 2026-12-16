@@ -50,6 +50,19 @@ d'authentification sur le téléphone de Ben, type Google Authenticator), dont l
 secret n'existe que sur le serveur et sur ce téléphone. Ben le dit ou le tape
 dans la conversation, l'agent le transmet. Aucun agent ne peut le produire.
 
+> **Révision du 17/12 (revue de direction sur #198).** Un code transmis par
+> l'agent est générique : il n'est pas lié cryptographiquement aux demandes
+> réellement présentées à Ben, et `revisions`, `summarySha` et la réponse citée
+> viennent du même client. Le code ne passe donc plus jamais par l'agent :
+> l'agent demande la validation avec les seuls numéros (`request_approval`), le
+> serveur fige versions et empreintes dans un challenge à usage unique, Ben lit
+> les demandes et tape son code sur une page de l'admin authentifiée, l'agent
+> reçoit un reçu opaque à usage unique (`approval_status`) et l'exécute
+> (`approve_request`). L'arrêt général suspend ce niveau ; un lot est prévalidé
+> en entier mais ses effets externes ne sont pas atomiques. Détail :
+> `docs/MCP.md`, « Validation par code ». Les §3.2 et §3.3 ci-dessous décrivent
+> la première version, remplacée.
+
 ### 3.1 Enrôlement (une fois, dans l'admin)
 
 - Nouvelle section « Validation dans la conversation » sur

@@ -93,7 +93,9 @@ Chaque outil vérifie ce qu'il peut, écrit en clair ce qui va se passer et cré
 | `request_price_change` | Change le montant d'un programme pour un palier | Paramètres › Prix |
 | `request_deletion` | Supprime un prospect (RGPD) ou une cohorte vide ou dont les inscrits sont déplacés | Fiche › Supprimer, Cohorte › Supprimer |
 | `list_requests` | (lecture) Les demandes en attente et le résultat des dernières ; pour les vôtres encore en attente, l'outil qui les a préparées et leurs arguments actuels (`status: pending` pour ne voir qu'elles) | — |
-| `approve_request` | (16/12) Exécute des demandes au niveau « Avec mon oui » avec le code à 6 chiffres que Ben vient de donner dans la conversation (voir « Validation dans la conversation ») | Demandes › Valider |
+| `request_approval` | (17/12) Pour 1 à 5 demandes « Avec mon oui » : fige leur version et renvoie un lien vers une page de l'admin où Ben confirme avec son code | — |
+| `approval_status` | (17/12) Où en est la validation ; une fois confirmée par Ben, remet une seule fois un reçu | — |
+| `approve_request` | (17/12) Avec ce reçu, exécute une seule fois les demandes validées, chacune dans la version que Ben a lue | Demandes › Valider |
 
 **Modifier une demande en attente (13/12).** Quand Ben n'est pas d'accord sur un point, l'agent rappelle l'outil qui a préparé la demande avec tous ses arguments corrigés et `replaces: <numéro>`. Les vérifications sont refaites, la demande garde son numéro et sa délégation, son délai repart, et l'admin affiche « modifiée par l'agent ». Seul l'agent qui l'a préparée peut la modifier (ou un superviseur des demandes, voir plus bas), et seulement tant qu'elle attend Ben ; `replaces` est refusé sur un outil qui ne prépare pas de demande.
 
@@ -213,7 +215,7 @@ Dans Admin › Prise MCP › Demandes, les demandes qui contiennent un texte des
 Admin › Prise MCP › Délégation : pour chaque type de demande, Ben choisit qui décide. Spécification et réponses de Ben : `docs/VALIDATION-CONVERSATION.md`.
 
 - **Moi seul** (par défaut) : la demande attend son clic.
-- **Avec mon oui** : l'agent lit la demande à Ben dans la conversation ; si Ben est d'accord, il donne le code à 6 chiffres de l'application d'authentification de son téléphone, et l'agent appelle `approve_request`. Ben peut aussi valider dans Demandes. Voir « Validation dans la conversation » ci-dessous.
+- **Avec mon oui** : l'agent appelle `request_approval` et donne à Ben un lien vers une page de l'admin ; Ben y lit les demandes telles qu'enregistrées et confirme avec le code à 6 chiffres de son téléphone, jamais dans la conversation. Ben peut aussi valider dans Demandes. Voir « Validation par code » ci-dessous.
 - **Agent avec contrôle** : l'agent validateur (`lib/mcp/validator.ts`, un second appel à Claude) relit le résumé et les données exactes ; s'il approuve, la demande s'exécute ; dans le doute, elle attend Ben avec la remarque du validateur.
 - **Agent seul** : la demande s'exécute dès qu'elle est préparée.
 
@@ -226,15 +228,20 @@ Toute exécution passe par le même chemin que le clic de Ben (`decideRequest`, 
 
 Au premier affichage de la page après le 16/12, les réglages enregistrés au-dessus de leur nouveau plafond sont abaissés (journal `mcp_delegation_saved`, avant et après), et la page liste les types passés à « Avec mon oui » jusqu'au prochain enregistrement. L'arrêt général des garde-fous suspend « Avec contrôle » et « Agent seul », pas « Avec mon oui » (c'est Ben qui dit oui). Le plafond quotidien (20 par défaut) ne compte que les décisions de l'agent et du validateur. L'agent lit sa délégation (`delegation_settings`) mais ne peut pas la changer.
 
-### Validation dans la conversation (16/12)
+### Validation par code (16/12, refaite le 17/12 après la revue de #198)
 
-Le site ne voit que l'appel de l'agent : un « oui » relayé ne prouve rien. La preuve est un **code TOTP à 6 chiffres** (RFC 6238, HMAC-SHA1, pas de 30 s, `lib/totp.ts`, sans dépendance) dont le secret n'existe que sur le serveur et sur le téléphone de Ben.
+Le site ne voit que l'appel de l'agent : un « oui » relayé ne prouve rien, et un code relayé par l'agent n'est pas lié aux demandes que Ben a vraiment lues. Le code se tape donc sur une page de l'admin, jamais dans une conversation (`lib/mcp/approval-challenge.ts`).
 
-- **Enrôlement** (Admin › Prise MCP › Délégation › Validation dans la conversation, session admin seulement) : « Activer » crée un secret, l'affiche une fois en QR code et en clair, puis demande un premier code. Le secret est chiffré au repos avec `lib/crypto.ts` (clé `GOOGLE_TOKEN_ENCRYPTION_KEY`) dans `site_settings` (`mcp-approval-totp`). « Réinitialiser » garde l'ancien code valable jusqu'à la confirmation du nouveau ; « Désactiver » : les types « Avec mon oui » attendent le clic de Ben. Aucun outil, aucune réponse, aucun journal ne contient le secret.
-- **Au moment de préparer** : au niveau « Avec mon oui », l'outil répond `statut: "attend le oui de Ben"`, `aLireABen`, `revisions`, `summarySha` (sha256 du résumé), `rappel` et `aValider`. `list_requests` donne aussi `niveau`, `revisions` et `summarySha` de chaque demande en attente, et `aLireABen` à ce niveau.
-- **`approve_request`** `{ code, requests: [{ id, revisions, summarySha }] (1 à 5), benWords }` : client OAuth « lecture et actions » seulement (jamais lecture seule, agrégats, pilote ni agents internes) ; validation par code active et non verrouillée ; chaque demande en attente, non expirée, à la version et au résumé lus à Ben, au niveau « Avec mon oui » au moment de l'appel, non supervisée. Si une seule ne va pas, rien n'est fait et le code n'est pas consommé. Puis le code (pas courant ou précédent, jamais déjà servi) est consommé une fois pour toutes les demandes, et chacune passe par `decideRequest(id, true, now, "ben_chat", revisions)`.
-- **Verrou** : 5 codes faux en 15 minutes verrouillent la validation 30 minutes (journal `mcp_approval_locked`, alerte en tête de la file d'actions).
-- **Traçabilité** : `mcp_requests.approved_via` (`admin` ou `code`), `approval_client_id`, `approval_summary_sha`, `approval_words` (la réponse de Ben citée par l'agent, une information, pas une preuve) ; journal `mcp_request_approved_by_code`. Admin › Demandes affiche « Validée par Ben avec son code, via <client>, le <date> » et le texte exact approuvé.
+- **Enrôlement** (Admin › Prise MCP › Délégation › Validation par code, session admin seulement) : « Activer » crée un secret TOTP (RFC 6238, `lib/totp.ts`), l'affiche une fois en QR code et en clair, puis demande un premier code. Secret chiffré au repos (`lib/crypto.ts`, `GOOGLE_TOKEN_ENCRYPTION_KEY`) dans `site_settings` (`mcp-approval-totp`). Réinitialiser ou désactiver annule toutes les validations en cours.
+- **1. `request_approval { requests: [id…] }`** (1 à 5) : l'agent ne donne que des numéros. Le serveur vérifie chaque demande (en attente, non supervisée, au niveau « Avec mon oui » en ce moment), fige sa version et l'empreinte de son résumé dans une validation à usage unique (`mcp_approval_challenges`, identifiant aléatoire, 15 minutes, 5 ouvertes au plus par agent) et renvoie le lien `/admin/mcp/valider/<id>`.
+- **2. La page de l'admin** (session Google de Ben) : les demandes, lues dans la base ; celles modifiées depuis sont signalées et bloquent la validation. Tout est vérifié avant que le code serve ; puis le code (pas courant ou précédent, jamais déjà servi) valide l'ensemble. « Refuser » révoque la validation. Les validations ouvertes sont aussi listées en tête de Demandes.
+- **3. `approval_status { validation }`** : pour l'agent qui l'a demandée seulement. Une fois Ben d'accord, remet **une seule fois** un reçu opaque (`rcpt_…`, conservé en sha256, 10 minutes).
+- **4. `approve_request { receipt }`** : consomme le reçu une fois (réservation atomique), puis chaque demande est revérifiée et passe par `decideRequest(id, true, now, "ben_chat", revisions)`. Un lot est vérifié en entier avant le code, mais s'exécute demande par demande : un e-mail envoyé reste envoyé si la suivante échoue ; le résultat de chacune est rendu.
+- **Arrêt d'urgence** : l'arrêt général des garde-fous ramène « Avec mon oui » au clic de Ben et bloque chaque étape (demande, confirmation, exécution).
+- **Jamais dans un journal** : ni le code ni le reçu ne sont journalisés (journaux `mcp_approval_requested`, `mcp_approval_confirmed`, `mcp_approval_revoked`, et par demande « validée par Ben avec son code »). Le journal d'appel MCP ne garde que l'outil et le client.
+- **Verrou** : 5 codes faux en 15 minutes verrouillent la validation 30 minutes (journal, alerte en tête de la file d'actions).
+- **Traçabilité** : `mcp_requests.approved_via` (`admin` ou `code`), `approval_client_id` (l'agent qui a demandé la validation), `approval_summary_sha` (le résumé approuvé). Admin › Demandes affiche « Validée par Ben avec son code dans l'admin, à la demande de <agent> ».
+- Le pilote automatique, les agents internes et le validateur n'ont aucun de ces outils.
 
 ### Pilote automatique (28/11)
 
