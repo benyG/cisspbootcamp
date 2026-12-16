@@ -20,6 +20,6 @@ export async function setLevelAction(formData: FormData) {
   const ok = parsed.success && (await setDomainLevel(parsed.data.domain, parsed.data.level));
   revalidatePath("/admin/controle");
   revalidatePath("/admin/cycle");
-  revalidatePath("/admin/pilote");
+  revalidatePath("/admin/equipe");
   redirect(`/admin/controle?${ok ? "ok=Réglage+enregistré." : "erreur=Réglage+invalide."}`);
 }

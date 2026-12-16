@@ -1,6 +1,6 @@
-import { Gauge as GaugeIcon } from "lucide-react";
 import Link from "next/link";
 
+import { PilotageHeader } from "@/components/admin/PilotageHeader";
 import { SeeAlso } from "@/components/admin/SeeAlso";
 import { PilotChart } from "@/components/admin/pilotage/PilotChart";
 import { VERDICT_LABEL, adMetrics, adTotals, usdCents, verdictText } from "@/lib/ads";
@@ -43,9 +43,8 @@ export default async function PilotagePage({ searchParams }: { searchParams: Pro
 
   return (
     <main className="mx-auto w-full max-w-5xl flex-1 px-5 py-8">
-      <Link href="/admin" className="text-sm text-muted">← Administration</Link>
-      <h1 className="mt-3 flex items-center gap-2 text-2xl font-bold"><GaugeIcon className="size-6 shrink-0 text-accent" aria-hidden />Pilotage</h1>
-      <SeeAlso links={[{ href: "/admin/cycle", label: "Cycle de la semaine" }, { href: "/admin/controle", label: "Tour de contrôle" }, { href: "/admin/tunnel", label: "Tunnel détaillé" }, { href: "/admin/marketing", label: "Marketing" }]} className="mt-2" />
+      <PilotageHeader current="cohorts" />
+      <SeeAlso links={[{ href: "/admin/tunnel", label: "Tunnel détaillé" }, { href: "/admin/marketing", label: "Marketing" }]} className="mt-3" />
       <p className="mt-1 text-sm text-muted">Chaque cohorte face à son objectif : la courbe cible va de l’ouverture de la campagne (J-60) à 100 % à la fermeture des admissions.</p>
 
       {!current ? (
