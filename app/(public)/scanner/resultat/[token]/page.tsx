@@ -21,18 +21,13 @@ import { buildServiceOffer } from "@/lib/consulting";
 import { PROGRAMS, recommendedProgram } from "@/lib/programs";
 import { loadScannerContext } from "@/lib/scanner/context";
 import { recommendedService } from "@/lib/services";
-import { QUESTIONS } from "@/lib/scanner/questions";
+import { ALL_QUESTIONS } from "@/lib/scanner/questions";
+import { ASSOCIATE_RULE, VERDICT_BADGES, VERDICT_HEADLINES } from "@/lib/scanner/verdict";
 import { SITE_DEFAULTS, loadSiteSettings } from "@/lib/site-settings";
 
 import { RevealBars } from "./reveal";
 
 export const dynamic = "force-dynamic";
-
-const VERDICT = {
-  ready: { badge: "Éligible au titre CISSP", tone: "bg-accent-soft text-accent-ink" },
-  conditional: { badge: "Éligible via Associate of ISC²", tone: "bg-amber-100 text-amber-900" },
-  not_yet: { badge: "Fondations, puis Associate of ISC²", tone: "bg-slate-100 text-ink-2" },
-} as const;
 
 /**
  * The prospect's result, shown the moment the questionnaire is submitted and
@@ -69,13 +64,13 @@ export default async function ScannerResultPage({ params }: { params: Promise<{ 
   };
 
   const answers = response.answers as { examGoal?: string; experience?: "none" | "one_two" | "three_four" | "five_plus"; professionalStatus?: "employed" | "student" | "career_change" | "freelance" };
-  const goalQuestion = QUESTIONS.find((q) => q.id === "examGoal");
+  const goalQuestion = ALL_QUESTIONS.find((q) => q.id === "examGoal");
   const goalLabel = goalQuestion && "options" in goalQuestion ? goalQuestion.options.find((o) => o.value === answers.examGoal)?.label ?? null : null;
 
   const analysis = response.analysis as unknown as ProfileAnalysis;
   const axes = prospectAxes(analysis.axes);
-  const verdict = VERDICT[analysis.readiness];
-  // The free 15-minute contact is open to every verdict (Ben, 24/09).
+  const verdict = VERDICT_BADGES[analysis.readiness];
+  // The free 10-minute contact is open to every verdict (Ben, 24/09; 10 minutes since 16/12).
   const canBook = true;
   const canRegisterNow = response.status === "approved" || response.status === "sent" || (analysis.readiness === "ready" && settings.offer.directRegistrationForReady);
 
@@ -100,10 +95,12 @@ export default async function ScannerResultPage({ params }: { params: Promise<{ 
   const slots = canBook && !upcoming ? await listSlots().then((l) => (l.available ? l : null)).catch(() => null) : null;
 
   // One route per profile (docs/LANDING.md §24); the headline names it plainly.
-  const route = analysis.recommendation !== "build_first" ? "bootcamp" : programCode === "cc" ? "cc" : "career";
+  // Under three years or still a student, the bootcamp is open by the
+  // Associate of ISC² path (Ben, 16/12/2026), with ISC²'s rule stated; the
+  // CC course stays offered as another first step.
+  const route = analysis.recommendation !== "build_first" ? "bootcamp" : "associate";
   const headline =
-    route === "cc" ? "Vous êtes sur la bonne trajectoire, mais le CISSP est encore prématuré."
-    : route === "career" ? "Votre prochaine étape est surtout de structurer votre trajectoire."
+    route === "associate" ? VERDICT_HEADLINES.not_yet
     : analysis.readiness === "ready" ? "Votre profil est compatible avec le bootcamp."
     : analysis.headline;
 
@@ -177,10 +174,10 @@ export default async function ScannerResultPage({ params }: { params: Promise<{ 
             {upcoming
               ? "Votre rendez-vous est pris."
               : analysis.readiness === "conditional"
-                ? "Prochaine étape : 15 minutes avec Ben pour caler votre plan Associate et votre date d’examen."
+                ? "Prochaine étape : 10 minutes avec Ben pour caler votre plan Associate et votre date d’examen."
                 : analysis.readiness === "ready"
-                  ? "Prochaine étape : 15 minutes avec Ben, puis votre place."
-                  : "Prochaine étape : 15 minutes avec Ben, gratuites, pour caler votre première certification et la suite vers le CISSP."}
+                  ? "Prochaine étape : 10 minutes avec Ben, puis votre place."
+                  : "Prochaine étape : 10 minutes avec Ben, gratuites, pour caler votre passage au CISSP en Associate of ISC² et votre date d’examen."}
           </h2>
           <p className="mt-2 text-ink-2">
             {upcoming
@@ -189,9 +186,12 @@ export default async function ScannerResultPage({ params }: { params: Promise<{ 
                 ? "Un appel vidéo, sans engagement. Ben passe en revue vos années comptables et la dérogation possible, puis vous fixez ensemble votre date d’examen. Le titre Associate of ISC² s’obtient dès l’examen réussi."
                 : analysis.readiness === "ready"
                   ? "Un appel vidéo, sans engagement, pour caler votre date d’examen et le plan des 15 jours. Si vous avez déjà décidé, vous pouvez réserver votre place directement."
-                  : "Un premier contact gratuit, sans engagement : Ben regarde votre profil avec vous, cale la CC en 15 jours et le passage au CISSP en Associate of ISC² juste après."}
+                  : "Un premier contact gratuit, sans engagement : Ben regarde votre expérience avec vous, vous dit ce que la règle d’ISC² change pour vous, et vous fixez ensemble votre date d’examen."}
           </p>
-          {canBook && tier && analysis.readiness !== "not_yet" && (
+          {!upcoming && analysis.readiness === "not_yet" && (
+            <p className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-[.9rem] text-amber-900">{ASSOCIATE_RULE}</p>
+          )}
+          {canBook && tier && (
             <div className="mt-5 rounded-[18px] border border-line bg-[#fbfffd] p-4">
               <PromoPrice amountUsdCents={tier.amountUsd} localLabel={localLabel} offer={settings.offer} cohort={cohort ? { startsAt: cohort.startsAt } : null} />
               {cohort && <p className="mt-2 text-[.86rem] text-muted">{cohort.gauge.label}, cohorte de {cohort.name.replace(/^Cohorte /, "")}.</p>}
@@ -218,12 +218,10 @@ export default async function ScannerResultPage({ params }: { params: Promise<{ 
                 </TrackLink>
               )}
               {analysis.readiness === "not_yet" && programCode === "cc" && (
-                <div className="mt-4 rounded-[18px] border-2 border-ink bg-ink p-4 text-white">
-                  <p className="text-[.78rem] font-extrabold tracking-[.06em] text-[#7be0c8] uppercase">Votre première marche · {PROGRAMS.cc.hours} h sur {PROGRAMS.cc.days} jours</p>
-                  <p className="display mt-1 text-[1.25rem] leading-tight font-black">15 jours pour votre première certification : la CC d’ISC².</p>
-                  <p className="mt-1 text-[.92rem] text-[#cbd5df]">Aucun prérequis, la même maison que le CISSP, et le CISSP en Associate of ISC² juste derrière.{ccCohort ? ` Prochaine session en ${formatCohortMonthLabel(ccCohort.startsAt)}.` : ""}{ccPrice ? ` ${formatUsdCents(ccPrice.amountUsd)}${ccLocal(ccPrice.amountUsd) ? ` ≈ ${ccLocal(ccPrice.amountUsd)}` : ""}.` : ""}</p>
-                  <TrackLink href={`/demarrer?t=${token}`} event="cta_click" label="resultat-cc" className="mt-3 inline-flex w-full items-center justify-center rounded-[14px] border border-white/30 px-5 py-3 font-extrabold text-white">Commencer par ISC² CC →</TrackLink>
-                </div>
+                <p className="mt-4 rounded-[14px] border border-line bg-white px-4 py-3 text-[.9rem] text-ink-2">
+                  Vous préférez une première certification avant le CISSP ? La CC d’ISC², sans prérequis, en {PROGRAMS.cc.hours} h sur {PROGRAMS.cc.days} jours{ccCohort ? `, prochaine session en ${formatCohortMonthLabel(ccCohort.startsAt)}` : ""}{ccPrice ? `, ${formatUsdCents(ccPrice.amountUsd)}${ccLocal(ccPrice.amountUsd) ? ` ≈ ${ccLocal(ccPrice.amountUsd)}` : ""}` : ""}.{" "}
+                  <TrackLink href={`/demarrer?t=${token}`} event="cta_click" label="resultat-cc" className="font-bold underline underline-offset-4">Voir la CC</TrackLink>
+                </p>
               )}
               {service && (
                 <p className="mt-3 rounded-[14px] border border-line bg-white px-4 py-3 text-[.9rem] text-ink-2">

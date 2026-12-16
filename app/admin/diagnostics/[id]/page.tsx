@@ -128,12 +128,12 @@ export default async function DiagnosisReviewPage({
           <dt className="text-[var(--color-muted)]">Certifications</dt>
           <dd>{answers.certifications.map((c) => CERTIFICATION_LABELS[c]).join(", ") || "aucune"}</dd>
           <dt className="text-[var(--color-muted)]">Domaines</dt>
-          <dd>{answers.domains.map((d) => DOMAIN_LABELS[d]).join(", ") || "aucun"}</dd>
-          <dt className="text-[var(--color-muted)]">Anglais</dt><dd>{answers.englishReading} / 5</dd>
-          <dt className="text-[var(--color-muted)]">Examen</dt><dd>{answers.examAttempt}</dd>
-          <dt className="text-[var(--color-muted)]">Objectif</dt><dd>{answers.examGoal}</dd>
-          <dt className="text-[var(--color-muted)]">Budget</dt><dd>{answers.budget}</dd>
-          <dt className="text-[var(--color-muted)]">Disponibilité</dt><dd>{answers.cohortAvailability}</dd>
+          <dd>{answers.domains ? answers.domains.map((d) => DOMAIN_LABELS[d]).join(", ") || "aucun" : SKIPPED}</dd>
+          <dt className="text-[var(--color-muted)]">Anglais</dt><dd>{answers.englishReading !== undefined ? `${answers.englishReading} / 5` : SKIPPED}</dd>
+          <dt className="text-[var(--color-muted)]">Examen</dt><dd>{answers.examAttempt ?? SKIPPED}</dd>
+          <dt className="text-[var(--color-muted)]">Objectif</dt><dd>{answers.examGoal ?? SKIPPED}</dd>
+          <dt className="text-[var(--color-muted)]">Budget</dt><dd>{answers.budget ?? SKIPPED}</dd>
+          <dt className="text-[var(--color-muted)]">Disponibilité</dt><dd>{answers.cohortAvailability ?? SKIPPED}</dd>
         </dl>
       </details>
 
@@ -158,3 +158,6 @@ export default async function DiagnosisReviewPage({
     </main>
   );
 }
+
+/** An optional question the prospect skipped (Ben, 16/12/2026). */
+const SKIPPED = "non répondu";

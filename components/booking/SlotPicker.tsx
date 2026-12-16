@@ -3,10 +3,11 @@
 import Link from "next/link";
 
 import { useRouter } from "next/navigation";
-import { type ReactNode, useEffect, useMemo, useState, useTransition } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState, useTransition } from "react";
 
 import type { BookResult } from "@/lib/booking";
 import { formatSlotTime, groupSlotsByDay } from "@/lib/calendar/slots";
+import { ALL_QUESTIONS, COUNTRIES } from "@/lib/scanner/questions";
 
 type Props = {
   /** ISO strings — Dates do not survive the server/client boundary intact. */
@@ -25,21 +26,35 @@ type Props = {
   consentLabel?: ReactNode;
   /** An optional free question under the slots (Bâtisseur IA call). */
   askNote?: string;
+  /** The free CISSP call booked without the analysis: country and two questions (Ben, 16/12/2026). */
+  askIntake?: boolean;
 };
 
-export type Contact = { firstName: string; lastName: string; email: string; consent: boolean; note?: string };
+export type Contact = { firstName: string; lastName: string; email: string; consent: boolean; note?: string; country?: string; experience?: string; examGoal?: string };
+
+/** The two questions of the free call, worded as in the questionnaire. */
+const INTAKE_QUESTIONS = (["experience", "examGoal"] as const).map((id) => {
+  const question = ALL_QUESTIONS.find((q) => q.id === id);
+  return { id, label: question?.label ?? id, options: question && "options" in question ? question.options : [] };
+});
 
 /**
  * Slots in the prospect's own timezone, detected in the browser and shown
  * explicitly (SPECS A3). Chosen slot is re-validated server-side on submit.
  */
-export function SlotPicker({ slots, coachTimeZone, onBook, askContact, submitLabel, emptyMessage, doneHref, consentLabel, askNote }: Props) {
+export function SlotPicker({ slots, coachTimeZone, onBook, askContact, submitLabel, emptyMessage, doneHref, consentLabel, askNote, askIntake }: Props) {
   const router = useRouter();
   const [timezone, setTimezone] = useState(coachTimeZone);
   const [chosen, setChosen] = useState<string | null>(null);
   const [contact, setContact] = useState<Contact>({ firstName: "", lastName: "", email: "", consent: false });
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  // On a 360 px screen the form sits under two weeks of slots: bring it into view once a slot is chosen.
+  const formRef = useRef<HTMLDivElement>(null);
+  const hasForm = Boolean(askContact || askNote);
+  useEffect(() => {
+    if (chosen && hasForm) formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [chosen, hasForm]);
 
   useEffect(() => {
     try {
@@ -108,6 +123,7 @@ export function SlotPicker({ slots, coachTimeZone, onBook, askContact, submitLab
         ))}
       </div>
 
+      <div ref={formRef} className="scroll-mt-4" />
       {askContact && chosen && (
         <div className="flex flex-col gap-3 rounded-xl border border-slate-200 p-4">
           <div className="grid grid-cols-2 gap-3">
@@ -115,6 +131,29 @@ export function SlotPicker({ slots, coachTimeZone, onBook, askContact, submitLab
             <input placeholder="Nom" autoComplete="family-name" value={contact.lastName} onChange={(e) => setContact({ ...contact, lastName: e.target.value })} className={input} />
           </div>
           <input type="email" placeholder="E-mail" autoComplete="email" value={contact.email} onChange={(e) => setContact({ ...contact, email: e.target.value })} className={input} />
+          {askIntake && (
+            <>
+              <select aria-label="Pays de résidence" autoComplete="country" value={contact.country ?? ""} onChange={(e) => setContact({ ...contact, country: e.target.value })} className={input}>
+                <option value="">Votre pays…</option>
+                {COUNTRIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+              </select>
+              {INTAKE_QUESTIONS.map((q) => (
+                <fieldset key={q.id} className="flex flex-col gap-2">
+                  <legend className="mb-1.5 text-sm font-semibold">{q.label}</legend>
+                  <div className="flex flex-wrap gap-1.5">
+                    {q.options.map((option) => {
+                      const selected = contact[q.id] === option.value;
+                      return (
+                        <button key={option.value} type="button" aria-pressed={selected} onClick={() => setContact({ ...contact, [q.id]: option.value })} className={"rounded-full border px-3 py-2 text-sm font-semibold " + (selected ? "border-[var(--color-accent)] bg-[var(--color-accent)] text-white" : "border-slate-300 bg-white")}>
+                          {option.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              ))}
+            </>
+          )}
           <label className="flex items-start gap-3 text-sm">
             <input type="checkbox" checked={contact.consent} onChange={(e) => setContact({ ...contact, consent: e.target.checked })} className="mt-1 size-5 shrink-0 accent-[var(--color-accent)]" />
             <span>

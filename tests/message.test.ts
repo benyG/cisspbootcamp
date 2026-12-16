@@ -72,7 +72,7 @@ describe("draftCoachMessage", () => {
     const message = draft(BASE, null);
 
     expect(message).not.toContain("cohorte de");
-    expect(message).toContain("15 minutes ensemble");
+    expect(message).toContain("10 minutes ensemble");
   });
 
   it("signale un objectif de date trop serré sans le décourager", () => {
@@ -96,5 +96,15 @@ describe("draftCoachMessage", () => {
     ]) {
       expect(draft(answers)).not.toMatch(/vous réussirez|garanti/i);
     }
+  });
+});
+
+describe("draftCoachMessage — cinq réponses seulement (Ben, 16/12/2026)", () => {
+  it("se rédige sans supposer les réponses facultatives", () => {
+    const message = draft({ country: "SN", professionalStatus: "employed", experience: "five_plus", hasFourYearDegree: false, certifications: [] });
+    expect(message).toMatch(/^Bonjour Awa,/);
+    expect(message).not.toMatch(/domaine|anglais/i);
+    expect(message).not.toMatch(/\bundefined\b|\bNaN\b/);
+    expect(message).toContain("10 minutes ensemble");
   });
 });
