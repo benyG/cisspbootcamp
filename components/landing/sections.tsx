@@ -89,7 +89,7 @@ export function Hero({ settings, cohort }: { settings: SiteSettings; cohort: Her
         </ul>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <TrackLink href="#evaluation" label="hero" className={btnPrimary + " w-full sm:w-auto"}><ScanSearch className="size-5" aria-hidden />Analyser mon profil — 3 min →</TrackLink>
-          <TrackLink href="/rdv" label="hero-rdv" className="inline-flex w-full items-center justify-center gap-2 rounded-[14px] border border-line bg-white px-5 py-4 font-extrabold sm:w-auto"><CalendarCheck className="size-5 text-accent" aria-hidden />Rendez-vous gratuit · 15 min avec Ben</TrackLink>
+          <TrackLink href="/rdv" label="hero-rdv" className="inline-flex w-full items-center justify-center gap-2 rounded-[14px] border border-line bg-white px-5 py-4 font-extrabold sm:w-auto"><CalendarCheck className="size-5 text-accent" aria-hidden />Rendez-vous gratuit · 10 min avec Ben</TrackLink>
         </div>
         <p className="mt-3 text-[.88rem] text-muted">{hero.microcopy}</p>
       </div>

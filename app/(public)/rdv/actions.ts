@@ -9,6 +9,7 @@ import { prisma } from "@/lib/db";
 import { readPendingSlot, setPendingSlot } from "@/lib/pending-slot";
 import { formatKey, isServiceCode, parseFormatKey } from "@/lib/services";
 import { resolveTierCode } from "@/lib/pricing";
+import { answersSchema } from "@/lib/scoring";
 import { createToken } from "@/lib/tokens";
 
 const timeZone = z.string().min(1).max(64);
@@ -32,21 +33,42 @@ const directSchema = z.object({
   firstName: z.string().trim().min(1, "Prénom requis").max(80),
   lastName: z.string().trim().min(1, "Nom requis").max(80),
   email: z.string().trim().toLowerCase().email("E-mail invalide").max(180),
-  country: z.string().length(2).default("ZZ"),
+  country: z.string().length(2, "Choisissez votre pays"),
+  /** The two questions of the free call (Ben, 16/12/2026), in the questionnaire's values. */
+  experience: answersSchema.shape.experience,
+  examGoal: answersSchema.shape.examGoal.unwrap(),
   consent: z.literal(true, { errorMap: () => ({ message: "Votre accord est nécessaire." }) }),
   start: instant,
   timezone: timeZone,
 });
 
+/** Plain French for the answers the form must carry. */
+const DIRECT_FIELD_ERRORS: Record<string, string> = {
+  country: "Choisissez votre pays.",
+  experience: "Indiquez votre expérience en sécurité.",
+  examGoal: "Indiquez quand vous visez l'examen.",
+  start: "Choisissez un créneau.",
+};
+
 /**
- * Direct access from a link Ben shares (SPECS A3): creates a minimal lead.
- * The prospect is nudged to the scanner afterwards from the confirmation.
+ * The free call booked straight from /rdv (Ben, 16/12/2026), without the
+ * profile analysis: the slot, who you are, your country, your consent and
+ * two answers. Creates a minimal lead; the analysis is offered afterwards
+ * on the confirmation page, as an option.
  */
 export async function bookDirect(input: z.input<typeof directSchema>): Promise<BookResult> {
   const parsed = directSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Demande invalide." };
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    const field = String(issue?.path[0] ?? "");
+    return { ok: false, error: DIRECT_FIELD_ERRORS[field] ?? issue?.message ?? "Demande invalide." };
+  }
 
-  const { firstName, lastName, email, country, start, timezone } = parsed.data;
+  const { firstName, lastName, email, country, experience, examGoal, start, timezone } = parsed.data;
+  // Checked before any write: nothing is recorded for a slot that is gone.
+  if (!(await isSlotBookable(new Date(start)))) {
+    return { ok: false, error: "Ce créneau vient d'être pris ou n'est plus disponible. Choisissez-en un autre." };
+  }
   const tiers = await prisma.pricingTier.findMany({ select: { code: true, countries: true } });
   const tier = resolveTierCode(
     country,
@@ -55,11 +77,11 @@ export async function bookDirect(input: z.input<typeof directSchema>): Promise<B
 
   const lead = await prisma.lead.upsert({
     where: { email },
-    create: { firstName, lastName, email, country, tier, consentAt: new Date(), source: "direct_link", unsubscribeToken: createToken() },
+    create: { firstName, lastName, email, country, tier, consentAt: new Date(), source: "rdv", unsubscribeToken: createToken() },
     update: { firstName, lastName, consentAt: new Date(), unsubscribedAt: null },
   });
 
-  return bookCall({ leadId: lead.id, start: new Date(start), timezone });
+  return bookCall({ leadId: lead.id, start: new Date(start), timezone, intake: { experience, examGoal } });
 }
 
 export async function rescheduleWithToken(input: { rescheduleToken: string; start: string; timezone: string }): Promise<BookResult> {

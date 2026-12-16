@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { CalendarNotConnectedError, cancelCallEvent, createCallEvent, fetchBusy, getCredential, moveCallEvent } from "@/lib/calendar/google";
 import {
   type AvailabilityRule,
+  DISCOVERY_CALL_MINUTES,
   DISCOVERY_SHAPE,
   MIN_NOTICE_HOURS,
   SLOT_MINUTES,
@@ -19,6 +20,8 @@ import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { examBootEnabled } from "@/lib/examboot/client";
 import { sendEmail } from "@/lib/messaging/email";
+import { ALL_QUESTIONS } from "@/lib/scanner/questions";
+import type { ScannerAnswers } from "@/lib/scoring";
 import { createToken } from "@/lib/tokens";
 import { recordServerEvent } from "@/lib/tracking/server";
 
@@ -35,6 +38,7 @@ export type BookingKind = "discovery" | "consulting" | "enterprise" | "ia_call";
 
 /** The Bâtisseur IA call (Ben, 13/12/2026): 10 minutes, on the discovery windows and their 15-minute grid. */
 export const IA_CALL_MINUTES = 10;
+export { DISCOVERY_CALL_MINUTES };
 export const IA_MOTIVES = { entreprise: "Mon entreprise", formation: "La formation" } as const;
 export type IaMotive = keyof typeof IA_MOTIVES;
 
@@ -42,7 +46,19 @@ export type IaMotive = keyof typeof IA_MOTIVES;
 export const isIaKind = (kind: BookingKind) => kind === "enterprise" || kind === "ia_call";
 const ia = (kind: BookingKind) => (isIaKind(kind) ? { fromName: IA_TEAM } : {});
 const signatureOf = (kind: BookingKind) => (isIaKind(kind) ? IA_SIGNATURE : "Ben\nCoach CISSP");
-const lengthOf = (kind: BookingKind) => (kind === "ia_call" ? IA_CALL_MINUTES : SLOT_MINUTES);
+const lengthOf = (kind: BookingKind) => (kind === "ia_call" ? IA_CALL_MINUTES : kind === "discovery" ? DISCOVERY_CALL_MINUTES : SLOT_MINUTES);
+
+/** The two questions asked when the free call is booked without the analysis (Ben, 16/12/2026). */
+export type BookingIntake = Pick<Required<ScannerAnswers>, "experience" | "examGoal">;
+
+/** "Expérience : 3 à 4 ans · Examen visé : dans 3 à 6 mois", in the words of the questionnaire. */
+export function describeIntake(intake: BookingIntake): string {
+  const optionLabel = (id: string, value: string) => {
+    const question = ALL_QUESTIONS.find((q) => q.id === id);
+    return (question && "options" in question ? question.options.find((o) => o.value === value)?.label : null) ?? value;
+  };
+  return `Expérience en sécurité : ${optionLabel("experience", intake.experience).toLowerCase()} · Examen visé : ${optionLabel("examGoal", intake.examGoal).toLowerCase()}`;
+}
 
 /** Which windows and which slot length: the free call, or a paid session of N minutes. */
 export type SlotFamily = { kind: "discovery" } | { kind: "consulting"; sessionMinutes: number };
@@ -120,12 +136,13 @@ export function familyOf(booking: { kind: BookingKind; startsAt: Date; endsAt: D
   return { kind: "consulting", sessionMinutes: Math.round((booking.endsAt.getTime() - booking.startsAt.getTime()) / 60_000) };
 }
 
-/** "notre appel de 15 minutes" or "notre séance de conseil de 60 minutes". */
+/** "notre appel de 10 minutes" or "notre séance de conseil de 60 minutes". */
 export function describeBooking(booking: { kind: BookingKind; startsAt: Date; endsAt: Date }): string {
   const minutes = Math.round((booking.endsAt.getTime() - booking.startsAt.getTime()) / 60_000);
   if (booking.kind === "enterprise") return `notre appel de cadrage de ${minutes} minutes`;
   if (booking.kind === "ia_call") return `notre échange de ${minutes} minutes`;
-  return booking.kind === "consulting" ? `notre séance de conseil de ${minutes} minutes` : "notre appel de 15 minutes";
+  // Its real length: a call booked before 16/12/2026 still lasts 15 minutes.
+  return booking.kind === "consulting" ? `notre séance de conseil de ${minutes} minutes` : `notre appel de ${minutes} minutes`;
 }
 
 export function formatWhen(date: Date, timeZone: string): string {
@@ -148,6 +165,8 @@ export async function bookCall(input: {
   timezone: string;
   /** The Bâtisseur IA 10-minute call: why the person comes, and their question. */
   ia?: { motive: IaMotive; note?: string | null };
+  /** The free call booked without the analysis: the two answers given on /rdv. */
+  intake?: BookingIntake;
 }): Promise<BookResult> {
   const kind: BookingKind = input.ia ? "ia_call" : "discovery";
   const lead = await prisma.lead.findUnique({ where: { id: input.leadId } });
@@ -176,7 +195,7 @@ export async function bookCall(input: {
       description:
         (input.ia
           ? `Échange de ${IA_CALL_MINUTES} min (${motive}) avec ${lead.firstName} ${lead.lastName} (${lead.country}).${input.ia.note ? `\nSa question : « ${input.ia.note} »` : ""}\n`
-          : `Appel de 15 min avec ${lead.firstName} ${lead.lastName} (${lead.country}).\n`) +
+          : `Appel de ${DISCOVERY_CALL_MINUTES} min avec ${lead.firstName} ${lead.lastName} (${lead.country}).\n${input.intake ? `${describeIntake(input.intake)}\n` : ""}`) +
         `Fiche : ${env.NEXT_PUBLIC_APP_URL}/admin/leads/${lead.id}`,
       start: input.start,
       end,
@@ -210,7 +229,7 @@ export async function bookCall(input: {
       data: { status: "booked", nextFollowupAt: null },
     });
     await tx.actionLog.create({
-      data: { leadId: lead.id, type: "call_booked", payload: { bookingId: created.id, startsAt: input.start, ...(input.ia ? { kind, motive: input.ia.motive, note: input.ia.note ?? null } : {}) } },
+      data: { leadId: lead.id, type: "call_booked", payload: { bookingId: created.id, startsAt: input.start, ...(input.ia ? { kind, motive: input.ia.motive, note: input.ia.note ?? null } : {}), ...(input.intake ? { intake: input.intake } : {}) } },
     });
     return created;
   });
@@ -224,7 +243,7 @@ export async function bookCall(input: {
       text: confirmationText({ firstName: lead.firstName, start: input.start, timezone: input.timezone, meetUrl: event.meetUrl, rescheduleToken, unsubscribeToken: lead.unsubscribeToken, code: bookingCode(booking.id), ...(input.ia ? { what: `notre échange de ${IA_CALL_MINUTES} minutes`, signature: IA_SIGNATURE, ia: true } : {}) }),
       ...ia(kind),
     }),
-    notifyCoachOfBooking({ bookingId: booking.id, leadId: lead.id, start: input.start, what: input.ia ? `Échange Bâtisseur IA (${IA_CALL_MINUTES} min, ${motive})` : "Premier contact (15 min, gratuit)", meetUrl: event.meetUrl, note: input.ia?.note ?? null }),
+    notifyCoachOfBooking({ bookingId: booking.id, leadId: lead.id, start: input.start, what: input.ia ? `Échange Bâtisseur IA (${IA_CALL_MINUTES} min, ${motive})` : `Premier contact (${DISCOVERY_CALL_MINUTES} min, gratuit)`, meetUrl: event.meetUrl, note: input.ia?.note ?? null, intake: input.intake ?? null }),
   ]);
 
   return { ok: true, bookingId: booking.id, rescheduleToken };
@@ -235,7 +254,7 @@ export async function bookCall(input: {
  * the profile's verdict, timeline and axes, and the lead sheet, in his inbox
  * the moment a call or a session is booked.
  */
-export async function notifyCoachOfBooking(input: { bookingId: number; leadId: number; start: Date; what: string; meetUrl: string | null; note?: string | null }): Promise<void> {
+export async function notifyCoachOfBooking(input: { bookingId: number; leadId: number; start: Date; what: string; meetUrl: string | null; note?: string | null; intake?: BookingIntake | null }): Promise<void> {
   const lead = await prisma.lead.findUnique({
     where: { id: input.leadId },
     include: { scannerResponses: { orderBy: { createdAt: "desc" }, take: 1 } },
@@ -259,6 +278,7 @@ export async function notifyCoachOfBooking(input: { bookingId: number; leadId: n
           (analysis.axes ?? []).map((a) => `• ${a.label} : ${a.detail}`).join("\n") +
           "\n"
         : "Pas encore d'analyse de profil.\n") +
+      (input.intake ? `Ses réponses : ${describeIntake(input.intake)}\n` : "") +
       (input.note ? `\nSa question : « ${input.note} »\n` : "") +
       (lead.goals ? `\nSes objectifs : « ${lead.goals} »\n` : "") +
       (response ? `\nAnalyse complète : ${base}/scanner/resultat/${response.resultToken}` : "") +
@@ -340,7 +360,7 @@ export function confirmationText(input: {
   meetUrl: string | null;
   rescheduleToken: string;
   unsubscribeToken: string;
-  /** "notre appel de 15 minutes" by default. */
+  /** "notre appel de 10 minutes" by default. */
   what?: string;
   /** "RDV-0042", shown so the prospect can name the booking. */
   code?: string;
@@ -351,7 +371,7 @@ export function confirmationText(input: {
 }): string {
   const base = env.NEXT_PUBLIC_APP_URL;
   const change = input.ia ? iaUrl(`/ia/rdv/${input.rescheduleToken}`, base) : `${base}/rdv/${input.rescheduleToken}`;
-  const what = input.what ?? "notre appel de 15 minutes";
+  const what = input.what ?? `notre appel de ${DISCOVERY_CALL_MINUTES} minutes`;
   return (
     `Bonjour ${input.firstName},\n\n` +
     `${what.charAt(0).toUpperCase()}${what.slice(1)} est fixé${what.includes("séance") ? "e" : ""} au ${formatWhen(input.start, input.timezone)} (heure de ${input.timezone}).${input.code ? ` Code : ${input.code}.` : ""}\n\n` +
@@ -390,7 +410,7 @@ export async function sendDueReminders(now = new Date()): Promise<{ sent24h: num
     if (booking.lead.unsubscribedAt) continue;
     const result = await sendEmail({
       to: booking.lead.email,
-      subject: booking.kind === "enterprise" ? "Demain : notre appel de cadrage" : booking.kind === "consulting" ? "Demain : notre séance de conseil" : booking.kind === "ia_call" ? `Demain : notre échange de ${IA_CALL_MINUTES} minutes` : "Demain : notre appel de 15 minutes",
+      subject: booking.kind === "enterprise" ? "Demain : notre appel de cadrage" : booking.kind === "consulting" ? "Demain : notre séance de conseil" : booking.kind === "ia_call" ? `Demain : notre échange de ${IA_CALL_MINUTES} minutes` : `Demain : ${describeBooking(booking)}`,
       text: reminderText(booking, "demain"),
       ...ia(booking.kind),
     });

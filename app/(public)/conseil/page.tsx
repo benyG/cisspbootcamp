@@ -51,8 +51,8 @@ export default async function ConsultingPage({ searchParams }: { searchParams: P
         <section className="mt-10 rounded-[22px] border-2 border-ink bg-ink p-6 text-white">
           <div className="grid items-center gap-4 sm:grid-cols-[1fr_auto]">
             <div>
-              <p className="text-[.78rem] font-extrabold tracking-[.08em] text-[#7be0c8] uppercase">Premier contact · 15 min · gratuit</p>
-              <h2 className="display mt-1 text-[1.5rem] leading-tight font-black">Commencez par 15 minutes avec Ben, sans rien payer.</h2>
+              <p className="text-[.78rem] font-extrabold tracking-[.08em] text-[#7be0c8] uppercase">Premier contact · 10 min · gratuit</p>
+              <h2 className="display mt-1 text-[1.5rem] leading-tight font-black">Commencez par 10 minutes avec Ben, sans rien payer.</h2>
               <p className="mt-2 text-[.95rem] text-[#cbd5df]">Vous choisissez un créneau, vous validez votre profil en 3 minutes, et Ben arrive à l’appel en sachant à qui il parle. À la fin, vous savez quelle marche prendre.</p>
             </div>
             <Link href="/rdv" className="inline-flex items-center justify-center rounded-[14px] bg-accent-bright px-6 py-4 font-extrabold text-ink">Réserver mon premier contact →</Link>
@@ -64,7 +64,7 @@ export default async function ConsultingPage({ searchParams }: { searchParams: P
           <h2 className="display mt-3 text-[1.6rem] leading-tight font-black">Choisissez la durée, puis votre créneau.</h2>
           <p className="mt-2 text-ink-2">Les séances proposées et leur prix s’affichent une fois le créneau retenu ; rien n’est confirmé avant votre analyse de profil et le paiement.</p>
           {formats.length === 0 ? (
-            <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-900">Les séances de conseil ouvrent bientôt. En attendant, le premier contact de 15 minutes est ouvert.</p>
+            <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-900">Les séances de conseil ouvrent bientôt. En attendant, le premier contact de 10 minutes est ouvert.</p>
           ) : (
             <ul className="mt-5 grid gap-2">
               {formats.map((f) => (

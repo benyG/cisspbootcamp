@@ -8,7 +8,7 @@ import { cisspMeta } from "@/lib/seo";
 
 export const metadata: Metadata = cisspMeta({
   title: "Êtes-vous prêt pour le CISSP ? Analyse de profil gratuite",
-  description: "11 questions, 3 minutes : éligibilité ISC², domaines à renforcer, délai réaliste jusqu’à l’examen. Un coach CISSP vous dit honnêtement où vous en êtes.",
+  description: "5 questions, 1 minute : éligibilité ISC², voie vers le titre, délai réaliste jusqu’à l’examen. Un coach CISSP vous dit honnêtement où vous en êtes.",
   path: "/scanner",
 });
 
@@ -41,7 +41,7 @@ export default async function ScannerPage({ searchParams }: { searchParams: Sear
       {pending && (
         <p className="mb-4 rounded-xl border border-accent/20 bg-accent-soft px-4 py-3 text-sm">
           <b>Créneau retenu : {formatWhen(new Date(pending.start), pending.timezone)}</b> ({pending.timezone}).{" "}
-          {pending.kind === "discovery" ? "Validez votre profil en 3 minutes et le rendez-vous est confirmé." : "Validez votre profil en 3 minutes, puis le paiement confirme la séance."}
+          {pending.kind === "discovery" ? "Validez votre profil en 1 minute et le rendez-vous est confirmé." : "Validez votre profil en 1 minute, puis le paiement confirme la séance."}
         </p>
       )}
       <ScannerWizard
