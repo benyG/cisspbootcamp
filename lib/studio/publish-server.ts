@@ -3,10 +3,10 @@ import { after } from "next/server";
 import type { Network } from "@/lib/brands/charter";
 import { prisma } from "@/lib/db";
 import { reportIntegrationError } from "@/lib/integration-alerts-server";
-import { brandConnections, publishOnBrandInstagram, publishOnTikTok, publishOnYouTube } from "@/lib/social/server";
+import { SocialError, brandConnections, publishOnBrandInstagram, publishOnTikTok, publishOnYouTube } from "@/lib/social/server";
 
-import { type NetworkResult, type Publication, pendingNetworks, publicationOutcome } from "./publication";
-import { brandIdOf, publicationOf, savePublication } from "./publication-server";
+import { type NetworkResult, type Publication, interruptedResult, pendingNetworks, publicationOutcome } from "./publication";
+import { brandIdOf, claimPublication, missionBound, publicationOf, savePublication } from "./publication-server";
 
 /**
  * Ben's validation publishes (mission 2, pistes 13 and 14): « validation =
@@ -30,10 +30,11 @@ function defer(task: () => Promise<unknown>): void {
 }
 
 export async function publishVideo(target: Target, now = new Date()): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
+  if (await missionBound(target)) return { ok: false, error: "Vidéo d'une mission EBOS : elle est livrée au client, jamais publiée sur nos réseaux." };
   const p = await publicationOf(target);
   if (!p || p.state !== "awaiting") return { ok: false, error: "Cette vidéo n'attend pas de validation." };
   if (!p.final) return { ok: false, error: "Les textes de publication manquent : préparez-les d'abord." };
-  await savePublication(target, { ...p, state: "validated", at: now.toISOString() });
+  if (!(await claimPublication(target, p, { ...p, state: "validated", at: now.toISOString() }))) return { ok: false, error: "Cette vidéo vient d'être validée." };
   defer(() => deliverPublication(target));
   return { ok: true, message: `Vidéo validée : publication en cours sur ${p.networks.join(", ")}.` };
 }
@@ -53,32 +54,50 @@ async function onNetwork(network: Network, input: { brandId: string; pathname: s
     if (network === "tiktok") return { network, ok: true, id: (await publishOnTikTok({ brandId: input.brandId, pathname: input.pathname, caption: final.tiktok }, now)).id };
     return { network, ok: true, id: (await publishOnBrandInstagram({ brandId: input.brandId, pathname: input.pathname, caption: final.instagram }, now)).id };
   } catch (e) {
-    return { network, ok: false, error: e instanceof Error ? e.message.slice(0, 300) : "Erreur inconnue." };
+    // Only a refusal the network answered (or a check before sending) is sure; anything else may have published.
+    const sure = e instanceof SocialError && e.definite;
+    return { network, ok: false, error: e instanceof Error ? e.message.slice(0, 300) : "Erreur inconnue.", ...(sure ? {} : { uncertain: true }) };
   }
 }
 
-/** Publishes a validated video on its networks still to do, and records the outcome. */
+/**
+ * Publishes a validated video on its networks still to do, and records the
+ * outcome. The run is claimed atomically; each network's result is saved as
+ * soon as it is known, and the network being sent to is noted first, so a
+ * run cut half way leaves it uncertain rather than sent twice.
+ */
 export async function deliverPublication(target: Target, now = new Date()): Promise<Publication | null> {
   const p = await publicationOf(target);
   if (!p || !p.final) return p;
   const stale = p.state === "publishing" && (!p.at || now.getTime() - new Date(p.at).getTime() > PUBLISHING_STALE_MINUTES * 60_000);
   const retry = (p.state === "partial" || p.state === "failed") && (p.attempts ?? 1) < MAX_ATTEMPTS;
   if (p.state !== "validated" && !stale && !retry) return p;
-  const todo = pendingNetworks(p);
-  await savePublication(target, { ...p, state: "publishing", at: now.toISOString() });
+  // A run cut half way: the network it was sending to is uncertain, never sent again by itself.
+  const carried = stale && p.inflight ? [...(p.results ?? []).filter((r) => r.network !== p.inflight), interruptedResult(p.inflight)] : (p.results ?? []);
+  const todo = pendingNetworks({ networks: p.networks, results: carried });
+  let current: Publication = { ...p, state: "publishing", at: now.toISOString(), results: carried, inflight: null };
+  if (!(await claimPublication(target, p, current))) return publicationOf(target);
   const pathname = await mp4Of(target);
   const brandId = await brandIdOf(target);
   const connected = (await brandConnections(brandId).catch(() => [])).map((c) => c.network);
   const fresh: NetworkResult[] = [];
   for (const n of todo) {
-    if (!pathname) fresh.push({ network: n, ok: false, error: "MP4 introuvable." });
-    else if (!connected.includes(n)) fresh.push({ network: n, ok: false, error: "Compte non connecté pour cette marque (Admin › Marques)." });
-    else fresh.push(await onNetwork(n, { brandId, pathname, p }, now));
+    let r: NetworkResult;
+    if (!pathname) r = { network: n, ok: false, error: "MP4 introuvable." };
+    else if (!connected.includes(n)) r = { network: n, ok: false, error: "Compte non connecté pour cette marque (Admin › Marques)." };
+    else {
+      current = { ...current, inflight: n };
+      await savePublication(target, current);
+      r = await onNetwork(n, { brandId, pathname, p }, now);
+    }
+    fresh.push(r);
+    current = { ...current, inflight: null, results: publicationOutcome(p.networks, carried, fresh).results };
+    await savePublication(target, current);
   }
-  const out = publicationOutcome(p.networks, p.results ?? [], fresh);
-  const next: Publication = { ...p, state: out.state, results: out.results, at: now.toISOString(), attempts: (p.attempts ?? 0) + 1 };
+  const out = publicationOutcome(p.networks, carried, fresh);
+  const next: Publication = { ...current, state: out.state, results: out.results, inflight: null, at: now.toISOString(), attempts: (p.attempts ?? 0) + 1 };
   await savePublication(target, next);
-  await prisma.actionLog.create({ data: { type: "studio_published", payload: { ...target, brand: brandId, state: out.state, results: out.results.map((r) => ({ network: r.network, ok: r.ok, url: r.url ?? null })) } } }).catch(() => undefined);
+  await prisma.actionLog.create({ data: { type: "studio_published", payload: { ...target, brand: brandId, state: out.state, results: out.results.map((r) => ({ network: r.network, ok: r.ok, uncertain: Boolean(r.uncertain), url: r.url ?? null })) } } }).catch(() => undefined);
   if (out.state !== "published") await reportIntegrationError("motion_render", new Error(`Publication ${out.state === "partial" ? "partielle" : "échouée"} : ${out.results.filter((r) => !r.ok).map((r) => `${r.network} (${r.error})`).join(" ; ")}`)).catch(() => undefined);
   return next;
 }

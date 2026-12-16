@@ -56,6 +56,17 @@ async function save(target: Target, publication: Publication): Promise<void> {
   else await prisma.marketingAnimation.update({ where: { id: target.animationId }, data });
 }
 
+/**
+ * A video made for an EBOS mission: Ben's validation delivers it to the
+ * client, it is never published on our networks (recette 16/12).
+ */
+export async function missionBound(target: Target): Promise<boolean> {
+  if ("longVideoId" in target) return false;
+  const row = await prisma.marketingAnimation.findUnique({ where: { id: target.animationId }, select: { kind: true, brandVersionId: true } });
+  if (row?.kind === "ext" && !row.brandVersionId) return true;
+  return Boolean(await prisma.productionMission.findFirst({ where: { animationId: target.animationId }, select: { id: true } }));
+}
+
 export async function publicationOf(target: Target): Promise<Publication | null> {
   if ("longVideoId" in target) return ((await prisma.longVideo.findUnique({ where: { id: target.longVideoId }, select: { publication: true } }))?.publication as Publication | null) ?? null;
   return ((await prisma.marketingAnimation.findUnique({ where: { id: target.animationId }, select: { publication: true } }))?.publication as Publication | null) ?? null;
@@ -66,6 +77,7 @@ export async function publicationOf(target: Target): Promise<Publication | null>
  * awaiting or published is left as it is.
  */
 export async function preparePublication(target: Target, opts: { by?: string } = {}, now = new Date()): Promise<Result<{ publication: Publication }>> {
+  if (await missionBound(target)) return { ok: false, error: "Vidéo d'une mission EBOS : elle est livrée au client, jamais publiée sur nos réseaux." };
   const m = await matter(target);
   if (!m) return { ok: false, error: "Vidéo introuvable." };
   if (m.publication && ["awaiting", "validated", "published"].includes(m.publication.state)) return { ok: true, publication: m.publication };
@@ -110,3 +122,15 @@ export async function editPublication(target: Target, patch: Partial<Record<"you
 }
 
 export { save as savePublication };
+
+/**
+ * Takes a publication run for itself (recette 16/12): the change is written
+ * only if the publication is still the one read (same state, same time), so
+ * two runs at once (the validation and the cron) cannot both send.
+ */
+export async function claimPublication(target: Target, seen: Publication, next: Publication): Promise<boolean> {
+  const where = { AND: [{ publication: { path: "$.state", equals: seen.state } }, { publication: { path: "$.at", equals: seen.at ?? "" } }] };
+  const data = { publication: next as unknown as Prisma.InputJsonValue };
+  const r = "longVideoId" in target ? await prisma.longVideo.updateMany({ where: { id: target.longVideoId, ...where }, data }) : await prisma.marketingAnimation.updateMany({ where: { id: target.animationId, ...where }, data });
+  return r.count === 1;
+}

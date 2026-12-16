@@ -17,6 +17,13 @@ import { NETWORK_LABEL, socialRedirectPath, tiktokPostBody, tiktokPrivacy, youtu
  * and the publication of a finished video on each of them. The video goes
  * as it was validated; its link given to a network is signed and short-lived.
  */
+/** definite: the network answered a refusal, or the send never started; otherwise the video may have gone out. */
+export class SocialError extends Error {
+  constructor(message: string, readonly definite: boolean) {
+    super(message);
+  }
+}
+
 const key = () => loadKey(env.GOOGLE_TOKEN_ENCRYPTION_KEY);
 const redirect = (n: Network) => `${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}${socialRedirectPath(n)}`;
 
@@ -55,7 +62,7 @@ async function json<T>(response: Response, what: string, network: "youtube" | "t
   if (!response.ok || apiError) {
     const message = `${what} : ${response.status} ${JSON.stringify(body.error ?? body).slice(0, 200)}`;
     await reportIntegrationError(network, { status: response.status, message }).catch(() => undefined);
-    throw new Error(message);
+    throw new SocialError(message, response.status >= 400 && response.status < 500);
   }
   return body;
 }
@@ -86,14 +93,22 @@ export async function connect(network: Network, brandId: string, code: string): 
   return { account };
 }
 
-/** A valid access token for a brand's account: refreshed when it expires (YouTube, TikTok). */
+/** A valid access token for a brand's account: refreshed when it expires (YouTube, TikTok). Nothing is sent yet: any failure is sure. */
 async function accessToken(brandId: string, network: Network): Promise<{ token: string; meta: Record<string, string> }> {
+  try {
+    return await freshToken(brandId, network);
+  } catch (e) {
+    throw new SocialError(e instanceof Error ? e.message : "Accès au compte impossible.", true);
+  }
+}
+
+async function freshToken(brandId: string, network: Network): Promise<{ token: string; meta: Record<string, string> }> {
   const row = await prisma.socialConnection.findUnique({ where: { brandId_network: { brandId, network } } });
-  if (!row) throw new Error(`${NETWORK_LABEL[network]} n'est pas connecté pour cette marque (Admin › Marques).`);
+  if (!row) throw new SocialError(`${NETWORK_LABEL[network]} n'est pas connecté pour cette marque (Admin › Marques).`, true);
   const meta = (row.meta ?? {}) as Record<string, string>;
   const fresh = !row.expiresAt || row.expiresAt.getTime() > Date.now() + 60_000;
   if (fresh) return { token: decrypt(row.tokenSealed, key()), meta };
-  if (!row.refreshSealed) throw new Error(`${NETWORK_LABEL[network]} : l'accès a expiré, reconnectez le compte.`);
+  if (!row.refreshSealed) throw new SocialError(`${NETWORK_LABEL[network]} : l'accès a expiré, reconnectez le compte.`, true);
   const refresh = decrypt(row.refreshSealed, key());
   type Fresh = { access_token: string; refresh_token?: string; expires_in?: number };
   const t: Fresh =
@@ -108,7 +123,7 @@ async function accessToken(brandId: string, network: Network): Promise<{ token: 
 export async function publishOnYouTube(input: { brandId: string; pathname: string; title: string; description: string; tags: string[] }): Promise<{ id: string; url: string }> {
   const { token } = await accessToken(input.brandId, "youtube");
   const bytes = await readBytes(input.pathname);
-  if (!bytes) throw new Error("MP4 introuvable.");
+  if (!bytes) throw new SocialError("MP4 introuvable.", true);
   const init = await fetch("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status", {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": "video/mp4", "X-Upload-Content-Length": String(bytes.length) },
@@ -117,7 +132,7 @@ export async function publishOnYouTube(input: { brandId: string; pathname: strin
   });
   if (!init.ok) await json(init, "Envoi YouTube", "youtube");
   const location = init.headers.get("location");
-  if (!location) throw new Error("YouTube n'a pas ouvert l'envoi.");
+  if (!location) throw new SocialError("YouTube n'a pas ouvert l'envoi.", true);
   const done = await json<{ id: string }>(await fetch(location, { method: "PUT", headers: { "Content-Type": "video/mp4", "Content-Length": String(bytes.length) }, body: Buffer.from(bytes), signal: AbortSignal.timeout(240_000) }), "Envoi YouTube", "youtube");
   return { id: done.id, url: `https://youtu.be/${done.id}` };
 }
@@ -136,6 +151,6 @@ export async function publishOnTikTok(input: { brandId: string; pathname: string
 export async function publishOnBrandInstagram(input: { brandId: string; pathname: string; caption: string }, now = new Date()): Promise<{ id: string }> {
   const own = await prisma.socialConnection.findUnique({ where: { brandId_network: { brandId: input.brandId, network: "instagram" } } });
   const account = own ? { token: decrypt(own.tokenSealed, key()), igUserId: ((own.meta ?? {}) as { igUserId?: string }).igUserId ?? null } : undefined;
-  if (!account && input.brandId !== "cissp") throw new Error("Instagram n'est pas connecté pour cette marque (Admin › Marques).");
+  if (!account && input.brandId !== "cissp") throw new SocialError("Instagram n'est pas connecté pour cette marque (Admin › Marques).", true);
   return publishOnInstagram({ text: input.caption, media: { kind: "video", pathname: input.pathname }, ...(account ? { account } : {}) }, now);
 }

@@ -13,7 +13,8 @@ import { type MotionFormat, type Storyboard, totalSeconds } from "@/lib/marketin
 export type PublicationTexts = { youtube: { title: string; description: string }; instagram: { caption: string }; tiktok: { caption: string }; hashtags: string[] };
 export type PublicationState = "producing" | "awaiting" | "validated" | "publishing" | "published" | "partial" | "failed";
 export const PUBLICATION_STATE_LABEL: Record<PublicationState, string> = { producing: "en production", awaiting: "prête à valider", validated: "validée", publishing: "publication en cours", published: "publiée", partial: "publiée en partie", failed: "échec" };
-export type NetworkResult = { network: Network; ok: boolean; id?: string; url?: string; error?: string };
+/** uncertain: the video may have reached the network (cut, timeout, server error): never sent again by itself (recette 16/12). */
+export type NetworkResult = { network: Network; ok: boolean; id?: string; url?: string; error?: string; uncertain?: boolean };
 export type Publication = {
   state: PublicationState;
   /** Who asked the studio for it (an agent, or Ben). */
@@ -26,6 +27,8 @@ export type Publication = {
   checks?: { fixed: string[]; notes: string[] };
   requestId?: number;
   results?: NetworkResult[];
+  /** The network being sent to, while a run is under way: if the run is cut, its outcome is uncertain. */
+  inflight?: Network | null;
   /** Publication runs so far (piste 14); a failed network is tried three times at most. */
   attempts?: number;
   at?: string;
@@ -37,14 +40,19 @@ export type Publication = {
  * every network took the video, partial when some did, failed otherwise. Pure.
  */
 export function publicationOutcome(networks: readonly Network[], previous: readonly NetworkResult[], fresh: readonly NetworkResult[]): { results: NetworkResult[]; state: "published" | "partial" | "failed" } {
-  const results = networks.map((n) => previous.find((r) => r.network === n && r.ok) ?? fresh.find((r) => r.network === n) ?? previous.find((r) => r.network === n) ?? { network: n, ok: false, error: "Pas encore publié." });
+  const results = networks.map((n) => previous.find((r) => r.network === n && (r.ok || r.uncertain)) ?? fresh.find((r) => r.network === n) ?? previous.find((r) => r.network === n) ?? { network: n, ok: false, error: "Pas encore publié." });
   const ok = results.filter((r) => r.ok).length;
   return { results, state: ok === networks.length && ok > 0 ? "published" : ok > 0 ? "partial" : "failed" };
 }
 
-/** The networks still to publish on: those without a success yet. Pure. */
+/** The networks still to publish on: those without a success, and without a send whose outcome is uncertain. Pure. */
 export function pendingNetworks(p: Pick<Publication, "networks" | "results">): Network[] {
-  return p.networks.filter((n) => !(p.results ?? []).some((r) => r.network === n && r.ok));
+  return p.networks.filter((n) => !(p.results ?? []).some((r) => r.network === n && (r.ok || r.uncertain)));
+}
+
+/** What a send cut half way leaves: the network it was on, uncertain. Pure. */
+export function interruptedResult(network: Network): NetworkResult {
+  return { network, ok: false, uncertain: true, error: "Envoi interrompu : vérifiez sur le réseau avant de republier, l'application ne le renvoie pas d'elle-même." };
 }
 
 export const PUBLICATION_JSON_SCHEMA = {
