@@ -3,6 +3,7 @@ import { type Ground, PRODUCT_SCENE_TYPES } from "./product-scenes";
 import { type AnySceneType, CISSP_DOMAINS, type CameraMove, MOTION_FORMATS, type MotionFormat, type Risk, type Scene, type Storyboard, type Trend } from "./storyboard";
 import { FORMAT_RULES } from "./formats";
 import { captionAt } from "./voice";
+import { type WordTime, clampTo, easeOutCubic, runFree, wordTimes, whenSaid } from "./free-scene";
 import { type Accent, type Entrance, type SceneStyle, type Transition, type VideoStyle, rng, stagedStyle } from "./style";
 import { clamp01, countUp, draftTiming, easeOut, paceFor, sceneAt, stagger, wrapWords } from "./timeline";
 
@@ -53,7 +54,7 @@ type Word = { text: string; green: boolean };
 type Box = { x: number; y: number; w: number; h: number };
 /** What every scene template receives. */
 /** w is the frame's size unit (its shorter side: the width but in 16:9), fw its full width. */
-type Frame = { box: Box; u: number; local: number; duration: number; w: number; fw?: number; h: number; k: number; st: SceneStyle; t: number; fitted?: boolean; still?: boolean; clip?: ClipFrame | null };
+type Frame = { box: Box; u: number; local: number; duration: number; w: number; fw?: number; h: number; k: number; st: SceneStyle; t: number; fitted?: boolean; still?: boolean; clip?: ClipFrame | null; words?: WordTime[] };
 
 // The brand of the frame being drawn (applyKit): drawing is synchronous, one frame at a time.
 let C: MotionPalette = DEFAULT_MOTION_PALETTE;
@@ -2114,11 +2115,44 @@ function sceneShot(ctx: Ctx, scene: Extract<Scene, { type: "shot" }>, f: Frame) 
   ctx.restore();
 }
 
+/**
+ * A plan whose drawing Claude coded (mission 2, piste 12): its code draws
+ * the whole frame with the brand's colours and faces, each element when the
+ * voice names it. Without code, or when it fails or is too slow, the plan is
+ * drawn as a statement, so the video never breaks.
+ */
+function sceneFree(ctx: Ctx, scene: Extract<Scene, { type: "free" }>, f: Frame) {
+  const w = f.fw ?? f.w;
+  const words = f.words ?? [];
+  const ok = scene.code
+    ? runFree(scene.code, {
+        ctx: ctx as CanvasRenderingContext2D,
+        w,
+        h: f.h,
+        u: f.u,
+        t: f.local,
+        duration: f.duration,
+        p: clamp01(f.local / Math.max(0.5, f.duration)),
+        palette: { background: C.night, surface: C.night2, text: C.paper, muted: `${PAPER_SOFT}0.7)`, accent: C.green, accentAlt: C.greenDeep },
+        fonts: { display: F.display, text: F.text },
+        text: scene.text,
+        keyword: scene.keyword,
+        words,
+        at: (word, fallback = 0) => whenSaid(words, word, fallback),
+        ease: easeOutCubic,
+        clamp: clampTo,
+      })
+    : false;
+  if (!ok) sceneHeadline(ctx, { type: "statement", seconds: scene.seconds, text: scene.text, keyword: scene.keyword }, f);
+}
+
 function drawScene(ctx: Ctx, scene: Scene, f: Frame) {
   if (W && productScene(ctx, scene, f)) return;
   switch (scene.type) {
     case "shot":
       return sceneShot(ctx, scene, f);
+    case "free":
+      return sceneFree(ctx, scene, f);
     case "draft":
       return sceneDraft(ctx, scene, f);
     case "hook":
@@ -3747,7 +3781,10 @@ export function drawFrame(ctx: Ctx, storyboard: Storyboard, kit: MotionKit, widt
     }
     applyOut(ctx, vs.scenes[clock.index + 1]?.transition, easeOut(clock.exit), width, height, u);
     applyCamera(ctx, st.camera, clock.duration ? clock.local / clock.duration : 0, width, height, u);
-    drawScene(ctx, scene, { box, u, local: clock.local, duration: clock.duration, w: unit, fw: width, h: height, k, st, t, clip });
+    // The voice's words of this plan and when each is said (piste 12): a free plan shows each element when it is named.
+    const said = storyboard.voice?.lines?.[clock.index]?.seconds;
+    const words = scene.type === "free" && said && scene.audio?.line ? wordTimes(scene.audio.line, said) : undefined;
+    drawScene(ctx, scene, { box, u, local: clock.local, duration: clock.duration, w: unit, fw: width, h: height, k, st, t, clip, words });
     ctx.restore();
     if (foreground) drawFooter(ctx, kit, width, height, u, clock.progress);
     if (overlay) {

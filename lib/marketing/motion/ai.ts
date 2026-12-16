@@ -43,7 +43,7 @@ const RULE_LINES = [
  * product (a page of this site), domains and riskmatrix (the CISSP), dashboard,
  * inbox and draft (Bâtisseur IA) are left out.
  */
-export const EXTERNAL_SCENE_TYPES = ["hook", "figure", "list", "statement", "steps", "messages", "beforeafter", "chart", "compare", "timeline", "decision", "flow", "cta"] as const;
+export const EXTERNAL_SCENE_TYPES = ["hook", "figure", "list", "statement", "steps", "messages", "beforeafter", "chart", "compare", "timeline", "decision", "flow", "free", "cta"] as const;
 
 /** The scene types offered to another brand: the common ones, and the product scenes its motion profile lists. */
 export function externalSceneTypes(profile?: MotionProfile | null): string[] {

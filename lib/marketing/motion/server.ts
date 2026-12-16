@@ -651,6 +651,8 @@ export async function requestRender(id: number, now = new Date()): Promise<Resul
   }
   const clipsNotReady = await pendingClips(id);
   if (clipsNotReady) return { ok: false, error: clipsNotReady };
+  // The free plans' drawing code (piste 12), written by Claude before the render; a plan without code keeps its template.
+  await (await import("./free-code-server")).ensureFreeCode(id, now).catch(() => null);
   // The voice-over is never forgotten: read now if missing or out of date.
   await ensureVoice(id);
   const c = renderConfig();

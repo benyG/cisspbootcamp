@@ -16,6 +16,7 @@ function spoken(scene: Scene): string[] {
   switch (scene.type) {
     case "hook":
     case "statement":
+    case "free":
       return [scene.text];
     case "figure":
       return [`${scene.value} ${scene.label}`];

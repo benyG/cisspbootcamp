@@ -78,6 +78,7 @@ export const SCENE_TYPES = {
   draft: "Brouillon à valider : l'objet que l'outil a préparé (une seule réponse lisible, title = de quoi il s'agit), puis son état dans un badge distinct (label, ex. « À valider ») ; caption facultative",
   shot: "Plan filmé au premier plan : un plan MiniMax plein cadre où un geste ou une réaction porte la scène, avec au plus une courte ligne à l'écran (caption)",
   cta: "Appel à l'action : la phrase, le bouton et l'adresse du site (toujours la dernière scène)",
+  free: "Scène libre : une animation dessinée sur mesure pour ce moment (un schéma, une carte, un objet qui se construit élément par élément au rythme de la voix), seulement quand aucun autre type ne montre l'idée ; text = la phrase courte à l'écran, see = ce que l'animation montre, élément par élément, et à quel mot de la voix chacun apparaît",
 } as const;
 
 /**
@@ -204,6 +205,8 @@ export const sceneSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("draft"), ...base, title: text(45), text: text(160), label: text(24), caption: z.string().trim().max(80).default("") }),
   z.object({ type: z.literal("shot"), ...base, caption: z.string().trim().max(60).default("") }),
   z.object({ type: z.literal("cta"), ...base, text: text(70), button: text(26), url: text(48) }),
+  // A plan whose drawing Claude codes (mission 2, piste 12); without its code, or if it fails, a template draws it.
+  z.object({ type: z.literal("free"), ...base, text: text(110), keyword: z.string().trim().max(40).default(""), code: z.string().max(8000).default("") }),
   // The product scenes (product-scenes.ts): only for a brand whose kit lists them.
   z.object({ type: z.literal("fan"), ...base, title: text(45), items: z.array(text(30)).min(2).max(3), rows: z.array(text(16)).min(2).max(3), caption: z.string().trim().max(50).default(""), label: z.string().trim().max(18).default("") }),
   z.object({ type: z.literal("graph"), ...base, title: text(45), label: text(18), items: z.array(text(26)).min(3).max(4), caption: z.string().trim().max(80).default("") }),
@@ -312,6 +315,8 @@ export function normalizeScene(raw: RawScene, fallbackUrl: string): Scene | null
 function typedScene(raw: RawScene, fallbackUrl: string): Scene | null {
   const seconds = clampSeconds(raw.seconds);
   switch (raw.type) {
+    case "free":
+      return { type: "free", seconds, text: cut(raw.text, 110) || cut(raw.see, 110) || "…", keyword: cut(raw.keyword, 40), code: "" };
     case "hook":
       return raw.text?.trim() ? { type: "hook", seconds, text: cut(raw.text, 70), keyword: cut(raw.keyword, 40) } : null;
     case "statement":

@@ -75,6 +75,7 @@ export const AI_FEATURES = {
   watch: "Veille concurrents",
   topics: "Banque de sujets",
   research: "Recherche sourcée des vidéos",
+  free_scenes: "Scènes libres (code par Claude)",
   invoice: "Lecture de factures",
   motion: "Scénarios d’animation",
   validator: "Agent validateur (délégation)",

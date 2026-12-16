@@ -1,0 +1,135 @@
+import { runInNewContext } from "node:vm";
+
+import Anthropic from "@anthropic-ai/sdk";
+
+import { aiBudgetGate, recordAiUsage } from "@/lib/ai-usage-server";
+import { prisma } from "@/lib/db";
+import { reportIntegrationError } from "@/lib/integration-alerts-server";
+import { MARKETING_MODEL } from "@/lib/marketing/ai";
+
+import { FREE_CODE_SYSTEM, type WordTime, freeCodeProblems, wordTimes } from "./free-scene";
+import { MOTION_FORMATS, type MotionFormat, type Scene, storyboardSchema } from "./storyboard";
+
+/**
+ * The code of the free plans (mission 2, piste 12), written by Claude (the
+ * technical montage is Claude's, Ben 16/12; the words stay ChatGPT's). Each
+ * code is refused if it names anything outside the canvas, then run dry in
+ * an empty sandbox at the start, the middle and the end of its plan with a
+ * fake canvas: an error or a slow frame and it is written again once, else
+ * the plan keeps its template.
+ */
+
+/** The model that writes the drawing code: Claude, the most capable for code (Ben, 16/12). */
+export const FREE_CODE_MODEL = MARKETING_MODEL;
+const DRY_RUN_MS = 150;
+
+/** A canvas that accepts every call and every property, for the dry run. */
+function fakeContext(): unknown {
+  const gradient = { addColorStop: () => undefined };
+  const target: Record<string | symbol, unknown> = {};
+  return new Proxy(target, {
+    get: (t, key) => {
+      if (key in t) return t[key];
+      if (key === "measureText") return (s: string) => ({ width: String(s).length * 10, actualBoundingBoxAscent: 10, actualBoundingBoxDescent: 3 });
+      if (key === "createLinearGradient" || key === "createRadialGradient" || key === "createConicGradient" || key === "createPattern") return () => gradient;
+      if (key === "getLineDash") return () => [];
+      if (key === "canvas") return { width: 1080, height: 1920 };
+      return () => undefined;
+    },
+    set: (t, key, value) => {
+      t[key] = value;
+      return true;
+    },
+  });
+}
+
+/** Runs the code dry at three moments of its plan; the first error, or null when it holds. */
+export function dryRun(code: string, plan: { seconds: number; text: string; keyword: string; words: WordTime[] }, size = { w: 1080, h: 1920 }): string | null {
+  const refused = freeCodeProblems(code);
+  if (refused.length) return refused.join(" ");
+  for (const t of [0, plan.seconds / 2, plan.seconds]) {
+    const api = {
+      ctx: fakeContext(),
+      w: size.w,
+      h: size.h,
+      u: size.w / 1080,
+      t,
+      duration: plan.seconds,
+      p: t / plan.seconds,
+      palette: { background: "#071A33", surface: "#14324F", text: "#FFFFFF", muted: "rgba(255,255,255,0.7)", accent: "#17B890", accentAlt: "#0F8E73" },
+      fonts: { display: "Inter Tight", text: "Inter" },
+      text: plan.text,
+      keyword: plan.keyword,
+      words: plan.words,
+      at: (w: string, fallback = 0) => plan.words.find((x) => x.word.toLowerCase().startsWith(w.toLowerCase()))?.at ?? fallback,
+      ease: (x: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3),
+      clamp: (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x)),
+    };
+    try {
+      runInNewContext(`(function (api) { "use strict";\n${code}\n})(api);`, { api, Math, Number, String, Array, Object: { keys: Object.keys, entries: Object.entries } }, { timeout: DRY_RUN_MS });
+    } catch (error) {
+      return `À ${t.toFixed(1)} s : ${error instanceof Error ? error.message : String(error)}`.slice(0, 300);
+    }
+  }
+  return null;
+}
+
+/** One plan's code, from what it must show; written again once with the error when the dry run fails. */
+export async function codeFreeScene(input: { scene: Extract<Scene, { type: "free" }>; format: MotionFormat; brand: string }, now = new Date()): Promise<{ ok: true; code: string } | { ok: false; error: string }> {
+  const gate = await aiBudgetGate("free_scenes", now);
+  if (!gate.ok) return gate;
+  const { width, height } = MOTION_FORMATS[input.format];
+  const words = input.scene.audio?.line ? wordTimes(input.scene.audio.line, Math.max(1, input.scene.seconds - 0.6)) : [];
+  const brief = [
+    `Marque : ${input.brand}. Cadre : ${width}×${height} (${input.format}). Durée du plan : ${input.scene.seconds} s.`,
+    `Phrase à l'écran (api.text) : « ${input.scene.text} »${input.scene.keyword ? `, mot fort : « ${input.scene.keyword} »` : ""}.`,
+    `Ce que l'animation doit montrer : ${input.scene.beat?.see || input.scene.beat?.action || input.scene.text}`,
+    input.scene.audio?.line ? `La voix dit : « ${input.scene.audio.line} » (api.words donne l'instant de chaque mot).` : "Pas de voix sur ce plan : rythme les apparitions sur api.p.",
+  ].join("\n");
+  const client = new Anthropic();
+  let error: string | null = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const response = await client.messages.create({
+        model: FREE_CODE_MODEL,
+        max_tokens: 6000,
+        system: FREE_CODE_SYSTEM,
+        output_config: { effort: "medium", format: { type: "json_schema", schema: { type: "object", additionalProperties: false, required: ["code"], properties: { code: { type: "string" } } } } },
+        messages: [{ role: "user", content: error ? `${brief}\n\nTon code précédent a échoué : ${error}\nCorrige-le.` : brief }],
+      });
+      await recordAiUsage("free_scenes", response, now);
+      if (response.stop_reason === "refusal" || response.stop_reason === "max_tokens") return { ok: false, error: "Code de la scène libre inexploitable." };
+      const text = response.content.filter((b): b is Anthropic.TextBlock => b.type === "text").map((b) => b.text).join("");
+      const code = String((JSON.parse(text) as { code?: unknown }).code ?? "");
+      error = dryRun(code, { seconds: input.scene.seconds, text: input.scene.text, keyword: input.scene.keyword, words }, { w: width, h: height });
+      if (!error) return { ok: true, code };
+    } catch (e) {
+      await reportIntegrationError("anthropic", e);
+      return { ok: false, error: "Claude n'a pas pu écrire la scène libre." };
+    }
+  }
+  return { ok: false, error: `La scène libre reste sur son gabarit : ${error}` };
+}
+
+/** Writes the code of every free plan of a video that has none yet; the others keep theirs. A plan without code is drawn by its template. */
+export async function ensureFreeCode(id: number, now = new Date()): Promise<{ coded: number; failed: string[] }> {
+  const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { storyboard: true, format: true, kind: true, title: true } });
+  if (!row) return { coded: 0, failed: [] };
+  const parsed = storyboardSchema.safeParse(JSON.parse(row.storyboard));
+  if (!parsed.success) return { coded: 0, failed: [] };
+  const format = (row.format in MOTION_FORMATS ? row.format : "vertical") as MotionFormat;
+  const brand = row.kind === "ia" ? "Bâtisseur IA" : row.kind === "cert" ? "CISSP Bootcamp" : row.title.split(" · ")[0] ?? "la marque";
+  const scenes = [...parsed.data.scenes];
+  let coded = 0;
+  const failed: string[] = [];
+  for (const [i, sc] of scenes.entries()) {
+    if (sc.type !== "free" || sc.code) continue;
+    const r = await codeFreeScene({ scene: sc, format, brand }, now);
+    if (r.ok) {
+      scenes[i] = { ...sc, code: r.code };
+      coded++;
+    } else failed.push(`plan ${i + 1} : ${r.error}`);
+  }
+  if (coded) await prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify({ ...parsed.data, scenes }) } });
+  return { coded, failed };
+}
