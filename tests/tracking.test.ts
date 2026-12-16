@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { CLIENT_EVENTS, buildDropoff, buildFunnel, completionRate, isEventName, worstDrop } from "@/lib/tracking/events";
+import { CLIENT_EVENTS, buildDropoff, buildFunnel, completionRate, impliedStart, isEventName, worstDrop } from "@/lib/tracking/events";
 
 describe("buildFunnel", () => {
   it("calcule le taux depuis l'étape précédente et la variation hebdomadaire", () => {
@@ -38,5 +38,24 @@ describe("événements autorisés depuis le navigateur", () => {
     expect(CLIENT_EVENTS).not.toContain("scanner_submit");
     expect(isEventName("paid")).toBe(true);
     expect(isEventName("n'importe quoi")).toBe(false);
+  });
+});
+
+describe("débuts et étapes comptés de la même façon (Ben, 16/12/2026)", () => {
+  it("la première réponse vaut début, avec le même visiteur", () => {
+    expect(impliedStart("ia_diagnostic_step", 1)).toBe("ia_diagnostic_start");
+    expect(impliedStart("scanner_step", 1)).toBe("scanner_start");
+  });
+
+  it("les questions suivantes et les autres événements n'ajoutent pas de début", () => {
+    expect(impliedStart("ia_diagnostic_step", 2)).toBeNull();
+    expect(impliedStart("scanner_step", 5)).toBeNull();
+    expect(impliedStart("cta_click", 1)).toBeNull();
+    expect(impliedStart("ia_diagnostic_step", null)).toBeNull();
+  });
+
+  it("le résultat du diagnostic IA vu à l'écran se mesure depuis le navigateur", () => {
+    expect(isEventName("ia_diagnostic_result_view")).toBe(true);
+    expect(CLIENT_EVENTS).toContain("ia_diagnostic_result_view");
   });
 });

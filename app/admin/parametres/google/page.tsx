@@ -104,7 +104,7 @@ export default async function GoogleSettingsPage({
         <h2 className="font-semibold">{kind === "discovery" ? "Plages des appels de découverte" : "Plages des séances de conseil"}</h2>
         <p className="mt-1 text-sm text-[var(--color-muted)]">
           {kind === "discovery"
-            ? "Chaque plage est découpée en appels de 15 minutes, 5 minutes de tampon, moins vos événements existants. Réservable de 12 h à 14 jours à l'avance."
+            ? "Chaque plage est découpée en créneaux de 15 minutes pour des appels de 10 minutes, 5 minutes de tampon, moins vos événements existants. Réservable de 12 h à 14 jours à l'avance."
             : "Séances payées de 45, 60 ou 90 minutes (conseil carrière), proposées toutes les 30 minutes dans ces plages, moins vos événements existants. Réservable de 24 h à 5 semaines à l'avance. Ces plages ne servent jamais aux appels de découverte."}
         </p>
 

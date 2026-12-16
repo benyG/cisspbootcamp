@@ -30,7 +30,7 @@ export type DraftInput = {
 
 export type DraftResult = { text: string; source: "ai" | "template" };
 
-const SYSTEM = `Tu es Ben, coach CISSP certifié, auditeur ISO 27001, francophone. Tu écris à un prospect qui vient d'analyser son profil sur ton site. Ton objectif : l'amener à réserver un appel de 15 minutes et à s'inscrire au bootcamp (40 h sur 15 jours, en français, 10 places par cohorte).
+const SYSTEM = `Tu es Ben, coach CISSP certifié, auditeur ISO 27001, francophone. Tu écris à un prospect qui vient d'analyser son profil sur ton site. Ton objectif : l'amener à réserver un appel de 10 minutes et à s'inscrire au bootcamp (40 h sur 15 jours, en français, 10 places par cohorte).
 
 Règles, dans l'ordre :
 1. Le diagnostic qui t'est fourni fait foi. Tu ne modifies ni le verdict, ni les chiffres, ni le délai. Tu les expliques et tu les vends.
@@ -41,14 +41,18 @@ Règles, dans l'ordre :
 5b. Le conseil carrière n'est pas réservé aux débutants : à un profil prêt ou expérimenté, tu peux mentionner en une phrase qu'une heure de conseil existe aussi pour l'après-CISSP (poste, spécialisation, management, repositionnement), sans en faire l'action principale.
 6. Ton : direct, chaleureux, professionnel, tutoiement interdit, phrases courtes, aucun emoji, aucune formule creuse (« n'hésitez pas », « au plaisir »).
 7. Utilise les objectifs écrits par la personne s'il y en a : cite-les, c'est la preuve que tu as lu.
-8. Termine par une seule action : réserver 15 minutes (le lien sera ajouté sous le message). Juste avant, en une phrase, propose de tester son raisonnement sur cinq questions d'entraînement CISSP et de te dire son score (ce lien aussi sera ajouté sous le message). Pour un profil « pas encore », termine par la séance de conseil (le lien sera ajouté sous le message).
+8. Termine par une seule action : réserver 10 minutes (le lien sera ajouté sous le message). Juste avant, en une phrase, propose de tester son raisonnement sur cinq questions d'entraînement CISSP et de te dire son score (ce lien aussi sera ajouté sous le message). Pour un profil « pas encore », termine par la séance de conseil (le lien sera ajouté sous le message).
 9. 180 à 260 mots. Commence par « Bonjour {prénom}, ». Signe « Ben — Coach CISSP ». Texte brut, sans titres ni listes.`;
 
 export function buildPrompt(input: DraftInput): string {
   const { answers, analysis, cohort } = input;
-  const covered = answers.domains.map((d) => DOMAIN_LABELS[d]);
-  const missing = Object.entries(DOMAIN_LABELS).filter(([k]) => !answers.domains.includes(k as keyof typeof DOMAIN_LABELS)).map(([, v]) => v);
   const certs = answers.certifications.map((c) => CERTIFICATION_LABELS[c]);
+  // The six optional answers (Ben, 16/12/2026): a skipped one is named as
+  // such, so the model never fills the gap with a guess.
+  const unknown = "non renseigné (question facultative, n'en suppose rien)";
+  const domains = answers.domains;
+  const covered = domains?.map((d) => DOMAIN_LABELS[d]) ?? [];
+  const missing = domains ? Object.entries(DOMAIN_LABELS).filter(([k]) => !domains.includes(k as keyof typeof DOMAIN_LABELS)).map(([, v]) => v) : [];
 
   const lines = [
     `Prénom : ${input.firstName}`,
@@ -57,13 +61,13 @@ export function buildPrompt(input: DraftInput): string {
     `Expérience en sécurité : ${answers.experience}`,
     `Diplôme de 4 ans : ${answers.hasFourYearDegree ? "oui" : "non"}`,
     `Certifications : ${certs.length ? certs.join(", ") : "aucune"}`,
-    `Domaines couverts (${covered.length}/8) : ${covered.join(", ") || "aucun"}`,
-    `Domaines non couverts : ${missing.join(", ") || "aucun"}`,
-    `Anglais en lecture : ${answers.englishReading}/5`,
-    `Examen CISSP : ${answers.examAttempt === "failed" ? "déjà tenté, échoué" : answers.examAttempt === "passed" ? "déjà réussi" : "jamais tenté"}`,
-    `Objectif de date : ${answers.examGoal}`,
-    `Budget : ${answers.budget}`,
-    `Disponible pour la prochaine cohorte : ${answers.cohortAvailability}`,
+    domains ? `Domaines couverts (${covered.length}/8) : ${covered.join(", ") || "aucun"}` : `Domaines couverts : ${unknown}`,
+    domains ? `Domaines non couverts : ${missing.join(", ") || "aucun"}` : null,
+    `Anglais en lecture : ${answers.englishReading !== undefined ? `${answers.englishReading}/5` : unknown}`,
+    `Examen CISSP : ${answers.examAttempt === "failed" ? "déjà tenté, échoué" : answers.examAttempt === "passed" ? "déjà réussi" : answers.examAttempt === "none" ? "jamais tenté" : unknown}`,
+    `Objectif de date : ${answers.examGoal ?? unknown}`,
+    `Budget : ${answers.budget ?? unknown}`,
+    `Disponible pour la prochaine cohorte : ${answers.cohortAvailability ?? unknown}`,
     input.goals ? `Objectifs écrits par la personne : « ${input.goals} »` : "Objectifs écrits : aucun",
     "",
     "DIAGNOSTIC (règles, fait foi) :",

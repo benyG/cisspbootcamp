@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   type AvailabilityRule,
   BUFFER_MINUTES,
+  DISCOVERY_CALL_MINUTES,
   MAX_DAYS_AHEAD,
   MIN_NOTICE_HOURS,
   SLOT_MINUTES,
@@ -127,7 +128,9 @@ describe("computeSlots", () => {
 });
 
 describe("constantes", () => {
-  it("correspondent à la spec A3", () => {
+  it("correspondent à la spec A3 (appel gratuit de 10 minutes depuis le 16/12/2026)", () => {
+    // The call lasts 10 minutes; the slots keep their 15-minute grid.
+    expect(DISCOVERY_CALL_MINUTES).toBe(10);
     expect(SLOT_MINUTES).toBe(15);
     expect(BUFFER_MINUTES).toBe(5);
     expect(MIN_NOTICE_HOURS).toBe(12);

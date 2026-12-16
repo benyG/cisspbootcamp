@@ -12,6 +12,7 @@ import { admissionClosesAt, formatAdmissionDeadline, formatCohortMonth } from "@
 import { publicCohortSummary } from "@/lib/cohorts-admin";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
+import { ASSOCIATE_RULE } from "@/lib/scanner/verdict";
 import { CC_DOMAINS, PROGRAMS } from "@/lib/programs";
 import { loadRates } from "@/lib/registration";
 import { CISSP_SITE, cisspMeta, courseLd } from "@/lib/seo";
@@ -32,13 +33,16 @@ export const dynamic = "force-dynamic";
  */
 export default async function StartPage({ searchParams }: { searchParams: Promise<{ t?: string }> }) {
   const { t } = await searchParams;
-  const [settings, cohort, tiers, prices, rates] = await Promise.all([
+  const [settings, cohort, tiers, prices, rates, analysed] = await Promise.all([
     loadSiteSettings().catch(() => SITE_DEFAULTS),
     publicCohortSummary("cc").catch(() => null),
     prisma.pricingTier.findMany({ select: { code: true, countries: true } }).catch(() => []),
     prisma.programPrice.findMany({ where: { program: "cc" } }).catch(() => []),
     loadRates().catch(() => ({})),
+    // A visitor who already has an analysis is never sent back to it (Ben, 16/12/2026).
+    t && t.length >= 10 ? prisma.scannerResponse.findUnique({ where: { resultToken: t }, select: { id: true } }).catch(() => null) : null,
   ]);
+  const resultToken = analysed && t ? t : null;
   const program = PROGRAMS.cc;
   const origin = env.NEXT_PUBLIC_APP_URL;
   const structured = courseLd({
@@ -93,6 +97,9 @@ export default async function StartPage({ searchParams }: { searchParams: Promis
                 <p className="display text-[1.4rem] leading-tight font-black">Prochaine session en préparation.</p>
                 <p className="mt-2 text-ink-2">Les dates arrivent. En attendant, une heure de conseil avec Ben vous dit si la CC est la bonne première marche pour vous.</p>
                 <Link href="/conseil/certif" className={btnPrimary + " mt-5 w-full"}>Choisir ma certification avec Ben →</Link>
+                <p className="mt-4 text-[.9rem] text-ink-2">Vous pouvez aussi viser le CISSP dès maintenant, par le chemin Associate of ISC².{" "}
+                  <Link href={resultToken ? `/scanner/resultat/${resultToken}` : "/"} className="font-bold underline underline-offset-4">{resultToken ? "Revoir mon analyse et le prix" : "Voir le bootcamp CISSP"}</Link>
+                </p>
               </>
             )}
           </div>
@@ -129,12 +136,25 @@ export default async function StartPage({ searchParams }: { searchParams: Promis
         </section>
 
         <section className="mt-14 max-w-[820px] rounded-[22px] border border-line bg-white p-6 shadow-[var(--shadow-panel)]">
-          <h2 className="display text-[1.5rem] leading-tight font-black">Vous hésitez entre la CC et autre chose ?</h2>
-          <p className="mt-2 text-ink-2">Trois minutes d’analyse de profil vous disent où vous en êtes. Et si vous préférez en parler, une heure de conseil avec Ben choisit la certification avec vous.</p>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Link href="/#evaluation" className="inline-flex rounded-[14px] border border-line bg-white px-5 py-3 font-extrabold">Analyser mon profil →</Link>
-            <Link href="/conseil/certif" className="inline-flex rounded-[14px] border border-line bg-white px-5 py-3 font-extrabold">Choisir ma certification avec Ben →</Link>
-          </div>
+          {resultToken ? (
+            <>
+              <h2 className="display text-[1.5rem] leading-tight font-black">Vous hésitez entre la CC et le CISSP ?</h2>
+              <p className="mt-2 text-ink-2">Votre analyse est faite. Sans les cinq ans d’expérience, vous pouvez déjà passer le CISSP et devenir Associate of ISC². {ASSOCIATE_RULE}</p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Link href={`/scanner/resultat/${resultToken}`} className="inline-flex rounded-[14px] border border-line bg-white px-5 py-3 font-extrabold">Revoir mon analyse →</Link>
+                <Link href={`/rdv?t=${resultToken}`} className="inline-flex rounded-[14px] border border-line bg-white px-5 py-3 font-extrabold">En parler 10 minutes avec Ben →</Link>
+              </div>
+            </>
+          ) : (
+            <>
+              <h2 className="display text-[1.5rem] leading-tight font-black">Vous hésitez entre la CC et autre chose ?</h2>
+              <p className="mt-2 text-ink-2">Une minute d’analyse de profil vous dit où vous en êtes. Et si vous préférez en parler, une heure de conseil avec Ben choisit la certification avec vous.</p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Link href="/#evaluation" className="inline-flex rounded-[14px] border border-line bg-white px-5 py-3 font-extrabold">Analyser mon profil →</Link>
+                <Link href="/conseil/certif" className="inline-flex rounded-[14px] border border-line bg-white px-5 py-3 font-extrabold">Choisir ma certification avec Ben →</Link>
+              </div>
+            </>
+          )}
         </section>
       </main>
       <Footer settings={settings} />

@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
 import { prisma } from "@/lib/db";
-import { CLIENT_EVENTS, EVENT_NAMES } from "@/lib/tracking/events";
+import { CLIENT_EVENTS, EVENT_NAMES, impliedStart } from "@/lib/tracking/events";
 import { VISITOR_COOKIE, VISITOR_COOKIE_DAYS, newVisitorId, recordEvent } from "@/lib/tracking/server";
 
 export const dynamic = "force-dynamic";
@@ -43,6 +43,9 @@ export async function POST(request: NextRequest) {
     if (seen > 0) name = "result_return";
   }
 
+  // The first answer of a questionnaire is also its start, under the same visitor id.
+  const start = impliedStart(name, step);
+  if (start) await recordEvent({ name: start, visitorId, step: null, label: null, utm: utm ?? null });
   await recordEvent({ name, visitorId, step: step ?? null, label: label ?? null, utm: utm ?? null });
 
   const response = NextResponse.json({ ok: true });

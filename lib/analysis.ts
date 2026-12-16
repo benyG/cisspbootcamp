@@ -72,6 +72,15 @@ export const SOLO_MULTIPLIER = 2;
  */
 export const COACHING_REDUCTION_MONTHS = 1;
 
+/**
+ * Domains and English are optional answers (Ben, 16/12/2026). When the
+ * prospect skipped them, the estimate assumes the median profile it is
+ * calibrated on (half the domains, English 3 on 5) rather than the best or
+ * the worst case. Nothing shown to the prospect claims these as answers.
+ */
+export const ASSUMED_COVERED_DOMAINS = 4;
+export const ASSUMED_ENGLISH_LEVEL = 3;
+
 const WEEKS_PER_MONTH = 4.345;
 
 export type TimelineEstimate = {
@@ -104,15 +113,17 @@ function coachedRange(range: { minMonths: number; maxMonths: number }) {
 export function estimateTimeline(answers: ScannerAnswers): TimelineEstimate {
   let weeks = BASE_PREPARATION_WEEKS;
 
-  const uncovered = CISSP_DOMAINS.length - countCoveredDomains(answers);
+  const covered = answers.domains === undefined ? ASSUMED_COVERED_DOMAINS : countCoveredDomains(answers);
+  const uncovered = CISSP_DOMAINS.length - covered;
   const billableDomains = Math.max(0, uncovered - FREE_UNCOVERED_DOMAINS);
   weeks += Math.min(
     billableDomains * WEEKS_PER_UNCOVERED_DOMAIN,
     MAX_DOMAIN_WEEKS,
   );
 
-  if (answers.englishReading <= 2) weeks += WEEKS_LOW_ENGLISH;
-  else if (answers.englishReading === 3) weeks += WEEKS_MEDIUM_ENGLISH;
+  const english = answers.englishReading ?? ASSUMED_ENGLISH_LEVEL;
+  if (english <= 2) weeks += WEEKS_LOW_ENGLISH;
+  else if (english === 3) weeks += WEEKS_MEDIUM_ENGLISH;
 
   if (answers.examAttempt === "failed") weeks += WEEKS_PREVIOUS_ATTEMPT;
 
@@ -175,12 +186,18 @@ const EXPERIENCE_YEARS: Record<ScannerAnswers["experience"], number> = {
 
 const REQUIRED_YEARS = 5;
 
+/**
+ * The bars. Domain coverage and English only appear when the prospect
+ * answered those optional questions: an unanswered question never becomes
+ * an empty bar.
+ */
 export function buildAxes(answers: ScannerAnswers): AnalysisAxis[] {
   const years = EXPERIENCE_YEARS[answers.experience];
   const credited = Math.min(REQUIRED_YEARS, years + (grantsWaiver(answers) ? 1 : 0));
   const covered = countCoveredDomains(answers);
+  const english = answers.englishReading;
 
-  return [
+  const axes: Array<AnalysisAxis | null> = [
     {
       key: "isc2_prerequisite",
       label: "Expérience vers le titre",
@@ -192,18 +209,18 @@ export function buildAxes(answers: ScannerAnswers): AnalysisAxis[] {
         (credited < REQUIRED_YEARS ? " · Associate of ISC² possible dès maintenant" : ""),
       audience: "prospect",
     },
-    {
+    answers.domains === undefined ? null : {
       key: "domain_coverage",
       label: "Couverture des 8 domaines",
       score: Math.round((covered / CISSP_DOMAINS.length) * 100),
       detail: `${covered} domaine${covered > 1 ? "s" : ""} sur ${CISSP_DOMAINS.length}`,
       audience: "prospect",
     },
-    {
+    english === undefined ? null : {
       key: "english_reading",
       label: "Anglais en lecture",
-      score: Math.round(((answers.englishReading - 1) / 4) * 100),
-      detail: `${answers.englishReading} sur 5`,
+      score: Math.round(((english - 1) / 4) * 100),
+      detail: `${english} sur 5`,
       audience: "prospect",
     },
     {
@@ -214,6 +231,7 @@ export function buildAxes(answers: ScannerAnswers): AnalysisAxis[] {
       audience: "coach",
     },
   ];
+  return axes.filter((axis): axis is AnalysisAxis => axis !== null);
 }
 
 export function prospectAxes(axes: readonly AnalysisAxis[]): AnalysisAxis[] {

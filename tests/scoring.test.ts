@@ -4,6 +4,8 @@ import {
   CISSP_DOMAINS,
   HEAT_POINTS,
   HOT_LEAD_THRESHOLD,
+  OPTIONAL_ANSWER_KEYS,
+  REQUIRED_ANSWER_KEYS,
   type ScannerAnswers,
   answersSchema,
   assessReadiness,
@@ -25,6 +27,15 @@ const BASE: ScannerAnswers = {
   examGoal: "undefined",
   budget: "no",
   cohortAvailability: "unsure",
+};
+
+/** The five answers the questionnaire asks before the verdict, and nothing else. */
+const REQUIRED_ONLY: ScannerAnswers = {
+  country: "SN",
+  professionalStatus: "career_change",
+  experience: "none",
+  hasFourYearDegree: false,
+  certifications: [],
 };
 
 const answers = (overrides: Partial<ScannerAnswers>): ScannerAnswers => ({
@@ -242,10 +253,54 @@ describe("answersSchema", () => {
     ).toBe(false);
   });
 
-  it("refuse un questionnaire incomplet", () => {
-    const incomplete: Record<string, unknown> = { ...BASE };
-    delete incomplete.budget;
-    expect(answersSchema.safeParse(incomplete).success).toBe(false);
+  it("refuse un questionnaire sans une des cinq réponses obligatoires", () => {
+    for (const key of REQUIRED_ANSWER_KEYS) {
+      const incomplete: Record<string, unknown> = { ...BASE };
+      delete incomplete[key];
+      expect(answersSchema.safeParse(incomplete).success, key).toBe(false);
+    }
+  });
+
+  it("accepte les cinq réponses obligatoires seules (Ben, 16/12/2026)", () => {
+    const parsed = answersSchema.safeParse(REQUIRED_ONLY);
+    expect(parsed.success).toBe(true);
+    if (parsed.success) for (const key of OPTIONAL_ANSWER_KEYS) expect(parsed.data[key]).toBeUndefined();
+  });
+
+  it("garde les réponses facultatives quand elles sont données", () => {
+    const parsed = answersSchema.parse({ ...REQUIRED_ONLY, budget: "employer", domains: ["asset_security"] });
+    expect(parsed.budget).toBe("employer");
+    expect(parsed.domains).toEqual(["asset_security"]);
+  });
+});
+
+describe("cinq questions : même verdict qu'avec onze (Ben, 16/12/2026)", () => {
+  const experiences = ["none", "one_two", "three_four", "five_plus"] as const;
+  const statuses = ["employed", "freelance", "career_change", "student"] as const;
+  const certificationSets: ScannerAnswers["certifications"][] = [[], ["cisa"], ["other"]];
+
+  it("le verdict ne dépend que des cinq réponses obligatoires", () => {
+    for (const experience of experiences)
+      for (const professionalStatus of statuses)
+        for (const hasFourYearDegree of [true, false])
+          for (const certifications of certificationSets) {
+            const required = { ...REQUIRED_ONLY, experience, professionalStatus, hasFourYearDegree, certifications };
+            const full = answers({ ...required, domains: [...CISSP_DOMAINS], englishReading: 5, examAttempt: "failed", examGoal: "under_three_months", budget: "yes", cohortAvailability: "yes" });
+            expect(assessReadiness(required)).toBe(assessReadiness(full));
+          }
+  });
+
+  it("la chaleur sans réponse facultative ne compte que la situation", () => {
+    expect(computeHeatScore(REQUIRED_ONLY)).toBe(0);
+    expect(computeHeatScore({ ...REQUIRED_ONLY, professionalStatus: "employed" })).toBe(HEAT_POINTS.employed);
+  });
+
+  it("les raisons ne parlent ni des domaines ni de l'anglais quand ils n'ont pas été répondus", () => {
+    const reasons = scoreScanner({ ...REQUIRED_ONLY, experience: "five_plus" }).reasons.join(" ");
+    expect(reasons).not.toMatch(/domaine/);
+    expect(reasons).not.toMatch(/anglais/i);
+    expect(reasons).not.toMatch(/date d'examen/);
+    expect(reasons).toContain("prérequis ISC² est rempli");
   });
 });
 

@@ -216,8 +216,8 @@ export async function draftLeadFollowup(input: { leadId: number; cohortId: numbe
   const token = scan?.resultToken;
   const direct = step === "registration" && facts.program === "cissp" && Boolean(token);
   const link = direct ? `${app}/inscription?t=${token}` : step === "reply" ? null : token ? `${app}/rdv?type=gratuit&t=${encodeURIComponent(token)}` : `${app}/rdv?type=gratuit`;
-  const offer = direct ? "Finaliser l'inscription déjà commencée, sans pression." : step === "reply" ? "Poser une question simple par retour de courriel, sans proposer de rendez-vous ni présumer que l'appel a eu lieu." : "Proposer un échange gratuit de 15 minutes avec Ben, sans engagement, pour faire le point sur son projet et les options adaptées (CISSP ou CC selon le profil).";
-  const result = await draftFollowup({ facts: followupFacts(facts, direct), channel: parsed.data.channel, person, segment: SEGMENT_REASON[parsed.data.segment], offer, link: direct ? "la page d'inscription CISSP" : link ? "la réservation d'un appel gratuit de 15 minutes" : null });
+  const offer = direct ? "Finaliser l'inscription déjà commencée, sans pression." : step === "reply" ? "Poser une question simple par retour de courriel, sans proposer de rendez-vous ni présumer que l'appel a eu lieu." : "Proposer un échange gratuit de 10 minutes avec Ben, sans engagement, pour faire le point sur son projet et les options adaptées (CISSP ou CC selon le profil).";
+  const result = await draftFollowup({ facts: followupFacts(facts, direct), channel: parsed.data.channel, person, segment: SEGMENT_REASON[parsed.data.segment], offer, link: direct ? "la page d'inscription CISSP" : link ? "la réservation d'un appel gratuit de 10 minutes" : null });
   if (!result.ok) return result;
   return formatFollowupDraft(result.text, link, parsed.data.channel, `${lead.firstName}, faisons le point`, Boolean(link && !direct));
 }

@@ -82,11 +82,11 @@ export async function sendResultReminders(now = new Date()): Promise<number> {
     const base = env.NEXT_PUBLIC_APP_URL;
     const result = await sendEmail({
       to: lead.email,
-      subject: `${lead.firstName}, 15 minutes quand vous voulez`,
+      subject: `${lead.firstName}, 10 minutes quand vous voulez`,
       text:
         `Bonjour ${lead.firstName},\n\n` +
         `Votre analyse est là : ${base}/scanner/resultat/${response.resultToken}\n\n` +
-        `La suite logique, c'est un appel de 15 minutes avec moi pour caler votre date d'examen. Choisissez votre créneau : ${base}/rdv?t=${response.resultToken}\n\n` +
+        `La suite logique, c'est un appel de 10 minutes avec moi pour caler votre date d'examen. Choisissez votre créneau : ${base}/rdv?t=${response.resultToken}\n\n` +
         `Sans engagement, et si le moment n'est pas le bon, dites-le-moi simplement.\n\n` +
         SIGNATURE(lead.unsubscribeToken),
     });

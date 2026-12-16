@@ -31,7 +31,7 @@ export default async function CisspBlogPage() {
         intro="Préparer le CISSP ou le CC d’ISC², comprendre l’examen et faire avancer sa carrière en cybersécurité : des réponses claires, écrites et relues par un coach CISSP certifié."
         posts={posts}
         hrefOf={(slug) => blogPath("cissp", slug)}
-        cta={{ text: "Où en êtes-vous pour le CISSP ? 11 questions, 3 minutes, un avis honnête.", label: "Analyser mon profil gratuitement", href: "/scanner?utm_source=blog&utm_medium=organic" }}
+        cta={{ text: "Où en êtes-vous pour le CISSP ? 5 questions, 1 minute, un avis honnête.", label: "Analyser mon profil gratuitement", href: "/scanner?utm_source=blog&utm_medium=organic" }}
       />
       <Footer settings={settings} />
     </>
