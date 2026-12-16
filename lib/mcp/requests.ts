@@ -6,6 +6,7 @@ import { sendRemainingSessions } from "@/lib/cohort-sessions-send";
 import { prisma } from "@/lib/db";
 import { markKey, markOnce, readMark, readMarks, repointMark } from "@/lib/leases";
 import { sha256 } from "@/lib/mcp/oauth";
+import { isRequestSupervisor } from "@/lib/mcp/request-supervisors";
 import { sendCatchUp } from "@/lib/playbooks/catchup";
 
 import { type RequestKindDef } from "./request-kind";
@@ -239,6 +240,16 @@ export function revisionRefusal(row: { status: string; expiresAt: Date; kind: st
   return null;
 }
 
+/** Pure: the top-level arguments a revision changes, so Ben reads what moved (a recipient above all). */
+export function changedFields(before: unknown, after: unknown): string[] {
+  const a = (before && typeof before === "object" ? before : {}) as Record<string, unknown>;
+  const b = (after && typeof after === "object" ? after : {}) as Record<string, unknown>;
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => canonicalJson(a[k]) !== canonicalJson(b[k])).sort();
+}
+
+/** Arguments that say who receives or is affected: their change is named first. */
+const RECIPIENT_FIELDS = new Set(["leadId", "orderId", "cohortId", "moveToCohortId", "scannerResponseId", "email", "to", "recipient", "id", "target"]);
+
 /**
  * The agent amends its own pending request (Ben, 13/12: « je dois pouvoir lui
  * demander de modifier ça »): same kind, same checks as a new one, the same
@@ -246,6 +257,11 @@ export function revisionRefusal(row: { status: string; expiresAt: Date; kind: st
  * is the authenticated client id recorded with the request, never a name;
  * a request without a recorded author, or an author that cannot be read,
  * is not amended (fail-closed).
+ *
+ * A supervisor (Ben's « supervision des demandes » right, 16/12) may amend a
+ * request another agent prepared. The author stays recorded; the request is
+ * then locked for Ben's click (humanReviewRequired): neither his code nor
+ * the delegation runs it.
  */
 export async function reviseRequest(id: number, kind: RequestKind, payload: unknown, summary: string, author: RequestAuthor, now = new Date(), tool?: string) {
   const def = REQUEST_REGISTRY[kind];
@@ -253,7 +269,6 @@ export async function reviseRequest(id: number, kind: RequestKind, payload: unkn
   if (!author.clientId) return { ok: false as const, error: NO_IDENTITY };
   const row = await prisma.mcpRequest.findUnique({ where: { id }, select: { status: true, expiresAt: true, kind: true, tool: true, payload: true, reviewNote: true, revisions: true, humanReviewRequired: true } });
   if (!row) return { ok: false as const, error: `Aucune demande n°${id}.` };
-  if (row.humanReviewRequired) return { ok: false as const, error: "Demande verrouillée pour Ben (modifiée par lui ou supervisée) : un superviseur peut la corriger avec edit_pending_email ; sinon, demandez à Ben de la refuser, puis préparez-en une nouvelle." };
   const refusal = revisionRefusal(row, kind, tool, now);
   if (refusal) return { ok: false as const, error: refusal };
   let recorded: Record<string, unknown> | null;
@@ -263,16 +278,41 @@ export async function reviseRequest(id: number, kind: RequestKind, payload: unkn
     console.error("[mcp] author", error instanceof Error ? error.message : error);
     return { ok: false as const, error: "Auteur de la demande non vérifiable pour l'instant : réessayez dans quelques minutes." };
   }
-  if (!recorded || typeof recorded.clientId !== "string") return { ok: false as const, error: "Auteur de cette demande non enregistré (préparée avant ce contrôle) : demandez à Ben de la refuser, puis préparez-en une nouvelle." };
-  if (recorded.clientId !== author.clientId) return { ok: false as const, error: "Cette demande a été préparée par un autre agent : seul son auteur peut la modifier." };
+  const ownerId = recorded && typeof recorded.clientId === "string" ? recorded.clientId : null;
+  const wasLocked = row.humanReviewRequired === true;
+  // Asked only when it matters: another agent's request, an unrecorded author, or one locked for Ben.
+  let supervisor = false;
+  if (wasLocked || ownerId !== author.clientId) {
+    try {
+      supervisor = await isRequestSupervisor(author.clientId);
+    } catch (error) {
+      console.error("[mcp] supervisor", error instanceof Error ? error.message : error);
+      return { ok: false as const, error: "Droit de supervision non vérifiable pour l'instant : réessayez dans quelques minutes." };
+    }
+  }
+  if (wasLocked && !supervisor) return { ok: false as const, error: "Demande verrouillée pour Ben (modifiée par lui ou supervisée) : un superviseur peut la corriger ; sinon, refusez-la avec refuse_request si vous en êtes l'auteur, puis préparez-en une nouvelle." };
+  if (!ownerId && !supervisor) return { ok: false as const, error: "Auteur de cette demande non enregistré (préparée avant ce contrôle) : demandez à Ben de la refuser, puis préparez-en une nouvelle." };
+  if (ownerId !== author.clientId && !supervisor) return { ok: false as const, error: "Cette demande a été préparée par un autre agent : seul son auteur peut la modifier, ou un agent à qui Ben a accordé la supervision des demandes (Admin › Prise MCP › Applications connectées)." };
+  // Amended by someone other than its author: only Ben's click may run it (Ben, 16/12).
+  const supervised = ownerId !== author.clientId;
+  const locked = supervised || wasLocked;
   const data = def.payload.parse(payload);
-  const note = `Modifiée par l'agent ${author.clientName} le ${now.toISOString().slice(0, 16).replace("T", " ")} UTC (version ${row.revisions + 2}).`;
+  const changed = changedFields(row.payload, data);
+  const recipients = changed.filter((k) => RECIPIENT_FIELDS.has(k));
+  const at = now.toISOString().slice(0, 16).replace("T", " ");
+  const note = [
+    supervised ? `Modifiée par le superviseur ${author.clientName} le ${at} UTC (version ${row.revisions + 2}) ; préparée par un autre agent ; votre clic dans l'admin est obligatoire.` : `Modifiée par l'agent ${author.clientName} le ${at} UTC (version ${row.revisions + 2}).`,
+    recipients.length ? `Destinataire ou cible changé : ${recipients.join(", ")}.` : "",
+    changed.length ? `Arguments changés : ${changed.join(", ")}.` : "",
+  ].filter(Boolean).join(" ");
   const expiresAt = new Date(now.getTime() + REQUEST_TTL_DAYS * 86_400_000);
   // Its new words are a dedupe key like a new request's (EBOS): amended into the twin of
   // another pending request, it would make two identical requests. That key is claimed
   // first; its old key is released with the update, so the old words are free again.
-  const newName = requestMarkName(kind, author.clientId, data);
-  const oldName = requestMarkName(row.kind, author.clientId, row.payload);
+  // The key stays its author's, whoever amends it.
+  const markOwner = ownerId ?? author.clientId;
+  const newName = requestMarkName(kind, markOwner, data);
+  const oldName = requestMarkName(row.kind, markOwner, row.payload);
   let oldMark: Awaited<ReturnType<typeof readMark>> = null;
   let claimedNew = false;
   if (newName !== oldName) {
@@ -301,8 +341,8 @@ export async function reviseRequest(id: number, kind: RequestKind, payload: unkn
   // Two amendments at once: one wins, the other is told; none resurrects an expired request.
   const updated = await prisma.$transaction(async (tx) => {
     const r = await tx.mcpRequest.updateMany({
-      where: { id, status: "pending", humanReviewRequired: false, expiresAt: { gt: now }, revisions: row.revisions },
-      data: { payload: data as object, summary, tool: tool ?? row.tool, revisions: { increment: 1 }, reviewNote: row.reviewNote ? `${row.reviewNote}\n${note}` : note, expiresAt },
+      where: { id, status: "pending", humanReviewRequired: wasLocked, expiresAt: { gt: now }, revisions: row.revisions },
+      data: { payload: data as object, summary, tool: tool ?? row.tool, revisions: { increment: 1 }, reviewNote: row.reviewNote ? `${row.reviewNote}\n${note}` : note, expiresAt, ...(locked ? { humanReviewRequired: true } : {}) },
     });
     if (!r.count) return 0;
     await tx.siteSetting.upsert({ where: { key: mark }, create: { key: mark, value: markValue }, update: { value: markValue } });
@@ -314,13 +354,13 @@ export async function reviseRequest(id: number, kind: RequestKind, payload: unkn
     // The key claimed for these words is not left half-taken.
     if (claimedNew) await releaseUnusedMark(newName);
     const now2 = await (async () => prisma.mcpRequest.findUnique({ where: { id }, select: { status: true, expiresAt: true, humanReviewRequired: true } }))().catch(() => null);
-    if (now2 && now2.status === "pending" && now2.expiresAt > now && !now2.humanReviewRequired) return { ok: false as const, error: "Cette demande vient d'être modifiée par un autre appel : relisez-la (list_requests), puis rappelez l'outil avec replaces." };
+    if (now2 && now2.status === "pending" && now2.expiresAt > now && (supervisor || !now2.humanReviewRequired)) return { ok: false as const, error: "Cette demande vient d'être modifiée par un autre appel : relisez-la (list_requests), puis rappelez l'outil avec replaces." };
     if (now2?.humanReviewRequired) return { ok: false as const, error: "Demande verrouillée pour Ben pendant votre modification : demandez-lui de la refuser, puis préparez-en une nouvelle." };
     if (now2 && now2.status === "pending") return { ok: false as const, error: "Cette demande a expiré : préparez-en une nouvelle, sans replaces." };
     return { ok: false as const, error: "Ben vient de traiter cette demande : préparez-en une nouvelle, sans replaces." };
   }
-  await prisma.actionLog.create({ data: { type: "mcp_request_revised", payload: { requestId: id, kind, clientId: author.clientId, clientName: author.clientName, revision: row.revisions + 1 } } }).catch(() => undefined);
-  return { ok: true as const, row: { id, expiresAt, revisions: row.revisions + 1 } };
+  await prisma.actionLog.create({ data: { type: supervised ? "mcp_request_supervised" : "mcp_request_revised", payload: { requestId: id, kind, clientId: author.clientId, clientName: author.clientName, revision: row.revisions + 1, ...(supervised ? { authorClientId: ownerId, changed } : {}) } } }).catch(() => undefined);
+  return { ok: true as const, row: { id, expiresAt, revisions: row.revisions + 1, ...(locked ? { humanReviewRequired: true as const } : {}) } };
 }
 
 /**
@@ -328,6 +368,8 @@ export async function reviseRequest(id: number, kind: RequestKind, payload: unkn
  * so a double click or a second tab cannot run it twice.
  */
 export type Decider = "ben" | "ben_chat" | "validator" | "agent";
+/** decidedBy of a request an agent refused (refuseRequestByAgent): not a delegation, not counted in its cap. */
+export const AGENT_REFUSAL = "agent_refusal";
 
 /** How Ben approved (§3.4): his click, or his code relayed by an agent. */
 export type Approval = { via: "admin" } | { via: "code"; clientId: string; summarySha: string; words: string };
@@ -361,6 +403,39 @@ export async function decideRequest(requestId: number, approve: boolean, now = n
   await prisma.mcpRequest.update({ where: { id: requestId }, data: { status: result.ok ? "done" : "failed", result: result.ok ? result.message : result.error } });
   await prisma.actionLog.create({ data: { type: "mcp_request_decided", payload: { requestId, kind: row?.kind ?? null, ok: result.ok, by } } });
   return result;
+}
+
+/**
+ * An agent refuses a pending request (Ben, 16/12/2026): its own, or any if
+ * Ben granted it the « supervision des demandes » right. Nothing runs; the
+ * reason is mandatory (Ben wants to know why) and kept with the request and
+ * in the journal. Final, like Ben's « Refuser »: a corrected request is
+ * prepared again, and the refused one frees its dedupe key.
+ */
+export async function refuseRequestByAgent(requestId: number, reason: string, actor: RequestAuthor, now = new Date()): Promise<OpResult> {
+  if (!actor.clientId) return { ok: false, error: NO_IDENTITY };
+  const why = reason.trim();
+  if (why.length < 5) return { ok: false, error: "Donnez la raison du refus (5 caractères au moins)." };
+  const row = await prisma.mcpRequest.findUnique({ where: { id: requestId }, select: { id: true, kind: true, status: true, expiresAt: true, clientName: true } });
+  if (!row) return { ok: false, error: `Aucune demande n°${requestId}.` };
+  if (row.status !== "pending" || row.expiresAt <= now) return { ok: false, error: "Demande déjà traitée ou expirée : rien à refuser." };
+  let ownerId: string | null;
+  let supervisor: boolean;
+  try {
+    const recorded = (await readMark(authorMarkName(requestId)))?.value;
+    ownerId = recorded && typeof recorded.clientId === "string" ? recorded.clientId : null;
+    supervisor = ownerId === actor.clientId ? false : await isRequestSupervisor(actor.clientId);
+  } catch (error) {
+    console.error("[mcp] refuse", error instanceof Error ? error.message : error);
+    return { ok: false, error: "Auteur ou droit de supervision non vérifiable pour l'instant : rien n'a été refusé, réessayez dans quelques minutes." };
+  }
+  const own = ownerId !== null && ownerId === actor.clientId;
+  if (!own && !supervisor) return { ok: false, error: "Cette demande a été préparée par un autre agent : vous ne pouvez refuser que les vôtres, sauf si Ben vous accorde la supervision des demandes (Admin › Prise MCP › Applications connectées)." };
+  const result = `Refusée par ${supervisor ? "le superviseur" : "l'agent"} ${actor.clientName} : ${why}`.slice(0, 2000);
+  const claimed = await prisma.mcpRequest.updateMany({ where: { id: requestId, status: "pending", expiresAt: { gt: now } }, data: { status: "rejected", decidedAt: now, decidedBy: AGENT_REFUSAL, result } });
+  if (!claimed.count) return { ok: false, error: "Demande traitée entre-temps : rien n'a été refusé." };
+  await prisma.actionLog.create({ data: { type: "mcp_request_refused_by_agent", payload: { requestId, kind: row.kind, clientId: actor.clientId, clientName: actor.clientName, own, supervisor, reason: why } } }).catch(() => undefined);
+  return { ok: true, message: `Demande n°${requestId} refusée : rien n'a été fait. Refus définitif ; pour la refaire, préparez une nouvelle demande.` };
 }
 
 /** Lapsed requests leave the queue on their own. */

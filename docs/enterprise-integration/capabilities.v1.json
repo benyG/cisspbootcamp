@@ -393,6 +393,50 @@
       ]
     },
     {
+      "capability_id": "cisspbootcamp.requests.refuse",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "refuse_request",
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-refuse.ts#refuse_request",
+      "output_schema": "lib/mcp/tools-refuse.ts#refuse_request",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "write",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "additional_grant": "Aucune pour refuser ses propres demandes ; permission « supervision des demandes » accordée par Ben à ce clientId (SiteSetting mcp_request_supervisors) pour refuser celles d'un autre agent."
+      },
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "Passe une demande en attente au statut rejected (decidedBy agent_refusal), avec la raison dans result ; rien n'est exécuté. Journal actions_log mcp_request_refused_by_agent."
+        }
+      ],
+      "idempotency": "Mise à jour conditionnelle (statut pending, non expirée) : un second refus ou une décision entre-temps est refusé sans effet.",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/tools-refuse.ts",
+        "lib/mcp/requests.ts",
+        "lib/mcp/request-supervisors.ts",
+        "tests/mcp-request-supervision.test.ts"
+      ],
+      "known_limits": [
+        "Refus définitif : pas de retour en arrière, une nouvelle demande doit être préparée.",
+        "Raison obligatoire (5 à 500 caractères).",
+        "Exclu du pilote interne (lib/pilot/rules.ts).",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
       "capability_id": "cisspbootcamp.overview.read",
       "namespaces": [
         "cissp",

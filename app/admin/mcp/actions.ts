@@ -20,6 +20,7 @@ import { qrSvg } from "@/lib/qr";
 import { REQUEST_KINDS, decideRequest } from "@/lib/mcp/requests";
 import { editRequest } from "@/lib/mcp/request-edit";
 import { setEmailSupervisor } from "@/lib/mcp/email-supervision";
+import { setRequestSupervisor } from "@/lib/mcp/request-supervisors";
 import { setProductionAgent } from "@/lib/production/permission";
 
 async function requireAdmin() {
@@ -177,6 +178,18 @@ export async function editMcpRequestAction(formData: FormData) {
 }
 
 /** Only the authenticated administrator can grant cross-agent email supervision. */
+/** One click on a connected application (Ben, 16/12): from its next tool call, it may amend and refuse other agents' requests. */
+export async function saveRequestSupervisorAction(formData: FormData) {
+  await requireAdmin();
+  const clientId = String(formData.get("clientId") ?? "");
+  const enabled = formData.get("enabled") === "yes";
+  const client = await prisma.mcpClient.findUnique({ where: { clientId }, select: { authorizedAt: true, readOnly: true } });
+  if (!client?.authorizedAt || client.readOnly) redirect("/admin/mcp?ok=" + encodeURIComponent("Application non autorisée en lecture et actions."));
+  await setRequestSupervisor(clientId, enabled);
+  revalidatePath("/admin/mcp");
+  redirect("/admin/mcp?ok=" + encodeURIComponent(enabled ? "Supervision des demandes accordée : elle s'applique dès le prochain appel de l'agent." : "Supervision des demandes retirée."));
+}
+
 export async function saveEmailSupervisorAction(formData: FormData) {
   await requireAdmin();
   const clientId = String(formData.get("clientId") ?? "");

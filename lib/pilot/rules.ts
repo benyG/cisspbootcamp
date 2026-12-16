@@ -48,6 +48,8 @@ export function resolvePilot(raw: unknown): PilotSettings {
 export const PILOT_EXCLUDED_TOOLS = new Set([
   // Ben's code is given in his own conversation, never to an in-process agent (VALIDATION-CONVERSATION §3).
   "approve_request",
+  // Refusing other agents' requests is a right Ben grants to a connected application, not to the in-process pilot (16/12).
+  "refuse_request",
   "send_test_email",
   "record_call_outcome",
   "mark_followup_done",
