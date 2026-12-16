@@ -23,7 +23,7 @@ const prospect = { firstName: "Awa", lastName: "Testeur", email: `e2e-${stamp}@e
 
 let resultToken = "";
 
-test("scanner : 11 questions, consentement, résultat immédiat", async ({ page }) => {
+test("scanner : 5 questions, verdict avant les coordonnées, consentement, résultat", async ({ page }) => {
   await page.goto("/scanner");
 
   // The wizard shows the chosen option for a beat (160 ms) before moving on, so
@@ -34,35 +34,33 @@ test("scanner : 11 questions, consentement, résultat immédiat", async ({ page 
     await page.getByRole("button", { name: option, exact: typeof option === "string" }).click();
   };
 
-  // 1. Experience first — the hook question (Ben, 21/09/2026).
+  // Five screens decide the verdict (Ben, 16/12/2026); experience opens.
+  await expect(page.getByText(/question 1 sur 5/i)).toBeVisible();
   await answer(/années d'expérience/i, "5 ans ou plus");
   await answer(/situation professionnelle/i, "En poste");
   await answer(/diplôme académique/i, "Oui");
   // Certifications: none.
   await answer(/certifications possédez-vous/i, /aucune, continuer/i);
-  // Domains: five of the eight.
-  await expect(page.getByRole("heading", { name: /domaines du CISSP/i })).toBeVisible();
-  for (const label of [
-    "Sécurité et gestion des risques",
-    "Sécurité des actifs",
-    "Architecture et ingénierie de sécurité",
-    "Sécurité des communications et des réseaux",
-    "Opérations de sécurité",
-  ]) {
-    await page.getByLabel(label).check();
-  }
-  await page.getByRole("button", { name: /^continuer/i }).click();
-  await answer(/niveau en anglais/i, "4");
-  await answer(/déjà passé l'examen/i, "Non, jamais");
-  await answer(/quand souhaitez-vous passer/i, "Dans 3 à 6 mois");
-  await answer(/inscription à .* envisageable/i, "Oui");
-  await answer(/disponible pour la cohorte/i, "Oui");
-  // Country last (Ben's decision): Cameroon → Africa tier, 625 USD.
+  // Country last: Cameroon → Africa tier, 625 USD.
+  await expect(page.getByText(/question 5 sur 5/i)).toBeVisible();
   await expect(page.getByRole("heading", { name: /dans quel pays résidez-vous/i })).toBeVisible();
   await page.locator("#scanner-country").selectOption("CM");
 
+  // The verdict is on screen before any contact detail, and nothing is stored yet.
+  await expect(page.getByRole("heading", { name: /votre profil est compatible avec le bootcamp cissp/i })).toBeVisible();
+  await expect(page.getByText("Éligible au titre CISSP")).toBeVisible();
+  await expect(page.getByText(/prérequis ISC² est rempli/i)).toBeVisible();
+  expect(await prisma.lead.findUnique({ where: { email: prospect.email } })).toBeNull();
+
+  // The optional block can be skipped; here two answers are given, priced for the visitor's tier only.
+  await page.getByText(/aidez ben à préparer votre appel/i).click();
+  const budget = page.getByRole("group", { name: /inscription à .* envisageable/i });
+  await expect(budget).toContainText("625 USD");
+  await expect(budget).not.toContainText("1 200");
+  await budget.getByRole("button", { name: "Oui", exact: true }).click();
+  await page.getByRole("group", { name: /quand souhaitez-vous passer/i }).getByRole("button", { name: "Dans 3 à 6 mois" }).click();
+
   // Capture with an explicit, unchecked-by-default consent.
-  await expect(page.getByRole("heading", { name: /votre résultat s'affiche tout de suite/i })).toBeVisible();
   const consent = page.locator("#consent");
   await expect(consent).not.toBeChecked();
   await page.locator("#fn").fill(prospect.firstName);
@@ -70,29 +68,39 @@ test("scanner : 11 questions, consentement, résultat immédiat", async ({ page 
   await page.locator("#em").fill(prospect.email);
 
   // Without consent the server refuses and nothing is stored.
-  await page.getByRole("button", { name: /voir mon résultat/i }).click();
+  await page.getByRole("button", { name: /recevoir mon analyse/i }).click();
   await expect(page.getByText(/votre accord est nécessaire/i)).toBeVisible();
   expect(await prisma.lead.findUnique({ where: { email: prospect.email } })).toBeNull();
 
   await consent.check();
-  await page.getByRole("button", { name: /voir mon résultat/i }).click();
+  await page.getByRole("button", { name: /recevoir mon analyse/i }).click();
 
   await expect(page).toHaveURL(/\/scanner\/resultat\/[A-Za-z0-9_-]+$/, { timeout: 30_000 });
   resultToken = page.url().split("/").pop()!;
 
   await expect(page.getByRole("heading", { level: 1 })).toContainText(prospect.firstName);
   await expect(page.getByText(/avec accompagnement/i)).toBeVisible();
+  await expect(page.getByText(/10 minutes avec Ben/)).toBeVisible();
   // The next slots are right on the page (stub calendar in CI), with the full picker one link away.
   await expect(page.getByText(/prochains créneaux/i)).toBeVisible();
   await expect(page.getByRole("link", { name: /voir d’autres créneaux/i })).toBeVisible();
   await expect(page.getByRole("link", { name: /rejoindre la cohorte/i })).toBeVisible();
+
+  // The optional answers given are recorded on the scanner response; the skipped ones are absent.
+  const response = await prisma.scannerResponse.findUniqueOrThrow({ where: { resultToken } });
+  const stored = response.answers as Record<string, unknown>;
+  expect(stored).toMatchObject({ experience: "five_plus", country: "CM", budget: "yes", examGoal: "three_to_six" });
+  expect(stored).not.toHaveProperty("englishReading");
+  expect(stored).not.toHaveProperty("domains");
 
   const lead = await prisma.lead.findUniqueOrThrow({ where: { email: prospect.email } });
   expect(lead.consentAt).not.toBeNull();
 
   // The tunnel is measured: the questionnaire and its result left events behind.
   await expect.poll(async () => prisma.funnelEvent.count({ where: { leadId: lead.id, name: "scanner_submit" } })).toBe(1);
-  await expect.poll(async () => prisma.funnelEvent.count({ where: { name: "scanner_step", step: 11 } })).toBeGreaterThan(0);
+  await expect.poll(async () => prisma.funnelEvent.count({ where: { name: "scanner_step", step: 5 } })).toBeGreaterThan(0);
+  // The start is recorded with the first answer, under the same visitor.
+  await expect.poll(async () => prisma.funnelEvent.count({ where: { name: "scanner_start" } })).toBeGreaterThan(0);
   await expect.poll(async () => prisma.funnelEvent.count({ where: { name: "result_view" } })).toBeGreaterThan(0);
   expect(lead.country).toBe("CM");
   expect(lead.tier).toBe("africa");
@@ -341,15 +349,43 @@ test("un débutant s'inscrit à la formation CC depuis /demarrer", async ({ page
   expect(receipt.headers()["content-type"]).toContain("application/pdf");
 });
 
-/** The free contact starts with the slot; the questionnaire confirms it (Ben, 24/09). */
-test("premier contact : le créneau d'abord, le profil ensuite", async ({ page }) => {
+/** The free call is booked without the analysis (Ben, 16/12/2026), and lasts 10 minutes. */
+test("rendez-vous gratuit sans analyse", async ({ page }) => {
+  const email = `e2e-rdv-${Date.now()}@example.test`;
   await page.goto("/rdv");
   await expect(page.getByRole("heading", { level: 1 })).toContainText(/prendre rendez-vous avec ben/i);
+  await expect(page.getByText(/rendez-vous gratuit · 10 min/i)).toBeVisible();
+  await expect(page.getByText(/rien n’est confirmé avant votre analyse/i)).toHaveCount(0);
   await expect(page.getByRole("link", { name: /consultation approfondie/i })).toBeVisible();
+
   const slot = page.getByRole("button").filter({ hasText: /^\d{1,2}:\d{2}$/ }).first();
   await expect(slot).toBeVisible();
   await slot.click();
-  await page.getByRole("button", { name: /retenir ce créneau, puis mon profil/i }).click();
-  await expect(page).toHaveURL(/\/scanner\?suite=rdv/);
-  await expect(page.getByText(/créneau retenu/i)).toBeVisible();
+  await page.getByPlaceholder("Prénom", { exact: true }).fill("Kofi");
+  await page.getByPlaceholder("Nom", { exact: true }).fill("Sansanalyse");
+  await page.getByPlaceholder("E-mail").fill(email);
+  await page.getByLabel("Pays de résidence").selectOption("CI");
+  await page.getByRole("group", { name: /années d'expérience/i }).getByRole("button", { name: "1 à 2 ans" }).click();
+  await page.getByRole("group", { name: /quand souhaitez-vous passer/i }).getByRole("button", { name: "Dans 6 à 12 mois" }).click();
+  // The consent is never pre-checked and is required.
+  await page.getByRole("button", { name: /confirmer ce rendez-vous/i }).click();
+  await expect(page.getByText(/votre accord est nécessaire/i)).toBeVisible();
+  expect(await prisma.lead.findUnique({ where: { email } })).toBeNull();
+
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: /confirmer ce rendez-vous/i }).click();
+
+  await expect(page).toHaveURL(/\/rdv\/confirme\?t=/, { timeout: 30_000 });
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Kofi, à");
+  // The analysis is offered as an option, not a condition.
+  await expect(page.getByRole("link", { name: /analyser mon profil \(facultatif\)/i })).toBeVisible();
+
+  const lead = await prisma.lead.findUniqueOrThrow({ where: { email }, include: { bookings: true, actions: true } });
+  expect(lead.country).toBe("CI");
+  expect(lead.consentAt).not.toBeNull();
+  expect(lead.status).toBe("booked");
+  expect(lead.bookings).toHaveLength(1);
+  expect(lead.bookings[0].endsAt.getTime() - lead.bookings[0].startsAt.getTime()).toBe(10 * 60_000);
+  const booked = lead.actions.find((a) => a.type === "call_booked");
+  expect(booked?.payload).toMatchObject({ intake: { experience: "one_two", examGoal: "six_to_twelve" } });
 });
