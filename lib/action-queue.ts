@@ -25,6 +25,21 @@ import { countryLabel, quoteSummary } from "@/lib/quotes";
  * it, closes. Ordered by priority; every row carries its direct action.
  */
 
+/**
+ * Which follow-up a lead gets, and how the queue names it. Pure. A lead who
+ * came straight to /rdv (#199) has no analysis: the scanner follow-ups would
+ * show a raw {{lien_resultat}}, so it gets the invitation to the call instead.
+ */
+export function followupStep(l: { unpaid: boolean; status: string; followupCount: number; hasAnalysis: boolean }): { key: string; stage: string; noAnalysis: boolean } {
+  if (l.unpaid) return { key: l.followupCount === 0 ? "unpaid_reminder_j1" : "unpaid_reminder_j3", stage: "Place réservée, non payée", noAnalysis: false };
+  if (l.status === "called") return { key: "followup_after_call_j3", stage: "Après l'appel", noAnalysis: false };
+  if (!l.hasAnalysis) return { key: "invite_to_book", stage: "Rendez-vous sans analyse, à reprendre", noAnalysis: true };
+  return l.followupCount === 0 ? { key: "followup_scanner_j2", stage: "Scanner, J+2", noAnalysis: false } : { key: "followup_scanner_j7", stage: "Scanner, J+7", noAnalysis: false };
+}
+
+/** The invitation to the free call when the template is missing: 10 minutes since #199. */
+export const INVITE_FALLBACK = "Bonjour {{prenom}}, c'est Ben, coach CISSP. On en parle 10 minutes ? {{lien_rdv}}";
+
 export type QueueItem =
   | { kind: "review"; id: number; leadId: number; name: string; country: string; readiness: string; heat: number; hoursWaiting: number; late: boolean }
   | { kind: "call"; bookingId: number; leadId: number; name: string; when: string; meetUrl: string | null; readiness: string | null; heat: number; goals: string | null; timeline: string | null; consulting: { service: string; number: number; total: number } | null }
@@ -118,13 +133,13 @@ export async function loadQueue(now = new Date()): Promise<{ items: QueueItem[];
 
   for (const l of dueFollowups) {
     const unpaid = l.registrations[0];
-    const key = unpaid ? (l.followupCount === 0 ? "unpaid_reminder_j1" : "unpaid_reminder_j3") : l.status === "called" ? "followup_after_call_j3" : l.followupCount === 0 ? "followup_scanner_j2" : "followup_scanner_j7";
+    const { key, stage, noAnalysis } = followupStep({ unpaid: Boolean(unpaid), status: l.status, followupCount: l.followupCount, hasAnalysis: Boolean(l.scannerResponses[0]?.resultToken) });
     const t = tpl[key];
     const vars = leadVars({ firstName: l.firstName, lastName: l.lastName, appUrl: env.NEXT_PUBLIC_APP_URL, resultToken: l.scannerResponses[0]?.resultToken, ...cohortVars });
-    const body = renderTemplate(t?.body ?? "Bonjour {{prenom}}, …", vars);
+    const body = renderTemplate(t?.body ?? (noAnalysis ? INVITE_FALLBACK : "Bonjour {{prenom}}, …"), vars);
     items.push({
       kind: "followup", leadId: l.id, name: `${l.firstName} ${l.lastName}`, heat: l.heatScore,
-      stage: unpaid ? "Place réservée, non payée" : l.status === "called" ? "Après l'appel" : l.followupCount === 0 ? "Scanner, J+2" : "Scanner, J+7",
+      stage,
       waLink: l.whatsapp ? waMeLink(l.whatsapp, body) : null,
       emailSubject: renderTemplate(t?.subject ?? "Un mot de Ben", vars), emailBody: body, email: l.email,
       overdueDays: l.nextFollowupAt ? Math.floor((now.getTime() - l.nextFollowupAt.getTime()) / 86_400_000) : 0,
@@ -168,7 +183,7 @@ export async function loadQueue(now = new Date()): Promise<{ items: QueueItem[];
 
   for (const l of hotLeads) {
     const vars = leadVars({ firstName: l.firstName, lastName: l.lastName, appUrl: env.NEXT_PUBLIC_APP_URL, resultToken: l.scannerResponses[0]?.resultToken, ...cohortVars });
-    const body = renderTemplate(tpl.invite_to_book?.body ?? "Bonjour {{prenom}}, 15 minutes pour en parler ? {{lien_rdv}}", vars);
+    const body = renderTemplate(tpl.invite_to_book?.body ?? INVITE_FALLBACK, vars);
     items.push({ kind: "hot", leadId: l.id, name: `${l.firstName} ${l.lastName}`, heat: l.heatScore, readiness: l.readiness, waLink: l.whatsapp ? waMeLink(l.whatsapp, body) : null, email: l.email, inviteBody: body });
   }
 

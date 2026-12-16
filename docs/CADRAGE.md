@@ -44,7 +44,7 @@ Contenu de preuve (LinkedIn, groupes WhatsApp)
         ↓
 Scanner de profil « CISSP ready » (aimant + diagnostic + capture)
         ↓
-Appel de découverte 15 min (booking libre-service)
+Appel de découverte 10 min depuis le 16/12/2026 (booking libre-service)
         ↓
 Offre + paiement (palier selon pays)
         ↓
