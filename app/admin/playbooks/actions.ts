@@ -16,5 +16,5 @@ export async function setPlaybookMode(formData: FormData): Promise<void> {
   const parsed = schema.safeParse({ id: formData.get("id"), mode: formData.get("mode") });
   if (!parsed.success) return;
   await saveMode(parsed.data.id, parsed.data.mode);
-  revalidatePath("/admin/playbooks");
+  revalidatePath("/admin/garde-fous");
 }
