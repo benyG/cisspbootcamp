@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 
 import { submitIaDiagnosticAction } from "@/app/(public)/ia/diagnostic/actions";
 import { iaPath } from "@/lib/ia-domain";
@@ -31,7 +31,11 @@ const label = "grid gap-1.5 text-[.9rem] font-bold";
  * The Bâtisseur IA autonomy diagnostic (Ben, 03/11; 08/11): five questions,
  * then the result on screen at once, and an optional contact step to receive
  * it by e-mail (Ben, 16/12: 2 271 visitors, 1 lead while the result waited
- * behind the form). Each answered question is measured (ia_diagnostic_step).
+ * behind the form). Each answered question is measured (ia_diagnostic_step);
+ * the first one also counts as the start, recorded by /api/track with the
+ * same visitor id. The two buttons that sell sit right under the result,
+ * before the optional form (Ben, 16/12), and the result itself is measured
+ * (ia_diagnostic_result_view).
  */
 export function Diagnostic({ countries }: { countries: Option[] }) {
   const router = useRouter();
@@ -40,9 +44,17 @@ export function Diagnostic({ countries }: { countries: Option[] }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const total = STEPS.length;
+  const resultSeen = useRef(false);
+
+  useEffect(() => {
+    if (step >= total && !resultSeen.current) {
+      resultSeen.current = true;
+      track("ia_diagnostic_result_view");
+    }
+  }, [step, total]);
 
   function choose(id: keyof IaAnswers, value: string) {
-    if (step === 0) track("ia_diagnostic_start");
+    // The first answer also records ia_diagnostic_start (server side, same visitor).
     track("ia_diagnostic_step", { step: step + 1, label: id });
     setAnswers((a) => ({ ...a, [id]: value }));
     setStep((s) => s + 1);
@@ -114,6 +126,10 @@ export function Diagnostic({ countries }: { countries: Option[] }) {
       <p className="text-[.8rem] font-extrabold tracking-[.08em] text-accent uppercase">Votre résultat</p>
       <h2 className="display text-[1.35rem] leading-tight font-black">Voici où en est l’autonomie de votre {result.project ? "projet" : "entreprise"}.</h2>
       <DiagnosisCard d={result} />
+      <div className="grid gap-2 sm:grid-cols-2">
+        <Link href={iaPath("/ia/inscription")} className="inline-flex items-center justify-center rounded-[14px] bg-ink px-5 py-3.5 text-center font-extrabold text-white">Réserver ma place</Link>
+        <Link href={iaPath("/ia/rdv?motif=formation")} className="inline-flex items-center justify-center rounded-[14px] border border-line bg-white px-5 py-3.5 text-center font-extrabold">Échanger 10 minutes</Link>
+      </div>
     </div>
     <form onSubmit={(e) => { e.preventDefault(); submit(e.currentTarget); }} className="grid gap-4 rounded-[22px] border border-line bg-white p-5 shadow-[var(--shadow-card)] sm:p-6" noValidate>
       <h2 className="display text-[1.35rem] leading-tight font-black">Recevoir ce résultat par e-mail ?</h2>
