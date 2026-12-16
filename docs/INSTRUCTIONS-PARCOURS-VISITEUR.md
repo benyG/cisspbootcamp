@@ -13,11 +13,11 @@ Ces changements reviennent sur des choix validés plus tôt par Ben (ordre et no
 ## Étape 0 : avant de coder
 
 1. Lis `CLAUDE.md`, puis dans `docs/SPECS.md` les sections A2 (scanner) et A3 (booking), et `docs/CONVERSION.md`.
-2. Propose à Ben un plan court, puis pose-lui la question de l'étape 5 avant de coder cette étape-là. Les étapes 1 à 4 et 6 n'attendent pas sa réponse.
+2. Propose à Ben un plan court, puis pose-lui la question de l'étape 5 avant de coder cette étape-là. Les étapes 1 à 4 (3 bis comprise) et 6 n'attendent pas sa réponse.
 
 ## Hors périmètre : ne pas toucher
 
-- Les gabarits de messages aux prospects (`site_content email_templates`, `lib/scanner/message.ts` pour son texte), les prix et paliers (`lib/pricing.ts`, réglages de prix), le paiement (Stripe, Netticket, `app/(public)/inscription/actions.ts`, `app/(public)/ia/inscription`), les cohortes et leurs dates.
+- Les gabarits de messages aux prospects (`site_content email_templates`, `lib/scanner/message.ts` pour son texte), sauf la seule correction de durée de l'étape 3 bis, les prix et paliers (`lib/pricing.ts`, réglages de prix), le paiement (Stripe, Netticket, `app/(public)/inscription/actions.ts`, `app/(public)/ia/inscription`), les cohortes et leurs dates.
 - La branche `spec/validation-conversation` et son fichier `docs/INSTRUCTIONS-CLAUDE-CODE.md` : un autre chantier en cours.
 - Le site en production : tu ouvres une PR, tu ne fusionnes pas et tu ne déploies pas.
 - La cohorte vendue sur l'accueil (janvier ou février) : c'est une décision de Ben dans l'admin, pas du code.
@@ -56,6 +56,19 @@ Fichiers : `app/(public)/rdv/page.tsx`, `app/(public)/rdv/actions.ts` (`holdSlot
 - La consultation payante (`holdConsultingFormatSlot`) ne change pas.
 
 Critères : un visiteur sans analyse réserve un appel gratuit sans passer par `/scanner` ; Ben reçoit le lead avec ses deux réponses.
+
+## Étape 3 bis : l'appel gratuit dure 10 minutes, pas 15
+
+Ben, 16/12/2026 : « on va plutôt en parler 10 minutes. Quinze minutes, c'est beaucoup. » L'échange Bâtisseur IA fait déjà 10 minutes (`IA_CALL_MINUTES` dans `lib/booking.ts`). L'appel gratuit CISSP/CC passe aussi à 10 minutes.
+
+- Durée réservée : l'appel gratuit (`kind: "discovery"`) dure 10 minutes. Aujourd'hui `lengthOf` dans `lib/booking.ts` et `DISCOVERY_SHAPE` dans `lib/calendar/slots.ts` utilisent `SLOT_MINUTES = 15`. Garde la grille des créneaux et le tampon de 5 minutes tels quels sauf si un test montre un problème ; change seulement la durée de l'appel (événement Google, texte de l'invitation). Ne change pas la durée des consultations payantes ni des appels entreprise.
+- Textes du site : remplace « 15 min » / « 15 minutes » par « 10 min » / « 10 minutes » partout où il s'agit de l'appel gratuit, notamment `components/landing/sections.tsx` (bouton du héros), `app/(public)/rdv/page.tsx` (description, badge, titre, encadrés), `app/(public)/conseil/page.tsx`, `app/(public)/scanner/resultat/[token]/page.tsx`, `lib/booking.ts` (confirmation, rappels, notification à Ben), `app/admin/page.tsx` (objet de l'e-mail d'invitation), `app/admin/parametres/google/page.tsx` (explication des plages).
+- Textes de messages écrits dans le code : `lib/followups-auto.ts`, `lib/admin-ops/sensitive.ts`, `lib/marketing/studio.ts` et `lib/scanner/ai-message.ts` (consigne « réserver 15 minutes ») passent à 10 minutes. C'est une correction de durée, pas une réécriture : ne change rien d'autre dans ces textes.
+- Gabarits enregistrés en base (`site_content email_templates`, valeur par défaut de `invite_to_book` dans `lib/action-queue.ts` incluse) : ne les modifie pas. Liste dans la PR chaque gabarit qui mentionne encore 15 minutes, pour que Ben les mette à jour lui-même par une demande validée.
+- Ne touche pas aux « 15 minutes » qui parlent d'autre chose (crons, ordonnanceur, rappels toutes les 15 minutes).
+- Mets à jour `tests/slots.test.ts` (il vérifie aujourd'hui `SLOT_MINUTES === 15`) et les tests de réservation pour la nouvelle durée.
+
+Critères : aucun texte public ni message envoyé par le code ne promet plus 15 minutes pour l'appel gratuit ; l'événement créé dans l'agenda dure 10 minutes.
 
 ## Étape 4 : Bâtisseur IA, boutons sous le résultat et mesure
 
