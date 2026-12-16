@@ -12,7 +12,13 @@ import { type BrandKit, brandKitSchema } from "./schema";
 export const BUILTIN_BRAND_IDS = ["cissp", "ia"] as const;
 export type BuiltinBrandId = (typeof BUILTIN_BRAND_IDS)[number];
 
+const RAW: Record<BuiltinBrandId, unknown> = { cissp, ia };
 const KITS: Record<BuiltinBrandId, BrandKit> = { cissp: brandKitSchema.parse(cissp), ia: brandKitSchema.parse(ia) };
+
+/** The kit file as it is in the repository (content/brand-kits), never a parsed copy: what is fingerprinted and served. */
+export function builtinRawKit(brandId: BuiltinBrandId): unknown {
+  return RAW[brandId];
+}
 
 /** The kit of a programme kind (cert → cissp, ia → ia). */
 export function builtinBrandKit(kind: "cert" | "ia"): BrandKit {
