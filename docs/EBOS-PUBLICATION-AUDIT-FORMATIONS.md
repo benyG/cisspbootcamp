@@ -350,7 +350,7 @@ Lancée par Ben. **Rien ne change dans la publication** : aucun chemin de public
 
 **Vérifications faites**
 
-- Typecheck, lint et vitest : seul échoue le test `ebos-manifests` « secret-looking value », qui échoue déjà sur `main`. Sa correction est dans les PR #205 et #206.
+- Typecheck, lint et vitest verts (1605 tests, après fusion de `main`, qui contient la correction du test `ebos-manifests` apportée par #206).
 - La migration s'applique sur MariaDB local.
 - Page Admin › Marques testée en local à 360 px : le refus d'une marque est enregistré et affiché.
 
