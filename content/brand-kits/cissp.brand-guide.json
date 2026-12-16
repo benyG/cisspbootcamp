@@ -1,0 +1,642 @@
+{
+  "contract": "cisspbootcamp.brand-guide.v1",
+  "status": "proposition — à valider par Ben ; la charte en service reste brand-kit 1.0.0",
+  "kit": {
+    "brand_id": "cissp",
+    "version": "1.0.0"
+  },
+  "purpose": "Compagnon du brand kit content/brand-kits/cissp.json (brand-kit.v1, 1.0.0), qu'il ne modifie pas : il rassemble ce que le contrat brand-kit n'a pas de champ pour porter (palettes par support, hiérarchie typographique, fichiers de polices et de logos vérifiés octet par octet, règles d'écriture, nommage, accroches réelles, appels à l'action, interdits sourcés, lacunes connues). Chaque valeur renvoie au fichier du dépôt qui la fixe ; ce qui n'existe pas dans le dépôt est listé dans known_gaps au lieu d'être inventé.",
+  "brand_name": "CISSP Bootcamp",
+  "owner": {
+    "legal_name": null,
+    "trademark": "Aucune mention de marque déposée n'existe sur le site (aucune occurrence de « marque déposée », « trademark » ou « affilié » dans app/, components/, lib/). Le site nomme la certification et son émetteur sans revendiquer de lien : « Formation officielle ISC² (Official Training) » n'est cité que comme prix de référence (lib/site-settings.ts:155), « Les frais d’examen se règlent auprès d’ISC² » (lib/site-settings.ts:164), la CC est « la certification d'entrée d'ISC², la maison du CISSP » (app/(public)/demarrer/page.tsx:69). CISSP et CC sont des certifications d'ISC² ; la mention de marque et de non-affiliation reste à rédiger (voir known_gaps).",
+    "copyright_line": "CISSP Bootcamp · Formation en français · Ben",
+    "sources": [
+      "lib/site-settings.ts:169 (contact.legalName par défaut « CISSP Bootcamp » ; legalText vide, ligne 170)",
+      "components/landing/sections.tsx:339 (pied de page : « {legalName} · Formation en français · {coach.name} »)",
+      "lib/site-settings.ts:174-181 (company : ExamBoot, forme juridique, immatriculation et adresse vides ; présentation « CISSP Bootcamp est son programme de formation en français aux certifications CISSP et CC d'ISC² »)",
+      "app/(public)/demarrer/page.tsx:69",
+      "components/landing/PriceSection.tsx:117 (« Frais d'examen ISC² non inclus. »)"
+    ]
+  },
+  "canonical_url": "https://www.cisspbootcamp.online",
+  "asset_base_url": "https://www.cisspbootcamp.online",
+  "palettes": {
+    "composition": "Un fond, une encre, un seul accent vert (docs/DESIGN.md:37-44 : « une seule couleur d'accent », « Un accent, pas une palette »). Le site est clair : papier #F7F8F6, encre bleu nuit #071A33, vert #0F8E73 pour l'accent et #17B890 en version vive (focus, bouton sur fond nuit). Les visuels générés (posts, e-mails) gardent bleu nuit, vert profond #0F8E73, vert clair #DFF8F0 et blanc, rien d'autre (lib/marketing/plan.ts:38). Les vidéos et la carte de partage passent en fond nuit avec le vert vif #17B890 (lib/marketing/motion/kit.ts:40). Le brand kit 1.0.0 décrit le mode sombre (vidéo) en principal et le site clair en variante light.",
+    "site": {
+      "description": "Jetons Tailwind (@theme) de l'application publique et de l'administration : fond papier, encre bleu nuit, un accent vert.",
+      "source": "app/globals.css:11-27",
+      "colors": [
+        {
+          "token": "--color-ink",
+          "hex": "#071a33",
+          "role": "Encre principale, titres, bouton principal (fond)"
+        },
+        {
+          "token": "--color-ink-2",
+          "hex": "#14324f",
+          "role": "Encre secondaire (sous-titres, liens de la barre)"
+        },
+        {
+          "token": "--color-muted",
+          "hex": "#607085",
+          "role": "Texte discret (pied de page, micro-texte)"
+        },
+        {
+          "token": "--color-paper",
+          "hex": "#f7f8f6",
+          "role": "Fond de page ; aussi theme-color du navigateur (app/layout.tsx:55)"
+        },
+        {
+          "token": "--color-accent",
+          "hex": "#0f8e73",
+          "role": "Accent unique : mot mis en avant du titre, icônes, coches"
+        },
+        {
+          "token": "--color-accent-bright",
+          "hex": "#17b890",
+          "role": "Accent vif : contour de focus clavier, bouton sur fond nuit, barre d'activité"
+        },
+        {
+          "token": "--color-accent-soft",
+          "hex": "#dff8f0",
+          "role": "Fond doux des pastilles et cartes mises en avant"
+        },
+        {
+          "token": "--color-accent-ink",
+          "hex": "#0d6d5b",
+          "role": "Texte vert sur fond clair (surtitres, survol)"
+        },
+        {
+          "token": "--color-line",
+          "hex": "#dfe5e8",
+          "role": "Filets et bordures"
+        },
+        {
+          "token": "--color-warning",
+          "hex": "#f6b73c",
+          "role": "Avertissement"
+        }
+      ],
+      "gradient": "Barre d'activité : linear-gradient(90deg, transparent, --color-accent-bright, --color-accent, transparent) (app/globals.css:102)"
+    },
+    "motion": {
+      "description": "Palette des vidéos animées et des carrousels : rôles du moteur (night = fond, night2 = surface, paper = texte, green = accent, greenDeep = accent secondaire), lus depuis le brand kit (palette sombre).",
+      "source": "lib/marketing/motion/kit.ts:40 (DEFAULT_MOTION_PALETTE) ; content/brand-kits/cissp.json:5-12",
+      "colors": [
+        {
+          "token": "night",
+          "hex": "#071A33",
+          "role": "Fond (kit palette.background)"
+        },
+        {
+          "token": "night2",
+          "hex": "#14324F",
+          "role": "Surface (kit palette.surface)"
+        },
+        {
+          "token": "paper",
+          "hex": "#F7F8F6",
+          "role": "Texte (kit palette.text)"
+        },
+        {
+          "token": "green",
+          "hex": "#17B890",
+          "role": "Accent, mot clé, points de la ligne de signature (kit palette.accent)"
+        },
+        {
+          "token": "greenDeep",
+          "hex": "#0F8E73",
+          "role": "Accent secondaire, début du dégradé du carton final (kit palette.accent_alt)"
+        },
+        {
+          "token": "placeholder",
+          "hex": "#0b2238",
+          "role": "Fond d'un plan filmé pas encore chargé"
+        }
+      ],
+      "gradient": "Carton final : dégradé linéaire horizontal de greenDeep vers green sur la devise (lib/marketing/motion/draw.ts, sceneOutro)"
+    },
+    "posts": {
+      "description": "Gabarits validés des visuels de posts et couvertures de blog, dessinés par l'application par-dessus la photographie générée.",
+      "source": "lib/marketing/compose-templates.tsx:30 ; lib/marketing/brand.ts:40 (BRAND_PALETTES.cert)",
+      "colors": [
+        {
+          "token": "night",
+          "hex": "#071A33",
+          "role": "Fond nuit, texte sur fond clair"
+        },
+        {
+          "token": "green",
+          "hex": "#0F8E73",
+          "role": "Mot clé du titre, filets, points"
+        },
+        {
+          "token": "mint",
+          "hex": "#DFF8F0",
+          "role": "Vert clair, fond doux"
+        },
+        {
+          "token": "white",
+          "hex": "#FFFFFF",
+          "role": "Fond clair et texte sur nuit"
+        },
+        {
+          "token": "muted",
+          "hex": "#4B5B6E",
+          "role": "Texte secondaire des gabarits"
+        },
+        {
+          "token": "night2",
+          "hex": "#14324F",
+          "role": "Surface (BRAND_PALETTES.cert)"
+        }
+      ]
+    },
+    "share_card": {
+      "description": "Image de partage (Open Graph et X) de toutes les pages du site.",
+      "source": "lib/og/share-image.tsx:15, 33",
+      "colors": [
+        {
+          "token": "night",
+          "hex": "#071A33",
+          "role": "Fond"
+        },
+        {
+          "token": "night2",
+          "hex": "#14324F",
+          "role": "Fin du dégradé de fond"
+        },
+        {
+          "token": "paper",
+          "hex": "#F7F8F6",
+          "role": "Titre et nom de marque"
+        },
+        {
+          "token": "green",
+          "hex": "#17B890",
+          "role": "Mot « CISSP » du titre, ligne de 15 points"
+        },
+        {
+          "token": "muted",
+          "hex": "#9FB0C2",
+          "role": "Sous-titre"
+        },
+        {
+          "token": "icon-ground",
+          "hex": "#0B2440",
+          "role": "Fond de l'icône dessinée dans la carte (diffère de #071A33 de app/icon.svg)"
+        }
+      ],
+      "gradient": "linear-gradient(135deg, #071A33 0%, #071A33 55%, #14324F 100%) (lib/og/share-image.tsx:27)"
+    },
+    "email": {
+      "description": "Charte e-mail validée (Ben, 13/12/2026) : bandeau nuit au nom de la marque, filet vert, carte blanche de 600 px, un seul bouton, pied de page avec domaine et désinscription en un clic. Polices système, aucune image.",
+      "source": "lib/messaging/branded.ts:1-14, 21",
+      "colors": [
+        {
+          "token": "paper",
+          "hex": "#F7F8F6",
+          "role": "Fond autour de la carte"
+        },
+        {
+          "token": "ink",
+          "hex": "#071A33",
+          "role": "Bandeau et texte"
+        },
+        {
+          "token": "muted",
+          "hex": "#607085",
+          "role": "Pied de page"
+        },
+        {
+          "token": "line",
+          "hex": "#DFE5E8",
+          "role": "Bordure de la carte"
+        },
+        {
+          "token": "rule",
+          "hex": "#0F8E73",
+          "role": "Filet sous le bandeau"
+        },
+        {
+          "token": "button",
+          "hex": "#0F8E73",
+          "role": "Fond du bouton d'action"
+        },
+        {
+          "token": "buttonInk",
+          "hex": "#FFFFFF",
+          "role": "Texte du bouton"
+        },
+        {
+          "token": "link",
+          "hex": "#0D6D5B",
+          "role": "Liens"
+        },
+        {
+          "token": "label",
+          "hex": "#17B890",
+          "role": "Étiquette (déclarée, non utilisée dans le gabarit CISSP)"
+        }
+      ]
+    },
+    "admin": {
+      "description": "Pas de palette distincte : l'administration utilise les mêmes jetons que le site (app/globals.css), avec ses blocs repliables.",
+      "source": "app/globals.css:120-144",
+      "colors": []
+    }
+  },
+  "typography": {
+    "families": [
+      {
+        "name": "Inter Tight",
+        "role": "Titres (h1, h2, h3, .display), titres des visuels et des vidéos",
+        "css_stack": "var(--font-inter-tight), var(--font-inter), ui-sans-serif, system-ui, sans-serif",
+        "weights_used": [
+          700,
+          800,
+          900
+        ],
+        "license": "OFL-1.1",
+        "obtain_from": "Fichier variable auto-hébergé app/fonts/inter-tight-latin.woff2 (graisses 700 à 900, app/layout.tsx:23-28) ; graisse 800 statique lib/marketing/fonts/inter-tight-800-latin.woff pour les visuels et public/motion/inter-tight-800-latin.woff pour les vidéos.",
+        "sources": [
+          "app/globals.css:23, 40-44",
+          "app/layout.tsx:23-28",
+          "lib/og/share-image.tsx:20, 40",
+          "lib/marketing/compose-templates.tsx:26, 75",
+          "lib/marketing/motion/export.ts:24",
+          "content/brand-kits/cissp.json (typography.display)"
+        ]
+      },
+      {
+        "name": "Inter",
+        "role": "Texte courant, boutons, surtitres ; nom de marque et domaine sur les visuels et la ligne de signature des vidéos",
+        "css_stack": "var(--font-inter), ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+        "weights_used": [
+          400,
+          500,
+          600,
+          700,
+          800
+        ],
+        "license": "OFL-1.1",
+        "obtain_from": "Fichier variable auto-hébergé app/fonts/inter-latin.woff2 (graisses 400 à 700 déclarées, app/layout.tsx:16-21) ; graisse 600 statique lib/marketing/fonts/inter-600-latin.woff et public/motion/inter-600-latin.woff.",
+        "sources": [
+          "app/globals.css:22, 36",
+          "app/layout.tsx:16-21",
+          "components/landing/sections.tsx:26-28",
+          "lib/og/share-image.tsx:21, 37",
+          "lib/marketing/motion/draw.ts:478"
+        ]
+      },
+      {
+        "name": "Pile système des e-mails",
+        "role": "Tous les e-mails (aucune police web dans un e-mail)",
+        "css_stack": "'Segoe UI',Roboto,Helvetica,Arial,sans-serif",
+        "weights_used": [
+          400,
+          700
+        ],
+        "license": "Polices système du lecteur de messagerie",
+        "obtain_from": "Aucun fichier : pile système.",
+        "sources": [
+          "lib/messaging/branded.ts:30"
+        ]
+      }
+    ],
+    "hierarchy": [
+      {
+        "element": "h1 (héros de la page d'accueil)",
+        "family": "Inter Tight",
+        "weight": 900,
+        "letter_spacing": "-0.06em"
+      },
+      {
+        "element": "h2 (titres de section)",
+        "family": "Inter Tight",
+        "weight": 900,
+        "letter_spacing": "-0.05em"
+      },
+      {
+        "element": "h3 (titres de carte)",
+        "family": "Inter Tight",
+        "weight": 900,
+        "letter_spacing": "-0.04em"
+      },
+      {
+        "element": "corps de texte",
+        "family": "Inter",
+        "weight": 400,
+        "letter_spacing": "normal (interlignage 1.55)"
+      },
+      {
+        "element": "chapeau du héros",
+        "family": "Inter",
+        "weight": 600,
+        "letter_spacing": "normal"
+      },
+      {
+        "element": "bouton",
+        "family": "Inter",
+        "weight": 800,
+        "letter_spacing": "normal"
+      },
+      {
+        "element": "surtitre (eyebrow)",
+        "family": "Inter",
+        "weight": 800,
+        "letter_spacing": "0.08em, capitales"
+      },
+      {
+        "element": "surtitre du héros",
+        "family": "Inter",
+        "weight": 800,
+        "letter_spacing": "0.1em, capitales"
+      },
+      {
+        "element": "titre de visuel (posts, couverture)",
+        "family": "Inter Tight",
+        "weight": 800,
+        "letter_spacing": "-0.03em"
+      },
+      {
+        "element": "titre de la carte de partage",
+        "family": "Inter Tight",
+        "weight": 800,
+        "letter_spacing": "-0.04em"
+      },
+      {
+        "element": "signature et domaine des vidéos",
+        "family": "Inter",
+        "weight": 600,
+        "letter_spacing": "normal"
+      }
+    ],
+    "allowed": [
+      "Inter Tight",
+      "Inter"
+    ],
+    "hosted_font_files": [
+      {
+        "file": "app/fonts/inter-latin.woff2",
+        "bytes": 48256,
+        "sha256": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62"
+      },
+      {
+        "file": "app/fonts/inter-tight-latin.woff2",
+        "bytes": 44872,
+        "sha256": "77fefe8ca19b9f69b5284832c519e0493127c1f091f0a8936884be7721c4e618"
+      },
+      {
+        "file": "public/fonts/inter-latin.woff2",
+        "bytes": 48256,
+        "sha256": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62"
+      },
+      {
+        "file": "public/fonts/inter-tight-latin.woff2",
+        "bytes": 44872,
+        "sha256": "77fefe8ca19b9f69b5284832c519e0493127c1f091f0a8936884be7721c4e618"
+      },
+      {
+        "file": "public/motion/inter-600-latin.woff",
+        "bytes": 30552,
+        "sha256": "2a842dbd521badbcaccb8dd0e35f276734e485eae3b54e7c0ea625fbf6d37946"
+      },
+      {
+        "file": "public/motion/inter-tight-800-latin.woff",
+        "bytes": 28476,
+        "sha256": "7716dc4ee0fd92db528ed13d10a83fe3ab96756bd18220fff09c59d7cff1d158"
+      },
+      {
+        "file": "lib/marketing/fonts/inter-600-latin.woff",
+        "bytes": 30552,
+        "sha256": "2a842dbd521badbcaccb8dd0e35f276734e485eae3b54e7c0ea625fbf6d37946"
+      },
+      {
+        "file": "lib/marketing/fonts/inter-tight-800-latin.woff",
+        "bytes": 28476,
+        "sha256": "7716dc4ee0fd92db528ed13d10a83fe3ab96756bd18220fff09c59d7cff1d158"
+      }
+    ],
+    "note": "Sous-ensembles latins auto-hébergés, aucune requête vers Google (app/layout.tsx:12-15, budget 3G de docs/DESIGN.md:46-51). public/fonts/* est identique octet pour octet à app/fonts/*, et public/motion/* à lib/marketing/fonts/* (mêmes empreintes). Le brand kit 1.0.0 nomme Inter Tight et Inter sans fichier (url null) : le moteur vidéo les embarque (BUNDLED_FONTS, lib/brand-kit/schema.ts:131). Les graisses 800 sur Inter (boutons, surtitres) dépassent la plage 400-700 déclarée pour le fichier variable du site : le navigateur rend la graisse disponible la plus proche."
+  },
+  "logos": [
+    {
+      "id": "icon-svg",
+      "file": "app/icon.svg",
+      "url": "https://www.cisspbootcamp.online/icon.svg",
+      "format": "svg",
+      "width": 64,
+      "height": 64,
+      "bytes": 301,
+      "sha256": "d038ca60b4c1fe7378697e95655bd90c384691ad643cd14df14ea8dc8710a15d",
+      "background": "any",
+      "use": "Icône du site (onglet) et seul logo déclaré dans le brand kit 1.0.0 : carré bleu nuit #071A33 aux coins arrondis (rx 14), arc « C » blanc #F7F8F6, point vert #17B890. Dimensions : viewBox 0 0 64 64, sans attribut width/height."
+    },
+    {
+      "id": "topbar-logo-svg",
+      "file": "public/images/logo.svg",
+      "url": "https://www.cisspbootcamp.online/images/logo.svg",
+      "format": "svg",
+      "width": 64,
+      "height": 64,
+      "bytes": 301,
+      "sha256": "d038ca60b4c1fe7378697e95655bd90c384691ad643cd14df14ea8dc8710a15d",
+      "background": "light",
+      "use": "Logo de la barre du haut, affiché en 30 × 30 px devant le nom « CISSP Bootcamp » composé en texte (components/landing/sections.tsx:60). Identique octet pour octet à app/icon.svg."
+    },
+    {
+      "id": "apple-icon-png",
+      "file": "app/apple-icon.png",
+      "url": "https://www.cisspbootcamp.online/apple-icon.png",
+      "format": "png",
+      "width": 180,
+      "height": 180,
+      "bytes": 10324,
+      "sha256": "29e52aa43de007f3ed19b326b1258f52b776d1aff7e406dba684722c5597c177",
+      "background": "any",
+      "use": "Icône d'écran d'accueil iOS ; aussi logo de l'Organisation dans les données structurées (app/(public)/page.tsx:45)."
+    },
+    {
+      "id": "favicon-ico",
+      "file": "app/favicon.ico",
+      "url": "https://www.cisspbootcamp.online/favicon.ico",
+      "format": "ico",
+      "width": 48,
+      "height": 48,
+      "bytes": 4909,
+      "sha256": "32ae28d55902e545bbbd1f1c493de632a92f157dabc5d6ecec6a4e19c7de3d02",
+      "background": "any",
+      "use": "Favicon ; trois images PNG de 16, 32 et 48 px (dimension la plus grande indiquée)."
+    }
+  ],
+  "logo_rules": [
+    "Le nom de marque s'écrit en texte à côté de l'icône, jamais dans l'image : « CISSP » à l'encre, « Bootcamp » en vert accent, Inter Tight graisse 900, approche -0.04em (components/landing/sections.tsx:60).",
+    "Sur la carte de partage, l'icône de 52 px précède « CISSP Bootcamp » en Inter 600, 30 px, approche -0.01em (lib/og/share-image.tsx:31-37).",
+    "Dans les vidéos, le logo du kit, quand il existe, est dessiné avant la signature, à 44 unités de haut, largeur limitée à 220 unités (lib/marketing/motion/draw.ts:469-477).",
+    "Aucun logo ni texte dans les photographies et plans générés : la marque est composée par l'application (lib/marketing/brand.ts:11-17, 61 ; content/brand-kits/cissp.json, video_style)."
+  ],
+  "mascot": null,
+  "photo_video": {
+    "imagery": [
+      "Photographie documentaire réaliste, objectif 35 mm, profondeur de champ naturelle, grain de peau réel ; jamais d'illustration ni de rendu 3D (lib/marketing/brand.ts:55).",
+      "Personnes : professionnels africains francophones de la cybersécurité, 30 à 45 ans, femmes et hommes, tenue professionnelle, concentrés sur leur travail, sans pose (lib/marketing/brand.ts:56 ; content/brand-kits/cissp.json, photo_style).",
+      "Lieux : bureau, salle de réunion, salle d'opérations de sécurité ou salle serveurs africains, modernes et crédibles (lib/marketing/brand.ts:57).",
+      "Couleur : lumière chaude sur la peau, ombres bleu nuit #071A33, blanc, une petite touche de vert profond #0F8E73 ou de vert clair #DFF8F0, aucune autre couleur forte (lib/marketing/brand.ts:58).",
+      "Personnes fictives seulement : jamais Ben, jamais un élève présenté comme réel (lib/marketing/ai.ts:42).",
+      "Sur le site, la vraie photo de Ben (public/images/coach-hero.webp, coach-avatar.webp ; lib/og/coach.png pour la carte de partage) (docs/DESIGN.md:31)."
+    ],
+    "motion": [
+      "Plans documentaires calmes, caméra posée ou épaule discrète, faible profondeur de champ, ombres bleu nuit et lumière chaude ; jamais de texte, de logo ni de sous-titres dans l'image (lib/marketing/brand.ts:95 ; content/brand-kits/cissp.json, video_style).",
+      "Plan d'ouverture : un mouvement de caméra décisif et une action visible dès la première seconde (lib/marketing/brand.ts:90).",
+      "Texte à l'écran court en Inter Tight blanche, mot clé en vert (lib/marketing/plan.ts:43).",
+      "Ligne de signature : un filet vert de 15 points, un par jour du bootcamp, qui se remplit au fil de la vidéo ; « CISSP Bootcamp » en bas à gauche, le domaine en bas à droite (lib/marketing/brand.ts:45-47 ; lib/marketing/plan.ts:42 ; lib/marketing/motion/draw.ts:443-497).",
+      "Aucune ressemblance entre deux vidéos : fond, entrées, transitions et caméra tirés de la graine de chaque vidéo (lib/marketing/motion/style.ts:4-13)."
+    ],
+    "share_card": {
+      "size": "1200 × 630",
+      "max_bytes": null,
+      "layout": "Fond nuit en dégradé à 135°, photo de Ben à droite (537 × 600), à gauche l'icône et « CISSP Bootcamp », le titre « Préparez le CISSP en français, avec un coach. » (« CISSP » en vert) en Inter Tight 800, 74 px, une ligne de sous-titre, la ligne de 15 points verts et le domaine cisspbootcamp.online.",
+      "rule": "Une seule image de partage pour toutes les pages (Open Graph et X), générée par l'application aux couleurs et polices du site (app/opengraph-image.tsx, app/twitter-image.tsx, lib/og/share-image.tsx:6-10)."
+    },
+    "video": {
+      "status": "Moteur d'animation en service (lib/marketing/motion/) ; il lit la palette et les polices du brand kit (lib/marketing/motion/kit.ts:56-68).",
+      "end_card": "La dernière scène est toujours l'appel à l'action, et il n'y en a qu'un : une phrase (70 caractères au plus), un bouton (26) et l'adresse du site (48) ; à défaut, « Faites le premier pas » et « Je commence » (lib/marketing/motion/storyboard.ts:207, 262-263, 397). Le carton « outro » (mascotte, logo, devise) n'est dessiné que pour une marque dotée d'un profil vidéo, ce qui n'est pas le cas de CISSP Bootcamp (lib/marketing/motion/draw.ts:3446-3480, 3894)."
+    },
+    "sources": [
+      "content/brand-kits/cissp.json",
+      "lib/marketing/brand.ts",
+      "lib/marketing/plan.ts:36-44",
+      "lib/marketing/motion/kit.ts",
+      "lib/marketing/motion/draw.ts",
+      "lib/marketing/motion/storyboard.ts",
+      "lib/og/share-image.tsx",
+      "docs/DESIGN.md"
+    ]
+  },
+  "editorial": {
+    "languages": [
+      "fr"
+    ],
+    "voice": [
+      "Français clair, vouvoiement, phrases courtes, aucune formule creuse (lib/marketing/ai.ts:26 ; content/brand-kits/cissp.json, voice.register).",
+      "La première personne : Ben parle, pas une marque (docs/DESIGN.md:34).",
+      "Des chiffres, pas des adjectifs : des faits fournis par l'application, jamais « formation d'excellence », « approche unique », « résultats exceptionnels » (docs/DESIGN.md:23-24, 29).",
+      "Si une phrase a besoin d'une virgule pour respirer, la couper (docs/DESIGN.md:35-36).",
+      "Un professionnel qui partage ce qu'il trouve intéressant dans son métier ; une seule idée par post, un exemple concret ; l'accroche pique la curiosité par une question ou un fait vrai (lib/marketing/editorial.ts:45).",
+      "La promesse de la marque : « je te dis honnêtement si tu es prêt » ; chaque procédé qui la contredit coûte plus qu'il ne rapporte (docs/DESIGN.md:77-78).",
+      "Coach CISSP exigeant et bienveillant : concret, raisonnement de manager, faits seulement (content/brand-kits/cissp.json, voice.tone).",
+      "Aucun emoji, sauf sur TikTok et WhatsApp, deux au plus (lib/marketing/ai.ts:26) ; le brand kit interdit l'emoji sans exception (content/brand-kits/cissp.json, forbidden.expressions)."
+    ],
+    "sign_off": "« Ben » pour les relances (lib/marketing/ai.ts:221) ; « Ben — Coach CISSP » pour le message qui suit l'analyse de profil (lib/scanner/ai-message.ts:45).",
+    "naming": [
+      "« CISSP Bootcamp » : deux mots, B majuscule, sans article ni trait d'union (lib/seo.ts:11 ; app/layout.tsx:40-44 ; brand kit, signature). Dans la barre du haut, « Bootcamp » est en vert (components/landing/sections.tsx:60).",
+      "Le produit se nomme « Bootcamp CISSP en français » (lib/seo.ts:15, 18 ; app/(public)/page.tsx:47) ou « Formation CISSP » dans le surtitre du héros (components/landing/sections.tsx:79).",
+      "« CISSP » toujours en capitales ; on dit « le CISSP » (lib/site-settings.ts:104, « Le CISSP se raisonne. »).",
+      "« ISC² » avec l'exposant ² (components/landing/PriceSection.tsx:117 ; lib/site-settings.ts:155, 164) ; possessif « d'ISC² » (app/(public)/demarrer/page.tsx:49).",
+      "« Certified in Cybersecurity (CC) d'ISC² » à la première occurrence, puis « CC » ou « la certification CC » ; « Formation CC » dans les liens (app/(public)/demarrer/page.tsx:49, 69 ; components/landing/sections.tsx:341).",
+      "« Associate of ISC² », en anglais, pour le titre obtenu à l'examen sans les cinq ans d'expérience (lib/site-settings.ts:161 ; app/(public)/demarrer/page.tsx:100, 142).",
+      "Le coach : « Ben, coach CISSP certifié » (CLAUDE.md:5 ; lib/og/share-image.tsx:13) ; titre complet « Coach CISSP certifié · Auditeur ISO 27001 · Conférencier » (lib/site-settings.ts:133). Le Bâtisseur IA ne nomme jamais Ben (skills/agents/_shared/regles-communes.md:25).",
+      "Cohortes : « Cohorte {mois} {année} », par exemple « Cohorte janvier 2027 » (prisma/seed.ts:187) ; sur le site, « cohorte de {mois} » (components/landing/sections.tsx:79).",
+      "Offres : « Conseil carrière » (/conseil) et ses séances « Bilan de carrière cybersécurité », « Évoluer vers le management ou le poste de RSSI », « Se repositionner dans la cybersécurité », « Reconversion vers la cybersécurité », « Choisir et préparer sa certification », « Mentorat mensuel » (lib/services.ts:35-113 ; docs/OFFRES.md) ; « Entreprises » (/entreprises) ; « Rendez-vous gratuit » (/rdv) ; « Analyse de profil » (/scanner) ; « Test CISSP (5 questions) » (/test) (lib/marketing/plan.ts:66-72).",
+      "Les questions d'entraînement ne s'appellent jamais « vraies questions d'examen » ni « banque d'examen » (lib/marketing/ai.ts:24)."
+    ],
+    "taglines": {
+      "hero": {
+        "text": "CISSP, réveillez le leader en cybersécurité qui est en vous.",
+        "source": "lib/site-settings.ts:94 (valeur par défaut, modifiable dans l'admin ; la partie entre {{ }} est en vert)"
+      },
+      "diagnostic": {
+        "text": "Êtes-vous réellement prêt pour le CISSP ?",
+        "source": "app/(public)/page.tsx:69"
+      },
+      "proof": {
+        "text": "Le CISSP se raisonne.",
+        "source": "lib/site-settings.ts:104"
+      },
+      "method": {
+        "text": "40 heures. Un plan jusqu’à l’examen.",
+        "source": "lib/site-settings.ts:112"
+      },
+      "share": {
+        "text": "Préparez le CISSP en français, avec un coach.",
+        "source": "lib/og/share-image.tsx:41"
+      },
+      "final": {
+        "text": "Êtes-vous prêt pour le CISSP ?",
+        "source": "components/landing/sections.tsx:322"
+      }
+    },
+    "sources": [
+      "docs/DESIGN.md",
+      "lib/marketing/ai.ts:19-26",
+      "lib/marketing/editorial.ts:43-47",
+      "lib/scanner/ai-message.ts:45",
+      "lib/seo.ts:11-18",
+      "lib/site-settings.ts:91-170",
+      "lib/services.ts",
+      "lib/marketing/plan.ts:66-72",
+      "skills/agents/_shared/regles-communes.md",
+      "CLAUDE.md:5, 71"
+    ]
+  },
+  "signature": "CISSP Bootcamp",
+  "cta": {
+    "default": {
+      "label": "Analyser mon profil — 1 min →",
+      "href": "/#evaluation (sur la page d'accueil) ; /scanner depuis les posts et le blog",
+      "note": "Action primaire unique, répétée, jamais concurrencée (docs/DESIGN.md:8-11). Le libellé varie : « Analyser mon profil → » (components/landing/sections.tsx:325 ; components/landing/StickyCta.tsx:57 ; components/landing/PriceSection.tsx:110), « Analyser mon profil gratuitement » (app/(public)/blog/page.tsx:34). Durée annoncée : 1 minute (5 questions), décision de Ben du 16/12 ; appliquée partout par la PR #204 (la page d'accueil disait encore « 3 min » avant elle)."
+    },
+    "secondary": {
+      "label": "Rendez-vous gratuit · 10 min avec Ben",
+      "href": "/rdv",
+      "note": "Variantes : « Rendez-vous gratuit avec Ben » (components/landing/sections.tsx:326), « Rendez-vous gratuit » (barre du haut, sections.tsx:64). /rdv annonce « Un appel de 10 minutes, gratuit » (app/(public)/rdv/page.tsx:16)."
+    },
+    "source": "components/landing/sections.tsx:91-92"
+  },
+  "social": {},
+  "forbidden": [
+    "Chiffre inventé (taux de réussite, salaires, nombre d'élèves) (content/brand-kits/cissp.json, forbidden.claims).",
+    "Témoignage inventé ou promesse de résultat (content/brand-kits/cissp.json, forbidden.claims ; lib/marketing/ai.ts:21-22 : aucun chiffre, taux de réussite, témoignage, nom d'élève ni date inventés ; jamais « garanti », « vous réussirez »).",
+    "Emoji (content/brand-kits/cissp.json, forbidden.expressions ; docs/DESIGN.md:20 : jamais en début de titre ni en guise de puces).",
+    "Hacker à capuche, code Matrix, cadenas, boucliers lumineux, globe numérique (content/brand-kits/cissp.json, forbidden.representations) ; aussi poignées de main, sourires de banque d'images face caméra, néons, hologrammes (lib/marketing/brand.ts:61).",
+    "Texte, lettres, chiffres, logos ou filigranes dans une image ou un plan généré (lib/marketing/brand.ts:61, 95).",
+    "Héros à dégradé mauve-bleu avec formes floues ; trois cartes à icônes aux bénéfices vagues ; adjectifs à la place des faits ; texte à la troisième personne (docs/DESIGN.md:17-25).",
+    "Compte à rebours factice, fausse pénurie, « 12 personnes consultent cette page », refus culpabilisant (docs/DESIGN.md:68-74). La jauge de places n'affiche que des données exactes (docs/DESIGN.md:62-64).",
+    "Laisser croire à des questions officielles : jamais « vraies questions d'examen » ni « banque d'examen » ; un score d'entraînement ne prédit jamais le résultat (lib/marketing/ai.ts:24-25 ; lib/marketing/instructions.ts:70).",
+    "Chiffres de marché (salaires, nombre de postes, taux) non fournis ou sans source ; une actualité ne se cite qu'avec sa source (lib/marketing/ai.ts:32 ; lib/marketing/editorial.ts:46).",
+    "Laisser un prospect croire qu'il échange avec une personne quand c'est un agent ; les prénoms des agents restent dans l'administration (skills/agents/_shared/regles-communes.md:26).",
+    "Import de contacts en masse, scraping, envoi non sollicité ; consentement pré-coché ; e-mail sans désinscription en un clic (CLAUDE.md:77-80 ; skills/agents/_shared/regles-communes.md:38 ; docs/DESIGN.md:72, 75).",
+    "Couleur hors palette : rien d'autre que bleu nuit, vert, vert clair et blanc dans les visuels (lib/marketing/plan.ts:38 ; lib/marketing/brand.ts:21)."
+  ],
+  "known_gaps": [
+    "Aucune mention de marque ni de non-affiliation à ISC² sur le site (CISSP, CC et Associate of ISC² sont des certifications d'ISC²) ; pas de page de mentions légales (seulement /confidentialite).",
+    "Raison sociale non renseignée : contact.legalName vaut « CISSP Bootcamp », contact.legalText est vide, et company (ExamBoot) n'a ni forme juridique, ni immatriculation, ni adresse (lib/site-settings.ts:169-181). owner.legal_name reste null.",
+    "Aucune ligne de copyright (« © ») sur le site ; copyright_line reprend le pied de page réel.",
+    "Un seul dessin de logo, l'icône carrée 64 × 64 (app/icon.svg = public/images/logo.svg) : pas de logotype (icône + nom) en fichier, pas de version monochrome, pas de version pour fond clair ou sombre, pas de PNG haute définition au-delà de 180 px.",
+    "Aucune règle d'usage du logo écrite (zone de protection, taille minimale, fonds autorisés, déformations interdites) ; logo_rules ne reprend que ce que le code fait.",
+    "L'icône dessinée dans la carte de partage a un fond #0B2440 au lieu du #071A33 de app/icon.svg (lib/og/share-image.tsx:33).",
+    "Le brand kit 1.0.0 déclare default_mode « dark » et un texte #F7F8F6, alors que le site est clair par défaut (fond #F7F8F6, encre #071A33) ; sa variante light prend un fond #FFFFFF, pas le papier #F7F8F6 du site.",
+    "Deux verts d'accent selon le support sans règle écrite : #0F8E73 sur le site, les posts et les e-mails ; #17B890 dans les vidéos, la carte de partage et l'accent du kit. docs/DESIGN.md demande « un accent, pas une palette ».",
+    "Couleurs codées en dur hors jetons : #7be0c8 et #cbd5df (components/landing/sections.tsx:109, 111, 323), #9FB0C2 (lib/og/share-image.tsx:15), #4B5B6E (lib/marketing/compose-templates.tsx:30).",
+    "Contrastes sous 4,5:1 (WCAG AA texte normal) : texte blanc sur le bouton e-mail #0F8E73 (4,09:1) ; muted #607085 sur fond nuit #071A33 (3,45:1), couple déclaré par le kit (calcul de luminance relative fait pour ce guide).",
+    "Polices : Inter est déclaré en 400-700 (app/layout.tsx:18) mais le site demande 800 (font-extrabold) pour les boutons et surtitres ; le kit nomme Inter Tight et Inter sans fichier (url null) alors que public/fonts/*.woff2 est servi et inutilisé ; la police mono du kit est le générique « monospace ».",
+    "Doublons de fichiers de polices (public/fonts = app/fonts ; public/motion = lib/marketing/fonts).",
+    "Pas de taille maximale définie pour l'image de partage (share_card.max_bytes null).",
+    "Durées : l'analyse de profil est annoncée « 1 minute » (décision de Ben du 16/12) et le rendez-vous gratuit dure 10 minutes ; la PR #204 aligne la page d'accueil, /inscription, /test et docs/OFFRES.md, qui disaient encore « 3 min » et « 15 minutes ».",
+    "Emoji : interdit sans exception par le brand kit, toléré sur TikTok et WhatsApp (deux au plus) par les consignes de rédaction (lib/marketing/ai.ts:26).",
+    "Signature d'e-mail non unifiée : « Ben » (relances) et « Ben — Coach CISSP » (après l'analyse de profil) ; pas de bloc de signature dans le gabarit e-mail (lib/messaging/branded.ts).",
+    "Aucun réseau social de la marque dans le dépôt : le LinkedIn du coach et le WhatsApp sont des réglages vides par défaut (lib/site-settings.ts:141, 168).",
+    "Pas de mascotte, pas de carton de fin (outro) ni de profil vidéo pour CISSP Bootcamp : la vidéo finit sur la scène d'appel à l'action.",
+    "Les accroches du héros et de la preuve viennent des valeurs par défaut (lib/site-settings.ts) et peuvent être remplacées dans l'admin : le texte en ligne peut différer.",
+    "Pas de guide de ton avec exemples avant/après, pas de lexique (mots à préférer, à éviter) au-delà des interdits listés."
+  ],
+  "changelog": [
+    {
+      "version": "1.0.0-guide.1",
+      "date": "2026-12-17",
+      "change": "Première proposition de guide, à valider par Ben."
+    }
+  ]
+}
