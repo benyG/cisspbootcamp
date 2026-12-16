@@ -47,7 +47,7 @@ export default async function ConsultingPalettePage({ searchParams }: { searchPa
           </h1>
           {held && format && (
             <p className="mt-3 rounded-[14px] border border-accent/20 bg-accent-soft px-4 py-3 text-sm">
-              <b>Créneau retenu : {formatWhen(new Date(held.start), held.timezone)}</b> ({held.timezone}) · format {format.label}. Choisissez la séance, puis {t ? "le paiement la confirme." : "3 minutes d’analyse de profil, et le paiement la confirme."}
+              <b>Créneau retenu : {formatWhen(new Date(held.start), held.timezone)}</b> ({held.timezone}) · format {format.label}. Choisissez la séance, puis {t ? "le paiement la confirme." : "1 minute d’analyse de profil, et le paiement la confirme."}
             </p>
           )}
           {erreur && <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{erreur}</p>}

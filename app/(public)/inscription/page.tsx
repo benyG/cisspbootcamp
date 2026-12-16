@@ -33,7 +33,7 @@ export default async function RegistrationPage({
     return (
       <Shell title="Commencez par votre analyse de profil.">
         <p className="text-[var(--color-muted)]">
-          L&apos;inscription passe par le diagnostic : 3 minutes, et Ben vous dit où vous en êtes.
+          L&apos;inscription passe par le diagnostic : 5 questions, 1 minute, et Ben vous dit où vous en êtes.
         </p>
         <Link href="/scanner" className={primary}>Analyser mon profil</Link>
       </Shell>
