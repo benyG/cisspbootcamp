@@ -8,23 +8,7 @@
  * back on a template. Pure where it can be; tested.
  */
 
-/** What the code may never name: anything outside the canvas it draws on. */
-const FORBIDDEN = [
-  "fetch", "XMLHttpRequest", "WebSocket", "EventSource", "Worker", "SharedWorker", "importScripts", "import", "require", "eval", "Function",
-  "window", "document", "globalThis", "self", "parent", "top", "frames", "navigator", "location", "history", "localStorage", "sessionStorage", "indexedDB", "caches", "cookie",
-  "setTimeout", "setInterval", "requestAnimationFrame", "queueMicrotask", "postMessage", "process", "constructor", "prototype", "__proto__", "Reflect", "Proxy", "Atomics", "WebAssembly",
-] as const;
-// A property too (x.constructor, x.__proto__): only the words inside quoted text are left out.
-const FORBIDDEN_RE = new RegExp(`(?<![\\w$])(?:${FORBIDDEN.join("|")})(?![\\w$])`);
-
-/** The code without its comments and the words of its quoted texts (a template's \${…} expressions stay). Pure. */
-function codeOnly(code: string): string {
-  return code
-    .replace(/\/\/.*$/gm, "")
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/(["'])(?:\\.|(?!\1)[^\\\n])*\1/g, '""')
-    .replace(/`(?:\\.|[^`\\])*`/g, (t) => [...t.matchAll(/\$\{([^}]*)\}/g)].map((m) => m[1]).join(" ; "));
-}
+import { freeLoopGuard, freeScope, guardFreeCode } from "./free-guard";
 
 /** Longest code a plan may carry. */
 export const FREE_CODE_MAX = 8000;
@@ -36,9 +20,8 @@ export function freeCodeProblems(code: string): string[] {
   const problems: string[] = [];
   if (!code.trim()) problems.push("Code vide.");
   if (code.length > FREE_CODE_MAX) problems.push(`Code trop long (${FREE_CODE_MAX} caractères au plus).`);
-  const hit = FORBIDDEN_RE.exec(codeOnly(code));
-  if (hit) problems.push(`Mot interdit : ${hit[0]}.`);
-  if (/\bwhile\s*\(\s*true\s*\)|\bfor\s*\(\s*;\s*;\s*\)/.test(code)) problems.push("Boucle sans fin.");
+  const guarded = guardFreeCode(code);
+  if (!guarded.ok) problems.push(...guarded.problems);
   return problems;
 }
 
@@ -95,7 +78,7 @@ export type FreeApi = {
   clamp: (x: number, lo?: number, hi?: number) => number;
 };
 
-type Compiled = ((api: FreeApi) => void) | null;
+type Compiled = ((api: FreeApi, loopGuard: () => void) => void) | null;
 const cache = new Map<string, { fn: Compiled; slow: number }>();
 
 /** The plan's code as a function, or null when it is refused or does not compile. Cached by its text. */
@@ -103,10 +86,14 @@ export function compileFree(code: string): Compiled {
   const hit = cache.get(code);
   if (hit) return hit.fn;
   let fn: Compiled = null;
-  if (!freeCodeProblems(code).length) {
+  const guarded = code.length <= FREE_CODE_MAX ? guardFreeCode(code) : null;
+  if (guarded?.ok) {
     try {
-      // Strict mode, one argument: the code sees only what api gives it.
-      fn = new Function("api", `"use strict";\n${code}`) as (api: FreeApi) => void;
+      // Strict mode, inside a closed scope: any name the code does not declare resolves to undefined,
+      // except the few globals it may use and the index check of its rewriting.
+      const make = new Function("__scope", `with (__scope) { return function (api, __g) { "use strict";\n${guarded.code}\n}; }`) as (scope: object) => (api: FreeApi, g: () => void) => void;
+      const inner = make(freeScope());
+      fn = (api, g) => inner(api, g);
     } catch {
       fn = null;
     }
@@ -127,7 +114,7 @@ export function runFree(code: string, api: FreeApi, now: () => number = () => (t
   const started = now();
   api.ctx.save();
   try {
-    fn(api);
+    fn(api, freeLoopGuard());
     return true;
   } catch {
     entry.fn = null;
@@ -145,6 +132,6 @@ export const clampTo = (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, 
 export const FREE_CODE_SYSTEM = [
   "Tu es motion designer et développeur. Tu écris le code JavaScript qui dessine UN plan d'une vidéo, image par image, sur un canvas 2D. Ton code est le corps d'une fonction qui reçoit `api` et dessine l'image à l'instant api.t ; il est appelé 30 fois par seconde.",
   "Contrat : api.ctx (le contexte 2D, déjà à la taille du cadre), api.w et api.h (taille en pixels), api.u (unité : multiplie toutes les tailles par u), api.t (secondes depuis le début du plan), api.duration, api.p (progression 0 à 1), api.palette (background, surface, text, muted, accent, accentAlt : les seules couleurs permises, avec leurs transparences), api.fonts.display et api.fonts.text (les polices de la marque : `ctx.font = `700 ${48 * api.u}px \"${api.fonts.display}\"``), api.text et api.keyword (la phrase à l'écran et son mot fort), api.words (les mots de la voix et leur instant), api.at(\"mot\") (l'instant où ce mot est dit), api.ease(x) et api.clamp(x).",
-  "Règles : dessine tout depuis api.t (même instant, même image ; aucun état gardé d'une image à l'autre, aucun hasard non tiré de nombres fixes). Rien d'autre que api : pas de document, de fenêtre, de réseau, de minuterie, d'image chargée, d'eval. Commence par effacer le cadre avec api.palette.background. Fais apparaître chaque élément au moment où la voix le nomme (api.at) avec une entrée douce (0,3 à 0,6 s), garde le texte lisible (grand, contrasté, dans les marges : 6 % du cadre au moins), une seule idée par plan, du mouvement mais pas d'agitation. Pas de logo, pas de texte autre que api.text, ses mots ou des libellés de deux ou trois mots tirés de la description.",
+  "Règles : dessine tout depuis api.t (même instant, même image ; aucun état gardé d'une image à l'autre, aucun hasard non tiré de nombres fixes). Rien d'autre que api, Math, Number, String, Array et Boolean : pas de document, de fenêtre, de réseau, de minuterie, d'image chargée, d'eval, de this, de propriété canvas ni constructor, pas d'expression régulière ; un index entre crochets est toujours un nombre ; toute boucle a des accolades. Commence par effacer le cadre avec api.palette.background. Fais apparaître chaque élément au moment où la voix le nomme (api.at) avec une entrée douce (0,3 à 0,6 s), garde le texte lisible (grand, contrasté, dans les marges : 6 % du cadre au moins), une seule idée par plan, du mouvement mais pas d'agitation. Pas de logo, pas de texte autre que api.text, ses mots ou des libellés de deux ou trois mots tirés de la description.",
   "Rends uniquement l'objet JSON demandé : le code dans « code », sans balises Markdown.",
 ].join("\n");

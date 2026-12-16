@@ -7,7 +7,8 @@ import { prisma } from "@/lib/db";
 import { reportIntegrationError } from "@/lib/integration-alerts-server";
 import { MARKETING_MODEL } from "@/lib/marketing/ai";
 
-import { FREE_CODE_SYSTEM, type WordTime, freeCodeProblems, wordTimes } from "./free-scene";
+import { freeIndex, freeLoopGuard, guardFreeCode } from "./free-guard";
+import { FREE_CODE_SYSTEM, type WordTime, wordTimes } from "./free-scene";
 import { MOTION_FORMATS, type MotionFormat, type Scene, storyboardSchema } from "./storyboard";
 
 /**
@@ -45,8 +46,8 @@ function fakeContext(): unknown {
 
 /** Runs the code dry at three moments of its plan; the first error, or null when it holds. */
 export function dryRun(code: string, plan: { seconds: number; text: string; keyword: string; words: WordTime[] }, size = { w: 1080, h: 1920 }): string | null {
-  const refused = freeCodeProblems(code);
-  if (refused.length) return refused.join(" ");
+  const guarded = guardFreeCode(code);
+  if (!guarded.ok) return guarded.problems.join(" ");
   for (const t of [0, plan.seconds / 2, plan.seconds]) {
     const api = {
       ctx: fakeContext(),
@@ -66,7 +67,8 @@ export function dryRun(code: string, plan: { seconds: number; text: string; keyw
       clamp: (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x)),
     };
     try {
-      runInNewContext(`(function (api) { "use strict";\n${code}\n})(api);`, { api, Math, Number, String, Array, Object: { keys: Object.keys, entries: Object.entries } }, { timeout: DRY_RUN_MS });
+      // The rewritten code, in a context that cannot compile code from text; the timeout stops a loop.
+      runInNewContext(`(function (api, __g) { "use strict";\n${guarded.code}\n})(api, __g);`, { api, __k: freeIndex, __g: freeLoopGuard() }, { timeout: DRY_RUN_MS, contextCodeGeneration: { strings: false, wasm: false } });
     } catch (error) {
       return `À ${t.toFixed(1)} s : ${error instanceof Error ? error.message : String(error)}`.slice(0, 300);
     }
