@@ -327,16 +327,21 @@ export async function reviseRequest(id: number, kind: RequestKind, payload: unkn
  * Ben's click. The request is claimed atomically (pending and not lapsed),
  * so a double click or a second tab cannot run it twice.
  */
-export type Decider = "ben" | "validator" | "agent";
+export type Decider = "ben" | "ben_chat" | "validator" | "agent";
+
+/** How Ben approved (§3.4): his click, or his code relayed by an agent. */
+export type Approval = { via: "admin" } | { via: "code"; clientId: string; summarySha: string; words: string };
 
 /**
  * `expectedRevisions`: the version the decider read (Ben's page, the validator's review).
  * An approval runs only that version (EBOS recette): amended in between, it is not run,
  * and Ben is told to read it again. A refusal runs nothing, whatever the version.
  */
-export async function decideRequest(requestId: number, approve: boolean, now = new Date(), by: Decider = "ben", expectedRevisions?: number): Promise<OpResult> {
+export async function decideRequest(requestId: number, approve: boolean, now = new Date(), by: Decider = "ben", expectedRevisions?: number, approval?: Approval): Promise<OpResult> {
   const version = approve && expectedRevisions !== undefined ? { revisions: expectedRevisions } : {};
-  const claimed = await prisma.mcpRequest.updateMany({ where: { id: requestId, status: "pending", expiresAt: { gt: now }, ...version, ...(by === "ben" ? {} : { humanReviewRequired: false }) }, data: { status: approve ? "running" : "rejected", decidedAt: now, decidedBy: by } });
+  // Ben's code (approve_request) checked humanReviewRequired before; the claim refuses it again, so only his click runs a supervised draft.
+  const traced = approve && approval ? (approval.via === "admin" ? { approvedVia: "admin" } : { approvedVia: "code", approvalClientId: approval.clientId, approvalSummarySha: approval.summarySha, approvalWords: approval.words }) : {};
+  const claimed = await prisma.mcpRequest.updateMany({ where: { id: requestId, status: "pending", expiresAt: { gt: now }, ...version, ...(by === "ben" ? {} : { humanReviewRequired: false }) }, data: { status: approve ? "running" : "rejected", decidedAt: now, decidedBy: by, ...traced } });
   if (claimed.count === 0) {
     if (approve && expectedRevisions !== undefined) {
       const r = await (async () => prisma.mcpRequest.findUnique({ where: { id: requestId }, select: { status: true, expiresAt: true, revisions: true } }))().catch(() => null);
