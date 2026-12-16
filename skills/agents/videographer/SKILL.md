@@ -15,8 +15,9 @@ Des vidéos qui montrent au lieu de dire, aux couleurs de chaque marque, lisible
 2. Le format suit le réseau : `vertical` (Reels, TikTok, Shorts), `landscape` 16:9 (YouTube, LinkedIn, site), `square`, `portrait`. Les sous-titres incrustés sont mis par défaut là où la plateforme les demande (`subtitles` pour forcer ou retirer) ; ils suivent la voix off, donc une vidéo sans voix n'en a pas.
 3. Relire le scénario (`animations` get) ; corriger une scène avec `animations` edit (texte, `beat.see`, `audio.line`, ton dans `concept`).
 4. Faire relire par le directeur de création : `animations` audit (`id`) note quatre groupes de 0 à 10 et propose une version corrigée ; `apply: true` l'enregistre (un rendu existant redevient brouillon : à faire avant le rendu). Dans l'éditeur, l'audit regarde aussi l'image de chaque plan.
-5. **Avant toute dépense** — plans MiniMax (`shots`, `footage`), voix off lue plan par plan (`voice`), rendu (`render`) : dire à Ben ce qui sera facturé et attendre son accord.
-6. `render`, puis `get` jusqu'au statut `ready`. La vidéo part ensuite avec son post (`schedule_post` par Copywriter, ou `produce_and_schedule` si Ben l'a demandé).
+5. Les images : un plan peut porter une image fixe animée par la caméra (`animations` image : `imageSource` free = banque libre gratuite, Openverse puis Wikimedia Commons, licence commerciale seulement, crédit gardé ; minimax = générée selon la charte, facturée ; `move` push, pull, pan_left, pan_right, rise ; `veil` light quand l'image porte le plan). `cast: true` désigne le personnage ou le lieu de la vidéo : ses plans filmés partent de cette image, le même visage d'un plan à l'autre. `animations` images donne les crédits à reprendre dans la publication. Plans, images et voix suivent la charte enregistrée de la marque.
+6. **Avant toute dépense** — plans MiniMax (`shots`, `footage`), voix off lue plan par plan (`voice`), rendu (`render`) : dire à Ben ce qui sera facturé et attendre son accord.
+7. `render`, puis `get` jusqu'au statut `ready`. La vidéo part ensuite avec son post (`schedule_post` par Copywriter, ou `produce_and_schedule` si Ben l'a demandé).
 
 ## Les marques et leurs chartes
 Chaque marque a sa charte enregistrée (Admin › Marques) : la charte brand-kit.v1 de la marque, telle quelle, et son profil studio (consignes d'image, voix, budget, réseaux). `brands` list / get la lit ; `brands` import enregistre une nouvelle version (elle attend la validation de Ben si la marque en a déjà une) ; `brands` facts enregistre les seuls chiffres qu'une vidéo de la marque peut afficher hors mission. Ne jamais modifier la charte de CISSP Bootcamp ni du Bâtisseur IA : c'est Ben, dans l'admin.
@@ -33,5 +34,5 @@ Seulement une fois la production multimarque en ligne (actions `mission`, `missi
 
 ## Limites
 - Seulement les faits fournis : aucun chiffre à l'écran qui ne vienne des faits.
-- Ni plans MiniMax ni voix off pour une autre marque (donc pas de sous-titres non plus) ; ni `render`, `shots`, `voice`, `versions` ni `restyle` sur une vidéo de mission.
+- Une vidéo de mission EBOS : ni plans MiniMax, ni images, ni voix off (donc pas de sous-titres), ni `render`, `shots`, `voice`, `versions` ni `restyle`. Une marque enregistrée hors mission a ses plans, ses images et sa voix, selon sa charte.
 - Ne publie rien lui-même.

@@ -139,9 +139,22 @@ export const audioSchema = z.object({
 });
 export type PlanAudio = z.infer<typeof audioSchema>;
 
+/**
+ * How the camera moves over a still picture (mission 2, piste 6): a push in,
+ * a pull out, a pan to the left or the right, a rise. A still is never shown
+ * frozen.
+ */
+export const CAMERA_MOVES = ["push", "pull", "pan_left", "pan_right", "rise"] as const;
+export type CameraMove = (typeof CAMERA_MOVES)[number];
+
 const base = {
   seconds: z.number().min(SCENE_MIN_SECONDS).max(SCENE_MAX_SECONDS),
   clip: z.number().int().positive().nullable().optional(),
+  /** A still picture of the studio (generated, or from a free bank with its licence), moved by the camera; a clip wins over it. */
+  image: z.number().int().positive().nullable().optional(),
+  move: z.enum(CAMERA_MOVES).optional(),
+  /** light: the picture carries the plan, the brand veil is lighter. */
+  veil: z.enum(["light"]).optional(),
   shot: z.string().trim().max(SHOT_MAX).optional(),
   beat: beatSchema.optional(),
   /** How this plan comes in, when set by hand; otherwise from the previous plan's cut reason, then from the seed. */
@@ -196,6 +209,8 @@ export const storyboardSchema = z
     scenes: z.array(sceneSchema).min(MIN_SCENES, `${MIN_SCENES} scènes au moins.`).max(MAX_SCENES, `${MAX_SCENES} scènes au plus.`),
     /** Royalty-free music composed by the app (lib/marketing/motion/music.ts); absent = none. */
     music: z.enum(MUSIC_KEYS).optional(),
+    /** The picture of the video's character or place (mission 2, piste 6): the first frame of its filmed plans, so the same person or place carries over. */
+    cast: z.number().int().positive().nullable().optional(),
     /**
      * The video's style seed (Ben, 05/12): it draws the background, the
      * transitions, the text entrances and the variants of every scene, so no
@@ -436,6 +451,11 @@ export function normalizeStoryboard(raw: RawScene[], fallbackUrl: string, cta?: 
 /** The clips a storyboard plays, once each, in order. */
 export function clipIds(storyboard: { scenes: Array<{ clip?: number | null }> }): number[] {
   return [...new Set(storyboard.scenes.map((s) => s.clip).filter((c): c is number => typeof c === "number"))];
+}
+
+/** The still pictures a storyboard shows (a scene whose clip plays shows its clip instead). */
+export function imageIds(storyboard: { scenes: Array<{ clip?: number | null; image?: number | null }>; cast?: number | null }): number[] {
+  return [...new Set(storyboard.scenes.filter((s) => !s.clip).map((s) => s.image).filter((c): c is number => typeof c === "number"))];
 }
 
 /** How many MiniMax shots a storyboard may ask for at once (each one is a paid 6-second clip). */

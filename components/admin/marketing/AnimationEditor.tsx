@@ -7,7 +7,7 @@ import { auditAnimationAction, generateSceneShots, makeAnimationVersions, refres
 import { narration, voiceDue, voiceUrl } from "@/lib/marketing/motion/voice";
 import type { AuditResult } from "@/lib/marketing/motion/audit";
 import { AnimationPlayer } from "@/components/admin/marketing/AnimationPlayer";
-import { ClipLibrary, clipUrl } from "@/lib/marketing/motion/clips";
+import { ClipLibrary, clipUrl, imageUrl } from "@/lib/marketing/motion/clips";
 import { MUSIC, MUSIC_KEYS, type MusicKey } from "@/lib/marketing/motion/music";
 import type { MotionKit } from "@/lib/marketing/motion/draw";
 import { stagingWarnings } from "@/lib/marketing/motion/staging";
@@ -17,7 +17,7 @@ import { saveSceneStill, sceneThumbnails } from "@/lib/marketing/motion/still";
 import { canExportMp4, exportMp4, uploadMp4 } from "@/lib/marketing/motion/export";
 import type { AnimationView, ClipView } from "@/lib/marketing/motion/server";
 import { PRODUCT_SCENE_LABELS } from "@/lib/marketing/motion/product-scenes";
-import { CISSP_DOMAINS, CUT_KEYS, CUT_REASONS, type CutReason, MOTION_FORMATS, SCENE_MAX_SECONDS, SCENE_MIN_SECONDS, TONES, TONE_KEYS, type Tone, type MotionFormat, type Risk, SCENE_TYPES, TRENDS, TREND_LABEL, SHOT_MAX, clipIds, type Scene, type AnySceneType, type SceneType, type Storyboard, storyboardSchema, totalSeconds } from "@/lib/marketing/motion/storyboard";
+import { CISSP_DOMAINS, CUT_KEYS, CUT_REASONS, type CutReason, MOTION_FORMATS, SCENE_MAX_SECONDS, SCENE_MIN_SECONDS, TONES, TONE_KEYS, type Tone, type MotionFormat, type Risk, SCENE_TYPES, TRENDS, TREND_LABEL, SHOT_MAX, clipIds, imageIds, type Scene, type AnySceneType, type SceneType, type Storyboard, storyboardSchema, totalSeconds } from "@/lib/marketing/motion/storyboard";
 
 const SCENE_LABEL: Record<AnySceneType, string> = { hook: "Accroche", figure: "Chiffre", list: "Liste", product: "Écran du produit", statement: "Affirmation", steps: "Parcours en étapes", messages: "Messages / notifications", beforeafter: "Avant / après", riskmatrix: "Matrice des risques", chart: "Courbe", compare: "Comparaison", timeline: "Frise", decision: "Arbre de décision", domains: "Roue des 8 domaines (CISSP)", flow: "Flux / circuit", dashboard: "Tableau de bord automatique", inbox: "Boîte de réception qui se vide", shot: "Plan filmé (premier plan)", draft: "Brouillon à valider", cta: "Appel à l'action", fan: "Cartes d'exercice (autre marque)", graph: "Graphe du scénario (autre marque)", topology: "Topologie (autre marque)", terminal: "Terminal (autre marque)", scoreboard: "Classement (autre marque)", story: "Couche scénario (autre marque)", lesson: "Fiche d'apprentissage (autre marque)", badge: "Badge (autre marque)", levels: "Niveaux (autre marque)", categories: "Catégories (autre marque)", split: "Deux vues (autre marque)", outro: "Clôture (autre marque)" };
 const input = "rounded-lg border border-line px-3 py-2 text-base";
@@ -84,13 +84,15 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
   const dirty = JSON.stringify({ title, format, music, seed, sfx, concept, noVoice, subtitles, scenes }) !== JSON.stringify({ title: animation.title, format: animation.format, music: animation.storyboard.music ?? "none", seed: animation.storyboard.seed, sfx: Boolean(animation.storyboard.sfx), concept: animation.storyboard.concept, noVoice: Boolean(animation.storyboard.noVoice), subtitles: Boolean(animation.storyboard.subtitles), scenes: animation.storyboard.scenes });
 
   // « Les deux »: the scenes' MiniMax clips, loaded as they become ready.
-  const clips = useMemo(() => new ClipLibrary(clipUrl(initial.id)), [initial.id]);
+  const clips = useMemo(() => new ClipLibrary(clipUrl(initial.id), imageUrl(initial.id)), [initial.id]);
   useEffect(() => () => clips.dispose(), [clips]);
   const known = useMemo(() => new Map<number, ClipView>([...animation.available, ...animation.clips].map((c) => [c.id, c])), [animation]);
   const [, setLoaded] = useState(0);
   useEffect(() => {
     const ids = clipIds({ scenes }).filter((cid) => known.get(cid)?.ready && !clips.has(cid));
     if (ids.length) clips.load(ids).then(() => setLoaded((n) => n + 1)).catch(() => undefined);
+    const stills = imageIds({ scenes }).filter((iid) => !clips.hasImage(iid));
+    if (stills.length) clips.loadImages(stills).then(() => setLoaded((n) => n + 1)).catch(() => undefined);
   }, [scenes, known, clips]);
   const waitingClips = clipIds({ scenes }).filter((cid) => !known.get(cid)?.ready || !clips.has(cid));
   const clipsPending = clipIds({ scenes }).some((cid) => { const c = known.get(cid); return !c || c.status === "queued" || c.status === "processing"; });

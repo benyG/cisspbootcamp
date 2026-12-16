@@ -5,32 +5,66 @@ import { notFound } from "next/navigation";
 
 import { AnimationEditor } from "@/components/admin/marketing/AnimationEditor";
 import { minimaxEnabled } from "@/lib/minimax";
-import { animationKit, expireStaleRenders, getAnimation, headlessRenderEnabled } from "@/lib/marketing/motion/server";
+import { CAMERA_MOVES } from "@/lib/marketing/motion/storyboard";
+import { animationImages, animationKit, expireStaleRenders, getAnimation, headlessRenderEnabled } from "@/lib/marketing/motion/server";
 
-import { removeAnimation } from "../actions";
+import { addSceneImageAction, removeAnimation } from "../actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Animation · Marketing", robots: { index: false, follow: false } };
 
 /** One motion-design video (Ben, 28/11): preview, words of each scene, MP4. */
-export default async function AnimationPage({ params }: { params: Promise<{ id: string }> }) {
+const MOVE_LABEL: Record<(typeof CAMERA_MOVES)[number], string> = { push: "Avancée", pull: "Recul", pan_left: "Panoramique vers la gauche", pan_right: "Panoramique vers la droite", rise: "Montée" };
+
+export default async function AnimationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; erreur?: string }> }) {
   const id = Number((await params).id);
+  const { ok, erreur } = await searchParams;
   if (!Number.isInteger(id) || id <= 0) notFound();
   await expireStaleRenders();
   const animation = await getAnimation(id, { sync: true });
   if (!animation) notFound();
   const kit = await animationKit(animation);
+  const images = await animationImages(animation.id);
+  const missionVideo = animation.external && animation.brandVersionId === null;
 
   return (
     <main className="mx-auto w-full max-w-5xl flex-1 px-5 py-8">
       <Link href="/admin/marketing" className="text-sm text-muted">← Marketing</Link>
       <h1 className="mt-3 flex items-center gap-2 text-2xl font-bold"><Clapperboard className="size-6 shrink-0 text-accent" aria-hidden />Animation n° {animation.id}</h1>
       <p className="mt-1 text-sm text-muted">
-        {animation.external ? `Production pour ${kit.signature} (mission, jamais publiée ici)` : animation.kind === "ia" ? "Bâtisseur IA" : "CISSP Bootcamp"}
+        {animation.external ? `Production pour ${kit.signature} (${missionVideo ? "mission, " : ""}jamais publiée ici)` : animation.kind === "ia" ? "Bâtisseur IA" : "CISSP Bootcamp"}
         {animation.postId ? ` · post n° ${animation.postId}` : ""}
         {animation.createdBy !== "admin" ? ` · commandée par ${animation.createdBy.replace(/^mcp:/, "l'agent ")}` : ""}
       </p>
-      <AnimationEditor initial={animation} kit={kit} headless={headlessRenderEnabled()} footage={!animation.external && (minimaxEnabled() || animation.clips.length > 0)} />
+      {ok && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{ok}</p>}
+      {erreur && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-900">{erreur}</p>}
+      <AnimationEditor initial={animation} kit={kit} headless={headlessRenderEnabled()} footage={!missionVideo && (minimaxEnabled() || animation.clips.length > 0)} />
+      {!missionVideo && (
+        <section className="mt-8 rounded-xl border border-line bg-white p-4">
+          <h2 className="font-semibold">Images des plans</h2>
+          <p className="mt-1 text-sm text-muted">Une image fixe, animée par un mouvement de caméra : générée par MiniMax selon la charte de la marque (facturée), ou prise dans une banque libre (Openverse, Wikimedia Commons ; usage commercial seulement, crédit indiqué).</p>
+          {images.length > 0 && (
+            <ul className="mt-3 grid gap-1 text-sm">
+              {images.map((img) => (
+                <li key={img.id}>
+                  n° {img.id} · {img.title} · {img.author ?? "auteur inconnu"} · {img.licenceUrl ? <a href={img.licenceUrl} target="_blank" rel="noopener noreferrer" className="underline">{img.licence}</a> : img.licence}
+                  {img.sourceUrl && <> · <a href={img.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" className="text-accent underline">source</a></>}
+                </li>
+              ))}
+            </ul>
+          )}
+          <form action={addSceneImageAction} className="mt-3 grid gap-2 sm:grid-cols-2">
+            <input type="hidden" name="id" value={animation.id} />
+            <label className="text-sm">Plan n°<input name="plan" type="number" min={1} max={animation.storyboard.scenes.length} defaultValue={1} className="ml-2 w-16 rounded border border-line px-2 py-1" /></label>
+            <select name="source" className="rounded-lg border border-line px-2 py-1 text-sm"><option value="free">Banque libre (gratuit)</option><option value="minimax">MiniMax (facturé)</option></select>
+            <input name="text" required maxLength={600} placeholder="Recherche (banque) ou description en anglais (MiniMax)" className="rounded-lg border border-line px-3 py-2 text-sm sm:col-span-2" />
+            <select name="move" className="rounded-lg border border-line px-2 py-1 text-sm"><option value="">Mouvement au choix du studio</option>{CAMERA_MOVES.map((m) => <option key={m} value={m}>{MOVE_LABEL[m]}</option>)}</select>
+            <label className="text-sm"><input type="checkbox" name="veil" value="light" className="mr-1" />L’image porte le plan (voile léger)</label>
+            <label className="text-sm sm:col-span-2"><input type="checkbox" name="cast" value="yes" className="mr-1" />C’est le personnage ou le lieu de la vidéo : première image de ses plans filmés</label>
+            <button className="w-fit rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Ajouter l’image</button>
+          </form>
+        </section>
+      )}
       <form action={removeAnimation} className="mt-8"><input type="hidden" name="id" value={animation.id} /><button className="text-sm text-red-800 underline">Supprimer cette animation</button></form>
     </main>
   );

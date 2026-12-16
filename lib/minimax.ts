@@ -2,9 +2,8 @@ import { get, put } from "@vercel/blob";
 
 import { prisma } from "@/lib/db";
 import { reportIntegrationError } from "@/lib/integration-alerts-server";
-import { brandedImagePrompt, brandedVideoPrompt } from "@/lib/marketing/brand";
+import { type MediaBrand, brandedImagePrompt, brandedVideoPrompt } from "@/lib/marketing/brand";
 import type { ImageLook } from "@/lib/marketing/image-look";
-import type { MarketingKind } from "@/lib/marketing/plan";
 
 /**
  * MiniMax text-to-video for the TikTok posts (Ben, 03/10), over plain
@@ -82,7 +81,7 @@ export function mapStatus(status: string | undefined): "queued" | "processing" |
  * prompt (lib/marketing/brand.ts); a first frame, when given, is one of the
  * post's generated photographs, so the clip opens on the brand's image.
  */
-export async function startVideo(owner: { postId?: number | null; animationId?: number | null }, prompt: string, firstFrame?: { bytes: Uint8Array; type: string } | null, kind: MarketingKind = "cert", role?: "background" | "opening" | "performance"): Promise<{ ok: true; id: number } | { ok: false; error: string }> {
+export async function startVideo(owner: { postId?: number | null; animationId?: number | null }, prompt: string, firstFrame?: { bytes: Uint8Array; type: string } | null, kind: MediaBrand = "cert", role?: "background" | "opening" | "performance"): Promise<{ ok: true; id: number } | { ok: false; error: string }> {
   if (!minimaxEnabled()) return { ok: false, error: "La clé MINIMAX_API_KEY n'est pas configurée sur Vercel." };
   const { model, resolution } = config();
   try {
@@ -181,7 +180,7 @@ export async function readBytes(pathname: string): Promise<Uint8Array | null> {
  * seconds to a minute). MiniMax's own prompt rewriting stays off, so the
  * brand rules reach the model as written.
  */
-export async function generatePhoto(scene: string, aspectRatio: string, kind: MarketingKind = "cert", look?: ImageLook): Promise<{ ok: true; bytes: Uint8Array; type: string; prompt: string; model: string } | { ok: false; error: string }> {
+export async function generatePhoto(scene: string, aspectRatio: string, kind: MediaBrand = "cert", look?: ImageLook): Promise<{ ok: true; bytes: Uint8Array; type: string; prompt: string; model: string } | { ok: false; error: string }> {
   if (!minimaxEnabled()) return { ok: false, error: "La clé MINIMAX_API_KEY n'est pas configurée sur Vercel." };
   const { imageModel } = config();
   const prompt = brandedImagePrompt(scene, kind, look);
@@ -227,19 +226,26 @@ export const DEFAULT_SPEECH_MODEL = "speech-02-hd";
 /** The voice and model in use, as one string (the Santé test retests when it changes). */
 export const speechSetting = () => `${process.env.MINIMAX_VOICE_ID?.trim() || DEFAULT_VOICE_ID}|${process.env.MINIMAX_SPEECH_MODEL?.trim() || DEFAULT_SPEECH_MODEL}`;
 
-export async function generateSpeech(text: string): Promise<{ ok: true; bytes: Uint8Array; seconds: number | null; fellBack?: string } | { ok: false; error: string }> {
+/** A brand's own voice (its charter's studio profile): its voice id, speed and language. Absent: the platform's voice, in French. */
+export type VoiceChoice = { voiceId?: string; speed?: number; language?: string };
+
+export async function generateSpeech(text: string, choice: VoiceChoice = {}): Promise<{ ok: true; bytes: Uint8Array; seconds: number | null; fellBack?: string } | { ok: false; error: string }> {
   if (!minimaxEnabled()) return { ok: false, error: "La clé MINIMAX_API_KEY n'est pas configurée sur Vercel." };
-  const configured = process.env.MINIMAX_VOICE_ID?.trim() || DEFAULT_VOICE_ID;
-  const first = await speak(text, configured);
+  const configured = choice.voiceId?.trim() || process.env.MINIMAX_VOICE_ID?.trim() || DEFAULT_VOICE_ID;
+  const opts = { speed: choice.speed ?? 1, boost: LANGUAGE_BOOST[choice.language ?? "fr"] ?? "auto" };
+  const first = await speak(text, configured, opts);
   // Ben's rule (11/12): a voice that does not exist on the account falls back to the default one, never to no voice.
   if (!first.ok && configured !== DEFAULT_VOICE_ID && /voice id/i.test(first.error)) {
-    const again = await speak(text, DEFAULT_VOICE_ID);
+    const again = await speak(text, DEFAULT_VOICE_ID, opts);
     return again.ok ? { ...again, fellBack: configured } : again;
   }
   return first;
 }
 
-async function speak(text: string, voiceId: string): Promise<{ ok: true; bytes: Uint8Array; seconds: number | null } | { ok: false; error: string }> {
+/** MiniMax's language boost for a brand's language (ISO 639-1). */
+const LANGUAGE_BOOST: Record<string, string> = { fr: "French", en: "English", es: "Spanish", pt: "Portuguese", de: "German", it: "Italian", ar: "Arabic" };
+
+async function speak(text: string, voiceId: string, opts: { speed: number; boost: string } = { speed: 1, boost: "French" }): Promise<{ ok: true; bytes: Uint8Array; seconds: number | null } | { ok: false; error: string }> {
   const body = text.trim().slice(0, 3000);
   if (!body) return { ok: false, error: "Rien à lire." };
   try {
@@ -252,9 +258,9 @@ async function speak(text: string, voiceId: string): Promise<{ ok: true; bytes: 
           model: process.env.MINIMAX_SPEECH_MODEL?.trim() || DEFAULT_SPEECH_MODEL,
           text: body,
           stream: false,
-          language_boost: "French",
+          language_boost: opts.boost,
           output_format: "hex",
-          voice_setting: { voice_id: voiceId, speed: 1, vol: 1, pitch: 0 },
+          voice_setting: { voice_id: voiceId, speed: opts.speed, vol: 1, pitch: 0 },
           audio_setting: { sample_rate: 32000, bitrate: 128000, format: "mp3", channel: 1 },
         }),
       },

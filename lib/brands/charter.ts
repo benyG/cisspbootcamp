@@ -131,7 +131,8 @@ export function motionProfileOf(profile: StudioProfile | null | undefined): Moti
   const keys = Object.keys(motionProfileSchema.shape) as Array<keyof MotionProfile>;
   const out: Record<string, unknown> = {};
   for (const k of keys) if (profile[k] !== undefined) out[k] = profile[k];
-  return motionProfileSchema.parse(out);
+  const parsed = motionProfileSchema.safeParse(out);
+  return parsed.success ? parsed.data : null;
 }
 
 /** What the studio may spend for the brand without asking: its profile's figures, else Ben's defaults. Pure. */

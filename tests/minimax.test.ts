@@ -38,6 +38,16 @@ describe("MiniMax (Ben, 03/10)", () => {
     }
   });
 
+  it("reads with a brand's own voice, speed and language (piste 6), else the platform's French voice", async () => {
+    fetchMock.mockResolvedValue(json({ data: { audio: "fff3" }, extra_info: { audio_length: 900 }, ...ok }));
+    await generateSpeech("Hello", { voiceId: "English_Narrator", speed: 1.1, language: "en" });
+    const brand = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(brand).toMatchObject({ language_boost: "English", voice_setting: { voice_id: "English_Narrator", speed: 1.1 } });
+    await generateSpeech("Bonjour");
+    const own = JSON.parse(fetchMock.mock.calls[1][1].body);
+    expect(own).toMatchObject({ language_boost: "French", voice_setting: { voice_id: "French_MaleNarrator", speed: 1 } });
+  });
+
   it("traduit les états de MiniMax", () => {
     expect(mapStatus("Success")).toBe("done");
     expect(mapStatus("Fail")).toBe("failed");

@@ -9,7 +9,10 @@ import { iaDomain, iaUrl } from "@/lib/ia-domain";
 import { cohortFacts, factsForModel } from "@/lib/marketing/data";
 import { editorialForModel, loadEditorial } from "@/lib/marketing/editorial";
 import { ALL_DESTINATIONS, type Destination, type MarketingKind, destinationsFor, marketingKind } from "@/lib/marketing/plan";
-import { generateSpeech, minimaxEnabled, startVideo, syncVideo } from "@/lib/minimax";
+import { type VoiceChoice, generatePhoto, generateSpeech, minimaxEnabled, readBytes, startVideo, syncVideo } from "@/lib/minimax";
+import { type FreeImage, commonsSearchUrl, creditLine, openverseSearchUrl, pickImage, readCommons, readOpenverse } from "@/lib/media/free-images";
+import { fetchPublic } from "@/lib/production/safe-fetch";
+import type { MediaBrand } from "@/lib/marketing/brand";
 import { safeEquals } from "@/lib/tokens";
 
 import { builtinBrandKit, isBuiltinBrand } from "@/lib/brand-kit/builtin";
@@ -30,7 +33,7 @@ import { distinctSeeds, newSeed, seedOf } from "./style";
 import { fitPlansToLines, fitPlansToVoice, lengthenLastPlan, planLines, secondsFor, voiceDue, voiceEnd, voiceKey } from "./voice";
 import { clipsStillComing, settleClips } from "./final";
 import { studioCut, treatmentsOf, type StoredTreatment, withTreatments } from "./staging";
-import { MAX_SHOTS, MOTION_FORMATS, type MotionFormat, type Storyboard, clipIds, displayUrl, formatForChannel, storyboardSchema, hasProductScene } from "./storyboard";
+import { CAMERA_MOVES, type CameraMove, MAX_SHOTS, MOTION_FORMATS, type MotionFormat, type Storyboard, clipIds, displayUrl, formatForChannel, storyboardSchema, hasProductScene } from "./storyboard";
 
 /**
  * The motion engine's server side (Ben, 28/11), shared by the admin and the
@@ -116,7 +119,22 @@ export function destinationUrl(destination: Destination): string {
 
 /** The kind of an animation made for another brand: its kit is its mission's (lib/production). */
 export const EXTERNAL_KIND = "ext";
-const EXTERNAL_REFUSED = "Production pour une autre marque : ni plans MiniMax, ni voix off, ni copies dans ce pilote (la charte et les faits de la marque seuls).";
+const EXTERNAL_REFUSED = "Vidéo d'une mission EBOS : ni plans MiniMax, ni voix off, ni copies tant que le coût de la mission ne les compte pas (la charte et les faits de la marque seuls).";
+const COPIES_REFUSED = "Vidéo d'une autre marque : pas de copies ni de nouveau style hors de sa charte en service.";
+
+/**
+ * What MiniMax reads for a video (mission 2, piste 6): the stored charter of
+ * its brand (pictures, film, voice), or the platform's own rules when
+ * CISSP Bootcamp or Bâtisseur IA has no stored charter.
+ */
+export async function mediaFor(row: { id: number; kind: string; brandVersionId: number | null }): Promise<{ brand: MediaBrand; voice: VoiceChoice }> {
+  const charter = row.kind === EXTERNAL_KIND ? (row.brandVersionId ? await charterByVersionId(row.brandVersionId) : null) : await activeCharter(row.kind === "ia" ? "ia" : "cissp").catch(() => null);
+  if (!charter || charter.source === "code") return { brand: row.kind === "ia" ? "ia" : "cert", voice: {} };
+  const v = charter.profile?.voice;
+  return { brand: { kit: charter.kit, profile: charter.profile }, voice: { ...(v?.voice_id ? { voiceId: v.voice_id } : {}), ...(v?.speed ? { speed: v.speed } : {}), language: charter.kit.voice.languages[0] ?? "fr" } };
+}
+/** A mission's video (EBOS): no MiniMax until the mission's cost counts it. */
+const missionBound = (row: { kind: string; brandVersionId: number | null }) => row.kind === EXTERNAL_KIND && row.brandVersionId === null;
 
 export type AnimationView = {
   id: number;
@@ -276,7 +294,8 @@ export async function createAnimation(input: CreateInput): Promise<Result<{ anim
  * brand's stored charter (its active version), its stored facts as the only
  * figures, its address as the call to action. Kept to its charter like a
  * mission's video: product scenes only when its profile lists them, no
- * figure outside its facts. Nothing is rendered.
+ * figure outside its facts. Its pictures, film and voice follow its charter
+ * (piste 6). Nothing is rendered.
  */
 async function createForBrand(input: CreateInput & { brand: string }): Promise<Result<{ animation: AnimationView; warning?: string }>> {
   const charter = await activeCharter(input.brand);
@@ -290,7 +309,7 @@ async function createForBrand(input: CreateInput & { brand: string }): Promise<R
     facts: factsForBrand(facts),
     brief: input.brief.trim(),
     destination: { forModel: `le site de ${kit.signature}`, url: displayUrl(kit.cta_url) },
-    footage: false,
+    footage: Boolean(input.footage),
     format,
     brand: { kit, profile: motionProfileOf(charter.profile), language: kit.voice.languages[0], missionId: `brand-${kit.brand_id}` },
   });
@@ -305,10 +324,16 @@ async function createForBrand(input: CreateInput & { brand: string }): Promise<R
       format,
       brandVersionId: charter.versionId,
       title: `${kit.signature.slice(0, 40)} · ${written.title}`.slice(0, 120),
-      storyboard: JSON.stringify({ ...written.storyboard, seed: newSeed(), sfx: true, noVoice: true }),
+      // The brand's voice reads it (its charter's voice), its captions as the platform calls for.
+      storyboard: JSON.stringify({ ...written.storyboard, seed: newSeed(), sfx: true, ...(FORMAT_RULES[format].subtitles ? { subtitles: true } : {}) }),
       createdBy: input.createdBy.slice(0, 80),
     },
   });
+  if (input.footage) {
+    const shots = await generateShots(row.id);
+    const animation = await getAnimation(row.id);
+    return { ok: true, animation: animation!, ...(shots.ok ? {} : { warning: shots.error }) };
+  }
   return { ok: true, animation: await withClips(row) };
 }
 
@@ -415,6 +440,15 @@ export async function stageTreatment(input: { postId: number; index: number; for
   return { ok: true, animation: await withClips(row) };
 }
 
+/** A still of this video as the first frame of a clip, when it has one. */
+async function firstFrameFor(imageId: number | null, animationId: number): Promise<{ bytes: Uint8Array; type: string } | null> {
+  if (!imageId) return null;
+  const img = await prisma.studioImage.findUnique({ where: { id: imageId }, select: { animationId: true, blobPathname: true, contentType: true } });
+  if (!img || img.animationId !== animationId) return null;
+  const bytes = await readBytes(img.blobPathname);
+  return bytes ? { bytes, type: img.contentType } : null;
+}
+
 /**
  * « Les deux »: launches a MiniMax clip for each scene that describes a
  * shot and has no clip yet (or for the scenes given), and puts the clip
@@ -425,7 +459,8 @@ export async function generateShots(id: number, sceneIndexes?: number[]): Promis
   if (!minimaxEnabled()) return { ok: false, error: "MiniMax n'est pas configuré (MINIMAX_API_KEY) : les scènes restent sur le fond de la marque." };
   const row = await prisma.marketingAnimation.findUnique({ where: { id } });
   if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
-  if (row.kind === EXTERNAL_KIND) return { ok: false, error: EXTERNAL_REFUSED };
+  if (missionBound(row)) return { ok: false, error: EXTERNAL_REFUSED };
+  const media = await mediaFor(row);
   const view = toView(row);
   const scenes = view.storyboard.scenes.map((sc) => ({ ...sc }));
   const wanted = scenes
@@ -437,7 +472,9 @@ export async function generateShots(id: number, sceneIndexes?: number[]): Promis
   const errors: string[] = [];
   for (const { sc, i } of wanted) {
     // A filmed plan in the foreground is a performance (a gesture, a reaction); behind text, a calm shot.
-    const r = await startVideo({ postId: row.postId, animationId: row.id }, sc.shot!, null, view.kind, sc.type === "shot" ? "performance" : "background");
+    // The same person or place from plan to plan (piste 6): the plan's own picture, else the video's character.
+    const first = await firstFrameFor(sc.image ?? (sc.type === "shot" ? view.storyboard.cast : null) ?? null, row.id);
+    const r = await startVideo({ postId: row.postId, animationId: row.id }, sc.shot!, first, media.brand, sc.type === "shot" ? "performance" : "background");
     if (r.ok) {
       scenes[i]!.clip = r.id;
       started.push(r.id);
@@ -470,7 +507,7 @@ export async function restyleAnimation(id: number): Promise<Result<{ animation: 
 export async function animationVersions(id: number, count = 2): Promise<Result<{ animations: AnimationView[] }>> {
   const row = await prisma.marketingAnimation.findUnique({ where: { id } });
   if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
-  if (row.kind === EXTERNAL_KIND) return { ok: false, error: EXTERNAL_REFUSED };
+  if (row.kind === EXTERNAL_KIND) return { ok: false, error: missionBound(row) ? EXTERNAL_REFUSED : COPIES_REFUSED };
   const view = toView(row);
   const types = view.storyboard.scenes.map((s) => s.type);
   const current = seedOf(view.storyboard);
@@ -684,9 +721,10 @@ export async function expireStaleRenders(now = new Date()): Promise<void> {
  * without its picture.
  */
 export async function addVoiceover(id: number): Promise<Result<{ seconds: number }>> {
-  const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { storyboard: true, kind: true } });
+  const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { id: true, storyboard: true, kind: true, brandVersionId: true } });
   if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
-  if (row.kind === EXTERNAL_KIND) return { ok: false, error: EXTERNAL_REFUSED };
+  if (missionBound(row)) return { ok: false, error: EXTERNAL_REFUSED };
+  const { voice } = await mediaFor(row);
   const parsed = storyboardSchema.safeParse(JSON.parse(row.storyboard));
   if (!parsed.success) return { ok: false, error: "Storyboard illisible." };
   // The safety net first: plans too short for their estimated lines are lengthened (Ben, 11/12).
@@ -699,7 +737,7 @@ export async function addVoiceover(id: number): Promise<Result<{ seconds: number
       read.push(null);
       continue;
     }
-    const speech = await generateSpeech(line);
+    const speech = await generateSpeech(line, voice);
     if (!speech.ok) return { ok: false, error: `Voix off du plan ${i + 1} : ${speech.error}` };
     const file = await put(`marketing/voices/animation-${id}-plan-${i + 1}.mp3`, Buffer.from(speech.bytes), { access: "private", contentType: "audio/mpeg", addRandomSuffix: true });
     read.push({ pathname: file.pathname, seconds: speech.seconds ?? secondsFor(line) });
@@ -859,4 +897,79 @@ export async function auditAnimation(id: number, draft: unknown, stills?: unknow
     ...(ctx?.ok ? { facts: factsForModel(ctx.facts), post: ctx.post.text, destination: { forModel: ALL_DESTINATIONS[ctx.destination].forModel, url: displayUrl(destinationUrl(ctx.destination)) } } : {}),
   });
   return r.ok ? { ok: true, audit: r.result } : r;
+}
+
+/* Still pictures (mission 2, piste 6). */
+
+/** MiniMax's aspect ratio for a video format (it has no 4:5: portrait is drawn in 3:4 and covered). */
+const IMAGE_ASPECT: Record<MotionFormat, string> = { vertical: "9:16", square: "1:1", portrait: "3:4", landscape: "16:9" };
+const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+/** Largest picture taken from a free bank. */
+export const FREE_IMAGE_MAX_BYTES = 8_000_000;
+
+export type StudioImageView = { id: number; origin: string; title: string; author: string | null; licence: string; licenceUrl: string | null; sourceUrl: string | null; credit: string };
+
+const imageView = (r: { id: number; origin: string; title: string; author: string | null; licence: string; licenceUrl: string | null; sourceUrl: string | null }): StudioImageView => ({ ...r, credit: creditLine(r) });
+
+/** The pictures of a video, with their source and licence (the admin shows them; the publication credits them). */
+export async function animationImages(id: number): Promise<StudioImageView[]> {
+  const rows = await prisma.studioImage.findMany({ where: { animationId: id }, orderBy: { id: "asc" }, select: { id: true, origin: true, title: true, author: true, licence: true, licenceUrl: true, sourceUrl: true } });
+  return rows.map(imageView);
+}
+
+/** A free picture for the query: Openverse first, then Wikimedia Commons; commercial licences only. */
+async function findFreeImage(query: string, aspect: number): Promise<FreeImage | null> {
+  for (const url of [openverseSearchUrl(query), commonsSearchUrl(query)]) {
+    const res = await fetch(url, { headers: { accept: "application/json", "user-agent": "studio-video/1.0" }, signal: AbortSignal.timeout(10_000) }).catch(() => null);
+    if (!res?.ok) continue;
+    const json = await res.json().catch(() => null);
+    const pick = pickImage(url.includes("openverse") ? readOpenverse(json) : readCommons(json), aspect);
+    if (pick) return pick;
+  }
+  return null;
+}
+
+/**
+ * Gives a plan a still picture, moved by the camera: generated by MiniMax
+ * with the brand's charter (billed by MiniMax), or taken from a free bank
+ * (Openverse, Wikimedia Commons) with its author and licence. With `cast`,
+ * it is also the video's character or place: the first frame of its filmed
+ * plans. A mission's video (EBOS) takes none until its cost counts them.
+ */
+export async function addSceneImage(id: number, sceneIndex: number, input: { source: "minimax"; prompt: string } | { source: "free"; query: string }, opts: { move?: CameraMove; cast?: boolean; veil?: "light" } = {}): Promise<Result<{ image: StudioImageView; animation: AnimationView }>> {
+  const row = await prisma.marketingAnimation.findUnique({ where: { id } });
+  if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
+  if (missionBound(row)) return { ok: false, error: EXTERNAL_REFUSED };
+  const view = toView(row);
+  if (!view.storyboard.scenes[sceneIndex]) return { ok: false, error: `Pas de plan ${sceneIndex} (0 à ${view.storyboard.scenes.length - 1}).` };
+  const { width, height } = MOTION_FORMATS[view.format];
+  const media = await mediaFor(row);
+  const brandId = typeof media.brand === "string" ? (media.brand === "ia" ? "ia" : "cissp") : (await externalCharter(id))?.kit.brand_id ?? "unknown";
+  let bytes: Uint8Array;
+  let type: string;
+  let meta: { origin: string; title: string; author: string | null; licence: string; licenceUrl: string | null; sourceUrl: string | null; prompt: string | null };
+  if (input.source === "minimax") {
+    if (!minimaxEnabled()) return { ok: false, error: "MiniMax n'est pas configuré (MINIMAX_API_KEY)." };
+    if (!input.prompt.trim()) return { ok: false, error: "Décrivez l'image (en anglais)." };
+    const photo = await generatePhoto(input.prompt, IMAGE_ASPECT[view.format], media.brand);
+    if (!photo.ok) return photo;
+    bytes = photo.bytes;
+    type = photo.type;
+    meta = { origin: "minimax", title: input.prompt.trim().slice(0, 120), author: "MiniMax", licence: "Générée par IA", licenceUrl: null, sourceUrl: null, prompt: photo.prompt };
+  } else {
+    const found = await findFreeImage(input.query.trim(), width / height);
+    if (!found) return { ok: false, error: `Aucune image libre de droits (usage commercial) pour « ${input.query} ».` };
+    const got = await fetchPublic(found.fileUrl, { maxBytes: FREE_IMAGE_MAX_BYTES, timeoutMs: 15_000, deadlineMs: 25_000 });
+    if (!got.ok) return { ok: false, error: `Image injoignable : ${got.error}` };
+    if (!IMAGE_TYPES.has(got.type)) return { ok: false, error: "Ce fichier n'est pas une image JPEG, PNG ou WebP." };
+    bytes = got.bytes;
+    type = got.type;
+    meta = { origin: found.origin, title: found.title, author: found.author, licence: found.licence, licenceUrl: found.licenceUrl, sourceUrl: found.sourceUrl, prompt: null };
+  }
+  const ext = type === "image/png" ? "png" : type === "image/webp" ? "webp" : "jpg";
+  const file = await put(`marketing/stills/animation-${id}-plan-${sceneIndex + 1}.${ext}`, Buffer.from(bytes), { access: "private", contentType: type, addRandomSuffix: true });
+  const image = await prisma.studioImage.create({ data: { animationId: id, brandId, ...meta, blobPathname: file.pathname, contentType: type } });
+  const scenes = view.storyboard.scenes.map((sc, i) => (i === sceneIndex ? { ...sc, image: image.id, move: opts.move ?? sc.move ?? CAMERA_MOVES[(seedOf(view.storyboard) + i) % CAMERA_MOVES.length], ...(opts.veil ? { veil: opts.veil } : {}) } : sc));
+  const updated = await prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify({ ...view.storyboard, scenes, ...(opts.cast ? { cast: image.id } : {}) }), status: "draft", error: null, blobPathname: null, renderedAt: null } });
+  return { ok: true, image: imageView(image), animation: await withClips(updated) };
 }

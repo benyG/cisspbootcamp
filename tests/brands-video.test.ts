@@ -19,8 +19,8 @@ import { createAnimation } from "@/lib/marketing/motion/server";
 /**
  * A video for a stored brand outside a mission (mission 2, piste 0): its
  * charter in service, its stored facts as the only figures, its address as
- * the call to action; no voice yet (MiniMax opens to other brands with
- * piste 6). Nothing is rendered.
+ * the call to action; its voice and pictures follow its charter (piste 6).
+ * Nothing is rendered.
  */
 const kit = JSON.parse(readFileSync("tests/fixtures/brand-kits/ctffactory.synthetic.json", "utf8")) as { brand_id: string; cta_url: string; signature: string };
 const scene = (over: Record<string, unknown>) => ({ type: "hook", seconds: 3, text: "", keyword: "", value: "", label: "", title: "", items: [], caption: "", heading: "", rows: [], button: "", url: "", cells: [], trend: "up", answer: 0, shot: "", see: "", action: "", reveal: "", cut: "", voice: "", silence: false, transition: "", ...over });
@@ -33,7 +33,7 @@ beforeEach(() => {
 });
 
 describe("a video for a stored brand", () => {
-  it("is written with the brand's charter and facts, billed to the brand, kept without voice", async () => {
+  it("is written with the brand's charter and facts, billed to the brand, with its voice and captions (piste 6)", async () => {
     vi.mocked(writeText).mockResolvedValue({ ok: true, text: answer("1200"), provider: "openai", model: "t" });
     const r = await createAnimation({ brand: "ctffactory", brief: "Why teams practise before a CTF", createdBy: "mcp:Videographer" });
     expect(r.ok).toBe(true);
@@ -42,7 +42,9 @@ describe("a video for a stored brand", () => {
     expect(call.prompt).toContain("Challenges generated : 1200");
     const data = db.marketingAnimation.create.mock.calls[0]![0].data;
     expect(data).toMatchObject({ kind: "ext", brandVersionId: 7, format: "vertical" });
-    expect(JSON.parse(String(data.storyboard))).toMatchObject({ noVoice: true });
+    const board = JSON.parse(String(data.storyboard));
+    expect(board.noVoice).toBeUndefined();
+    expect(board.subtitles).toBe(true);
   });
 
   it("refuses a figure outside the brand's facts, and creates nothing", async () => {
