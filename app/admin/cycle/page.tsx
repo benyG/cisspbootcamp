@@ -1,6 +1,6 @@
-import { RefreshCw } from "lucide-react";
 import Link from "next/link";
 
+import { PilotageHeader } from "@/components/admin/PilotageHeader";
 import { SeeAlso } from "@/components/admin/SeeAlso";
 import { loadAdBudget } from "@/lib/ads-server";
 import { automationState } from "@/lib/guardrails";
@@ -58,13 +58,12 @@ export default async function CyclePage({ searchParams }: { searchParams: Promis
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-8">
-      <Link href="/admin/pilotage" className="text-sm text-muted">← Pilotage</Link>
-      <h1 className="mt-3 flex items-center gap-2 text-2xl font-bold"><RefreshCw className="size-6 shrink-0 text-accent" aria-hidden />Cycle de la semaine</h1>
-      <SeeAlso links={[{ href: "/admin/pilotage", label: "Pilotage des cohortes" }, { href: "/admin/controle", label: "Tour de contrôle" }, { href: "/admin/marketing/calendrier", label: "Calendrier de communication" }]} className="mt-2" />
+      <PilotageHeader current="week" />
+      <SeeAlso links={[{ href: "/admin/marketing/calendrier", label: "Calendrier de communication" }]} className="mt-3" />
       <p className="mt-1 text-sm text-muted">Chaque lundi, Claude fixe les objectifs de la semaine à partir de votre cadre, choisit la stratégie et écrit le plan ; ChatGPT écrit les contenus du plan ; chaque matin, le pilote automatique exécute les actions du système et rend compte de chacune ; les indicateurs sont mesurés chaque heure. Vous gardez le cadre, les arbitrages et les décisions sensibles.</p>
       {ok && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{ok}</p>}
       {erreur && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{erreur}</p>}
-      {automation !== "on" && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Garde-fous : {automation === "stopped" ? "l’arrêt général est en place" : "le cycle y est éteint"}. Rien ne tourne seul ; vous pouvez toujours écrire le cycle à la main. <Link href="/admin/controle" className="underline">Tour de contrôle</Link></p>}
+      {automation !== "on" && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Garde-fous : {automation === "stopped" ? "l’arrêt général est en place" : "le cycle y est éteint"}. Rien ne tourne seul ; vous pouvez toujours écrire le cycle à la main. <Link href="/admin/controle" className="underline">Onglet Aujourd’hui</Link></p>}
 
       {/* Ben's frame */}
       <details className="mt-5 rounded-xl border border-line bg-white p-4" open={!cycle}>
@@ -79,7 +78,7 @@ export default async function CyclePage({ searchParams }: { searchParams: Promis
           </div>
           {/* The mode is set in the control tower only (audit, 10/12): kept as it is when the frame is saved. */}
           <input type="hidden" name="mode" value={settings.mode} />
-          <p className="text-sm">Mode : <b>{CYCLE_MODE_LABEL[settings.mode]}</b>. Il se règle dans la <Link href="/admin/controle" className="font-semibold underline">Tour de contrôle</Link>.</p>
+          <p className="text-sm">Mode : <b>{CYCLE_MODE_LABEL[settings.mode]}</b>. Il se règle dans l’onglet <Link href="/admin/controle" className="font-semibold underline">Aujourd’hui</Link>.</p>
           <button className={`${button} justify-self-start`}>Enregistrer</button>
         </form>
       </details>
@@ -230,7 +229,7 @@ export default async function CyclePage({ searchParams }: { searchParams: Promis
               <summary className="cursor-pointer font-semibold">Périmètre du système</summary>
               <form action={saveAdjustSettingsAction} className="mt-2 grid gap-3">
                 <input type="hidden" name="mode" value={adjust.mode} />
-                <p>Mode : <b>{ADJUST_MODE_LABEL[adjust.mode]}</b>. Il se règle dans la <Link href="/admin/controle" className="font-semibold underline">Tour de contrôle</Link> ; ici, les limites.</p>
+                <p>Mode : <b>{ADJUST_MODE_LABEL[adjust.mode]}</b>. Il se règle dans l’onglet <Link href="/admin/controle" className="font-semibold underline">Aujourd’hui</Link> ; ici, les limites.</p>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="grid gap-1"><span className="font-medium">Ajustements appliqués seuls, par jour</span><input name="maxPerDay" type="number" min={0} max={10} defaultValue={adjust.maxPerDay} className={field} /></label>
                   <label className="grid gap-1"><span className="font-medium">Actions ajoutées seules, par semaine</span><input name="maxAddedPerWeek" type="number" min={0} max={10} defaultValue={adjust.maxAddedPerWeek} className={field} /></label>
@@ -244,7 +243,7 @@ export default async function CyclePage({ searchParams }: { searchParams: Promis
             <h2 className={h2}>Publication autonome · {PUBLISH_MODE_LABEL[publish.mode].split(" :")[0]}</h2>
             <p className="mt-1 text-sm text-muted">Les posts du plan écrits par ChatGPT passent des contrôles fixes (jamais de prix, d’urgence, de promesse de réussite, ni de nom de Ben côté Bâtisseur IA), puis la relecture de Claude. S’ils passent, le système produit leur visuel (jamais de post sans visuel) : sur LinkedIn, ils sont programmés pour leur jour, au moins la veille, et vous pouvez les déprogrammer ; sur WhatsApp, qui n’a pas de publication automatique, le post complet arrive dans votre file, prêt à publier. Vous recevez un e-mail à chaque fois. Sinon, ils attendent votre relecture.</p>
             {publish.mode === "on" && (publishing !== "on" || cycle.mode !== "on") && (
-              <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">En pause : {publishing !== "on" ? <>coupée dans la <Link href="/admin/controle" className="underline">Tour de contrôle</Link>.</> : "le cycle est en Essai : passez-le en Actif."}</p>
+              <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">En pause : {publishing !== "on" ? <>coupée dans l’onglet <Link href="/admin/controle" className="underline">Aujourd’hui</Link>.</> : "le cycle est en Essai : passez-le en Actif."}</p>
             )}
             {publish.mode === "on" && linkedin.state !== "connected" && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">LinkedIn n’est pas connecté : ses posts attendent (<Link href="/admin/parametres/linkedin" className="underline">connecter LinkedIn</Link>). Les posts WhatsApp sont toujours préparés.</p>}
             {published.length > 0 && (
@@ -263,7 +262,7 @@ export default async function CyclePage({ searchParams }: { searchParams: Promis
               <summary className="cursor-pointer font-semibold">Périmètre de publication</summary>
               <form action={savePublishSettingsAction} className="mt-2 grid gap-3">
                 <input type="hidden" name="mode" value={publish.mode} />
-                <p>Mode : <b>{PUBLISH_MODE_LABEL[publish.mode]}</b>. Il se règle dans la <Link href="/admin/controle" className="font-semibold underline">Tour de contrôle</Link> ; ici, les limites.</p>
+                <p>Mode : <b>{PUBLISH_MODE_LABEL[publish.mode]}</b>. Il se règle dans l’onglet <Link href="/admin/controle" className="font-semibold underline">Aujourd’hui</Link> ; ici, les limites.</p>
                 <label className="grid gap-1"><span className="font-medium">Posts programmés seuls, par semaine</span><input name="maxPerWeek" type="number" min={0} max={14} defaultValue={publish.maxPerWeek} className={field} /></label>
                 <fieldset className="grid gap-1.5"><legend className="mb-1 font-medium">Pour</legend>
                   <label className="flex items-center gap-2"><input type="checkbox" name="cert" defaultChecked={publish.cert} />CISSP / CC</label>

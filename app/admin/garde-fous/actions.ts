@@ -15,7 +15,6 @@ async function admin(): Promise<void> {
 function refresh(): void {
   revalidatePath("/admin/garde-fous");
   revalidatePath("/admin");
-  revalidatePath("/admin/playbooks");
 }
 
 /** The general stop: everything that writes to people pauses at once. */

@@ -54,7 +54,7 @@ describe("produce_and_schedule: one post from its text to its publication (10/12
     settings.value = { ...settings.value, mode: "off" };
     const r = await produceAndSchedule({ postId: 7, day, clientName: "mcp:Claude" }, now);
     expect(r).toMatchObject({ ok: true, state: "made", imageId: 41 });
-    expect((r as { message: string }).message).toContain("Tour de contrôle");
+    expect((r as { message: string }).message).toContain("Pilotage › Aujourd");
     expect(validator.reviewRequest).not.toHaveBeenCalled();
     expect(schedule.planPost).not.toHaveBeenCalled();
   });

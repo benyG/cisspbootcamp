@@ -49,7 +49,7 @@ export const AGENTS: Record<AgentId, AgentDef> = {
     features: ["pilot", "validator"],
     limits: ["Ne décide rien hors de la délégation que tu as réglée.", "N'écrit pas lui-même les textes : il les fait écrire par Copywriter.", "Ne paie, ne supprime et ne change aucun prix."],
     internal: true,
-    links: [{ href: "/admin/pilote", label: "Pilote automatique" }, { href: "/admin/cycle", label: "Cycle de la semaine" }],
+    links: [{ href: "/admin/equipe#pilote", label: "Ses consignes et ses passages" }, { href: "/admin/cycle", label: "Plan de la semaine" }],
   },
   strategist: {
     id: "strategist",

@@ -230,7 +230,7 @@ export const schedulePost = defineTool({
   description: [
     "Programme un post (brouillon ou post gardé) pour un jour : la tâche quotidienne le publie ce jour-là sur son réseau (LinkedIn sur le profil de Ben, Facebook sur la Page, Instagram sur le compte lié ; le canal est celui du post). day null le retire du planning. Annulable jusqu'au jour J.",
     "Le visuel part avec le post : imageId (une photo générée pour ce post, marketing_posts › generate_visual), ou animationId (une vidéo prête de ce post, animations) ; carousel: true publie le carrousel PDF de cette vidéo au lieu de la vidéo (LinkedIn seulement). Sans visuel, le post part en texte seul : à éviter (tout post est illustré).",
-    "Ne programmer que ce que Ben a relu et approuvé ; sinon, produce_and_schedule fait relire par Claude et respecte l'autonomie réglée dans la Tour de contrôle.",
+    "Ne programmer que ce que Ben a relu et approuvé ; sinon, produce_and_schedule fait relire par Claude et respecte l'autonomie réglée dans Pilotage › Aujourd'hui.",
   ].join(" "),
   level: "write",
   input: z.object({
@@ -268,7 +268,7 @@ export const produceAndScheduleTool = defineTool({
     "Le circuit complet d'un post, comme l'agent interne du cycle : contrôles fixes, relecture par Claude, choix et fabrication du visuel (photo de marque MiniMax, vidéo animée avec voix off et musique, ou carrousel LinkedIn), puis programmation du post avec ce visuel le jour donné sur son réseau (LinkedIn, Facebook ou Instagram).",
     "media (photo, animation, carousel) impose le support ; sans lui, le choix suit ce qui ramène le plus de prospects. voice (vrai par défaut, selon le réglage) : voix off de la vidéo.",
     "Une vidéo ou un carrousel prend quelques minutes : la réponse est « rendering » ; rappelez l'outil avec le même postId quand animations › get la dit prête, il termine.",
-    "Autonomie : le post n'est programmé seul que si Ben l'a permis dans la Tour de contrôle (publication Active, public autorisé, quota de la semaine). Sinon le post est rendu complet et attend Ben (« made ») : dites-le-lui. WhatsApp : prêt pour Ben, jamais publié seul. Ben reçoit un e-mail pour chaque post programmé et peut le retirer jusqu'au jour J.",
+    "Autonomie : le post n'est programmé seul que si Ben l'a permis dans Pilotage › Aujourd'hui (publication Active, public autorisé, quota de la semaine). Sinon le post est rendu complet et attend Ben (« made ») : dites-le-lui. WhatsApp : prêt pour Ben, jamais publié seul. Ben reçoit un e-mail pour chaque post programmé et peut le retirer jusqu'au jour J.",
   ].join(" "),
   level: "write",
   input: z.object({

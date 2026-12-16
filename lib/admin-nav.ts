@@ -19,18 +19,14 @@ import {
   Newspaper,
   Palette,
   Plug,
-  RefreshCw,
   ScanSearch,
   ScrollText,
   Settings2,
-  ShieldAlert,
   Stethoscope,
   Tag,
   TicketPercent,
   Users,
-  UsersRound,
   Wallet,
-  Workflow,
   type LucideIcon,
 } from "lucide-react";
 
@@ -56,17 +52,30 @@ export type AdminNavCategory = {
  * source of truth: a new admin page is added here, in its category, and
  * nowhere else.
  */
+/**
+ * Pilotage (Ben, 16/12): the automation loop and its results in one place,
+ * as tabs. Aujourd'hui (the loop and its autonomy), Cohortes (the score),
+ * Semaine (the weekly plan), Équipe IA (the agents, the automatic pilot
+ * among them), Règles (guardrails and playbooks).
+ */
+export const PILOTAGE_TABS = [
+  { key: "today", href: "/admin/controle", label: "Aujourd’hui" },
+  { key: "cohorts", href: "/admin/pilotage", label: "Cohortes" },
+  { key: "week", href: "/admin/cycle", label: "Semaine" },
+  { key: "team", href: "/admin/equipe", label: "Équipe IA" },
+  { key: "rules", href: "/admin/garde-fous", label: "Règles" },
+] as const;
+export type PilotageTab = (typeof PILOTAGE_TABS)[number]["key"];
+export const PILOTAGE_HOME = "/admin/controle";
+
 export const ADMIN_NAV: AdminNavCategory[] = [
   {
     title: "Piloter la journée",
     hint: "Savoir où on en est et quoi faire en priorité.",
     icon: Gauge,
     items: [
-      { href: "/admin/pilotage", label: "Pilotage", icon: Gauge },
-      { href: "/admin/controle", label: "Tour de contrôle", icon: Gauge },
-      { href: "/admin/cycle", label: "Cycle de la semaine", icon: RefreshCw },
-      { href: "/admin/pilote", label: "Pilote automatique", icon: Bot },
-      { href: "/admin/equipe", label: "Équipe IA", icon: UsersRound },
+      // One entry for the whole automation loop and its results (Ben, 16/12: « trop de menus »).
+      { href: PILOTAGE_HOME, label: "Pilotage", icon: Gauge, also: PILOTAGE_TABS.map((t) => t.href).filter((h) => h !== PILOTAGE_HOME) },
       { href: "/admin/tunnel", label: "Tunnel", icon: Filter },
       { href: "/admin/journal", label: "Journal", icon: ScrollText },
     ],
@@ -115,8 +124,6 @@ export const ADMIN_NAV: AdminNavCategory[] = [
     hint: "Automatismes, connexions, prix, gabarits et administratif.",
     icon: Settings2,
     items: [
-      { href: "/admin/playbooks", label: "Playbooks", icon: Workflow },
-      { href: "/admin/garde-fous", label: "Garde-fous", icon: ShieldAlert },
       { href: "/admin/mcp", label: "Prise MCP (Claude)", icon: Plug },
       { href: "/admin/sante", label: "Santé des intégrations", icon: Stethoscope },
       { href: "/admin/connexions", label: "Connexions (Google, LinkedIn, Meta)", icon: Link2, also: ["/admin/parametres/google", "/admin/parametres/linkedin", "/admin/parametres/meta"] },
