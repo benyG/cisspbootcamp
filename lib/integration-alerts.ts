@@ -9,7 +9,7 @@
  */
 
 /** Ids are the ones of lib/health/checks.ts, so the fix texts of the Santé page are reused. */
-export const ALERT_SERVICES = ["calendar", "email", "stripe", "netticket", "anthropic", "openai", "linkedin", "meta", "minimax", "blob", "stream", "examboot", "motion_render", "cron", "admin_login", "ia_domain", "wake", "ai_budget", "voice"] as const;
+export const ALERT_SERVICES = ["calendar", "email", "stripe", "netticket", "anthropic", "openai", "linkedin", "meta", "minimax", "blob", "stream", "examboot", "motion_render", "cron", "admin_login", "ia_domain", "wake", "ai_budget", "voice", "youtube", "tiktok"] as const;
 export type AlertService = (typeof ALERT_SERVICES)[number];
 
 export type AlertCause = "invalid_key" | "no_credit" | "reconnect" | "rate_limit" | "provider_down" | "webhook_signature" | "rejected" | "config" | "budget" | "stalled";
@@ -68,6 +68,8 @@ export const SERVICE_LINKS: Partial<Record<AlertService, { admin?: string; billi
   motion_render: { keys: "https://github.com/settings/personal-access-tokens" },
   voice: { billing: "https://www.minimax.io/platform", keys: "https://www.minimax.io/platform" },
   ai_budget: { admin: "/admin/garde-fous" },
+  youtube: { admin: "/admin/marques" },
+  tiktok: { admin: "/admin/marques", keys: "https://developers.tiktok.com/apps" },
   wake: { admin: "https://github.com/benyG/cisspbootcamp/settings/secrets/actions" },
 };
 

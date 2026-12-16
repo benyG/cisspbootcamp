@@ -18,7 +18,7 @@ import { PUBLICATION_JSON_SCHEMA, PUBLICATION_SYSTEM, type Publication, checkTex
 type Target = { animationId: number } | { longVideoId: number };
 type Result<T> = ({ ok: true } & T) | { ok: false; error: string };
 
-async function brandIdOf(target: Target): Promise<string> {
+export async function brandIdOf(target: Target): Promise<string> {
   if ("longVideoId" in target) return (await prisma.longVideo.findUnique({ where: { id: target.longVideoId }, select: { brandId: true } }))?.brandId ?? "cissp";
   const { brandOfAnimation } = await import("./budget-server");
   const row = await prisma.marketingAnimation.findUnique({ where: { id: target.animationId }, select: { id: true, kind: true, brandVersionId: true } });

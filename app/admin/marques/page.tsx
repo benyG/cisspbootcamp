@@ -5,8 +5,10 @@ import Link from "next/link";
 import { SeeAlso } from "@/components/admin/SeeAlso";
 import { budgetOf, charterFile, factLines, networksOf } from "@/lib/brands/charter";
 import { activeCharter, brandVersions, listBrands } from "@/lib/brands/server";
+import { NETWORK_LABEL } from "@/lib/social/networks";
+import { brandConnections, networkConfigured } from "@/lib/social/server";
 
-import { activateVersionAction, importCharterAction, refuseVersionAction, saveFactsAction } from "./actions";
+import { activateVersionAction, connectNetworkAction, disconnectNetworkAction, importCharterAction, refuseVersionAction, saveFactsAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Marques", robots: { index: false, follow: false } };
@@ -24,7 +26,7 @@ const day = (d: Date) => d.toISOString().slice(0, 10);
 export default async function BrandsPage({ searchParams }: { searchParams: Promise<{ ok?: string; erreur?: string }> }) {
   const { ok, erreur } = await searchParams;
   const brands = await listBrands();
-  const details = await Promise.all(brands.map(async (b) => ({ versions: await brandVersions(b.brandId), charter: await activeCharter(b.brandId) })));
+  const details = await Promise.all(brands.map(async (b) => ({ versions: await brandVersions(b.brandId), charter: await activeCharter(b.brandId), connections: await brandConnections(b.brandId).catch(() => []) })));
 
   return (
     <main className="mx-auto w-full max-w-4xl flex-1 px-5 py-8">
@@ -48,7 +50,7 @@ export default async function BrandsPage({ searchParams }: { searchParams: Promi
 
       <ul className="mt-6 grid gap-4">
         {brands.map((b, i) => {
-          const { versions, charter } = details[i]!;
+          const { versions, charter, connections } = details[i]!;
           const pending = versions.filter((v) => v.status === "pending");
           const budget = budgetOf(charter?.profile);
           return (
@@ -81,6 +83,27 @@ export default async function BrandsPage({ searchParams }: { searchParams: Promi
                   </ul>
                 </div>
               )}
+
+              <div className="mt-3">
+                <p className="text-sm font-semibold">Comptes de publication</p>
+                <ul className="mt-1 grid gap-1 text-sm">
+                  {networksOf(charter?.profile).map((n) => {
+                    const c = connections.find((x) => x.network === n);
+                    return (
+                      <li key={n} className="flex flex-wrap items-center gap-2">
+                        <span>{NETWORK_LABEL[n]} : {c ? c.account : "non connecté"}</span>
+                        {c && !c.shared ? (
+                          <form action={disconnectNetworkAction}><input type="hidden" name="brand" value={b.brandId} /><input type="hidden" name="network" value={n} /><button className="rounded-lg border border-line px-3 py-1 text-xs font-semibold">Déconnecter</button></form>
+                        ) : networkConfigured(n) ? (
+                          <form action={connectNetworkAction}><input type="hidden" name="brand" value={b.brandId} /><input type="hidden" name="network" value={n} /><button className="rounded-lg bg-ink px-3 py-1 text-xs font-semibold text-white">{c ? "Connecter un compte propre" : "Connecter"}</button></form>
+                        ) : (
+                          <span className="text-xs text-muted">(application {NETWORK_LABEL[n]} à configurer)</span>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
 
               <details className="mt-3">
                 <summary className="cursor-pointer text-sm font-semibold">Modifier la charte</summary>

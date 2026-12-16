@@ -11,7 +11,8 @@ import { type MotionFormat, type Storyboard, totalSeconds } from "@/lib/marketin
  * validation, which is the publication (piste 14). Pure. Tested.
  */
 export type PublicationTexts = { youtube: { title: string; description: string }; instagram: { caption: string }; tiktok: { caption: string }; hashtags: string[] };
-export type PublicationState = "producing" | "awaiting" | "validated" | "published" | "partial" | "failed";
+export type PublicationState = "producing" | "awaiting" | "validated" | "publishing" | "published" | "partial" | "failed";
+export const PUBLICATION_STATE_LABEL: Record<PublicationState, string> = { producing: "en production", awaiting: "prête à valider", validated: "validée", publishing: "publication en cours", published: "publiée", partial: "publiée en partie", failed: "échec" };
 export type NetworkResult = { network: Network; ok: boolean; id?: string; url?: string; error?: string };
 export type Publication = {
   state: PublicationState;
@@ -25,8 +26,26 @@ export type Publication = {
   checks?: { fixed: string[]; notes: string[] };
   requestId?: number;
   results?: NetworkResult[];
+  /** Publication runs so far (piste 14); a failed network is tried three times at most. */
+  attempts?: number;
   at?: string;
 };
+
+/**
+ * After a publication run (piste 14): the latest result of each network
+ * (a success is never overwritten), and the state it leaves: published when
+ * every network took the video, partial when some did, failed otherwise. Pure.
+ */
+export function publicationOutcome(networks: readonly Network[], previous: readonly NetworkResult[], fresh: readonly NetworkResult[]): { results: NetworkResult[]; state: "published" | "partial" | "failed" } {
+  const results = networks.map((n) => previous.find((r) => r.network === n && r.ok) ?? fresh.find((r) => r.network === n) ?? previous.find((r) => r.network === n) ?? { network: n, ok: false, error: "Pas encore publié." });
+  const ok = results.filter((r) => r.ok).length;
+  return { results, state: ok === networks.length && ok > 0 ? "published" : ok > 0 ? "partial" : "failed" };
+}
+
+/** The networks still to publish on: those without a success yet. Pure. */
+export function pendingNetworks(p: Pick<Publication, "networks" | "results">): Network[] {
+  return p.networks.filter((n) => !(p.results ?? []).some((r) => r.network === n && r.ok));
+}
 
 export const PUBLICATION_JSON_SCHEMA = {
   type: "object",

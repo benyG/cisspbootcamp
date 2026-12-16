@@ -6,6 +6,7 @@ import { sendSessionReminders } from "@/lib/cohort-sessions-send";
 import { syncCohortStatuses } from "@/lib/cohorts-admin";
 import { advancePendingFinalVideos } from "@/lib/marketing/motion/server";
 import { advancePendingLongVideos } from "@/lib/marketing/motion/long-server";
+import { publishValidatedVideos } from "@/lib/studio/publish-server";
 import { syncPendingVideos } from "@/lib/minimax";
 import { sendPersonalReminders } from "@/lib/personal-schedule-send";
 import { syncReplays } from "@/lib/replays-server";
@@ -60,7 +61,7 @@ export async function GET(request: NextRequest) {
     guarded(g, "resultReminders", () => sendResultReminders()),
     guarded(g, "sessionReminders", () => sendSessionReminders()),
     // Clips first, then the final videos waiting for them (« Produire la vidéo finale »).
-    syncPendingVideos().then(async (n) => { await advancePendingFinalVideos().catch(() => 0); await advancePendingLongVideos().catch(() => 0); return n; }),
+    syncPendingVideos().then(async (n) => { await advancePendingFinalVideos().catch(() => 0); await advancePendingLongVideos().catch(() => 0); await publishValidatedVideos().catch(() => 0); return n; }),
     syncCohortStatuses(new Date(), { revalidate: true }),
     guarded(g, "personalReminders", () => sendPersonalReminders()),
     guarded(g, "replays", () => syncReplays()),

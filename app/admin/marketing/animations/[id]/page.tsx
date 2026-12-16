@@ -9,7 +9,7 @@ import { CAMERA_MOVES } from "@/lib/marketing/motion/storyboard";
 import { animationImages, animationKit, animationResearch, expireStaleRenders, getAnimation, headlessRenderEnabled } from "@/lib/marketing/motion/server";
 
 import { addSceneImageAction, editPublicationAction, removeAnimation, updateResearchAction } from "../actions";
-import type { Publication } from "@/lib/studio/publication";
+import { PUBLICATION_STATE_LABEL, type Publication } from "@/lib/studio/publication";
 import { publicationOf } from "@/lib/studio/publication-server";
 import { noteLines } from "@/lib/research/research";
 import { ORIENTATION_LABEL } from "@/lib/topics/topics";
@@ -44,7 +44,7 @@ export default async function AnimationPage({ params, searchParams }: { params: 
       {erreur && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-900">{erreur}</p>}
       {publication && (
         <section className="mt-6 rounded-xl border border-line bg-white p-4">
-          <h2 className="font-semibold">Publication · {({ producing: "en production", awaiting: "prête à valider", validated: "validée", published: "publiée", partial: "publiée en partie", failed: "échec" } as const)[publication.state]}</h2>
+          <h2 className="font-semibold">Publication · {PUBLICATION_STATE_LABEL[publication.state]}</h2>
           <p className="mt-1 text-sm text-muted">Réseaux : {publication.networks.join(", ")}{publication.requestId ? <> · <Link href="/admin/mcp/demandes" className="underline">valider dans Demandes (n° {publication.requestId})</Link></> : null}</p>
           {publication.checks && (publication.checks.fixed.length > 0 || publication.checks.notes.length > 0) && <p className="mt-1 text-xs text-muted">Contrôles : {[...publication.checks.fixed, ...publication.checks.notes].join(" ")}</p>}
           {publication.results && <ul className="mt-2 grid gap-1 text-sm">{publication.results.map((r) => <li key={r.network}>{r.network} : {r.ok ? (r.url ? <a href={r.url} target="_blank" rel="noopener noreferrer" className="underline">publiée</a> : "publiée") : r.error}</li>)}</ul>}

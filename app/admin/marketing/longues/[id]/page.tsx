@@ -5,6 +5,8 @@ import { notFound } from "next/navigation";
 
 import { LONG_STATE_LABEL, minutes } from "@/lib/marketing/motion/long";
 import { advanceLongVideo, getLongVideo } from "@/lib/marketing/motion/long-server";
+import { PUBLICATION_STATE_LABEL } from "@/lib/studio/publication";
+import { publicationOf } from "@/lib/studio/publication-server";
 import { ORIENTATION_LABEL } from "@/lib/topics/topics";
 
 import { longStepAction } from "../../animations/actions";
@@ -22,6 +24,7 @@ export default async function LongVideoPage({ params, searchParams }: { params: 
   await advanceLongVideo(id).catch(() => null);
   const v = await getLongVideo(id);
   if (!v) notFound();
+  const publication = await publicationOf({ longVideoId: id }).catch(() => null);
 
   return (
     <main className="mx-auto w-full max-w-4xl flex-1 px-5 py-8">
@@ -69,6 +72,14 @@ export default async function LongVideoPage({ params, searchParams }: { params: 
           <h2 className="font-semibold">Chapitres YouTube (à coller dans la description)</h2>
           <textarea readOnly rows={v.chapters.length + 1} defaultValue={v.youtubeChapters} className="mt-2 w-full rounded-lg border border-line px-3 py-2 font-mono text-xs" />
           {v.ready && <a href={`/admin/marketing/longues/${v.id}/mp4`} className="mt-2 inline-block font-semibold text-accent underline">Voir le MP4</a>}
+        </section>
+      )}
+
+      {publication && (
+        <section className="mt-5 rounded-xl border border-line bg-white p-4">
+          <h2 className="font-semibold">Publication · {PUBLICATION_STATE_LABEL[publication.state]}</h2>
+          <p className="mt-1 text-sm text-muted">Réseaux : {publication.networks.join(", ")}{publication.requestId ? <> · <Link href="/admin/mcp/demandes" className="underline">valider dans Demandes (n° {publication.requestId})</Link></> : null}</p>
+          {publication.results && <ul className="mt-2 grid gap-1 text-sm">{publication.results.map((r) => <li key={r.network}>{r.network} : {r.ok ? (r.url ? <a href={r.url} target="_blank" rel="noopener noreferrer" className="underline">publiée</a> : "publiée") : r.error}</li>)}</ul>}
         </section>
       )}
     </main>

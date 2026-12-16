@@ -1847,3 +1847,25 @@ model LongVideo {
 
   @@map("long_videos")
 }
+
+/// A brand's account on a network the studio publishes to (mission 2,
+/// piste 14): YouTube, TikTok or Instagram, connected once by Ben with the
+/// network's consent; its tokens sealed (AES, GOOGLE_TOKEN_ENCRYPTION_KEY).
+model SocialConnection {
+  id           Int       @id @default(autoincrement())
+  brandId      String    @map("brand_id") @db.VarChar(40)
+  /// youtube | tiktok | instagram
+  network      String    @db.VarChar(12)
+  /// The account's name as the network shows it (a channel, a handle).
+  account      String    @db.VarChar(160)
+  tokenSealed  String    @map("token_sealed") @db.Text
+  refreshSealed String?  @map("refresh_sealed") @db.Text
+  expiresAt    DateTime? @map("expires_at")
+  /// The network's ids (channel id, open_id, Instagram user id…).
+  meta         Json?
+  connectedAt  DateTime  @default(now()) @map("connected_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  @@unique([brandId, network])
+  @@map("social_connections")
+}

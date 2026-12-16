@@ -1,11 +1,18 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { auth } from "@/auth";
 import { brandIdSchema, parseFactLines } from "@/lib/brands/charter";
 import { activateVersion, importCharter, refuseVersion, saveBrandFacts } from "@/lib/brands/server";
+import { NETWORKS, type Network } from "@/lib/brands/charter";
+import { prisma } from "@/lib/db";
+import { env } from "@/lib/env";
+import { NETWORK_LABEL, SOCIAL_STATE_COOKIE, consentUrl, makeState } from "@/lib/social/networks";
+import { disconnect, networkConfigured } from "@/lib/social/server";
+import { createToken } from "@/lib/tokens";
 
 async function requireAdmin() {
   const session = await auth();
@@ -56,4 +63,30 @@ export async function saveFactsAction(formData: FormData) {
   const r = await saveBrandFacts(brand.data, parsed.facts);
   revalidatePath("/admin/marques");
   return r.ok ? back(`${parsed.facts.length} fait(s) enregistré(s) pour « ${brand.data} ».`) : back(r.error, false);
+}
+
+const networkOf = (v: FormDataEntryValue | null): Network | null => ((NETWORKS as readonly string[]).includes(String(v)) ? (String(v) as Network) : null);
+
+/** Ben connects a brand's account on a network (piste 14): the network's own consent page, the brand carried in a signed state. */
+export async function connectNetworkAction(formData: FormData) {
+  await requireAdmin();
+  const brand = brandIdSchema.safeParse(formData.get("brand"));
+  const network = networkOf(formData.get("network"));
+  if (!brand.success || !network) return back("Marque ou réseau inconnu.", false);
+  if (!networkConfigured(network)) return back(`${NETWORK_LABEL[network]} n'est pas encore configuré sur le serveur : voir docs/SETUP-SOCIAL.md.`, false);
+  const state = makeState(brand.data, createToken());
+  const jar = await cookies();
+  jar.set(SOCIAL_STATE_COOKIE, `${network}:${state}`, { httpOnly: true, sameSite: "lax", secure: true, maxAge: 600, path: "/" });
+  redirect(consentUrl(network, { appUrl: env.NEXT_PUBLIC_APP_URL, state, googleClientId: env.AUTH_GOOGLE_ID, tiktokClientKey: env.TIKTOK_CLIENT_KEY, metaAppId: env.META_APP_ID, metaVersion: env.META_GRAPH_VERSION }));
+}
+
+export async function disconnectNetworkAction(formData: FormData) {
+  await requireAdmin();
+  const brand = brandIdSchema.safeParse(formData.get("brand"));
+  const network = networkOf(formData.get("network"));
+  if (!brand.success || !network) return back("Marque ou réseau inconnu.", false);
+  await disconnect(brand.data, network);
+  await prisma.actionLog.create({ data: { type: "social_disconnected", payload: { brand: brand.data, network } } }).catch(() => undefined);
+  revalidatePath("/admin/marques");
+  return back(`${NETWORK_LABEL[network]} déconnecté.`);
 }

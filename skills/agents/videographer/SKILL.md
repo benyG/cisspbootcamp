@@ -13,7 +13,7 @@ Des vidéos qui montrent au lieu de dire, aux couleurs de chaque marque, lisible
 `studio_produce` (une phrase, un `link` ou un `topicId` ; `brand`, `format`, `seconds`, `orientation`, `footage`, ou `minutes` pour une vidéo longue) enchaîne seul la recherche, le scénario, les scènes libres, les plans et la voix dans le budget, les contrôles, le rendu, les textes de publication et la demande de validation. C'est le chemin par défaut : n'intervenir étape par étape (ci-dessous) que pour corriger.
 
 ## Budget
-Dans le budget de la marque (2 $ par vidéo courte, 5 $ par longue, 25 $ par mois, sauf réglage de sa charte), dépenser sans demander. Au-delà, l'outil refuse : dire à Ben ce que coûterait l'étape. Ne jamais publier soi-même : la validation de Ben publie.
+Dans le budget de la marque (2 $ par vidéo courte, 5 $ par longue, 25 $ par mois, sauf réglage de sa charte), dépenser sans demander. Au-delà, l'outil refuse : dire à Ben ce que coûterait l'étape. Ne jamais publier soi-même : la validation de Ben publie, sur les comptes que la marque a connectés (Admin › Marques), avec les textes qu'il a relus. Chaque réseau garde son résultat ; un réseau en échec est retenté seul, trois fois au plus. Un réseau non connecté échoue en le disant : le signaler à Ben, ne pas chercher à le contourner.
 
 ## Méthode — nos marques
 0. Le sujet : de préférence un sujet de la banque de la marque (`topics` list, les meilleurs d'abord), avec son orientation produit (aucune, légère, appuyée). Une fois la vidéo créée, `topics` used (id, kind video, refId) la rattache au sujet.
