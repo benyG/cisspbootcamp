@@ -29,9 +29,9 @@ const byId = (i: PrerequisiteInput) => Object.fromEntries(automationPrerequisite
 const codes = (i: PrerequisiteInput, id: string) => byId(i)[id]!.missing.map((m) => m.code);
 
 describe("matrice des prérequis (EBOS P0-2)", () => {
-  it("tout est prêt quand tout est configuré, et chaque automatisme a un libellé", () => {
+  it("tout est prêt quand tout est configuré (sauf les e-mails sans Ben, fermés depuis le 16/12), et chaque automatisme a un libellé", () => {
     const list = automationPrerequisites(ready());
-    expect(list.filter((p) => !p.ready)).toEqual([]);
+    expect(list.filter((p) => !p.ready).map((p) => p.id)).toEqual(["delegated_email"]);
     expect(new Set(list.map((p) => p.id)).size).toBe(list.length);
     for (const p of list) expect(p.label.length).toBeGreaterThan(5);
   });
@@ -90,10 +90,12 @@ describe("matrice des prérequis (EBOS P0-2)", () => {
     expect(codes(ready({ publish: { mode: "on", maxPerWeek: 3, cert: false, ia: false } }), "auto_publish_linkedin")).toEqual(["publish:audience"]);
   });
 
-  it("la délégation des e-mails respecte son plafond, et « avec contrôle » demande la clé du validateur", () => {
-    expect(codes(ready({ delegation: resolveDelegation({ levels: { email: "agent" }, dailyCap: 0 }) }), "delegated_email")).toEqual(["delegation:cap"]);
-    const checked = ready({ delegation: resolveDelegation({ levels: { email: "checked" } }), env: { ...allEnv, ANTHROPIC_API_KEY: false } });
-    expect(codes(checked, "delegated_email")).toEqual(["env:ANTHROPIC_API_KEY"]);
+  it("les e-mails ne partent plus jamais sans Ben (plafond « Avec mon oui », 16/12)", () => {
+    expect(codes(ready({ delegation: resolveDelegation({ levels: { email: "agent" }, dailyCap: 0 }) }), "delegated_email")).toEqual(["delegation:email", "delegation:cap"]);
+    const chat = byId(ready({ delegation: resolveDelegation({ levels: { email: "ben_chat" } }), env: { ...allEnv, ANTHROPIC_API_KEY: false } })).delegated_email!;
+    expect(chat.ready).toBe(false);
+    expect(chat.missing.map((m) => m.code)).toEqual(["delegation:email"]);
+    expect(chat.missing[0]!.label).toContain("Avec mon oui");
   });
 
   it("la supervision des relances exige une application « lecture et actions » autorisée par Ben", () => {
@@ -116,6 +118,6 @@ describe("matrice des prérequis (EBOS P0-2)", () => {
     expect(codes(i, "mobile_money")).toEqual(["netticket:disabled"]);
     expect(byId(i).mobile_money!.note).toMatch(/CEMAC/);
     expect(byId(i).card_payment!.ready).toBe(true);
-    expect(blockedAutomations(automationPrerequisites(i))).toEqual([{ id: "mobile_money", label: expect.any(String), missing: [expect.stringMatching(/MOBILE_MONEY_ENABLED/)] }]);
+    expect(blockedAutomations(automationPrerequisites(i)).filter((b) => b.id !== "delegated_email")).toEqual([{ id: "mobile_money", label: expect.any(String), missing: [expect.stringMatching(/MOBILE_MONEY_ENABLED/)] }]);
   });
 });
