@@ -372,7 +372,7 @@ export type Decider = "ben" | "ben_chat" | "validator" | "agent";
 export const AGENT_REFUSAL = "agent_refusal";
 
 /** How Ben approved (§3.4): his click, or his code relayed by an agent. */
-export type Approval = { via: "admin" } | { via: "code"; clientId: string; summarySha: string; words: string };
+export type Approval = { via: "admin" } | { via: "code"; clientId: string; summarySha: string; words: string | null };
 
 /**
  * `expectedRevisions`: the version the decider read (Ben's page, the validator's review).
@@ -381,7 +381,7 @@ export type Approval = { via: "admin" } | { via: "code"; clientId: string; summa
  */
 export async function decideRequest(requestId: number, approve: boolean, now = new Date(), by: Decider = "ben", expectedRevisions?: number, approval?: Approval): Promise<OpResult> {
   const version = approve && expectedRevisions !== undefined ? { revisions: expectedRevisions } : {};
-  // Ben's code (approve_request) checked humanReviewRequired before; the claim refuses it again, so only his click runs a supervised draft.
+  // Ben's code (approval-challenge.ts) checked humanReviewRequired before; the claim refuses it again, so only his click runs a supervised draft.
   const traced = approve && approval ? (approval.via === "admin" ? { approvedVia: "admin" } : { approvedVia: "code", approvalClientId: approval.clientId, approvalSummarySha: approval.summarySha, approvalWords: approval.words }) : {};
   const claimed = await prisma.mcpRequest.updateMany({ where: { id: requestId, status: "pending", expiresAt: { gt: now }, ...version, ...(by === "ben" ? {} : { humanReviewRequired: false }) }, data: { status: approve ? "running" : "rejected", decidedAt: now, decidedBy: by, ...traced } });
   if (claimed.count === 0) {

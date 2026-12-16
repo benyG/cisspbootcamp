@@ -218,7 +218,10 @@ describe("EBOS manifests: no real data in the public repository", () => {
   });
 
   it("contains no secret-looking value", () => {
-    const secret = /\b(sk|rk|pk)_(live|test)_[A-Za-z0-9]{8,}|\bwhsec_[A-Za-z0-9]{8,}|\bBearer\s+[A-Za-z0-9._~+/-]{24,}|\bmcp_[A-Za-z0-9_-]{20,}/g;
+    const secret = /\b(sk|rk|pk)_(live|test)_[A-Za-z0-9]{8,}|\bwhsec_[A-Za-z0-9]{8,}|\bBearer\s+[A-Za-z0-9._~+/-]{24,}|\bmcp_(?![a-z_]+\b)[A-Za-z0-9_-]{20,}/g;
     for (const f of files) expect(read(f).match(secret) ?? [], f).toEqual([]);
+    // A journal type name (snake_case) is not a token; a random token still is.
+    expect("mcp_request_refused_by_agent".match(secret)).toBeNull();
+    expect("mcp_x7Kp2Qa9Zr4Lm8Tn3Vb6".match(secret)).not.toBeNull();
   });
 });

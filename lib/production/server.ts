@@ -112,9 +112,18 @@ export async function measureMissionCost(missionId: string): Promise<ReturnType<
 }
 
 /** What the render step adds, said before it runs: no MiniMax, and two parts nobody measures. Pure. */
-export function renderCostEstimate(): ReturnType<typeof missionCost> {
+export function renderCostEstimate(storyboard?: string | null): ReturnType<typeof missionCost> {
+  // Free plans without code are written by Claude when the render is asked: billed to the mission, measured then.
+  const freeToCode = (() => {
+    try {
+      return ((JSON.parse(storyboard ?? "{}") as { scenes?: Array<{ type?: string; code?: string }> }).scenes ?? []).filter((s) => s.type === "free" && !s.code).length;
+    } catch {
+      return 0;
+    }
+  })();
   return missionCost([
     { what: "Plans et voix MiniMax : aucun (ni clip ni voix off pour une autre marque)", usd: 0 },
+    ...(freeToCode ? [{ what: `Code de ${freeToCode} scène${freeToCode > 1 ? "s" : ""} libre${freeToCode > 1 ? "s" : ""} écrit par Claude au rendu : facturé à la mission, mesuré à l'appel`, usd: null }] : []),
     { what: "Minutes du rendu (GitHub Actions, 2 à 5 minutes de navigateur), non mesurées", usd: null },
     { what: "Stockage du MP4 et du PDF (Vercel Blob), non mesuré", usd: null },
   ]);
@@ -341,7 +350,7 @@ export async function renderMission(input: { missionId: string; acceptCost: bool
   if (!animation) return { ok: false, error: "Vidéo de la mission introuvable." };
   if (animation.status === "rendering") return { ok: false, error: "Rendu déjà en cours : il n'est pas relancé." };
   if (animation.status === "ready") return { ok: false, error: "Rendu déjà fait : le livrable attend la validation de Ben." };
-  const estimate = renderCostEstimate();
+  const estimate = renderCostEstimate(animation.storyboard);
   const view = await missionView(row, now);
   if (!input.acceptCost) {
     return { ok: true, rendered: false, estimate, mission: view, message: "Rien n'est lancé. Coût du rendu : inconnu (minutes GitHub Actions et stockage non mesurés), aucun appel MiniMax. Pour lancer le rendu, rappelez mission_render avec accept_cost: true." };
