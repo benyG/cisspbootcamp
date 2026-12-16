@@ -17,4 +17,7 @@ pnpm exec prisma migrate resolve --rolled-back 20261116090000_card_only >/dev/nu
 # 13/12/2026: 20261213130000_mcp_request_revisions first ran as a renamed copy of a migration already
 # applied, and failed on the duplicate column; it is now a no-op, marked rolled back here so it applies.
 pnpm exec prisma migrate resolve --rolled-back 20261213130000_mcp_request_revisions >/dev/null 2>&1 || true
+# 16/12/2026: same story for 20261216230000_mcp_request_approval (a renamed copy of
+# 20261216120000_mcp_request_approval, run once on the preview database): now a no-op.
+pnpm exec prisma migrate resolve --rolled-back 20261216230000_mcp_request_approval >/dev/null 2>&1 || true
 exec pnpm exec prisma migrate deploy
