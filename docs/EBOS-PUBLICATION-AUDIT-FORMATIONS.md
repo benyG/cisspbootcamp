@@ -46,7 +46,7 @@ Bilan : 18 services en état « ok », 0 avertissement, 0 panne, 2 services dés
 
 ### 1.3 Travaux en cours d'autres sessions
 
-Les PR ouvertes #202 (approval-owner-challenge), #203 (mission-free-scene-cost) et #204 (ten-minute-call-texts) n'ont pas été touchées.
+Les PR ouvertes #202 (approval-owner-challenge), #203 (mission-free-scene-cost), #204 (ten-minute-call-texts), #205 (ebos-charters-agents, téléchargement des chartes de marque) et #206 (validation-page-admin) n'ont pas été touchées.
 
 ### 1.4 Règles maintenues
 
