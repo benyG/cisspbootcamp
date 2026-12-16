@@ -1726,7 +1726,8 @@
         "edit_post",
         "animations",
         "brands",
-        "topics"
+        "topics",
+        "long_videos"
       ],
       "endpoint": "POST /api/mcp",
       "input_schema": "lib/mcp/tools-content.ts#marketing_posts",

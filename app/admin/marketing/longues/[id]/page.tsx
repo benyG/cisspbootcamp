@@ -1,0 +1,76 @@
+import { Film } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+
+import { LONG_STATE_LABEL, minutes } from "@/lib/marketing/motion/long";
+import { advanceLongVideo, getLongVideo } from "@/lib/marketing/motion/long-server";
+import { ORIENTATION_LABEL } from "@/lib/topics/topics";
+
+import { longStepAction } from "../../animations/actions";
+
+export const dynamic = "force-dynamic";
+// Writing every chapter takes a few minutes.
+export const maxDuration = 300;
+export const metadata: Metadata = { title: "Vidéo longue", robots: { index: false, follow: false } };
+
+/** A long video (piste 10): its plan, its estimate before anything costs, its chapters, its YouTube chapters. */
+export default async function LongVideoPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; erreur?: string }> }) {
+  const id = Number((await params).id);
+  if (!Number.isInteger(id) || id <= 0) notFound();
+  const { ok, erreur } = await searchParams;
+  await advanceLongVideo(id).catch(() => null);
+  const v = await getLongVideo(id);
+  if (!v) notFound();
+
+  return (
+    <main className="mx-auto w-full max-w-4xl flex-1 px-5 py-8">
+      <Link href="/admin/marketing/animations" className="text-sm text-muted">← Studio vidéo</Link>
+      <h1 className="mt-3 flex items-center gap-2 text-2xl font-bold"><Film className="size-6 shrink-0 text-accent" aria-hidden />{v.title}</h1>
+      <p className="mt-1 text-sm text-muted">{v.brandId} · {minutes(v.plan.seconds)} · produit : {ORIENTATION_LABEL[v.plan.orientation]} · {LONG_STATE_LABEL[v.status]}{v.error ? ` : ${v.error}` : ""}</p>
+      {ok && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{ok}</p>}
+      {erreur && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-900">{erreur}</p>}
+
+      <section className="mt-5 rounded-xl border border-line bg-white p-4">
+        <h2 className="font-semibold">Devis, avant toute dépense</h2>
+        <ul className="mt-2 grid gap-1 text-sm">
+          {v.estimate.parts.map((p) => <li key={p.what}>{p.what} : {p.usd === null ? "non mesuré" : `${p.usd} USD`}</li>)}
+        </ul>
+        <p className="mt-2 text-sm font-semibold">Total connu : {v.estimate.knownUsd} USD{v.estimate.complete ? "" : " (plus des parts non mesurées)"}</p>
+      </section>
+
+      <section className="mt-5 rounded-xl border border-line bg-white p-4">
+        <h2 className="font-semibold">Plan des chapitres ({v.plan.chapters.length})</h2>
+        {v.status === "planned" ? (
+          <form action={longStepAction} className="mt-2 grid gap-2">
+            <input type="hidden" name="id" value={v.id} />
+            <input type="hidden" name="step" value="plan" />
+            <textarea name="chapters" rows={Math.min(14, v.plan.chapters.length + 2)} defaultValue={v.plan.chapters.map((c) => `${c.title} | ${c.seconds} | ${c.summary}`).join("\n")} className="rounded-lg border border-line px-3 py-2 font-mono text-xs" />
+            <p className="text-xs text-muted">Un chapitre par ligne : « titre | secondes | ce qu’il raconte ». Les durées sont remises à l’échelle de la durée totale.</p>
+            <button className="w-fit rounded-lg border border-line px-4 py-2 text-sm font-semibold">Enregistrer le plan</button>
+          </form>
+        ) : (
+          <ol className="mt-2 grid gap-1 text-sm">
+            {v.chapters.map((c) => <li key={c.animationId}><Link href={`/admin/marketing/animations/${c.animationId}`} className="underline">{c.index + 1}. {v.plan.chapters[c.index]?.title ?? c.title}</Link> · {minutes(c.seconds)} · {c.status}</li>)}
+          </ol>
+        )}
+        <div className="mt-3 flex flex-wrap gap-2">
+          {v.status === "planned" && (
+            <form action={longStepAction}><input type="hidden" name="id" value={v.id} /><input type="hidden" name="step" value="write" /><button className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Écrire les chapitres</button></form>
+          )}
+          {(v.status === "written" || v.status === "failed") && v.chapters.length > 0 && (
+            <form action={longStepAction}><input type="hidden" name="id" value={v.id} /><input type="hidden" name="step" value="render" /><button className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Accepter le devis ({v.estimate.knownUsd} USD connus) et lancer le rendu</button></form>
+          )}
+        </div>
+      </section>
+
+      {v.youtubeChapters && (
+        <section className="mt-5 rounded-xl border border-line bg-white p-4">
+          <h2 className="font-semibold">Chapitres YouTube (à coller dans la description)</h2>
+          <textarea readOnly rows={v.chapters.length + 1} defaultValue={v.youtubeChapters} className="mt-2 w-full rounded-lg border border-line px-3 py-2 font-mono text-xs" />
+          {v.ready && <a href={`/admin/marketing/longues/${v.id}/mp4`} className="mt-2 inline-block font-semibold text-accent underline">Voir le MP4</a>}
+        </section>
+      )}
+    </main>
+  );
+}

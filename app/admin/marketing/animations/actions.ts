@@ -9,6 +9,7 @@ import { CAMERA_MOVES, type CameraMove, MAX_SCENES, MOTION_FORMAT_KEYS } from "@
 import { type AnimationView, addSceneImage, createFromRequest, updateResearch, advanceFinalVideo, animationVersions, auditAnimation, ensureVoice, createAnimation, deleteAnimation, produceFinalVideo, generateShots, getAnimation, listAnimations, proposeTreatments, requestRender, stageTreatment, updateAnimation } from "@/lib/marketing/motion/server";
 import type { StoredTreatment } from "@/lib/marketing/motion/staging";
 import { parseNoteLines } from "@/lib/research/research";
+import { planLongVideo, renderLongVideo, updateLongPlan, writeLongChapters } from "@/lib/marketing/motion/long-server";
 
 async function requireAdmin() {
   const session = await auth();
@@ -176,4 +177,40 @@ export async function updateResearchAction(formData: FormData): Promise<void> {
   const r = await updateResearch(id, parsed.notes, { rewrite: formData.get("rewrite") === "yes" });
   revalidatePath(`/admin/marketing/animations/${id}`);
   redirect(`/admin/marketing/animations/${id}?${r.ok ? "ok" : "erreur"}=${encodeURIComponent(r.ok ? (r.animation ? "Notes enregistrées, scénario réécrit." : "Notes enregistrées.") : r.error)}`);
+}
+
+/* Long videos (piste 10). */
+
+export async function planLongAction(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const num = (k: string) => (formData.get(k) ? Number(formData.get(k)) : undefined);
+  const orientation = String(formData.get("orientation") ?? "light");
+  const link = String(formData.get("link") ?? "").trim();
+  const r = await planLongVideo({
+    request: String(formData.get("request") ?? ""),
+    link: link || undefined,
+    topicId: num("topicId"),
+    brand: String(formData.get("brand") ?? "") || undefined,
+    cohortId: num("cohortId"),
+    minutes: num("minutes") ?? 8,
+    orientation: orientation === "none" || orientation === "strong" ? orientation : "light",
+    clips: num("clips") ?? 0,
+    createdBy: "admin",
+  });
+  if (!r.ok) redirect(`/admin/marketing/animations?erreur=${encodeURIComponent(r.error)}`);
+  redirect(`/admin/marketing/longues/${r.video.id}?ok=${encodeURIComponent("Recherche faite et plan des chapitres écrit. Relisez-le, puis écrivez les chapitres.")}`);
+}
+
+export async function longStepAction(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const id = Number(formData.get("id"));
+  const step = String(formData.get("step") ?? "");
+  let r: { ok: true; message?: string } | { ok: false; error: string };
+  if (step === "plan") {
+    const chapters = String(formData.get("chapters") ?? "").split(/\r?\n/).map((l) => l.split("|").map((p) => p.trim())).filter((p) => p.length >= 3 && p[0]).map(([title, seconds, ...summary]) => ({ title: title!, seconds: Number(seconds), summary: summary.join(" | ") }));
+    r = await updateLongPlan(id, chapters);
+  } else if (step === "write") r = await writeLongChapters(id);
+  else r = await renderLongVideo(id, { acceptCost: true, by: "admin" });
+  revalidatePath(`/admin/marketing/longues/${id}`);
+  redirect(`/admin/marketing/longues/${id}?${r.ok ? "ok" : "erreur"}=${encodeURIComponent(r.ok ? ("message" in r && r.message ? r.message : "Fait.") : r.error)}`);
 }

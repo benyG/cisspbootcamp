@@ -27,6 +27,7 @@ import { producerRefusal } from "@/lib/production/permission";
 import { isBuiltinBrand } from "@/lib/brand-kit/builtin";
 import { brandFactsSchema, charterFile } from "@/lib/brands/charter";
 import { activeCharter, brandFacts, brandVersions, importCharter, listBrands, saveBrandFacts } from "@/lib/brands/server";
+import { getLongVideo, listLongVideos, planLongVideo, renderLongVideo, updateLongPlan, writeLongChapters } from "@/lib/marketing/motion/long-server";
 import { addFeed, addTopic, collectTopics, getTopic, listFeeds, listTopics, markTopicUsed, removeFeed, updateTopic } from "@/lib/topics/server";
 import { ORIENTATIONS, TOPIC_STATUSES } from "@/lib/topics/topics";
 import { getMission, listMissions, receiveMission, renderMission } from "@/lib/production/server";
@@ -802,4 +803,60 @@ export const topics = defineTool({
   },
 });
 
-export const WRITE_TOOLS: readonly ToolDef[] = [updateLead, recordCallOutcomeTool, markFollowupDone, seatHold, draftFollowupTool, suggestPostTopics, writerSettings, generatePosts, editPost, schedulePost, produceAndScheduleTool, promoCodes, adCampaigns, cohorts, setPlaybookMode, analystDecision, sendTestEmail, animations, brands, topics, cyclePlan];
+export const longVideos = defineTool({
+  name: "long_videos",
+  title: "Vidéos longues (5 à 15 min, YouTube)",
+  description: [
+    "Vidéos longues en 16:9 pour YouTube, de 5 à 15 minutes (Admin › Studio vidéo). plan (request : une phrase, ou link : une page https, ou topicId : un sujet de la banque ; brand, cohortId, minutes 5 à 15, orientation none, light ou strong, clips : nombre de plans filmés MiniMax pour toute la vidéo, 0 par défaut) : la recherche sourcée puis le plan des chapitres (3 à 12, 45 à 150 s chacun), avec le devis de toute la vidéo ; rien d'autre n'est lancé. plan_edit (id, chapters : [{title, summary, seconds}]) : corrige le plan avant l'écriture.",
+    "write (id) : un scénario par chapitre (chacun une animation 16:9 avec son propre style, enchaînée au précédent ; seul le dernier finit sur l'appel à l'action ; aucun chiffre hors des notes). render (id) : sans accept_cost, le coût estimé, rien n'est lancé ; avec accept_cost: true, les plans filmés puis le rendu de chaque chapitre ; l'assemblage suit seul, sans réencodage, et la description YouTube reçoit ses chapitres (00:00 Titre). get (id) / list : l'état, le devis, les chapitres, les chapitres YouTube. Rien n'est publié.",
+  ].join(" "),
+  level: "write",
+  input: z.object({
+    action: z.enum(["plan", "plan_edit", "write", "render", "get", "list"]),
+    id: z.number().int().positive().optional(),
+    request: z.string().trim().max(1200).optional(),
+    link: z.string().trim().max(500).optional(),
+    topicId: z.number().int().positive().optional(),
+    brand: z.string().trim().max(40).optional(),
+    cohortId: z.number().int().positive().optional(),
+    minutes: z.number().min(5).max(15).optional(),
+    orientation: z.enum(["none", "light", "strong"]).optional(),
+    clips: z.number().int().min(0).max(36).optional(),
+    chapters: z.array(z.object({ title: z.string().trim().min(3).max(80), summary: z.string().trim().min(20).max(800), seconds: z.number().int().min(45).max(150) })).min(3).max(12).optional(),
+    accept_cost: z.boolean().optional(),
+  }),
+  run: async ({ action, id, request, link, topicId, brand, cohortId, minutes, orientation, clips, chapters, accept_cost }, { clientId, clientName, now }) => {
+    if (action === "list") return { videos: await listLongVideos(20) };
+    if (action === "plan") {
+      if (brand && !isBuiltinBrand(brand)) {
+        const refusal = await producerRefusal(clientId);
+        if (refusal) throw new ToolError(refusal);
+      }
+      const r = await planLongVideo({ request, link, topicId, brand, cohortId, minutes: minutes ?? 8, orientation, clips, createdBy: `mcp:${clientName}` }, now);
+      if (!r.ok) throw new ToolError(r.error);
+      return { video: r.video, suite: "Relisez le plan (plan_edit pour le corriger), puis write, puis render (le coût d'abord)." };
+    }
+    if (!id) throw new ToolError("id requis.");
+    if (action === "get") {
+      const v = await getLongVideo(id);
+      if (!v) throw new ToolError(`Aucune vidéo longue n°${id}.`);
+      return { video: v };
+    }
+    if (action === "plan_edit") {
+      if (!chapters) throw new ToolError("chapters requis.");
+      const r = await updateLongPlan(id, chapters);
+      if (!r.ok) throw new ToolError(r.error);
+      return { video: r.video };
+    }
+    if (action === "write") {
+      const r = await writeLongChapters(id);
+      if (!r.ok) throw new ToolError(r.error);
+      return { video: r.video };
+    }
+    const r = await renderLongVideo(id, { acceptCost: Boolean(accept_cost), by: `mcp:${clientName}` }, now);
+    if (!r.ok) throw new ToolError(r.error);
+    return r;
+  },
+});
+
+export const WRITE_TOOLS: readonly ToolDef[] = [updateLead, recordCallOutcomeTool, markFollowupDone, seatHold, draftFollowupTool, suggestPostTopics, writerSettings, generatePosts, editPost, schedulePost, produceAndScheduleTool, promoCodes, adCampaigns, cohorts, setPlaybookMode, analystDecision, sendTestEmail, animations, longVideos, brands, topics, cyclePlan];

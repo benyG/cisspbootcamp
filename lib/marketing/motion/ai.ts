@@ -7,7 +7,7 @@ import type { MissionFact } from "@/lib/production/mission";
 
 import { AUDIT_CRITERIA, AUDIT_GROUPS, AUDIT_SCHEMA, type AuditResult, type CorrectedScene, applyCorrections, auditBrief } from "./audit";
 import { MUSIC_KEYS, type MusicKey } from "./music";
-import { CUT_KEYS, CUT_REASONS, MAX_SHOTS, MAX_SCENES, MAX_TOTAL_SECONDS, MIN_SCENES, MOTION_FORMATS, type MotionFormat, type RawScene, SCENE_MAX_SECONDS, SCENE_MIN_SECONDS, SCENE_TYPES, type Storyboard, TONE_KEYS, TONES, normalizeStoryboard } from "./storyboard";
+import { CHAPTER_MAX_SCENES, CHAPTER_MAX_SECONDS, CUT_KEYS, CUT_REASONS, MAX_SHOTS, MAX_SCENES, MAX_TOTAL_SECONDS, MIN_SCENES, MOTION_FORMATS, type MotionFormat, type RawScene, SCENE_MAX_SECONDS, SCENE_MIN_SECONDS, SCENE_TYPES, type Storyboard, TONE_KEYS, TONES, normalizeStoryboard } from "./storyboard";
 import { PRODUCT_SCENE_LABELS, type ProductSceneType } from "./product-scenes";
 import { FORMAT_RULES } from "./formats";
 import { TONE_MUSIC, TRANSITIONS } from "./style";
@@ -182,6 +182,8 @@ export type StoryboardInput = {
   article?: { title: string; matter: string };
   /** A video made from a request (mission 2, piste 9): the request, its sourced notes, how much the product is pushed, the length aimed at. */
   research?: { request: string; notes: string; orientation: "none" | "light" | "strong"; seconds: number };
+  /** A chapter of a long video (piste 10): its place in the plan, what it tells, how it follows the previous one. */
+  chapter?: { index: number; count: number; title: string; summary: string; seconds: number; previous: string | null; next: string | null; finale: boolean };
 };
 
 /**
@@ -319,8 +321,22 @@ const TREATMENTS_SCHEMA = {
 export type Treatment = { title: string; storyboard: Storyboard };
 export type TreatmentsInput = StoryboardInput & { count: number };
 
+/**
+ * What a chapter of a long video is told (piste 10): it replaces the short
+ * video's length rules, keeps the rhythm varied, and joins the chapters.
+ */
+export function chapterRule(c: NonNullable<StoryboardInput["chapter"]>): string {
+  return [
+    `CE TRAITEMENT EST LE CHAPITRE ${c.index + 1} SUR ${c.count} D'UNE VIDÉO LONGUE EN 16:9 (YouTube) : « ${c.title} ». Ce qu'il raconte : ${c.summary}`,
+    `Pour ce chapitre, la règle des 40 secondes ne s'applique pas : vise ${c.seconds} secondes, en ${Math.max(6, Math.round(c.seconds / 6))} à ${Math.min(CHAPTER_MAX_SCENES, Math.round(c.seconds / 3))} plans de 3 à 10 secondes (${CHAPTER_MAX_SECONDS} secondes au plus).`,
+    "Rythme et variété : jamais deux plans de suite du même type ; alterne les schémas animés, les images, les plans filmés et les phrases fortes ; relance l'attention toutes les vingt à trente secondes (une question, une révélation, un changement de ton).",
+    c.previous ? `Il suit le chapitre « ${c.previous} » : ouvre par une transition qui en reprend le fil, sans le résumer.` : "C'est le premier chapitre : l'accroche de toute la vidéo, ce que le spectateur va apprendre et pourquoi rester.",
+    c.finale ? "C'est le dernier chapitre : il conclut toute la vidéo et finit sur la scène cta." : `Pas de scène cta dans ce chapitre : son dernier plan donne envie de voir le suivant${c.next ? ` (« ${c.next} »)` : ""}.`,
+  ].join("\n");
+}
+
 /** Turns the model's treatments into valid storyboards, their staging kept word for word. Pure, tested. */
-export function parseTreatments(text: string, input: Pick<StoryboardInput, "kind" | "destination" | "footage" | "brand">): Treatment[] {
+export function parseTreatments(text: string, input: Pick<StoryboardInput, "kind" | "destination" | "footage" | "brand" | "chapter">): Treatment[] {
   const parsed = JSON.parse(text) as { treatments?: Array<{ title?: string; treatment?: string; tone?: string; music?: string; scenes?: RawScene[] }> };
   // Scenes that belong to the other programme are dropped (the CISSP wheel in a Bâtisseur IA video…); another brand keeps to its own types.
   const foreign = input.kind === "ia" ? ["domains", "riskmatrix"] : ["dashboard", "inbox"];
@@ -339,7 +355,8 @@ export function parseTreatments(text: string, input: Pick<StoryboardInput, "kind
       const typed = unfilmed && sc.caption?.trim() ? { ...sc, type: "statement", text: sc.caption, keyword: "" } : sc;
       return { ...typed, shot: wants ? sc.shot : "", cut: sc.cut || undefined, transition: sc.transition || undefined, voice: sc.silence ? "" : sc.voice };
     }).filter((sc) => (sc.type !== "shot" || sc.shot) && (!allowed || allowed.includes(sc.type)));
-    const storyboard = normalizeStoryboard(raw, input.destination.url, undefined, { treatment: t.treatment ?? "", tone: t.tone ?? "" });
+    const chapter = input.chapter ? { index: input.chapter.index, count: input.chapter.count, title: input.chapter.title.slice(0, 80), finale: input.chapter.finale } : undefined;
+    const storyboard = normalizeStoryboard(raw, input.destination.url, undefined, { treatment: t.treatment ?? "", tone: t.tone ?? "" }, chapter);
     if (!storyboard) continue;
     // The writer's music, else the one its tone calls for (rapport studio vidéo, piste 3).
     const music = (MUSIC_KEYS as readonly string[]).includes(t.music ?? "") ? (t.music as MusicKey) : TONE_MUSIC[storyboard.concept?.tone ?? "sobre"];
@@ -360,6 +377,7 @@ export async function writeTreatments(input: TreatmentsInput): Promise<{ ok: tru
     input.post ? `LE POST QUE LA VIDÉO ACCOMPAGNE (reprends son idée, pas forcément sa forme) :\n${input.post}` : null,
     input.article ? `L'ARTICLE QUE LA VIDÉO RACONTE (raconte-le comme une histoire plutôt que de le résumer ; la vidéo donne envie de lire l'article, vers lequel mène l'appel à l'action) :\n${input.article.matter}` : null,
     input.research ? `LA DEMANDE : ${input.research.request}\nDurée visée : ${input.research.seconds} secondes.\n${orientationRule(input.research.orientation)}\n\nNOTES DE RECHERCHE (sources vérifiées ; en dehors des faits ci-dessus, seuls ces faits, dates, chiffres et citations peuvent être affirmés ; une citation reste mot pour mot) :\n${input.research.notes}` : null,
+    input.chapter ? chapterRule(input.chapter) : null,
     input.topic ? `Sujet : ${input.topic}` : null,
     input.brief ? `${input.brand ? "Brief de la mission" : "Consigne de Ben"} : ${input.brief}` : null,
     input.cut ? `Le découpage TikTok déjà écrit pour ce post (une piste parmi d'autres) :\n${input.cut}` : null,
@@ -372,7 +390,8 @@ export async function writeTreatments(input: TreatmentsInput): Promise<{ ok: tru
     feature: "motion",
     system: input.brand ? stagingRules(input.format, input.brand) : `${stagingRules(input.format)}\n${input.kind === "ia" ? IA_RULES : CERT_RULES}`,
     prompt,
-    maxTokens: 6000 * count,
+    // A chapter of a long video has up to 30 plans: room for them.
+    maxTokens: input.chapter ? 16000 : 6000 * count,
     effort: "medium",
     json: { name: "treatments", schema: treatmentsSchema(input.brand) as unknown as Record<string, unknown> },
     failure: "L'écriture des mises en scène a échoué. Réessayez.",

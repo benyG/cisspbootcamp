@@ -916,6 +916,10 @@ model MarketingAnimation {
   images            StudioImage[]
   /// The sourced notes of a video made from a request (mission 2, piste 9): { request, link, notes[], at }, editable before the render.
   research          Json?
+  /// A chapter of a long video (mission 2, piste 10): the long video, and its place.
+  longVideoId       Int?             @map("long_video_id")
+  longVideo         LongVideo?       @relation(fields: [longVideoId], references: [id], onDelete: Cascade)
+  chapterIndex      Int?             @map("chapter_index")
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -923,6 +927,7 @@ model MarketingAnimation {
   @@index([postId])
   @@index([blogPostId])
   @@index([brandVersionId])
+  @@index([longVideoId])
   @@index([createdAt])
   @@map("marketing_animations")
 }
@@ -1804,4 +1809,37 @@ model StudioImage {
 
   @@index([animationId])
   @@map("studio_images")
+}
+
+/// A long video (mission 2, piste 10): 5 to 15 minutes in 16:9 for YouTube.
+/// Its chapter plan, its research, its estimate said before the launch; its
+/// chapters are animations of their own, rendered one by one, then put end to
+/// end without re-encoding.
+model LongVideo {
+  id            Int                  @id @default(autoincrement())
+  /// cissp, ia, or a stored brand.
+  brandId       String               @map("brand_id") @db.VarChar(40)
+  title         String               @db.VarChar(120)
+  /// { request, orientation, seconds, cohortId, chapters: [{ title, summary, seconds }] }
+  plan          Json
+  /// The research behind it (same shape as an animation's).
+  research      Json?
+  /// { parts: [{ what, usd }], knownUsd, complete }
+  estimate      Json
+  /// planned | written | rendering | assembling | ready | failed
+  status        String               @default("planned") @db.VarChar(12)
+  error         String?              @db.VarChar(300)
+  /// When the cost was accepted (by Ben, or by an agent within the budget).
+  acceptedAt    DateTime?            @map("accepted_at")
+  acceptedBy    String?              @map("accepted_by") @db.VarChar(80)
+  /// The assembled MP4, private Blob.
+  blobPathname  String?              @map("blob_pathname") @db.VarChar(255)
+  /// The chapters for the YouTube description, from their real lengths.
+  youtubeChapters String?            @map("youtube_chapters") @db.Text
+  createdBy     String               @map("created_by") @db.VarChar(80)
+  chapters      MarketingAnimation[]
+  createdAt     DateTime             @default(now()) @map("created_at")
+  updatedAt     DateTime             @updatedAt @map("updated_at")
+
+  @@map("long_videos")
 }

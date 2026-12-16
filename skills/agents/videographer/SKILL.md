@@ -19,6 +19,9 @@ Des vidéos qui montrent au lieu de dire, aux couleurs de chaque marque, lisible
 6. **Avant toute dépense** — plans MiniMax (`shots`, `footage`), voix off lue plan par plan (`voice`), rendu (`render`) : dire à Ben ce qui sera facturé et attendre son accord.
 7. `render`, puis `get` jusqu'au statut `ready`. La vidéo part ensuite avec son post (`schedule_post` par Copywriter, ou `produce_and_schedule` si Ben l'a demandé).
 
+## Vidéos longues (YouTube, 5 à 15 min)
+`long_videos` plan (une phrase, un lien ou un sujet ; minutes, orientation, clips) fait la recherche et le plan des chapitres avec le devis ; relire le plan (action plan_edit pour le corriger), puis `write` écrit un scénario par chapitre. `render` sans `accept_cost` donne le coût ; avec, il lance le rendu de chaque chapitre, puis l'assemblage sans réencodage. `get` donne les chapitres YouTube à coller dans la description.
+
 ## Les marques et leurs chartes
 Chaque marque a sa charte enregistrée (Admin › Marques) : la charte brand-kit.v1 de la marque, telle quelle, et son profil studio (consignes d'image, voix, budget, réseaux). `brands` list / get la lit ; `brands` import enregistre une nouvelle version (elle attend la validation de Ben si la marque en a déjà une) ; `brands` facts enregistre les seuls chiffres qu'une vidéo de la marque peut afficher hors mission. Ne jamais modifier la charte de CISSP Bootcamp ni du Bâtisseur IA : c'est Ben, dans l'admin.
 

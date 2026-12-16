@@ -685,11 +685,13 @@ export async function pendingClips(id: number): Promise<string | null> {
 /** Records the uploaded MP4 (from the admin export or the headless render). */
 export async function attachRender(id: number, pathname: string, now = new Date()): Promise<Result<object>> {
   if (!pathname.startsWith(blobPrefix(id)) || !pathname.endsWith(".mp4")) return { ok: false, error: "Fichier inattendu." };
-  const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { id: true, kind: true } });
+  const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { id: true, kind: true, longVideoId: true } });
   if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
   await prisma.marketingAnimation.update({ where: { id }, data: { status: "ready", error: null, blobPathname: pathname, renderedAt: now } });
   // A video for another brand waits for Ben's validation before it is delivered (lib/production).
   if (row.kind === EXTERNAL_KIND) await (await import("@/lib/production/server")).onMissionRendered(id, pathname, now);
+  // A chapter of a long video: the last one rendered starts the assembly (piste 10).
+  if (row.longVideoId) await (await import("./long-server")).advanceLongVideo(row.longVideoId, now).catch(() => null);
   return { ok: true };
 }
 
@@ -1004,10 +1006,10 @@ export type RequestInput = {
   createdBy: string;
 };
 
-type Writing = { kind: MarketingKind; facts: string; numberFacts: Array<{ value: string | number }>; destination: { forModel: string; url: string }; editorial?: string; brand?: StoryboardInput["brand"]; brandVersionId: number | null; signature: string; language: string };
+export type Writing = { kind: MarketingKind; facts: string; numberFacts: Array<{ value: string | number }>; destination: { forModel: string; url: string }; editorial?: string; brand?: StoryboardInput["brand"]; brandVersionId: number | null; signature: string; language: string };
 
 /** What the writer needs for a brand: its facts, its destination, its rules (its charter for another brand). */
-async function writingFor(brandId: string, cohortId: number | null): Promise<Result<{ w: Writing }>> {
+export async function writingFor(brandId: string, cohortId: number | null): Promise<Result<{ w: Writing }>> {
   if (brandId === "cissp" || brandId === "ia") {
     const kind: MarketingKind = brandId === "ia" ? "ia" : "cert";
     const cohort = cohortId ? await cohortFacts(cohortId) : null;
@@ -1027,8 +1029,10 @@ async function writingFor(brandId: string, cohortId: number | null): Promise<Res
 }
 
 /** Writes the script from the notes, kept to the notes' and the offer's figures, at the length asked. */
-async function scriptFromResearch(w: Writing, record: ResearchRecord, format: MotionFormat, footage: boolean): Promise<Result<{ title: string; storyboard: Storyboard }>> {
+export async function scriptFromResearch(w: Writing, record: ResearchRecord, format: MotionFormat, footage: boolean, chapter?: StoryboardInput["chapter"]): Promise<Result<{ title: string; storyboard: Storyboard }>> {
+  const seconds = chapter?.seconds ?? record.seconds;
   const written = await writeStoryboard({
+    ...(chapter ? { chapter } : {}),
     kind: w.kind,
     facts: w.facts,
     editorial: w.editorial,
@@ -1036,13 +1040,13 @@ async function scriptFromResearch(w: Writing, record: ResearchRecord, format: Mo
     footage,
     format,
     ...(w.brand ? { brand: w.brand } : {}),
-    research: { request: record.request, notes: notesForWriter(record.notes), orientation: record.orientation, seconds: record.seconds },
+    research: { request: record.request, notes: notesForWriter(record.notes), orientation: record.orientation, seconds },
   });
   if (!written.ok) return written;
   const { sceneTexts, fitDuration } = await import("@/lib/production/server");
   const outside = numbersOutsideFacts(sceneTexts(written.storyboard), [...w.numberFacts, ...notesAsFacts(record.notes)] as unknown as MissionFact[]);
   if (outside.length) return { ok: false, error: `Le scénario affichait des chiffres absents des notes et des faits (${outside.slice(0, 5).join(", ")}) : rien n'est créé. Relancez ou complétez les notes.` };
-  return { ok: true, title: written.title, storyboard: fitDuration(written.storyboard, record.seconds) };
+  return { ok: true, title: written.title, storyboard: fitDuration(written.storyboard, seconds) };
 }
 
 /**

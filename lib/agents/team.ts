@@ -70,6 +70,11 @@ export function videographerGuard(mode: TeamMode, tool: string, args: unknown): 
   const a = (args && typeof args === "object" ? args : {}) as Record<string, unknown>;
   const ask = "Dépense à faire valider par Ben : ne la lancez pas, listez-la dans « En attente de vous » avec ce qu'elle coûterait.";
   if (tool === "produce_and_schedule") return `produce_and_schedule enchaîne des étapes payantes. ${ask}`;
+  if (tool === "long_videos") {
+    const a2 = String(a.action ?? "");
+    if (mode === "trial" && a2 !== "get" && a2 !== "list") return "Mode essai : lecture seule (get, list). Écrivez ce que vous auriez fait.";
+    return a2 === "render" && a.accept_cost === true ? `Accepter le coût d'une vidéo longue. ${ask}` : null;
+  }
   if (tool !== "animations") return null;
   const action = String(a.action ?? "");
   if (mode === "trial" && !READ_ACTIONS.has(action)) return "Mode essai : lecture seule (get, list). Écrivez ce que vous auriez fait.";

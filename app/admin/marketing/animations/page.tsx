@@ -8,7 +8,9 @@ import { listAnimations } from "@/lib/marketing/motion/server";
 import { MOTION_FORMATS, MOTION_FORMAT_KEYS } from "@/lib/marketing/motion/storyboard";
 import { ORIENTATIONS, ORIENTATION_LABEL } from "@/lib/topics/topics";
 
-import { createFromRequestAction } from "./actions";
+import { createFromRequestAction, planLongAction } from "./actions";
+import { LONG_STATE_LABEL, minutes } from "@/lib/marketing/motion/long";
+import { listLongVideos } from "@/lib/marketing/motion/long-server";
 
 export const dynamic = "force-dynamic";
 // The research searches the web, then the script is written: a minute or two.
@@ -24,7 +26,7 @@ const STATUS: Record<string, string> = { draft: "Brouillon", rendering: "Rendu e
  */
 export default async function StudioPage({ searchParams }: { searchParams: Promise<{ erreur?: string; sujet?: string; marque?: string }> }) {
   const { erreur, sujet, marque } = await searchParams;
-  const [brands, videos] = await Promise.all([listBrands(), listAnimations({ take: 30 })]);
+  const [brands, videos, longs] = await Promise.all([listBrands(), listAnimations({ take: 30 }), listLongVideos(10)]);
   const usable = brands.filter((b) => b.active);
 
   return (
@@ -61,6 +63,35 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
           <label className="text-sm">Cohorte (faits de l’offre, facultatif) <input name="cohortId" type="number" min={1} className="ml-2 w-20 rounded border border-line px-2 py-1" /></label>
           <button className="w-fit rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white sm:col-span-2">Chercher et écrire</button>
         </form>
+      </section>
+
+      <section className="mt-6 rounded-xl border border-line bg-white p-4">
+        <h2 className="font-semibold">Une vidéo longue (5 à 15 min, YouTube 16:9)</h2>
+        <p className="mt-1 text-sm text-muted">La recherche, puis le plan des chapitres et son devis : rien d’autre n’est lancé. Vous relisez le plan, puis les chapitres s’écrivent, puis le rendu se lance seulement quand vous acceptez le devis.</p>
+        <form action={planLongAction} className="mt-3 grid gap-2 sm:grid-cols-2">
+          <textarea name="request" rows={2} maxLength={1200} placeholder="Le sujet, en une phrase" className="rounded-lg border border-line px-3 py-2 text-sm sm:col-span-2" />
+          <input name="link" type="url" placeholder="…ou une page d’où partir (https://…)" className="rounded-lg border border-line px-3 py-2 text-sm" />
+          <input name="topicId" type="number" min={1} defaultValue={sujet} placeholder="…ou le n° d’un sujet" className="rounded-lg border border-line px-3 py-2 text-sm" />
+          <label className="text-sm">Marque
+            <select name="brand" defaultValue={marque ?? ""} className="ml-2 rounded border border-line px-2 py-1">
+              <option value="">Celle du sujet, sinon CISSP Bootcamp</option>
+              {usable.map((b) => <option key={b.brandId} value={b.brandId}>{b.label}</option>)}
+            </select>
+          </label>
+          <label className="text-sm">Produit
+            <select name="orientation" defaultValue="light" className="ml-2 rounded border border-line px-2 py-1">
+              {ORIENTATIONS.map((o) => <option key={o} value={o}>{ORIENTATION_LABEL[o]}</option>)}
+            </select>
+          </label>
+          <label className="text-sm">Durée <input name="minutes" type="number" min={5} max={15} defaultValue={8} className="ml-2 w-16 rounded border border-line px-2 py-1" /> min</label>
+          <label className="text-sm">Plans filmés MiniMax <input name="clips" type="number" min={0} max={36} defaultValue={0} className="ml-2 w-16 rounded border border-line px-2 py-1" /></label>
+          <button className="w-fit rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white sm:col-span-2">Chercher et écrire le plan</button>
+        </form>
+        {longs.length > 0 && (
+          <ul className="mt-4 grid gap-1 text-sm">
+            {longs.map((l) => <li key={l.id}><Link href={`/admin/marketing/longues/${l.id}`} className="underline">{l.title}</Link> · {minutes(l.plan.seconds)} · {LONG_STATE_LABEL[l.status]}</li>)}
+          </ul>
+        )}
       </section>
 
       <h2 className="mt-8 font-semibold">Dernières vidéos</h2>

@@ -23,6 +23,20 @@ export const SCENE_MIN_SECONDS = 1;
 export const SCENE_MAX_SECONDS = 10;
 /** Longest animation, in seconds (TikTok and statuses: short wins). */
 export const MAX_TOTAL_SECONDS = 40;
+/**
+ * A chapter of a long video (mission 2, piste 10): the only storyboards
+ * allowed more plans and more time, so a short stays short.
+ */
+export const CHAPTER_MAX_SCENES = 30;
+export const CHAPTER_MAX_SECONDS = 150;
+
+/** The plan and time limits of a storyboard: a chapter's, or a short's. Pure. */
+export function scenesLimit(storyboard: { chapter?: unknown }): number {
+  return storyboard.chapter ? CHAPTER_MAX_SCENES : MAX_SCENES;
+}
+export function secondsLimit(storyboard: { chapter?: unknown }): number {
+  return storyboard.chapter ? CHAPTER_MAX_SECONDS : MAX_TOTAL_SECONDS;
+}
 
 /** Output sizes: vertical for TikTok and statuses, square for groups, portrait for LinkedIn. */
 export const MOTION_FORMATS = {
@@ -208,7 +222,9 @@ export type Scene = z.infer<typeof sceneSchema>;
 
 export const storyboardSchema = z
   .object({
-    scenes: z.array(sceneSchema).min(MIN_SCENES, `${MIN_SCENES} scènes au moins.`).max(MAX_SCENES, `${MAX_SCENES} scènes au plus.`),
+    scenes: z.array(sceneSchema).min(MIN_SCENES, `${MIN_SCENES} scènes au moins.`).max(CHAPTER_MAX_SCENES, `${CHAPTER_MAX_SCENES} scènes au plus.`),
+    /** A chapter of a long video (piste 10): its place, and whether it is the last one (the only one with the call to action). */
+    chapter: z.object({ index: z.number().int().min(0).max(20), count: z.number().int().min(1).max(20), title: z.string().trim().min(1).max(80), finale: z.boolean() }).optional(),
     /** Royalty-free music composed by the app (lib/marketing/motion/music.ts); absent = none. */
     music: z.enum(MUSIC_KEYS).optional(),
     /** The picture of the video's character or place (mission 2, piste 6): the first frame of its filmed plans, so the same person or place carries over. */
@@ -225,10 +241,10 @@ export const storyboardSchema = z
     voice: z
       .object({
         pathname: z.string().max(255),
-        seconds: z.number().min(0).max(120),
+        seconds: z.number().min(0).max(CHAPTER_MAX_SECONDS),
         text: z.string().max(4000).optional(),
         /** Read plan by plan (rapport studio vidéo, piste 2): one file per plan that speaks, null for a silent one; `pathname` is then empty. */
-        lines: z.array(z.object({ pathname: z.string().max(255), seconds: z.number().min(0).max(60) }).nullable()).max(MAX_SCENES).optional(),
+        lines: z.array(z.object({ pathname: z.string().max(255), seconds: z.number().min(0).max(60) }).nullable()).max(CHAPTER_MAX_SCENES).optional(),
       })
       .optional(),
     /** « Sans voix off » (Ben, 11/12): otherwise the voice is read automatically from the words, and read again when they change. */
@@ -238,9 +254,11 @@ export const storyboardSchema = z
     /** The staging idea (Ben, 10/12): the treatment in one sentence and the tone. Absent on older videos. */
     concept: z.object({ treatment: z.string().trim().min(1).max(200), tone: z.enum(TONE_KEYS) }).optional(),
   })
-  .refine((s) => s.scenes[s.scenes.length - 1]?.type === "cta", { message: "La dernière scène est toujours l'appel à l'action." })
-  .refine((s) => s.scenes.filter((x) => x.type === "cta").length === 1, { message: "Un seul appel à l'action, à la fin." })
-  .refine((s) => totalSeconds(s) <= MAX_TOTAL_SECONDS, { message: `${MAX_TOTAL_SECONDS} secondes au plus en tout.` });
+  .refine((s) => s.scenes.length <= scenesLimit(s), { message: `${MAX_SCENES} scènes au plus (${CHAPTER_MAX_SCENES} pour un chapitre de vidéo longue).` })
+  // A chapter of a long video ends on the call to action only when it is the last one.
+  .refine((s) => (s.chapter && !s.chapter.finale ? true : s.scenes[s.scenes.length - 1]?.type === "cta"), { message: "La dernière scène est toujours l'appel à l'action." })
+  .refine((s) => s.scenes.filter((x) => x.type === "cta").length === (s.chapter && !s.chapter.finale ? 0 : 1), { message: "Un seul appel à l'action, à la fin (aucun dans un chapitre qui n'est pas le dernier)." })
+  .refine((s) => totalSeconds(s) <= secondsLimit(s), { message: `${MAX_TOTAL_SECONDS} secondes au plus en tout (${CHAPTER_MAX_SECONDS} pour un chapitre).` });
 export type Storyboard = z.infer<typeof storyboardSchema>;
 
 export function totalSeconds(storyboard: { scenes: Array<{ seconds: number }> }): number {
@@ -439,16 +457,19 @@ export function hasProductScene(storyboard: { scenes: Array<{ type: string }> })
 }
 
 /** The model's scenes as a valid storyboard: known types only, one CTA last, within the limits. */
-export function normalizeStoryboard(raw: RawScene[], fallbackUrl: string, cta?: { text: string; button: string }, concept?: { treatment: string; tone: string }): Storyboard | null {
+export function normalizeStoryboard(raw: RawScene[], fallbackUrl: string, cta?: { text: string; button: string }, concept?: { treatment: string; tone: string }, chapter?: Storyboard["chapter"]): Storyboard | null {
   const scenes = raw.map((s) => normalizeScene(s, fallbackUrl)).filter((s): s is Scene => s !== null);
-  const body = scenes.filter((s) => s.type !== "cta").slice(0, MAX_SCENES - 1);
+  const limits = { chapter };
+  // A chapter that is not the last one has no call to action: its last plan leads into the next chapter.
+  const withCta = !chapter || chapter.finale;
+  const body = scenes.filter((s) => s.type !== "cta").slice(0, scenesLimit(limits) - (withCta ? 1 : 0));
   const last = scenes.find((s) => s.type === "cta") ?? { type: "cta" as const, seconds: 3, text: cta?.text ?? "Faites le premier pas", button: cta?.button ?? "Je commence", url: cut(fallbackUrl, 48) };
-  const out: Scene[] = [...body, last];
+  const out: Scene[] = withCta ? [...body, last] : body;
   // Trim the body until the whole fits the length limit.
-  while (totalSeconds({ scenes: out }) > MAX_TOTAL_SECONDS && out.length > MIN_SCENES) out.splice(out.length - 2, 1);
+  while (totalSeconds({ scenes: out }) > secondsLimit(limits) && out.length > MIN_SCENES) out.splice(out.length - (withCta ? 2 : 1), 1);
   const tone = (TONE_KEYS as readonly string[]).includes(concept?.tone ?? "") ? (concept!.tone as Tone) : null;
   const treatment = cut(concept?.treatment, 200);
-  const parsed = storyboardSchema.safeParse({ scenes: out, ...(tone && treatment ? { concept: { treatment, tone } } : {}) });
+  const parsed = storyboardSchema.safeParse({ scenes: out, ...(chapter ? { chapter } : {}), ...(tone && treatment ? { concept: { treatment, tone } } : {}) });
   return parsed.success ? parsed.data : null;
 }
 

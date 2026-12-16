@@ -1,5 +1,5 @@
 import type { Scene, Storyboard } from "./storyboard";
-import { MAX_TOTAL_SECONDS, SCENE_MAX_SECONDS, totalSeconds } from "./storyboard";
+import { SCENE_MAX_SECONDS, secondsLimit, totalSeconds } from "./storyboard";
 
 /**
  * The voice-over (Ben, 09/12, lot 6): an animated video reads its own
@@ -93,12 +93,12 @@ export const secondsFor = (line: string): number => (line ? Math.ceil((words(lin
  * lengthened, up to 10 s; beyond that the voice runs on into the next plan.
  * The whole video stays within its 40 s. Pure, tested.
  */
-export function fitPlansToVoice<T extends Pick<Storyboard, "scenes">>(storyboard: T): T {
+export function fitPlansToVoice<T extends Pick<Storyboard, "scenes" | "chapter">>(storyboard: T): T {
   const staged = isStaged(storyboard);
   const wanted = storyboard.scenes.map((s) => Math.max(s.seconds, Math.min(SCENE_MAX_SECONDS, secondsFor(planLine(s, staged)))));
   const added = wanted.reduce((sum, w, i) => sum + w - storyboard.scenes[i]!.seconds, 0);
   if (!added) return storyboard;
-  const room = Math.max(0, MAX_TOTAL_SECONDS - totalSeconds(storyboard));
+  const room = Math.max(0, secondsLimit(storyboard) - totalSeconds(storyboard));
   const share = added > room ? room / added : 1;
   const scenes = storyboard.scenes.map((s, i) => {
     const seconds = Math.floor((s.seconds + (wanted[i]! - s.seconds) * share) * 2) / 2;
@@ -108,12 +108,12 @@ export function fitPlansToVoice<T extends Pick<Storyboard, "scenes">>(storyboard
 }
 
 /** The last plan lengthened so the video lasts `need` seconds, within 10 s a plan and 40 s in all. Pure. */
-export function lengthenLastPlan<T extends Pick<Storyboard, "scenes">>(storyboard: T, need: number): T {
+export function lengthenLastPlan<T extends Pick<Storyboard, "scenes" | "chapter">>(storyboard: T, need: number): T {
   const total = totalSeconds(storyboard);
   const last = storyboard.scenes.length - 1;
   if (last < 0 || need <= total) return storyboard;
   const s = storyboard.scenes[last]!;
-  const seconds = Math.min(SCENE_MAX_SECONDS, s.seconds + (MAX_TOTAL_SECONDS - total), Math.ceil((s.seconds + need - total) * 2) / 2);
+  const seconds = Math.min(SCENE_MAX_SECONDS, s.seconds + (secondsLimit(storyboard) - total), Math.ceil((s.seconds + need - total) * 2) / 2);
   return seconds > s.seconds ? { ...storyboard, scenes: storyboard.scenes.map((x, i) => (i === last ? { ...x, seconds } : x)) } : storyboard;
 }
 
@@ -222,14 +222,14 @@ const LINE_GAP = 0.15;
  * MiniMax), within 10 s a plan; the whole stays within the video's length,
  * the extra shared out as fitPlansToVoice does. Pure, tested.
  */
-export function fitPlansToLines<T extends Pick<Storyboard, "scenes">>(storyboard: T, lineSeconds: number[]): T {
+export function fitPlansToLines<T extends Pick<Storyboard, "scenes" | "chapter">>(storyboard: T, lineSeconds: number[]): T {
   const wanted = storyboard.scenes.map((s, i) => {
     const said = lineSeconds[i] ?? 0;
     return said > 0 ? Math.max(s.seconds, Math.min(SCENE_MAX_SECONDS, Math.ceil((LINE_DELAY + said + LINE_BREATH) * 2) / 2)) : s.seconds;
   });
   const added = wanted.reduce((sum, w, i) => sum + w - storyboard.scenes[i]!.seconds, 0);
   if (!added) return storyboard;
-  const room = Math.max(0, MAX_TOTAL_SECONDS - totalSeconds(storyboard));
+  const room = Math.max(0, secondsLimit(storyboard) - totalSeconds(storyboard));
   const share = added > room ? room / added : 1;
   const scenes = storyboard.scenes.map((s, i) => {
     const seconds = Math.floor((s.seconds + (wanted[i]! - s.seconds) * share) * 2) / 2;
