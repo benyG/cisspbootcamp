@@ -14,7 +14,9 @@ import { findClient, issueCode, revokeClient } from "@/lib/mcp/oauth-server";
 import { setAggregateClient } from "@/lib/mcp/aggregate-access";
 import { prisma } from "@/lib/db";
 import { DEFAULT_DAILY_CAP, LEVELS, type Level, MAX_DAILY_CAP, chosenLevel } from "@/lib/mcp/delegation";
-import { loadDelegation, saveDelegation } from "@/lib/mcp/delegation-server";
+import { LOWERED_KEY, loadDelegation, saveDelegation } from "@/lib/mcp/delegation-server";
+import { confirmEnrollment, disableApproval, startEnrollment } from "@/lib/mcp/approval";
+import { qrSvg } from "@/lib/qr";
 import { REQUEST_KINDS, decideRequest } from "@/lib/mcp/requests";
 import { editRequest } from "@/lib/mcp/request-edit";
 import { setEmailSupervisor } from "@/lib/mcp/email-supervision";
@@ -93,9 +95,48 @@ export async function saveDelegationAction(formData: FormData) {
   const before = await loadDelegation();
   const saved = await saveDelegation({ levels: Object.fromEntries(Object.entries(levels).filter(([, l]) => l !== "ben")), dailyCap });
   await prisma.actionLog.create({ data: { type: "mcp_delegation_saved", payload: { before, after: saved } } });
+  // Ben has seen the levels brought down on 16/12: the notice goes.
+  await prisma.siteSetting.deleteMany({ where: { key: LOWERED_KEY } }).catch(() => undefined);
   revalidatePath("/admin/mcp/delegation");
   const delegated = Object.keys(saved.levels).length;
   redirect("/admin/mcp/delegation?ok=" + encodeURIComponent(delegated ? `Délégation enregistrée : ${delegated} type${delegated > 1 ? "s" : ""} de demande délégué${delegated > 1 ? "s" : ""}, ${saved.dailyCap} par jour au plus.` : "Délégation enregistrée : tout passe par vous."));
+}
+
+export type EnrollmentState = { secret: string; qr: string } | { error: string } | null;
+
+/**
+ * « Activer » / « Réinitialiser » the code validation (VALIDATION-CONVERSATION §3.1):
+ * a new secret, returned once to this page (never in a URL), as a QR code and
+ * in clear. It approves nothing until Ben types a first code from it.
+ */
+export async function startApprovalAction(): Promise<EnrollmentState> {
+  await requireAdmin();
+  try {
+    const { secret, uri } = await startEnrollment("Prise MCP");
+    return { secret, qr: qrSvg(uri) };
+  } catch (error) {
+    console.error("[mcp] approval enrollment", error instanceof Error ? error.message : error);
+    return { error: "Impossible de créer le code : la clé de chiffrement du serveur (GOOGLE_TOKEN_ENCRYPTION_KEY) manque ou est invalide." };
+  }
+}
+
+const delegationPage = (key: "ok" | "erreur", text: string) => redirect(`/admin/mcp/delegation?${key}=${encodeURIComponent(text)}#code`);
+
+export async function confirmApprovalAction(formData: FormData) {
+  await requireAdmin();
+  const code = z.string().trim().regex(/^\d{6}$/).safeParse(formData.get("code"));
+  if (!code.success) delegationPage("erreur", "Tapez les 6 chiffres affichés par l’application.");
+  const out = await confirmEnrollment(code.data!);
+  revalidatePath("/admin/mcp/delegation");
+  if (!out.ok) delegationPage("erreur", out.error);
+  delegationPage("ok", "Validation par code activée : vos agents peuvent maintenant vous demander votre code pour les demandes « Avec mon oui ».");
+}
+
+export async function disableApprovalAction() {
+  await requireAdmin();
+  await disableApproval();
+  revalidatePath("/admin/mcp/delegation");
+  delegationPage("ok", "Validation par code désactivée : les demandes « Avec mon oui » attendent votre clic dans Demandes.");
 }
 
 /** « Blog et SEO » (Ben, 11/12/2026): who may read, write, publish… on which blog. Effective at the agent's next call. */
