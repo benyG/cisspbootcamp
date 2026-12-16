@@ -27,3 +27,25 @@ export async function saveSceneStill(animationId: number, storyboard: Storyboard
   if (!response.ok || !result?.imageId) throw new Error(result?.error ?? `Enregistrement refusé (${response.status}).`);
   return { imageId: result.imageId };
 }
+
+/**
+ * Every plan of an animation as a small JPEG (rapport studio vidéo, piste 8),
+ * drawn in the browser as the video shows it settled, for the audit that
+ * looks at the pictures. Small on purpose: enough to judge a frame.
+ */
+export async function sceneThumbnails(storyboard: Storyboard, brandKit: MotionKit, format: MotionFormat, longSide = 640): Promise<string[]> {
+  // The brand's own faces, logos and mascot (#193), so another brand's frames are judged as they will be seen.
+  const kit = await prepareKit(brandKit);
+  const { width, height } = MOTION_FORMATS[format];
+  const scale = longSide / Math.max(width, height);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Ce navigateur ne sait pas dessiner les images.");
+  return storyboard.scenes.map((_, i) => {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    drawSceneStill(ctx, storyboard, kit, canvas.width, canvas.height, i);
+    return canvas.toDataURL("image/jpeg", 0.72);
+  });
+}

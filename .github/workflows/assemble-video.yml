@@ -1,0 +1,51 @@
+# Assembly of a long video (mission 2, piste 10), started by the app once every
+# chapter is rendered (lib/marketing/motion/long-server.ts advanceLongVideo).
+# The chapters are put end to end without re-encoding (ffmpeg concat, stream copy).
+name: Assemble long video
+
+on:
+  workflow_dispatch:
+    inputs:
+      long_video_id:
+        description: "Long video id"
+        required: true
+      app_url:
+        description: "The app's address (set by the app)"
+        required: true
+      token:
+        description: "Assembly token, valid 90 minutes (set by the app)"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: assemble-video-${{ inputs.long_video_id }}
+  cancel-in-progress: true
+
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/assemble-video.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Assemble and upload
+        env:
+          LONG_VIDEO_ID: ${{ inputs.long_video_id }}
+          APP_URL: ${{ inputs.app_url }}
+          ASSEMBLY_TOKEN: ${{ inputs.token }}
+        run: |
+          echo "::add-mask::$ASSEMBLY_TOKEN"
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          mkdir -p "$RUNNER_TEMP/assemble" && cp scripts/assemble-video.mjs "$RUNNER_TEMP/assemble/"
+          cd "$RUNNER_TEMP/assemble"
+          npm init -y >/dev/null
+          npm pkg set type=module >/dev/null
+          npm install --no-audit --no-fund @vercel/blob@2 >/dev/null
+          node assemble-video.mjs

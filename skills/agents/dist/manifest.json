@@ -10,8 +10,8 @@
     "agent": "strategist",
     "version": "1.0.0",
     "file": "cisspbootcamp-strategist-1.0.0.zip",
-    "sha256": "4bd2f309eba1e67fd1d43d992dc6a2365139e750d018845292c255325c0bd50f",
-    "bytes": 4743
+    "sha256": "e2e4af4989eaffec819d974af82301d0c5bac1f06210a0002ce4827ff1126f4d",
+    "bytes": 5236
   },
   {
     "agent": "copywriter",
@@ -31,7 +31,7 @@
     "agent": "videographer",
     "version": "1.0.0",
     "file": "cisspbootcamp-videographer-1.0.0.zip",
-    "sha256": "5d94822276321a362121930a1e2753c9a4db7950228633d83c0b736ce4ceb5bf",
-    "bytes": 5306
+    "sha256": "53025fb6ed0857ac6214ce4a1311eecff657f13161e18418e54227992eb5089c",
+    "bytes": 10916
   }
 ]

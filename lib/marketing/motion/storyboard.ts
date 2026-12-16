@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { MUSIC_KEYS } from "./music";
+import { MUSIC_KEYS, type MusicKey } from "./music";
 import { PRODUCT_SCENE_TYPES, type ProductSceneType } from "./product-scenes";
 import { TRANSITIONS } from "./style";
 
@@ -23,12 +23,28 @@ export const SCENE_MIN_SECONDS = 1;
 export const SCENE_MAX_SECONDS = 10;
 /** Longest animation, in seconds (TikTok and statuses: short wins). */
 export const MAX_TOTAL_SECONDS = 40;
+/**
+ * A chapter of a long video (mission 2, piste 10): the only storyboards
+ * allowed more plans and more time, so a short stays short.
+ */
+export const CHAPTER_MAX_SCENES = 30;
+export const CHAPTER_MAX_SECONDS = 150;
+
+/** The plan and time limits of a storyboard: a chapter's, or a short's. Pure. */
+export function scenesLimit(storyboard: { chapter?: unknown }): number {
+  return storyboard.chapter ? CHAPTER_MAX_SCENES : MAX_SCENES;
+}
+export function secondsLimit(storyboard: { chapter?: unknown }): number {
+  return storyboard.chapter ? CHAPTER_MAX_SECONDS : MAX_TOTAL_SECONDS;
+}
 
 /** Output sizes: vertical for TikTok and statuses, square for groups, portrait for LinkedIn. */
 export const MOTION_FORMATS = {
   vertical: { label: "Vertical 9:16 (TikTok, statuts)", width: 1080, height: 1920 },
   square: { label: "Carré 1:1 (groupes WhatsApp)", width: 1080, height: 1080 },
   portrait: { label: "Portrait 4:5 (LinkedIn)", width: 1080, height: 1350 },
+  /** Rapport studio vidéo, piste 5 : YouTube and wide screens. */
+  landscape: { label: "Horizontal 16:9 (YouTube)", width: 1920, height: 1080 },
 } as const;
 export type MotionFormat = keyof typeof MOTION_FORMATS;
 export const MOTION_FORMAT_KEYS = Object.keys(MOTION_FORMATS) as [MotionFormat, ...MotionFormat[]];
@@ -62,6 +78,7 @@ export const SCENE_TYPES = {
   draft: "Brouillon à valider : l'objet que l'outil a préparé (une seule réponse lisible, title = de quoi il s'agit), puis son état dans un badge distinct (label, ex. « À valider ») ; caption facultative",
   shot: "Plan filmé au premier plan : un plan MiniMax plein cadre où un geste ou une réaction porte la scène, avec au plus une courte ligne à l'écran (caption)",
   cta: "Appel à l'action : la phrase, le bouton et l'adresse du site (toujours la dernière scène)",
+  free: "Scène libre : une animation dessinée sur mesure pour ce moment (un schéma, une carte, un objet qui se construit élément par élément au rythme de la voix), seulement quand aucun autre type ne montre l'idée ; text = la phrase courte à l'écran, see = ce que l'animation montre, élément par élément, et à quel mot de la voix chacun apparaît",
 } as const;
 
 /**
@@ -123,6 +140,8 @@ export const beatSchema = z.object({
   action: z.string().trim().max(200).default(""),
   /** What the viewer discovers. */
   reveal: z.string().trim().max(160).default(""),
+  /** What the viewer must see at this moment, and why, in the writer's own words (rapport studio vidéo, piste 3). */
+  see: z.string().trim().max(200).optional(),
   /** Why we cut at the end of this plan. */
   cut: z.enum(CUT_KEYS).optional(),
 });
@@ -135,9 +154,24 @@ export const audioSchema = z.object({
 });
 export type PlanAudio = z.infer<typeof audioSchema>;
 
+/**
+ * How the camera moves over a still picture (mission 2, piste 6): a push in,
+ * a pull out, a pan to the left or the right, a rise. A still is never shown
+ * frozen.
+ */
+export const CAMERA_MOVES = ["push", "pull", "pan_left", "pan_right", "rise"] as const;
+export type CameraMove = (typeof CAMERA_MOVES)[number];
+
 const base = {
   seconds: z.number().min(SCENE_MIN_SECONDS).max(SCENE_MAX_SECONDS),
   clip: z.number().int().positive().nullable().optional(),
+  /** A still picture of the studio (generated, or from a free bank with its licence), moved by the camera; a clip wins over it. */
+  image: z.number().int().positive().nullable().optional(),
+  move: z.enum(CAMERA_MOVES).optional(),
+  /** light: the picture carries the plan, the brand veil is lighter. */
+  veil: z.enum(["light"]).optional(),
+  /** The mood the music switches to from this plan (a turn in the story, a new chapter), crossfaded (piste 11). */
+  music: z.enum(MUSIC_KEYS).optional(),
   shot: z.string().trim().max(SHOT_MAX).optional(),
   beat: beatSchema.optional(),
   /** How this plan comes in, when set by hand; otherwise from the previous plan's cut reason, then from the seed. */
@@ -171,6 +205,8 @@ export const sceneSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("draft"), ...base, title: text(45), text: text(160), label: text(24), caption: z.string().trim().max(80).default("") }),
   z.object({ type: z.literal("shot"), ...base, caption: z.string().trim().max(60).default("") }),
   z.object({ type: z.literal("cta"), ...base, text: text(70), button: text(26), url: text(48) }),
+  // A plan whose drawing Claude codes (mission 2, piste 12); without its code, or if it fails, a template draws it.
+  z.object({ type: z.literal("free"), ...base, text: text(110), keyword: z.string().trim().max(40).default(""), code: z.string().max(8000).default("") }),
   // The product scenes (product-scenes.ts): only for a brand whose kit lists them.
   z.object({ type: z.literal("fan"), ...base, title: text(45), items: z.array(text(30)).min(2).max(3), rows: z.array(text(16)).min(2).max(3), caption: z.string().trim().max(50).default(""), label: z.string().trim().max(18).default("") }),
   z.object({ type: z.literal("graph"), ...base, title: text(45), label: text(18), items: z.array(text(26)).min(3).max(4), caption: z.string().trim().max(80).default("") }),
@@ -189,9 +225,13 @@ export type Scene = z.infer<typeof sceneSchema>;
 
 export const storyboardSchema = z
   .object({
-    scenes: z.array(sceneSchema).min(MIN_SCENES, `${MIN_SCENES} scènes au moins.`).max(MAX_SCENES, `${MAX_SCENES} scènes au plus.`),
+    scenes: z.array(sceneSchema).min(MIN_SCENES, `${MIN_SCENES} scènes au moins.`).max(CHAPTER_MAX_SCENES, `${CHAPTER_MAX_SCENES} scènes au plus.`),
+    /** A chapter of a long video (piste 10): its place, and whether it is the last one (the only one with the call to action). */
+    chapter: z.object({ index: z.number().int().min(0).max(20), count: z.number().int().min(1).max(20), title: z.string().trim().min(1).max(80), finale: z.boolean() }).optional(),
     /** Royalty-free music composed by the app (lib/marketing/motion/music.ts); absent = none. */
     music: z.enum(MUSIC_KEYS).optional(),
+    /** The picture of the video's character or place (mission 2, piste 6): the first frame of its filmed plans, so the same person or place carries over. */
+    cast: z.number().int().positive().nullable().optional(),
     /**
      * The video's style seed (Ben, 05/12): it draws the background, the
      * transitions, the text entrances and the variants of every scene, so no
@@ -201,15 +241,27 @@ export const storyboardSchema = z
     /** Sound cues on the animation's events (Ben, 08/12: whooshes, ticks, a chime), mixed under the music. Absent = none. */
     sfx: z.boolean().optional(),
     /** The voice-over (lot 6): an MP3 in private storage, read by the render and mixed over the music. Absent = none. */
-    voice: z.object({ pathname: z.string().max(255), seconds: z.number().min(0).max(120), text: z.string().max(4000).optional() }).optional(),
+    voice: z
+      .object({
+        pathname: z.string().max(255),
+        seconds: z.number().min(0).max(CHAPTER_MAX_SECONDS),
+        text: z.string().max(4000).optional(),
+        /** Read plan by plan (rapport studio vidéo, piste 2): one file per plan that speaks, null for a silent one; `pathname` is then empty. */
+        lines: z.array(z.object({ pathname: z.string().max(255), seconds: z.number().min(0).max(60) }).nullable()).max(CHAPTER_MAX_SCENES).optional(),
+      })
+      .optional(),
     /** « Sans voix off » (Ben, 11/12): otherwise the voice is read automatically from the words, and read again when they change. */
     noVoice: z.boolean().optional(),
+    /** Captions burned in, timed on the voice (rapport studio vidéo, piste 5); the layout leaves them their band. Absent = none. */
+    subtitles: z.boolean().optional(),
     /** The staging idea (Ben, 10/12): the treatment in one sentence and the tone. Absent on older videos. */
     concept: z.object({ treatment: z.string().trim().min(1).max(200), tone: z.enum(TONE_KEYS) }).optional(),
   })
-  .refine((s) => s.scenes[s.scenes.length - 1]?.type === "cta", { message: "La dernière scène est toujours l'appel à l'action." })
-  .refine((s) => s.scenes.filter((x) => x.type === "cta").length === 1, { message: "Un seul appel à l'action, à la fin." })
-  .refine((s) => totalSeconds(s) <= MAX_TOTAL_SECONDS, { message: `${MAX_TOTAL_SECONDS} secondes au plus en tout.` });
+  .refine((s) => s.scenes.length <= scenesLimit(s), { message: `${MAX_SCENES} scènes au plus (${CHAPTER_MAX_SCENES} pour un chapitre de vidéo longue).` })
+  // A chapter of a long video ends on the call to action only when it is the last one.
+  .refine((s) => (s.chapter && !s.chapter.finale ? true : s.scenes[s.scenes.length - 1]?.type === "cta"), { message: "La dernière scène est toujours l'appel à l'action." })
+  .refine((s) => s.scenes.filter((x) => x.type === "cta").length === (s.chapter && !s.chapter.finale ? 0 : 1), { message: "Un seul appel à l'action, à la fin (aucun dans un chapitre qui n'est pas le dernier)." })
+  .refine((s) => totalSeconds(s) <= secondsLimit(s), { message: `${MAX_TOTAL_SECONDS} secondes au plus en tout (${CHAPTER_MAX_SECONDS} pour un chapitre).` });
 export type Storyboard = z.infer<typeof storyboardSchema>;
 
 export function totalSeconds(storyboard: { scenes: Array<{ seconds: number }> }): number {
@@ -232,7 +284,7 @@ export function displayUrl(url: string): string {
  * every field), turned here into the typed scene. Lengths are clipped and
  * the CTA forced last, so a slightly long answer still makes a valid video.
  */
-export type RawScene = { type: string; seconds: number; text: string; keyword: string; value: string; label: string; title: string; items: string[]; caption: string; heading: string; rows: string[]; button: string; url: string; cells?: Array<{ label: string; likelihood: number; impact: number }>; trend?: string; answer?: number; shot?: string; action?: string; reveal?: string; cut?: string; voice?: string; silence?: boolean; transition?: string };
+export type RawScene = { type: string; seconds: number; text: string; keyword: string; value: string; label: string; title: string; items: string[]; caption: string; heading: string; rows: string[]; button: string; url: string; cells?: Array<{ label: string; likelihood: number; impact: number }>; trend?: string; answer?: number; shot?: string; action?: string; reveal?: string; see?: string; cut?: string; voice?: string; silence?: boolean; transition?: string; mood?: string };
 
 const cut = (value: string | undefined, max: number) => {
   const v = (value ?? "").trim().replace(/\s+/g, " ");
@@ -250,16 +302,21 @@ export function normalizeScene(raw: RawScene, fallbackUrl: string): Scene | null
   // Staging, when the model wrote it: kept word for word (clipped to the limits).
   const action = cut(raw.action, 200);
   const reveal = cut(raw.reveal, 160);
+  const see = cut(raw.see, 200);
   const reason = (CUT_KEYS as readonly string[]).includes(raw.cut ?? "") ? (raw.cut as CutReason) : undefined;
-  if (action || reveal || reason) out.beat = { action, reveal, ...(reason ? { cut: reason } : {}) };
+  if (action || reveal || reason || see) out.beat = { action, reveal, ...(see ? { see } : {}), ...(reason ? { cut: reason } : {}) };
   if (raw.voice !== undefined || raw.silence) out.audio = { line: raw.silence ? "" : cut(raw.voice, 200), silence: Boolean(raw.silence) };
   if ((TRANSITIONS as readonly string[]).includes(raw.transition ?? "")) out.transition = raw.transition as Scene["transition"];
+  // A turn in the story: the music changes mood from this plan (piste 11).
+  if (raw.mood && raw.mood !== "none" && (MUSIC_KEYS as readonly string[]).includes(raw.mood)) out.music = raw.mood as MusicKey;
   return out;
 }
 
 function typedScene(raw: RawScene, fallbackUrl: string): Scene | null {
   const seconds = clampSeconds(raw.seconds);
   switch (raw.type) {
+    case "free":
+      return { type: "free", seconds, text: cut(raw.text, 110) || cut(raw.see, 110) || "…", keyword: cut(raw.keyword, 40), code: "" };
     case "hook":
       return raw.text?.trim() ? { type: "hook", seconds, text: cut(raw.text, 70), keyword: cut(raw.keyword, 40) } : null;
     case "statement":
@@ -405,22 +462,30 @@ export function hasProductScene(storyboard: { scenes: Array<{ type: string }> })
 }
 
 /** The model's scenes as a valid storyboard: known types only, one CTA last, within the limits. */
-export function normalizeStoryboard(raw: RawScene[], fallbackUrl: string, cta?: { text: string; button: string }, concept?: { treatment: string; tone: string }): Storyboard | null {
+export function normalizeStoryboard(raw: RawScene[], fallbackUrl: string, cta?: { text: string; button: string }, concept?: { treatment: string; tone: string }, chapter?: Storyboard["chapter"]): Storyboard | null {
   const scenes = raw.map((s) => normalizeScene(s, fallbackUrl)).filter((s): s is Scene => s !== null);
-  const body = scenes.filter((s) => s.type !== "cta").slice(0, MAX_SCENES - 1);
+  const limits = { chapter };
+  // A chapter that is not the last one has no call to action: its last plan leads into the next chapter.
+  const withCta = !chapter || chapter.finale;
+  const body = scenes.filter((s) => s.type !== "cta").slice(0, scenesLimit(limits) - (withCta ? 1 : 0));
   const last = scenes.find((s) => s.type === "cta") ?? { type: "cta" as const, seconds: 3, text: cta?.text ?? "Faites le premier pas", button: cta?.button ?? "Je commence", url: cut(fallbackUrl, 48) };
-  const out: Scene[] = [...body, last];
+  const out: Scene[] = withCta ? [...body, last] : body;
   // Trim the body until the whole fits the length limit.
-  while (totalSeconds({ scenes: out }) > MAX_TOTAL_SECONDS && out.length > MIN_SCENES) out.splice(out.length - 2, 1);
+  while (totalSeconds({ scenes: out }) > secondsLimit(limits) && out.length > MIN_SCENES) out.splice(out.length - (withCta ? 2 : 1), 1);
   const tone = (TONE_KEYS as readonly string[]).includes(concept?.tone ?? "") ? (concept!.tone as Tone) : null;
   const treatment = cut(concept?.treatment, 200);
-  const parsed = storyboardSchema.safeParse({ scenes: out, ...(tone && treatment ? { concept: { treatment, tone } } : {}) });
+  const parsed = storyboardSchema.safeParse({ scenes: out, ...(chapter ? { chapter } : {}), ...(tone && treatment ? { concept: { treatment, tone } } : {}) });
   return parsed.success ? parsed.data : null;
 }
 
 /** The clips a storyboard plays, once each, in order. */
 export function clipIds(storyboard: { scenes: Array<{ clip?: number | null }> }): number[] {
   return [...new Set(storyboard.scenes.map((s) => s.clip).filter((c): c is number => typeof c === "number"))];
+}
+
+/** The still pictures a storyboard shows (a scene whose clip plays shows its clip instead). */
+export function imageIds(storyboard: { scenes: Array<{ clip?: number | null; image?: number | null }>; cast?: number | null }): number[] {
+  return [...new Set(storyboard.scenes.filter((s) => !s.clip).map((s) => s.image).filter((c): c is number => typeof c === "number"))];
 }
 
 /** How many MiniMax shots a storyboard may ask for at once (each one is a paid 6-second clip). */

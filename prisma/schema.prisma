@@ -907,11 +907,29 @@ model MarketingAnimation {
   clips             MarketingVideo[]
   /// The mission when the video is made for another brand (production-mission.v1); kind is then "ext".
   mission           ProductionMission?
+  /// The blog article the short tells (rapport studio vidéo, piste 4): its call to action leads to it.
+  blogPostId        Int?             @map("blog_post_id")
+  blogPost          BlogPost?        @relation(fields: [blogPostId], references: [id], onDelete: SetNull)
+  /// The stored charter of the brand it is made for, outside a mission (mission 2, piste 0); kind is then "ext".
+  brandVersionId    Int?             @map("brand_version_id")
+  brandVersion      BrandVersion?    @relation(fields: [brandVersionId], references: [id], onDelete: Restrict)
+  images            StudioImage[]
+  /// The sourced notes of a video made from a request (mission 2, piste 9): { request, link, notes[], at }, editable before the render.
+  research          Json?
+  /// A chapter of a long video (mission 2, piste 10): the long video, and its place.
+  longVideoId       Int?             @map("long_video_id")
+  longVideo         LongVideo?       @relation(fields: [longVideoId], references: [id], onDelete: Cascade)
+  chapterIndex      Int?             @map("chapter_index")
+  /// The publication prepared by the studio (mission 2, piste 13): texts per network, credits, checks, validation and its result.
+  publication       Json?
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@index([postId])
+  @@index([blogPostId])
+  @@index([brandVersionId])
+  @@index([longVideoId])
   @@index([createdAt])
   @@map("marketing_animations")
 }
@@ -1594,6 +1612,8 @@ model BlogPost {
   /// Sent by an agent with its creation: the same key twice returns the same article (no duplicate on a retry).
   idempotencyKey String? @unique @map("idempotency_key") @db.VarChar(80)
   revisions   BlogPostRevision[]
+  /// The shorts that tell this article (rapport studio vidéo, piste 4).
+  animations  MarketingAnimation[]
   createdAt   DateTime  @default(now()) @map("created_at")
   updatedAt   DateTime  @updatedAt @map("updated_at")
 
@@ -1668,3 +1688,184 @@ model ProductionMission {
   @@map("production_missions")
 }
 
+
+/// A brand the studio produces for (mission 2, piste 0): this platform's own
+/// (cissp, ia) or another one, created here or received with a mission. Its
+/// charter is stored once, versioned, and read by every production.
+model Brand {
+  id              Int            @id @default(autoincrement())
+  /// brand_id of its charter (brand-kit.v1).
+  brandId         String         @unique @map("brand_id") @db.VarChar(40)
+  label           String         @db.VarChar(80)
+  /// The version every new production uses; null until one is approved.
+  activeVersionId Int?           @unique @map("active_version_id")
+  activeVersion   BrandVersion?  @relation("ActiveBrandVersion", fields: [activeVersionId], references: [id], onDelete: SetNull)
+  /// Publishable facts for productions outside a mission (production-mission.v1 fact shape).
+  facts           Json?
+  versions        BrandVersion[] @relation("BrandVersions")
+  createdAt       DateTime       @default(now()) @map("created_at")
+  updatedAt       DateTime       @updatedAt @map("updated_at")
+
+  @@map("brands")
+}
+
+/// One version of a brand's charter: the brand-kit.v1 as imported (its
+/// fingerprint computed on it) and the studio profile beside it.
+model BrandVersion {
+  id          Int                  @id @default(autoincrement())
+  brandRef    Int                  @map("brand_ref")
+  brand       Brand                @relation("BrandVersions", fields: [brandRef], references: [id], onDelete: Cascade)
+  activeOf    Brand?               @relation("ActiveBrandVersion")
+  /// version of the kit (SemVer).
+  version     String               @db.VarChar(40)
+  /// Canonical sha256 of the kit as imported (brand_kit_sha256).
+  sha256      String               @db.Char(64)
+  kit         Json
+  /// The studio profile (motion profile and studio settings), outside the EBOS contract.
+  profile     Json?
+  /// pending (waiting for Ben), approved, refused.
+  status      String               @default("pending") @db.VarChar(12)
+  /// admin, mcp:<client>, or mission:<mission_id>.
+  createdBy   String               @map("created_by") @db.VarChar(80)
+  approvedAt  DateTime?            @map("approved_at")
+  animations  MarketingAnimation[]
+  createdAt   DateTime             @default(now()) @map("created_at")
+
+  @@unique([brandRef, sha256])
+  @@map("brand_versions")
+}
+
+/// One topic idea of a brand's bank (mission 2, piste 1): collected from
+/// its search data, Google Trends, its RSS feeds, the news or an agent, and
+/// kept, whatever is made of it. A post or a video may come from it later.
+model Topic {
+  id        Int       @id @default(autoincrement())
+  /// brand_id (cissp, ia, or a stored brand).
+  brandId   String    @map("brand_id") @db.VarChar(40)
+  title     String    @db.VarChar(200)
+  /// Why it matters to the brand's audience, and the bridge to the brand when there is one.
+  angle     String    @db.Text
+  /// seo | trends | rss | news | watch | copywriter | manual
+  source    String    @db.VarChar(16)
+  /// [{ title, url, published? }]: only addresses the collection actually read.
+  sources   Json
+  /// 0 to 100: relevance, demand and freshness together.
+  score     Int       @default(0)
+  /// none | light | strong: the product orientation it suggests.
+  orientation String  @default("light") @db.VarChar(8)
+  /// new | kept | used | dropped | archived
+  status    String    @default("new") @db.VarChar(10)
+  pinned    Boolean   @default(false)
+  /// sha256 of the normalised title: the same idea is kept once per brand.
+  titleKey  String    @map("title_key") @db.Char(64)
+  /// [{ kind: post | video | article, id }]: what was made of it.
+  uses      Json?
+  /// admin, cron, or mcp:<client>.
+  createdBy String    @map("created_by") @db.VarChar(80)
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  @@unique([brandId, titleKey])
+  @@index([brandId, status, score])
+  @@map("topics")
+}
+
+/// An RSS or Atom feed a brand's topic collection reads (chosen by Ben).
+model TopicFeed {
+  id            Int       @id @default(autoincrement())
+  brandId       String    @map("brand_id") @db.VarChar(40)
+  url           String    @db.VarChar(500)
+  label         String    @db.VarChar(120)
+  active        Boolean   @default(true)
+  lastFetchedAt DateTime? @map("last_fetched_at")
+  lastError     String?   @map("last_error") @db.VarChar(300)
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  @@unique([brandId, url])
+  @@map("topic_feeds")
+}
+
+/// A still picture of a video (mission 2, piste 6): generated by MiniMax
+/// with the brand's charter, or taken from a free bank (Openverse, Wikimedia
+/// Commons) with its author and licence, shown in the admin and credited.
+model StudioImage {
+  id           Int                 @id @default(autoincrement())
+  animationId  Int?                @map("animation_id")
+  animation    MarketingAnimation? @relation(fields: [animationId], references: [id], onDelete: Cascade)
+  brandId      String              @map("brand_id") @db.VarChar(40)
+  /// minimax | openverse | wikimedia
+  origin       String              @db.VarChar(12)
+  title        String              @db.VarChar(200)
+  author       String?             @db.VarChar(200)
+  /// The licence as its bank names it (CC0, CC BY 4.0, Public domain…), or « Généré par IA ».
+  licence      String              @db.VarChar(60)
+  licenceUrl   String?             @map("licence_url") @db.VarChar(300)
+  /// The image's page at its bank (for the credit).
+  sourceUrl    String?             @map("source_url") @db.VarChar(500)
+  /// The prompt, for a generated picture.
+  prompt       String?             @db.Text
+  blobPathname String              @map("blob_pathname") @db.VarChar(255)
+  contentType  String              @map("content_type") @db.VarChar(40)
+  createdAt    DateTime            @default(now()) @map("created_at")
+
+  @@index([animationId])
+  @@map("studio_images")
+}
+
+/// A long video (mission 2, piste 10): 5 to 15 minutes in 16:9 for YouTube.
+/// Its chapter plan, its research, its estimate said before the launch; its
+/// chapters are animations of their own, rendered one by one, then put end to
+/// end without re-encoding.
+model LongVideo {
+  id            Int                  @id @default(autoincrement())
+  /// cissp, ia, or a stored brand.
+  brandId       String               @map("brand_id") @db.VarChar(40)
+  title         String               @db.VarChar(120)
+  /// { request, orientation, seconds, cohortId, chapters: [{ title, summary, seconds }] }
+  plan          Json
+  /// The research behind it (same shape as an animation's).
+  research      Json?
+  /// { parts: [{ what, usd }], knownUsd, complete }
+  estimate      Json
+  /// planned | written | rendering | assembling | ready | failed
+  status        String               @default("planned") @db.VarChar(12)
+  error         String?              @db.VarChar(300)
+  /// When the cost was accepted (by Ben, or by an agent within the budget).
+  acceptedAt    DateTime?            @map("accepted_at")
+  acceptedBy    String?              @map("accepted_by") @db.VarChar(80)
+  /// The assembled MP4, private Blob.
+  blobPathname  String?              @map("blob_pathname") @db.VarChar(255)
+  /// The chapters for the YouTube description, from their real lengths.
+  youtubeChapters String?            @map("youtube_chapters") @db.Text
+  /// The publication prepared by the studio (piste 13): texts per network, credits, validation and its result.
+  publication   Json?
+  createdBy     String               @map("created_by") @db.VarChar(80)
+  chapters      MarketingAnimation[]
+  createdAt     DateTime             @default(now()) @map("created_at")
+  updatedAt     DateTime             @updatedAt @map("updated_at")
+
+  @@map("long_videos")
+}
+
+/// A brand's account on a network the studio publishes to (mission 2,
+/// piste 14): YouTube, TikTok or Instagram, connected once by Ben with the
+/// network's consent; its tokens sealed (AES, GOOGLE_TOKEN_ENCRYPTION_KEY).
+model SocialConnection {
+  id           Int       @id @default(autoincrement())
+  brandId      String    @map("brand_id") @db.VarChar(40)
+  /// youtube | tiktok | instagram
+  network      String    @db.VarChar(12)
+  /// The account's name as the network shows it (a channel, a handle).
+  account      String    @db.VarChar(160)
+  tokenSealed  String    @map("token_sealed") @db.Text
+  refreshSealed String?  @map("refresh_sealed") @db.Text
+  expiresAt    DateTime? @map("expires_at")
+  /// The network's ids (channel id, open_id, Instagram user id…).
+  meta         Json?
+  connectedAt  DateTime  @default(now()) @map("connected_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  @@unique([brandId, network])
+  @@map("social_connections")
+}

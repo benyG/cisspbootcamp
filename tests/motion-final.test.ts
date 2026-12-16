@@ -108,10 +108,13 @@ describe("saving reads the voice-over (Ben, 11/12)", () => {
   it("reads new words at once, and not again when they did not change", async () => {
     const stored = live();
     await updateAnimation(30, { storyboard: words });
-    expect(minimax.generateSpeech).toHaveBeenCalledTimes(1);
-    expect(stored().voice).toMatchObject({ seconds: 9, text: expect.stringContaining("Un compte rétabli") });
-    await updateAnimation(30, { storyboard: { ...words, voice: stored().voice } });
-    expect(minimax.generateSpeech).toHaveBeenCalledTimes(1);
+    // Read plan by plan (rapport studio vidéo, piste 2): one reading per plan that speaks.
+    const calls = minimax.generateSpeech.mock.calls.length;
+    expect(calls).toBe(words.scenes.length);
+    expect(stored().voice).toMatchObject({ pathname: "", text: expect.stringContaining("Un compte rétabli") });
+    expect(stored().voice?.lines).toHaveLength(words.scenes.length);
+    await updateAnimation(30, { storyboard: { ...stored(), voice: stored().voice } });
+    expect(minimax.generateSpeech).toHaveBeenCalledTimes(calls);
   });
 
   it("drops the voice and reads nothing when « Sans voix off » is chosen", async () => {

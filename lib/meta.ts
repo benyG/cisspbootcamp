@@ -62,6 +62,18 @@ async function post<T>(path: string, params: Record<string, string>, what: strin
   return (await response.json()) as T;
 }
 
+/**
+ * The Pages (and their Instagram accounts) a Facebook consent gives, with a
+ * long-lived Page token, for another redirect address (a brand's own
+ * Instagram connection, piste 14). Nothing is stored here.
+ */
+export async function metaPagesFromCode(code: string, redirectUri: string): Promise<MetaPage[]> {
+  const short = await get<{ access_token: string }>("/oauth/access_token", { client_id: env.META_APP_ID, client_secret: env.META_APP_SECRET, redirect_uri: redirectUri, code }, "Échange du code Facebook");
+  const long = await get<{ access_token: string }>("/oauth/access_token", { grant_type: "fb_exchange_token", client_id: env.META_APP_ID, client_secret: env.META_APP_SECRET, fb_exchange_token: short.access_token }, "Jeton longue durée");
+  const pages = await get<{ data: MetaPage[] }>("/me/accounts", { fields: "id,name,access_token,instagram_business_account{id,username}", access_token: long.access_token }, "Liste des Pages");
+  return pages.data ?? [];
+}
+
 /** Code → user token → long-lived user token → the Page (and its Instagram), stored sealed. */
 export async function connectMeta(code: string): Promise<{ page: string; instagram: string | null }> {
   const short = await get<{ access_token: string }>("/oauth/access_token", { client_id: env.META_APP_ID, client_secret: env.META_APP_SECRET, redirect_uri: metaRedirectUri(), code }, "Échange du code Facebook");
@@ -131,8 +143,9 @@ export const INSTAGRAM_MAX_CAPTION = 2200;
  * processing awaited (a few minutes at most for a video), then published.
  * Instagram needs a visual: no media, no post.
  */
-export async function publishOnInstagram(input: { text: string; media: MetaMedia }, now = new Date(), wait = (ms: number) => new Promise((r) => setTimeout(r, ms))): Promise<{ id: string }> {
-  const c = await credential();
+export async function publishOnInstagram(input: { text: string; media: MetaMedia; account?: { token: string; igUserId: string | null } }, now = new Date(), wait = (ms: number) => new Promise((r) => setTimeout(r, ms))): Promise<{ id: string }> {
+  // A brand's own Instagram account (piste 14), else the platform's Page.
+  const c = input.account ?? (await credential());
   if (!c.igUserId) throw new Error("Aucun compte Instagram professionnel n'est lié à la Page : liez-le dans les paramètres de la Page, puis reconnectez.");
   if (!input.media) throw new Error("Instagram publie toujours avec un visuel.");
   const caption = input.text.slice(0, INSTAGRAM_MAX_CAPTION);
