@@ -87,6 +87,8 @@ Chaque étape se termine par un commit, des tests verts et un déploiement Verce
 
 **Tests** : scoring, pricing, calcul de créneaux et webhook Stripe ont des tests unitaires obligatoires. Le parcours complet a un test Playwright.
 
+**Vérifications des PR** (Ben, 16/12/2026) : les vérifications CI qui ne sont pas obligatoires ne bloquent pas une PR. Quand Ben demande une fusion, ne pas attendre qu'elles finissent. Ne jamais contourner une vérification obligatoire ni modifier la protection des branches.
+
 **Commits** : petits, un sujet par commit, message impératif en anglais (`feat: add scanner readiness scoring`).
 
 **Ne jamais** : ajouter une dépendance lourde sans justification écrite dans le commit ; stocker un secret dans le dépôt ; créer un compte utilisateur public en V1 ; contourner la validation Zod ; introduire une notion multi-formateurs (hors périmètre).
