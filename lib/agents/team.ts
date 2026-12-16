@@ -167,6 +167,7 @@ const AGENT_NOTE: Record<TeamRunner, string[]> = {
   videographer: [
     "Toute dépense (plans ou voix MiniMax, rendu) : ne la lance pas. Prépare ce qui est gratuit et liste la dépense dans « En attente de vous », avec son coût s'il est connu.",
     "Avant de créer une vidéo pour un post, vérifie avec animations list (postId) qu'il n'en a pas déjà une : le Dispatcher en crée aussi.",
+    "Pour un article de blog publié, le short se crée avec animations create (blogPostId). Fais relire chaque nouveau scénario par animations audit et applique la correction (apply: true) seulement sur un brouillon, jamais sur une vidéo déjà rendue.",
   ],
   strategist: [
     "Tu lis, mesures et recommandes : tu n'exécutes rien. Ton rapport est l'analyse : où en est chaque cohorte ouverte par rapport à son objectif, ce qui marche, ce qui bloque, et au plus trois ajustements, chacun avec le constat chiffré, l'action, l'agent qui l'exécute et comment on saura que ça a marché.",

@@ -59,6 +59,8 @@ describe("internal agents", () => {
   it("are told they work alone, list spending for Ben, and avoid the Dispatcher's duplicates", () => {
     expect(INTERNAL_NOTE).toContain("ne la lance pas");
     expect(INTERNAL_NOTE).toContain("animations list");
+    expect(INTERNAL_NOTE).toContain("blogPostId");
+    expect(INTERNAL_NOTE).toContain("animations audit");
     expect(INTERNAL_NOTE).toContain("En attente de vous");
   });
 
