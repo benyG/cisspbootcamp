@@ -1,6 +1,7 @@
 "use client";
 
 import type { ClipFrame } from "./draw";
+import type { CameraMove } from "./storyboard";
 
 /**
  * The background clips of an animation in the browser (« Les deux », Ben
@@ -9,8 +10,41 @@ import type { ClipFrame } from "./draw";
  */
 export class ClipLibrary {
   private videos = new Map<number, HTMLVideoElement>();
+  private images = new Map<number, HTMLImageElement>();
 
-  constructor(private readonly url: (clipId: number) => string) {}
+  constructor(
+    private readonly url: (clipId: number) => string,
+    private readonly imageUrl?: (imageId: number) => string,
+  ) {}
+
+  /** The still pictures (piste 6): with `strict`, one that does not load is an error (the export). */
+  async loadImages(ids: number[], strict = false): Promise<void> {
+    if (!this.imageUrl) return;
+    await Promise.all(ids.filter((id) => !this.images.has(id)).map(async (id) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.src = this.imageUrl!(id);
+      try {
+        await img.decode();
+        this.images.set(id, img);
+      } catch {
+        if (strict) throw new Error(`L'image n° ${id} ne se charge pas.`);
+      }
+    }));
+  }
+
+  hasImage(id: number): boolean {
+    return this.images.has(id);
+  }
+
+  /** What a scene shows behind (or as) its plan: its clip when it has one, else its still picture, moved by its camera. */
+  sceneFrame(scene: { clip?: number | null; image?: number | null; move?: CameraMove } | undefined): ClipFrame | null {
+    if (!scene) return null;
+    if (scene.clip) return this.frame(scene.clip);
+    const img = scene.image ? this.images.get(scene.image) : undefined;
+    if (!img || !img.naturalWidth) return null;
+    return { source: img, width: img.naturalWidth, height: img.naturalHeight, move: scene.move ?? "push" };
+  }
 
   /** Loads the clips; with `strict`, a clip that does not load is an error (the export), otherwise it is skipped. */
   async load(ids: number[], strict = false): Promise<void> {
@@ -85,8 +119,12 @@ export class ClipLibrary {
       video.load();
     }
     this.videos.clear();
+    this.images.clear();
   }
 }
 
 /** Where the browser fetches a clip: the admin session, or the render token of the headless render. */
 export const clipUrl = (animationId: number, token?: string) => (clipId: number) => `/api/marketing/animations/${animationId}/clips/${clipId}${token ? `?t=${encodeURIComponent(token)}` : ""}`;
+
+/** Where the browser fetches a still picture of the studio: the admin session, or the render token. */
+export const imageUrl = (animationId: number, token?: string) => (imageId: number) => `/api/marketing/animations/${animationId}/images/${imageId}${token ? `?t=${encodeURIComponent(token)}` : ""}`;

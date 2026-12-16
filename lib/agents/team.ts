@@ -56,26 +56,22 @@ export function teamAllows(id: TeamRunner, tool: { name: string; level: "read" |
   return tool.level === "read" || AGENTS[id].tools.includes(tool.name);
 }
 
-const READ_ACTIONS = new Set(["get", "list", "mission_get", "missions"]);
-/** Videographer actions that spend money (MiniMax plans or voice, renders): Ben agrees to the cost first. */
-const PAID_ACTIONS = new Set(["shots", "voice", "render"]);
+const READ_ACTIONS = new Set(["get", "list", "images", "research", "mission_get", "missions"]);
 
 /**
- * Why the Videographer may not make this call in this mode, or null. Ben's
- * rule (« avant toute action qui coûte de l'argent, demande-moi ») holds for
- * the internal agent: no MiniMax plan or voice, no render, no chained
- * production, no cost accepted for a mission; in trial, reading only. Pure.
+ * Why the Videographer may not make this call in this mode, or null. Since
+ * mission 2 (piste 13, Ben 16/12), it spends without asking within each
+ * brand's budget (2 $ a short video, 5 $ a long one, 25 $ a month by
+ * default): the tools themselves refuse a spend above it. What it may never
+ * do alone is publish: produce_and_schedule schedules a post. In trial,
+ * reading only. Pure.
  */
 export function videographerGuard(mode: TeamMode, tool: string, args: unknown): string | null {
   const a = (args && typeof args === "object" ? args : {}) as Record<string, unknown>;
-  const ask = "Dépense à faire valider par Ben : ne la lancez pas, listez-la dans « En attente de vous » avec ce qu'elle coûterait.";
-  if (tool === "produce_and_schedule") return `produce_and_schedule enchaîne des étapes payantes. ${ask}`;
-  if (tool !== "animations") return null;
+  if (tool === "produce_and_schedule") return "produce_and_schedule programme une publication : la publication suit la validation de Ben. Préparez la vidéo, la demande de validation part seule quand elle est prête.";
+  if (tool !== "animations" && tool !== "long_videos" && tool !== "studio_produce") return null;
   const action = String(a.action ?? "");
   if (mode === "trial" && !READ_ACTIONS.has(action)) return "Mode essai : lecture seule (get, list). Écrivez ce que vous auriez fait.";
-  if (PAID_ACTIONS.has(action)) return `animations ${action}. ${ask}`;
-  if (action === "create" && (a.render === true || a.footage === true || a.voice === true)) return `animations create avec rendu, plans ou voix. Créez le scénario seul (sans render, footage ni voice). ${ask}`;
-  if (action === "mission_render" && a.accept_cost === true) return `Accepter le coût d'un rendu de mission. ${ask}`;
   return null;
 }
 
@@ -165,8 +161,9 @@ const COMMON_NOTE = [
 const REPORT_NOTE = "Fin du passage : réponds sans outil, par ton rapport à Ben, en français, court et concret, en trois parties titrées « Fait », « En attente de vous » et « Pour demain ».";
 const AGENT_NOTE: Record<TeamRunner, string[]> = {
   videographer: [
-    "Toute dépense (plans ou voix MiniMax, rendu) : ne la lance pas. Prépare ce qui est gratuit et liste la dépense dans « En attente de vous », avec son coût s'il est connu.",
+    "Dépenses : dans le budget de la marque (2 $ par vidéo courte, 5 $ par vidéo longue, 25 $ par mois, sauf réglage de sa charte), tu produis sans demander (plans et voix MiniMax, images, rendus). Au-delà, l'outil refuse : n'insiste pas et liste la dépense dans « En attente de vous », avec son coût. Tu ne publies jamais toi-même : la vidéo prête part en validation chez Ben.",
     "Avant de créer une vidéo pour un post, vérifie avec animations list (postId) qu'il n'en a pas déjà une : le Dispatcher en crée aussi.",
+    "Pour un article de blog publié, le short se crée avec animations create (blogPostId). Fais relire chaque nouveau scénario par animations audit et applique la correction (apply: true) seulement sur un brouillon, jamais sur une vidéo déjà rendue.",
   ],
   strategist: [
     "Tu lis, mesures et recommandes : tu n'exécutes rien. Ton rapport est l'analyse : où en est chaque cohorte ouverte par rapport à son objectif, ce qui marche, ce qui bloque, et au plus trois ajustements, chacun avec le constat chiffré, l'action, l'agent qui l'exécute et comment on saura que ça a marché.",

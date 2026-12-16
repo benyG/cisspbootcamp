@@ -61,6 +61,8 @@ vi.mock("@/lib/ai/writer", () => writer);
 const motion = vi.hoisted(() => ({ EXTERNAL_KIND: "ext", requestRender: vi.fn(async (id: number) => { const a = store.animations.find((x) => x.id === id)!; a.status = "rendering"; return { ok: true, message: "Rendu lancé." }; }) }));
 vi.mock("@/lib/marketing/motion/server", () => motion);
 const requests = vi.hoisted(() => ({ createRequest: vi.fn(async () => ({ id: 501, expiresAt: new Date("2026-12-22") })) }));
+const brands = vi.hoisted(() => ({ charterBySha: vi.fn(async () => null as unknown), recordMissionCharter: vi.fn(async () => undefined), brandFacts: vi.fn(async () => []), charterByVersionId: vi.fn(async () => null) }));
+vi.mock("@/lib/brands/server", () => brands);
 vi.mock("@/lib/mcp/requests", () => requests);
 
 import { checkMission, deliverMission, getMission, missionContentSha256, onExternalAnimationEdited, onMissionRendered, receiveMission, renderMission } from "@/lib/production/server";
@@ -84,7 +86,12 @@ const storyboard = (hook = "Your team, ready for the next CTF") => JSON.stringif
     raw({ type: "cta", text: "Ready to train your team?", button: "Try it", url: "ctffactory.example.test" }),
   ],
 });
-const receive = (over: Record<string, unknown> = {}, extra: { motionProfile?: unknown; brandKit?: unknown } = {}) => receiveMission({ mission: { ...syntheticMission(sha), ...over }, brandKit: extra.brandKit ?? kit, motionProfile: extra.motionProfile, client }, now);
+/** What the staging writer answers (piste 1: every storyboard is a staged treatment). */
+const treatments = (hook?: string) => {
+  const sb = JSON.parse(storyboard(hook)) as { title: string; music: string; scenes: Array<Record<string, unknown>> };
+  return JSON.stringify({ treatments: [{ title: sb.title, treatment: "Une équipe se prépare.", tone: "", music: sb.music, scenes: sb.scenes.map((sc) => ({ ...sc, action: "", reveal: "", cut: "", voice: "", silence: true, transition: "" })) }] });
+};
+const receive = (over: Record<string, unknown> = {}, extra: { motionProfile?: unknown; brandKit?: unknown } = {}) => receiveMission({ mission: { ...syntheticMission(sha), ...over }, brandKit: "brandKit" in extra ? extra.brandKit : kit, motionProfile: extra.motionProfile, client }, now);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -93,7 +100,7 @@ beforeEach(() => {
   store.logs = [];
   writer.writeText.mockImplementation(async (input: { attribution?: { mission: string } }) => {
     store.logs.push({ type: "ai_usage", payload: { feature: "motion", usd: 0.0042, mission: input.attribution?.mission } });
-    return { ok: true, text: storyboard(), provider: "openai", model: "gpt-test" };
+    return { ok: true, text: treatments(), provider: "openai", model: "gpt-test" };
   });
 });
 
@@ -154,7 +161,7 @@ describe("receiveMission", () => {
   });
 
   it("keeps a figure the facts do not supply off screen, and the same mission sent again retries the writing", async () => {
-    writer.writeText.mockResolvedValueOnce({ ok: true, text: storyboard("98 % of teams finish faster"), provider: "openai", model: "gpt-test" });
+    writer.writeText.mockResolvedValueOnce({ ok: true, text: treatments("98 % of teams finish faster"), provider: "openai", model: "gpt-test" });
     const r = await receive();
     expect(r).toMatchObject({ ok: false, error: expect.stringContaining("98") });
     expect(store.animations).toHaveLength(0);
@@ -256,5 +263,28 @@ describe("validation and delivery", () => {
     const v = (await getMission(MID, now))!;
     expect(v.mission).toMatchObject({ status: "rejected", asset_ref: null });
     expect(productionMissionSchema.safeParse(v.mission).success).toBe(true);
+  });
+});
+
+describe("a mission with the brand's stored charter (mission 2, piste 0)", () => {
+  it("keeps the kit it came with for the brand's next productions", async () => {
+    const r = await receive();
+    expect(r.ok).toBe(true);
+    expect(brands.recordMissionCharter).toHaveBeenCalledWith(expect.objectContaining({ sha256: sha, missionId: MID }), now);
+  });
+
+  it("may name its charter by fingerprint only, when that version is stored", async () => {
+    brands.charterBySha.mockResolvedValueOnce({ rawKit: kit, profile: { brand_id: "ctffactory", grounds: ["dark"], budget: { short_usd: 1 } } });
+    const r = await receive({}, { brandKit: undefined });
+    expect(r.ok).toBe(true);
+    expect(brands.charterBySha).toHaveBeenCalledWith("ctffactory", sha);
+    expect(store.missions[0]).toMatchObject({ brandKitSha256: sha, brandKit: kit, motionProfile: { brand_id: "ctffactory", grounds: ["dark"] } });
+    expect(brands.recordMissionCharter).not.toHaveBeenCalled();
+  });
+
+  it("is refused without a kit when no stored version has its fingerprint, and nothing is stored", async () => {
+    const r = await receive({}, { brandKit: undefined });
+    expect(r).toMatchObject({ ok: false, error: expect.stringContaining("Pas de charte") });
+    expect(store.missions).toEqual([]);
   });
 });

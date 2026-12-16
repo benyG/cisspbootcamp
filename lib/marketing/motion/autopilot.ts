@@ -1,0 +1,107 @@
+import type { Prisma } from "@prisma/client";
+
+import { type Network, networksOf } from "@/lib/brands/charter";
+import { activeCharter } from "@/lib/brands/server";
+import { prisma } from "@/lib/db";
+import { minimaxEnabled } from "@/lib/minimax";
+import { type Publication, qualityChecks } from "@/lib/studio/publication";
+import { preparePublication } from "@/lib/studio/publication-server";
+import type { Orientation } from "@/lib/topics/topics";
+
+import { ensureFreeCode } from "./free-code-server";
+import { type LongPlan, planLongVideo, renderLongVideo, writeLongChapters } from "./long-server";
+import { type AnimationView, addVoiceover, advanceFinalVideo, createFromRequest, failRender, generateShots, getAnimation } from "./server";
+import { type MotionFormat, storyboardSchema } from "./storyboard";
+
+/**
+ * Autonomous production (mission 2, piste 13; Ben, 16/12): « 1 à 3
+ * instructions = vidéo impeccable, validation = publication ». From a
+ * sentence, a link or a topic of the bank, the studio chains everything
+ * without stopping: research, script, free plans' code, filmed plans
+ * (within the budget), voice, free checks, render, publication texts; then
+ * one request, « prête à valider ». Every spend goes through the brand's
+ * budget (lib/studio/budget-server.ts); nothing is published without Ben.
+ */
+type Result<T> = ({ ok: true } & T) | { ok: false; error: string };
+
+export type ProduceInput = {
+  request?: string;
+  link?: string;
+  topicId?: number;
+  brand?: string;
+  cohortId?: number;
+  format?: MotionFormat;
+  seconds?: number;
+  orientation?: Orientation;
+  /** MiniMax filmed plans (within the budget). */
+  footage?: boolean;
+  networks?: Network[];
+  by: string;
+};
+
+/** A short video, from the request to the render; its publication is prepared when the MP4 arrives. */
+export async function produceVideo(input: ProduceInput, now = new Date()): Promise<Result<{ animation: AnimationView; steps: string[] }>> {
+  const steps: string[] = [];
+  const created = await createFromRequest({ request: input.request, link: input.link, topicId: input.topicId, brand: input.brand, cohortId: input.cohortId, format: input.format, seconds: input.seconds, orientation: input.orientation, createdBy: input.by }, now);
+  if (!created.ok) return created;
+  const id = created.animation.id;
+  steps.push(`Recherche : ${created.research.notes.length} notes sourcées ; scénario écrit.`);
+  const code = await ensureFreeCode(id, now).catch(() => ({ coded: 0, failed: [] as string[] }));
+  if (code.coded || code.failed.length) steps.push(`Scènes libres : ${code.coded} codée(s)${code.failed.length ? `, ${code.failed.length} sur gabarit` : ""}.`);
+  if (input.footage && minimaxEnabled()) {
+    const shots = await generateShots(id, undefined, input.by);
+    steps.push(shots.ok ? shots.message : `Plans filmés : ${shots.error}`);
+  }
+  const voice = minimaxEnabled() ? await addVoiceover(id, input.by) : null;
+  if (voice) steps.push(voice.ok ? `Voix off : ${voice.seconds} s.` : `Voix off : ${voice.error}`);
+  // The free checks: fixed on the way, or blocking.
+  const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { storyboard: true, format: true } });
+  const board = storyboardSchema.parse(JSON.parse(row!.storyboard));
+  const checks = qualityChecks(board, (row!.format as MotionFormat) ?? "vertical", { voiceExpected: Boolean(voice?.ok) });
+  const brandId = input.brand ?? "cissp";
+  const networks = input.networks ?? networksOf((await activeCharter(brandId).catch(() => null))?.profile);
+  const publication: Publication = { state: "producing", by: input.by, networks, checks: { fixed: checks.fixed, notes: checks.notes } };
+  await prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify(checks.storyboard), publication: publication as unknown as Prisma.InputJsonValue, autoRender: voice?.ok ? "voice" : "silent" } });
+  if (checks.blocking.length) {
+    await failRender(id, `Contrôles : ${checks.blocking.join(" ")}`);
+    return { ok: false, error: `Vidéo n°${id} arrêtée par les contrôles : ${checks.blocking.join(" ")}` };
+  }
+  steps.push(...checks.fixed);
+  // The render starts at once, or as soon as the filmed plans are ready (every 15 minutes).
+  const advanced = await advanceFinalVideo(id, now);
+  steps.push(advanced.message || "Rendu en attente.");
+  return { ok: true, animation: (await getAnimation(id))!, steps };
+}
+
+/** When a studio video's MP4 arrives: its publication is prepared and Ben's validation asked. */
+export async function onAutopilotRendered(id: number, now = new Date()): Promise<void> {
+  const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { publication: true, longVideoId: true } });
+  const p = row?.publication as Publication | null;
+  if (!row || row.longVideoId || p?.state !== "producing") return;
+  await preparePublication({ animationId: id }, { by: p.by }, now).catch(() => null);
+}
+
+/** A long video, on autopilot: planned now; the cron writes, renders (within the budget), assembles, and asks the validation. */
+export async function produceLongVideo(input: ProduceInput & { minutes: number; clips?: number }, now = new Date()): Promise<Result<{ id: number; steps: string[] }>> {
+  const r = await planLongVideo({ request: input.request, link: input.link, topicId: input.topicId, brand: input.brand, cohortId: input.cohortId, minutes: input.minutes, orientation: input.orientation, clips: input.clips, createdBy: input.by }, now);
+  if (!r.ok) return r;
+  const plan = { ...r.video.plan, autopilot: { by: input.by, networks: input.networks ?? null } };
+  await prisma.longVideo.update({ where: { id: r.video.id }, data: { plan: plan as unknown as Prisma.InputJsonValue } });
+  return { ok: true, id: r.video.id, steps: [`Plan de ${r.video.plan.chapters.length} chapitres écrit ; devis ${r.video.estimate.knownUsd} USD connus.`, "Les chapitres s'écrivent, se rendent et s'assemblent seuls ; la validation vous sera demandée."] };
+}
+
+/** One step for each long video on autopilot (cron): write, render within the budget, then prepare its publication. */
+export async function advanceAutopilotLongVideos(now = new Date()): Promise<number> {
+  const rows = await prisma.longVideo.findMany({ where: { status: { in: ["planned", "written", "ready"] } }, select: { id: true, status: true, plan: true, publication: true }, take: 10 });
+  let moved = 0;
+  for (const row of rows) {
+    const auto = (row.plan as unknown as LongPlan & { autopilot?: { by: string; networks: Network[] | null } }).autopilot;
+    if (!auto) continue;
+    if (row.status === "planned") await writeLongChapters(row.id).catch(() => null);
+    else if (row.status === "written") await renderLongVideo(row.id, { acceptCost: true, by: auto.by }, now).catch(() => null);
+    else if (!row.publication) await preparePublication({ longVideoId: row.id }, { by: auto.by }, now).catch(() => null);
+    else continue;
+    moved++;
+  }
+  return moved;
+}
