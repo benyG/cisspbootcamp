@@ -275,7 +275,7 @@ Ces connecteurs pourraient être exposés à la passerelle fédérée (connecteu
 | Phase | Contenu | Condition | Réversibilité |
 |---|---|---|---|
 | P0 | Cet audit | — | — |
-| P1 | Registre, autorisations et routes. Les tables sont remplies à partir de `LinkedinCredential`, `MetaCredential` et `SocialConnection`. Toutes les routes passent en `local`. Le repli Instagram de CISSP est proposé comme autorisation. | Accord de la direction. Produit seul, sans inter-produits. | Tables additives ; les anciens chemins restent. |
+| P1 | Registre, autorisations et routes. Les tables sont remplies à partir de `LinkedinCredential`, `MetaCredential` et `SocialConnection`. Toutes les routes passent en `local`. Le repli Instagram de CISSP est proposé comme autorisation. **Codé et testé (voir §8), lancé par Ben le 16/12.** | Accord de Ben. Produit seul, sans inter-produits. | Tables additives ; les anciens chemins restent. |
 | P2 | Adaptateurs et routeur. `publish-server` et `schedule.ts` passent par le port. Comportement identique, prouvé par les tests existants et de nouveaux tests. | P1 | Revenir aux appels directs (un seul commit). |
 | P3 | `PublishingAttempt` et rapprochement YouTube, TikTok et Meta. Écran des incertains. | P2 | La table seule ; les notes existantes restent lues. |
 | P4 | Modes `delegated` et `hybrid`, interface d'exécution sécurisée, rapport de résultats vers EBOS. | **Contrats canoniques EBOS publiés et autorisation explicite de la direction** | Route remise à `local` en un clic. |
@@ -319,3 +319,39 @@ Ces connecteurs pourraient être exposés à la passerelle fédérée (connecteu
 | 6 | Aucune publication sociale réelle observée sur 90 jours | — | Aucun connecteur social ne peut être déclaré « réellement opérationnel » à ce jour. |
 
 **Prochaine action proposée** : lancer P1 (registre et routes, mode local) dès l'accord de la direction, et attendre les contrats EBOS pour P4. Les travaux studio, vidéo et SEO déjà autorisés continuent en parallèle.
+
+---
+
+## 8. Étape 1 livrée : le registre des comptes (16/12)
+
+Lancée par Ben. **Rien ne change dans la publication** : aucun chemin de publication ne lit encore le registre. C'est l'étape 2, avec l'aiguillage, qui l'appliquera.
+
+| Élément | Fichier |
+|---|---|
+| Règles pures : comptes dérivés des connexions, « qui peut émettre », modes | `lib/publishing/registry.ts` |
+| Base : synchronisation idempotente, vue, décision de Ben journalisée (`publishing_grant_decided`) | `lib/publishing/server.ts` |
+| Tables `publishing_accounts` et `publishing_grants`, additives | `prisma/migrations/20261217090000_publishing_registry/` |
+| Admin › Marques › Registre des comptes de publication : propriétaire, mode, boutons Autoriser et Refuser par marque | `app/admin/marques/PublishingRegistry.tsx`, `publishing-actions.ts` |
+| MCP : `brands action: "accounts"`, en lecture, sans jeton ni identifiant de connexion | `lib/mcp/tools-write.ts` |
+| 11 tests vitest | `tests/publishing-registry.test.ts` |
+
+**Règles appliquées par le registre**
+
+- **Un compte par compte physique.** La référence est `<réseau>:<propriétaire>`, par exemple `youtube:cissp` ou `linkedin:platform`.
+- **Comptes de la plateforme** (LinkedIn, Page Facebook et son Instagram) :
+  - leur propriétaire est « Plateforme » ;
+  - CISSP et Bâtisseur IA, qui les utilisent déjà, y reçoivent une autorisation **proposée** ;
+  - cette autorisation reste valable jusqu'à ce que Ben la refuse, puis Ben la confirme ou la refuse ;
+  - une nouvelle synchronisation n'écrase jamais sa décision.
+- **Compte d'une marque** : seule la marque propriétaire y émet sans autorisation. Toute autre marque a besoin d'une autorisation explicite.
+- **Compte déconnecté** : il est gardé, marqué absent, avec ses autorisations.
+- **Modes** : tous les comptes sont en `local`. Les modes `delegated` et `hybrid` sont refusés tant que les contrats EBOS ne sont pas publiés. Aucun écran ne change encore le mode.
+- **Buffer** : `buffer_channel_id` est unique, donc un compte physique a au plus un canal Buffer. Aucun client Buffer n'est créé.
+
+**Vérifications faites**
+
+- Typecheck, lint et vitest : seul échoue le test `ebos-manifests` « secret-looking value », qui échoue déjà sur `main`. Sa correction est dans les PR #205 et #206.
+- La migration s'applique sur MariaDB local.
+- Page Admin › Marques testée en local à 360 px : le refus d'une marque est enregistré et affiché.
+
+**Niveau** : codé et testé. Aucune utilisation réelle en production avant la fusion par Ben.
