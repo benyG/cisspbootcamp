@@ -29,7 +29,9 @@ Contraintes : mobile-first (majorité du trafic africain sur mobile), chargement
 
 **Objectif** : aimant principal. Diagnostique l'éligibilité, capture le contact, propose l'étape suivante.
 
-**Étape 1 — Questionnaire** (8–12 questions, une par écran sur mobile) :
+> **Allégé le 16/12/2026 (Ben)** : 5 écrans obligatoires — expérience, situation, diplôme de 4 ans, certifications, pays — décident du verdict, affiché aussitôt à l'écran (calculé dans le navigateur par `lib/scoring.ts`), avant les coordonnées. Les 6 autres questions (domaines, anglais, examen déjà passé, date visée, budget au seul prix du palier du visiteur, disponibilité) sont facultatives, dans le bloc « Aidez Ben à préparer votre appel » sous le verdict. Rien n'est écrit en base avant l'accord. Les profils « pas encore » se voient proposer le bootcamp par le chemin Associate of ISC², avec la règle d'expérience écrite ; la CC reste proposée en option.
+
+**Étape 1 — Questionnaire** (version du 19/09, remplacée par l'encadré ci-dessus) :
 - Pays de résidence (liste) → détermine le palier de prix
 - Statut : en poste / étudiant / en reconversion / indépendant
 - Années d'expérience en sécurité de l'information (0 / 1–2 / 3–4 / 5+)
@@ -61,7 +63,7 @@ Contraintes : mobile-first (majorité du trafic africain sur mobile), chargement
 
 ### A3. Booking d'appel de découverte `/rdv`
 
-**Objectif** : que le prospect réserve seul un créneau de 15 min.
+**Objectif** : que le prospect réserve seul un créneau de 10 min (15 min jusqu'au 16/12/2026 ; la grille de créneaux de 15 min et le tampon de 5 min sont inchangés).
 
 - Synchronisation **Google Calendar** (OAuth compte de Ben) : les créneaux proposés sont générés à partir de plages de disponibilité configurées (ex. lun–ven, 2 créneaux/jour) moins les événements existants.
 - Durée fixe 15 min, tampon 5 min, réservation min. 12 h à l'avance, max. 14 jours.
@@ -70,7 +72,7 @@ Contraintes : mobile-first (majorité du trafic africain sur mobile), chargement
 - Rappels automatiques : 24 h et 1 h avant (e-mail ; WhatsApp si consenti).
 - Reprogrammation / annulation par lien unique.
 - Après l'appel, le coach marque l'issue (voir A6) : `inscrit`, `à relancer`, `pas maintenant`, `non qualifié`, `absent`.
-- Prérequis : avoir passé le scanner (le booking récupère le lead par token). Accès direct possible via lien partagé par Ben (crée un lead minimal).
+- Sans analyse (Ben, 16/12/2026) : le rendez-vous gratuit se confirme sur `/rdv` avec le créneau, prénom, nom, e-mail, pays, accord et deux questions (expérience, date d'examen visée) ; un lead minimal est créé (`bookDirect`) et Ben reçoit les deux réponses. L'analyse est proposée ensuite, en option. Un prospect qui a déjà son analyse (jeton) confirme en un clic.
 
 ### A4. Tarification et paiement `/inscription`
 
