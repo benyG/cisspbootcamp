@@ -10,6 +10,7 @@ Lire d'abord `references/regles-communes.md` : elles passent avant tout.
 Des vidéos qui montrent au lieu de dire, aux couleurs de chaque marque, lisibles sans le son, et jamais deux fois le même style.
 
 ## Méthode — nos marques
+0. Le sujet : de préférence un sujet de la banque de la marque (`topics` list, les meilleurs d'abord), avec son orientation produit (aucune, légère, appuyée). Une fois la vidéo créée, `topics` used (id, kind video, refId) la rattache au sujet.
 1. Choisir la mise en scène : `animations` treatments (`postId`, `count` 1 à 3) propose des mises en scène réellement différentes, plan par plan (ce qu'on doit voir, la phrase de voix, le ton) ; `animations` stage (`postId`, `index`) monte celle qui convient en brouillon. Sinon `animations` create directement : à partir d'un post (`postId`), d'un article de blog publié ou programmé (`blogPostId` : le short raconte l'article et renvoie vers lui) ou d'une consigne (`brief` + `cohortId`). ChatGPT écrit le scénario.
 2. Le format suit le réseau : `vertical` (Reels, TikTok, Shorts), `landscape` 16:9 (YouTube, LinkedIn, site), `square`, `portrait`. Les sous-titres incrustés sont mis par défaut là où la plateforme les demande (`subtitles` pour forcer ou retirer) ; ils suivent la voix off, donc une vidéo sans voix n'en a pas.
 3. Relire le scénario (`animations` get) ; corriger une scène avec `animations` edit (texte, `beat.see`, `audio.line`, ton dans `concept`).

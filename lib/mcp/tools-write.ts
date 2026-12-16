@@ -15,7 +15,7 @@ import { MANUAL_COHORT_STATUSES } from "@/lib/cohorts";
 import { produceAndSchedule } from "@/lib/cycle/produce-server";
 import { prisma } from "@/lib/db";
 import { sendAdminTestEmail } from "@/lib/health/test-email";
-import { ALL_DESTINATIONS, ALL_PILLARS, CHANNELS, FORMATS } from "@/lib/marketing/plan";
+import { ALL_DESTINATIONS, ALL_PILLARS, CHANNELS, FORMATS, marketingKind } from "@/lib/marketing/plan";
 import { MUSIC_KEYS } from "@/lib/marketing/motion/music";
 import { MAX_SCENES, MAX_TOTAL_SECONDS, MOTION_FORMAT_KEYS, MOTION_FORMATS, SCENE_TYPES, TONE_KEYS, TONES } from "@/lib/marketing/motion/storyboard";
 import { treatmentPlans } from "@/lib/marketing/motion/staging";
@@ -27,6 +27,8 @@ import { producerRefusal } from "@/lib/production/permission";
 import { isBuiltinBrand } from "@/lib/brand-kit/builtin";
 import { brandFactsSchema, charterFile } from "@/lib/brands/charter";
 import { activeCharter, brandFacts, brandVersions, importCharter, listBrands, saveBrandFacts } from "@/lib/brands/server";
+import { addFeed, addTopic, collectTopics, getTopic, listFeeds, listTopics, markTopicUsed, removeFeed, updateTopic } from "@/lib/topics/server";
+import { ORIENTATIONS, TOPIC_STATUSES } from "@/lib/topics/topics";
 import { getMission, listMissions, receiveMission, renderMission } from "@/lib/production/server";
 import { env } from "@/lib/env";
 import { draftLeadFollowup, generateStudioPosts, topicIdeas } from "@/lib/marketing/studio";
@@ -148,13 +150,17 @@ export const draftFollowupTool = defineTool({
 export const suggestPostTopics = defineTool({
   name: "suggest_post_topics",
   title: "Idées de sujets",
-  description: "Dix fiches de sujet pour une cohorte (IA) : titre, public et situation, scène d'ouverture, idée à retenir, offre, appel à l'action, canal, format, pilier et destination du lien. Tirées de ce que disent et font les prospects et de ce qui a déjà été publié ; avec l'actualité du web si withNews. Rien n'est enregistré. Passez la fiche choisie à generate_posts (champ sheet).",
+  description: "Dix fiches de sujet pour une cohorte (IA) : titre, public et situation, scène d'ouverture, idée à retenir, offre, appel à l'action, canal, format, pilier et destination du lien. Tirées de ce que disent et font les prospects et de ce qui a déjà été publié ; avec l'actualité du web si withNews. Chaque idée est aussi gardée dans la banque de sujets de la marque (outil topics), une seule fois. Passez la fiche choisie à generate_posts (champ sheet).",
   level: "write",
   input: z.object({ cohortId: z.number().int().positive(), withNews: z.boolean().default(false) }),
-  run: async (args) => {
+  run: async (args, { clientName }) => {
     const r = await topicIdeas(args);
     if (!r.ok) throw new ToolError(r.error);
-    return { idees: r.ideas, actualites: r.news, erreurActualites: r.newsError };
+    // Nothing collected is lost (Ben, 16/12): each idea goes to the brand's bank.
+    const cohort = await prisma.cohort.findUnique({ where: { id: args.cohortId }, select: { program: true } });
+    const brandId = cohort && marketingKind(cohort.program) === "ia" ? "ia" : "cissp";
+    const kept = await Promise.all(r.ideas.map((i) => addTopic({ brandId, title: i.title, angle: [i.mainIdea, i.audience].filter(Boolean).join(" "), source: "copywriter", orientation: "light", score: 50, by: `mcp:${clientName}` }).catch(() => null)));
+    return { idees: r.ideas, actualites: r.news, erreurActualites: r.newsError, banque: kept.filter((k) => k?.ok && !k.duplicate).length };
   },
 });
 
@@ -687,4 +693,72 @@ export const brands = defineTool({
   },
 });
 
-export const WRITE_TOOLS: readonly ToolDef[] = [updateLead, recordCallOutcomeTool, markFollowupDone, seatHold, draftFollowupTool, suggestPostTopics, writerSettings, generatePosts, editPost, schedulePost, produceAndScheduleTool, promoCodes, adCampaigns, cohorts, setPlaybookMode, analystDecision, sendTestEmail, animations, brands, cyclePlan];
+export const topics = defineTool({
+  name: "topics",
+  title: "Banque de sujets des marques",
+  description: [
+    "La banque de sujets de chaque marque (Admin › Sujets) : chaque idée collectée est gardée, avec ses sources, sa note (0 à 100 : pertinence, demande, fraîcheur), son orientation produit (none : sans parler du produit ; light : le sujet d'abord, une phrase-pont à la fin ; strong : le produit porte la démonstration) et son statut (new, kept, used, dropped, archived). La collecte tourne le lundi pour chaque marque qui a une charte : recherches Google (Search Console, CISSP et IA), tendances Google du pays, flux RSS de la marque, actualité Google News sur ses thèmes, veille du marché ; Claude en tire au plus 12 sujets, chacun fondé sur des adresses réellement lues.",
+    "list (brand facultatif, status facultatif) : les meilleurs d'abord, épinglés en tête. get (id). add (brand, title, angle, orientation facultative) : un sujet à garder. update (id, status, pinned, orientation). used (id, kind : post, video ou article, refId) : ce qui en a été fait. collect (brand) : lance la collecte de la marque maintenant (un appel au modèle, quelques centimes). feeds (brand facultatif) : les flux RSS lus ; feed_add (brand, url, label) : ajoute un flux https public après l'avoir lu ; feed_remove (feedId).",
+  ].join(" "),
+  level: "write",
+  input: z.object({
+    action: z.enum(["list", "get", "add", "update", "used", "collect", "feeds", "feed_add", "feed_remove"]),
+    brand: z.string().trim().max(40).optional(),
+    status: z.enum(TOPIC_STATUSES).optional(),
+    id: z.number().int().positive().optional(),
+    title: z.string().trim().max(200).optional(),
+    angle: z.string().trim().max(1200).optional(),
+    orientation: z.enum(ORIENTATIONS).optional(),
+    pinned: z.boolean().optional(),
+    kind: z.enum(["post", "video", "article"]).optional(),
+    refId: z.number().int().positive().optional(),
+    url: z.string().trim().max(500).optional(),
+    label: z.string().trim().max(120).optional(),
+    feedId: z.number().int().positive().optional(),
+  }),
+  run: async ({ action, brand, status, id, title, angle, orientation, pinned, kind, refId, url, label, feedId }, { clientName, now }) => {
+    if (action === "list") return { sujets: await listTopics({ brandId: brand, status, take: 50 }) };
+    if (action === "feeds") return { flux: await listFeeds(brand) };
+    if (action === "add" || action === "collect" || action === "feed_add") {
+      if (!brand) throw new ToolError("brand requis.");
+      if (!(await activeCharter(brand))) throw new ToolError(`Aucune charte pour « ${brand} » (outil brands).`);
+    }
+    if (action === "add") {
+      const r = await addTopic({ brandId: brand!, title: title ?? "", angle: angle ?? "", source: "manual", orientation, by: `mcp:${clientName}` });
+      if (!r.ok) throw new ToolError(r.error);
+      return { sujet: r.topic, doublon: r.duplicate };
+    }
+    if (action === "collect") {
+      const r = await collectTopics(brand!, `mcp:${clientName}`, now);
+      if (!r.ok) throw new ToolError(r.error);
+      return { ajoutes: r.added, lus: r.read, sourcesIgnorees: r.skipped };
+    }
+    if (action === "feed_add") {
+      const r = await addFeed({ brandId: brand!, url: url ?? "", label: label ?? "" });
+      if (!r.ok) throw new ToolError(r.error);
+      return { flux: r.feed };
+    }
+    if (action === "feed_remove") {
+      if (!feedId) throw new ToolError("feedId requis.");
+      await removeFeed(feedId);
+      return { ok: true };
+    }
+    if (!id) throw new ToolError("id requis.");
+    if (action === "get") {
+      const t = await getTopic(id);
+      if (!t) throw new ToolError(`Aucun sujet n°${id}.`);
+      return { sujet: t };
+    }
+    if (action === "used") {
+      if (!kind || !refId) throw new ToolError("kind et refId requis.");
+      const r = await markTopicUsed(id, { kind, id: refId }, now);
+      if (!r.ok) throw new ToolError(r.error);
+      return { sujet: r.topic };
+    }
+    const r = await updateTopic(id, { status, pinned, orientation });
+    if (!r.ok) throw new ToolError(r.error);
+    return { sujet: r.topic };
+  },
+});
+
+export const WRITE_TOOLS: readonly ToolDef[] = [updateLead, recordCallOutcomeTool, markFollowupDone, seatHold, draftFollowupTool, suggestPostTopics, writerSettings, generatePosts, editPost, schedulePost, produceAndScheduleTool, promoCodes, adCampaigns, cohorts, setPlaybookMode, analystDecision, sendTestEmail, animations, brands, topics, cyclePlan];

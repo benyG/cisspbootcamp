@@ -73,6 +73,7 @@ export const AI_FEATURES = {
   scanner: "Message après une analyse CISSP",
   assistant: "Assistant du site",
   watch: "Veille concurrents",
+  topics: "Banque de sujets",
   invoice: "Lecture de factures",
   motion: "Scénarios d’animation",
   validator: "Agent validateur (délégation)",

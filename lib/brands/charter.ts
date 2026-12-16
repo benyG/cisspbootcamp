@@ -56,6 +56,14 @@ export const studioProfileSchema = z
     budget: z.object({ short_usd: usd, long_usd: usd, month_usd: usd }).partial().strict().optional(),
     /** Where its videos may be published. */
     networks: z.array(z.enum(NETWORKS)).max(NETWORKS.length).optional(),
+    /** What its weekly topic collection looks for: its themes (news searches) and the countries of its audience (Google Trends). */
+    topics: z
+      .object({
+        keywords: z.array(line(80)).max(12).optional(),
+        geos: z.array(z.string().regex(/^[A-Z]{2}$/, "code pays ISO à deux lettres")).max(6).optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export type StudioProfile = z.infer<typeof studioProfileSchema>;

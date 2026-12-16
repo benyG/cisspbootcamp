@@ -84,6 +84,8 @@ export async function GET(request: NextRequest) {
   if (automationRuns(g, "content")) after(() => kickCron(`${base}/api/cron/content`, env.CRON_SECRET));
   // On Sundays, the market watch (AI, web search) for the same report.
   if (new Date().getUTCDay() === 0 && automationRuns(g, "watch")) after(() => kickCron(`${base}/api/cron/watch`, env.CRON_SECRET));
+  // On Mondays, each brand's topic bank (mission 2, piste 1): its own function, a model call per brand.
+  if (new Date().getUTCDay() === 1 && automationRuns(g, "topics")) after(() => kickCron(`${base}/api/cron/topics`, env.CRON_SECRET));
   // The automatic pilot (AI agent, several minutes) in its own function; it decides itself whether today's run is due.
   if (automationRuns(g, "pilot") && new Date().getUTCHours() >= PILOT_HOUR_UTC) after(() => kickCron(`${base}/api/cron/pilot`, env.CRON_SECRET));
   // The internal agents of the AI team: each checks its own hour (lib/agents/team.ts).
