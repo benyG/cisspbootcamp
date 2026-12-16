@@ -263,3 +263,37 @@ describe("analyseProfile", () => {
     expect(analysis.axes.map((axis) => axis.key)).not.toContain("heat");
   });
 });
+
+describe("analyse avec les cinq réponses obligatoires seules (Ben, 16/12/2026)", () => {
+  const REQUIRED_ONLY: ScannerAnswers = {
+    country: "SN",
+    professionalStatus: "employed",
+    experience: "three_four",
+    hasFourYearDegree: true,
+    certifications: [],
+  };
+
+  it("fonctionne sans erreur et garde le même verdict", () => {
+    const analysis = analyseProfile(REQUIRED_ONLY);
+    expect(analysis.readiness).toBe(analyseProfile(BASE).readiness);
+    expect(analysis.timeline.label).toMatch(/^\d+ à \d+ mois$/);
+    expect(analysis.goalIsTight).toBe(false);
+  });
+
+  it("ne montre pas de barre pour une question non répondue", () => {
+    const keys = buildAxes(REQUIRED_ONLY).map((axis) => axis.key);
+    expect(keys).toEqual(["isc2_prerequisite", "exam_maturity"]);
+    expect(prospectAxes(buildAxes(REQUIRED_ONLY)).map((axis) => axis.key)).toEqual(["isc2_prerequisite"]);
+  });
+
+  it("retient le profil médian pour le délai, ni le meilleur ni le pire cas", () => {
+    const median = estimateTimeline({ ...REQUIRED_ONLY, domains: CISSP_DOMAINS.slice(0, 4), englishReading: 3 });
+    expect(estimateTimeline(REQUIRED_ONLY)).toEqual(median);
+  });
+
+  it("affiche les barres des réponses facultatives données", () => {
+    const keys = buildAxes({ ...REQUIRED_ONLY, englishReading: 2 }).map((axis) => axis.key);
+    expect(keys).toContain("english_reading");
+    expect(keys).not.toContain("domain_coverage");
+  });
+});

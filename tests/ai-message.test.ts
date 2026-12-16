@@ -47,6 +47,24 @@ describe("buildPrompt", () => {
   });
 });
 
+describe("buildPrompt — réponses facultatives absentes (Ben, 16/12/2026)", () => {
+  const required: ScannerAnswers = { country: "SN", professionalStatus: "employed", experience: "three_four", hasFourYearDegree: true, certifications: ["cisa"] };
+  const prompt = buildPrompt({ ...input, answers: required, analysis: analyseProfile(required) });
+
+  it("dit qu'une réponse manque au lieu de la supposer", () => {
+    expect(prompt).toContain("Budget : non renseigné");
+    expect(prompt).toContain("Anglais en lecture : non renseigné");
+    expect(prompt).toContain("Examen CISSP : non renseigné");
+    expect(prompt).not.toContain("undefined");
+    expect(prompt).not.toContain("jamais tenté");
+    expect(prompt).not.toContain("Domaines non couverts");
+  });
+
+  it("garde le verdict des règles", () => {
+    expect(prompt).toContain("Verdict : ready");
+  });
+});
+
 describe("draftSalesMessage", () => {
   it("retombe sur le gabarit sans clé ChatGPT, sans appel réseau", async () => {
     const saved = process.env.OPENAI_API_KEY;

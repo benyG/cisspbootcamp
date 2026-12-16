@@ -81,23 +81,37 @@ export const CERTIFICATIONS = [
   "other",
 ] as const;
 
+/**
+ * The five answers the verdict needs (Ben, 16/12/2026): experience,
+ * situation, degree, certifications, and the country for the price tier.
+ * The six others are optional: asked after the verdict, in a block the
+ * prospect can skip ("Aidez Ben à préparer votre appel"). Every function
+ * below works without them and never assumes an answer that was not given.
+ */
 export const answersSchema = z.object({
   /** ISO 3166-1 alpha-2, drives the pricing tier. */
   country: z.string().length(2),
   professionalStatus: z.enum(["employed", "student", "career_change", "freelance"]),
   experience: z.enum(["none", "one_two", "three_four", "five_plus"]),
-  domains: z.array(z.enum(CISSP_DOMAINS)).max(CISSP_DOMAINS.length),
   /** Four-year academic degree (a Master, for instance). */
   hasFourYearDegree: z.boolean(),
   /** Certifications already held; empty means none. */
   certifications: z.array(z.enum(CERTIFICATIONS)),
+  // --- Facultatives : absentes = non répondues, jamais « non ». ---
+  domains: z.array(z.enum(CISSP_DOMAINS)).max(CISSP_DOMAINS.length).optional(),
   /** Reading and comprehension only, on Ben's 1-to-5 scale. */
-  englishReading: z.number().int().min(1).max(5),
-  examAttempt: z.enum(["none", "failed", "passed"]),
-  examGoal: z.enum(["under_three_months", "three_to_six", "six_to_twelve", "undefined"]),
-  budget: z.enum(["yes", "employer", "no", "to_discuss"]),
-  cohortAvailability: z.enum(["yes", "later_one", "unsure"]),
+  englishReading: z.number().int().min(1).max(5).optional(),
+  examAttempt: z.enum(["none", "failed", "passed"]).optional(),
+  examGoal: z.enum(["under_three_months", "three_to_six", "six_to_twelve", "undefined"]).optional(),
+  budget: z.enum(["yes", "employer", "no", "to_discuss"]).optional(),
+  cohortAvailability: z.enum(["yes", "later_one", "unsure"]).optional(),
 });
+
+/** The answers that decide the verdict, all asked before it is shown. */
+export const REQUIRED_ANSWER_KEYS = ["experience", "professionalStatus", "hasFourYearDegree", "certifications", "country"] as const;
+
+/** The answers asked after the verdict, all of them optional. */
+export const OPTIONAL_ANSWER_KEYS = ["domains", "englishReading", "examAttempt", "examGoal", "budget", "cohortAvailability"] as const;
 
 export type ScannerAnswers = z.infer<typeof answersSchema>;
 
@@ -156,7 +170,8 @@ export function assessReadiness(answers: ScannerAnswers): Readiness {
 /**
  * Commercial heat, 0–100. Budget answers are mutually exclusive, so the
  * reachable maximum is 80; the range is kept at 0–100 so Ben can raise a
- * weight without the scale changing meaning.
+ * weight without the scale changing meaning. A skipped optional question
+ * adds nothing: only the situation counts when the prospect skipped them all.
  */
 export function computeHeatScore(answers: ScannerAnswers): number {
   let score = 0;
@@ -231,9 +246,11 @@ export function buildReasons(
     );
   }
 
-  // 2. Domaines forts / faibles.
+  // 2. Domaines forts / faibles, seulement si la question a été répondue.
   const covered = countCoveredDomains(answers);
-  if (covered >= CISSP_DOMAINS.length - 1) {
+  if (answers.domains === undefined) {
+    // Not answered: nothing to say, rather than "0 domaine sur 8".
+  } else if (covered >= CISSP_DOMAINS.length - 1) {
     reasons.push(
       `Votre expérience couvre ${covered} des 8 domaines : une base très large.`,
     );
@@ -249,7 +266,7 @@ export function buildReasons(
   }
 
   // 3. Délai réaliste.
-  if (answers.englishReading <= LOW_ENGLISH_MAX_LEVEL) {
+  if (answers.englishReading !== undefined && answers.englishReading <= LOW_ENGLISH_MAX_LEVEL) {
     reasons.push(
       "L'examen se passe en anglais. Avec un anglais technique encore " +
         "basique, prévoyez du temps de lecture en plus.",
@@ -276,8 +293,9 @@ export function buildReasons(
   return reasons;
 }
 
+/** Domains declared as covered; 0 when the optional question was skipped. */
 export function countCoveredDomains(answers: ScannerAnswers): number {
-  return new Set(answers.domains).size;
+  return new Set(answers.domains ?? []).size;
 }
 
 /** Single entry point: everything the scanner needs from a set of answers. */
