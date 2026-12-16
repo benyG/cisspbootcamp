@@ -18,19 +18,19 @@ export async function savePilotAction(formData: FormData) {
   await requireAdmin();
   const mode = String(formData.get("mode") ?? "off");
   const parsed = pilotSettingsSchema.safeParse({ mode: (PILOT_MODES as readonly string[]).includes(mode) ? (mode as PilotMode) : "off", brief: String(formData.get("brief") ?? "") });
-  if (!parsed.success) redirect("/admin/pilote?erreur=" + encodeURIComponent("Consignes trop longues : 2 000 caractères au plus."));
+  if (!parsed.success) redirect("/admin/equipe?erreur=" + encodeURIComponent("Consignes trop longues : 2 000 caractères au plus.") + "#pilote");
   const before = await loadPilot();
   const saved = await savePilot(parsed.data);
   await prisma.actionLog.create({ data: { type: "pilot_settings_saved", payload: { before, after: saved } } });
-  revalidatePath("/admin/pilote");
-  redirect("/admin/pilote?ok=" + encodeURIComponent("Pilote enregistré."));
+  revalidatePath("/admin/equipe");
+  redirect("/admin/equipe?ok=" + encodeURIComponent("Pilote enregistré.") + "#pilote");
 }
 
 /** « Lancer maintenant »: a run outside the daily schedule (it still respects the mode and the guardrails). */
 export async function runPilotNowAction() {
   await requireAdmin();
   const { outcome, runId } = await runPilot({ trigger: "admin", force: true });
-  revalidatePath("/admin/pilote");
+  revalidatePath("/admin/equipe");
   const message: Record<string, string> = {
     off: "Le pilote est arrêté : choisissez Essai ou Actif d’abord.",
     stopped: "Garde-fous : l’arrêt général est en place ou le pilote y est éteint.",
@@ -39,5 +39,5 @@ export async function runPilotNowAction() {
     done: `Passage n°${runId} terminé : le rapport est ci-dessous et dans votre boîte mail.`,
     failed: `Passage n°${runId} en échec : voir ci-dessous.`,
   };
-  redirect(`/admin/pilote?${outcome === "done" ? "ok" : "erreur"}=${encodeURIComponent(message[outcome] ?? outcome)}`);
+  redirect(`/admin/equipe?${outcome === "done" ? "ok" : "erreur"}=${encodeURIComponent(message[outcome] ?? outcome)}#pilote`);
 }

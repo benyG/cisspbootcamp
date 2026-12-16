@@ -109,7 +109,7 @@ async function execute(settings: PilotSettings, trigger: "cron" | "resume" | "ad
   });
   await prisma.actionLog.create({ data: { type: "pilot_run", payload: { runId: run.id, mode: settings.mode, trigger, status: result.status, actions: result.actions.length, skill: { origin: skill.origin, sha256: skill.sha256.slice(0, 12) } } } }).catch(() => undefined);
 
-  const link = `${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/admin/pilote`;
+  const link = `${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/admin/equipe#pilote`;
   const incomplete = result.status !== "done";
   const { sendEmail } = await import("@/lib/messaging/email");
   await sendEmail({
