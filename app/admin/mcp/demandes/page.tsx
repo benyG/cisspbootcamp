@@ -59,7 +59,7 @@ export default async function McpRequestsPage({ searchParams }: { searchParams: 
               <li key={r.id} className="rounded-xl border border-line border-l-4 border-l-amber-400 bg-white p-4">
                 <p className="text-xs font-semibold tracking-wide text-muted uppercase">N°{r.id} · {title} · {r.clientName} · {when.format(r.createdAt)}{r.revisions ? ` · modifiée ${r.revisions} fois` : ""}</p>
                 <p className="mt-2 text-sm whitespace-pre-line break-words">{lines.join("\n")}</p>
-                {levels.get(r.id) === "ben_chat" && !r.humanReviewRequired && <p className="mt-2 text-xs font-semibold text-accent-ink">Avec mon oui : votre agent peut vous la lire et l’exécuter avec votre code. Vous pouvez aussi valider ici.</p>}
+                {levels.get(r.id) === "ben_chat" && !r.humanReviewRequired && <p className="mt-2 text-xs font-semibold text-accent-ink">Avec mon oui : votre agent peut vous la présenter avec un lien vers votre admin. Vous pouvez aussi valider ici.</p>}
                 {r.humanReviewRequired && <p className="mt-2 text-xs font-semibold text-amber-900">Validation humaine obligatoire (modifiée par vous ou supervisée).</p>}
                 {r.reviewNote && <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs whitespace-pre-line text-amber-900">{r.reviewNote}</p>}
                 {editing.has(r.id) && (
@@ -107,7 +107,7 @@ export default async function McpRequestsPage({ searchParams }: { searchParams: 
                   <span className={"mt-0.5 shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold uppercase " + s.style}>{s.label}</span>
                   <span className="min-w-0">N°{r.id} · {KIND_LABEL[r.kind] ?? r.kind} · {r.summary.split("\n")[1] ?? ""}{r.decidedBy === "ben_chat" ? (
                     <span className="block text-xs font-semibold text-accent-ink">
-                      Validée par Ben avec son code, via {relays.get(r.approvalClientId ?? "") ?? r.approvalClientId ?? "un agent"}, le {r.decidedAt ? when.format(r.decidedAt) : ""} UTC
+                      Validée par Ben {r.approvedVia === "owner" ? "sur sa page" : "avec son code"}, présentée par {relays.get(r.approvalClientId ?? "") ?? r.approvalClientId ?? "un agent"}, le {r.decidedAt ? when.format(r.decidedAt) : ""} UTC
                       <details className="font-normal text-ink-2"><summary className="cursor-pointer">Texte exact approuvé{r.approvalWords ? " et réponse citée" : ""}</summary><span className="block whitespace-pre-line">{r.summary}</span>{r.approvalWords && <span className="mt-1 block italic">« {r.approvalWords} » (cité par l’agent)</span>}</details>
                     </span>
                   ) : r.decidedBy && r.decidedBy !== "ben" && <span className="block text-xs font-semibold text-accent-ink">{r.decidedBy === "agent_refusal" ? "Refusée par un agent" : `Décidée par ${r.decidedBy === "agent" ? "l’agent (délégation)" : "l’agent validateur (délégation)"}`}</span>}{r.result && <span className="block text-xs text-muted">{r.result}</span>}</span>

@@ -192,7 +192,7 @@ export function automationPrerequisites(i: PrerequisiteInput): Prerequisite[] {
     ], i.pilot.mode === "trial" ? "En essai : outils de lecture seulement, il écrit ce qu’il aurait fait." : undefined),
     entry("delegated_email", "Relances e-mail envoyées sans validation de Ben (délégation)", [
       // Ceiling « Avec mon oui » since 16/12 (VALIDATION-CONVERSATION §5): a follow-up always waits for Ben, his click or his code.
-      { code: "delegation:email", label: emailLevel === "ben_chat" ? "E-mails au plafond « Avec mon oui » : chaque relance attend le oui de Ben (son code dans la conversation, ou son clic)" : "Délégation des e-mails sur « Moi seul » : chaque relance attend Ben", fix: "Admin › Prise MCP › Délégation : voulu, les e-mails ne partent plus jamais sans Ben (16/12)." },
+      { code: "delegation:email", label: emailLevel === "ben_chat" ? "E-mails au plafond « Avec mon oui » : chaque relance attend le oui de Ben (sur sa page, présentée par l’agent, ou son clic dans Demandes)" : "Délégation des e-mails sur « Moi seul » : chaque relance attend Ben", fix: "Admin › Prise MCP › Délégation : voulu, les e-mails ne partent plus jamais sans Ben (16/12)." },
       ...(i.guardrails.stopped ? [{ code: "guardrail:stopped", label: "Arrêt général : la délégation est suspendue", fix: "Admin › Garde-fous." }] : []),
       ...(i.delegation.dailyCap <= 0 ? [{ code: "delegation:cap", label: "Plafond quotidien à 0", fix: "Admin › Prise MCP › Délégation : plafond du jour." }] : []),
       ...email,

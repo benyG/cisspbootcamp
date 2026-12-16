@@ -1,149 +1,90 @@
-import { decrypt, encrypt, loadKey } from "@/lib/crypto";
+import { createHmac, randomBytes } from "node:crypto";
+
+import type { Prisma } from "@prisma/client";
+
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
-import { base32Decode, matchStep, newSecret, otpauthUri } from "@/lib/totp";
 
 import type { ApprovalState } from "./delegation";
+import { sha256 } from "./oauth";
 
 /**
- * Ben's yes in the conversation (docs/VALIDATION-CONVERSATION.md §3): the
- * 6-digit code of the authenticator app on his phone. The secret exists
- * only there and here, sealed with the server's key (lib/crypto.ts,
- * GOOGLE_TOKEN_ENCRYPTION_KEY); no tool, answer or journal entry ever
- * carries it. A code serves once; five wrong codes in fifteen minutes lock
- * the code validation for thirty minutes.
+ * Ben's yes to the requests an agent presents him (« Avec mon oui »),
+ * redesigned after the security review of #198 (docs/VALIDATION-CONVERSATION.md §3):
+ *
+ * - no code ever goes through an agent: the agent opens a challenge naming
+ *   the requests (id, version, fingerprint of the summary) and gives Ben a
+ *   link; Ben approves on his authenticated admin page, which shows the
+ *   requests as they are now;
+ * - the challenge is bound to those ids, versions and fingerprints (its
+ *   digest), serves once, expires, can be refused or revoked, and is refused
+ *   during the emergency stop;
+ * - the agent gets back an opaque receipt (a reference, never an
+ *   authorization: no tool accepts one) and each request's result.
+ *
+ * Off until Ben switches it on (Délégation): the requests « Avec mon oui »
+ * then wait for his click in Demandes, as before.
  */
 
-export const APPROVAL_KEY = "mcp-approval-totp";
-export const MAX_FAILURES = 5;
-export const FAILURE_WINDOW_MINUTES = 15;
-export const LOCK_MINUTES = 30;
-const ISSUER = "CISSP Bootcamp";
+export const OWNER_APPROVAL_KEY = "mcp-owner-approval";
+/** How long a challenge waits for Ben. */
+export const CHALLENGE_MINUTES = 30;
+/** Requests in one challenge, at most. */
+export const CHALLENGE_MAX = 5;
 
-/** What is stored (site_settings): sealed secrets, never the clear text. */
-export type ApprovalValue = {
-  sealed?: string;
-  pending?: string;
-  enabledAt?: string;
-  lastUsedStep?: number;
-  failures?: string[];
-  lockedUntil?: string;
-};
+export type ChallengeItem = { id: number; kind: string; revisions: number; summarySha: string };
+export type ChallengeStatus = "open" | "approved" | "refused" | "cancelled";
 
-/** Pure: whether the code validation can approve now. */
-export function approvalState(value: ApprovalValue | null, now: Date): ApprovalState {
-  if (!value?.sealed) return "off";
-  if (value.lockedUntil && new Date(value.lockedUntil) > now) return "locked";
-  return "on";
+/** Pure: the digest of what Ben is asked to approve (ids, kinds, versions, fingerprints), in a canonical order. */
+export function challengeDigest(items: readonly ChallengeItem[]): string {
+  const canonical = [...items].sort((a, b) => a.id - b.id).map((i) => `${i.id}:${i.kind}:${i.revisions}:${i.summarySha}`).join("\n");
+  return sha256(canonical);
 }
 
-/** Pure: a wrong code counted; the fifth within the window locks. */
-export function withFailure(value: ApprovalValue, now: Date): { value: ApprovalValue; locked: boolean } {
-  const since = now.getTime() - FAILURE_WINDOW_MINUTES * 60_000;
-  const failures = [...(value.failures ?? []).filter((f) => new Date(f).getTime() > since), now.toISOString()];
-  if (failures.length >= MAX_FAILURES) return { value: { ...value, failures: [], lockedUntil: new Date(now.getTime() + LOCK_MINUTES * 60_000).toISOString() }, locked: true };
-  return { value: { ...value, failures }, locked: false };
+/** An opaque, unguessable public reference for a challenge (not an authorization: its page needs Ben's session). */
+export const newChallengeRef = () => randomBytes(18).toString("base64url");
+
+/** Pure: the receipt of an approval, opaque and verifiable by the server only. */
+export function receiptFor(ref: string, digest: string, decidedAt: Date, secret = env.AUTH_SECRET): string {
+  return `rcpt_${createHmac("sha256", secret).update(`${ref}.${digest}.${decidedAt.toISOString()}`).digest("base64url").slice(0, 32)}`;
 }
 
-const key = () => loadKey(env.GOOGLE_TOKEN_ENCRYPTION_KEY);
-
-async function read(): Promise<{ value: ApprovalValue | null; updatedAt: Date | null }> {
-  const row = await prisma.siteSetting.findUnique({ where: { key: APPROVAL_KEY } });
-  return { value: (row?.value as ApprovalValue | null) ?? null, updatedAt: row?.updatedAt ?? null };
+/** Pure: why a challenge cannot be decided now, or null. */
+export function challengeRefusal(row: { status: string; expiresAt: Date } | null, now: Date): string | null {
+  if (!row) return "Validation introuvable.";
+  if (row.status !== "open") return row.status === "approved" ? "Déjà validée." : row.status === "refused" ? "Déjà refusée." : "Annulée ou révoquée.";
+  if (row.expiresAt <= now) return "Expirée : demandez à l'agent de vous la présenter de nouveau.";
+  return null;
 }
 
-/** Compare-and-set on the row's last change: two calls at once cannot both use one code. */
-async function swap(updatedAt: Date | null, value: ApprovalValue): Promise<boolean> {
-  if (!updatedAt) {
-    try {
-      await prisma.siteSetting.create({ data: { key: APPROVAL_KEY, value } });
-      return true;
-    } catch {
-      return false;
-    }
-  }
-  const out = await prisma.siteSetting.updateMany({ where: { key: APPROVAL_KEY, updatedAt }, data: { value } });
-  return out.count === 1;
-}
-
-/** For the delegation page and the decider: on, off or locked, with its dates; never the secret. */
-export async function approvalStatus(now = new Date()): Promise<{ state: ApprovalState; enabledAt: string | null; lockedUntil: string | null; enrolling: boolean }> {
+/** For the decider and the pages: whether Ben has switched the link validation on. */
+export async function approvalStatus(): Promise<{ state: ApprovalState; enabledAt: string | null }> {
   try {
-    const { value } = await read();
-    const state = approvalState(value, now);
-    return { state, enabledAt: value?.enabledAt ?? null, lockedUntil: state === "locked" ? value!.lockedUntil! : null, enrolling: Boolean(value?.pending) };
+    const row = await prisma.siteSetting.findUnique({ where: { key: OWNER_APPROVAL_KEY } });
+    const enabledAt = (row?.value as { enabledAt?: string } | null)?.enabledAt ?? null;
+    return { state: enabledAt ? "on" : "off", enabledAt };
   } catch {
-    return { state: "off", enabledAt: null, lockedUntil: null, enrolling: false };
+    return { state: "off", enabledAt: null };
   }
 }
 
-/**
- * « Activer » or « Réinitialiser » (admin session only): a new secret,
- * shown once to Ben to scan. It replaces the current one only once Ben has
- * typed a first code from it (confirmEnrollment).
- */
-export async function startEnrollment(account: string): Promise<{ secret: string; uri: string }> {
-  const sealedKey = key();
-  const secret = newSecret();
-  for (let tries = 0; tries < 3; tries++) {
-    const { value, updatedAt } = await read();
-    if (await swap(updatedAt, { ...(value ?? {}), pending: encrypt(secret, sealedKey) })) return { secret, uri: otpauthUri(secret, account, ISSUER) };
-  }
-  throw new Error("Enregistrement concurrent : réessayez.");
+/** « Activer » (admin session only). */
+export async function enableOwnerApproval(now = new Date()): Promise<void> {
+  const value = { enabledAt: now.toISOString() } as Prisma.InputJsonValue;
+  await prisma.siteSetting.upsert({ where: { key: OWNER_APPROVAL_KEY }, create: { key: OWNER_APPROVAL_KEY, value }, update: { value } });
+  await prisma.actionLog.create({ data: { type: "mcp_approval_enabled", payload: { at: now.toISOString() } } }).catch(() => undefined);
 }
 
-/** The first code from the new secret: it becomes the one that approves. */
-export async function confirmEnrollment(code: string, now = new Date()): Promise<{ ok: true } | { ok: false; error: string }> {
-  const { value, updatedAt } = await read();
-  if (!value?.pending) return { ok: false, error: "Aucune activation en cours : cliquez d’abord « Activer »." };
-  const step = matchStep(base32Decode(decrypt(value.pending, key())), code.trim(), now, null);
-  if (step === null) return { ok: false, error: "Code incorrect : vérifiez l’heure du téléphone et tapez le code affiché maintenant." };
-  const next: ApprovalValue = { sealed: value.pending, enabledAt: now.toISOString(), lastUsedStep: step, failures: [] };
-  if (!(await swap(updatedAt, next))) return { ok: false, error: "Enregistrement concurrent : réessayez." };
-  await prisma.actionLog.create({ data: { type: "mcp_approval_enabled", payload: { at: now.toISOString(), renewed: Boolean(value.sealed) } } }).catch(() => undefined);
-  return { ok: true };
+/** Revokes every open challenge (Ben's « tout révoquer », the switch off). */
+export async function revokeOpenChallenges(now = new Date()): Promise<number> {
+  const out = await prisma.mcpApprovalChallenge.updateMany({ where: { status: "open" }, data: { status: "cancelled", decidedAt: now } });
+  return out.count;
 }
 
-/** « Désactiver »: the requests « Avec mon oui » then wait for Ben's click. */
-export async function disableApproval(now = new Date()): Promise<void> {
-  await prisma.siteSetting.deleteMany({ where: { key: APPROVAL_KEY } });
-  await prisma.actionLog.create({ data: { type: "mcp_approval_disabled", payload: { at: now.toISOString() } } }).catch(() => undefined);
-}
-
-export type CodeCheck = { ok: true; step: number } | { ok: false; error: string; locked?: boolean };
-
-/**
- * One code, used once: checked against the current and the previous step,
- * after the last step used. A wrong code is counted; the fifth in fifteen
- * minutes locks the validation for thirty minutes, journaled.
- */
-export async function consumeApprovalCode(code: string, now = new Date()): Promise<CodeCheck> {
-  for (let tries = 0; tries < 3; tries++) {
-    const { value, updatedAt } = await read();
-    const state = approvalState(value, now);
-    if (state === "off") return { ok: false, error: "La validation par code n’est pas activée : Ben valide dans Admin › Prise MCP › Demandes." };
-    if (state === "locked") return { ok: false, error: `Validation par code verrouillée jusqu’à ${value!.lockedUntil!.slice(11, 16)} UTC après des codes faux : Ben valide dans l’admin.`, locked: true };
-    let secret: Buffer;
-    try {
-      secret = base32Decode(decrypt(value!.sealed!, key()));
-    } catch (error) {
-      console.error("[mcp] approval secret", error instanceof Error ? error.message : error);
-      return { ok: false, error: "Secret de validation illisible côté serveur : Ben valide dans l’admin et réactive la validation par code." };
-    }
-    const step = matchStep(secret, code.trim(), now, value!.lastUsedStep ?? null);
-    if (step !== null) {
-      if (await swap(updatedAt, { ...value!, lastUsedStep: step, failures: [] })) return { ok: true, step };
-      continue;
-    }
-    // Already used: the right code a second time, at or before the last step used.
-    const reused = value!.lastUsedStep !== undefined && /^\d{6}$/.test(code.trim()) && matchStep(secret, code.trim(), now, null) !== null;
-    const failed = withFailure(value!, now);
-    if (!(await swap(updatedAt, failed.value))) continue;
-    if (failed.locked) {
-      await prisma.actionLog.create({ data: { type: "mcp_approval_locked", payload: { at: now.toISOString(), until: failed.value.lockedUntil } } }).catch(() => undefined);
-      return { ok: false, error: `${MAX_FAILURES} codes faux en ${FAILURE_WINDOW_MINUTES} minutes : la validation par code est verrouillée ${LOCK_MINUTES} minutes. Ben valide dans l’admin.`, locked: true };
-    }
-    return { ok: false, error: reused ? "Ce code a déjà servi : demandez à Ben le code suivant (il change toutes les 30 secondes)." : "Code incorrect : rien n’a été fait. Demandez à Ben de relire le code affiché maintenant." };
-  }
-  return { ok: false, error: "Validation concurrente : réessayez dans un instant." };
+/** « Désactiver »: also revokes every open challenge. */
+export async function disableOwnerApproval(now = new Date()): Promise<number> {
+  await prisma.siteSetting.deleteMany({ where: { key: OWNER_APPROVAL_KEY } });
+  const revoked = await revokeOpenChallenges(now);
+  await prisma.actionLog.create({ data: { type: "mcp_approval_disabled", payload: { at: now.toISOString(), revoked } } }).catch(() => undefined);
+  return revoked;
 }

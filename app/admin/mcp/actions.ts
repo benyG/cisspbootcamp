@@ -15,8 +15,8 @@ import { setAggregateClient } from "@/lib/mcp/aggregate-access";
 import { prisma } from "@/lib/db";
 import { DEFAULT_DAILY_CAP, LEVELS, type Level, MAX_DAILY_CAP, chosenLevel } from "@/lib/mcp/delegation";
 import { LOWERED_KEY, loadDelegation, saveDelegation } from "@/lib/mcp/delegation-server";
-import { confirmEnrollment, disableApproval, startEnrollment } from "@/lib/mcp/approval";
-import { qrSvg } from "@/lib/qr";
+import { disableOwnerApproval, enableOwnerApproval, revokeOpenChallenges } from "@/lib/mcp/approval";
+import { decideChallenge } from "@/lib/mcp/approve";
 import { REQUEST_KINDS, decideRequest } from "@/lib/mcp/requests";
 import { editRequest } from "@/lib/mcp/request-edit";
 import { setEmailSupervisor } from "@/lib/mcp/email-supervision";
@@ -103,41 +103,44 @@ export async function saveDelegationAction(formData: FormData) {
   redirect("/admin/mcp/delegation?ok=" + encodeURIComponent(delegated ? `Délégation enregistrée : ${delegated} type${delegated > 1 ? "s" : ""} de demande délégué${delegated > 1 ? "s" : ""}, ${saved.dailyCap} par jour au plus.` : "Délégation enregistrée : tout passe par vous."));
 }
 
-export type EnrollmentState = { secret: string; qr: string } | { error: string } | null;
-
-/**
- * « Activer » / « Réinitialiser » the code validation (VALIDATION-CONVERSATION §3.1):
- * a new secret, returned once to this page (never in a URL), as a QR code and
- * in clear. It approves nothing until Ben types a first code from it.
- */
-export async function startApprovalAction(): Promise<EnrollmentState> {
-  await requireAdmin();
-  try {
-    const { secret, uri } = await startEnrollment("Prise MCP");
-    return { secret, qr: qrSvg(uri) };
-  } catch (error) {
-    console.error("[mcp] approval enrollment", error instanceof Error ? error.message : error);
-    return { error: "Impossible de créer le code : la clé de chiffrement du serveur (GOOGLE_TOKEN_ENCRYPTION_KEY) manque ou est invalide." };
-  }
-}
-
 const delegationPage = (key: "ok" | "erreur", text: string) => redirect(`/admin/mcp/delegation?${key}=${encodeURIComponent(text)}#code`);
 
-export async function confirmApprovalAction(formData: FormData) {
+/** « Activer » the link validation (VALIDATION-CONVERSATION §3): agents may then present « Avec mon oui » requests to Ben. */
+export async function enableApprovalAction() {
   await requireAdmin();
-  const code = z.string().trim().regex(/^\d{6}$/).safeParse(formData.get("code"));
-  if (!code.success) delegationPage("erreur", "Tapez les 6 chiffres affichés par l’application.");
-  const out = await confirmEnrollment(code.data!);
+  await enableOwnerApproval();
   revalidatePath("/admin/mcp/delegation");
-  if (!out.ok) delegationPage("erreur", out.error);
-  delegationPage("ok", "Validation par code activée : vos agents peuvent maintenant vous demander votre code pour les demandes « Avec mon oui ».");
+  delegationPage("ok", "Validation sur lien activée : vos agents peuvent vous présenter les demandes « Avec mon oui » ; vous validez sur votre page d’admin.");
 }
 
+/** « Désactiver »: the requests « Avec mon oui » wait for Ben's click in Demandes; every open validation is revoked. */
 export async function disableApprovalAction() {
   await requireAdmin();
-  await disableApproval();
+  const revoked = await disableOwnerApproval();
   revalidatePath("/admin/mcp/delegation");
-  delegationPage("ok", "Validation par code désactivée : les demandes « Avec mon oui » attendent votre clic dans Demandes.");
+  delegationPage("ok", `Validation sur lien désactivée${revoked ? ` (${revoked} validation${revoked > 1 ? "s" : ""} en attente révoquée${revoked > 1 ? "s" : ""})` : ""} : les demandes « Avec mon oui » attendent votre clic dans Demandes.`);
+}
+
+/** « Tout révoquer »: every validation still open is cancelled; nothing runs. */
+export async function revokeApprovalsAction() {
+  await requireAdmin();
+  const revoked = await revokeOpenChallenges();
+  revalidatePath("/admin/mcp/delegation");
+  delegationPage("ok", revoked ? `${revoked} validation${revoked > 1 ? "s" : ""} révoquée${revoked > 1 ? "s" : ""} : rien n’a été fait.` : "Aucune validation en attente.");
+}
+
+/**
+ * Ben's yes or no on a validation an agent presented, from his authenticated
+ * page. The digest is the one his page showed: a yes runs only that exact set.
+ */
+export async function decideApprovalAction(formData: FormData) {
+  await requireAdmin();
+  const parsed = z.object({ ref: z.string().regex(/^[A-Za-z0-9_-]{16,40}$/), digest: z.string().regex(/^[0-9a-f]{64}$/), decision: z.enum(["approve", "refuse"]) }).safeParse({ ref: formData.get("ref"), digest: formData.get("digest"), decision: formData.get("decision") });
+  if (!parsed.success) throw new Error("Formulaire invalide.");
+  const out = await decideChallenge(parsed.data.ref, parsed.data.decision === "approve", parsed.data.digest);
+  revalidatePath(`/admin/mcp/validation/${parsed.data.ref}`);
+  revalidatePath("/admin/mcp/demandes");
+  redirect(`/admin/mcp/validation/${parsed.data.ref}?${out.ok ? "ok" : "erreur"}=${encodeURIComponent(out.ok ? out.message : out.error)}`);
 }
 
 /** « Blog et SEO » (Ben, 11/12/2026): who may read, write, publish… on which blog. Effective at the agent's next call. */

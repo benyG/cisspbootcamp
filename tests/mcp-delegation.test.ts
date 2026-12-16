@@ -73,12 +73,11 @@ describe("delegation rules", () => {
     expect(decider(k, d, { stopped: false, autoToday: 3 })).toMatchObject({ level: "ben", reason: expect.stringContaining("Plafond") });
   });
 
-  it("« Avec mon oui » ignores the general stop and the daily quota, and needs the code validation on", () => {
+  it("« Avec mon oui » ignores the daily quota and needs the link validation on (the general stop revokes its open validations)", () => {
     const d = resolveDelegation({ levels: { email: "ben_chat" }, dailyCap: 1 });
     expect(decider("email", d, { stopped: true, autoToday: 9, approval: "on" })).toEqual({ level: "ben_chat", reason: null });
     expect(decider("email", d, { stopped: false, autoToday: 0, approval: "off" })).toMatchObject({ level: "ben", reason: expect.stringContaining("non activée") });
     expect(decider("email", d, { stopped: false, autoToday: 0 })).toMatchObject({ level: "ben" });
-    expect(decider("email", d, { stopped: false, autoToday: 0, approval: "locked" })).toMatchObject({ level: "ben", reason: expect.stringContaining("verrouillée") });
   });
 
   it("a request's own ceiling lowers its kind's level, never raises it", () => {

@@ -1,6 +1,5 @@
 import { Prisma } from "@prisma/client";
 
-import { approvalStatus } from "@/lib/mcp/approval";
 import { formatWhen } from "@/lib/booking";
 import { ordersAwaitingBooking } from "@/lib/consulting";
 import { formatCohortMonth } from "@/lib/cohorts";
@@ -39,7 +38,7 @@ export type QueueItem =
   | { kind: "cycle_adjust"; id: number; text: string; why: string; reason: string }
   | { kind: "ready_post"; postId: number; cohortId: number | null; channel: string; day: string; firstLine: string; media: string }
   | { kind: "mcp"; count: number; oldest: Date }
-  | { kind: "approval_locked"; until: string }
+  | { kind: "approval_open"; count: number; ref: string }
   | { kind: "balance"; registrationId: number; leadId: number; name: string; reference: string; balanceUsd: number; cohortName: string; startsAt: Date; started: boolean; whatsapp: string | null }
   | { kind: "hot"; leadId: number; name: string; heat: number; readiness: string | null; waLink: string | null; email: string; inviteBody: string }
   | { kind: "hold"; holdId: number; leadId: number; name: string; cohortName: string; hoursLeft: number; reminded: boolean }
@@ -219,9 +218,11 @@ export async function loadQueue(now = new Date()): Promise<{ items: QueueItem[];
     .catch(() => []);
   if (mcp.length) items.unshift({ kind: "mcp", count: mcp.length, oldest: mcp[0]!.createdAt });
 
-  // Five wrong approval codes: someone may be guessing Ben's code (VALIDATION-CONVERSATION §3.2, règle 7).
-  const approval = await approvalStatus(now);
-  if (approval.state === "locked" && approval.lockedUntil) items.unshift({ kind: "approval_locked", until: approval.lockedUntil });
+  // Validations an agent presented to Ben, still open (VALIDATION-CONVERSATION §3).
+  const open = await Promise.resolve()
+    .then(() => prisma.mcpApprovalChallenge.findMany({ where: { status: "open", expiresAt: { gt: now } }, orderBy: { createdAt: "asc" }, select: { ref: true } }))
+    .catch(() => [] as { ref: string }[]);
+  if (open.length) items.unshift({ kind: "approval_open", count: open.length, ref: open[0]!.ref });
 
   return {
     items,

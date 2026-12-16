@@ -214,7 +214,7 @@ export const listRequests = defineTool({
           resume: mine ? r.summary : r.summary.split("\n").slice(1, 3).join(" · "),
           resultat: r.result, decidePar: r.decidedBy, note: r.reviewNote, creee: r.createdAt, decidee: r.decidedAt, expire: r.expiresAt,
           ...(r.revisions ? { modifications: r.revisions } : {}),
-          // What an agent needs to read it to Ben and relay his code (VALIDATION-CONVERSATION §3.3).
+          // What an agent needs to present it to Ben (request_approval, VALIDATION-CONVERSATION §3).
           ...(waiting.includes(r.id) ? { niveau: levels.get(r.id) ?? "ben", revisions: r.revisions, summarySha: summarySha(r.summary) } : {}),
           ...(waiting.includes(r.id) && levels.get(r.id) === "ben_chat" ? { aLireABen: spokenSummary(r.summary), rappel: ASK_BEN } : {}),
           // What the agent needs to amend its own pending request.
@@ -228,14 +228,14 @@ export const listRequests = defineTool({
 export const delegationSettings = defineTool({
   name: "delegation_settings",
   title: "Délégation (lecture)",
-  description: "Ce que Ben vous a délégué : pour chaque type de demande, qui décide (ben = Ben valide dans l'admin ; ben_chat = vous lisez la demande à Ben et il dit oui avec son code à 6 chiffres, à passer à approve_request ; checked = l'agent validateur relit et, s'il approuve, c'est fait ; agent = fait dès la demande), si la validation par code est active, le plafond de demandes décidées sans Ben par jour et combien sont déjà passées aujourd'hui. Lecture seule : seul Ben change la délégation, dans Admin › Prise MCP › Délégation. L'arrêt général des garde-fous suspend checked et agent, pas ben_chat.",
+  description: "Ce que Ben vous a délégué : pour chaque type de demande, qui décide (ben = Ben valide dans l'admin ; ben_chat = vous présentez la demande à Ben avec request_approval et il dit oui sur sa page d'admin ; checked = l'agent validateur relit et, s'il approuve, c'est fait ; agent = fait dès la demande), si la validation sur lien est active, le plafond de demandes décidées sans Ben par jour et combien sont déjà passées aujourd'hui. Lecture seule : seul Ben change la délégation, dans Admin › Prise MCP › Délégation. L'arrêt général des garde-fous suspend checked et agent, pas ben_chat.",
   level: "read",
   input: z.object({}),
   run: async (_args, { now }) => {
-    const [settings, guardrails, today, approval] = await Promise.all([loadDelegation(), loadGuardrails(), autoDecidedToday(now), approvalStatus(now)]);
+    const [settings, guardrails, today, approval] = await Promise.all([loadDelegation(), loadGuardrails(), autoDecidedToday(now), approvalStatus()]);
     return {
       suspendue: guardrails.stopped,
-      validationParCode: approval.state === "on" ? "active" : approval.state === "locked" ? "verrouillée" : "désactivée (ben_chat se comporte comme ben)",
+      validationSurLien: approval.state === "on" ? "active" : "désactivée (ben_chat se comporte comme ben)",
       plafondParJour: settings.dailyCap,
       decideesSansBenAujourdhui: today,
       types: REQUEST_KINDS.map((k) => ({ type: k, libelle: KIND_LABEL[k] ?? k, niveau: chosenLevel(k, settings), maximum: policyOf(k).max })),
