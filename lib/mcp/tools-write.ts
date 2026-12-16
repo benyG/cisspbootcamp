@@ -24,6 +24,9 @@ import { minimaxEnabled } from "@/lib/minimax";
 import { type AnimationView, addVoiceover, auditAnimation, createAnimation, expireStaleRenders, produceFinalVideo, generateShots, getAnimation, headlessRenderEnabled, listAnimations, proposeTreatments, requestRender, restyleAnimation, stageTreatment, updateAnimation, animationVersions } from "@/lib/marketing/motion/server";
 import { planPost, scheduleDay } from "@/lib/marketing/schedule";
 import { producerRefusal } from "@/lib/production/permission";
+import { isBuiltinBrand } from "@/lib/brand-kit/builtin";
+import { brandFactsSchema, charterFile } from "@/lib/brands/charter";
+import { activeCharter, brandFacts, brandVersions, importCharter, listBrands, saveBrandFacts } from "@/lib/brands/server";
 import { getMission, listMissions, receiveMission, renderMission } from "@/lib/production/server";
 import { env } from "@/lib/env";
 import { draftLeadFollowup, generateStudioPosts, topicIdeas } from "@/lib/marketing/studio";
@@ -420,11 +423,11 @@ export const animations = defineTool({
   input: z.object({
     action: z.enum(["create", "edit", "render", "get", "list", "shots", "restyle", "versions", "voice", "treatments", "stage", "audit", "mission", "mission_render", "mission_get", "missions"]),
     mission: z.record(z.string(), z.unknown()).optional().describe("mission : la mission production-mission.v1"),
-    brand_kit: z.record(z.string(), z.unknown()).optional().describe("mission : la charte brand-kit.v1 de la marque visée, telle que publiée"),
+    brand_kit: z.record(z.string(), z.unknown()).optional().describe("mission : la charte brand-kit.v1 de la marque visée, telle que publiée ; facultative quand la version que nomme la mission (brand_kit_sha256) est enregistrée (outil brands)"),
     motion_profile: z.record(z.string(), z.unknown()).optional().describe("mission : profil motion facultatif de la marque (hors contrat EBOS)"),
     accept_cost: z.boolean().optional().describe("mission_render : true pour lancer le rendu après avoir lu son coût"),
     missionId: z.string().trim().min(3).max(80).optional().describe("mission_render, mission_get : mission_id"),
-    brand: z.string().trim().max(40).optional().describe("missions : filtrer par marque"),
+    brand: z.string().trim().max(40).optional().describe("missions : filtrer par marque ; create : une autre marque dont la charte est enregistrée (outil brands), avec brief, sans cohorte"),
     count: z.number().int().min(1).max(3).optional().describe("versions : nombre de copies (2 par défaut) ; treatments : nombre de mises en scène (3 par défaut)"),
     index: z.number().int().min(0).max(2).optional().describe("stage : la mise en scène à monter, à partir de 0 (voir treatments)"),
     apply: z.boolean().optional().describe("audit : enregistrer la version corrigée"),
@@ -450,13 +453,13 @@ export const animations = defineTool({
     sfx: z.boolean().optional().describe("edit : bruitages calés sur l'animation (souffle aux transitions, clic à l'arrivée d'un point, carillon à la révélation), sous la musique ; activés par défaut à la création"),
   }),
   run: async ({ action, id, postId, blogPostId, cohortId, brief, destination, format, render, footage, voice, sceneIndexes, title, scenes, sceneIndex, sceneFields, music, count, sfx, mission, brand_kit, motion_profile, accept_cost, missionId, brand, index, apply, noVoice, subtitles, concept }, { clientId, clientName, now }) => {
-    if (action === "mission" || action === "mission_render") {
+    if (action === "mission" || action === "mission_render" || (action === "create" && brand && !isBuiltinBrand(brand))) {
       // A write for another brand: Ben's grant, checked at every call, never an aggregates client.
       const refusal = await producerRefusal(clientId);
       if (refusal) throw new ToolError(refusal);
     }
     if (action === "mission") {
-      if (!mission || !brand_kit) throw new ToolError("mission et brand_kit requis.");
+      if (!mission) throw new ToolError("mission requise (brand_kit facultatif quand la charte de la marque est enregistrée).");
       if (render) throw new ToolError("Rien n'est rendu à la réception : mission_render donne le coût, puis lance le rendu avec accept_cost: true.");
       const r = await receiveMission({ mission, brandKit: brand_kit, motionProfile: motion_profile, client: { clientId, clientName } }, now);
       if (!r.ok) throw new ToolError(`${r.error}${r.problems?.length ? ` ${r.problems.join(" ")}` : ""}`);
@@ -501,7 +504,7 @@ export const animations = defineTool({
       return { animation: animationLinks(r.animation), ...(article && !("error" in article) ? { lienSuivi: article.link } : {}), production: r.message, suite: "Suivre avec get (statut ready = MP4 prêt), puis schedule_post (animationId) ou produce_and_schedule pour le publier." };
     }
     if (action === "create") {
-      const r = await createAnimation({ postId, blogPostId, cohortId, brief, destination, format, footage, createdBy: `mcp:${clientName}` });
+      const r = await createAnimation({ postId, blogPostId, cohortId, brief, destination, format, footage, brand, createdBy: `mcp:${clientName}` });
       if (!r.ok) throw new ToolError(r.error);
       // The voice-over goes in before the render, which mixes it (lot 6).
       const spoken = voice ? await addVoiceover(r.animation.id) : null;
@@ -513,7 +516,7 @@ export const animations = defineTool({
     if (["shots", "voice", "versions", "restyle", "render"].includes(action)) {
       // A video for another brand renders only through its mission (cost said and accepted first), without MiniMax.
       const target = await getAnimation(id);
-      if (target?.external) throw new ToolError(action === "render" ? "Vidéo d'une mission : mission_render (missionId) donne le coût puis lance le rendu." : "Vidéo d'une mission : ni plans MiniMax, ni voix off, ni copies, ni nouveau style hors de sa mission.");
+      if (target?.external && target.brandVersionId === null) throw new ToolError(action === "render" ? "Vidéo d'une mission : mission_render (missionId) donne le coût puis lance le rendu." : "Vidéo d'une mission : ni plans MiniMax, ni voix off, ni copies, ni nouveau style hors de sa mission.");
     }
     if (action === "shots") {
       const r = await generateShots(id, sceneIndexes);
@@ -637,4 +640,51 @@ export const cyclePlan = defineTool({
   },
 });
 
-export const WRITE_TOOLS: readonly ToolDef[] = [updateLead, recordCallOutcomeTool, markFollowupDone, seatHold, draftFollowupTool, suggestPostTopics, writerSettings, generatePosts, editPost, schedulePost, produceAndScheduleTool, promoCodes, adCampaigns, cohorts, setPlaybookMode, analystDecision, sendTestEmail, animations, cyclePlan];
+export const brands = defineTool({
+  name: "brands",
+  title: "Marques et chartes du studio",
+  description: [
+    "Les marques pour lesquelles le studio produit (Admin › Marques) : CISSP Bootcamp et Bâtisseur IA, et toute autre marque dont la charte est enregistrée. Une charte = la charte canonique brand-kit.v1 de la marque, telle quelle (son empreinte sha256 est celle de la marque), et à côté le profil studio (couleurs produit, mascotte, scènes produit, sols ; consignes d'image en anglais : people, look, avoid ; voix MiniMax : voice_id, speed ; budget : short_usd, long_usd, month_usd ; networks : youtube, tiktok, instagram).",
+    "list : les marques, la version en service et les versions en attente. get (brand) : le fichier de la charte en service (studio-charter.v1 : brand_kit et studio_profile), ses versions et ses faits publiables. import (charter : le fichier studio-charter.v1 ou une charte brand-kit.v1 seule) : enregistre une nouvelle version ; une marque sans charte la prend aussitôt, sinon elle attend la validation de Ben (Admin › Marques) ; la même charte importée deux fois reste une seule version. facts (brand, facts : [{label, value, unit, as_of}], 40 au plus) : les seuls chiffres qu'une vidéo de la marque hors mission peut afficher.",
+    "Une mission (animations mission) peut ne plus joindre brand_kit : la version enregistrée dont l'empreinte est celle de la mission est utilisée. animations create (brand, brief) produit une vidéo pour la marque hors mission, avec sa charte en service et ses faits.",
+  ].join(" "),
+  level: "write",
+  input: z.object({
+    action: z.enum(["list", "get", "import", "facts"]),
+    brand: z.string().trim().max(40).optional().describe("get, facts : l'identifiant de la marque (brand_id)"),
+    charter: z.record(z.string(), z.unknown()).optional().describe("import : le fichier de la charte"),
+    facts: z.array(z.record(z.string(), z.unknown())).max(40).optional().describe("facts : les faits publiables de la marque"),
+  }),
+  run: async ({ action, brand, charter, facts }, { clientId, clientName, now }) => {
+    if (action === "list") return { marques: await listBrands() };
+    if (action === "import" || action === "facts") {
+      // Another brand's charter or facts: Ben's production grant, as for a mission.
+      const target = action === "import" ? String((charter as { brand_kit?: { brand_id?: unknown }; brand_id?: unknown } | undefined)?.brand_kit?.brand_id ?? (charter as { brand_id?: unknown } | undefined)?.brand_id ?? "") : (brand ?? "");
+      if (!isBuiltinBrand(target)) {
+        const refusal = await producerRefusal(clientId);
+        if (refusal) throw new ToolError(refusal);
+      } else {
+        throw new ToolError("La charte et les faits de CISSP Bootcamp et du Bâtisseur IA se changent dans Admin › Marques, par Ben.");
+      }
+    }
+    if (action === "import") {
+      if (!charter) throw new ToolError("charter requis.");
+      const r = await importCharter({ raw: charter, by: `mcp:${clientName}`, approve: false }, now);
+      if (!r.ok) throw new ToolError(`${r.error}${r.problems?.length ? ` ${r.problems.join(" ; ")}` : ""}`);
+      return { ...r, suite: r.active ? "Charte en service." : "Version en attente : Ben la valide dans Admin › Marques." };
+    }
+    if (!brand) throw new ToolError("brand requis.");
+    if (action === "facts") {
+      const parsed = brandFactsSchema.safeParse(facts ?? []);
+      if (!parsed.success) throw new ToolError(`Faits refusés : ${parsed.error.issues[0]?.message ?? "format {label, value, unit, as_of} attendu"}.`);
+      const r = await saveBrandFacts(brand, parsed.data);
+      if (!r.ok) throw new ToolError(r.error);
+      return { ok: true, faits: parsed.data.length };
+    }
+    const c = await activeCharter(brand);
+    if (!c) throw new ToolError(`Aucune charte pour « ${brand} ».`);
+    return { charte: charterFile(c.rawKit, c.profile), source: c.source === "code" ? "dépôt (aucune charte enregistrée)" : "enregistrée", version: c.version, sha256: c.sha256, versions: await brandVersions(brand), faits: await brandFacts(brand) };
+  },
+});
+
+export const WRITE_TOOLS: readonly ToolDef[] = [updateLead, recordCallOutcomeTool, markFollowupDone, seatHold, draftFollowupTool, suggestPostTopics, writerSettings, generatePosts, editPost, schedulePost, produceAndScheduleTool, promoCodes, adCampaigns, cohorts, setPlaybookMode, analystDecision, sendTestEmail, animations, brands, cyclePlan];

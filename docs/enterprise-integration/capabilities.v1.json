@@ -1724,7 +1724,8 @@
       "tool_name": "marketing_posts",
       "related_tools": [
         "edit_post",
-        "animations"
+        "animations",
+        "brands"
       ],
       "endpoint": "POST /api/mcp",
       "input_schema": "lib/mcp/tools-content.ts#marketing_posts",

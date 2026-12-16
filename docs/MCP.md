@@ -70,6 +70,7 @@ Les outils appellent les mêmes fonctions que l'admin, avec la même validation 
 | `analyst` | Retenir, écarter, effacer, marquer fait, relancer l'analyse | Analyste |
 | `send_test_email` | E-mail de test à Ben uniquement | Santé des intégrations |
 | `animations` | Vidéos animées : scénario (IA) depuis un post ou une consigne, option « Les deux » (clips MiniMax en fond de 1 à 3 scènes), modification des scènes, voix off (`voice`), rendu MP4 sans personne (avec le carrousel PDF), statut et liens. `create` avec `postId` et `render: true` = « Produire la vidéo finale » : plans MiniMax, voix off et montage enchaînés par l'application, MP4 prêt en 5 à 10 minutes (suivre avec `get`). Rien n'est publié ici : `schedule_post` ou `produce_and_schedule` | Marketing › Animation |
+| `brands` | Marques et chartes du studio : liste, charte en service (fichier `studio-charter.v1` : `brand_kit` et `studio_profile`), import d'une nouvelle version (en attente de Ben si la marque en a déjà une), faits publiables d'une marque. Une mission peut ne joindre que l'empreinte de sa charte enregistrée ; `animations create` avec `brand` produit pour une marque enregistrée hors mission | Marques |
 
 Les outils et les boutons de l'admin appellent le même code (`lib/admin-ops/`, `lib/marketing/studio.ts`, `lib/marketing/schedule.ts`).
 

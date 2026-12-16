@@ -910,12 +910,16 @@ model MarketingAnimation {
   /// The blog article the short tells (rapport studio vidéo, piste 4): its call to action leads to it.
   blogPostId        Int?             @map("blog_post_id")
   blogPost          BlogPost?        @relation(fields: [blogPostId], references: [id], onDelete: SetNull)
+  /// The stored charter of the brand it is made for, outside a mission (mission 2, piste 0); kind is then "ext".
+  brandVersionId    Int?             @map("brand_version_id")
+  brandVersion      BrandVersion?    @relation(fields: [brandVersionId], references: [id], onDelete: Restrict)
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@index([postId])
   @@index([blogPostId])
+  @@index([brandVersionId])
   @@index([createdAt])
   @@map("marketing_animations")
 }
@@ -1674,3 +1678,49 @@ model ProductionMission {
   @@map("production_missions")
 }
 
+
+/// A brand the studio produces for (mission 2, piste 0): this platform's own
+/// (cissp, ia) or another one, created here or received with a mission. Its
+/// charter is stored once, versioned, and read by every production.
+model Brand {
+  id              Int            @id @default(autoincrement())
+  /// brand_id of its charter (brand-kit.v1).
+  brandId         String         @unique @map("brand_id") @db.VarChar(40)
+  label           String         @db.VarChar(80)
+  /// The version every new production uses; null until one is approved.
+  activeVersionId Int?           @unique @map("active_version_id")
+  activeVersion   BrandVersion?  @relation("ActiveBrandVersion", fields: [activeVersionId], references: [id], onDelete: SetNull)
+  /// Publishable facts for productions outside a mission (production-mission.v1 fact shape).
+  facts           Json?
+  versions        BrandVersion[] @relation("BrandVersions")
+  createdAt       DateTime       @default(now()) @map("created_at")
+  updatedAt       DateTime       @updatedAt @map("updated_at")
+
+  @@map("brands")
+}
+
+/// One version of a brand's charter: the brand-kit.v1 as imported (its
+/// fingerprint computed on it) and the studio profile beside it.
+model BrandVersion {
+  id          Int                  @id @default(autoincrement())
+  brandRef    Int                  @map("brand_ref")
+  brand       Brand                @relation("BrandVersions", fields: [brandRef], references: [id], onDelete: Cascade)
+  activeOf    Brand?               @relation("ActiveBrandVersion")
+  /// version of the kit (SemVer).
+  version     String               @db.VarChar(40)
+  /// Canonical sha256 of the kit as imported (brand_kit_sha256).
+  sha256      String               @db.Char(64)
+  kit         Json
+  /// The studio profile (motion profile and studio settings), outside the EBOS contract.
+  profile     Json?
+  /// pending (waiting for Ben), approved, refused.
+  status      String               @default("pending") @db.VarChar(12)
+  /// admin, mcp:<client>, or mission:<mission_id>.
+  createdBy   String               @map("created_by") @db.VarChar(80)
+  approvedAt  DateTime?            @map("approved_at")
+  animations  MarketingAnimation[]
+  createdAt   DateTime             @default(now()) @map("created_at")
+
+  @@unique([brandRef, sha256])
+  @@map("brand_versions")
+}

@@ -17,10 +17,15 @@ Des vidéos qui montrent au lieu de dire, aux couleurs de chaque marque, lisible
 5. **Avant toute dépense** — plans MiniMax (`shots`, `footage`), voix off lue plan par plan (`voice`), rendu (`render`) : dire à Ben ce qui sera facturé et attendre son accord.
 6. `render`, puis `get` jusqu'au statut `ready`. La vidéo part ensuite avec son post (`schedule_post` par Copywriter, ou `produce_and_schedule` si Ben l'a demandé).
 
+## Les marques et leurs chartes
+Chaque marque a sa charte enregistrée (Admin › Marques) : la charte brand-kit.v1 de la marque, telle quelle, et son profil studio (consignes d'image, voix, budget, réseaux). `brands` list / get la lit ; `brands` import enregistre une nouvelle version (elle attend la validation de Ben si la marque en a déjà une) ; `brands` facts enregistre les seuls chiffres qu'une vidéo de la marque peut afficher hors mission. Ne jamais modifier la charte de CISSP Bootcamp ni du Bâtisseur IA : c'est Ben, dans l'admin.
+
+Pour une marque enregistrée, hors mission : `animations` create avec `brand` et `brief` (sans cohorte). La vidéo suit la charte en service et les faits de la marque.
+
 ## Méthode — une autre marque (EBOS)
 Seulement une fois la production multimarque en ligne (actions `mission`, `mission_render`, `mission_get`) ; avant, le dire à Ben.
 
-1. `animations` mission : la mission `production-mission.v1`, la charte `brand-kit.v1` telle que publiée par la marque, et son profil motion s'il existe. Rien n'est rendu à la réception.
+1. `animations` mission : la mission `production-mission.v1` ; la charte `brand-kit.v1` seulement si la version que nomme la mission n'est pas enregistrée (`brands` get), et son profil motion s'il existe. Rien n'est rendu à la réception.
 2. `animations` mission_render sans `accept_cost` : lire le coût et le transmettre à Ben. Avec son accord seulement, `accept_cost: true`.
 3. Tant que la mission est en production, `animations` edit et `animations` audit restent possibles : l'audit applique la charte de la marque et ses seuls faits, et ne propose aucune correction qui afficherait un chiffre absent des faits.
 4. `animations` mission_get : le livrable attend la validation de Ben ; il n'est jamais publié sur nos canaux.

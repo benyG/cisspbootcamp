@@ -12,11 +12,11 @@ import {
   GraduationCap,
   Landmark,
   Link2,
-  type LucideIcon,
   Mail,
   Megaphone,
-  Newspaper,
   MessageSquareQuote,
+  Newspaper,
+  Palette,
   Plug,
   RefreshCw,
   ScanSearch,
@@ -30,6 +30,7 @@ import {
   UsersRound,
   Wallet,
   Workflow,
+  type LucideIcon,
 } from "lucide-react";
 
 export type AdminNavItem = {
@@ -103,6 +104,7 @@ export const ADMIN_NAV: AdminNavCategory[] = [
       { href: "/admin/blog", label: "Blog", icon: Newspaper },
       { href: "/admin/publicite", label: "Pub payante", icon: BadgeDollarSign },
       { href: "/admin/temoignages", label: "Témoignages", icon: MessageSquareQuote },
+      { href: "/admin/marques", label: "Marques et chartes", icon: Palette },
       { href: "/admin/parametres/site", label: "Page d'accueil", icon: Settings2 },
     ],
   },

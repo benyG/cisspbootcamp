@@ -12,9 +12,11 @@ import { ALL_DESTINATIONS, type Destination, type MarketingKind, destinationsFor
 import { generateSpeech, minimaxEnabled, startVideo, syncVideo } from "@/lib/minimax";
 import { safeEquals } from "@/lib/tokens";
 
-import { builtinBrandKit } from "@/lib/brand-kit/builtin";
-import { brandKitSchema } from "@/lib/brand-kit/schema";
-import { motionProfileSchema } from "@/lib/production/motion-profile";
+import { builtinBrandKit, isBuiltinBrand } from "@/lib/brand-kit/builtin";
+import { motionProfileOf } from "@/lib/brands/charter";
+import { activeCharter, brandFacts, charterByVersionId } from "@/lib/brands/server";
+import { type BrandKit, brandKitSchema } from "@/lib/brand-kit/schema";
+import { type MotionProfile, motionProfileSchema } from "@/lib/production/motion-profile";
 
 import { PROGRESS_DOTS } from "../brand";
 import { motionKitFromBrand } from "./kit";
@@ -49,17 +51,44 @@ export function motionKit(kind: MarketingKind): MotionKit {
 }
 
 /**
+ * The kit of a video of this platform's brands, from the charter stored for
+ * the brand (Admin › Marques) when there is one, else the repository's
+ * (motionKit): the address and the dots stay the platform's.
+ */
+export async function ownedMotionKit(kind: MarketingKind): Promise<MotionKit> {
+  const charter = await activeCharter(kind === "ia" ? "ia" : "cissp").catch(() => null);
+  if (!charter || charter.source === "code") return motionKit(kind);
+  if (kind === "ia") return motionKitFromBrand(charter.kit, { domain: iaDomain() ?? displayUrl(env.NEXT_PUBLIC_APP_URL), dots: IA_JOURNEES });
+  return motionKitFromBrand(charter.kit, { domain: displayUrl(env.NEXT_PUBLIC_APP_URL), dots: PROGRESS_DOTS });
+}
+
+/**
+ * The charter of a video made for another brand: its mission's kit as
+ * received, or, outside a mission, the stored version it was made with.
+ * The motion profile is optional: without it (or unreadable), the kit alone.
+ */
+export async function externalCharter(id: number): Promise<{ kit: BrandKit; profile: MotionProfile | null; missionId: string | null; versionId: number | null } | null> {
+  const mission = await prisma.productionMission.findUnique({ where: { animationId: id }, select: { brandKit: true, motionProfile: true, missionId: true } });
+  if (mission) {
+    const kit = brandKitSchema.safeParse(mission.brandKit);
+    if (!kit.success) return null;
+    const profile = mission.motionProfile ? motionProfileSchema.safeParse(mission.motionProfile) : null;
+    return { kit: kit.data, profile: profile?.success ? profile.data : null, missionId: mission.missionId, versionId: null };
+  }
+  const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { brandVersionId: true } });
+  const charter = row?.brandVersionId ? await charterByVersionId(row.brandVersionId) : null;
+  return charter ? { kit: charter.kit, profile: motionProfileOf(charter.profile), missionId: null, versionId: charter.versionId } : null;
+}
+
+/**
  * The kit an animation is drawn with: its mission's brand kit when it was
  * made for another brand (production-mission.v1), never this platform's.
  */
 export async function animationKit(view: AnimationView, renderToken?: string): Promise<MotionKit> {
-  if (!view.external) return motionKit(view.kind);
-  const mission = await prisma.productionMission.findUnique({ where: { animationId: view.id }, select: { brandKit: true, motionProfile: true } });
-  const kit = brandKitSchema.safeParse(mission?.brandKit);
-  if (!kit.success) throw new Error(`Charte de marque introuvable pour l'animation n°${view.id}.`);
-  // The motion profile is optional: without it (or unreadable), the kit alone.
-  const profile = mission?.motionProfile ? motionProfileSchema.safeParse(mission.motionProfile) : null;
-  const motion = motionKitFromBrand(kit.data, { external: true, profile: profile?.success ? profile.data : null });
+  if (!view.external) return ownedMotionKit(view.kind);
+  const brand = await externalCharter(view.id);
+  if (!brand) throw new Error(`Charte de marque introuvable pour l'animation n°${view.id}.`);
+  const motion = motionKitFromBrand(brand.kit, { external: true, profile: brand.profile });
   // The brand's files come through this site (app/api/marketing/animations/[id]/marque): no other origin is needed.
   const relay = (asset: string) => `/api/marketing/animations/${view.id}/marque/${asset}${renderToken ? `?t=${encodeURIComponent(renderToken)}` : ""}`;
   const world = motion.world;
@@ -106,8 +135,10 @@ export type AnimationView = {
   renderedAt: string | null;
   /** « Produire la vidéo finale »: the app mounts and renders on its own once the clips are ready. */
   auto: boolean;
-  /** Made for another brand (production-mission.v1): drawn with its mission's kit, never published here. */
+  /** Made for another brand: drawn with its mission's kit (production-mission.v1) or its stored charter, never published here. */
   external: boolean;
+  /** Made for another brand outside a mission: the stored charter version it was made with (Admin › Marques). */
+  brandVersionId: number | null;
   /** « Les deux »: the MiniMax clips the scenes play, and those ready to pick (the post's and the animation's). */
   clips: ClipView[];
   available: ClipView[];
@@ -124,6 +155,7 @@ export function toView(row: Row): AnimationView {
     blogPostId: row.blogPostId ?? null,
     kind: row.kind === "ia" ? "ia" : "cert",
     external: row.kind === EXTERNAL_KIND,
+    brandVersionId: row.brandVersionId ?? null,
     format: (row.format in MOTION_FORMATS ? row.format : "vertical") as MotionFormat,
     title: row.title,
     storyboard: storyboardSchema.parse(JSON.parse(row.storyboard)),
@@ -177,6 +209,8 @@ export type CreateInput = {
   format?: MotionFormat;
   /** « Les deux »: Claude also describes a MiniMax shot for 1 to 3 scenes, and the clips are launched. */
   footage?: boolean;
+  /** …or a brief for another brand whose charter is stored (Admin › Marques): its charter and its facts, no cohort. */
+  brand?: string;
   createdBy: string;
 };
 
@@ -184,6 +218,7 @@ type Result<T> = ({ ok: true } & T) | { ok: false; error: string };
 
 /** Writes the staged storyboard (idea of staging, voice line per plan) and keeps it as a draft. Nothing is published. */
 export async function createAnimation(input: CreateInput): Promise<Result<{ animation: AnimationView; warning?: string }>> {
+  if (input.brand && !isBuiltinBrand(input.brand)) return createForBrand({ ...input, brand: input.brand });
   if (input.blogPostId) return createFromArticle({ ...input, blogPostId: input.blogPostId });
   let cohortId = input.cohortId ?? null;
   let post: { id: number; text: string; topic: string | null; destination: string; channel: string; video: string | null } | null = null;
@@ -233,6 +268,47 @@ export async function createAnimation(input: CreateInput): Promise<Result<{ anim
     const animation = await getAnimation(row.id);
     return { ok: true, animation: animation!, ...(shots.ok ? {} : { warning: shots.error }) };
   }
+  return { ok: true, animation: await withClips(row) };
+}
+
+/**
+ * A video for another brand, outside a mission (mission 2, piste 0): the
+ * brand's stored charter (its active version), its stored facts as the only
+ * figures, its address as the call to action. Kept to its charter like a
+ * mission's video: product scenes only when its profile lists them, no
+ * figure outside its facts. Nothing is rendered.
+ */
+async function createForBrand(input: CreateInput & { brand: string }): Promise<Result<{ animation: AnimationView; warning?: string }>> {
+  const charter = await activeCharter(input.brand);
+  if (!charter?.versionId) return { ok: false, error: `Pas de charte enregistrée pour « ${input.brand} » : importez-la dans Admin › Marques.` };
+  if (!input.brief?.trim()) return { ok: false, error: "Donnez une consigne (brief) pour cette marque." };
+  const { kit } = charter;
+  const facts = (await brandFacts(input.brand)).map((f) => ({ ...f, source_product: input.brand, source_tool: "studio_brand" }));
+  const format = input.format ?? "vertical";
+  const written = await writeStoryboard({
+    kind: "cert",
+    facts: factsForBrand(facts),
+    brief: input.brief.trim(),
+    destination: { forModel: `le site de ${kit.signature}`, url: displayUrl(kit.cta_url) },
+    footage: false,
+    format,
+    brand: { kit, profile: motionProfileOf(charter.profile), language: kit.voice.languages[0], missionId: `brand-${kit.brand_id}` },
+  });
+  if (!written.ok) return written;
+  const { sceneTexts } = await import("@/lib/production/server");
+  const outside = numbersOutsideFacts(sceneTexts(written.storyboard), facts);
+  if (outside.length) return { ok: false, error: `Chiffres absents des faits de la marque : ${outside.slice(0, 6).join(", ")}. Ajoutez-les aux faits de la marque (Admin › Marques) ou relancez.` };
+  const row = await prisma.marketingAnimation.create({
+    data: {
+      postId: null,
+      kind: EXTERNAL_KIND,
+      format,
+      brandVersionId: charter.versionId,
+      title: `${kit.signature.slice(0, 40)} · ${written.title}`.slice(0, 120),
+      storyboard: JSON.stringify({ ...written.storyboard, seed: newSeed(), sfx: true, noVoice: true }),
+      createdBy: input.createdBy.slice(0, 80),
+    },
+  });
   return { ok: true, animation: await withClips(row) };
 }
 

@@ -93,7 +93,7 @@ export const AGENTS: Record<AgentId, AgentDef> = {
     role: "Vidéo et images",
     mission: "Réalise les vidéos animées, les plans et la voix off, les carrousels et les visuels, pour nos marques et pour les missions des autres marques.",
     engine: "ChatGPT (scénario) ; MiniMax (plans, voix)",
-    tools: ["animations", "produce_and_schedule"],
+    tools: ["animations", "produce_and_schedule", "brands"],
     features: ["motion", "agent_videographer"],
     limits: ["Te demande avant toute dépense (plans, voix, rendus) : le coût d'abord.", "Ne publie rien : la vidéo part avec son post, ou attend ta validation pour une autre marque.", "Respecte la charte de chaque marque."],
     internal: true,
