@@ -2,6 +2,7 @@ import { ShieldCheck } from "lucide-react";
 import Link from "next/link";
 
 import { prisma } from "@/lib/db";
+import { levelsInForce } from "@/lib/mcp/approve";
 import { currentValues, editableFields } from "@/lib/mcp/request-edit";
 import { KIND_LABEL, expireRequests } from "@/lib/mcp/requests";
 
@@ -32,6 +33,12 @@ export default async function McpRequestsPage({ searchParams }: { searchParams: 
     prisma.mcpRequest.findMany({ where: { status: "pending" }, orderBy: { createdAt: "asc" } }),
     prisma.mcpRequest.findMany({ where: { status: { not: "pending" } }, orderBy: { createdAt: "desc" }, take: 15 }),
   ]);
+  // Who relayed Ben's code, by name (§3.4); the level in force for each waiting request.
+  const relayIds = [...new Set(recent.flatMap((r) => (r.approvalClientId ? [r.approvalClientId] : [])))];
+  const [relays, levels] = await Promise.all([
+    relayIds.length ? prisma.mcpClient.findMany({ where: { clientId: { in: relayIds } }, select: { clientId: true, name: true } }).then((c) => new Map(c.map((x) => [x.clientId, x.name]))) : new Map<string, string>(),
+    levelsInForce(pending, new Date()).catch(() => new Map<number, string>()),
+  ]);
   const editing = new Map(await Promise.all(pending.filter((r) => editableFields(r.kind, r.payload).length).map(async (r) => [r.id, { fields: editableFields(r.kind, r.payload), values: await currentValues(r.kind, r.payload) }] as const)));
 
   return (
@@ -52,6 +59,7 @@ export default async function McpRequestsPage({ searchParams }: { searchParams: 
               <li key={r.id} className="rounded-xl border border-line border-l-4 border-l-amber-400 bg-white p-4">
                 <p className="text-xs font-semibold tracking-wide text-muted uppercase">N°{r.id} · {title} · {r.clientName} · {when.format(r.createdAt)}{r.revisions ? ` · modifiée ${r.revisions} fois` : ""}</p>
                 <p className="mt-2 text-sm whitespace-pre-line break-words">{lines.join("\n")}</p>
+                {levels.get(r.id) === "ben_chat" && !r.humanReviewRequired && <p className="mt-2 text-xs font-semibold text-accent-ink">Avec mon oui : votre agent peut vous la lire et l’exécuter avec votre code. Vous pouvez aussi valider ici.</p>}
                 {r.humanReviewRequired && <p className="mt-2 text-xs font-semibold text-amber-900">Validation humaine obligatoire (modifiée par vous ou supervisée).</p>}
                 {r.reviewNote && <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs whitespace-pre-line text-amber-900">{r.reviewNote}</p>}
                 {editing.has(r.id) && (
@@ -97,7 +105,12 @@ export default async function McpRequestsPage({ searchParams }: { searchParams: 
               return (
                 <li key={r.id} className="flex items-start gap-2.5">
                   <span className={"mt-0.5 shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold uppercase " + s.style}>{s.label}</span>
-                  <span className="min-w-0">N°{r.id} · {KIND_LABEL[r.kind] ?? r.kind} · {r.summary.split("\n")[1] ?? ""}{r.decidedBy && r.decidedBy !== "ben" && <span className="block text-xs font-semibold text-accent-ink">Décidée par {r.decidedBy === "agent" ? "l’agent (délégation)" : "l’agent validateur (délégation)"}</span>}{r.result && <span className="block text-xs text-muted">{r.result}</span>}</span>
+                  <span className="min-w-0">N°{r.id} · {KIND_LABEL[r.kind] ?? r.kind} · {r.summary.split("\n")[1] ?? ""}{r.decidedBy === "ben_chat" ? (
+                    <span className="block text-xs font-semibold text-accent-ink">
+                      Validée par Ben avec son code, via {relays.get(r.approvalClientId ?? "") ?? r.approvalClientId ?? "un agent"}, le {r.decidedAt ? when.format(r.decidedAt) : ""} UTC
+                      <details className="font-normal text-ink-2"><summary className="cursor-pointer">Texte exact approuvé{r.approvalWords ? " et réponse citée" : ""}</summary><span className="block whitespace-pre-line">{r.summary}</span>{r.approvalWords && <span className="mt-1 block italic">« {r.approvalWords} » (cité par l’agent)</span>}</details>
+                    </span>
+                  ) : r.decidedBy && r.decidedBy !== "ben" && <span className="block text-xs font-semibold text-accent-ink">Décidée par {r.decidedBy === "agent" ? "l’agent (délégation)" : "l’agent validateur (délégation)"}</span>}{r.result && <span className="block text-xs text-muted">{r.result}</span>}</span>
                 </li>
               );
             })}
