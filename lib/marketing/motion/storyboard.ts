@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { MUSIC_KEYS } from "./music";
+import { MUSIC_KEYS, type MusicKey } from "./music";
 import { PRODUCT_SCENE_TYPES, type ProductSceneType } from "./product-scenes";
 import { TRANSITIONS } from "./style";
 
@@ -155,6 +155,8 @@ const base = {
   move: z.enum(CAMERA_MOVES).optional(),
   /** light: the picture carries the plan, the brand veil is lighter. */
   veil: z.enum(["light"]).optional(),
+  /** The mood the music switches to from this plan (a turn in the story, a new chapter), crossfaded (piste 11). */
+  music: z.enum(MUSIC_KEYS).optional(),
   shot: z.string().trim().max(SHOT_MAX).optional(),
   beat: beatSchema.optional(),
   /** How this plan comes in, when set by hand; otherwise from the previous plan's cut reason, then from the seed. */
@@ -261,7 +263,7 @@ export function displayUrl(url: string): string {
  * every field), turned here into the typed scene. Lengths are clipped and
  * the CTA forced last, so a slightly long answer still makes a valid video.
  */
-export type RawScene = { type: string; seconds: number; text: string; keyword: string; value: string; label: string; title: string; items: string[]; caption: string; heading: string; rows: string[]; button: string; url: string; cells?: Array<{ label: string; likelihood: number; impact: number }>; trend?: string; answer?: number; shot?: string; action?: string; reveal?: string; see?: string; cut?: string; voice?: string; silence?: boolean; transition?: string };
+export type RawScene = { type: string; seconds: number; text: string; keyword: string; value: string; label: string; title: string; items: string[]; caption: string; heading: string; rows: string[]; button: string; url: string; cells?: Array<{ label: string; likelihood: number; impact: number }>; trend?: string; answer?: number; shot?: string; action?: string; reveal?: string; see?: string; cut?: string; voice?: string; silence?: boolean; transition?: string; mood?: string };
 
 const cut = (value: string | undefined, max: number) => {
   const v = (value ?? "").trim().replace(/\s+/g, " ");
@@ -284,6 +286,8 @@ export function normalizeScene(raw: RawScene, fallbackUrl: string): Scene | null
   if (action || reveal || reason || see) out.beat = { action, reveal, ...(see ? { see } : {}), ...(reason ? { cut: reason } : {}) };
   if (raw.voice !== undefined || raw.silence) out.audio = { line: raw.silence ? "" : cut(raw.voice, 200), silence: Boolean(raw.silence) };
   if ((TRANSITIONS as readonly string[]).includes(raw.transition ?? "")) out.transition = raw.transition as Scene["transition"];
+  // A turn in the story: the music changes mood from this plan (piste 11).
+  if (raw.mood && raw.mood !== "none" && (MUSIC_KEYS as readonly string[]).includes(raw.mood)) out.music = raw.mood as MusicKey;
   return out;
 }
 

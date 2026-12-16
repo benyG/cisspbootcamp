@@ -1,4 +1,4 @@
-import { MUSIC_SAMPLE_RATE, renderMusic } from "./music";
+import { MUSIC_SAMPLE_RATE, finaleStart, musicSections, renderMusic } from "./music";
 import { sfxCues } from "./sfx";
 import { type Storyboard, totalSeconds } from "./storyboard";
 import { isStaged, lineStarts, planVoiceUrl } from "./voice";
@@ -33,7 +33,8 @@ export function silenceSpans(storyboard: Pick<Storyboard, "scenes">): Array<{ fr
  */
 export async function renderSoundtrack(storyboard: Storyboard, sampleRate = MUSIC_SAMPLE_RATE, voiceUrl?: string): Promise<AudioBuffer | null> {
   const cues = storyboard.sfx ? sfxCues(storyboard) : [];
-  const music = await renderMusic(storyboard.music ?? "none", totalSeconds(storyboard), sampleRate, cues);
+  // The music follows the story (piste 11): its moods plan by plan, lifted from the call to action on.
+  const music = await renderMusic(musicSections(storyboard.scenes, storyboard.music ?? "none"), totalSeconds(storyboard), sampleRate, cues, { finaleFrom: finaleStart(storyboard.scenes) });
   const spans = silenceSpans(storyboard);
   const wantsVoice = Boolean(storyboard.voice && voiceUrl);
   if (storyboard.voice?.lines && voiceUrl && typeof OfflineAudioContext !== "undefined") return mixLines(storyboard, storyboard.voice.lines, music, sampleRate, voiceUrl);
@@ -108,10 +109,26 @@ const RAMP = 0.3;
 
 /**
  * The music's level over time, as points to ramp between: under the voice
- * while a line is heard, low over a plan staged in silence, full between.
+ * while a line is heard (short pauses included), low over a plan staged in
+ * silence, full in the real silences between lines, where it breathes.
  * Sorted, so the audio graph accepts it. Pure, tested.
  */
-export function musicEnvelope(heard: Array<{ from: number; to: number }>, silences: Array<{ from: number; to: number }>): Array<{ at: number; level: number }> {
+/** A pause between two lines shorter than this keeps the music under the voice: it breathes in the real silences only (piste 11). */
+export const BREATH_MIN = 0.8;
+
+/** The heard spans, with the pauses too short to breathe in joined. Pure. */
+export function breathe(heard: Array<{ from: number; to: number }>): Array<{ from: number; to: number }> {
+  const out: Array<{ from: number; to: number }> = [];
+  for (const h of [...heard].sort((a, b) => a.from - b.from)) {
+    const last = out[out.length - 1];
+    if (last && h.from - last.to < BREATH_MIN) last.to = Math.max(last.to, h.to);
+    else out.push({ ...h });
+  }
+  return out;
+}
+
+export function musicEnvelope(rawHeard: Array<{ from: number; to: number }>, silences: Array<{ from: number; to: number }>): Array<{ at: number; level: number }> {
+  const heard = breathe(rawHeard);
   const level = (t: number) => (heard.some((h) => t >= h.from && t < h.to) ? MUSIC_UNDER_VOICE : silences.some((s) => t >= s.from && t < s.to) ? MUSIC_IN_SILENCE : 1);
   const edges = [...new Set([...heard, ...silences].flatMap((x) => [x.from, x.to]))].sort((a, b) => a - b);
   const points: Array<{ at: number; level: number }> = [{ at: 0, level: level(0) }];

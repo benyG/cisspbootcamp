@@ -266,7 +266,7 @@ const SEVERAL = "Propose des traitements réellement différents par leur constr
 
 const STAGED_SCENE = {
   ...SCHEMA.properties.scenes.items,
-  required: [...SCHEMA.properties.scenes.items.required, "see", "action", "reveal", "cut", "voice", "silence", "transition"],
+  required: [...SCHEMA.properties.scenes.items.required, "see", "action", "reveal", "cut", "voice", "silence", "transition", "mood"],
   properties: {
     ...SCHEMA.properties.scenes.items.properties,
     type: { type: "string", enum: Object.keys(SCENE_TYPES) },
@@ -277,6 +277,7 @@ const STAGED_SCENE = {
     voice: { type: "string", description: "La phrase de la voix sur ce plan ; vide si silence." },
     silence: { type: "boolean", description: "true : temps sans voix sur ce plan." },
     transition: { type: "string", enum: [...TRANSITIONS, ""], description: "Vide sauf raccord précis." },
+    mood: { type: "string", enum: [...MUSIC_KEYS.filter((k) => k !== "none"), ""], description: "Vide, sauf si la musique change d'ambiance à partir de ce plan : un vrai tournant de l'histoire (au plus un ou deux changements par vidéo)." },
     shot: { type: "string", description: "Plan MiniMax en anglais : obligatoire pour un plan filmé (shot), facultatif en fond calme, vide sinon." },
   },
 } as const;
