@@ -1,0 +1,77 @@
+import { Clapperboard } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+
+import { SeeAlso } from "@/components/admin/SeeAlso";
+import { listBrands } from "@/lib/brands/server";
+import { listAnimations } from "@/lib/marketing/motion/server";
+import { MOTION_FORMATS, MOTION_FORMAT_KEYS } from "@/lib/marketing/motion/storyboard";
+import { ORIENTATIONS, ORIENTATION_LABEL } from "@/lib/topics/topics";
+
+import { createFromRequestAction } from "./actions";
+
+export const dynamic = "force-dynamic";
+// The research searches the web, then the script is written: a minute or two.
+export const maxDuration = 300;
+export const metadata: Metadata = { title: "Studio vidéo", robots: { index: false, follow: false } };
+
+const STATUS: Record<string, string> = { draft: "Brouillon", rendering: "Rendu en cours", ready: "Prête", failed: "Échec" };
+
+/**
+ * The video studio (mission 2, piste 9): a video from a simple request
+ * (a sentence, a link or a topic of the bank), researched then written,
+ * and the latest videos of every brand.
+ */
+export default async function StudioPage({ searchParams }: { searchParams: Promise<{ erreur?: string; sujet?: string; marque?: string }> }) {
+  const { erreur, sujet, marque } = await searchParams;
+  const [brands, videos] = await Promise.all([listBrands(), listAnimations({ take: 30 })]);
+  const usable = brands.filter((b) => b.active);
+
+  return (
+    <main className="mx-auto w-full max-w-4xl flex-1 px-5 py-8">
+      <Link href="/admin/marketing" className="text-sm text-muted">← Marketing</Link>
+      <h1 className="mt-3 flex items-center gap-2 text-2xl font-bold"><Clapperboard className="size-6 shrink-0 text-accent" aria-hidden />Studio vidéo</h1>
+      <SeeAlso links={[{ href: "/admin/sujets", label: "Banque de sujets" }, { href: "/admin/marques", label: "Marques" }]} className="mt-2" />
+      {erreur && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-900">{erreur}</p>}
+
+      <section className="mt-6 rounded-xl border border-line bg-white p-4">
+        <h2 className="font-semibold">Une vidéo à partir d’une demande</h2>
+        <p className="mt-1 text-sm text-muted">Une phrase, un lien ou un sujet de la banque. Claude cherche d’abord des sources (faits, dates, chiffres, citations), puis ChatGPT écrit la vidéo à partir de ces seules notes. Rien n’est rendu ni publié.</p>
+        <form action={createFromRequestAction} className="mt-3 grid gap-2 sm:grid-cols-2">
+          <textarea name="request" rows={2} maxLength={1200} placeholder="Le sujet, en une phrase" className="rounded-lg border border-line px-3 py-2 text-sm sm:col-span-2" />
+          <input name="link" type="url" placeholder="…ou une page d’où partir (https://…)" className="rounded-lg border border-line px-3 py-2 text-sm" />
+          <input name="topicId" type="number" min={1} defaultValue={sujet} placeholder="…ou le n° d’un sujet de la banque" className="rounded-lg border border-line px-3 py-2 text-sm" />
+          <label className="text-sm">Marque
+            <select name="brand" defaultValue={marque ?? ""} className="ml-2 rounded border border-line px-2 py-1">
+              <option value="">Celle du sujet, sinon CISSP Bootcamp</option>
+              {usable.map((b) => <option key={b.brandId} value={b.brandId}>{b.label}</option>)}
+            </select>
+          </label>
+          <label className="text-sm">Produit
+            <select name="orientation" defaultValue="light" className="ml-2 rounded border border-line px-2 py-1">
+              {ORIENTATIONS.map((o) => <option key={o} value={o}>{ORIENTATION_LABEL[o]}</option>)}
+            </select>
+          </label>
+          <label className="text-sm">Format
+            <select name="format" defaultValue="vertical" className="ml-2 rounded border border-line px-2 py-1">
+              {MOTION_FORMAT_KEYS.map((f) => <option key={f} value={f}>{MOTION_FORMATS[f].label}</option>)}
+            </select>
+          </label>
+          <label className="text-sm">Durée <input name="seconds" type="number" min={15} max={40} defaultValue={30} className="ml-2 w-16 rounded border border-line px-2 py-1" /> s</label>
+          <label className="text-sm">Cohorte (faits de l’offre, facultatif) <input name="cohortId" type="number" min={1} className="ml-2 w-20 rounded border border-line px-2 py-1" /></label>
+          <button className="w-fit rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white sm:col-span-2">Chercher et écrire</button>
+        </form>
+      </section>
+
+      <h2 className="mt-8 font-semibold">Dernières vidéos</h2>
+      <ul className="mt-3 grid gap-2">
+        {videos.map((v) => (
+          <li key={v.id} className="flex flex-wrap items-baseline justify-between gap-2 rounded-lg border border-line bg-white px-3 py-2 text-sm">
+            <Link href={`/admin/marketing/animations/${v.id}`} className="font-semibold underline">n° {v.id} · {v.title}</Link>
+            <span className="text-muted">{MOTION_FORMATS[v.format].label} · {STATUS[v.status] ?? v.status}</span>
+          </li>
+        ))}
+      </ul>
+    </main>
+  );
+}

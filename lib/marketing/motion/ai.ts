@@ -11,6 +11,7 @@ import { CUT_KEYS, CUT_REASONS, MAX_SHOTS, MAX_SCENES, MAX_TOTAL_SECONDS, MIN_SC
 import { PRODUCT_SCENE_LABELS, type ProductSceneType } from "./product-scenes";
 import { FORMAT_RULES } from "./formats";
 import { TONE_MUSIC, TRANSITIONS } from "./style";
+import { orientationRule } from "@/lib/research/research";
 
 /**
  * The storyboard of a motion-design video (Ben, 28/11), written by the AI
@@ -179,6 +180,8 @@ export type StoryboardInput = {
   brand?: { kit: BrandKit; profile?: MotionProfile | null; language?: string; missionId: string };
   /** A blog article the video tells (rapport studio vidéo, piste 4): its title and its text as the writer reads it. */
   article?: { title: string; matter: string };
+  /** A video made from a request (mission 2, piste 9): the request, its sourced notes, how much the product is pushed, the length aimed at. */
+  research?: { request: string; notes: string; orientation: "none" | "light" | "strong"; seconds: number };
 };
 
 /**
@@ -356,6 +359,7 @@ export async function writeTreatments(input: TreatmentsInput): Promise<{ ok: tru
     "",
     input.post ? `LE POST QUE LA VIDÉO ACCOMPAGNE (reprends son idée, pas forcément sa forme) :\n${input.post}` : null,
     input.article ? `L'ARTICLE QUE LA VIDÉO RACONTE (raconte-le comme une histoire plutôt que de le résumer ; la vidéo donne envie de lire l'article, vers lequel mène l'appel à l'action) :\n${input.article.matter}` : null,
+    input.research ? `LA DEMANDE : ${input.research.request}\nDurée visée : ${input.research.seconds} secondes.\n${orientationRule(input.research.orientation)}\n\nNOTES DE RECHERCHE (sources vérifiées ; en dehors des faits ci-dessus, seuls ces faits, dates, chiffres et citations peuvent être affirmés ; une citation reste mot pour mot) :\n${input.research.notes}` : null,
     input.topic ? `Sujet : ${input.topic}` : null,
     input.brief ? `${input.brand ? "Brief de la mission" : "Consigne de Ben"} : ${input.brief}` : null,
     input.cut ? `Le découpage TikTok déjà écrit pour ce post (une piste parmi d'autres) :\n${input.cut}` : null,

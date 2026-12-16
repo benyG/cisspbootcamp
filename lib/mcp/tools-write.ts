@@ -21,7 +21,7 @@ import { CAMERA_MOVES, MAX_SCENES, MAX_TOTAL_SECONDS, MOTION_FORMAT_KEYS, MOTION
 import { treatmentPlans } from "@/lib/marketing/motion/staging";
 import { loadVideoArticle } from "@/lib/marketing/motion/article";
 import { minimaxEnabled } from "@/lib/minimax";
-import { type AnimationView, addSceneImage, addVoiceover, animationImages, auditAnimation, createAnimation, expireStaleRenders, produceFinalVideo, generateShots, getAnimation, headlessRenderEnabled, listAnimations, proposeTreatments, requestRender, restyleAnimation, stageTreatment, updateAnimation, animationVersions } from "@/lib/marketing/motion/server";
+import { type AnimationView, addSceneImage, addVoiceover, animationImages, animationResearch, auditAnimation, createFromRequest, updateResearch, createAnimation, expireStaleRenders, produceFinalVideo, generateShots, getAnimation, headlessRenderEnabled, listAnimations, proposeTreatments, requestRender, restyleAnimation, stageTreatment, updateAnimation, animationVersions } from "@/lib/marketing/motion/server";
 import { planPost, scheduleDay } from "@/lib/marketing/schedule";
 import { producerRefusal } from "@/lib/production/permission";
 import { isBuiltinBrand } from "@/lib/brand-kit/builtin";
@@ -416,6 +416,7 @@ export const animations = defineTool({
     `Formats : ${MOTION_FORMAT_KEYS.map((f) => `${f} (${MOTION_FORMATS[f].label})`).join(", ")}.`,
     "create : le réalisateur (IA de rédaction) écrit la mise en scène à partir d'un post (postId), d'un article de blog publié ou programmé (blogPostId : le short raconte l'article et son appel à l'action mène à lui ; cohortId facultatif pour les faits de l'offre) ou d'une consigne (brief + cohortId, destination facultative) ; footage: true = plans filmés MiniMax décrits et lancés aussitôt (chacun facturé par MiniMax), sinon des scènes animées seulement ; render: true avec un postId ou un blogPostId = « Produire la vidéo finale » : l'application enchaîne seule les plans MiniMax (footage, par défaut si MiniMax est configuré), la voix off (voice, par défaut), puis le montage MP4 dès que les plans sont prêts (5 à 10 minutes, un plan raté est laissé de côté) ; suivre avec get jusqu'au statut ready. Sans postId ni blogPostId, render lance le rendu (refusé tant que les clips ne sont pas prêts). Les sous-titres incrustés sont mis par défaut là où la plateforme le demande.",
     "treatments (postId, count 1 à 3, brief facultatif) : comme le Studio, propose 1 à 3 mises en scène réellement différentes d'un post, gardées sur le post, rien n'est créé ; stage (postId, index à partir de 0, format facultatif) : monte la mise en scène choisie telle quelle en brouillon.",
+    "request (request : une phrase libre, ou link : une page https, ou topicId : un sujet de la banque ; brand facultatif : cissp, ia ou une marque enregistrée ; cohortId facultatif pour les faits de l'offre ; format, seconds 15 à 40, orientation none, light ou strong, footage) : une vidéo à partir d'une simple demande ; la recherche d'abord (Claude cherche sur le web et rend des notes sourcées : faits, dates, chiffres, citations, chacun avec son adresse réellement lue, gardées avec la vidéo), puis le scénario écrit par ChatGPT à partir des seules notes (aucun chiffre hors des notes et des faits), avec l'orientation produit demandée. Rien n'est rendu. research (id) : les notes ; avec notes (corrigées) elles sont enregistrées, et rewrite: true réécrit le scénario à partir d'elles.",
     "image (id, sceneIndex, imageText, imageSource free ou minimax, move, cast, veil) : une image fixe sur un plan, animée par un mouvement de caméra ; free = banque libre (Openverse puis Wikimedia Commons, seulement CC0, domaine public ou CC BY, auteur et licence gardés et crédités), minimax = générée par MiniMax selon la charte de la marque (facturée) ; cast: true = le personnage ou le lieu de la vidéo, première image de ses plans filmés (même personne d'un plan à l'autre). images (id) : les images de la vidéo avec leur source, leur licence et la ligne de crédit. Les plans MiniMax (shots), les images et la voix suivent la charte enregistrée de la marque (outil brands), voix comprise.",
     "audit (id) : le directeur de création juge les mots de la vidéo (quatre groupes notés de 0 à 10, avant et après correction) et propose une version corrigée ; apply: true l'enregistre (un rendu existant redevient brouillon), sinon rien n'est changé.",
     "shots : lance les clips MiniMax des scènes qui décrivent un plan (champ shot) et n'ont pas de clip, ou des scènes sceneIndexes ; 3 au plus par appel. Dans edit, sceneFields peut changer shot (anglais) ou clip (n° d'un clip prêt, voir get › available ; null = fond de la marque).",
@@ -428,7 +429,14 @@ export const animations = defineTool({
   ].join(" "),
   level: "write",
   input: z.object({
-    action: z.enum(["create", "edit", "render", "get", "list", "shots", "restyle", "versions", "voice", "treatments", "stage", "audit", "image", "images", "mission", "mission_render", "mission_get", "missions"]),
+    action: z.enum(["create", "edit", "render", "get", "list", "shots", "restyle", "versions", "voice", "treatments", "stage", "audit", "image", "images", "request", "research", "mission", "mission_render", "mission_get", "missions"]),
+    request: z.string().trim().max(1200).optional().describe("request : la phrase libre (le sujet de la vidéo)"),
+    link: z.string().trim().max(500).optional().describe("request : une page https d'où partir (article d'actualité, billet d'une autre marque…)"),
+    topicId: z.number().int().positive().optional().describe("request : un sujet de la banque (outil topics) : son titre et son angle deviennent la demande"),
+    seconds: z.number().int().min(15).max(40).optional().describe("request : durée visée en secondes (30 par défaut)"),
+    orientation: z.enum(["none", "light", "strong"]).optional().describe("request : orientation produit (none : sans parler du produit ; light : une phrase-pont ; strong : le produit porte la démonstration)"),
+    notes: z.array(z.object({ kind: z.enum(["fact", "date", "figure", "quote"]), text: z.string().trim().min(8).max(400), url: z.string().trim().max(500), title: z.string().trim().max(200).default("") })).max(40).optional().describe("research : les notes corrigées, chacune avec son adresse https"),
+    rewrite: z.boolean().optional().describe("research : réécrire le scénario à partir des notes"),
     imageSource: z.enum(["free", "minimax"]).optional().describe("image : free = banque libre (Openverse, Wikimedia Commons ; gratuit, licence commerciale, crédit gardé), minimax = générée selon la charte (facturée)"),
     imageText: z.string().trim().max(600).optional().describe("image : la recherche (banque libre) ou la description en anglais (MiniMax)"),
     move: z.enum(CAMERA_MOVES).optional().describe("image : le mouvement de caméra (push, pull, pan_left, pan_right, rise)"),
@@ -464,7 +472,7 @@ export const animations = defineTool({
     music: z.enum(MUSIC_KEYS).optional().describe("edit : musique libre de droits composée par l'application (calme, dynamique, inspirant) ou none"),
     sfx: z.boolean().optional().describe("edit : bruitages calés sur l'animation (souffle aux transitions, clic à l'arrivée d'un point, carillon à la révélation), sous la musique ; activés par défaut à la création"),
   }),
-  run: async ({ action, id, postId, blogPostId, cohortId, brief, destination, format, render, footage, voice, sceneIndexes, title, scenes, sceneIndex, sceneFields, music, count, sfx, mission, brand_kit, motion_profile, accept_cost, missionId, brand, index, apply, noVoice, subtitles, concept, imageSource, imageText, move, cast, veil }, { clientId, clientName, now }) => {
+  run: async ({ action, id, postId, blogPostId, cohortId, brief, destination, format, render, footage, voice, sceneIndexes, title, scenes, sceneIndex, sceneFields, music, count, sfx, mission, brand_kit, motion_profile, accept_cost, missionId, brand, index, apply, noVoice, subtitles, concept, imageSource, imageText, move, cast, veil, request, link, topicId, seconds, orientation, notes, rewrite }, { clientId, clientName, now }) => {
     if (action === "mission" || action === "mission_render" || (action === "create" && brand && !isBuiltinBrand(brand))) {
       // A write for another brand: Ben's grant, checked at every call, never an aggregates client.
       const refusal = await producerRefusal(clientId);
@@ -507,6 +515,15 @@ export const animations = defineTool({
       const r = await stageTreatment({ postId, index, format, createdBy: `mcp:${clientName}` });
       if (!r.ok) throw new ToolError(r.error);
       return { animation: animationLinks(r.animation) };
+    }
+    if (action === "request") {
+      if (brand && !isBuiltinBrand(brand)) {
+        const refusal = await producerRefusal(clientId);
+        if (refusal) throw new ToolError(refusal);
+      }
+      const r = await createFromRequest({ request, link, topicId, brand, cohortId, format, seconds, orientation, footage, createdBy: `mcp:${clientName}` }, now);
+      if (!r.ok) throw new ToolError(r.error);
+      return { animation: animationLinks(r.animation), notes: r.research.notes, orientation: r.research.orientation, ...(r.warning ? { plans: r.warning } : {}), suite: "Relisez les notes (research), puis voice et render ; rien n'est publié." };
     }
     if (action === "create" && render && (postId || blogPostId)) {
       // One call, the finished MP4 (11/12): shots, voice-over and render chained by the app, as « Produire la vidéo finale ».
@@ -564,6 +581,16 @@ export const animations = defineTool({
       return r;
     }
     if (action === "images") return { images: await animationImages(id) };
+    if (action === "research") {
+      if (!notes) {
+        const r = await animationResearch(id);
+        if (!r) throw new ToolError("Cette vidéo n'a pas été faite à partir d'une recherche.");
+        return { recherche: r };
+      }
+      const r = await updateResearch(id, notes.map((n) => ({ kind: n.kind, text: n.text, source: { url: n.url, title: n.title || n.url } })).filter((n) => /^https:\/\//.test(n.source.url)), { rewrite });
+      if (!r.ok) throw new ToolError(r.error);
+      return { recherche: r.research, ...(r.animation ? { animation: animationLinks(r.animation) } : {}) };
+    }
     if (action === "image") {
       if (sceneIndex === undefined || !imageText) throw new ToolError("sceneIndex et imageText requis.");
       const source = imageSource ?? "free";

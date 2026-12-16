@@ -74,6 +74,7 @@ export const AI_FEATURES = {
   assistant: "Assistant du site",
   watch: "Veille concurrents",
   topics: "Banque de sujets",
+  research: "Recherche sourcée des vidéos",
   invoice: "Lecture de factures",
   motion: "Scénarios d’animation",
   validator: "Agent validateur (délégation)",

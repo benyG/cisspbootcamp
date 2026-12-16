@@ -1,5 +1,7 @@
 import { createHmac } from "node:crypto";
 
+import type { Prisma } from "@prisma/client";
+
 import { put } from "@vercel/blob";
 
 import { prisma } from "@/lib/db";
@@ -23,7 +25,11 @@ import { type MotionProfile, motionProfileSchema } from "@/lib/production/motion
 
 import { PROGRESS_DOTS } from "../brand";
 import { motionKitFromBrand } from "./kit";
-import { auditStoryboard, factsForBrand, writeStoryboard, writeTreatments } from "./ai";
+import { type StoryboardInput, auditStoryboard, factsForBrand, writeStoryboard, writeTreatments } from "./ai";
+import { NOTES_MAX, type Research, type ResearchNote, notesAsFacts, notesForWriter, numberTokens } from "@/lib/research/research";
+import { runResearch } from "@/lib/research/server";
+import { getTopic, markTopicUsed } from "@/lib/topics/server";
+import type { Orientation } from "@/lib/topics/topics";
 import { type MissionFact, numbersOutsideFacts } from "@/lib/production/mission";
 import { loadVideoArticle } from "./article";
 import { FORMAT_RULES } from "./formats";
@@ -33,7 +39,7 @@ import { distinctSeeds, newSeed, seedOf } from "./style";
 import { fitPlansToLines, fitPlansToVoice, lengthenLastPlan, planLines, secondsFor, voiceDue, voiceEnd, voiceKey } from "./voice";
 import { clipsStillComing, settleClips } from "./final";
 import { studioCut, treatmentsOf, type StoredTreatment, withTreatments } from "./staging";
-import { CAMERA_MOVES, type CameraMove, MAX_SHOTS, MOTION_FORMATS, type MotionFormat, type Storyboard, clipIds, displayUrl, formatForChannel, storyboardSchema, hasProductScene } from "./storyboard";
+import { CAMERA_MOVES, type CameraMove, MAX_SHOTS, MAX_TOTAL_SECONDS, MOTION_FORMATS, type MotionFormat, type Storyboard, clipIds, displayUrl, formatForChannel, storyboardSchema, hasProductScene } from "./storyboard";
 
 /**
  * The motion engine's server side (Ben, 28/11), shared by the admin and the
@@ -972,4 +978,142 @@ export async function addSceneImage(id: number, sceneIndex: number, input: { sou
   const scenes = view.storyboard.scenes.map((sc, i) => (i === sceneIndex ? { ...sc, image: image.id, move: opts.move ?? sc.move ?? CAMERA_MOVES[(seedOf(view.storyboard) + i) % CAMERA_MOVES.length], ...(opts.veil ? { veil: opts.veil } : {}) } : sc));
   const updated = await prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify({ ...view.storyboard, scenes, ...(opts.cast ? { cast: image.id } : {}) }), status: "draft", error: null, blobPathname: null, renderedAt: null } });
   return { ok: true, image: imageView(image), animation: await withClips(updated) };
+}
+
+/* From a simple request, with research (mission 2, piste 9). */
+
+/** What a video made from a request keeps: the research, and how it was asked (so it can be written again from edited notes). */
+export type ResearchRecord = Research & { orientation: Orientation; seconds: number; cohortId: number | null };
+
+export type RequestInput = {
+  /** A free sentence, or nothing when a topic of the bank is given. */
+  request?: string;
+  /** A page to start from (a news article, another brand's blog post…). */
+  link?: string;
+  /** A topic of the brand's bank: its title and angle are the request, its orientation the default. */
+  topicId?: number;
+  /** cissp, ia, or a stored brand; cissp by default (or the topic's). */
+  brand?: string;
+  /** This platform's brands: a cohort for the offer's facts (dates, prices). */
+  cohortId?: number;
+  format?: MotionFormat;
+  /** Length aimed at, in seconds (a short: 15 to 40). */
+  seconds?: number;
+  orientation?: Orientation;
+  footage?: boolean;
+  createdBy: string;
+};
+
+type Writing = { kind: MarketingKind; facts: string; numberFacts: Array<{ value: string | number }>; destination: { forModel: string; url: string }; editorial?: string; brand?: StoryboardInput["brand"]; brandVersionId: number | null; signature: string; language: string };
+
+/** What the writer needs for a brand: its facts, its destination, its rules (its charter for another brand). */
+async function writingFor(brandId: string, cohortId: number | null): Promise<Result<{ w: Writing }>> {
+  if (brandId === "cissp" || brandId === "ia") {
+    const kind: MarketingKind = brandId === "ia" ? "ia" : "cert";
+    const cohort = cohortId ? await cohortFacts(cohortId) : null;
+    if (cohortId && !cohort) return { ok: false, error: `Aucune cohorte n°${cohortId}.` };
+    const facts = cohort ? factsForModel(cohort) : "Aucun fait sur l'offre fourni : n'affiche ni prix, ni date de cohorte, ni nombre de places.";
+    const destination: Destination = kind === "ia" ? "ia_page" : "cohorte";
+    return { ok: true, w: { kind, facts, numberFacts: numberTokens(facts).map((value) => ({ value })), destination: { forModel: ALL_DESTINATIONS[destination].forModel, url: displayUrl(destinationUrl(destination)) }, editorial: editorialForModel(await loadEditorial(kind)), brandVersionId: null, signature: kind === "ia" ? "Bâtisseur IA" : "CISSP Bootcamp", language: "fr" } };
+  }
+  const charter = await activeCharter(brandId);
+  if (!charter?.versionId) return { ok: false, error: `Pas de charte enregistrée pour « ${brandId} » : importez-la dans Admin › Marques.` };
+  const stored = (await brandFacts(brandId)).map((f) => ({ ...f, source_product: brandId, source_tool: "studio_brand" }));
+  const language = charter.kit.voice.languages[0] ?? "fr";
+  return {
+    ok: true,
+    w: { kind: "cert", facts: factsForBrand(stored), numberFacts: stored, destination: { forModel: `le site de ${charter.kit.signature}`, url: displayUrl(charter.kit.cta_url) }, brand: { kit: charter.kit, profile: motionProfileOf(charter.profile), language, missionId: `brand-${brandId}` }, brandVersionId: charter.versionId, signature: charter.kit.signature, language },
+  };
+}
+
+/** Writes the script from the notes, kept to the notes' and the offer's figures, at the length asked. */
+async function scriptFromResearch(w: Writing, record: ResearchRecord, format: MotionFormat, footage: boolean): Promise<Result<{ title: string; storyboard: Storyboard }>> {
+  const written = await writeStoryboard({
+    kind: w.kind,
+    facts: w.facts,
+    editorial: w.editorial,
+    destination: w.destination,
+    footage,
+    format,
+    ...(w.brand ? { brand: w.brand } : {}),
+    research: { request: record.request, notes: notesForWriter(record.notes), orientation: record.orientation, seconds: record.seconds },
+  });
+  if (!written.ok) return written;
+  const { sceneTexts, fitDuration } = await import("@/lib/production/server");
+  const outside = numbersOutsideFacts(sceneTexts(written.storyboard), [...w.numberFacts, ...notesAsFacts(record.notes)] as unknown as MissionFact[]);
+  if (outside.length) return { ok: false, error: `Le scénario affichait des chiffres absents des notes et des faits (${outside.slice(0, 5).join(", ")}) : rien n'est créé. Relancez ou complétez les notes.` };
+  return { ok: true, title: written.title, storyboard: fitDuration(written.storyboard, record.seconds) };
+}
+
+/**
+ * A video from a simple request (mission 2, piste 9): a sentence, a link or
+ * a topic of the bank; the research first (sourced notes kept with the
+ * video), then the script written by ChatGPT from the notes only, with the
+ * product orientation asked. Nothing is rendered.
+ */
+export async function createFromRequest(input: RequestInput, now = new Date()): Promise<Result<{ animation: AnimationView; research: ResearchRecord; warning?: string }>> {
+  const topic = input.topicId ? await getTopic(input.topicId) : null;
+  if (input.topicId && !topic) return { ok: false, error: `Aucun sujet n°${input.topicId}.` };
+  const brandId = input.brand ?? topic?.brandId ?? "cissp";
+  const request = (input.request?.trim() || (topic ? `${topic.title}. ${topic.angle}` : "")).slice(0, 1200);
+  if (!request && !input.link) return { ok: false, error: "Donnez une phrase, un lien ou un sujet de la banque." };
+  const prepared = await writingFor(brandId, input.cohortId ?? null);
+  if (!prepared.ok) return prepared;
+  const w = prepared.w;
+  const format = input.format ?? "vertical";
+  const seconds = Math.min(MAX_TOTAL_SECONDS, Math.max(15, Math.round(input.seconds ?? 30)));
+  const researched = await runResearch({ request: request || `Le sujet de la page ${input.link}`, link: input.link ?? null, language: w.language, brand: w.signature, ...(w.brand ? { attribution: { brand: brandId, mission: `brand-${brandId}` } } : {}) }, now);
+  if (!researched.ok) return researched;
+  const record: ResearchRecord = { ...researched.research, orientation: input.orientation ?? topic?.orientation ?? "light", seconds, cohortId: input.cohortId ?? null };
+  const script = await scriptFromResearch(w, record, format, Boolean(input.footage));
+  if (!script.ok) return script;
+  const row = await prisma.marketingAnimation.create({
+    data: {
+      postId: null,
+      kind: w.brand ? EXTERNAL_KIND : w.kind,
+      format,
+      brandVersionId: w.brandVersionId,
+      title: `${w.brand ? `${w.signature.slice(0, 40)} · ` : ""}${script.title}`.slice(0, 120),
+      storyboard: JSON.stringify({ ...script.storyboard, seed: newSeed(), sfx: true, ...(FORMAT_RULES[format].subtitles ? { subtitles: true } : {}) }),
+      research: record as unknown as Prisma.InputJsonValue,
+      createdBy: input.createdBy.slice(0, 80),
+    },
+  });
+  if (topic) await markTopicUsed(topic.id, { kind: "video", id: row.id }, now).catch(() => undefined);
+  if (input.footage) {
+    const shots = await generateShots(row.id);
+    return { ok: true, animation: (await getAnimation(row.id))!, research: record, ...(shots.ok ? {} : { warning: shots.error }) };
+  }
+  return { ok: true, animation: await withClips(row), research: record };
+}
+
+export async function animationResearch(id: number): Promise<ResearchRecord | null> {
+  const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { research: true } });
+  return (row?.research as ResearchRecord | null) ?? null;
+}
+
+/** Ben (or an agent) corrects the notes before the render; with `rewrite`, the script is written again from them. */
+export async function updateResearch(id: number, notes: ResearchNote[], opts: { rewrite?: boolean } = {}): Promise<Result<{ research: ResearchRecord; animation?: AnimationView }>> {
+  const row = await prisma.marketingAnimation.findUnique({ where: { id } });
+  if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
+  const current = row.research as ResearchRecord | null;
+  if (!current) return { ok: false, error: "Cette vidéo n'a pas été faite à partir d'une recherche." };
+  if (!notes.length) return { ok: false, error: "Au moins une note sourcée." };
+  const research: ResearchRecord = { ...current, notes: notes.slice(0, NOTES_MAX) };
+  if (!opts.rewrite) {
+    await prisma.marketingAnimation.update({ where: { id }, data: { research: research as unknown as Prisma.InputJsonValue } });
+    return { ok: true, research };
+  }
+  const brandId = row.kind === EXTERNAL_KIND ? (await externalCharter(id))?.kit.brand_id : row.kind === "ia" ? "ia" : "cissp";
+  if (!brandId) return { ok: false, error: "Charte de la marque introuvable." };
+  const prepared = await writingFor(brandId, research.cohortId);
+  if (!prepared.ok) return prepared;
+  const view = toView(row);
+  const script = await scriptFromResearch(prepared.w, research, view.format, false);
+  if (!script.ok) return script;
+  const updated = await prisma.marketingAnimation.update({
+    where: { id },
+    data: { research: research as unknown as Prisma.InputJsonValue, storyboard: JSON.stringify({ ...script.storyboard, seed: view.storyboard.seed ?? newSeed(), sfx: true, ...(view.storyboard.subtitles ? { subtitles: true } : {}) }), status: "draft", error: null, blobPathname: null, renderedAt: null },
+  });
+  return { ok: true, research, animation: await withClips(updated) };
 }

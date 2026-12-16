@@ -6,9 +6,11 @@ import { notFound } from "next/navigation";
 import { AnimationEditor } from "@/components/admin/marketing/AnimationEditor";
 import { minimaxEnabled } from "@/lib/minimax";
 import { CAMERA_MOVES } from "@/lib/marketing/motion/storyboard";
-import { animationImages, animationKit, expireStaleRenders, getAnimation, headlessRenderEnabled } from "@/lib/marketing/motion/server";
+import { animationImages, animationKit, animationResearch, expireStaleRenders, getAnimation, headlessRenderEnabled } from "@/lib/marketing/motion/server";
 
-import { addSceneImageAction, removeAnimation } from "../actions";
+import { addSceneImageAction, removeAnimation, updateResearchAction } from "../actions";
+import { noteLines } from "@/lib/research/research";
+import { ORIENTATION_LABEL } from "@/lib/topics/topics";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Animation · Marketing", robots: { index: false, follow: false } };
@@ -24,7 +26,7 @@ export default async function AnimationPage({ params, searchParams }: { params: 
   const animation = await getAnimation(id, { sync: true });
   if (!animation) notFound();
   const kit = await animationKit(animation);
-  const images = await animationImages(animation.id);
+  const [images, research] = await Promise.all([animationImages(animation.id), animationResearch(animation.id)]);
   const missionVideo = animation.external && animation.brandVersionId === null;
 
   return (
@@ -38,6 +40,21 @@ export default async function AnimationPage({ params, searchParams }: { params: 
       </p>
       {ok && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{ok}</p>}
       {erreur && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-900">{erreur}</p>}
+      {research && (
+        <section className="mt-6 rounded-xl border border-line bg-white p-4">
+          <h2 className="font-semibold">Recherche ({research.notes.length} notes sourcées)</h2>
+          <p className="mt-1 text-sm">Demande : {research.request}{research.link ? <> · <a href={research.link} target="_blank" rel="noopener noreferrer nofollow" className="text-accent underline">page de départ</a></> : null} · Produit : {ORIENTATION_LABEL[research.orientation]} · {research.seconds} s</p>
+          <form action={updateResearchAction} className="mt-3 grid gap-2">
+            <input type="hidden" name="id" value={animation.id} />
+            <textarea name="notes" rows={Math.min(16, research.notes.length + 2)} defaultValue={noteLines(research.notes)} className="rounded-lg border border-line px-3 py-2 font-mono text-xs" />
+            <p className="text-xs text-muted">Une note par ligne : « Fait|Date|Chiffre|Citation | texte | adresse https | titre de la source ». Le scénario n’affirme rien d’autre que ces notes.</p>
+            <div className="flex flex-wrap gap-2">
+              <button className="rounded-lg border border-line px-4 py-2 text-sm font-semibold">Enregistrer les notes</button>
+              <button name="rewrite" value="yes" className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Enregistrer et réécrire le scénario</button>
+            </div>
+          </form>
+        </section>
+      )}
       <AnimationEditor initial={animation} kit={kit} headless={headlessRenderEnabled()} footage={!missionVideo && (minimaxEnabled() || animation.clips.length > 0)} />
       {!missionVideo && (
         <section className="mt-8 rounded-xl border border-line bg-white p-4">

@@ -85,6 +85,7 @@ export default async function TopicsPage({ searchParams }: { searchParams: Promi
                 <button name="status" value="kept" className="rounded-lg bg-ink px-3 py-1 font-semibold text-white">Retenir</button>
                 <button name="status" value="dropped" className="rounded-lg border border-line px-3 py-1 font-semibold">Écarter</button>
                 <button name="pinned" value={t.pinned ? "no" : "yes"} className="rounded-lg border border-line px-3 py-1 font-semibold">{t.pinned ? "Désépingler" : "Épingler"}</button>
+                <Link href={`/admin/marketing/animations?sujet=${t.id}&marque=${brand}`} className="rounded-lg border border-line px-3 py-1 font-semibold">Faire une vidéo</Link>
               </form>
             </li>
           ))}

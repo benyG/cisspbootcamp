@@ -6,8 +6,9 @@ import { z } from "zod";
 
 import { auth } from "@/auth";
 import { CAMERA_MOVES, type CameraMove, MAX_SCENES, MOTION_FORMAT_KEYS } from "@/lib/marketing/motion/storyboard";
-import { type AnimationView, addSceneImage, advanceFinalVideo, animationVersions, auditAnimation, ensureVoice, createAnimation, deleteAnimation, produceFinalVideo, generateShots, getAnimation, listAnimations, proposeTreatments, requestRender, stageTreatment, updateAnimation } from "@/lib/marketing/motion/server";
+import { type AnimationView, addSceneImage, createFromRequest, updateResearch, advanceFinalVideo, animationVersions, auditAnimation, ensureVoice, createAnimation, deleteAnimation, produceFinalVideo, generateShots, getAnimation, listAnimations, proposeTreatments, requestRender, stageTreatment, updateAnimation } from "@/lib/marketing/motion/server";
 import type { StoredTreatment } from "@/lib/marketing/motion/staging";
+import { parseNoteLines } from "@/lib/research/research";
 
 async function requireAdmin() {
   const session = await auth();
@@ -142,4 +143,37 @@ export async function addSceneImageAction(formData: FormData): Promise<void> {
   const r = await addSceneImage(id, plan, source === "minimax" ? { source, prompt: text } : { source, query: text }, { move, cast: formData.get("cast") === "yes", veil: formData.get("veil") === "light" ? "light" : undefined });
   revalidatePath(`/admin/marketing/animations/${id}`);
   redirect(`/admin/marketing/animations/${id}?${r.ok ? "ok" : "erreur"}=${encodeURIComponent(r.ok ? `Image ajoutée au plan ${plan + 1}.` : r.error)}`);
+}
+
+/** A video from a simple request (piste 9): research first, then the script; Ben lands on the new video. */
+export async function createFromRequestAction(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const num = (k: string) => (formData.get(k) ? Number(formData.get(k)) : undefined);
+  const fmt = format.safeParse(String(formData.get("format") ?? "vertical"));
+  const orientation = String(formData.get("orientation") ?? "light");
+  const link = String(formData.get("link") ?? "").trim();
+  const r = await createFromRequest({
+    request: String(formData.get("request") ?? ""),
+    link: link || undefined,
+    topicId: num("topicId"),
+    brand: String(formData.get("brand") ?? "") || undefined,
+    cohortId: num("cohortId"),
+    format: fmt.success ? fmt.data : "vertical",
+    seconds: num("seconds"),
+    orientation: orientation === "none" || orientation === "strong" ? orientation : "light",
+    createdBy: "admin",
+  });
+  if (!r.ok) redirect(`/admin/marketing/animations?erreur=${encodeURIComponent(r.error)}`);
+  redirect(`/admin/marketing/animations/${r.animation.id}?ok=${encodeURIComponent(`${r.research.notes.length} notes sourcées, scénario écrit. Relisez les notes avant la voix et le rendu.`)}`);
+}
+
+/** Ben's corrected notes; with « Réécrire », the script is written again from them. */
+export async function updateResearchAction(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const id = Number(formData.get("id"));
+  const parsed = parseNoteLines(String(formData.get("notes") ?? ""));
+  if (!parsed.ok) redirect(`/admin/marketing/animations/${id}?erreur=${encodeURIComponent(parsed.problems.slice(0, 3).join(" "))}`);
+  const r = await updateResearch(id, parsed.notes, { rewrite: formData.get("rewrite") === "yes" });
+  revalidatePath(`/admin/marketing/animations/${id}`);
+  redirect(`/admin/marketing/animations/${id}?${r.ok ? "ok" : "erreur"}=${encodeURIComponent(r.ok ? (r.animation ? "Notes enregistrées, scénario réécrit." : "Notes enregistrées.") : r.error)}`);
 }

@@ -914,6 +914,8 @@ model MarketingAnimation {
   brandVersionId    Int?             @map("brand_version_id")
   brandVersion      BrandVersion?    @relation(fields: [brandVersionId], references: [id], onDelete: Restrict)
   images            StudioImage[]
+  /// The sourced notes of a video made from a request (mission 2, piste 9): { request, link, notes[], at }, editable before the render.
+  research          Json?
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
