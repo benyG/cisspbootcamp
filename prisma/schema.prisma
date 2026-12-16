@@ -1877,3 +1877,45 @@ model SocialConnection {
   @@unique([brandId, network])
   @@map("social_connections")
 }
+
+/// Publishing account registry, step 1 (EBOS 16/12, docs/EBOS-PUBLICATION-AUDIT-FORMATIONS.md):
+/// one row per physical account, mirrored from the connections above. Never a token.
+model PublishingAccount {
+  id              Int               @id @default(autoincrement())
+  /// "<network>:<owner>", e.g. youtube:cissp, linkedin:platform
+  ref             String            @unique @db.VarChar(80)
+  /// linkedin | facebook | instagram | youtube | tiktok
+  network         String            @db.VarChar(12)
+  /// native_linkedin | native_meta | native_youtube | native_tiktok | buffer
+  provider        String            @db.VarChar(20)
+  /// The owning brand_id, or "platform"
+  owner           String            @db.VarChar(40)
+  displayName     String            @map("display_name") @db.VarChar(160)
+  /// local | delegated | hybrid | disabled — only local until the EBOS contracts (step 4)
+  mode            String            @default("local") @db.VarChar(10)
+  /// One Buffer channel at most per physical account (EBOS 16/12).
+  bufferChannelId String?           @unique @map("buffer_channel_id") @db.VarChar(80)
+  /// false once its connection is gone; kept with its grants for the record
+  present         Boolean           @default(true)
+  createdAt       DateTime          @default(now()) @map("created_at")
+  updatedAt       DateTime          @updatedAt @map("updated_at")
+  grants          PublishingGrant[]
+
+  @@map("publishing_accounts")
+}
+
+/// A brand allowed (or refused) to emit on an account it does not own. Explicit, per brand.
+model PublishingGrant {
+  id        Int               @id @default(autoincrement())
+  accountId Int               @map("account_id")
+  account   PublishingAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  brandId   String            @map("brand_id") @db.VarChar(40)
+  /// proposed (in use before the registry) | granted | refused
+  state     String            @db.VarChar(10)
+  decidedAt DateTime?         @map("decided_at")
+  createdAt DateTime          @default(now()) @map("created_at")
+  updatedAt DateTime          @updatedAt @map("updated_at")
+
+  @@unique([accountId, brandId])
+  @@map("publishing_grants")
+}
