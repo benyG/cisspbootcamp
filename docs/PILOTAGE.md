@@ -5,6 +5,22 @@ Plan validé par Ben le 06/11/2026, sur le prototype des écrans « Pilotage » 
 **courbe cible**, des **playbooks** qui font avancer la courbe, une **mesure**
 qui dit s'il faut accélérer, et une seule **file « à valider »** pour Ben.
 
+## Un seul écran (16/12/2026)
+
+Ben, 16/12 : « trop de menus ». Le menu n'a plus qu'une entrée **Pilotage**,
+avec cinq onglets (`lib/admin-nav.ts` `PILOTAGE_TABS`) :
+
+| Onglet | Adresse | Contenu |
+|---|---|---|
+| Aujourd'hui (par défaut) | `/admin/controle` | Santé de la boucle, ce qui attend Ben, ce qui s'est fait seul, coût de l'IA, autonomie |
+| Cohortes | `/admin/pilotage` | Chaque cohorte face à son objectif, tunnel, rattrapage, pub |
+| Semaine | `/admin/cycle` | Objectifs, stratégie, plan, bilan, ajustements, publication, mémoire |
+| Équipe IA | `/admin/equipe` | Les cinq agents ; le pilote automatique (`#pilote`) : consignes, passages |
+| Règles | `/admin/garde-fous` | Arrêt général, interrupteurs, limites, budget ; playbooks (`#playbooks`) |
+
+`/admin/pilote` et `/admin/playbooks` redirigent vers leur section : les liens
+des e-mails et du Journal continuent de marcher.
+
 ## Principes
 
 - Un playbook = déclencheur, action, condition d'arrêt, mesure.

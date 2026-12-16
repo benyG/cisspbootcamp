@@ -122,10 +122,10 @@ function visual(i: PrerequisiteInput): Missing[] {
 /** The autonomous publication chain shared by every channel (cycle → checks → Claude's review → visual). */
 function autoPublishChain(i: PrerequisiteInput): Missing[] {
   const out: Missing[] = [...wake(i), ...guard(i, "cycle", "Cycle de la semaine"), ...guard(i, "autoPublish", "Publication autonome")];
-  if (i.cycle.mode !== "on") out.push({ code: "cycle:mode", label: i.cycle.mode === "trial" ? "Cycle en essai : il écrit, rien ne se publie seul" : "Cycle de la semaine arrêté", fix: "Admin › Cycle de la semaine : mode « Actif »." });
-  if (i.publish.mode !== "on") out.push({ code: "publish:mode", label: "Publication autonome arrêtée", fix: "Admin › Cycle de la semaine › Publication : « Active »." });
-  if (i.publish.maxPerWeek <= 0) out.push({ code: "publish:quota", label: "Quota hebdomadaire à 0", fix: "Admin › Cycle de la semaine › Publication : relever le nombre de posts par semaine." });
-  if (!i.publish.cert && !i.publish.ia) out.push({ code: "publish:audience", label: "Aucun public autorisé (CISSP/CC ni Bâtisseur IA)", fix: "Admin › Cycle de la semaine › Publication : cocher au moins un public." });
+  if (i.cycle.mode !== "on") out.push({ code: "cycle:mode", label: i.cycle.mode === "trial" ? "Cycle en essai : il écrit, rien ne se publie seul" : "Cycle de la semaine arrêté", fix: "Admin › Pilotage › Semaine : mode « Actif »." });
+  if (i.publish.mode !== "on") out.push({ code: "publish:mode", label: "Publication autonome arrêtée", fix: "Admin › Pilotage › Semaine › Publication : « Active »." });
+  if (i.publish.maxPerWeek <= 0) out.push({ code: "publish:quota", label: "Quota hebdomadaire à 0", fix: "Admin › Pilotage › Semaine › Publication : relever le nombre de posts par semaine." });
+  if (!i.publish.cert && !i.publish.ia) out.push({ code: "publish:audience", label: "Aucun public autorisé (CISSP/CC ni Bâtisseur IA)", fix: "Admin › Pilotage › Semaine › Publication : cocher au moins un public." });
   out.push(...env(i, "ANTHROPIC_API_KEY", "Clé Claude (écriture du cycle et relecture avant publication)"));
   out.push(...env(i, "OPENAI_API_KEY", "Clé ChatGPT (rédaction des posts du plan)"));
   out.push(...visual(i));
@@ -168,11 +168,11 @@ export function automationPrerequisites(i: PrerequisiteInput): Prerequisite[] {
   const email = [...env(i, "RESEND_API_KEY", "Clé Resend (envoi des e-mails)"), ...env(i, "EMAIL_FROM", "Adresse d’expédition vérifiée")];
 
   return [
-    entry("cron_wake", "Réveil des tâches planifiées", wake(i), "Le tick de 15 min vient de GitHub Actions (secrets CRON_SECRET et APP_URL du dépôt) ; Vercel ne passe qu’une fois par jour (plan Hobby). Vérifier aussi le bulletin de la Tour de contrôle."),
+    entry("cron_wake", "Réveil des tâches planifiées", wake(i), "Le tick de 15 min vient de GitHub Actions (secrets CRON_SECRET et APP_URL du dépôt) ; Vercel ne passe qu’une fois par jour (plan Hobby). Vérifier aussi le bulletin de Pilotage › Aujourd’hui."),
     entry("weekly_cycle", "Cycle de la semaine (objectifs, plan, brouillons)", [
       ...wake(i),
       ...guard(i, "cycle", "Cycle de la semaine"),
-      ...(i.cycle.mode === "off" ? [{ code: "cycle:mode", label: "Cycle de la semaine arrêté", fix: "Admin › Cycle de la semaine : mode « Essai » ou « Actif »." }] : []),
+      ...(i.cycle.mode === "off" ? [{ code: "cycle:mode", label: "Cycle de la semaine arrêté", fix: "Admin › Pilotage › Semaine : mode « Essai » ou « Actif »." }] : []),
       ...env(i, "ANTHROPIC_API_KEY", "Clé Claude (écriture du cycle)"),
       ...env(i, "OPENAI_API_KEY", "Clé ChatGPT (rédaction des posts du plan)"),
     ], i.cycle.mode === "trial" ? "En essai : le cycle s’écrit et se mesure, rien ne se publie seul." : undefined),
