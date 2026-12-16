@@ -104,8 +104,9 @@ type Result<T> = ({ ok: true } & T) | { ok: false; error: string; problems?: str
 
 /**
  * Imports a charter. Imported by Ben (approve: true), the version is used
- * at once; imported by an agent, it waits for Ben (pending) unless the
- * brand has no charter yet. The same kit and profile imported twice is the
+ * at once; imported by an agent, it always waits for Ben (pending), even for
+ * a new brand: a brand comes into service, with its budget, only by Ben
+ * (recette 16/12). The same kit and profile imported twice is the
  * same version; the same kit with another profile is a new version only
  * when the profile changed.
  */
@@ -117,8 +118,7 @@ export async function importCharter(input: { raw: unknown; by: string; approve: 
   const brand = await prisma.brand.upsert({ where: { brandId: kit.brand_id }, create: { brandId: kit.brand_id, label }, update: input.label?.trim() ? { label } : {}, select: { id: true, activeVersionId: true } });
   const existing = await prisma.brandVersion.findUnique({ where: { brandRef_sha256: { brandRef: brand.id, sha256 } } });
   const profileJson = profile ? (profile as unknown as Prisma.InputJsonValue) : undefined;
-  const first = brand.activeVersionId === null;
-  const approve = input.approve || first;
+  const approve = input.approve;
   let versionId: number;
   let duplicate = false;
   if (existing) {
@@ -175,14 +175,14 @@ export async function brandFacts(brandId: string): Promise<BrandFact[]> {
 /**
  * Keeps the kit a mission came with (best effort): the brand is created if
  * new, the kit stored as an approved version (the mission, sent under Ben's
- * production permission, checked its fingerprint), and made active only when
- * the brand had none.
+ * production permission, checked its fingerprint) that a later mission may
+ * use by its fingerprint. It is never put in service: the studio produces for
+ * a client's brand, outside its missions, only once Ben activates a version
+ * (recette 16/12).
  */
 export async function recordMissionCharter(input: { rawKit: unknown; kit: BrandKit; sha256: string; profile: unknown; missionId: string }, now = new Date()): Promise<void> {
-  const brand = await prisma.brand.upsert({ where: { brandId: input.kit.brand_id }, create: { brandId: input.kit.brand_id, label: input.kit.signature.slice(0, 80) }, update: {}, select: { id: true, activeVersionId: true } });
+  const brand = await prisma.brand.upsert({ where: { brandId: input.kit.brand_id }, create: { brandId: input.kit.brand_id, label: input.kit.signature.slice(0, 80) }, update: {}, select: { id: true } });
   const existing = await prisma.brandVersion.findUnique({ where: { brandRef_sha256: { brandRef: brand.id, sha256: input.sha256 } }, select: { id: true } });
-  const id =
-    existing?.id ??
-    (await prisma.brandVersion.create({ data: { brandRef: brand.id, version: input.kit.version, sha256: input.sha256, kit: input.rawKit as Prisma.InputJsonValue, ...(input.profile ? { profile: input.profile as Prisma.InputJsonValue } : {}), status: "approved", approvedAt: now, createdBy: `mission:${input.missionId}`.slice(0, 80) } })).id;
-  if (brand.activeVersionId === null) await prisma.brand.update({ where: { id: brand.id }, data: { activeVersionId: id } });
+  if (!existing)
+    await prisma.brandVersion.create({ data: { brandRef: brand.id, version: input.kit.version, sha256: input.sha256, kit: input.rawKit as Prisma.InputJsonValue, ...(input.profile ? { profile: input.profile as Prisma.InputJsonValue } : {}), status: "approved", approvedAt: now, createdBy: `mission:${input.missionId}`.slice(0, 80) } });
 }

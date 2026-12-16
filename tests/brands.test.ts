@@ -122,9 +122,11 @@ describe("stored charters", () => {
     expect(list.map((b) => [b.brandId, b.active?.source])).toEqual([["cissp", "code"], ["ia", "code"]]);
   });
 
-  it("a new brand takes its first charter at once, even from an agent; the next one from an agent waits for Ben", async () => {
+  it("a charter from an agent always waits for Ben, even a new brand's first (recette 16/12: no brand, no budget without him)", async () => {
     const first = await importCharter({ raw: kit, by: "mcp:Agent", approve: false }, now);
-    expect(first).toMatchObject({ ok: true, brandId: "ctffactory", active: true, status: "approved" });
+    expect(first).toMatchObject({ ok: true, brandId: "ctffactory", active: false, status: "pending" });
+    expect(await activeCharter("ctffactory")).toBeNull();
+    await activateVersion((first as { versionId: number }).versionId, now);
     const next = { ...kit, version: "0.2.0" };
     const second = await importCharter({ raw: next, by: "mcp:Agent", approve: false }, now);
     expect(second).toMatchObject({ ok: true, active: false, status: "pending" });
@@ -165,12 +167,13 @@ describe("stored charters", () => {
     expect(await refuseVersion(mem.brands[0]!.activeVersionId!)).toMatchObject({ ok: false });
   });
 
-  it("keeps a mission's kit for the brand: active only when the brand had none", async () => {
+  it("keeps a mission's kit for the brand, usable by its fingerprint, never put in service by itself (recette 16/12)", async () => {
     await recordMissionCharter({ rawKit: kit, kit: kit as never, sha256: brandKitSha256(kit), profile: null, missionId: "m-1" }, now);
-    expect((await activeCharter("ctffactory"))?.version).toBe("0.1.0");
+    expect(await activeCharter("ctffactory")).toBeNull();
+    expect((await charterBySha("ctffactory", brandKitSha256(kit)))?.version).toBe("0.1.0");
     const later = { ...kit, version: "0.4.0" };
     await recordMissionCharter({ rawKit: later, kit: later as never, sha256: brandKitSha256(later), profile: null, missionId: "m-2" }, now);
-    expect((await activeCharter("ctffactory"))?.version).toBe("0.1.0");
+    expect(await activeCharter("ctffactory")).toBeNull();
     expect(mem.versions.map((v) => [v.version, v.status, v.createdBy])).toEqual([["0.1.0", "approved", "mission:m-1"], ["0.4.0", "approved", "mission:m-2"]]);
   });
 });

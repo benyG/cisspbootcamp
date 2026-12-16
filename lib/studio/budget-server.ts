@@ -1,3 +1,5 @@
+import { Prisma } from "@prisma/client";
+
 import { budgetOf } from "@/lib/brands/charter";
 import { activeCharter } from "@/lib/brands/server";
 import { prisma } from "@/lib/db";
@@ -12,8 +14,10 @@ type Owner = { animationId?: number | null; longVideoId?: number | null };
 
 const monthStart = (now: Date) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
 
-async function spent(where: { brand: string; since?: Date; owner?: Owner }): Promise<number> {
-  const rows = await prisma.actionLog.findMany({
+type Db = Pick<typeof prisma, "actionLog">;
+
+async function spent(where: { brand: string; since?: Date; owner?: Owner }, db: Db = prisma): Promise<number> {
+  const rows = await db.actionLog.findMany({
     where: {
       type: "studio_spend",
       ...(where.since ? { createdAt: { gte: where.since } } : {}),
@@ -48,31 +52,59 @@ async function externalBrand(row: { id: number; brandVersionId?: number | null }
   return m?.targetBrand ?? "unknown";
 }
 
+const spendRecord = (input: { brand: string; usd: number; what: string; by: string } & Owner) => ({
+  type: "studio_spend",
+  payload: { brand: input.brand, usd: Math.round(input.usd * 10_000) / 10_000, what: input.what.slice(0, 120), by: input.by.slice(0, 80), ...(input.animationId ? { animationId: input.animationId } : {}), ...(input.longVideoId ? { longVideoId: input.longVideoId } : {}) },
+});
+
 /**
  * Checks a spend against the brand's ceilings (agents only) and records it
  * when allowed. A video that is a chapter counts within its long video.
+ *
+ * An agent's check and its record are one step (recette 16/12): the brand's
+ * row of the sequences table is locked for the transaction, which reads
+ * what is committed (READ COMMITTED), so two spends at the same moment are
+ * counted one after the other and cannot both pass the same ceiling.
  */
 export async function gateSpend(input: { brand: string; usd: number; what: string; by: string; kind?: SpendKind; record?: boolean } & Owner, now = new Date()): Promise<{ ok: true } | { ok: false; error: string }> {
-  // Ben's own call is his decision: recorded, never held to the ceilings.
-  if (isAgent(input.by) && input.usd > 0) {
-    const kind: SpendKind = input.kind ?? (input.longVideoId ? "long" : "short");
-    let verdict: ReturnType<typeof spendVerdict>;
-    try {
-      const charter = await activeCharter(input.brand).catch(() => null);
-      const [videoSpent, month] = await Promise.all([input.longVideoId || input.animationId ? spent({ brand: input.brand, owner: input }) : Promise.resolve(0), monthSpend(input.brand, now)]);
-      verdict = spendVerdict({ budget: budgetOf(charter?.profile), kind, cost: input.usd, videoSpent, monthSpent: month, by: input.by });
-    } catch {
-      // Fail closed: an agent does not spend when the budget cannot be read.
-      return { ok: false, error: "Budget illisible pour le moment : dépense non lancée, réessayez." };
+  if (!(input.usd > 0)) return { ok: true };
+  if (!isAgent(input.by)) {
+    // Ben's own call is his decision: recorded (best effort), never held to the ceilings.
+    if (input.record !== false) {
+      try {
+        await prisma.actionLog.create({ data: spendRecord(input) });
+      } catch {
+        // Best effort: Ben's spend is his, recorded when the journal can be written.
+      }
     }
-    if (!verdict.ok) return { ok: false, error: verdict.reason };
+    return { ok: true };
   }
-  if (input.usd > 0 && input.record !== false) {
-    try {
-      await prisma.actionLog.create({ data: { type: "studio_spend", payload: { brand: input.brand, usd: Math.round(input.usd * 10_000) / 10_000, what: input.what.slice(0, 120), by: input.by.slice(0, 80), ...(input.animationId ? { animationId: input.animationId } : {}), ...(input.longVideoId ? { longVideoId: input.longVideoId } : {}) } } });
-    } catch {
-      // The record is best effort: a spend already allowed is not undone for it.
-    }
+  const kind: SpendKind = input.kind ?? (input.longVideoId ? "long" : "short");
+  // A client brand of EBOS missions: its paid calls go through its missions, the cost announced and accepted by Ben (recette 16/12).
+  try {
+    if (await prisma.productionMission.findFirst({ where: { targetBrand: input.brand }, select: { id: true } }))
+      return { ok: false, error: `« ${input.brand} » est une marque cliente de missions EBOS : ses dépenses passent par une mission (coût annoncé, accepté par Ben), pas par un agent.` };
+  } catch {
+    return { ok: false, error: "Budget illisible pour le moment : dépense non lancée, réessayez." };
   }
-  return { ok: true };
+  const lock = `spend:${input.brand}`.slice(0, 32);
+  try {
+    const charter = await activeCharter(input.brand).catch(() => null);
+    const budget = budgetOf(charter?.profile);
+    await prisma.sequence.createMany({ data: [{ name: lock, value: 0 }], skipDuplicates: true });
+    return await prisma.$transaction(
+      async (tx) => {
+        await tx.sequence.update({ where: { name: lock }, data: { value: { increment: 1 } } });
+        const [videoSpent, month] = await Promise.all([input.longVideoId || input.animationId ? spent({ brand: input.brand, owner: input }, tx) : Promise.resolve(0), spent({ brand: input.brand, since: monthStart(now) }, tx)]);
+        const verdict = spendVerdict({ budget, kind, cost: input.usd, videoSpent, monthSpent: month, by: input.by });
+        if (!verdict.ok) return { ok: false as const, error: verdict.reason };
+        if (input.record !== false) await tx.actionLog.create({ data: spendRecord(input) });
+        return { ok: true as const };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted, timeout: 15_000, maxWait: 15_000 },
+    );
+  } catch {
+    // Fail closed: an agent does not spend when the budget cannot be read or its spend recorded.
+    return { ok: false, error: "Budget illisible pour le moment : dépense non lancée, réessayez." };
+  }
 }

@@ -44,6 +44,16 @@ import { holdSeat, releaseHold } from "@/lib/seat-holds";
 import { type ToolDef, ToolError, defineTool } from "./protocol";
 
 /**
+ * Another brand needs Ben's production grant, whether it is named or comes
+ * with a topic of the bank (recette 16/12: the topic's brand is checked too).
+ */
+async function otherBrandRefusal(clientId: string, brand: string | undefined, topicId: number | undefined): Promise<string | null> {
+  const target = brand ?? (topicId ? (await prisma.topic.findUnique({ where: { id: topicId }, select: { brandId: true } }))?.brandId : undefined);
+  if (!target || isBuiltinBrand(target)) return null;
+  return producerRefusal(clientId);
+}
+
+/**
  * Lot 2 of the MCP plug (docs/MCP.md): reversible actions, applied at once
  * and journaled. Each calls the same code as the admin button. Nothing here
  * pays, deletes, publishes now or writes to a prospect, with one stated
@@ -521,10 +531,8 @@ export const animations = defineTool({
       return { animation: animationLinks(r.animation) };
     }
     if (action === "request") {
-      if (brand && !isBuiltinBrand(brand)) {
-        const refusal = await producerRefusal(clientId);
-        if (refusal) throw new ToolError(refusal);
-      }
+      const refusal = await otherBrandRefusal(clientId, brand, topicId);
+      if (refusal) throw new ToolError(refusal);
       const r = await createFromRequest({ request, link, topicId, brand, cohortId, format, seconds, orientation, footage, createdBy: `mcp:${clientName}` }, now);
       if (!r.ok) throw new ToolError(r.error);
       return { animation: animationLinks(r.animation), notes: r.research.notes, orientation: r.research.orientation, ...(r.warning ? { plans: r.warning } : {}), suite: "Relisez les notes (research), puis voice et render ; rien n'est publié." };
@@ -700,7 +708,7 @@ export const brands = defineTool({
   title: "Marques et chartes du studio",
   description: [
     "Les marques pour lesquelles le studio produit (Admin › Marques) : CISSP Bootcamp et Bâtisseur IA, et toute autre marque dont la charte est enregistrée. Une charte = la charte canonique brand-kit.v1 de la marque, telle quelle (son empreinte sha256 est celle de la marque), et à côté le profil studio (couleurs produit, mascotte, scènes produit, sols ; consignes d'image en anglais : people, look, avoid ; voix MiniMax : voice_id, speed ; budget : short_usd, long_usd, month_usd ; networks : youtube, tiktok, instagram).",
-    "list : les marques, la version en service et les versions en attente. get (brand) : le fichier de la charte en service (studio-charter.v1 : brand_kit et studio_profile), ses versions et ses faits publiables. import (charter : le fichier studio-charter.v1 ou une charte brand-kit.v1 seule) : enregistre une nouvelle version ; une marque sans charte la prend aussitôt, sinon elle attend la validation de Ben (Admin › Marques) ; la même charte importée deux fois reste une seule version. facts (brand, facts : [{label, value, unit, as_of}], 40 au plus) : les seuls chiffres qu'une vidéo de la marque hors mission peut afficher.",
+    "list : les marques, la version en service et les versions en attente. get (brand) : le fichier de la charte en service (studio-charter.v1 : brand_kit et studio_profile), ses versions et ses faits publiables. import (charter : le fichier studio-charter.v1 ou une charte brand-kit.v1 seule) : enregistre une nouvelle version, qui attend toujours la validation de Ben (Admin › Marques), même la première d'une marque ; la même charte importée deux fois reste une seule version. facts (brand, facts : [{label, value, unit, as_of}], 40 au plus) : les seuls chiffres qu'une vidéo de la marque hors mission peut afficher.",
     "Une mission (animations mission) peut ne plus joindre brand_kit : la version enregistrée dont l'empreinte est celle de la mission est utilisée. animations create (brand, brief) produit une vidéo pour la marque hors mission, avec sa charte en service et ses faits.",
   ].join(" "),
   level: "write",
@@ -765,11 +773,13 @@ export const topics = defineTool({
     label: z.string().trim().max(120).optional(),
     feedId: z.number().int().positive().optional(),
   }),
-  run: async ({ action, brand, status, id, title, angle, orientation, pinned, kind, refId, url, label, feedId }, { clientName, now }) => {
+  run: async ({ action, brand, status, id, title, angle, orientation, pinned, kind, refId, url, label, feedId }, { clientId, clientName, now }) => {
     if (action === "list") return { sujets: await listTopics({ brandId: brand, status, take: 50 }) };
     if (action === "feeds") return { flux: await listFeeds(brand) };
     if (action === "add" || action === "collect" || action === "feed_add") {
       if (!brand) throw new ToolError("brand requis.");
+      const refusal = await otherBrandRefusal(clientId, brand, undefined);
+      if (refusal) throw new ToolError(refusal);
       if (!(await activeCharter(brand))) throw new ToolError(`Aucune charte pour « ${brand} » (outil brands).`);
     }
     if (action === "add") {
@@ -835,10 +845,8 @@ export const longVideos = defineTool({
   run: async ({ action, id, request, link, topicId, brand, cohortId, minutes, orientation, clips, chapters, accept_cost }, { clientId, clientName, now }) => {
     if (action === "list") return { videos: await listLongVideos(20) };
     if (action === "plan") {
-      if (brand && !isBuiltinBrand(brand)) {
-        const refusal = await producerRefusal(clientId);
-        if (refusal) throw new ToolError(refusal);
-      }
+      const refusal = await otherBrandRefusal(clientId, brand, topicId);
+      if (refusal) throw new ToolError(refusal);
       const r = await planLongVideo({ request, link, topicId, brand, cohortId, minutes: minutes ?? 8, orientation, clips, createdBy: `mcp:${clientName}` }, now);
       if (!r.ok) throw new ToolError(r.error);
       return { video: r.video, suite: "Relisez le plan (plan_edit pour le corriger), puis write, puis render (le coût d'abord)." };
@@ -889,10 +897,8 @@ export const studioProduce = defineTool({
     networks: z.array(z.enum(["youtube", "tiktok", "instagram"])).max(3).optional(),
   }),
   run: async (args, { clientId, clientName, now }) => {
-    if (args.brand && !isBuiltinBrand(args.brand)) {
-      const refusal = await producerRefusal(clientId);
-      if (refusal) throw new ToolError(refusal);
-    }
+    const refusal = await otherBrandRefusal(clientId, args.brand, args.topicId);
+    if (refusal) throw new ToolError(refusal);
     const by = `mcp:${clientName}`;
     if (args.minutes) {
       const r = await produceLongVideo({ ...args, minutes: args.minutes, by }, now);
