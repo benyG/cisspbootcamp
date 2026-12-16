@@ -110,7 +110,7 @@ export default async function McpRequestsPage({ searchParams }: { searchParams: 
                       Validée par Ben avec son code, via {relays.get(r.approvalClientId ?? "") ?? r.approvalClientId ?? "un agent"}, le {r.decidedAt ? when.format(r.decidedAt) : ""} UTC
                       <details className="font-normal text-ink-2"><summary className="cursor-pointer">Texte exact approuvé{r.approvalWords ? " et réponse citée" : ""}</summary><span className="block whitespace-pre-line">{r.summary}</span>{r.approvalWords && <span className="mt-1 block italic">« {r.approvalWords} » (cité par l’agent)</span>}</details>
                     </span>
-                  ) : r.decidedBy && r.decidedBy !== "ben" && <span className="block text-xs font-semibold text-accent-ink">Décidée par {r.decidedBy === "agent" ? "l’agent (délégation)" : "l’agent validateur (délégation)"}</span>}{r.result && <span className="block text-xs text-muted">{r.result}</span>}</span>
+                  ) : r.decidedBy && r.decidedBy !== "ben" && <span className="block text-xs font-semibold text-accent-ink">{r.decidedBy === "agent_refusal" ? "Refusée par un agent" : `Décidée par ${r.decidedBy === "agent" ? "l’agent (délégation)" : "l’agent validateur (délégation)"}`}</span>}{r.result && <span className="block text-xs text-muted">{r.result}</span>}</span>
                 </li>
               );
             })}

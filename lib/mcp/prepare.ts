@@ -35,7 +35,7 @@ export const ASK_BEN = "Lisez ce résumé à Ben. S'il est d'accord, demandez-lu
 export async function prepare(kind: RequestKind, payload: unknown, lines: string[], ctx: ToolContext) {
   const summary = [KIND_LABEL[kind] ?? kind, ...lines].join("\n");
   // `replaces`: the agent amends its own pending request instead of preparing a second one.
-  let row: { id: number; expiresAt: Date; revisions?: number; duplicate?: true };
+  let row: { id: number; expiresAt: Date; revisions?: number; duplicate?: true; humanReviewRequired?: true };
   // The authenticated client id, never the display name, says who prepared it (EBOS).
   const author = { clientId: ctx.clientId, clientName: ctx.clientName };
   if (ctx.replaces) {
@@ -63,6 +63,19 @@ export async function prepare(kind: RequestKind, payload: unknown, lines: string
     };
   }
   const amended = ctx.replaces ? { modifiee: true } : {};
+  // Amended by a supervisor, or already locked for Ben: neither his code nor the delegation, only his click (Ben, 16/12).
+  if (row.humanReviewRequired) {
+    return {
+      demande: row.id,
+      ...amended,
+      statut: "en attente du clic de Ben dans l'admin",
+      validationHumaineObligatoire: true,
+      resume: summary,
+      aValider: REVIEW_URL(),
+      expire: row.expiresAt,
+      rappel: "Demande modifiée par un superviseur ou verrouillée pour Ben : elle ne se valide ni par code ni par délégation, seulement par le clic « Valider » de Ben dans l'admin.",
+    };
+  }
   // Ben's delegation for this kind (Admin › Prise MCP › Délégation): it may run now.
   const outcome = await applyDelegation({ id: row.id, kind, summary, payload, clientName: ctx.clientName, revisions: row.revisions }, ctx.now);
   if (outcome.by === "ben_chat") {

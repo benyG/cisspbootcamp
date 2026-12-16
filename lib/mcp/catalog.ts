@@ -1,6 +1,7 @@
 import type { ToolDef } from "./protocol";
 import { APPROVE_TOOLS } from "./approve";
 import { EMAIL_SUPERVISION_TOOLS } from "./email-supervision";
+import { REFUSE_TOOLS } from "./tools-refuse";
 import { AGGREGATE_TOOLS } from "./tools-aggregate";
 import { BLOG_TOOLS } from "./tools-blog";
 import { MCP_TOOLS } from "./tools";
@@ -16,7 +17,7 @@ import { WRITE_TOOLS as CORE_WRITE_TOOLS } from "./tools-write";
  * lot 3 (requests Ben validates), then the domains added for MCP parity
  * (Ben, 28/11: everything the admin does, an agent can ask for).
  */
-export const ALL_TOOLS: readonly ToolDef[] = [...MCP_TOOLS, ...CORE_WRITE_TOOLS, ...CORE_REQUEST_TOOLS, ...APPROVE_TOOLS, ...EMAIL_SUPERVISION_TOOLS, ...COHORTS_TOOLS, ...OFFERS_TOOLS, ...CONTENT_TOOLS, ...BLOG_TOOLS, ...OPS_TOOLS];
+export const ALL_TOOLS: readonly ToolDef[] = [...MCP_TOOLS, ...CORE_WRITE_TOOLS, ...CORE_REQUEST_TOOLS, ...APPROVE_TOOLS, ...REFUSE_TOOLS, ...EMAIL_SUPERVISION_TOOLS, ...COHORTS_TOOLS, ...OFFERS_TOOLS, ...CONTENT_TOOLS, ...BLOG_TOOLS, ...OPS_TOOLS];
 
 /** The same tools by level, for the admin page. */
 export const READ_TOOLS = ALL_TOOLS.filter((t) => t.level === "read");
