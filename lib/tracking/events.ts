@@ -32,6 +32,7 @@ export const EVENT_NAMES = [
   "quote_requested",
   "ia_view",
   "ia_diagnostic_start",
+  "ia_diagnostic_step",
   "ia_diagnostic_submit",
   "enterprise_view",
   "enterprise_request",
@@ -63,6 +64,7 @@ export const CLIENT_EVENTS: readonly EventName[] = [
   "test_page_view",
   "ia_view",
   "ia_diagnostic_start",
+  "ia_diagnostic_step",
   "blog_view",
   "blog_article_view",
 ];
