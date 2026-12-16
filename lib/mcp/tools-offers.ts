@@ -9,8 +9,9 @@ import { PARTICIPANTS } from "@/lib/documents";
 import { ALL_CODES, type EnterpriseOffer, FUNCTIONS, type FunctionKey, LEVELS, SIZES, type SizeKey, STATUSES as ENTERPRISE_STATUSES, type Status as EnterpriseStatus, ZONE_LABEL, draftProposal, findPackage, formatUsd, priceLabel, proposalTotals } from "@/lib/enterprise";
 import { loadOffer, prepareDeposit, readProposal, saveProposal, zoneOf } from "@/lib/enterprise-server";
 import { draftOffer, offerLines, offerSchema } from "@/lib/offer";
-import { PROGRAMS, type ProgramCode } from "@/lib/programs";
+import { PROGRAMS, PROGRAM_CODES, type ProgramCode } from "@/lib/programs";
 import { CERTIFICATIONS, FORMATS, HEADCOUNTS, type QuoteStatus, STATUSES as QUOTE_STATUSES, TIMINGS, countryLabel, quoteSummary } from "@/lib/quotes";
+import { MAX_PERCENT, normalizeCode } from "@/lib/promo";
 import { SERVICE_CODES } from "@/lib/services";
 import { loadSiteSettings } from "@/lib/site-settings";
 
@@ -527,6 +528,47 @@ export const requestTestimonialPublish = defineTool({
   },
 });
 
+const promoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "AAAA-MM-JJ");
+
+export const requestPromoCode = defineTool({
+  name: "request_promo_code",
+  title: "Préparer un code promo",
+  description: `Prépare la création d'un code partenaire (create_partner : code, label, percent 1-${MAX_PERCENT}, program ou vide pour tous, validUntil AAAA-MM-JJ, maxUses), des codes de parrainage des anciens d'un programme (create_referrals : program, percent), ou l'activation d'un code existant (activate : code). Une remise baisse le prix payé : Ben valide. Pour désactiver un code, promo_codes le fait tout de suite.`,
+  level: "request",
+  input: z.object({
+    action: z.enum(["create_partner", "create_referrals", "activate"]),
+    code: z.string().trim().max(24).optional(),
+    label: z.string().trim().max(120).optional().describe("Nom du partenaire"),
+    percent: z.number().int().min(1).max(MAX_PERCENT).optional(),
+    program: z.enum(PROGRAM_CODES).optional().describe("Vide = tous les programmes"),
+    validUntil: promoDay.optional(),
+    maxUses: z.number().int().min(1).max(10_000).optional(),
+  }),
+  run: async ({ action, code, label, percent, program, validUntil, maxUses }, ctx) => {
+    const programName = (p?: ProgramCode) => (p ? PROGRAMS[p].name : "tous les programmes");
+    if (action === "create_referrals") {
+      if (!program || !percent) throw new ToolError("program et percent requis.");
+      return prepare("offers_promo_code", { action, program, percent }, [`Codes de parrainage pour les anciens ${programName(program)} : ${percent} % de remise chacun.`, "Un code par ancien qui n'en a pas encore."], ctx);
+    }
+    const normalized = normalizeCode(code);
+    if (!normalized) throw new ToolError("code : 3 à 24 lettres, chiffres ou tirets.");
+    const existing = await prisma.promoCode.findUnique({ where: { code: normalized }, select: { active: true, percent: true, label: true } });
+    if (action === "activate") {
+      if (!existing) throw new ToolError(`Code promo introuvable : ${normalized}.`);
+      if (existing.active) throw new ToolError(`Le code ${normalized} est déjà actif.`);
+      return prepare("offers_promo_code", { action, code: normalized }, [`Activer le code ${normalized} (${existing.label}) : ${existing.percent} % de remise.`], ctx);
+    }
+    if (existing) throw new ToolError(`Le code ${normalized} existe déjà.`);
+    if (!label || !percent) throw new ToolError("label et percent requis.");
+    return prepare(
+      "offers_promo_code",
+      { action, code: normalized, label, percent, program: program ?? null, validUntil: validUntil ?? null, maxUses: maxUses ?? null },
+      [`Code partenaire ${normalized} pour ${label} : ${percent} % de remise sur ${programName(program)}.`, `${validUntil ? `Valable jusqu'au ${validUntil} inclus` : "Sans date de fin"}, ${maxUses ? `${maxUses} utilisation(s) au plus` : "sans limite d'utilisations"}.`],
+      ctx,
+    );
+  },
+});
+
 export const OFFERS_TOOLS: readonly ToolDef[] = [
   consultingServices,
   companyRequests,
@@ -539,6 +581,7 @@ export const OFFERS_TOOLS: readonly ToolDef[] = [
   recordInviteToBookTool,
   testimonialDraft,
   requestServiceUpdate,
+  requestPromoCode,
   requestOffersDeletion,
   requestDepositConfirmation,
   requestCatalogUpdate,

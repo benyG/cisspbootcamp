@@ -46,6 +46,8 @@ export function resolvePilot(raw: unknown): PilotSettings {
  * an e-mail to Ben is not the pilot's job either.
  */
 export const PILOT_EXCLUDED_TOOLS = new Set([
+  // Ben's code is given in his own conversation, never to an in-process agent (VALIDATION-CONVERSATION §3).
+  "approve_request",
   "send_test_email",
   "record_call_outcome",
   "mark_followup_done",

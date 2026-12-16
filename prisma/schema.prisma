@@ -1290,8 +1290,16 @@ model McpRequest {
   clientName String    @map("client_name") @db.VarChar(120)
   expiresAt  DateTime  @map("expires_at")
   decidedAt  DateTime? @map("decided_at")
-  /// ben | validator | agent (delegation, Ben 28/11)
+  /// ben | ben_chat | validator | agent (delegation, Ben 28/11 and 16/12)
   decidedBy  String?   @map("decided_by") @db.VarChar(16)
+  /// How Ben approved it: admin (his click) | code (his 6-digit code relayed by an agent). Null otherwise.
+  approvedVia        String? @map("approved_via") @db.VarChar(8)
+  /// The OAuth client that relayed Ben's code.
+  approvalClientId   String? @map("approval_client_id") @db.VarChar(64)
+  /// sha256 of the summary read to Ben and approved.
+  approvalSummarySha String? @map("approval_summary_sha") @db.Char(64)
+  /// Ben's answer as the agent quoted it: information, not a proof.
+  approvalWords      String? @map("approval_words") @db.Text
   /// What the validator agent found, or why the delegation did not apply.
   reviewNote String?   @map("review_note") @db.Text
   /// The MCP tool that prepared it: the agent calls it again with `replaces` to amend it (Ben, 13/12).

@@ -5,10 +5,12 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { loadGuardrails } from "@/lib/guardrails-server";
 import { DOMAIN_LABEL, type Domain, LEVEL_HINT, LEVEL_LABEL, LEVELS, MAX_DAILY_CAP, allowedLevels, chosenLevel, domainOf, policyOf } from "@/lib/mcp/delegation";
-import { autoDecidedToday, loadDelegation } from "@/lib/mcp/delegation-server";
+import { approvalStatus } from "@/lib/mcp/approval";
+import { autoDecidedToday, capStoredDelegation, loadDelegation } from "@/lib/mcp/delegation-server";
 import { KIND_LABEL, REQUEST_KINDS } from "@/lib/mcp/requests";
 
-import { saveDelegationAction } from "../actions";
+import { disableApprovalAction, saveDelegationAction } from "../actions";
+import { ApprovalSetup } from "./approval-setup";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Délégation · Prise MCP", robots: { index: false, follow: false } };
@@ -17,17 +19,21 @@ const when = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", 
 const DOMAINS: Domain[] = ["core", "cohorts", "offers", "content", "ops"];
 
 /**
- * The delegation zone (Ben, 28/11): for each kind of request the agent
- * prepares, who decides — Ben, the validator agent, or the agent alone.
- * Money and the guardrails stay Ben's; irreversible and public actions are
- * at most « avec contrôle ». The general stop suspends it all.
+ * The delegation zone (Ben, 28/11 and 16/12): for each kind of request the
+ * agent prepares, who decides — Ben in the admin, Ben with his code in the
+ * conversation, the validator agent, or the agent alone. Money received and
+ * the guardrails stay Ben's click. The general stop suspends the two
+ * levels without Ben.
  */
-export default async function DelegationPage({ searchParams }: { searchParams: Promise<{ ok?: string }> }) {
-  const { ok } = await searchParams;
-  const [settings, guardrails, today, recent] = await Promise.all([
+export default async function DelegationPage({ searchParams }: { searchParams: Promise<{ ok?: string; erreur?: string }> }) {
+  const { ok, erreur } = await searchParams;
+  // Stored levels above today's ceilings come down first, journaled (§4.4).
+  const lowered = await capStoredDelegation().catch(() => [] as string[]);
+  const [settings, guardrails, today, approval, recent] = await Promise.all([
     loadDelegation(),
     loadGuardrails(),
     autoDecidedToday(),
+    approvalStatus(),
     prisma.mcpRequest.findMany({ where: { decidedBy: { in: ["agent", "validator"] } }, orderBy: { decidedAt: "desc" }, take: 10, select: { id: true, kind: true, status: true, decidedBy: true, decidedAt: true, result: true, reviewNote: true } }),
   ]);
   const delegated = REQUEST_KINDS.filter((k) => chosenLevel(k, settings) !== "ben").length;
@@ -41,7 +47,15 @@ export default async function DelegationPage({ searchParams }: { searchParams: P
         {LEVELS.map((l) => <li key={l}><b>{LEVEL_LABEL[l]}</b> : {LEVEL_HINT[l]}</li>)}
       </ul>
       {ok && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{ok}</p>}
-      {guardrails.stopped && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Arrêt général en place (Garde-fous) : la délégation est suspendue, toutes les demandes vous attendent.</p>}
+      {erreur && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-900">{erreur}</p>}
+      {lowered.length > 0 && (
+        <div className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <p>Nouveaux plafonds du 16/12 : ces types sont passés à « {LEVEL_LABEL.ben_chat} » (vérifiez, puis enregistrez pour faire disparaître ce message) :</p>
+          <ul className="mt-1 list-disc pl-5">{lowered.map((k) => <li key={k}>{KIND_LABEL[k] ?? k}</li>)}</ul>
+        </div>
+      )}
+      {guardrails.stopped && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Arrêt général en place (Garde-fous) : « {LEVEL_LABEL.checked} » et « {LEVEL_LABEL.agent} » sont suspendus. « {LEVEL_LABEL.ben_chat} » continue : c’est vous qui dites oui.</p>}
+      {approval.state !== "on" && REQUEST_KINDS.some((k) => chosenLevel(k, settings) === "ben_chat") && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">La validation par code n’est pas {approval.state === "locked" ? "disponible (verrouillée)" : "activée"} : les types « {LEVEL_LABEL.ben_chat} » attendent votre clic dans Demandes. <a href="#code" className="underline">L’activer</a></p>}
       <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-sm">{delegated ? `${delegated} type${delegated > 1 ? "s" : ""} délégué${delegated > 1 ? "s" : ""}` : "Rien de délégué : tout passe par vous"} · aujourd’hui, {today} demande{today > 1 ? "s" : ""} décidée{today > 1 ? "s" : ""} sans vous sur {settings.dailyCap} au plus.</p>
 
       <form action={saveDelegationAction} className="mt-5 grid gap-4">
@@ -99,6 +113,20 @@ export default async function DelegationPage({ searchParams }: { searchParams: P
           </ul>
         )}
         <Link href="/admin/journal?c=mcp" className="mt-2 inline-block text-xs underline">Tout le journal de l’agent</Link>
+      </section>
+
+      <section id="code" className="mt-6 scroll-mt-6 rounded-xl border border-line bg-white p-4 text-sm">
+        <h2 className="font-bold">Validation dans la conversation</h2>
+        <p className="mt-1 text-muted">Pour les types « {LEVEL_LABEL.ben_chat} », l’agent vous lit la demande ; si vous êtes d’accord, vous lui donnez le code à 6 chiffres de l’application d’authentification de votre téléphone. Aucun agent ne peut produire ce code. Un code sert une seule fois ; 5 codes faux en 15 minutes verrouillent la validation 30 minutes.</p>
+        <p className="mt-2 font-semibold">
+          {approval.state === "on" ? `Activée${approval.enabledAt ? ` depuis le ${when.format(new Date(approval.enabledAt))} UTC` : ""}.` : approval.state === "locked" ? `Verrouillée jusqu’à ${approval.lockedUntil ? when.format(new Date(approval.lockedUntil)) : ""} UTC après des codes faux. Si ce n’était pas vous, réinitialisez le code.` : "Désactivée : les types « Avec mon oui » attendent votre clic dans Demandes."}
+        </p>
+        <ApprovalSetup active={approval.state !== "off"} />
+        {approval.state !== "off" && (
+          <form action={disableApprovalAction} className="mt-2">
+            <button className="text-sm text-red-700 underline">Désactiver la validation par code</button>
+          </form>
+        )}
       </section>
     </main>
   );

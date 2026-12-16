@@ -5,6 +5,7 @@ import type { ToolContext } from "./protocol";
 import { applyDelegation } from "./delegation-server";
 import { ToolError } from "./protocol";
 import { KIND_LABEL, RequestRefused, type RequestKind, createRequest, reviseRequest } from "./requests";
+import { sha256 } from "./oauth";
 
 /**
  * What every request tool returns (lot 3): the request is written, in
@@ -17,6 +18,19 @@ import { KIND_LABEL, RequestRefused, type RequestKind, createRequest, reviseRequ
 export const fullName = (l: { firstName: string; lastName: string }) => `${l.firstName} ${l.lastName}`.trim();
 export const cohortName = (c: { program: string; name: string }) => `${PROGRAMS[c.program as ProgramCode]?.name ?? c.program} — ${c.name}`;
 export const REVIEW_URL = () => `${env.NEXT_PUBLIC_APP_URL.replace(/\/+$/, "")}/admin/mcp/demandes`;
+
+/** The fingerprint of the text read to Ben: approve_request runs only that version. */
+export const summarySha = (summary: string) => sha256(summary);
+
+/** Pure: the request said aloud, in one or two sentences (label, then its lines). */
+export function spokenSummary(summary: string): string {
+  const [title, ...lines] = summary.split("\n").map((l) => l.trim()).filter(Boolean);
+  const body = lines.join(" ; ");
+  return body ? `${title} : ${body}.`.replace(/\.\.$/, ".") : `${title}.`;
+}
+
+/** What an agent needs to ask Ben's yes (level « Avec mon oui »). */
+export const ASK_BEN = "Lisez ce résumé à Ben. S'il est d'accord, demandez-lui son code de validation à 6 chiffres et appelez approve_request. Sans code, rien n'est fait. Il peut aussi valider dans l'admin.";
 
 export async function prepare(kind: RequestKind, payload: unknown, lines: string[], ctx: ToolContext) {
   const summary = [KIND_LABEL[kind] ?? kind, ...lines].join("\n");
@@ -51,6 +65,20 @@ export async function prepare(kind: RequestKind, payload: unknown, lines: string
   const amended = ctx.replaces ? { modifiee: true } : {};
   // Ben's delegation for this kind (Admin › Prise MCP › Délégation): it may run now.
   const outcome = await applyDelegation({ id: row.id, kind, summary, payload, clientName: ctx.clientName, revisions: row.revisions }, ctx.now);
+  if (outcome.by === "ben_chat") {
+    return {
+      demande: row.id,
+      ...amended,
+      statut: "attend le oui de Ben",
+      aLireABen: spokenSummary(summary),
+      revisions: row.revisions ?? 0,
+      summarySha: summarySha(summary),
+      rappel: ASK_BEN,
+      resume: summary,
+      aValider: REVIEW_URL(),
+      expire: row.expiresAt,
+    };
+  }
   if (outcome.by !== "ben") {
     return {
       demande: row.id,

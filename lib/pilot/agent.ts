@@ -60,7 +60,7 @@ export async function runPilotAgent(input: { mode: Exclude<PilotMode, "off">; br
   const feature: AiFeature = input.as?.feature ?? "pilot";
   const who = input.as ? { clientId: input.as.clientId, clientName: input.as.clientName } : { clientId: "pilot", clientName: PILOT_CLIENT };
   if (!process.env.ANTHROPIC_API_KEY) return { status: "failed", report: "", actions: [], error: "La clé ANTHROPIC_API_KEY n'est pas configurée." };
-  const tools = ALL_TOOLS.filter((t) => (input.as ? input.as.allow(t) : pilotAllows(input.mode, t)));
+  const tools = ALL_TOOLS.filter((t) => t.name !== "approve_request" && (input.as ? input.as.allow(t) : pilotAllows(input.mode, t)));
   const listing = toolListing(tools);
   const apiTools = listing.map((t, i) => ({
     name: t.name,
