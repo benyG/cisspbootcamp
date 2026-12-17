@@ -8,6 +8,14 @@ case $? in
   *) exit 1 ;;
 esac
 
+# 17/12/2026, preview database only: the first version of #202 applied its own
+# 20261217090000_mcp_approval_challenges there, so main's migration of the same name (#206) was skipped and
+# the table kept the old columns. The repair drops that old table and its history row when it finds it
+# (column `digest`), so migrate deploy below applies main's version; elsewhere it does nothing.
+if [ "${VERCEL_ENV:-}" = "preview" ]; then
+  pnpm exec prisma db execute --file scripts/preview-repair-approval-challenges.sql --schema prisma/schema.prisma || exit 1
+fi
+
 # 16/11/2026: the first version of 20261116090000_card_only used
 # CAST(... AS JSON), which MariaDB (production) rejects; nothing was changed,
 # but Prisma recorded the migration as failed and blocks every deploy after
