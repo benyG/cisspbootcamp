@@ -119,7 +119,7 @@ beforeEach(() => {
     return { ok: true, text: treatments(), provider: "openai", model: "gpt-test" };
   });
   // The charter ExamBoot published to the EBOS registry, imported in Admin › Marques: the mission names it by fingerprint only.
-  brands.charterBySha.mockImplementation(async (brand: string, s: string) => (brand === "examboot" && s === sha ? { rawKit: kit, profile: null } : null));
+  brands.charterBySha.mockImplementation(async (...args: unknown[]) => (args[0] === "examboot" && args[1] === sha ? { rawKit: kit, profile: null } : null));
   brands.brandFacts.mockResolvedValue([]);
 });
 
