@@ -105,6 +105,13 @@ const db = vi.hoisted(() => {
   };
 });
 vi.mock("@/lib/db", () => ({ prisma: db }));
+// The EBOS registry of these tests: the synthetic CTFFactory kit, published in 0.1.0, 0.2.0 and 0.3.0 (lib/brands/import-control.ts).
+vi.mock("@/contracts/ebos/brand-kits.expected.json", async () => {
+  const { readFileSync: read } = await import("node:fs");
+  const { brandKitSha256: sha } = await import("@/lib/brand-kit/fingerprint");
+  const base = JSON.parse(read("tests/fixtures/brand-kits/ctffactory.synthetic.json", "utf8")) as Record<string, unknown>;
+  return { default: { kits: ["0.1.0", "0.2.0", "0.3.0"].map((version) => ({ brand_id: "ctffactory", version, sha256: sha({ ...base, version }), ebos_commit: "test" })) } };
+});
 
 import { activateVersion, activeCharter, charterBySha, importCharter, listBrands, recordMissionCharter, refuseVersion } from "@/lib/brands/server";
 
@@ -150,6 +157,17 @@ describe("stored charters", () => {
     expect(await importCharter({ raw: file, by: "mcp:Agent", approve: false }, now)).toMatchObject({ ok: false, error: expect.stringContaining("seul Ben") });
     expect(await importCharter({ raw: file, by: "admin", approve: true }, now)).toMatchObject({ ok: true, duplicate: false });
     expect((await activeCharter("ctffactory"))?.profile).toMatchObject({ voice: { voice_id: "English_Narrator" } });
+  });
+
+  it("refuses an external brand's charter its owner did not publish to the EBOS registry, from Ben too, and stores nothing (17/12)", async () => {
+    const unpublished = await importCharter({ raw: { ...kit, version: "0.9.0" }, by: "admin", approve: true }, now);
+    expect(unpublished).toMatchObject({ ok: false, problems: [expect.stringContaining("n'est pas publiée au registre EBOS")] });
+    const altered = await importCharter({ raw: { ...kit, signature: "Autre signature" }, by: "mcp:Agent", approve: false }, now);
+    expect(altered).toMatchObject({ ok: false, problems: [expect.stringContaining("n'est pas celle publiée au registre EBOS")] });
+    const examboot = await importCharter({ raw: { ...kit, brand_id: "examboot" }, by: "admin", approve: true }, now);
+    expect(examboot).toMatchObject({ ok: false, problems: [expect.stringContaining("Aucune charte « examboot » publiée")] });
+    expect(mem.brands).toEqual([]);
+    expect(mem.versions).toEqual([]);
   });
 
   it("refuses a broken charter with its reasons, and stores nothing", async () => {
