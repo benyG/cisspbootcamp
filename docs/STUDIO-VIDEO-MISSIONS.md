@@ -1,4 +1,6 @@
-# Studio vidéo : missions pour Claude Code
+# Studio vidéo : missions pour Claude Code (terminé)
+
+> **Statut : terminé.** Les deux missions ont été faites et fusionnées sur main le 16 décembre 2026 (pull request #196). Ce fichier est gardé comme trace : ne l'exécute pas à nouveau.
 
 Ce fichier contient deux missions, à exécuter dans l'ordre, dans une même session. Elles s'appuient sur le rapport docs/STUDIO-VIDEO-RAPPORT.md, qui est sur cette même branche.
 
