@@ -18,7 +18,7 @@ Note du 17/12/2026, mission EBOS « chartes et marques ». Elle décrit l'état 
 
 ## 2. Prendre en compte une nouvelle marque servie (ExamBoot)
 
-1. **EBOS** fusionne l'ajout de `examboot` à `serves` dans `contracts/production/capability-catalog.v1.json` (`services_examboot-ops`).
+1. **EBOS** fusionne l'ajout de `examboot` à `serves` dans `contracts/production/capability-catalog.v1.json` (`services_examboot-ops`). C'est la PR EBOS #48 (catalogue 1.1.0) ; le réépinglage correspondant est préparé ici dans #210.
 2. **Ici, dans une PR :**
    - recopier octet pour octet les fichiers de `contracts/production/` depuis ce commit ;
    - mettre à jour `PIN.json` (commit et sha256) ;
@@ -28,6 +28,7 @@ Note du 17/12/2026, mission EBOS « chartes et marques ». Elle décrit l'état 
 3. **La direction** fusionne, puis Vercel déploie : la marque est servie à partir de ce déploiement.
 4. **La charte d'ExamBoot.** Une mission peut joindre la charte (`brand_kit`, avec son empreinte), ou seulement l'empreinte d'une version déjà enregistrée ici (`charterBySha`).
    - Pour l'enregistrer : `brands import` par l'agent de production, ou import par Ben dans Admin › Marques.
+   - Import contrôlé (#211) : la version doit d'abord être publiée au registre EBOS (`production/brand-kits/`) puis recopiée, avec son empreinte, dans `contracts/ebos/brand-kits.expected.json`. Sinon l'import est refusé, même par Ben, et rien n'est enregistré.
    - Une version importée par un agent attend toujours Ben.
    - Le kit reçu avec une mission est gardé, mais **jamais mis en service** de lui-même.
    - `examboot` n'a pas de charte dans le code : sans version enregistrée et sans `brand_kit` dans la mission, la mission est refusée.
@@ -53,7 +54,7 @@ Le brand kit 2.0.0 de CTFFactory n'est pas enregistré ici. La recette `recette-
 - que l'admin montre et laisse télécharger la charte de CTFFactory.
 
 1. Récupérer le fichier dans `benyG/ctffactory`, `ctfgen/brand/ctffactory.brand-kit.json`, tel quel. Ne pas l'ouvrir dans un éditeur qui le reformate : l'empreinte porte sur le JSON canonique, mais mieux vaut garder le fichier d'origine.
-2. Vérifier son empreinte : elle doit être celle de `ctfgen/brand/ctffactory.brand-kit.lock.json` (`brand_kit_sha256`) pour la version 2.0.0.
+2. Vérifier son empreinte : elle doit être celle de `ctfgen/brand/ctffactory.brand-kit.lock.json` (`brand_kit_sha256`) pour la version 2.0.0. Une fois #211 fusionnée, cette version doit aussi être publiée au registre EBOS et recopiée dans `contracts/ebos/brand-kits.expected.json` avant l'import.
 3. Admin › Marques › « Ajouter une marque ou une nouvelle version » : choisir le fichier, libellé « CTFFactory », puis « Importer ». Importée par Ben, la version est mise en service aussitôt. Importée par un agent avec `brands import`, elle attend Ben : il clique « Mettre en service ».
 4. Sur la page, contrôler :
    - la version 2.0.0, avec la source « import » ;
