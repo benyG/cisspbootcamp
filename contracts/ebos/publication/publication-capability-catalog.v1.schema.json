@@ -1,0 +1,376 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:examboot:ebos:contracts:publication:publication-capability-catalog:v1",
+  "title": "Catalogue des capacités de publication sociale (publication-capability-catalog.v1)",
+  "description": "Inventaire déclaratif des capacités de publication des produits, de Buffer Free et des adaptateurs natifs de la SPG (ADR-005, révision 2). Une donnée, pas une permission. Il complète capability-catalog.v1 (production, qui interdit de publier) sans le modifier. Un connecteur produit reste local (federated_access none) ; une capacité retirée ne publie plus ; maturity distingue envisagé, spécifié, codé, recetté et réellement opérationnel.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "version",
+    "updated_on",
+    "sources",
+    "entries"
+  ],
+  "properties": {
+    "contract": {
+      "const": "publication-capability-catalog.v1"
+    },
+    "version": {
+      "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/semver"
+    },
+    "updated_on": {
+      "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/date"
+    },
+    "sources": {
+      "description": "Commits lus pour l'audit (lecture seule).",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "repository",
+          "ref",
+          "read_on"
+        ],
+        "properties": {
+          "repository": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$"
+          },
+          "ref": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          "read_on": {
+            "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/date"
+          }
+        }
+      }
+    },
+    "entries": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "$ref": "#/$defs/entry"
+      }
+    }
+  },
+  "$defs": {
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entry_id",
+        "network",
+        "formats",
+        "provider",
+        "provider_kind",
+        "serves_brands",
+        "accounts",
+        "federated_access",
+        "maturity",
+        "lifecycle",
+        "oauth",
+        "limits",
+        "evidence",
+        "human_validation",
+        "publishes",
+        "notes"
+      ],
+      "properties": {
+        "entry_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9.-]{2,79}$"
+        },
+        "network": {
+          "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/network"
+        },
+        "formats": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/format"
+          }
+        },
+        "provider": {
+          "description": "Même forme que le fournisseur de capability-catalog.v1 : produit (ou ebos pour le service exécuteur, buffer pour Buffer), libellé, outil.",
+          "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/catalog_provider"
+        },
+        "provider_kind": {
+          "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/provider_kind"
+        },
+        "serves_brands": {
+          "description": "Marques pour lesquelles la capacité publie aujourd'hui, localement.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/brand_id"
+          }
+        },
+        "accounts": {
+          "description": "Comptes physiques visés, décrits par un libellé public (jamais un identifiant de connexion).",
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/public_text"
+          }
+        },
+        "federated_access": {
+          "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/federated_access"
+        },
+        "maturity": {
+          "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/maturity"
+        },
+        "lifecycle": {
+          "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/lifecycle"
+        },
+        "oauth": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "flow",
+            "scopes",
+            "credential_custody"
+          ],
+          "properties": {
+            "flow": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "scopes": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_.:/-]{1,120}$"
+              }
+            },
+            "credential_custody": {
+              "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/credential_custody"
+            }
+          }
+        },
+        "limits": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/limit"
+          }
+        },
+        "evidence": {
+          "type": "array",
+          "maxItems": 30,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "repository",
+              "path"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "doc",
+                  "spec",
+                  "code",
+                  "test",
+                  "recette",
+                  "production_proof",
+                  "official_doc"
+                ]
+              },
+              "repository": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            }
+          }
+        },
+        "human_validation": {
+          "enum": [
+            "required",
+            "policy"
+          ]
+        },
+        "publishes": {
+          "type": "boolean"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 800
+        }
+      },
+      "allOf": [
+        {
+          "description": "Réellement opérationnel exige une preuve de production, pas une recette synthétique.",
+          "if": {
+            "properties": {
+              "maturity": {
+                "const": "operational"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "evidence": {
+                "contains": {
+                  "properties": {
+                    "kind": {
+                      "const": "production_proof"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "description": "Recetté exige une preuve de test ou de recette.",
+          "if": {
+            "properties": {
+              "maturity": {
+                "const": "tested"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "evidence": {
+                "contains": {
+                  "properties": {
+                    "kind": {
+                      "enum": [
+                        "test",
+                        "recette"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "description": "Codé exige une preuve de code.",
+          "if": {
+            "properties": {
+              "maturity": {
+                "const": "coded"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "evidence": {
+                "contains": {
+                  "properties": {
+                    "kind": {
+                      "const": "code"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "description": "Un accès fédéré disponible suppose une capacité au moins recettée.",
+          "if": {
+            "properties": {
+              "federated_access": {
+                "const": "available"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "maturity": {
+                "enum": [
+                  "tested",
+                  "operational"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "provider_kind": {
+                "const": "buffer"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "oauth": {
+                "properties": {
+                  "credential_custody": {
+                    "const": "buffer"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "description": "Un connecteur produit n'entre jamais dans le chemin délégué de la SPG.",
+          "if": {
+            "properties": {
+              "provider_kind": {
+                "const": "product_connector"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "federated_access": {
+                "const": "none"
+              }
+            }
+          }
+        },
+        {
+          "description": "Une capacité retirée (ex. ExamBoot Admin App, arrêtée) ne publie plus.",
+          "if": {
+            "properties": {
+              "lifecycle": {
+                "const": "retired"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "publishes": {
+                "const": false
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

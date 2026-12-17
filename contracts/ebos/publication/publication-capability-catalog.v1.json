@@ -1,0 +1,1591 @@
+{
+  "contract": "publication-capability-catalog.v1",
+  "version": "1.1.0",
+  "updated_on": "2026-12-16",
+  "sources": [
+    {
+      "repository": "benyG/camp",
+      "ref": "bf080c24b23d5fd12f87fbb643c7d70b941225f3",
+      "read_on": "2026-12-16"
+    },
+    {
+      "repository": "benyG/ctffactory",
+      "ref": "4da739c50e02025f776f993e898e286e26062eb2",
+      "read_on": "2026-12-16"
+    },
+    {
+      "repository": "benyG/cisspbootcamp",
+      "ref": "bab497fde582a44558e7593d239d2704e0b3d7d0",
+      "read_on": "2026-12-16"
+    },
+    {
+      "repository": "benyG/services_examboot-ops",
+      "ref": "fb2a94fd295a96be19e783379a5208323d87698c",
+      "read_on": "2026-12-16"
+    }
+  ],
+  "entries": [
+    {
+      "entry_id": "linkedin.formations.profil",
+      "network": "linkedin",
+      "formats": [
+        "text",
+        "image",
+        "short_video",
+        "document"
+      ],
+      "provider": {
+        "product": "formations",
+        "label": "Formations — LinkedIn, profil personnel",
+        "tool": "request_linkedin_publish"
+      },
+      "provider_kind": "product_connector",
+      "serves_brands": [
+        "cissp",
+        "ia"
+      ],
+      "accounts": [
+        "Profil LinkedIn personnel du fondateur (partagé de fait par cissp et ia)"
+      ],
+      "federated_access": "none",
+      "maturity": "coded",
+      "lifecycle": "pilot",
+      "oauth": {
+        "flow": "OAuth 2.0 code d'autorisation + OpenID ; jeton 60 j sans rafraîchissement, chiffré AES-256-GCM",
+        "scopes": [
+          "openid",
+          "profile",
+          "w_member_social"
+        ],
+        "credential_custody": "product"
+      },
+      "limits": [
+        {
+          "label": "Requêtes par membre et par jour (Share on LinkedIn)",
+          "value": 150,
+          "unit": "requêtes/jour",
+          "source_url": "https://learn.microsoft.com/en-us/linkedin/consumer/integrations/self-serve/share-on-linkedin",
+          "verified_on": "2026-12-16"
+        },
+        {
+          "label": "Durée de vie d'un jeton d'accès",
+          "value": 60,
+          "unit": "jours",
+          "source_url": "https://learn.microsoft.com/en-us/linkedin/shared/authentication/authorization-code-flow",
+          "verified_on": "2026-12-16"
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "code",
+          "repository": "benyG/cisspbootcamp",
+          "path": "lib/linkedin.ts"
+        },
+        {
+          "kind": "code",
+          "repository": "benyG/cisspbootcamp",
+          "path": "lib/mcp/tools-request.ts"
+        },
+        {
+          "kind": "code",
+          "repository": "benyG/cisspbootcamp",
+          "path": "lib/marketing/schedule.ts"
+        },
+        {
+          "kind": "test",
+          "repository": "benyG/cisspbootcamp",
+          "path": "tests/linkedin.test.ts"
+        },
+        {
+          "kind": "test",
+          "repository": "benyG/cisspbootcamp",
+          "path": "tests/marketing-schedule.test.ts"
+        },
+        {
+          "kind": "test",
+          "repository": "benyG/cisspbootcamp",
+          "path": "tests/cycle-publish.test.ts"
+        },
+        {
+          "kind": "doc",
+          "repository": "benyG/cisspbootcamp",
+          "path": "PR #207 docs/EBOS-PUBLICATION-AUDIT-FORMATIONS.md (ouverte, non fusionnée)"
+        }
+      ],
+      "human_validation": "policy",
+      "publishes": true,
+      "notes": "Testé avec simulations seulement. Connecté en production selon PR #207 (non vérifié ici), aucun post publié sur 90 jours. Demande MCP validée par Ben ; schedule_post et la publication autonome du cycle passent sans validation unitaire. Aucune séparation par marque ; bouton admin sans réclamation atomique ; rapprochement impossible (aucun droit de lecture)."
+    },
+    {
+      "entry_id": "facebook.formations.page",
+      "network": "facebook",
+      "formats": [
+        "text",
+        "image",
+        "short_video"
+      ],
+      "provider": {
+        "product": "formations",
+        "label": "Formations — Page Facebook",
+        "tool": "schedule_post"
+      },
+      "provider_kind": "product_connector",
+      "serves_brands": [
+        "cissp",
+        "ia"
+      ],
+      "accounts": [
+        "Page Facebook unique pour cissp et ia"
+      ],
+      "federated_access": "none",
+      "maturity": "coded",
+      "lifecycle": "pilot",
+      "oauth": {
+        "flow": "Facebook Login, Graph v26.0 ; jeton de Page sans expiration",
+        "scopes": [
+          "pages_show_list",
+          "pages_read_engagement",
+          "pages_manage_posts",
+          "business_management",
+          "instagram_basic",
+          "instagram_content_publish"
+        ],
+        "credential_custody": "product"
+      },
+      "limits": [
+        {
+          "label": "Reels de Page publiés par API, par 24 h glissantes",
+          "value": 30,
+          "unit": "publications/24 h",
+          "source_url": "https://developers.facebook.com/docs/video-api/guides/reels-publishing",
+          "verified_on": "2026-12-16"
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "code",
+          "repository": "benyG/cisspbootcamp",
+          "path": "lib/meta.ts"
+        },
+        {
+          "kind": "code",
+          "repository": "benyG/cisspbootcamp",
+          "path": "lib/marketing/schedule.ts"
+        },
+        {
+          "kind": "test",
+          "repository": "benyG/cisspbootcamp",
+          "path": "tests/meta.test.ts"
+        },
+        {
+          "kind": "doc",
+          "repository": "benyG/cisspbootcamp",
+          "path": "docs/PILOTAGE.md"
+        },
+        {
+          "kind": "doc",
+          "repository": "benyG/cisspbootcamp",
+          "path": "PR #207 docs/EBOS-PUBLICATION-AUDIT-FORMATIONS.md (ouverte, non fusionnée)"
+        }
+      ],
+      "human_validation": "policy",
+      "publishes": true,
+      "notes": "Non configuré en production selon PR #207 (clés Meta absentes ; application en attente de validation Meta). L'identifiant du post publié n'est pas enregistré : aucun rapprochement possible."
+    },
+    {
+      "entry_id": "instagram.formations.plateforme",
+      "network": "instagram",
+      "formats": [
+        "image",
+        "short_video"
+      ],
+      "provider": {
+        "product": "formations",
+        "label": "Formations — Instagram lié à la Page",
+        "tool": "schedule_post"
+      },
+      "provider_kind": "product_connector",
+      "serves_brands": [
+        "cissp",
+        "ia"
+      ],
+      "accounts": [
+        "Compte Instagram professionnel de la plateforme"
+      ],
+      "federated_access": "none",
+      "maturity": "coded",
+      "lifecycle": "pilot",
+      "oauth": {
+        "flow": "Facebook Login (même application Meta)",
+        "scopes": [
+          "instagram_basic",
+          "instagram_content_publish"
+        ],
+        "credential_custody": "product"
+      },
+      "limits": [
+        {
+          "label": "Publications API par 24 h glissantes (50 ou 100 selon la page officielle ; lire au runtime)",
+          "value": null,
+          "unit": "publications/24 h",
+          "source_url": "https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/content_publishing_limit",
+          "verified_on": "2026-12-16"
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "code",
+          "repository": "benyG/cisspbootcamp",
+          "path": "lib/meta.ts"
+        },
+        {
+          "kind": "test",
+          "repository": "benyG/cisspbootcamp",
+          "path": "tests/cycle-publish.test.ts"
+        },
+        {
+          "kind": "test",
+          "repository": "benyG/cisspbootcamp",
+          "path": "tests/marketing-schedule.test.ts"
+        },
+        {
+          "kind": "doc",
+          "repository": "benyG/cisspbootcamp",
+          "path": "PR #207 docs/EBOS-PUBLICATION-AUDIT-FORMATIONS.md (ouverte, non fusionnée)"
+        }
+      ],
+      "human_validation": "policy",
+      "publishes": true,
+      "notes": "Jamais sans visuel ; pas de carrousel. Non configuré selon PR #207. Identifiant Instagram non enregistré (voie des posts)."
+    },
+    {
+      "entry_id": "instagram.formations.studio",
+      "network": "instagram",
+      "formats": [
+        "short_video"
+      ],
+      "provider": {
+        "product": "formations",
+        "label": "Formations — Reels du studio, compte par marque",
+        "tool": "studio_produce"
+      },
+      "provider_kind": "product_connector",
+      "serves_brands": [
+        "cissp",
+        "ia"
+      ],
+      "accounts": [
+        "Comptes Instagram par marque (SocialConnection)"
+      ],
+      "federated_access": "none",
+      "maturity": "coded",
+      "lifecycle": "pilot",
+      "oauth": {
+        "flow": "Facebook Login ; jeton de Page scellé",
+        "scopes": [
+          "pages_show_list",
+          "pages_read_engagement",
+          "business_management",
+          "instagram_basic",
+          "instagram_content_publish"
+        ],
+        "credential_custody": "product"
+      },
+      "limits": [],
+      "evidence": [
+        {
+          "kind": "code",
+          "repository": "benyG/cisspbootcamp",
+          "path": "lib/social/server.ts"
+        },
+        {
+          "kind": "code",
+          "repository": "benyG/cisspbootcamp",
+          "path": "lib/studio/publish-server.ts"
+        },
+        {
+          "kind": "test",
+          "repository": "benyG/cisspbootcamp",
+          "path": "tests/studio-social.test.ts"
+        },
+        {
+          "kind": "test",
+          "repository": "benyG/cisspbootcamp",
+          "path": "tests/social-tokens.test.ts"
+        }
+      ],
+      "human_validation": "required",
+      "publishes": true,
+      "notes": "Vidéo validée par Ben ; réclamation atomique, uncertain jamais relancé, 3 essais au plus, identifiant enregistré. Dépend de Meta, non configuré selon PR #207."
+    },
+    {
+      "entry_id": "tiktok.formations.studio",
+      "network": "tiktok",
+      "formats": [
+        "short_video"
+      ],
+      "provider": {
+        "product": "formations",
+        "label": "Formations — TikTok du studio",
+        "tool": "studio_produce"
+      },
+      "provider_kind": "product_connector",
+      "serves_brands": [
+        "cissp",
+        "ia"
+      ],
+      "accounts": [
+        "Comptes TikTok par marque (SocialConnection)"
+      ],
+      "federated_access": "none",
+      "maturity": "coded",
+      "lifecycle": "pilot",
+      "oauth": {
+        "flow": "Login Kit v2 ; jetons d'accès et de renouvellement scellés, renouvelés seuls",
+        "scopes": [
+          "user.info.basic",
+          "video.publish"
+        ],
+        "credential_custody": "product"
+      },
+      "limits": [
+        {
+          "label": "Publications par jour et par créateur (ordre de grandeur, « typically »)",
+          "value": 15,
+          "unit": "posts/jour",
+          "source_url": "https://developers.tiktok.com/doc/content-sharing-guidelines",
+          "verified_on": "2026-12-16"
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "code",
+          "repository": "benyG/cisspbootcamp",
+          "path": "lib/social/server.ts"
+        },
+        {
+          "kind": "code",
+          "repository": "benyG/cisspbootcamp",
+          "path": "lib/social/networks.ts"
+        },
+        {
+          "kind": "test",
+          "repository": "benyG/cisspbootcamp",
+          "path": "tests/studio-social.test.ts"
+        },
+        {
+          "kind": "doc",
+          "repository": "benyG/cisspbootcamp",
+          "path": "docs/SETUP-SOCIAL.md"
+        },
+        {
+          "kind": "doc",
+          "repository": "benyG/cisspbootcamp",
+          "path": "PR #207 docs/EBOS-PUBLICATION-AUDIT-FORMATIONS.md (ouverte, non fusionnée)"
+        }
+      ],
+      "human_validation": "required",
+      "publishes": true,
+      "notes": "Direct Post PULL_FROM_URL ; SELF_ONLY tant que l'application n'est pas auditée par TikTok. Le statut final n'est jamais relu. Clés absentes selon PR #207."
+    },
+    {
+      "entry_id": "youtube.formations.shorts",
+      "network": "youtube",
+      "formats": [
+        "short_video"
+      ],
+      "provider": {
+        "product": "formations",
+        "label": "Formations — YouTube Shorts du studio",
+        "tool": "studio_produce"
+      },
+      "provider_kind": "product_connector",
+      "serves_brands": [
+        "cissp",
+        "ia"
+      ],
+      "accounts": [
+        "Chaînes YouTube par marque (SocialConnection)"
+      ],
+      "federated_access": "none",
+      "maturity": "coded",
+      "lifecycle": "pilot",
+      "oauth": {
+        "flow": "Google OAuth, access_type offline ; jeton de rafraîchissement obligatoire",
+        "scopes": [
+          "youtube.upload",
+          "youtube.readonly"
+        ],
+        "credential_custody": "product"
+      },
+      "limits": [
+        {
+          "label": "Envois videos.insert par jour et par projet (compartiment dédié)",
+          "value": 100,
+          "unit": "envois/jour",
+          "source_url": "https://developers.google.com/youtube/v3/determine_quota_cost",
+          "verified_on": "2026-12-16"
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "code",
+          "repository": "benyG/cisspbootcamp",
+          "path": "lib/social/server.ts"
+        },
+        {
+          "kind": "test",
+          "repository": "benyG/cisspbootcamp",
+          "path": "tests/studio-social.test.ts"
+        },
+        {
+          "kind": "doc",
+          "repository": "benyG/cisspbootcamp",
+          "path": "docs/SETUP-SOCIAL.md"
+        }
+      ],
+      "human_validation": "required",
+      "publishes": true,
+      "notes": "Aucun traitement propre aux Shorts (YouTube classe la vidéo). docs/SETUP-SOCIAL.md cite encore 1600 unités par envoi et des envois privés : obsolète depuis le 01/06/2026 et le 02/11/2026."
+    },
+    {
+      "entry_id": "youtube.formations.long",
+      "network": "youtube",
+      "formats": [
+        "long_video"
+      ],
+      "provider": {
+        "product": "formations",
+        "label": "Formations — YouTube vidéo longue",
+        "tool": "long_videos"
+      },
+      "provider_kind": "product_connector",
+      "serves_brands": [
+        "cissp",
+        "ia"
+      ],
+      "accounts": [
+        "Chaînes YouTube par marque (SocialConnection)"
+      ],
+      "federated_access": "none",
+      "maturity": "coded",
+      "lifecycle": "pilot",
+      "oauth": {
+        "flow": "Google OAuth (même connexion que les Shorts)",
+        "scopes": [
+          "youtube.upload",
+          "youtube.readonly"
+        ],
+        "credential_custody": "product"
+      },
+      "limits": [
+        {
+          "label": "Envois videos.insert par jour et par projet (compartiment dédié)",
+          "value": 100,
+          "unit": "envois/jour",
+          "source_url": "https://developers.google.com/youtube/v3/determine_quota_cost",
+          "verified_on": "2026-12-16"
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "code",
+          "repository": "benyG/cisspbootcamp",
+          "path": "lib/studio/publish-server.ts"
+        },
+        {
+          "kind": "test",
+          "repository": "benyG/cisspbootcamp",
+          "path": "tests/studio-long.test.ts"
+        },
+        {
+          "kind": "doc",
+          "repository": "benyG/cisspbootcamp",
+          "path": "PR #207 docs/EBOS-PUBLICATION-AUDIT-FORMATIONS.md (ouverte, non fusionnée)"
+        }
+      ],
+      "human_validation": "required",
+      "publishes": true,
+      "notes": "MP4 lu entièrement en mémoire et envoyé en un seul PUT (240 s au plus) : à revoir pour des fichiers de 5 à 15 min. Aucune vidéo longue en production selon PR #207."
+    },
+    {
+      "entry_id": "linkedin.examboot.page",
+      "network": "linkedin",
+      "formats": [
+        "text",
+        "image",
+        "document",
+        "short_video"
+      ],
+      "provider": {
+        "product": "examboot",
+        "label": "ExamBoot — ExamBoot Admin App (arrêtée), Page LinkedIn",
+        "tool": "publish_linkedin"
+      },
+      "provider_kind": "product_connector",
+      "serves_brands": [
+        "examboot"
+      ],
+      "accounts": [
+        "Page LinkedIn de l'organisation ExamBoot"
+      ],
+      "federated_access": "none",
+      "maturity": "coded",
+      "lifecycle": "retired",
+      "oauth": {
+        "flow": "OAuth 2.0 sans flux d'autorisation dans le code : jeton fourni par l'environnement, rafraîchi en mémoire seulement",
+        "scopes": [
+          "w_organization_social",
+          "rw_organization_admin"
+        ],
+        "credential_custody": "product"
+      },
+      "limits": [
+        {
+          "label": "Requêtes par application et par jour, tier Development de la Community Management API",
+          "value": 500,
+          "unit": "requêtes/jour",
+          "source_url": "https://learn.microsoft.com/en-us/linkedin/marketing/community-management/community-management-overview",
+          "verified_on": "2026-12-16"
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "code",
+          "repository": "benyG/camp",
+          "path": "ExamBoot_Admin_App/articles.py"
+        },
+        {
+          "kind": "code",
+          "repository": "benyG/camp",
+          "path": "ExamBoot_Admin_App/videopub.py"
+        },
+        {
+          "kind": "test",
+          "repository": "benyG/camp",
+          "path": "ExamBoot_Admin_App/tests/test_linkedin_document_publish.py"
+        },
+        {
+          "kind": "test",
+          "repository": "benyG/camp",
+          "path": "ExamBoot_Admin_App/tests/test_social_retry.py"
+        }
+      ],
+      "human_validation": "policy",
+      "publishes": false,
+      "notes": "ExamBoot Admin App arrêtée, hors production, exclue de l'architecture SPG : ne pas redéployer (directive du 16/12). Code source consultable comme référence seulement. API héritée /v2/ugcPosts et /v2/assets. Publication réelle probable d'après l'historique des commits, non prouvée dans le dépôt. Point d'entrée machine à jeton statique, sans approbation ni plafond. Tests Python non lancés par la CI du dépôt. Relance texte sans clé d'idempotence."
+    },
+    {
+      "entry_id": "x.examboot.compte",
+      "network": "x",
+      "formats": [
+        "text",
+        "image",
+        "short_video"
+      ],
+      "provider": {
+        "product": "examboot",
+        "label": "ExamBoot — ExamBoot Admin App (arrêtée), X",
+        "tool": "publish_x"
+      },
+      "provider_kind": "product_connector",
+      "serves_brands": [
+        "examboot"
+      ],
+      "accounts": [
+        "Compte X d'ExamBoot"
+      ],
+      "federated_access": "none",
+      "maturity": "coded",
+      "lifecycle": "retired",
+      "oauth": {
+        "flow": "OAuth 1.0a, clés consommateur et jeton d'accès statiques",
+        "scopes": [],
+        "credential_custody": "product"
+      },
+      "limits": [
+        {
+          "label": "Coût d'un post créé par l'API X (paiement à l'usage)",
+          "value": 0.015,
+          "unit": "USD/post",
+          "source_url": "https://docs.x.com/x-api/getting-started/pricing",
+          "verified_on": "2026-12-16"
+        },
+        {
+          "label": "Coût d'un post contenant une URL",
+          "value": 0.2,
+          "unit": "USD/post",
+          "source_url": "https://docs.x.com/x-api/getting-started/pricing",
+          "verified_on": "2026-12-16"
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "code",
+          "repository": "benyG/camp",
+          "path": "ExamBoot_Admin_App/articles.py"
+        },
+        {
+          "kind": "code",
+          "repository": "benyG/camp",
+          "path": "ExamBoot_Admin_App/videopub.py"
+        },
+        {
+          "kind": "test",
+          "repository": "benyG/camp",
+          "path": "ExamBoot_Admin_App/tests/test_social_images.py"
+        },
+        {
+          "kind": "official_doc",
+          "repository": null,
+          "path": "https://docs.x.com/x-api/getting-started/pricing"
+        }
+      ],
+      "human_validation": "policy",
+      "publishes": false,
+      "notes": "ExamBoot Admin App arrêtée, hors production, exclue de l'architecture SPG : ne pas redéployer (directive du 16/12). Code source consultable comme référence seulement. API X désormais payante à l'usage : appel payant, non délégable sans décision de la direction. Upload média v1.1 annoncé déprécié. Publication réelle non prouvée."
+    },
+    {
+      "entry_id": "tiktok.examboot.manuel",
+      "network": "tiktok",
+      "formats": [
+        "short_video"
+      ],
+      "provider": {
+        "product": "examboot",
+        "label": "ExamBoot — clip TikTok, publication manuelle",
+        "tool": "videopub_manual"
+      },
+      "provider_kind": "product_connector",
+      "serves_brands": [
+        "examboot"
+      ],
+      "accounts": [
+        "ExamBoot_TikTok (suspendu)"
+      ],
+      "federated_access": "none",
+      "maturity": "coded",
+      "lifecycle": "retired",
+      "oauth": {
+        "flow": null,
+        "scopes": [],
+        "credential_custody": "none"
+      },
+      "limits": [],
+      "evidence": [
+        {
+          "kind": "code",
+          "repository": "benyG/camp",
+          "path": "ExamBoot_Admin_App/videopub.py"
+        },
+        {
+          "kind": "code",
+          "repository": "benyG/camp",
+          "path": "ExamBoot_Admin_App/quizvideo.py"
+        },
+        {
+          "kind": "test",
+          "repository": "benyG/camp",
+          "path": "ExamBoot_Admin_App/tests/test_video_dispatch.py"
+        }
+      ],
+      "human_validation": "required",
+      "publishes": false,
+      "notes": "ExamBoot Admin App arrêtée, hors production, exclue de l'architecture SPG : ne pas redéployer (directive du 16/12). Code source consultable comme référence seulement. Clip produit et mis en file au statut manual ; aucune API. Compte suspendu (directive du 16/12) : disabled. 11 liens publics pointent encore vers le profil."
+    },
+    {
+      "entry_id": "youtube.examboot.shorts-manuel",
+      "network": "youtube",
+      "formats": [
+        "short_video"
+      ],
+      "provider": {
+        "product": "examboot",
+        "label": "ExamBoot — clip Shorts, publication manuelle",
+        "tool": "videopub_manual"
+      },
+      "provider_kind": "product_connector",
+      "serves_brands": [
+        "examboot"
+      ],
+      "accounts": [
+        "Chaîne YouTube ExamBoot"
+      ],
+      "federated_access": "none",
+      "maturity": "coded",
+      "lifecycle": "retired",
+      "oauth": {
+        "flow": null,
+        "scopes": [],
+        "credential_custody": "none"
+      },
+      "limits": [],
+      "evidence": [
+        {
+          "kind": "code",
+          "repository": "benyG/camp",
+          "path": "ExamBoot_Admin_App/videopub.py"
+        },
+        {
+          "kind": "test",
+          "repository": "benyG/camp",
+          "path": "ExamBoot_Admin_App/tests/test_videos_page.py"
+        }
+      ],
+      "human_validation": "required",
+      "publishes": false,
+      "notes": "ExamBoot Admin App arrêtée, hors production, exclue de l'architecture SPG : ne pas redéployer (directive du 16/12). Code source consultable comme référence seulement. Clip produit, publication à la main puis marquée dans la console ; aucune API YouTube."
+    },
+    {
+      "entry_id": "instagram.examboot.reels-manuel",
+      "network": "instagram",
+      "formats": [
+        "short_video"
+      ],
+      "provider": {
+        "product": "examboot",
+        "label": "ExamBoot — clip Reels, publication manuelle",
+        "tool": "videopub_manual"
+      },
+      "provider_kind": "product_connector",
+      "serves_brands": [
+        "examboot"
+      ],
+      "accounts": [
+        "Compte Instagram ExamBoot (existence non vérifiée)"
+      ],
+      "federated_access": "none",
+      "maturity": "coded",
+      "lifecycle": "retired",
+      "oauth": {
+        "flow": null,
+        "scopes": [],
+        "credential_custody": "none"
+      },
+      "limits": [],
+      "evidence": [
+        {
+          "kind": "code",
+          "repository": "benyG/camp",
+          "path": "ExamBoot_Admin_App/videopub.py"
+        },
+        {
+          "kind": "test",
+          "repository": "benyG/camp",
+          "path": "ExamBoot_Admin_App/tests/test_video_dispatch.py"
+        }
+      ],
+      "human_validation": "required",
+      "publishes": false,
+      "notes": "ExamBoot Admin App arrêtée, hors production, exclue de l'architecture SPG : ne pas redéployer (directive du 16/12). Code source consultable comme référence seulement. Clip produit, publication à la main ; aucune API Meta."
+    },
+    {
+      "entry_id": "linkedin.ctffactory.idees",
+      "network": "linkedin",
+      "formats": [
+        "text"
+      ],
+      "provider": {
+        "product": "ctffactory",
+        "label": "CTFFactory — prompt social_post_ideas",
+        "tool": "social_post_ideas"
+      },
+      "provider_kind": "product_connector",
+      "serves_brands": [
+        "ctffactory"
+      ],
+      "accounts": [],
+      "federated_access": "none",
+      "maturity": "coded",
+      "lifecycle": "available",
+      "oauth": {
+        "flow": null,
+        "scopes": [],
+        "credential_custody": "none"
+      },
+      "limits": [],
+      "evidence": [
+        {
+          "kind": "code",
+          "repository": "benyG/ctffactory",
+          "path": "ctfgen/services/platform_prompts.py"
+        },
+        {
+          "kind": "doc",
+          "repository": "benyG/ctffactory",
+          "path": "PR #1500"
+        }
+      ],
+      "human_validation": "required",
+      "publishes": false,
+      "notes": "Prépare cinq idées de posts LinkedIn ou X à partir de publishable_figures ; interdit d'envoyer ou de publier. Aucune capacité de publication sociale dans le dépôt."
+    },
+    {
+      "entry_id": "x.buffer.free",
+      "network": "x",
+      "formats": [
+        "text",
+        "link",
+        "image",
+        "short_video"
+      ],
+      "provider": {
+        "product": "ebos",
+        "label": "SPG — client Buffer Free unique",
+        "tool": "buffer_free"
+      },
+      "provider_kind": "buffer",
+      "serves_brands": [],
+      "accounts": [],
+      "federated_access": "designed",
+      "maturity": "specified",
+      "lifecycle": "pilot",
+      "oauth": {
+        "flow": "Clé API personnelle ou OAuth 2.0 avec PKCE (application cliente), détenue par la SPG",
+        "scopes": [],
+        "credential_custody": "buffer"
+      },
+      "limits": [
+        {
+          "label": "Canaux connectés simultanément (Free)",
+          "value": 3,
+          "unit": "canaux",
+          "source_url": "https://buffer.com/pricing",
+          "verified_on": "2026-12-16"
+        },
+        {
+          "label": "Posts programmés par canal (Free)",
+          "value": 10,
+          "unit": "posts",
+          "source_url": "https://buffer.com/pricing",
+          "verified_on": "2026-12-16"
+        },
+        {
+          "label": "Comptes distincts connectables à vie, par réseau (Free)",
+          "value": 8,
+          "unit": "comptes",
+          "source_url": "https://support.buffer.com/en-us/articles/connecting-your-channels-to-buffer-HvWLgAJvL9",
+          "verified_on": "2026-12-16"
+        },
+        {
+          "label": "Requêtes API par 15 min (Free)",
+          "value": 150,
+          "unit": "requêtes",
+          "source_url": "https://developers.buffer.com/guides/api-limits.html",
+          "verified_on": "2026-12-16"
+        },
+        {
+          "label": "Requêtes API par 24 h (Free)",
+          "value": 600,
+          "unit": "requêtes",
+          "source_url": "https://developers.buffer.com/guides/api-limits.html",
+          "verified_on": "2026-12-16"
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "spec",
+          "repository": "benyG/services_examboot-ops",
+          "path": "contracts/publication/social-channel-registry.v1.schema.json"
+        },
+        {
+          "kind": "official_doc",
+          "repository": null,
+          "path": "https://buffer.com/pricing"
+        },
+        {
+          "kind": "official_doc",
+          "repository": null,
+          "path": "https://developers.buffer.com/guides/api-limits.html"
+        }
+      ],
+      "human_validation": "policy",
+      "publishes": true,
+      "notes": "Seule voie X sans API payante. Ni idempotence ni webhooks documentés : rapprochement par lecture des posts. Emplacements 2 et 3 configurables au registre."
+    },
+    {
+      "entry_id": "linkedin.buffer.free",
+      "network": "linkedin",
+      "formats": [
+        "text",
+        "link",
+        "image",
+        "short_video"
+      ],
+      "provider": {
+        "product": "ebos",
+        "label": "SPG — client Buffer Free unique",
+        "tool": "buffer_free"
+      },
+      "provider_kind": "buffer",
+      "serves_brands": [],
+      "accounts": [],
+      "federated_access": "designed",
+      "maturity": "specified",
+      "lifecycle": "pilot",
+      "oauth": {
+        "flow": "Clé API personnelle ou OAuth 2.0 avec PKCE (application cliente), détenue par la SPG",
+        "scopes": [],
+        "credential_custody": "buffer"
+      },
+      "limits": [
+        {
+          "label": "Canaux connectés simultanément (Free)",
+          "value": 3,
+          "unit": "canaux",
+          "source_url": "https://buffer.com/pricing",
+          "verified_on": "2026-12-16"
+        },
+        {
+          "label": "Posts programmés par canal (Free)",
+          "value": 10,
+          "unit": "posts",
+          "source_url": "https://buffer.com/pricing",
+          "verified_on": "2026-12-16"
+        },
+        {
+          "label": "Comptes distincts connectables à vie, par réseau (Free)",
+          "value": 8,
+          "unit": "comptes",
+          "source_url": "https://support.buffer.com/en-us/articles/connecting-your-channels-to-buffer-HvWLgAJvL9",
+          "verified_on": "2026-12-16"
+        },
+        {
+          "label": "Requêtes API par 15 min (Free)",
+          "value": 150,
+          "unit": "requêtes",
+          "source_url": "https://developers.buffer.com/guides/api-limits.html",
+          "verified_on": "2026-12-16"
+        },
+        {
+          "label": "Requêtes API par 24 h (Free)",
+          "value": 600,
+          "unit": "requêtes",
+          "source_url": "https://developers.buffer.com/guides/api-limits.html",
+          "verified_on": "2026-12-16"
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "spec",
+          "repository": "benyG/services_examboot-ops",
+          "path": "contracts/publication/social-channel-registry.v1.schema.json"
+        },
+        {
+          "kind": "official_doc",
+          "repository": null,
+          "path": "https://buffer.com/pricing"
+        },
+        {
+          "kind": "official_doc",
+          "repository": null,
+          "path": "https://developers.buffer.com/guides/api-limits.html"
+        }
+      ],
+      "human_validation": "policy",
+      "publishes": true,
+      "notes": "Profils et Pages ; publication automatique seulement. Ni idempotence ni webhooks documentés : rapprochement par lecture des posts. Emplacements 2 et 3 configurables au registre."
+    },
+    {
+      "entry_id": "facebook.buffer.free",
+      "network": "facebook",
+      "formats": [
+        "text",
+        "link",
+        "image",
+        "short_video"
+      ],
+      "provider": {
+        "product": "ebos",
+        "label": "SPG — client Buffer Free unique",
+        "tool": "buffer_free"
+      },
+      "provider_kind": "buffer",
+      "serves_brands": [],
+      "accounts": [],
+      "federated_access": "designed",
+      "maturity": "specified",
+      "lifecycle": "pilot",
+      "oauth": {
+        "flow": "Clé API personnelle ou OAuth 2.0 avec PKCE (application cliente), détenue par la SPG",
+        "scopes": [],
+        "credential_custody": "buffer"
+      },
+      "limits": [
+        {
+          "label": "Canaux connectés simultanément (Free)",
+          "value": 3,
+          "unit": "canaux",
+          "source_url": "https://buffer.com/pricing",
+          "verified_on": "2026-12-16"
+        },
+        {
+          "label": "Posts programmés par canal (Free)",
+          "value": 10,
+          "unit": "posts",
+          "source_url": "https://buffer.com/pricing",
+          "verified_on": "2026-12-16"
+        },
+        {
+          "label": "Comptes distincts connectables à vie, par réseau (Free)",
+          "value": 8,
+          "unit": "comptes",
+          "source_url": "https://support.buffer.com/en-us/articles/connecting-your-channels-to-buffer-HvWLgAJvL9",
+          "verified_on": "2026-12-16"
+        },
+        {
+          "label": "Requêtes API par 15 min (Free)",
+          "value": 150,
+          "unit": "requêtes",
+          "source_url": "https://developers.buffer.com/guides/api-limits.html",
+          "verified_on": "2026-12-16"
+        },
+        {
+          "label": "Requêtes API par 24 h (Free)",
+          "value": 600,
+          "unit": "requêtes",
+          "source_url": "https://developers.buffer.com/guides/api-limits.html",
+          "verified_on": "2026-12-16"
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "spec",
+          "repository": "benyG/services_examboot-ops",
+          "path": "contracts/publication/social-channel-registry.v1.schema.json"
+        },
+        {
+          "kind": "official_doc",
+          "repository": null,
+          "path": "https://buffer.com/pricing"
+        },
+        {
+          "kind": "official_doc",
+          "repository": null,
+          "path": "https://developers.buffer.com/guides/api-limits.html"
+        }
+      ],
+      "human_validation": "policy",
+      "publishes": true,
+      "notes": "Pages ; Reels de 3 à 90 s. Ni idempotence ni webhooks documentés : rapprochement par lecture des posts. Emplacements 2 et 3 configurables au registre."
+    },
+    {
+      "entry_id": "instagram.buffer.free",
+      "network": "instagram",
+      "formats": [
+        "image",
+        "carousel",
+        "short_video"
+      ],
+      "provider": {
+        "product": "ebos",
+        "label": "SPG — client Buffer Free unique",
+        "tool": "buffer_free"
+      },
+      "provider_kind": "buffer",
+      "serves_brands": [],
+      "accounts": [],
+      "federated_access": "designed",
+      "maturity": "specified",
+      "lifecycle": "pilot",
+      "oauth": {
+        "flow": "Clé API personnelle ou OAuth 2.0 avec PKCE (application cliente), détenue par la SPG",
+        "scopes": [],
+        "credential_custody": "buffer"
+      },
+      "limits": [
+        {
+          "label": "Canaux connectés simultanément (Free)",
+          "value": 3,
+          "unit": "canaux",
+          "source_url": "https://buffer.com/pricing",
+          "verified_on": "2026-12-16"
+        },
+        {
+          "label": "Posts programmés par canal (Free)",
+          "value": 10,
+          "unit": "posts",
+          "source_url": "https://buffer.com/pricing",
+          "verified_on": "2026-12-16"
+        },
+        {
+          "label": "Comptes distincts connectables à vie, par réseau (Free)",
+          "value": 8,
+          "unit": "comptes",
+          "source_url": "https://support.buffer.com/en-us/articles/connecting-your-channels-to-buffer-HvWLgAJvL9",
+          "verified_on": "2026-12-16"
+        },
+        {
+          "label": "Requêtes API par 15 min (Free)",
+          "value": 150,
+          "unit": "requêtes",
+          "source_url": "https://developers.buffer.com/guides/api-limits.html",
+          "verified_on": "2026-12-16"
+        },
+        {
+          "label": "Requêtes API par 24 h (Free)",
+          "value": 600,
+          "unit": "requêtes",
+          "source_url": "https://developers.buffer.com/guides/api-limits.html",
+          "verified_on": "2026-12-16"
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "spec",
+          "repository": "benyG/services_examboot-ops",
+          "path": "contracts/publication/social-channel-registry.v1.schema.json"
+        },
+        {
+          "kind": "official_doc",
+          "repository": null,
+          "path": "https://buffer.com/pricing"
+        },
+        {
+          "kind": "official_doc",
+          "repository": null,
+          "path": "https://developers.buffer.com/guides/api-limits.html"
+        }
+      ],
+      "human_validation": "policy",
+      "publishes": true,
+      "notes": "Comptes professionnels. Ni idempotence ni webhooks documentés : rapprochement par lecture des posts. Emplacements 2 et 3 configurables au registre."
+    },
+    {
+      "entry_id": "tiktok.buffer.free",
+      "network": "tiktok",
+      "formats": [
+        "short_video"
+      ],
+      "provider": {
+        "product": "ebos",
+        "label": "SPG — client Buffer Free unique",
+        "tool": "buffer_free"
+      },
+      "provider_kind": "buffer",
+      "serves_brands": [],
+      "accounts": [],
+      "federated_access": "designed",
+      "maturity": "specified",
+      "lifecycle": "pilot",
+      "oauth": {
+        "flow": "Clé API personnelle ou OAuth 2.0 avec PKCE (application cliente), détenue par la SPG",
+        "scopes": [],
+        "credential_custody": "buffer"
+      },
+      "limits": [
+        {
+          "label": "Canaux connectés simultanément (Free)",
+          "value": 3,
+          "unit": "canaux",
+          "source_url": "https://buffer.com/pricing",
+          "verified_on": "2026-12-16"
+        },
+        {
+          "label": "Posts programmés par canal (Free)",
+          "value": 10,
+          "unit": "posts",
+          "source_url": "https://buffer.com/pricing",
+          "verified_on": "2026-12-16"
+        },
+        {
+          "label": "Comptes distincts connectables à vie, par réseau (Free)",
+          "value": 8,
+          "unit": "comptes",
+          "source_url": "https://support.buffer.com/en-us/articles/connecting-your-channels-to-buffer-HvWLgAJvL9",
+          "verified_on": "2026-12-16"
+        },
+        {
+          "label": "Requêtes API par 15 min (Free)",
+          "value": 150,
+          "unit": "requêtes",
+          "source_url": "https://developers.buffer.com/guides/api-limits.html",
+          "verified_on": "2026-12-16"
+        },
+        {
+          "label": "Requêtes API par 24 h (Free)",
+          "value": 600,
+          "unit": "requêtes",
+          "source_url": "https://developers.buffer.com/guides/api-limits.html",
+          "verified_on": "2026-12-16"
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "spec",
+          "repository": "benyG/services_examboot-ops",
+          "path": "contracts/publication/social-channel-registry.v1.schema.json"
+        },
+        {
+          "kind": "official_doc",
+          "repository": null,
+          "path": "https://buffer.com/pricing"
+        },
+        {
+          "kind": "official_doc",
+          "repository": null,
+          "path": "https://developers.buffer.com/guides/api-limits.html"
+        }
+      ],
+      "human_validation": "policy",
+      "publishes": true,
+      "notes": "Pilote : compte TikTok déjà connecté à Buffer selon la direction (canal 1). Profils business ; modes automatique ou notification. Ni idempotence ni webhooks documentés : rapprochement par lecture des posts. Emplacements 2 et 3 configurables au registre."
+    },
+    {
+      "entry_id": "youtube.buffer.free",
+      "network": "youtube",
+      "formats": [
+        "short_video"
+      ],
+      "provider": {
+        "product": "ebos",
+        "label": "SPG — client Buffer Free unique",
+        "tool": "buffer_free"
+      },
+      "provider_kind": "buffer",
+      "serves_brands": [],
+      "accounts": [],
+      "federated_access": "designed",
+      "maturity": "specified",
+      "lifecycle": "pilot",
+      "oauth": {
+        "flow": "Clé API personnelle ou OAuth 2.0 avec PKCE (application cliente), détenue par la SPG",
+        "scopes": [],
+        "credential_custody": "buffer"
+      },
+      "limits": [
+        {
+          "label": "Canaux connectés simultanément (Free)",
+          "value": 3,
+          "unit": "canaux",
+          "source_url": "https://buffer.com/pricing",
+          "verified_on": "2026-12-16"
+        },
+        {
+          "label": "Posts programmés par canal (Free)",
+          "value": 10,
+          "unit": "posts",
+          "source_url": "https://buffer.com/pricing",
+          "verified_on": "2026-12-16"
+        },
+        {
+          "label": "Comptes distincts connectables à vie, par réseau (Free)",
+          "value": 8,
+          "unit": "comptes",
+          "source_url": "https://support.buffer.com/en-us/articles/connecting-your-channels-to-buffer-HvWLgAJvL9",
+          "verified_on": "2026-12-16"
+        },
+        {
+          "label": "Requêtes API par 15 min (Free)",
+          "value": 150,
+          "unit": "requêtes",
+          "source_url": "https://developers.buffer.com/guides/api-limits.html",
+          "verified_on": "2026-12-16"
+        },
+        {
+          "label": "Requêtes API par 24 h (Free)",
+          "value": 600,
+          "unit": "requêtes",
+          "source_url": "https://developers.buffer.com/guides/api-limits.html",
+          "verified_on": "2026-12-16"
+        },
+        {
+          "label": "YouTube long",
+          "value": null,
+          "unit": "non pris en charge",
+          "source_url": "https://support.buffer.com/articles/using-youtube-shorts-with-buffer-Jl8iR6jIck",
+          "verified_on": "2026-12-16"
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "spec",
+          "repository": "benyG/services_examboot-ops",
+          "path": "contracts/publication/social-channel-registry.v1.schema.json"
+        },
+        {
+          "kind": "official_doc",
+          "repository": null,
+          "path": "https://buffer.com/pricing"
+        },
+        {
+          "kind": "official_doc",
+          "repository": null,
+          "path": "https://developers.buffer.com/guides/api-limits.html"
+        }
+      ],
+      "human_validation": "policy",
+      "publishes": true,
+      "notes": "Shorts seulement (3 min au plus) ; vidéo longue non prise en charge ; propriétaire de la chaîne requis. Ni idempotence ni webhooks documentés : rapprochement par lecture des posts. Emplacements 2 et 3 configurables au registre."
+    },
+    {
+      "entry_id": "youtube.spg.adaptateur-natif",
+      "network": "youtube",
+      "formats": [
+        "short_video",
+        "long_video"
+      ],
+      "provider": {
+        "product": "ebos",
+        "label": "SPG — adaptateur natif YouTube (long et Shorts)",
+        "tool": "youtube_native"
+      },
+      "provider_kind": "native_adapter",
+      "serves_brands": [],
+      "accounts": [],
+      "federated_access": "designed",
+      "maturity": "specified",
+      "lifecycle": "pilot",
+      "oauth": {
+        "flow": "Google OAuth 2.0, accès hors ligne, envoi résumable par morceaux",
+        "scopes": [
+          "https://www.googleapis.com/auth/youtube.upload"
+        ],
+        "credential_custody": "executor"
+      },
+      "limits": [
+        {
+          "label": "Envois videos.insert par jour et par projet (compartiment dédié)",
+          "value": 100,
+          "unit": "envois/jour",
+          "source_url": "https://developers.google.com/youtube/v3/determine_quota_cost",
+          "verified_on": "2026-12-16"
+        },
+        {
+          "label": "Autres méthodes, par jour et par projet",
+          "value": 10000,
+          "unit": "unités/jour",
+          "source_url": "https://developers.google.com/youtube/v3/determine_quota_cost",
+          "verified_on": "2026-12-16"
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "spec",
+          "repository": "benyG/services_examboot-ops",
+          "path": "docs/publication/03-STRATEGIE-COUVERTURE.md"
+        },
+        {
+          "kind": "official_doc",
+          "repository": null,
+          "path": "https://developers.google.com/youtube/v3/determine_quota_cost"
+        }
+      ],
+      "human_validation": "policy",
+      "publishes": true,
+      "notes": "Couvre YouTube long (non couvert par Buffer) et les Shorts. Depuis le 02/11/2026, un projet non vérifié n'est plus forcé en privé. Sous réserve de recette."
+    },
+    {
+      "entry_id": "facebook.spg.adaptateur-natif",
+      "network": "facebook",
+      "formats": [
+        "text",
+        "link",
+        "image",
+        "short_video"
+      ],
+      "provider": {
+        "product": "ebos",
+        "label": "SPG — adaptateur natif Meta, Pages Facebook",
+        "tool": "meta_native"
+      },
+      "provider_kind": "native_adapter",
+      "serves_brands": [],
+      "accounts": [],
+      "federated_access": "designed",
+      "maturity": "envisaged",
+      "lifecycle": "pilot",
+      "oauth": {
+        "flow": "Facebook Login, jeton de Page ; accès standard pour les Pages gérées",
+        "scopes": [
+          "pages_show_list",
+          "pages_read_engagement",
+          "pages_manage_posts"
+        ],
+        "credential_custody": "executor"
+      },
+      "limits": [
+        {
+          "label": "Reels de Page publiés par API, par 24 h glissantes",
+          "value": 30,
+          "unit": "publications/24 h",
+          "source_url": "https://developers.facebook.com/docs/video-api/guides/reels-publishing",
+          "verified_on": "2026-12-16"
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "official_doc",
+          "repository": null,
+          "path": "https://developers.facebook.com/docs/video-api/guides/reels-publishing"
+        }
+      ],
+      "human_validation": "policy",
+      "publishes": true,
+      "notes": "Option pour les Pages des marques sans consommer de canal Buffer ; App Review Meta à prévoir."
+    },
+    {
+      "entry_id": "instagram.spg.adaptateur-natif",
+      "network": "instagram",
+      "formats": [
+        "image",
+        "carousel",
+        "short_video"
+      ],
+      "provider": {
+        "product": "ebos",
+        "label": "SPG — adaptateur natif Meta, Instagram",
+        "tool": "meta_native"
+      },
+      "provider_kind": "native_adapter",
+      "serves_brands": [],
+      "accounts": [],
+      "federated_access": "designed",
+      "maturity": "envisaged",
+      "lifecycle": "pilot",
+      "oauth": {
+        "flow": "Instagram Login ou Facebook Login ; compte professionnel",
+        "scopes": [
+          "instagram_business_basic",
+          "instagram_business_content_publish"
+        ],
+        "credential_custody": "executor"
+      },
+      "limits": [
+        {
+          "label": "Publications API par 24 h glissantes (lire content_publishing_limit)",
+          "value": null,
+          "unit": "publications/24 h",
+          "source_url": "https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/content_publishing_limit",
+          "verified_on": "2026-12-16"
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "official_doc",
+          "repository": null,
+          "path": "https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/content_publishing_limit"
+        }
+      ],
+      "human_validation": "policy",
+      "publishes": true,
+      "notes": "Option pour les comptes Instagram des marques sans consommer de canal Buffer."
+    },
+    {
+      "entry_id": "linkedin.spg.adaptateur-natif",
+      "network": "linkedin",
+      "formats": [
+        "text",
+        "link",
+        "image",
+        "document",
+        "short_video"
+      ],
+      "provider": {
+        "product": "ebos",
+        "label": "SPG — adaptateur natif LinkedIn",
+        "tool": "linkedin_native"
+      },
+      "provider_kind": "native_adapter",
+      "serves_brands": [],
+      "accounts": [],
+      "federated_access": "designed",
+      "maturity": "envisaged",
+      "lifecycle": "pilot",
+      "oauth": {
+        "flow": "OAuth 2.0 code d'autorisation ; Pages : accès Community Management API à obtenir",
+        "scopes": [
+          "w_member_social",
+          "w_organization_social"
+        ],
+        "credential_custody": "executor"
+      },
+      "limits": [
+        {
+          "label": "Requêtes par membre et par jour (Share on LinkedIn)",
+          "value": 150,
+          "unit": "requêtes/jour",
+          "source_url": "https://learn.microsoft.com/en-us/linkedin/consumer/integrations/self-serve/share-on-linkedin",
+          "verified_on": "2026-12-16"
+        },
+        {
+          "label": "Durée de vie d'un jeton d'accès",
+          "value": 60,
+          "unit": "jours",
+          "source_url": "https://learn.microsoft.com/en-us/linkedin/shared/authentication/authorization-code-flow",
+          "verified_on": "2026-12-16"
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "official_doc",
+          "repository": null,
+          "path": "https://learn.microsoft.com/en-us/linkedin/consumer/integrations/self-serve/share-on-linkedin"
+        },
+        {
+          "kind": "official_doc",
+          "repository": null,
+          "path": "https://learn.microsoft.com/en-us/linkedin/marketing/community-management/community-management-overview"
+        }
+      ],
+      "human_validation": "policy",
+      "publishes": true,
+      "notes": "Code de Formations (lib/linkedin.ts) réutilisable comme source, sans dépendance d'exécution."
+    },
+    {
+      "entry_id": "x.spg.adaptateur-natif",
+      "network": "x",
+      "formats": [
+        "text",
+        "link",
+        "image"
+      ],
+      "provider": {
+        "product": "ebos",
+        "label": "SPG — adaptateur natif X",
+        "tool": "x_native"
+      },
+      "provider_kind": "native_adapter",
+      "serves_brands": [],
+      "accounts": [],
+      "federated_access": "designed",
+      "maturity": "envisaged",
+      "lifecycle": "pilot",
+      "oauth": {
+        "flow": "OAuth 2.0 avec PKCE (compte utilisateur)",
+        "scopes": [
+          "tweet.write",
+          "users.read",
+          "offline.access"
+        ],
+        "credential_custody": "executor"
+      },
+      "limits": [
+        {
+          "label": "Coût d'un post créé par l'API X (paiement à l'usage)",
+          "value": 0.015,
+          "unit": "USD/post",
+          "source_url": "https://docs.x.com/x-api/getting-started/pricing",
+          "verified_on": "2026-12-16"
+        },
+        {
+          "label": "Coût d'un post contenant une URL",
+          "value": 0.2,
+          "unit": "USD/post",
+          "source_url": "https://docs.x.com/x-api/getting-started/pricing",
+          "verified_on": "2026-12-16"
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "official_doc",
+          "repository": null,
+          "path": "https://docs.x.com/x-api/getting-started/pricing"
+        }
+      ],
+      "human_validation": "policy",
+      "publishes": true,
+      "notes": "API payante : aucun appel sans autorisation de dépense par la direction ; Buffer reste la voie X sans coût."
+    }
+  ]
+}

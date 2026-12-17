@@ -1,0 +1,62 @@
+{
+  "contract": "publication-mission.v1",
+  "mission_id": "pub-bad-brouillon-publie",
+  "created_on": "2026-12-16T18:10:00Z",
+  "requested_by": {
+    "role": "producteur"
+  },
+  "issuing_brand": "examboot",
+  "owner_product": "examboot",
+  "campaign_id": "cmp-examboot-revision",
+  "source": {
+    "production_mission_id": null,
+    "asset_ref": null,
+    "asset_sha256": null,
+    "media_type": null,
+    "brand_kit_version": null,
+    "brand_kit_sha256": null
+  },
+  "content": {
+    "language": "fr",
+    "text": "Trois conseils de révision avant l'examen (brouillon synthétique).",
+    "title": null,
+    "link_url": null,
+    "hashtags": [],
+    "alt_text": null
+  },
+  "content_sha256": "b6f5f7ebc1ddf8424a1eaba173ca1b3f44cb2d2929ef8127fbe3fa4277b09a4e",
+  "targets": [
+    {
+      "target_id": "tgt-x",
+      "account_id": "acc-x-partage",
+      "network": "x",
+      "format": "text",
+      "scheduled_for": null,
+      "route": {
+        "mode": "delegated",
+        "execution_authority": "spg",
+        "provider_id": "buffer",
+        "fallback_provider_id": null
+      },
+      "idempotency_key": "8a1d78c0f800974f3e9f598bb54f6760d10b01fd2e56fd9de88126db48372d8a"
+    }
+  ],
+  "review_mode": "draft_only",
+  "validation": {
+    "status": "not_required",
+    "decision_ref": null,
+    "validated_content_sha256": null
+  },
+  "authorization": {
+    "status": "authorized",
+    "decision_ref": "synthetic:decision-direction-001",
+    "policy_id": "pol-synthetique",
+    "policy_version": "1.0.0"
+  },
+  "status": "queued",
+  "cost": {
+    "amount": 0,
+    "currency": "USD",
+    "unknown": false
+  }
+}

@@ -1,0 +1,510 @@
+{
+  "contract": "social-channel-registry.v1",
+  "version": "1.0.0",
+  "updated_on": "2026-12-16",
+  "status": "synthetic",
+  "approved_by": null,
+  "providers": [
+    {
+      "provider_id": "buffer",
+      "kind": "buffer",
+      "label": "SPG — client Buffer Free unique",
+      "product": null,
+      "tool": null,
+      "networks": [
+        "linkedin",
+        "x",
+        "facebook",
+        "instagram",
+        "tiktok",
+        "youtube"
+      ],
+      "maturity": "specified",
+      "runtime": "planned",
+      "federated_access": "designed",
+      "paid_subscription": false,
+      "plan": "free",
+      "max_physical_channels": 3
+    },
+    {
+      "provider_id": "spg.youtube",
+      "kind": "native_adapter",
+      "label": "SPG — adaptateur natif YouTube (long et Shorts)",
+      "product": null,
+      "tool": null,
+      "networks": [
+        "youtube"
+      ],
+      "maturity": "specified",
+      "runtime": "planned",
+      "federated_access": "designed",
+      "paid_subscription": false
+    },
+    {
+      "provider_id": "spg.linkedin",
+      "kind": "native_adapter",
+      "label": "SPG — adaptateur natif LinkedIn",
+      "product": null,
+      "tool": null,
+      "networks": [
+        "linkedin"
+      ],
+      "maturity": "envisaged",
+      "runtime": "planned",
+      "federated_access": "designed",
+      "paid_subscription": false
+    },
+    {
+      "provider_id": "spg.meta",
+      "kind": "native_adapter",
+      "label": "SPG — adaptateur natif Meta (Facebook, Instagram)",
+      "product": null,
+      "tool": null,
+      "networks": [
+        "facebook",
+        "instagram"
+      ],
+      "maturity": "envisaged",
+      "runtime": "planned",
+      "federated_access": "designed",
+      "paid_subscription": false
+    },
+    {
+      "provider_id": "formations.linkedin",
+      "kind": "product_connector",
+      "label": "Connecteur LinkedIn local de Formations",
+      "product": "formations",
+      "tool": "request_linkedin_publish",
+      "networks": [
+        "linkedin"
+      ],
+      "maturity": "coded",
+      "runtime": "active",
+      "federated_access": "none",
+      "paid_subscription": false
+    },
+    {
+      "provider_id": "formations.meta",
+      "kind": "product_connector",
+      "label": "Connecteur Meta local de Formations",
+      "product": "formations",
+      "tool": "schedule_post",
+      "networks": [
+        "facebook",
+        "instagram"
+      ],
+      "maturity": "coded",
+      "runtime": "active",
+      "federated_access": "none",
+      "paid_subscription": false
+    }
+  ],
+  "network_defaults": [
+    {
+      "network": "linkedin",
+      "mode": "delegated"
+    },
+    {
+      "network": "x",
+      "mode": "delegated"
+    },
+    {
+      "network": "facebook",
+      "mode": "local"
+    },
+    {
+      "network": "instagram",
+      "mode": "hybrid"
+    },
+    {
+      "network": "tiktok",
+      "mode": "delegated"
+    },
+    {
+      "network": "youtube",
+      "mode": "delegated"
+    }
+  ],
+  "media_sources": [
+    {
+      "product": "formations",
+      "base_url": "https://formations.example/api/spg/media",
+      "credential_custody": "executor",
+      "max_bytes": 1073741824,
+      "availability_hours": 72,
+      "media_types": [
+        "video/mp4",
+        "image/png",
+        "image/jpeg"
+      ]
+    },
+    {
+      "product": "ctffactory",
+      "base_url": "https://ctffactory.example/spg/media",
+      "credential_custody": "executor",
+      "max_bytes": 1073741824,
+      "availability_hours": 72,
+      "media_types": [
+        "video/mp4",
+        "image/png"
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "account_id": "acc-li-fondateur",
+      "network": "linkedin",
+      "account_kind": "member_profile",
+      "label": "Profil LinkedIn du fondateur (synthétique)",
+      "owner": {
+        "product": "formations",
+        "role": "direction"
+      },
+      "status": "active",
+      "status_reason": null,
+      "authorized_brands": [
+        {
+          "brand_id": "cissp",
+          "authorized_by": "synthetic:decision-direction-001",
+          "since": "2026-12-16",
+          "formats": [
+            "text",
+            "link",
+            "image",
+            "document",
+            "short_video"
+          ]
+        },
+        {
+          "brand_id": "ia",
+          "authorized_by": "synthetic:decision-direction-001",
+          "since": "2026-12-16",
+          "formats": [
+            "text",
+            "link",
+            "image"
+          ]
+        }
+      ],
+      "switch": {
+        "mode": "local",
+        "execution_authority": "product",
+        "primary_provider": null,
+        "fallback_provider": null,
+        "local_provider": "formations.linkedin",
+        "decided_by": "synthetic:decision-direction-001",
+        "decided_on": "2026-12-16"
+      },
+      "buffer_channel": null,
+      "credential_custody": [
+        "product"
+      ],
+      "limits": [
+        {
+          "label": "Appels quotidiens par membre (indicatif)",
+          "value": null,
+          "unit": "appels/jour",
+          "source_url": "https://learn.microsoft.com/en-us/linkedin/shared/api-guide/concepts/rate-limits",
+          "verified_on": "2026-12-16"
+        }
+      ]
+    },
+    {
+      "account_id": "acc-li-ctffactory-page",
+      "network": "linkedin",
+      "account_kind": "organization_page",
+      "label": "Page LinkedIn CTFFactory (synthétique)",
+      "owner": {
+        "product": "ctffactory",
+        "role": "direction"
+      },
+      "status": "active",
+      "status_reason": null,
+      "authorized_brands": [
+        {
+          "brand_id": "ctffactory",
+          "authorized_by": "synthetic:decision-direction-001",
+          "since": "2026-12-16",
+          "formats": [
+            "text",
+            "link",
+            "image",
+            "short_video"
+          ]
+        }
+      ],
+      "switch": {
+        "mode": "delegated",
+        "execution_authority": "spg",
+        "primary_provider": "buffer",
+        "fallback_provider": "spg.linkedin",
+        "local_provider": null,
+        "decided_by": "synthetic:decision-direction-001",
+        "decided_on": "2026-12-16"
+      },
+      "buffer_channel": 2,
+      "credential_custody": [
+        "buffer",
+        "executor"
+      ],
+      "limits": []
+    },
+    {
+      "account_id": "acc-x-partage",
+      "network": "x",
+      "account_kind": "business_account",
+      "label": "Compte X partagé ExamBoot et CTFFactory (synthétique)",
+      "owner": {
+        "product": "examboot",
+        "role": "direction"
+      },
+      "status": "active",
+      "status_reason": null,
+      "authorized_brands": [
+        {
+          "brand_id": "examboot",
+          "authorized_by": "synthetic:decision-direction-001",
+          "since": "2026-12-16",
+          "formats": [
+            "text",
+            "link",
+            "image"
+          ]
+        },
+        {
+          "brand_id": "ctffactory",
+          "authorized_by": "synthetic:decision-direction-001",
+          "since": "2026-12-16",
+          "formats": [
+            "text",
+            "link",
+            "image",
+            "short_video"
+          ]
+        }
+      ],
+      "switch": {
+        "mode": "delegated",
+        "execution_authority": "spg",
+        "primary_provider": "buffer",
+        "fallback_provider": null,
+        "local_provider": null,
+        "decided_by": "synthetic:decision-direction-001",
+        "decided_on": "2026-12-16"
+      },
+      "buffer_channel": 3,
+      "credential_custody": [
+        "buffer"
+      ],
+      "limits": []
+    },
+    {
+      "account_id": "acc-ig-cissp",
+      "network": "instagram",
+      "account_kind": "business_account",
+      "label": "Compte Instagram CISSP Bootcamp (synthétique)",
+      "owner": {
+        "product": "formations",
+        "role": "direction"
+      },
+      "status": "active",
+      "status_reason": null,
+      "authorized_brands": [
+        {
+          "brand_id": "cissp",
+          "authorized_by": "synthetic:decision-direction-001",
+          "since": "2026-12-16",
+          "formats": [
+            "image",
+            "carousel",
+            "short_video"
+          ]
+        }
+      ],
+      "switch": {
+        "mode": "hybrid",
+        "execution_authority": "spg",
+        "primary_provider": "spg.meta",
+        "fallback_provider": null,
+        "local_provider": "formations.meta",
+        "decided_by": "synthetic:decision-direction-001",
+        "decided_on": "2026-12-16"
+      },
+      "buffer_channel": null,
+      "credential_custody": [
+        "product",
+        "executor"
+      ],
+      "limits": []
+    },
+    {
+      "account_id": "acc-tt-examboot",
+      "network": "tiktok",
+      "account_kind": "business_account",
+      "label": "ExamBoot_TikTok (synthétique)",
+      "owner": {
+        "product": "examboot",
+        "role": "direction"
+      },
+      "status": "suspended",
+      "status_reason": "Compte suspendu : ExamBoot_TikTok (directive du 16/12).",
+      "authorized_brands": [
+        {
+          "brand_id": "examboot",
+          "authorized_by": "synthetic:decision-direction-001",
+          "since": "2026-12-16",
+          "formats": [
+            "short_video"
+          ]
+        }
+      ],
+      "switch": {
+        "mode": "disabled",
+        "execution_authority": "none",
+        "primary_provider": null,
+        "fallback_provider": null,
+        "local_provider": null,
+        "decided_by": "synthetic:decision-direction-001",
+        "decided_on": "2026-12-16"
+      },
+      "buffer_channel": null,
+      "credential_custody": [
+        "none"
+      ],
+      "limits": []
+    },
+    {
+      "account_id": "acc-yt-ctffactory",
+      "network": "youtube",
+      "account_kind": "channel",
+      "label": "Chaîne YouTube CTFFactory (synthétique)",
+      "owner": {
+        "product": "ctffactory",
+        "role": "direction"
+      },
+      "status": "active",
+      "status_reason": null,
+      "authorized_brands": [
+        {
+          "brand_id": "ctffactory",
+          "authorized_by": "synthetic:decision-direction-001",
+          "since": "2026-12-16",
+          "formats": [
+            "short_video",
+            "long_video"
+          ]
+        }
+      ],
+      "switch": {
+        "mode": "delegated",
+        "execution_authority": "spg",
+        "primary_provider": "spg.youtube",
+        "fallback_provider": null,
+        "local_provider": null,
+        "decided_by": "synthetic:decision-direction-001",
+        "decided_on": "2026-12-16"
+      },
+      "buffer_channel": null,
+      "credential_custody": [
+        "executor"
+      ],
+      "limits": [
+        {
+          "label": "Appels videos.insert par jour et par projet (compartiment dédié)",
+          "value": 100,
+          "unit": "envois/jour",
+          "source_url": "https://developers.google.com/youtube/v3/determine_quota_cost",
+          "verified_on": "2026-12-16"
+        }
+      ]
+    },
+    {
+      "account_id": "acc-tt-pilote",
+      "network": "tiktok",
+      "account_kind": "business_account",
+      "label": "Compte TikTok pilote, déjà connecté à Buffer (synthétique)",
+      "owner": {
+        "product": "ctffactory",
+        "role": "direction"
+      },
+      "status": "active",
+      "status_reason": null,
+      "authorized_brands": [
+        {
+          "brand_id": "ctffactory",
+          "authorized_by": "synthetic:decision-direction-001",
+          "since": "2026-12-16",
+          "formats": [
+            "short_video"
+          ]
+        },
+        {
+          "brand_id": "cissp",
+          "authorized_by": "synthetic:decision-direction-001",
+          "since": "2026-12-16",
+          "formats": [
+            "short_video"
+          ]
+        }
+      ],
+      "switch": {
+        "mode": "delegated",
+        "execution_authority": "spg",
+        "primary_provider": "buffer",
+        "fallback_provider": null,
+        "local_provider": null,
+        "decided_by": "synthetic:decision-direction-001",
+        "decided_on": "2026-12-16"
+      },
+      "buffer_channel": 1,
+      "credential_custody": [
+        "buffer"
+      ],
+      "limits": []
+    }
+  ],
+  "campaigns": [
+    {
+      "campaign_id": "cmp-ctf-essai-w51",
+      "issuing_brand": "ctffactory",
+      "owner_product": "ctffactory",
+      "label": "Conversion des essais CTFFactory (synthétique)",
+      "objective_ref": "synthetic:prop-ctf-trial-conversion-001",
+      "utm": {
+        "source": "social",
+        "medium": "organic",
+        "campaign": "ctf-essai-w51"
+      },
+      "starts_on": "2026-12-17",
+      "ends_on": "2026-12-31"
+    },
+    {
+      "campaign_id": "cmp-cissp-cohorte-janvier",
+      "issuing_brand": "cissp",
+      "owner_product": "formations",
+      "label": "Cohorte CISSP de janvier (synthétique)",
+      "objective_ref": null,
+      "utm": {
+        "source": "social",
+        "medium": "organic",
+        "campaign": "cissp-cohorte-janvier"
+      },
+      "starts_on": "2026-12-16",
+      "ends_on": null
+    },
+    {
+      "campaign_id": "cmp-examboot-revision",
+      "issuing_brand": "examboot",
+      "owner_product": "examboot",
+      "label": "Révision ExamBoot (synthétique)",
+      "objective_ref": null,
+      "utm": {
+        "source": "social",
+        "medium": "organic",
+        "campaign": "examboot-revision"
+      },
+      "starts_on": "2026-12-16",
+      "ends_on": null
+    }
+  ]
+}

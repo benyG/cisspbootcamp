@@ -1,0 +1,107 @@
+{
+  "contract": "publication-mission.v1",
+  "mission_id": "pub-bad-contenu-modifie",
+  "created_on": "2026-12-16T18:00:00Z",
+  "requested_by": {
+    "role": "producteur"
+  },
+  "issuing_brand": "ctffactory",
+  "owner_product": "ctffactory",
+  "campaign_id": "cmp-ctf-essai-w51",
+  "source": {
+    "production_mission_id": "example-ctf-video-001",
+    "asset_ref": "formations:animations/render-0001",
+    "asset_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "media_type": "video/mp4",
+    "brand_kit_version": "1.0.0",
+    "brand_kit_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "content": {
+    "language": "fr",
+    "text": "Texte modifié après validation (synthétique).",
+    "title": "CTFFactory en une minute",
+    "link_url": "https://ctffactory.example/essai",
+    "hashtags": [
+      "#CTF",
+      "#cybersécurité"
+    ],
+    "alt_text": "Animation synthétique de démonstration."
+  },
+  "content_sha256": "8fee45029dca5c09a1e6b13265f57daeadcb0b5ba0bbc05ce2eabdc9c731ad02",
+  "targets": [
+    {
+      "target_id": "tgt-li",
+      "account_id": "acc-li-ctffactory-page",
+      "network": "linkedin",
+      "format": "short_video",
+      "scheduled_for": "2026-12-17T14:00:00Z",
+      "route": {
+        "mode": "delegated",
+        "execution_authority": "spg",
+        "provider_id": "buffer",
+        "fallback_provider_id": "spg.linkedin"
+      },
+      "idempotency_key": "e557f5d8e747c5fbece6f615eb63908a4d1ff5ed63df4902f7bafb04679211da"
+    },
+    {
+      "target_id": "tgt-x",
+      "account_id": "acc-x-partage",
+      "network": "x",
+      "format": "short_video",
+      "scheduled_for": "2026-12-17T15:00:00Z",
+      "route": {
+        "mode": "delegated",
+        "execution_authority": "spg",
+        "provider_id": "buffer",
+        "fallback_provider_id": null
+      },
+      "idempotency_key": "f8d4c6e72353310a9125ce550bcd7c03d0f8bc2a2bb2dbb6da3d55c61f2b06bf"
+    },
+    {
+      "target_id": "tgt-yt",
+      "account_id": "acc-yt-ctffactory",
+      "network": "youtube",
+      "format": "short_video",
+      "scheduled_for": "2026-12-17T16:00:00Z",
+      "route": {
+        "mode": "delegated",
+        "execution_authority": "spg",
+        "provider_id": "spg.youtube",
+        "fallback_provider_id": null
+      },
+      "idempotency_key": "7947d760da4ae73e62e3afe4d1e7f7a1177f2f5ec0114275ccf72cee133500b5"
+    },
+    {
+      "target_id": "tgt-tt",
+      "account_id": "acc-tt-pilote",
+      "network": "tiktok",
+      "format": "short_video",
+      "scheduled_for": "2026-12-17T17:00:00Z",
+      "route": {
+        "mode": "delegated",
+        "execution_authority": "spg",
+        "provider_id": "buffer",
+        "fallback_provider_id": null
+      },
+      "idempotency_key": "329f4bab2ac26982337195a23e76308197f58c1dccff17ea50b37c0e651f8cd9"
+    }
+  ],
+  "review_mode": "human_review",
+  "validation": {
+    "status": "approved",
+    "decision_ref": "synthetic:validation-ctffactory-001",
+    "validated_content_sha256": "d129d889563fb76d986d8276d1064b1c73539a994aef8367d40585dd3bb328fb"
+  },
+  "authorization": {
+    "status": "authorized",
+    "decision_ref": "synthetic:autorisation-direction-001",
+    "policy_id": "pol-synthetique",
+    "policy_version": "1.0.0"
+  },
+  "status": "published",
+  "cost": {
+    "amount": 0,
+    "currency": "USD",
+    "unknown": false
+  }
+}

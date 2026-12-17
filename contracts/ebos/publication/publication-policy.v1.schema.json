@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:examboot:ebos:contracts:publication:publication-policy:v1",
+  "title": "Politique de publication (publication-policy.v1)",
+  "description": "Plan de contrôle EBOS (ADR-005) : mode de revue par marque et par compte, quotas, calendrier, séparation des fonctions, reprise et arrêt d'urgence. Aucune autonomie réelle sans décision de la direction : tant que autonomy.authorized vaut false, aucune règle ne peut être autonomous. Une relance n'est jamais automatique après un résultat incertain : rapprochement d'abord (même principe que l'ADR-004).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract", "policy_id", "version", "updated_on", "status", "approved_by", "autonomy",
+    "separation_of_duties", "retry", "kill_switch", "rules"
+  ],
+  "properties": {
+    "contract": {"const": "publication-policy.v1"},
+    "policy_id": {"$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/policy_id"},
+    "version": {"$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/semver"},
+    "updated_on": {"$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/date"},
+    "status": {"$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/registry_status"},
+    "approved_by": {"$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/decision_ref"},
+    "autonomy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["authorized", "decision_ref"],
+      "properties": {
+        "authorized": {"type": "boolean"},
+        "decision_ref": {"$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/decision_ref"}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"authorized": {"const": true}}},
+          "then": {"properties": {"decision_ref": {"type": "string"}}}
+        }
+      ]
+    },
+    "separation_of_duties": {
+      "description": "Production, validation, autorisation, distribution et mesure sont tenues par des rôles distincts ; le producteur ne valide ni n'autorise sa propre production.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["production", "validation", "authorization", "distribution", "measurement"],
+      "properties": {
+        "production": {"$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/role"},
+        "validation": {"$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/role"},
+        "authorization": {"$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/role"},
+        "distribution": {"$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/role"},
+        "measurement": {"$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/role"}
+      }
+    },
+    "retry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["max_attempts", "backoff_minutes", "reconcile_before_retry", "auto_retry_uncertain"],
+      "properties": {
+        "max_attempts": {"type": "integer", "minimum": 1, "maximum": 5},
+        "backoff_minutes": {"type": "integer", "minimum": 1, "maximum": 1440},
+        "reconcile_before_retry": {"const": true},
+        "auto_retry_uncertain": {"const": false}
+      }
+    },
+    "kill_switch": {
+      "description": "Arrêt d'urgence : engagé, il suspend toute distribution déléguée ; les publications locales des produits relèvent de leurs propres garde-fous.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["engaged", "decided_by"],
+      "properties": {
+        "engaged": {"type": "boolean"},
+        "decided_by": {"$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/decision_ref"}
+      }
+    },
+    "rules": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {"$ref": "#/$defs/rule"}
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"autonomy": {"properties": {"authorized": {"const": false}}}}},
+      "then": {"properties": {"rules": {"items": {"properties": {"review_mode": {"not": {"const": "autonomous"}}}}}}}
+    },
+    {
+      "if": {"properties": {"status": {"const": "approved"}}},
+      "then": {"properties": {"approved_by": {"type": "string"}}}
+    }
+  ],
+  "$defs": {
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rule_id", "brand_id", "account_id", "review_mode", "formats",
+        "max_per_day", "max_per_week", "min_interval_minutes", "timezone"
+      ],
+      "properties": {
+        "rule_id": {"type": "string", "pattern": "^rule-[a-z0-9][a-z0-9-]{1,60}$"},
+        "brand_id": {"$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/brand_id"},
+        "account_id": {"$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/account_id"},
+        "review_mode": {"$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/review_mode"},
+        "formats": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/format"}
+        },
+        "max_per_day": {"type": "integer", "minimum": 0, "maximum": 50},
+        "max_per_week": {"type": "integer", "minimum": 0, "maximum": 200},
+        "min_interval_minutes": {"type": "integer", "minimum": 0, "maximum": 10080},
+        "timezone": {"type": "string", "pattern": "^[A-Z][A-Za-z_]+(/[A-Z][A-Za-z_-]+){1,2}$"}
+      }
+    }
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "contract": "publication-mission.v1",
+  "mission_id": "pub-bad-tiktok",
+  "created_on": "2026-12-16T18:10:00Z",
+  "requested_by": {
+    "role": "producteur"
+  },
+  "issuing_brand": "examboot",
+  "owner_product": "examboot",
+  "campaign_id": "cmp-examboot-revision",
+  "source": {
+    "production_mission_id": null,
+    "asset_ref": "examboot:video/0001",
+    "asset_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "media_type": "video/mp4",
+    "brand_kit_version": null,
+    "brand_kit_sha256": null
+  },
+  "content": {
+    "language": "fr",
+    "text": "Trois conseils de révision avant l'examen (brouillon synthétique).",
+    "title": null,
+    "link_url": null,
+    "hashtags": [],
+    "alt_text": null
+  },
+  "content_sha256": "b6f5f7ebc1ddf8424a1eaba173ca1b3f44cb2d2929ef8127fbe3fa4277b09a4e",
+  "targets": [
+    {
+      "target_id": "tgt-x",
+      "account_id": "acc-tt-examboot",
+      "network": "tiktok",
+      "format": "short_video",
+      "scheduled_for": null,
+      "route": {
+        "mode": "delegated",
+        "execution_authority": "spg",
+        "provider_id": "buffer",
+        "fallback_provider_id": null
+      },
+      "idempotency_key": "199841ec350cab89a1e42f38792f1c13e9572638a76672934bf2e805e0efdf3d"
+    }
+  ],
+  "review_mode": "draft_only",
+  "validation": {
+    "status": "not_required",
+    "decision_ref": null,
+    "validated_content_sha256": null
+  },
+  "authorization": {
+    "status": "not_requested",
+    "decision_ref": null,
+    "policy_id": "pol-synthetique",
+    "policy_version": "1.0.0"
+  },
+  "status": "draft",
+  "cost": {
+    "amount": 0,
+    "currency": "USD",
+    "unknown": false
+  }
+}
