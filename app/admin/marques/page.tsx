@@ -8,6 +8,7 @@ import { activeCharter, brandVersions, listBrands } from "@/lib/brands/server";
 import { NETWORK_LABEL } from "@/lib/social/networks";
 import { brandConnections, networkConfigured } from "@/lib/social/server";
 
+import { PublishingRegistry } from "./PublishingRegistry";
 import { activateVersionAction, connectNetworkAction, disconnectNetworkAction, importCharterAction, refuseVersionAction, saveFactsAction } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -143,6 +144,8 @@ export default async function BrandsPage({ searchParams }: { searchParams: Promi
           );
         })}
       </ul>
+
+      <PublishingRegistry />
     </main>
   );
 }
