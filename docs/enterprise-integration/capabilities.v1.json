@@ -175,10 +175,14 @@
       ],
       "status": "tested",
       "transport": "mcp",
-      "tool_name": "approve_request",
+      "tool_name": "request_approval",
+      "related_tools": [
+        "approval_status",
+        "approve_request"
+      ],
       "endpoint": "POST /api/mcp",
-      "input_schema": "lib/mcp/approve.ts#approve_request",
-      "output_schema": "lib/mcp/approve.ts#approve_request",
+      "input_schema": "lib/mcp/approve.ts#request_approval",
+      "output_schema": "lib/mcp/approve.ts#request_approval",
       "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
       "scopes": {
         "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
@@ -189,25 +193,36 @@
       "read_or_write": "write",
       "side_effects": [
         {
+          "kind": "proposal",
+          "detail": "request_approval : à partir des seuls numéros de 1 à 5 demandes au niveau ben_chat, le serveur fige leur version et l'empreinte de leur résumé dans une validation à usage unique (15 min) et renvoie un lien vers une page de l'admin."
+        },
+        {
+          "kind": "none",
+          "detail": "Ben lit les demandes depuis la base et confirme sur cette page, dans sa session admin, avec son code TOTP : le code ne passe jamais par l'agent."
+        },
+        {
           "kind": "mutation",
-          "detail": "Exécute 1 à 5 demandes au niveau ben_chat que Ben vient d'approuver avec son code à 6 chiffres, par decideRequest (decidedBy ben_chat, approved_via code), journalisé (« Demande validée par Ben avec son code »)."
+          "detail": "approval_status remet une seule fois un reçu opaque (stocké en sha256, 10 min) ; approve_request le consomme une fois et exécute chaque demande par decideRequest (decidedBy ben_chat, approved_via code), seulement dans la version figée."
         }
       ],
-      "idempotency": "Un code sert une fois ; une demande est réservée atomiquement (pending, version et résumé lus à Ben) : rejouer ne réexécute rien.",
-      "rate_limit": "5 codes faux en 15 minutes verrouillent la validation par code 30 minutes (journal mcp_approval_locked, alerte dans action_queue).",
+      "idempotency": "Validation, reçu et demandes réservés atomiquement : un reçu rejoué ou deux confirmations simultanées n'exécutent rien deux fois.",
+      "rate_limit": "5 validations ouvertes par agent ; 5 codes faux en 15 minutes verrouillent la validation par code 30 minutes (alerte dans action_queue).",
       "approval_required": true,
       "evidence": [
         "lib/mcp/approve.ts",
+        "lib/mcp/approval-challenge.ts",
         "lib/mcp/approval.ts",
         "lib/totp.ts",
+        "app/admin/mcp/valider/[id]/page.tsx",
         "tests/mcp-approve-request.test.ts",
         "tests/mcp-approval.test.ts",
         "tests/totp.test.ts"
       ],
       "known_limits": [
-        "Le secret TOTP n'apparaît dans aucun outil, aucune réponse, aucun journal.",
-        "benWords est la réponse de Ben citée par l'agent : une information, pas une preuve ; la preuve est le code.",
-        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès), sans le code."
+        "Aucun outil ne reçoit ni ne renvoie le code de Ben ; le secret TOTP n'apparaît dans aucune réponse ni aucun journal.",
+        "Un lot est vérifié en entier avant que le code serve, puis chaque demande s'exécute à part : un effet externe déjà produit n'est pas annulé si la suivante échoue.",
+        "L'arrêt général, une révocation par Ben ou la désactivation du code arrêtent chaque étape.",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès), sans reçu."
       ]
     },
     {
@@ -417,7 +432,7 @@
       "side_effects": [
         {
           "kind": "mutation",
-          "detail": "Passe une demande en attente au statut rejected (decidedBy agent_refusal), avec la raison dans result ; rien n'est exécuté. Journal actions_log mcp_request_refused_by_agent."
+          "detail": "Passe une demande en attente au statut rejected (decidedBy agent_refusal), avec la raison dans result ; rien n'est exécuté. Journal actions_log (« Demande refusée par un agent »)."
         }
       ],
       "idempotency": "Mise à jour conditionnelle (statut pending, non expirée) : un second refus ou une décision entre-temps est refusé sans effet.",

@@ -5,6 +5,7 @@ import { aiBudgetGate, recordAiUsage } from "@/lib/ai-usage-server";
 import { prisma } from "@/lib/db";
 import { reportIntegrationError } from "@/lib/integration-alerts-server";
 import { MARKETING_MODEL } from "@/lib/marketing/ai";
+import { APPROVAL_TOOL_NAMES } from "@/lib/mcp/approve";
 import { ALL_TOOLS } from "@/lib/mcp/catalog";
 import { handleMessage, toolListing } from "@/lib/mcp/protocol";
 import { bundledSkill, skillInstructions } from "@/lib/agents/skills";
@@ -60,7 +61,7 @@ export async function runPilotAgent(input: { mode: Exclude<PilotMode, "off">; br
   const feature: AiFeature = input.as?.feature ?? "pilot";
   const who = input.as ? { clientId: input.as.clientId, clientName: input.as.clientName } : { clientId: "pilot", clientName: PILOT_CLIENT };
   if (!process.env.ANTHROPIC_API_KEY) return { status: "failed", report: "", actions: [], error: "La clé ANTHROPIC_API_KEY n'est pas configurée." };
-  const tools = ALL_TOOLS.filter((t) => t.name !== "approve_request" && (input.as ? input.as.allow(t) : pilotAllows(input.mode, t)));
+  const tools = ALL_TOOLS.filter((t) => !APPROVAL_TOOL_NAMES.has(t.name) && (input.as ? input.as.allow(t) : pilotAllows(input.mode, t)));
   const listing = toolListing(tools);
   const apiTools = listing.map((t, i) => ({
     name: t.name,

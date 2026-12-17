@@ -4,10 +4,12 @@ import { z } from "zod";
  * The delegation zone (Ben, 28/11): for each kind of request an agent may
  * prepare, Ben chooses who decides.
  * - ben: Ben validates in Admin › Prise MCP › Demandes (the default);
- * - ben_chat (16/12, « Avec mon oui »): the agent reads the request to Ben
- *   in the conversation; Ben says yes with the 6-digit code of his
- *   authenticator app; the agent calls approve_request and it runs. Ben can
- *   still click « Valider » in the admin;
+ * - ben_chat (16/12, « Avec mon oui »): the agent asks for Ben's approval
+ *   (request_approval) and gives him a link to an admin page; there Ben reads
+ *   the requests from the database and types the 6-digit code of his
+ *   authenticator app; the agent then gets a one-time receipt and runs them
+ *   (approve_request). The code never goes through an agent. The general stop
+ *   suspends it. Ben can still click « Valider » in Demandes;
  * - checked: the validator agent reviews it; approved, it runs at once;
  *   anything doubtful stays for Ben, with the validator's note;
  * - agent: it runs as soon as the agent prepares it, journaled.
@@ -31,7 +33,7 @@ export const LEVEL_LABEL: Record<Level, string> = {
 
 export const LEVEL_HINT: Record<Level, string> = {
   ben: "L’agent prépare, vous validez d’un clic dans Demandes.",
-  ben_chat: "L’agent vous lit la demande dans la conversation ; vous dites oui avec votre code à 6 chiffres, et il l’applique. Vous pouvez aussi valider dans Demandes.",
+  ben_chat: "L’agent vous donne un lien vers une page de l’admin : vous y lisez la demande et tapez votre code à 6 chiffres, jamais dans la conversation. Vous pouvez aussi valider dans Demandes.",
   checked: "L’agent validateur relit ; s’il approuve, c’est fait, sinon la demande vous attend avec sa remarque.",
   agent: "Fait dès que l’agent le demande, et journalisé.",
 };
@@ -170,6 +172,8 @@ export function decider(kind: string, d: Delegation, state: { stopped: boolean; 
   const level = state.ceiling ? stricter(chosenLevel(kind, d), state.ceiling) : chosenLevel(kind, d);
   if (level === "ben") return { level, reason: null };
   if (level === "ben_chat") {
+    // Emergency stop (review of #198): the general stop suspends the code validation too.
+    if (state.stopped) return { level: "ben", reason: "Arrêt général des garde-fous : la validation par code est suspendue, cette demande attend votre clic dans Demandes." };
     if (state.approval === "locked") return { level: "ben", reason: "Validation par code verrouillée après des codes faux : cette demande attend votre clic dans Demandes." };
     if (state.approval !== "on") return { level: "ben", reason: "Validation par code non activée (Délégation) : cette demande attend votre clic dans Demandes." };
     return { level, reason: null };

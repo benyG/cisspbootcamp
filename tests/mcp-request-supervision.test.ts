@@ -46,7 +46,7 @@ vi.mock("@/lib/mcp/delegation-server", () => ({ applyDelegation: vi.fn(async () 
 vi.mock("@/lib/registration", () => ({ markRegistrationPaid: vi.fn(), markBalancePaid: vi.fn(), registerByAdmin: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidateTag: vi.fn(), revalidatePath: vi.fn(), unstable_cache: (fn: unknown) => fn }));
 
-import { approvalRefusal } from "@/lib/mcp/approve";
+import { requestRefusal } from "@/lib/mcp/approval-challenge";
 import { ALL_TOOLS } from "@/lib/mcp/catalog";
 import { handleMessage } from "@/lib/mcp/protocol";
 import { isRequestSupervisor, resolveRequestSupervisors } from "@/lib/mcp/request-supervisors";
@@ -130,7 +130,7 @@ describe("modifier la demande d'un autre agent", () => {
 
   it("ne se valide plus par le code de Ben une fois supervisée", () => {
     const row = { id: 12, kind: "email", status: "pending", expiresAt: new Date("2026-12-20"), revisions: 1, summary: "E-mail corrigé", humanReviewRequired: true };
-    expect(approvalRefusal(row, { id: 12, revisions: 1, summarySha: "0".repeat(64) }, "ben_chat", now)).toBeTruthy();
+    expect(requestRefusal({ ...row, payload: {} }, 12, "ben_chat", now)).toContain("superviseur");
   });
 
   it("laisse l'auteur modifier la sienne sans la verrouiller", async () => {

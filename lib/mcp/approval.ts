@@ -121,14 +121,14 @@ export async function consumeApprovalCode(code: string, now = new Date()): Promi
   for (let tries = 0; tries < 3; tries++) {
     const { value, updatedAt } = await read();
     const state = approvalState(value, now);
-    if (state === "off") return { ok: false, error: "La validation par code n’est pas activée : Ben valide dans Admin › Prise MCP › Demandes." };
-    if (state === "locked") return { ok: false, error: `Validation par code verrouillée jusqu’à ${value!.lockedUntil!.slice(11, 16)} UTC après des codes faux : Ben valide dans l’admin.`, locked: true };
+    if (state === "off") return { ok: false, error: "La validation par code n’est pas activée : validez dans Admin › Prise MCP › Demandes." };
+    if (state === "locked") return { ok: false, error: `Validation par code verrouillée jusqu’à ${value!.lockedUntil!.slice(11, 16)} UTC après des codes faux : validez dans Demandes.`, locked: true };
     let secret: Buffer;
     try {
       secret = base32Decode(decrypt(value!.sealed!, key()));
     } catch (error) {
       console.error("[mcp] approval secret", error instanceof Error ? error.message : error);
-      return { ok: false, error: "Secret de validation illisible côté serveur : Ben valide dans l’admin et réactive la validation par code." };
+      return { ok: false, error: "Secret de validation illisible côté serveur : validez dans Demandes et réactivez la validation par code." };
     }
     const step = matchStep(secret, code.trim(), now, value!.lastUsedStep ?? null);
     if (step !== null) {
@@ -141,9 +141,9 @@ export async function consumeApprovalCode(code: string, now = new Date()): Promi
     if (!(await swap(updatedAt, failed.value))) continue;
     if (failed.locked) {
       await prisma.actionLog.create({ data: { type: "mcp_approval_locked", payload: { at: now.toISOString(), until: failed.value.lockedUntil } } }).catch(() => undefined);
-      return { ok: false, error: `${MAX_FAILURES} codes faux en ${FAILURE_WINDOW_MINUTES} minutes : la validation par code est verrouillée ${LOCK_MINUTES} minutes. Ben valide dans l’admin.`, locked: true };
+      return { ok: false, error: `${MAX_FAILURES} codes faux en ${FAILURE_WINDOW_MINUTES} minutes : la validation par code est verrouillée ${LOCK_MINUTES} minutes. Validez dans Demandes.`, locked: true };
     }
-    return { ok: false, error: reused ? "Ce code a déjà servi : demandez à Ben le code suivant (il change toutes les 30 secondes)." : "Code incorrect : rien n’a été fait. Demandez à Ben de relire le code affiché maintenant." };
+    return { ok: false, error: reused ? "Ce code a déjà servi : attendez le suivant (il change toutes les 30 secondes)." : "Code incorrect : rien n’a été fait. Relisez le code affiché maintenant et vérifiez l’heure du téléphone." };
   }
   return { ok: false, error: "Validation concurrente : réessayez dans un instant." };
 }

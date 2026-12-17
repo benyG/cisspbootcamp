@@ -1,108 +1,58 @@
 import { z } from "zod/v4";
 
-import { prisma } from "@/lib/db";
-import { loadGuardrails } from "@/lib/guardrails-server";
+import { createChallenge, challengeStatusFor, runWithReceipt } from "./approval-challenge";
+import { spokenSummary } from "./prepare";
+import { defineTool } from "./protocol";
 
-import { isAggregateClient } from "./aggregate-access";
-import { approvalStatus, consumeApprovalCode } from "./approval";
-import { type Level, decider } from "./delegation";
-import { autoDecidedToday, loadDelegation, requestCeiling } from "./delegation-server";
-import { summarySha } from "./prepare";
-import { ToolError, defineTool } from "./protocol";
-import { KIND_LABEL, decideRequest } from "./requests";
+export { levelsInForce } from "./approval-challenge";
 
 /**
- * Ben's yes in the conversation (docs/VALIDATION-CONVERSATION.md §3.2): the
- * agent read him the summary, he gave his 6-digit code, the agent relays
- * both. Only the version read to him runs, through decideRequest, the same
- * path as his click. A wrong code runs nothing and counts toward the lock.
+ * The three steps of Ben's yes at « Avec mon oui » (lib/mcp/approval-challenge.ts):
+ * request_approval (ids only) → Ben confirms on an admin page with his code →
+ * approval_status (one-time receipt) → approve_request (runs them).
+ * No tool takes or returns Ben's code.
  */
 
-export const approveInput = z.object({
-  code: z.string().trim().regex(/^\d{6}$/, "6 chiffres").describe("Le code à 6 chiffres que Ben vient de vous donner (application d'authentification de son téléphone)."),
-  requests: z
-    .array(z.object({ id: z.number().int().positive(), revisions: z.number().int().min(0), summarySha: z.string().regex(/^[0-9a-f]{64}$/, "sha256 hexadécimal") }))
-    .min(1)
-    .max(5)
-    .refine((r) => new Set(r.map((x) => x.id)).size === r.length, "une demande en double")
-    .describe("Les demandes lues à Ben et qu'il approuve ensemble (1 à 5), avec revisions et summarySha renvoyés par l'outil qui les a préparées ou par list_requests."),
-  benWords: z.string().trim().min(1).max(500).describe("La réponse de Ben, citée telle quelle."),
+export const requestApproval = defineTool({
+  name: "request_approval",
+  title: "Demander la validation de Ben",
+  description:
+    "Pour des demandes en attente au niveau « Avec mon oui » (1 à 5) : crée une validation à usage unique et renvoie un lien vers une page de l'admin. Donnez ce lien à Ben : il y lit les demandes telles qu'elles sont enregistrées et confirme avec son code à 6 chiffres, sur la page. Ne lui demandez jamais son code dans la conversation. Ensuite, appelez approval_status.",
+  level: "write",
+  input: z.object({
+    requests: z.array(z.number().int().positive()).min(1).max(5).describe("Les numéros des demandes à faire valider ensemble."),
+  }),
+  run: async ({ requests }, ctx) => {
+    const c = await createChallenge(requests, ctx);
+    return {
+      validation: c.id,
+      lien: c.url,
+      expire: c.expiresAt,
+      demandes: c.frozen.map((f) => ({ demande: f.id, aLireABen: spokenSummary(c.rows.get(f.id)!.summary) })),
+      rappel: "Donnez ce lien à Ben. Il confirme sur la page avec son code ; vous ne voyez jamais ce code. Puis appelez approval_status avec ce numéro de validation.",
+    };
+  },
 });
-export type ApproveInput = z.infer<typeof approveInput>;
 
-/** The level in force for a pending request now: its kind's, lowered by its own ceiling and the code validation's state. */
-export async function levelsInForce(rows: { id: number; kind: string; payload: unknown }[], now: Date): Promise<Map<number, Level>> {
-  const [settings, guardrails, autoToday, approval] = await Promise.all([loadDelegation(), loadGuardrails(), autoDecidedToday(now), approvalStatus(now)]);
-  const out = new Map<number, Level>();
-  for (const r of rows) {
-    const ceiling = await requestCeiling(r.kind, r.payload);
-    out.set(r.id, decider(r.kind, settings, { stopped: guardrails.stopped, autoToday, approval: approval.state, ceiling }).level);
-  }
-  return out;
-}
-
-/** Pure: why a request cannot be approved with the code, or null. */
-export function approvalRefusal(
-  row: { id: number; kind: string; status: string; expiresAt: Date; revisions: number; summary: string; humanReviewRequired: boolean } | null,
-  asked: { id: number; revisions: number; summarySha: string },
-  level: Level | undefined,
-  now: Date,
-): string | null {
-  if (!row) return `Demande n°${asked.id} introuvable.`;
-  if (row.status !== "pending" || row.expiresAt <= now) return `Demande n°${row.id} déjà traitée ou expirée.`;
-  if (row.revisions !== asked.revisions || summarySha(row.summary) !== asked.summarySha) return `Demande n°${row.id} modifiée depuis que vous l'avez lue à Ben : relisez-lui la version actuelle (list_requests).`;
-  if (row.humanReviewRequired) return `Demande n°${row.id} corrigée par un superviseur : seul le clic de Ben dans l'admin peut la valider.`;
-  if (level !== "ben_chat") return `Demande n°${row.id} (${KIND_LABEL[row.kind] ?? row.kind}) n'est pas au niveau « Avec mon oui » : Ben la valide dans l'admin.`;
-  return null;
-}
-
-export type ApproveResult = { demandes: { demande: number; statut: "exécutée" | "échec"; message: string }[] };
-
-export async function approveByCode(input: ApproveInput, ctx: { clientId: string; now: Date }): Promise<ApproveResult> {
-  const { now } = ctx;
-  // 1. An OAuth client Ben authorised to read and act; never the in-process agents (no row), never an aggregate identity.
-  const client = await prisma.mcpClient.findUnique({ where: { clientId: ctx.clientId }, select: { authorizedAt: true, readOnly: true } });
-  if (!client?.authorizedAt || client.readOnly) throw new ToolError("Client non autorisé en lecture et actions : Ben valide dans Admin › Prise MCP › Demandes.");
-  if (await isAggregateClient(ctx.clientId)) throw new ToolError("Identité agrégats : pas de validation de demande.");
-
-  // 2. The code validation on and not locked.
-  const status = await approvalStatus(now);
-  if (status.state === "off") throw new ToolError("La validation par code n'est pas activée : Ben valide dans Admin › Prise MCP › Demandes.");
-  if (status.state === "locked") throw new ToolError("Validation par code verrouillée après des codes faux : Ben valide dans l'admin.");
-
-  // 4-6. Every request as read to Ben, at « Avec mon oui », before the code is spent.
-  const ids = input.requests.map((r) => r.id);
-  const rows = await prisma.mcpRequest.findMany({ where: { id: { in: ids } }, select: { id: true, kind: true, status: true, expiresAt: true, revisions: true, summary: true, payload: true, humanReviewRequired: true } });
-  const byId = new Map(rows.map((r) => [r.id, r]));
-  const levels = await levelsInForce(rows.filter((r) => r.status === "pending"), now);
-  const refusals = input.requests.map((asked) => approvalRefusal(byId.get(asked.id) ?? null, asked, levels.get(asked.id), now)).filter((r): r is string => r !== null);
-  if (refusals.length) throw new ToolError(`Rien n'a été fait, le code n'a pas servi. ${refusals.join(" ")}`);
-
-  // 3 and 7. The code, once, for all of them.
-  const check = await consumeApprovalCode(input.code, now);
-  if (!check.ok) throw new ToolError(check.error);
-
-  // 8. Each through Ben's path, only the version read to him.
-  const out: ApproveResult["demandes"] = [];
-  for (const asked of input.requests) {
-    const sha = asked.summarySha;
-    const result = await decideRequest(asked.id, true, now, "ben_chat", asked.revisions, { via: "code", clientId: ctx.clientId, summarySha: sha, words: input.benWords });
-    await prisma.actionLog
-      .create({ data: { type: "mcp_request_approved_by_code", payload: { requestId: asked.id, kind: byId.get(asked.id)?.kind ?? null, clientId: ctx.clientId, summarySha: sha, ok: result.ok, at: now.toISOString() } } })
-      .catch(() => undefined);
-    out.push({ demande: asked.id, statut: result.ok ? "exécutée" : "échec", message: result.ok ? result.message : result.error });
-  }
-  return { demandes: out };
-}
+export const approvalStatusTool = defineTool({
+  name: "approval_status",
+  title: "Où en est la validation de Ben",
+  description:
+    "Dit si Ben a confirmé une validation demandée par vous avec request_approval. Une fois confirmée, renvoie une seule fois un reçu à passer à approve_request dans les 10 minutes.",
+  level: "write",
+  input: z.object({ validation: z.string().regex(/^[0-9a-f]{32}$/, "numéro de validation renvoyé par request_approval") }),
+  run: ({ validation }, ctx) => challengeStatusFor(validation, ctx),
+});
 
 export const approveRequest = defineTool({
   name: "approve_request",
-  title: "Valider avec le code de Ben",
+  title: "Exécuter ce que Ben a validé",
   description:
-    "Exécute des demandes au niveau « Avec mon oui » que Ben vient d'approuver dans la conversation. Lisez-lui d'abord le résumé (aLireABen) ; s'il est d'accord, demandez-lui son code de validation à 6 chiffres et passez-le ici avec revisions et summarySha de chaque demande, et sa réponse citée. Sans code, rien n'est fait ; ne devinez ni ne réutilisez jamais un code. Un code sert une seule fois ; cinq codes faux verrouillent la validation 30 minutes.",
+    "Exécute les demandes que Ben a validées sur la page de l'admin, avec le reçu renvoyé par approval_status. Le reçu sert une seule fois. Chaque demande s'exécute à part, seulement dans la version que Ben a lue ; le résultat de chacune est donné.",
   level: "write",
-  input: approveInput,
-  run: (args, ctx) => approveByCode(args, ctx),
+  input: z.object({ receipt: z.string().regex(/^rcpt_[A-Za-z0-9_-]{32}$/, "reçu renvoyé par approval_status") }),
+  run: ({ receipt }, ctx) => runWithReceipt(receipt, ctx),
 });
 
-export const APPROVE_TOOLS = [approveRequest] as const;
+export const APPROVE_TOOLS = [requestApproval, approvalStatusTool, approveRequest] as const;
+export const APPROVAL_TOOL_NAMES = new Set<string>(APPROVE_TOOLS.map((t) => t.name));

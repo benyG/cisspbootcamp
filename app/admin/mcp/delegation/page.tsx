@@ -54,7 +54,7 @@ export default async function DelegationPage({ searchParams }: { searchParams: P
           <ul className="mt-1 list-disc pl-5">{lowered.map((k) => <li key={k}>{KIND_LABEL[k] ?? k}</li>)}</ul>
         </div>
       )}
-      {guardrails.stopped && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Arrêt général en place (Garde-fous) : « {LEVEL_LABEL.checked} » et « {LEVEL_LABEL.agent} » sont suspendus. « {LEVEL_LABEL.ben_chat} » continue : c’est vous qui dites oui.</p>}
+      {guardrails.stopped && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Arrêt général en place (Garde-fous) : « {LEVEL_LABEL.ben_chat} », « {LEVEL_LABEL.checked} » et « {LEVEL_LABEL.agent} » sont suspendus. Toutes les demandes attendent votre clic dans Demandes.</p>}
       {approval.state !== "on" && REQUEST_KINDS.some((k) => chosenLevel(k, settings) === "ben_chat") && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">La validation par code n’est pas {approval.state === "locked" ? "disponible (verrouillée)" : "activée"} : les types « {LEVEL_LABEL.ben_chat} » attendent votre clic dans Demandes. <a href="#code" className="underline">L’activer</a></p>}
       <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-sm">{delegated ? `${delegated} type${delegated > 1 ? "s" : ""} délégué${delegated > 1 ? "s" : ""}` : "Rien de délégué : tout passe par vous"} · aujourd’hui, {today} demande{today > 1 ? "s" : ""} décidée{today > 1 ? "s" : ""} sans vous sur {settings.dailyCap} au plus.</p>
 
@@ -116,8 +116,8 @@ export default async function DelegationPage({ searchParams }: { searchParams: P
       </section>
 
       <section id="code" className="mt-6 scroll-mt-6 rounded-xl border border-line bg-white p-4 text-sm">
-        <h2 className="font-bold">Validation dans la conversation</h2>
-        <p className="mt-1 text-muted">Pour les types « {LEVEL_LABEL.ben_chat} », l’agent vous lit la demande ; si vous êtes d’accord, vous lui donnez le code à 6 chiffres de l’application d’authentification de votre téléphone. Aucun agent ne peut produire ce code. Un code sert une seule fois ; 5 codes faux en 15 minutes verrouillent la validation 30 minutes.</p>
+        <h2 className="font-bold">Validation par code</h2>
+        <p className="mt-1 text-muted">Pour les types « {LEVEL_LABEL.ben_chat} », l’agent vous donne un lien vers une page de l’admin : vous y lisez les demandes telles qu’enregistrées et tapez le code à 6 chiffres de l’application d’authentification de votre téléphone. Ne donnez jamais ce code dans une conversation. Un code sert une seule fois ; 5 codes faux en 15 minutes verrouillent la validation 30 minutes. L’arrêt général la suspend ; la désactiver ou la réinitialiser annule toutes les validations en cours.</p>
         <p className="mt-2 font-semibold">
           {approval.state === "on" ? `Activée${approval.enabledAt ? ` depuis le ${when.format(new Date(approval.enabledAt))} UTC` : ""}.` : approval.state === "locked" ? `Verrouillée jusqu’à ${approval.lockedUntil ? when.format(new Date(approval.lockedUntil)) : ""} UTC après des codes faux. Si ce n’était pas vous, réinitialisez le code.` : "Désactivée : les types « Avec mon oui » attendent votre clic dans Demandes."}
         </p>
