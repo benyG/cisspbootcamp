@@ -180,7 +180,7 @@ Modèle additif `PublishingAccount` :
 | `ownerBrand` | Marque propriétaire, ou `platform`. |
 | `displayName` | Nom affiché du compte. |
 | `connection` | Pointeur vers `SocialConnection`, `LinkedinCredential` ou `MetaCredential`. Les jetons restent là où ils sont, scellés. |
-| `bufferChannelId` | Facultatif. **Un seul canal Buffer par compte physique.** |
+| ~~`bufferChannelId`~~ | *(abandonné le 17/12 : Buffer relève de la SPG)* |
 | `status` | État de l'entrée. |
 
 Modèle `PublishingAccountGrant(accountId, brandId, grantedBy, grantedAt, revokedAt?)` :
@@ -355,7 +355,7 @@ Lancée par Ben. **Rien ne change dans la publication** : aucun chemin de public
 - **Compte d'une marque** : seule la marque propriétaire y émet sans autorisation. Toute autre marque a besoin d'une autorisation explicite.
 - **Compte déconnecté** : il est gardé, marqué absent, avec ses autorisations.
 - **Modes** : tous les comptes sont en `local`. Les modes `delegated` et `hybrid` sont refusés tant que les contrats EBOS ne sont pas publiés. Aucun écran ne change encore le mode.
-- **Buffer** : `buffer_channel_id` est unique, donc un compte physique a au plus un canal Buffer. Aucun client Buffer n'est créé.
+- **Buffer** : *(remplacé le 17/12)* la colonne `buffer_channel_id` a été retirée par la migration `20261217110000_publishing_registry_local_only`. Buffer, ses emplacements et ses quotas appartiennent à la SPG centrale. Aucun client Buffer n'existe dans ce produit.
 
 **Vérifications faites**
 
