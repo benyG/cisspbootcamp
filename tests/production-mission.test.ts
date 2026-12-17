@@ -21,6 +21,13 @@ describe("production-mission.v1", () => {
     expect(missionProblems(mission(), kit, sha, now)).toEqual([]);
   });
 
+  it("accepts an ExamBoot mission since catalogue 1.1.0 (EBOS #48)", () => {
+    const examboot = { ...kit, brand_id: "examboot" };
+    const exSha = brandKitSha256(examboot);
+    const m = mission({ target_brand: "examboot", brand_kit_sha256: exSha, facts: mission().facts.map((f) => ({ ...f, source_product: "examboot" })) });
+    expect(missionProblems(m, examboot, exSha, now)).toEqual([]);
+  });
+
   it("refuses a mission whose brand, kit version or fingerprint do not match the kit received", () => {
     expect(missionProblems(mission({ target_brand: "examboot" }), kit, sha, now).join(" ")).toContain("la charte reçue est celle de « ctffactory »");
     expect(missionProblems(mission({ brand_kit_version: "0.2.0" }), kit, sha, now).join(" ")).toContain("Version de charte");
