@@ -1292,7 +1292,7 @@ model McpRequest {
   decidedAt  DateTime? @map("decided_at")
   /// ben | ben_chat | validator | agent (delegation, Ben 28/11 and 16/12)
   decidedBy  String?   @map("decided_by") @db.VarChar(16)
-  /// How Ben approved it: admin (his click in Demandes) | owner (his click on a validation an agent presented, docs/VALIDATION-CONVERSATION.md §3) | code (historical, #198). Null otherwise.
+  /// How Ben approved it: admin (his click) | code (his 6-digit code relayed by an agent). Null otherwise.
   approvedVia        String? @map("approved_via") @db.VarChar(8)
   /// The OAuth client that relayed Ben's code.
   approvalClientId   String? @map("approval_client_id") @db.VarChar(64)
@@ -1878,28 +1878,29 @@ model SocialConnection {
   @@map("social_connections")
 }
 
-/// A validation an agent presents to Ben (« Avec mon oui », security review of #198):
-/// bound to the requests' ids, versions and summary fingerprints; Ben approves it on
-/// his authenticated admin page; it serves once. No code ever goes through an agent.
+/// Ben's approval of « Avec mon oui » requests on an admin page (16/12, after
+/// the review of #198): the agent asks for it with the request ids only; the
+/// server freezes each request's version and summary fingerprint here; Ben
+/// reads them from the database and types his 6-digit code on the page; the
+/// agent then gets a one-time opaque receipt (stored as its sha256 only) and
+/// runs the requests with it. The code never goes through an agent.
 model McpApprovalChallenge {
-  id         Int       @id @default(autoincrement())
-  /// Opaque public reference (24 characters, random); not an authorization: its page needs Ben's session.
-  ref        String    @unique @db.VarChar(40)
-  clientId   String    @map("client_id") @db.VarChar(64)
-  clientName String    @map("client_name") @db.VarChar(120)
-  /// [{ id, kind, revisions, summarySha }] as presented.
-  items      Json
-  /// sha256 of the canonical items: Ben's page must show this digest for his yes to run.
-  digest     String    @db.Char(64)
-  /// open | approved | refused | cancelled
-  status     String    @default("open") @db.VarChar(12)
-  expiresAt  DateTime  @map("expires_at")
-  decidedAt  DateTime? @map("decided_at")
-  /// Each request's outcome once approved.
-  results    Json?
-  createdAt  DateTime  @default(now()) @map("created_at")
+  /// Random, unguessable: the admin page's address.
+  id          String    @id @db.VarChar(32)
+  clientId    String    @map("client_id") @db.VarChar(64)
+  clientName  String    @map("client_name") @db.VarChar(120)
+  /// [{ id, revisions, summarySha }] as frozen when the agent asked.
+  requests    Json
+  /// pending | approved | used | revoked | expired
+  status      String    @default("pending") @db.VarChar(12)
+  expiresAt   DateTime  @map("expires_at")
+  approvedAt  DateTime? @map("approved_at")
+  receiptHash String?   @unique @map("receipt_hash") @db.Char(64)
+  receiptExpiresAt DateTime? @map("receipt_expires_at")
+  usedAt      DateTime? @map("used_at")
+  revokedAt   DateTime? @map("revoked_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
 
-  @@index([status, expiresAt])
-  @@index([clientId])
+  @@index([status, createdAt])
   @@map("mcp_approval_challenges")
 }

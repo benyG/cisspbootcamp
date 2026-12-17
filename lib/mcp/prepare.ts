@@ -19,7 +19,7 @@ export const fullName = (l: { firstName: string; lastName: string }) => `${l.fir
 export const cohortName = (c: { program: string; name: string }) => `${PROGRAMS[c.program as ProgramCode]?.name ?? c.program} — ${c.name}`;
 export const REVIEW_URL = () => `${env.NEXT_PUBLIC_APP_URL.replace(/\/+$/, "")}/admin/mcp/demandes`;
 
-/** The fingerprint of the text presented to Ben: a validation runs only that version (request_approval). */
+/** The fingerprint of a request's text: a validation runs only that version (approval-challenge.ts). */
 export const summarySha = (summary: string) => sha256(summary);
 
 /** Pure: the request said aloud, in one or two sentences (label, then its lines). */
@@ -30,7 +30,7 @@ export function spokenSummary(summary: string): string {
 }
 
 /** What an agent needs to ask Ben's yes (level « Avec mon oui »). */
-export const ASK_BEN = "Présentez cette demande à Ben avec request_approval (revisions et summarySha) et donnez-lui le lien : il valide sur sa page d'admin, où il lit le texte exact. Ne lui demandez jamais de code. Il peut aussi valider dans Demandes.";
+export const ASK_BEN = "Appelez request_approval avec ce numéro et donnez à Ben le lien renvoyé : il lit la demande et confirme sur la page de l'admin avec son code. Ne lui demandez jamais son code. Il peut aussi valider dans Demandes.";
 
 export async function prepare(kind: RequestKind, payload: unknown, lines: string[], ctx: ToolContext) {
   const summary = [KIND_LABEL[kind] ?? kind, ...lines].join("\n");

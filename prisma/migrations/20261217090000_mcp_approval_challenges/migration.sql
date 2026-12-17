@@ -1,22 +1,19 @@
--- « Avec mon oui » after the security review of #198: validations presented by an agent, approved by Ben on his admin page (docs/VALIDATION-CONVERSATION.md §3).
--- The conversational code is withdrawn: its sealed secret, if one was enrolled, is deleted.
-
+-- Ben approves « Avec mon oui » requests on an admin page, never through an agent (review of #198).
 CREATE TABLE `mcp_approval_challenges` (
-    `id` INTEGER NOT NULL AUTO_INCREMENT,
-    `ref` VARCHAR(40) NOT NULL,
-    `client_id` VARCHAR(64) NOT NULL,
-    `client_name` VARCHAR(120) NOT NULL,
-    `items` JSON NOT NULL,
-    `digest` CHAR(64) NOT NULL,
-    `status` VARCHAR(12) NOT NULL DEFAULT 'open',
-    `expires_at` DATETIME(3) NOT NULL,
-    `decided_at` DATETIME(3) NULL,
-    `results` JSON NULL,
-    `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-    UNIQUE INDEX `mcp_approval_challenges_ref_key`(`ref`),
-    INDEX `mcp_approval_challenges_status_expires_at_idx`(`status`, `expires_at`),
-    INDEX `mcp_approval_challenges_client_id_idx`(`client_id`),
-    PRIMARY KEY (`id`)
-) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+  `id` VARCHAR(32) NOT NULL,
+  `client_id` VARCHAR(64) NOT NULL,
+  `client_name` VARCHAR(120) NOT NULL,
+  `requests` JSON NOT NULL,
+  `status` VARCHAR(12) NOT NULL DEFAULT 'pending',
+  `expires_at` DATETIME(3) NOT NULL,
+  `approved_at` DATETIME(3) NULL,
+  `receipt_hash` CHAR(64) NULL,
+  `receipt_expires_at` DATETIME(3) NULL,
+  `used_at` DATETIME(3) NULL,
+  `revoked_at` DATETIME(3) NULL,
+  `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
 
-DELETE FROM `site_settings` WHERE `key` = 'mcp-approval-totp';
+  UNIQUE INDEX `mcp_approval_challenges_receipt_hash_key`(`receipt_hash`),
+  INDEX `mcp_approval_challenges_status_created_at_idx`(`status`, `created_at`),
+  PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;

@@ -74,8 +74,8 @@ const registration = { id: 7, leadId: 3, reference: "CB-7", status: "pending_man
 describe("MCP requests (lot 3)", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("the catalogue has 112 tools with unique names and object schemas", () => {
-    expect(ALL_TOOLS.length).toBe(113);
+  it("the catalogue has 114 tools with unique names and object schemas", () => {
+    expect(ALL_TOOLS.length).toBe(114);
     expect(new Set(ALL_TOOLS.map((t) => t.name)).size).toBe(ALL_TOOLS.length);
     for (const t of toolListing(ALL_TOOLS)) {
       expect(t.inputSchema.type).toBe("object");
@@ -83,18 +83,17 @@ describe("MCP requests (lot 3)", () => {
     }
   });
 
-  it("request_approval and approval_status: never to a read-only or aggregate client, nor to the in-process agents; no code tool anymore", async () => {
+  it("the validation tools: never to a read-only or aggregate client, nor to the in-process agents", async () => {
     const { toolsFor } = await import("@/lib/mcp/catalog");
     const { PILOT_EXCLUDED_TOOLS, pilotAllows } = await import("@/lib/pilot/rules");
     const names = (tools: readonly { name: string }[]) => tools.map((t) => t.name);
-    for (const tool of ["request_approval", "approval_status"]) {
+    for (const tool of ["request_approval", "approval_status", "approve_request"]) {
       expect(names(toolsFor({ readOnly: false, aggregate: false }))).toContain(tool);
       expect(names(toolsFor({ readOnly: true, aggregate: false }))).not.toContain(tool);
       expect(names(toolsFor({ readOnly: false, aggregate: true }))).not.toContain(tool);
       expect(PILOT_EXCLUDED_TOOLS.has(tool)).toBe(true);
       expect(pilotAllows("on", { name: tool, level: "write" })).toBe(false);
     }
-    expect(names(toolsFor({ readOnly: false, aggregate: false }))).not.toContain("approve_request");
   });
 
   it("a request tool is named request_* (or lists requests) and every request kind is unique", () => {
@@ -120,7 +119,7 @@ describe("MCP requests (lot 3)", () => {
     expect(reg.markRegistrationPaid).not.toHaveBeenCalled();
   });
 
-  it("at « Avec mon oui », says what to present to Ben and what to pass to request_approval", async () => {
+  it("at « Avec mon oui », says what to read to Ben and to ask his validation with request_approval", async () => {
     const { applyDelegation } = await import("@/lib/mcp/delegation-server");
     marks.clear();
     vi.mocked(applyDelegation).mockResolvedValueOnce({ by: "ben_chat", note: null });
@@ -131,7 +130,7 @@ describe("MCP requests (lot 3)", () => {
     expect(r).toMatchObject({ demande: 12, statut: "attend le oui de Ben", revisions: 0, summarySha: sha256(summary), aValider: expect.stringContaining("/admin/mcp/demandes") });
     expect(r.aLireABen).toContain("450 USD");
     expect(r.rappel).toContain("request_approval");
-    expect(r.rappel).toContain("Ne lui demandez jamais de code");
+    expect(r.rappel).toContain("Ne lui demandez jamais son code");
     expect(reg.markRegistrationPaid).not.toHaveBeenCalled();
   });
 
@@ -170,13 +169,13 @@ describe("MCP requests (lot 3)", () => {
     expect(db.mcpRequest.findUnique).not.toHaveBeenCalled();
   });
 
-  it("Ben's yes on a presented validation (ben_chat) cannot claim a supervised draft, runs only the exact text he saw, and traces how he approved", async () => {
+  it("Ben's code (ben_chat) cannot claim a supervised draft either, and traces how Ben approved", async () => {
     db.mcpRequest.updateMany.mockResolvedValueOnce({ count: 0 });
-    const approval = { via: "owner" as const, clientId: "claude-ai", summarySha: "a".repeat(64), summary: "Le texte lu" };
+    const approval = { via: "code" as const, clientId: "claude-ai", summarySha: "a".repeat(64), words: "oui" };
     expect((await decideRequest(12, true, now, "ben_chat", 2, approval)).ok).toBe(false);
     expect(db.mcpRequest.updateMany).toHaveBeenCalledWith({
-      where: { id: 12, status: "pending", expiresAt: { gt: now }, revisions: 2, summary: "Le texte lu", humanReviewRequired: false },
-      data: { status: "running", decidedAt: now, decidedBy: "ben_chat", approvedVia: "owner", approvalClientId: "claude-ai", approvalSummarySha: "a".repeat(64) },
+      where: { id: 12, status: "pending", expiresAt: { gt: now }, revisions: 2, humanReviewRequired: false },
+      data: { status: "running", decidedAt: now, decidedBy: "ben_chat", approvedVia: "code", approvalClientId: "claude-ai", approvalSummarySha: "a".repeat(64), approvalWords: "oui" },
     });
     db.mcpRequest.updateMany.mockResolvedValueOnce({ count: 0 });
     await decideRequest(12, true, now, "ben", undefined, { via: "admin" });

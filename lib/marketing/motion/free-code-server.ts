@@ -2,7 +2,7 @@ import { runInNewContext } from "node:vm";
 
 import Anthropic from "@anthropic-ai/sdk";
 
-import { aiBudgetGate, recordAiUsage } from "@/lib/ai-usage-server";
+import { type AiAttribution, aiBudgetGate, recordAiUsage } from "@/lib/ai-usage-server";
 import { prisma } from "@/lib/db";
 import { reportIntegrationError } from "@/lib/integration-alerts-server";
 import { MARKETING_MODEL } from "@/lib/marketing/ai";
@@ -77,7 +77,7 @@ export function dryRun(code: string, plan: { seconds: number; text: string; keyw
 }
 
 /** One plan's code, from what it must show; written again once with the error when the dry run fails. */
-export async function codeFreeScene(input: { scene: Extract<Scene, { type: "free" }>; format: MotionFormat; brand: string }, now = new Date()): Promise<{ ok: true; code: string } | { ok: false; error: string }> {
+export async function codeFreeScene(input: { scene: Extract<Scene, { type: "free" }>; format: MotionFormat; brand: string; attribution?: AiAttribution }, now = new Date()): Promise<{ ok: true; code: string } | { ok: false; error: string }> {
   const gate = await aiBudgetGate("free_scenes", now);
   if (!gate.ok) return gate;
   const { width, height } = MOTION_FORMATS[input.format];
@@ -99,7 +99,8 @@ export async function codeFreeScene(input: { scene: Extract<Scene, { type: "free
         output_config: { effort: "medium", format: { type: "json_schema", schema: { type: "object", additionalProperties: false, required: ["code"], properties: { code: { type: "string" } } } } },
         messages: [{ role: "user", content: error ? `${brief}\n\nTon code précédent a échoué : ${error}\nCorrige-le.` : brief }],
       });
-      await recordAiUsage("free_scenes", response, now);
+      // A mission's code is billed to the mission (its cost, production-mission.v1), a stored brand's to that brand.
+      await recordAiUsage("free_scenes", response, now, input.attribution);
       if (response.stop_reason === "refusal" || response.stop_reason === "max_tokens") return { ok: false, error: "Code de la scène libre inexploitable." };
       const text = response.content.filter((b): b is Anthropic.TextBlock => b.type === "text").map((b) => b.text).join("");
       const code = String((JSON.parse(text) as { code?: unknown }).code ?? "");
@@ -113,10 +114,25 @@ export async function codeFreeScene(input: { scene: Extract<Scene, { type: "free
   return { ok: false, error: `La scène libre reste sur son gabarit : ${error}` };
 }
 
+/**
+ * Who pays for a video's free plans (recette 16/12): a mission's video bills
+ * its mission (cost of production-mission.v1), a stored brand's video its
+ * brand, as the other AI calls made for them; our own videos, nobody.
+ */
+async function attributionOf(id: number, row: { kind: string; brandVersionId: number | null }): Promise<AiAttribution | undefined> {
+  if (row.kind !== "ext") return undefined;
+  const mission = await prisma.productionMission.findUnique({ where: { animationId: id }, select: { missionId: true, targetBrand: true } });
+  if (mission) return { brand: mission.targetBrand, mission: mission.missionId };
+  if (!row.brandVersionId) return undefined;
+  const v = await prisma.brandVersion.findUnique({ where: { id: row.brandVersionId }, select: { brand: { select: { brandId: true } } } });
+  return v ? { brand: v.brand.brandId, mission: `brand-${v.brand.brandId}` } : undefined;
+}
+
 /** Writes the code of every free plan of a video that has none yet; the others keep theirs. A plan without code is drawn by its template. */
 export async function ensureFreeCode(id: number, now = new Date()): Promise<{ coded: number; failed: string[] }> {
-  const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { storyboard: true, format: true, kind: true, title: true } });
+  const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { storyboard: true, format: true, kind: true, title: true, brandVersionId: true } });
   if (!row) return { coded: 0, failed: [] };
+  const attribution = await attributionOf(id, row);
   const parsed = storyboardSchema.safeParse(JSON.parse(row.storyboard));
   if (!parsed.success) return { coded: 0, failed: [] };
   const format = (row.format in MOTION_FORMATS ? row.format : "vertical") as MotionFormat;
@@ -126,7 +142,7 @@ export async function ensureFreeCode(id: number, now = new Date()): Promise<{ co
   const failed: string[] = [];
   for (const [i, sc] of scenes.entries()) {
     if (sc.type !== "free" || sc.code) continue;
-    const r = await codeFreeScene({ scene: sc, format, brand }, now);
+    const r = await codeFreeScene({ scene: sc, format, brand, ...(attribution ? { attribution } : {}) }, now);
     if (r.ok) {
       scenes[i] = { ...sc, code: r.code };
       coded++;

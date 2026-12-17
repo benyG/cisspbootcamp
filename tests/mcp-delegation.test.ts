@@ -73,11 +73,13 @@ describe("delegation rules", () => {
     expect(decider(k, d, { stopped: false, autoToday: 3 })).toMatchObject({ level: "ben", reason: expect.stringContaining("Plafond") });
   });
 
-  it("« Avec mon oui » ignores the daily quota and needs the link validation on (the general stop revokes its open validations)", () => {
+  it("« Avec mon oui » ignores the daily quota, stops with the general stop, and needs the code validation on", () => {
     const d = resolveDelegation({ levels: { email: "ben_chat" }, dailyCap: 1 });
-    expect(decider("email", d, { stopped: true, autoToday: 9, approval: "on" })).toEqual({ level: "ben_chat", reason: null });
+    expect(decider("email", d, { stopped: false, autoToday: 9, approval: "on" })).toEqual({ level: "ben_chat", reason: null });
+    expect(decider("email", d, { stopped: true, autoToday: 0, approval: "on" })).toMatchObject({ level: "ben", reason: expect.stringContaining("Arrêt général") });
     expect(decider("email", d, { stopped: false, autoToday: 0, approval: "off" })).toMatchObject({ level: "ben", reason: expect.stringContaining("non activée") });
     expect(decider("email", d, { stopped: false, autoToday: 0 })).toMatchObject({ level: "ben" });
+    expect(decider("email", d, { stopped: false, autoToday: 0, approval: "locked" })).toMatchObject({ level: "ben", reason: expect.stringContaining("verrouillée") });
   });
 
   it("a request's own ceiling lowers its kind's level, never raises it", () => {
@@ -137,11 +139,12 @@ describe("applyDelegation", () => {
     expect(decide.decideRequest).not.toHaveBeenCalled();
   });
 
-  it("« Avec mon oui » leaves it pending for Ben's code, even under the general stop", async () => {
+  it("« Avec mon oui » leaves it pending for Ben's code, whatever today's quota; the general stop sends it to his click", async () => {
     settings({ email: "ben_chat" }, 1);
-    guard.stopped = true;
     db.mcpRequest.count.mockResolvedValue(9);
     expect(await applyDelegation(req("email"), now)).toEqual({ by: "ben_chat", note: null });
+    guard.stopped = true;
+    expect(await applyDelegation(req("email"), now)).toMatchObject({ by: "ben", note: expect.stringContaining("Arrêt général") });
     expect(decide.decideRequest).not.toHaveBeenCalled();
   });
 

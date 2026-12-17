@@ -23,8 +23,6 @@ import type { OpResult } from "./leads";
 export async function setGuardrailsStopped(stopped: boolean, now = new Date()): Promise<OpResult> {
   const g = await loadGuardrails();
   await saveGuardrails({ ...g, stopped, stoppedAt: stopped ? now.toISOString() : null });
-  // The emergency stop also revokes the validations Ben has not given yet (docs/VALIDATION-CONVERSATION.md §3).
-  if (stopped) await (await import("@/lib/mcp/approval")).revokeOpenChallenges(now).catch(() => 0);
   return { ok: true, message: stopped ? "Arrêt général : plus aucun envoi automatique (le rapport du lundi continue)." : "Arrêt général levé : les automatisations allumées reprennent." };
 }
 

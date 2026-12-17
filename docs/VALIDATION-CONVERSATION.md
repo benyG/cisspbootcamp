@@ -1,6 +1,6 @@
-# Délégation à quatre niveaux et validation par Ben
+# Délégation à quatre niveaux et validation par Ben dans la conversation
 
-Spécification d'évolution, 16 décembre 2026. **Révisée le 17 décembre 2026** après la revue de sécurité de #198 : la validation par code TOTP relayé par l'agent est retirée et remplacée par la validation sur lien (§3). Les sections 1, 2 et 4 restent valables ; §3, §6 et §7 décrivent la version en service.
+Spécification d'évolution, 16 décembre 2026. À implémenter par Claude Code.
 Fichiers concernés : `lib/mcp/delegation.ts`, `lib/mcp/delegation-server.ts`,
 `lib/mcp/prepare.ts`, `lib/mcp/requests.ts`, `lib/mcp/tools-request.ts`,
 `app/admin/mcp/actions.ts`, la page Admin › Prise MCP › Délégation et
@@ -29,7 +29,7 @@ agents.
 |---|---|---|---|
 | 1 | `agent` (existe) | Agent seul | Exécuté dès la demande, journalisé. |
 | 2 | `checked` (existe) | Agent avec contrôle | L'agent validateur (`lib/mcp/validator.ts`) relit ; s'il approuve, c'est exécuté, sinon la demande attend Ben avec sa remarque. |
-| 3 | `ben_chat` (nouveau) | Avec mon oui | La demande attend Ben. L'agent la lui présente avec `request_approval` et lui donne un lien ; Ben lit le texte exact sur sa page d'admin et dit oui d'un clic ; l'exécution suit. Ben peut aussi toujours cliquer « Valider » dans Demandes. Désactivé tant que Ben ne l'active pas. |
+| 3 | `ben_chat` (nouveau) | Avec mon oui | La demande attend Ben. L'agent la lui présente dans la conversation ; Ben répond oui en donnant son code à 6 chiffres ; l'agent appelle `approve_request` et l'exécution suit, sans clic. Ben peut aussi toujours cliquer « Valider » dans l'admin. |
 | 4 | `ben` (existe) | Moi seul | La demande attend le clic de Ben dans Admin › Prise MCP › Demandes. Aucun code ne l'approuve. |
 
 Ordre, du plus surveillé au plus autonome : `ben` (0) < `ben_chat` (1) <
@@ -38,53 +38,126 @@ Ordre, du plus surveillé au plus autonome : `ben` (0) < `ben_chat` (1) <
 plus autonome autorisé » ; `chosenLevel` et `allowedLevels` gardent leur logique
 avec le nouveau rang. Valeur par défaut d'un type non réglé : `ben` (inchangé).
 
-## 3. Validation sur lien (révision du 17/12)
+## 3. Pourquoi un code, et pas un simple « oui »
 
-### 3.1 Pourquoi le code TOTP relayé est retiré
+Le site ne voit que l'appel de l'agent. Il ne peut pas distinguer « Ben a dit
+oui » de « l'agent affirme que Ben a dit oui ». Un « oui » relayé ne prouve donc
+rien et un agent pourrait valider à la place de Ben. Un code envoyé par e-mail
+ne suffit pas non plus : les agents de Ben lisent sa boîte Gmail.
 
-La revue de sécurité de #198 a relevé que :
-- le code à 6 chiffres transmis à l'agent était **générique** : rien ne le liait aux demandes réellement présentées à Ben ;
-- versions (`revisions`), empreintes (`summarySha`) et réponse de Ben (`benWords`) venaient **du même client** que le code ;
-- un agent qui détient un code valide pouvait donc faire exécuter d'autres demandes au niveau « Avec mon oui » dans la même fenêtre de 30 secondes.
+La preuve retenue est un **code TOTP à 6 chiffres** (application
+d'authentification sur le téléphone de Ben, type Google Authenticator), dont le
+secret n'existe que sur le serveur et sur ce téléphone. Ben le dit ou le tape
+dans la conversation, l'agent le transmet. Aucun agent ne peut le produire.
 
-Le code n'est plus jamais transmis à un agent. Le secret TOTP éventuellement enrôlé est supprimé par la migration `20261217090000_mcp_approval_challenges`.
+> **Révision du 17/12 (revue de direction sur #198).** Un code transmis par
+> l'agent est générique : il n'est pas lié cryptographiquement aux demandes
+> réellement présentées à Ben, et `revisions`, `summarySha` et la réponse citée
+> viennent du même client. Le code ne passe donc plus jamais par l'agent :
+> l'agent demande la validation avec les seuls numéros (`request_approval`), le
+> serveur fige versions et empreintes dans un challenge à usage unique, Ben lit
+> les demandes et tape son code sur une page de l'admin authentifiée, l'agent
+> reçoit un reçu opaque à usage unique (`approval_status`) et l'exécute
+> (`approve_request`). L'arrêt général suspend ce niveau ; un lot est prévalidé
+> en entier mais ses effets externes ne sont pas atomiques. Détail :
+> `docs/MCP.md`, « Validation par code ». Les §3.2 et §3.3 ci-dessous décrivent
+> la première version, remplacée.
 
-### 3.2 Le circuit
+### 3.1 Enrôlement (une fois, dans l'admin)
 
-1. **Présenter.** L'agent appelle `request_approval { requests: [{ id, revisions, summarySha }] }` (1 à 5 demandes). Le serveur vérifie, pour chaque demande, qu'elle est :
-   - en attente et non expirée ;
-   - à la version et au résumé présentés ;
-   - au niveau « Avec mon oui » ;
-   - non supervisée.
+- Nouvelle section « Validation dans la conversation » sur
+  Admin › Prise MCP › Délégation, accessible seulement avec la session Google
+  admin (`requireAdmin`).
+- « Activer » génère un secret, l'affiche une seule fois en QR code et en clair,
+  et demande un premier code pour confirmer. Le secret est chiffré au repos avec
+  `lib/crypto.ts` (clé tirée d'une variable d'environnement, jamais dans le
+  dépôt) dans `SiteSetting` (clé `mcp-approval-totp`).
+- « Réinitialiser » et « Désactiver » sont réservés à la session admin.
+  Désactivé : les types au niveau 3 se comportent comme le niveau 4.
+- Aucun outil MCP, aucune réponse, aucun journal ne contient le secret.
+- Bibliothèque : implémentation TOTP RFC 6238 maison avec `node:crypto` (HMAC-SHA1,
+  pas de 30 s, 6 chiffres), ou `otpauth` si la justification est écrite dans le
+  commit (CLAUDE.md : pas de dépendance lourde sans justification).
 
-   Sinon rien n'est ouvert. Il enregistre une validation (`mcp_approval_challenges`) : référence aléatoire de 24 caractères, numéros, types, versions, empreintes, empreinte commune `digest`, expiration à 30 minutes. Il renvoie le lien `/admin/mcp/validation/<réf>`.
-2. **Décider.** Ben ouvre le lien. La page est derrière sa connexion Google, comme toute l'admin : la référence n'est pas une autorisation. Il y lit chaque demande **telle qu'elle est maintenant**, puis valide ou refuse. Son oui ne s'exécute que si :
-   - la page affichait cette validation (même `digest`) ;
-   - la validation est ouverte et non expirée ;
-   - la validation sur lien est active et l'arrêt général n'est pas en place ;
-   - chaque demande est encore la version présentée. Si l'une a changé, rien ne s'exécute et la validation est close.
-3. **Une seule fois.** La validation est réservée par une mise à jour conditionnelle (ouverte, non expirée, même `digest`) : deux onglets, deux clics ou un rejeu n'exécutent rien deux fois. Chaque demande passe ensuite par `decideRequest`, qui la réserve sur sa version **et son texte exact**.
-4. **Retour à l'agent.** `approval_status` donne l'issue : en attente, validée (résultat de chaque demande et reçu `rcpt_…`), refusée, annulée ou expirée. Le reçu est un HMAC du serveur ; c'est une référence, pas une autorisation : aucun outil ne l'accepte. `cancel: true` retire une validation encore ouverte.
+### 3.2 Nouvel outil MCP `approve_request`
 
-### 3.3 Révocation et arrêt d'urgence
+Entrée :
 
-- « Désactiver » (Délégation) révoque toutes les validations ouvertes. « Tout révoquer » fait de même sans désactiver.
-- L'arrêt général des garde-fous révoque les validations ouvertes et en empêche de nouvelles. Ben valide alors demande par demande dans Demandes.
+```ts
+{
+  code: string,            // 6 chiffres, donné par Ben
+  requests: Array<{        // 1 à 5 demandes que Ben a approuvées ensemble
+    id: number,
+    revisions: number,     // la version lue à Ben
+    summarySha: string,    // sha256 du résumé lu à Ben
+  }>,
+  benWords: string,        // la réponse de Ben, citée telle quelle (max 500 caractères)
+}
+```
 
-### 3.4 Sémantique d'un lot
+Règles, toutes vérifiées côté serveur, dans une transaction :
 
-Valider plusieurs demandes ensemble est une **prévalidation**, pas une transaction : chacune s'exécute seule, dans l'ordre, et garde son résultat. Un e-mail parti ne se rattrape pas si la demande suivante échoue. La page de Ben et la réponse à l'agent le disent.
+1. Le client OAuth est autorisé en « lecture et actions » (pas `readOnly`, pas
+   « agrégats seulement »).
+2. La validation par code est activée et non verrouillée.
+3. Le code est valide pour le pas courant ou le précédent (±30 s), et ce pas
+   n'a jamais servi (`lastUsedStep` stocké). Un code sert une seule fois, pour
+   l'ensemble des demandes listées dans l'appel.
+4. Chaque demande est `pending`, non expirée, de `revisions` identique, et
+   `sha256(summary) === summarySha` : seule la version lue à Ben s'exécute.
+5. Le niveau choisi pour son type, au moment de l'appel, est exactement
+   `ben_chat`. Une demande au niveau 4 est refusée même avec un bon code.
+6. `humanReviewRequired` vrai (brouillon modifié par un superviseur) : refusé,
+   reste au clic de Ben.
+7. Erreur de code : compteur d'échecs. 5 échecs en 15 minutes verrouillent la
+   validation par code pour 30 minutes, écrivent une entrée au Journal
+   (`mcp_approval_locked`) et ajoutent une alerte dans `action_queue`.
+8. Tout bon : chaque demande passe par `decideRequest(id, true, now, "ben_chat",
+   revisions)`, le même chemin que le clic de Ben.
 
-### 3.5 Traçabilité et journaux
+Réponse : pour chaque demande, `statut` (`exécutée` ou `échec`) et le message du
+résultat, comme `prepare()` aujourd'hui.
 
-- `mcp_requests.approved_via` = `owner`, `approval_client_id` (l'application qui a présenté), `approval_summary_sha`. `approval_words` n'est plus rempli.
-- Journal : `mcp_approval_opened`, `mcp_request_approved_by_owner`, `mcp_approval_refused`, `mcp_approval_enabled`, `mcp_approval_disabled`.
-- Aucun code ni secret n'existe dans ce circuit : aucun ne peut se retrouver dans un journal, une réponse d'outil ou la télémétrie.
-- La file d'actions et le bulletin du matin signalent les validations ouvertes.
+`decideRequest` accepte le nouveau décideur `ben_chat` et le traite comme
+`ben` pour la garde `humanReviewRequired` (sauf la règle 6 ci-dessus, vérifiée
+avant). `autoDecidedToday` ne compte que `agent` et `validator` : une demande
+approuvée par Ben ne consomme pas le plafond du jour.
 
-### 3.6 Ce que renvoie `prepare()` au niveau 3
+L'arrêt général des garde-fous suspend les niveaux 1 et 2, pas le niveau 3 :
+c'est Ben qui décide.
 
-`statut: "attend le oui de Ben"`, `aLireABen`, `revisions`, `summarySha`, `rappel` (« présentez-la avec request_approval… ne demandez jamais de code »), `aValider`. `list_requests` donne aussi `niveau`, `revisions` et `summarySha` de chaque demande en attente.
+### 3.3 Ce que renvoie `prepare()` au niveau 3
+
+Pour un type au niveau `ben_chat`, la demande reste `pending` et la réponse
+contient :
+
+- `statut: "attend le oui de Ben"` ;
+- `aLireABen` : le résumé en une ou deux phrases, prêt à être dit à voix haute
+  (montant, personnes, date) ;
+- `revisions` et `summarySha`, à repasser à `approve_request` ;
+- `rappel` : « Lisez ce résumé à Ben. S'il est d'accord, demandez-lui son code
+  de validation à 6 chiffres et appelez approve_request. Sans code, rien n'est
+  fait. Il peut aussi valider dans l'admin. »
+- `aValider` : le lien de la demande dans l'admin, comme aujourd'hui.
+
+`list_requests` expose aussi `revisions`, `summarySha` et le niveau en vigueur
+pour chaque demande en attente, pour qu'un agent puisse reprendre une demande
+préparée plus tôt (comme la n°16).
+
+### 3.4 Traçabilité
+
+Nouvelles colonnes sur `McpRequest` (migration Prisma) :
+
+- `approvedVia` : `admin` | `code` (null tant que non approuvée par Ben) ;
+- `approvalClientId` : le client OAuth qui a transmis le code ;
+- `approvalSummarySha` : le sha du résumé approuvé ;
+- `approvalWords` : la réponse de Ben citée par l'agent (information, pas une preuve).
+
+`decidedBy` prend la valeur `ben_chat`, `decidedAt` l'heure. Une entrée
+`ActionLog` `mcp_request_approved_by_code` reprend l'id, le client, le sha et
+l'heure. Admin › Demandes affiche « Validée par Ben avec son code, via
+<client>, le <date> » et le texte exact du résumé approuvé. Le clic admin
+renseigne `approvedVia: "admin"`.
 
 ## 4. Classement des types
 
@@ -220,33 +293,32 @@ Délégation la liste des types descendus au niveau 3.
 8. **Identité sur les reçus** (`ops_business`) : niveau 2 ou 3 ?
    **Réponse : niveau 3.**
 
-## 6. Tests
+## 6. Tests à écrire (`tests/mcp-delegation.test.ts` et nouveaux)
 
-`tests/mcp-owner-approval.test.ts` couvre :
-- la validation désactivée ;
-- les identités lecture seule et agrégats ;
-- l'arrêt général ;
-- la liaison aux versions et empreintes, et une demande périmée ou supervisée, qui n'ouvre rien ;
-- l'absence de tout code dans les outils et le journal ;
-- l'exécution liée à la version et au texte exact, une seule fois ;
-- trois clics simultanés, qui donnent une seule exécution ;
-- une demande modifiée après sa présentation ;
-- l'expiration, le refus, la révocation, la désactivation et l'arrêt d'urgence ;
-- la sémantique de lot ;
-- le reçu opaque, lisible seulement par l'application qui a présenté.
-
-`tests/mcp-request.test.ts` vérifie :
-- la réservation de `decideRequest` (version et texte) ;
-- l'absence de ces outils pour les identités lecture seule et agrégats, et pour les agents internes ;
-- la disparition de `approve_request`.
+- Rang et plafonds : `ben_chat` placé entre `ben` et `checked` ; chaque type
+  enregistré a une politique ; aucun type financier ou de contact au-dessus de
+  `ben_chat`.
+- `approve_request` : bon code → exécution et traces remplies ; code faux →
+  refus et compteur ; même pas TOTP réutilisé → refus ; révision ou sha
+  différents → refus sans exécution ; type au niveau 4 → refus avec bon code ;
+  type au niveau 1 ou 2 → refus (rien à approuver) ; client `readOnly` →
+  refus ; 5 échecs → verrou 30 min et Journal ; `humanReviewRequired` → refus ;
+  validation par code désactivée → refus.
+- Une demande approuvée par code ne compte pas dans le plafond du jour.
+- L'agent validateur n'a aucun accès à `approve_request` ni au secret.
+- Le secret n'apparaît dans aucune réponse d'outil ni dans `ActionLog`.
+- Migration : un réglage stocké `agent` sur `email` est lu `ben_chat`.
 
 ## 7. Documentation
 
-`docs/MCP.md` (outils et section « Validation sur lien »), la consigne MCP du serveur et `docs/enterprise-integration/capabilities.v1.json` décrivent ce circuit.
+Mettre à jour `docs/MCP.md` (section délégation et nouvel outil) et la
+description MCP du serveur : « Au niveau Avec mon oui, lisez le résumé à Ben,
+demandez son code à 6 chiffres et appelez approve_request ; sans code, rien
+n'est fait. »
 
 ## 8. Hors périmètre
 
-- Aucune validation par un simple « oui » rapporté par un agent : seul le clic de Ben sur sa page compte.
-- Aucun code transmis à un agent, par aucun canal.
+- Aucune validation par un simple « oui » sans code.
+- Aucun envoi du code par e-mail ou SMS.
 - Pas de changement des niveaux 1 et 2 ni de l'agent validateur, hors
   plafonds.

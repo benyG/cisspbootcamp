@@ -166,7 +166,7 @@
       ]
     },
     {
-      "capability_id": "cisspbootcamp.mcp.owner_approval",
+      "capability_id": "cisspbootcamp.mcp.approve_by_code",
       "namespaces": [
         "cissp",
         "cc",
@@ -176,83 +176,53 @@
       "status": "tested",
       "transport": "mcp",
       "tool_name": "request_approval",
+      "related_tools": [
+        "approval_status",
+        "approve_request"
+      ],
       "endpoint": "POST /api/mcp",
       "input_schema": "lib/mcp/approve.ts#request_approval",
-      "output_schema": "lib/mcp/approve.ts#approval_status",
+      "output_schema": "lib/mcp/approve.ts#request_approval",
       "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
       "scopes": {
         "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
         "tool_level": "write",
         "client_mode": "lecture et actions uniquement (jamais lecture seule, identité agrégats, pilote ni agents internes)",
-        "additional_grant": "Validation sur lien activée par Ben (Admin › Prise MCP › Délégation) ; désactivée par défaut"
+        "additional_grant": "Validation par code activée par Ben (Admin › Prise MCP › Délégation, code TOTP)"
       },
       "read_or_write": "write",
       "side_effects": [
         {
+          "kind": "proposal",
+          "detail": "request_approval : à partir des seuls numéros de 1 à 5 demandes au niveau ben_chat, le serveur fige leur version et l'empreinte de leur résumé dans une validation à usage unique (15 min) et renvoie un lien vers une page de l'admin."
+        },
+        {
+          "kind": "none",
+          "detail": "Ben lit les demandes depuis la base et confirme sur cette page, dans sa session admin, avec son code TOTP : le code ne passe jamais par l'agent."
+        },
+        {
           "kind": "mutation",
-          "detail": "request_approval ouvre une validation liée aux numéros, versions et empreintes (sha256 du résumé) de 1 à 5 demandes au niveau ben_chat ; rien ne s'exécute. Ben valide ou refuse sur sa page d'admin authentifiée (/admin/mcp/validation/<réf>) ; son oui exécute chaque demande par decideRequest (decidedBy ben_chat, approved_via owner), réservée atomiquement sur sa version et son texte exact. approval_status renvoie l'issue et un reçu opaque."
+          "detail": "approval_status remet une seule fois un reçu opaque (stocké en sha256, 10 min) ; approve_request le consomme une fois et exécute chaque demande par decideRequest (decidedBy ben_chat, approved_via code), seulement dans la version figée."
         }
       ],
-      "idempotency": "Une validation sert une fois (réservation conditionnelle sur son état et son empreinte) ; chaque demande est réservée atomiquement (pending, version, texte) : rejouer ne réexécute rien.",
-      "rate_limit": "5 demandes au plus par validation ; une validation expire au bout de 30 minutes ; l'arrêt général et la désactivation révoquent les validations ouvertes.",
+      "idempotency": "Validation, reçu et demandes réservés atomiquement : un reçu rejoué ou deux confirmations simultanées n'exécutent rien deux fois.",
+      "rate_limit": "5 validations ouvertes par agent ; 5 codes faux en 15 minutes verrouillent la validation par code 30 minutes (alerte dans action_queue).",
       "approval_required": true,
       "evidence": [
         "lib/mcp/approve.ts",
+        "lib/mcp/approval-challenge.ts",
         "lib/mcp/approval.ts",
-        "app/admin/mcp/validation/[ref]/page.tsx",
-        "tests/mcp-owner-approval.test.ts",
-        "tests/mcp-request.test.ts"
+        "lib/totp.ts",
+        "app/admin/mcp/valider/[id]/page.tsx",
+        "tests/mcp-approve-request.test.ts",
+        "tests/mcp-approval.test.ts",
+        "tests/totp.test.ts"
       ],
       "known_limits": [
-        "Aucun code ni secret ne passe par l'agent : Ben décide sur sa page, derrière sa connexion Google.",
-        "Le reçu (rcpt_…) est une référence, pas une autorisation : aucun outil ne l'accepte.",
-        "Plusieurs demandes validées ensemble s'exécutent chacune seule, dans l'ordre : pas de tout-ou-rien.",
-        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
-      ]
-    },
-    {
-      "capability_id": "cisspbootcamp.mcp.owner_approval_status",
-      "namespaces": [
-        "cissp",
-        "cc",
-        "batisseur_formation",
-        "batisseur_entreprises"
-      ],
-      "status": "tested",
-      "transport": "mcp",
-      "tool_name": "approval_status",
-      "endpoint": "POST /api/mcp",
-      "input_schema": "lib/mcp/approve.ts#approval_status",
-      "output_schema": "lib/mcp/approve.ts#approval_status",
-      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
-      "scopes": {
-        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
-        "tool_level": "write",
-        "client_mode": "lecture et actions uniquement (jamais lecture seule, identité agrégats, pilote ni agents internes)",
-        "additional_grant": "Validation sur lien activée par Ben (Admin › Prise MCP › Délégation) ; désactivée par défaut"
-      },
-      "read_or_write": "write",
-      "side_effects": [
-        {
-          "kind": "mutation",
-          "detail": "Lit l'issue d'une validation ouverte par la même application (en attente, validée avec le résultat de chaque demande et un reçu opaque, refusée, annulée, expirée) ; cancel: true la retire tant qu'elle est en attente."
-        }
-      ],
-      "idempotency": "Lecture ; l'annulation ne vaut que pour une validation encore ouverte de la même application.",
-      "rate_limit": "5 demandes au plus par validation ; une validation expire au bout de 30 minutes ; l'arrêt général et la désactivation révoquent les validations ouvertes.",
-      "approval_required": false,
-      "evidence": [
-        "lib/mcp/approve.ts",
-        "lib/mcp/approval.ts",
-        "app/admin/mcp/validation/[ref]/page.tsx",
-        "tests/mcp-owner-approval.test.ts",
-        "tests/mcp-request.test.ts"
-      ],
-      "known_limits": [
-        "Aucun code ni secret ne passe par l'agent : Ben décide sur sa page, derrière sa connexion Google.",
-        "Le reçu (rcpt_…) est une référence, pas une autorisation : aucun outil ne l'accepte.",
-        "Plusieurs demandes validées ensemble s'exécutent chacune seule, dans l'ordre : pas de tout-ou-rien.",
-        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+        "Aucun outil ne reçoit ni ne renvoie le code de Ben ; le secret TOTP n'apparaît dans aucune réponse ni aucun journal.",
+        "Un lot est vérifié en entier avant que le code serve, puis chaque demande s'exécute à part : un effet externe déjà produit n'est pas annulé si la suivante échoue.",
+        "L'arrêt général, une révocation par Ben ou la désactivation du code arrêtent chaque étape.",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès), sans reçu."
       ]
     },
     {
@@ -274,7 +244,7 @@
         "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
         "tool_level": "request",
         "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
-        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (l'agent présente la demande avec request_approval ; Ben dit oui sur sa page d'admin authentifiée, validation liée aux versions et empreintes), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (Ben dit oui avec son code TOTP relayé par approve_request), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
         "additional_grant": null
       },
       "read_or_write": "request",
@@ -318,7 +288,7 @@
       "auth": "Session admin Auth.js (ADMIN_EMAIL) dans Admin › Prise MCP › Demandes ; ou délégation (agent / validateur) appliquée par lib/mcp/delegation-server.ts.",
       "scopes": {
         "decider": "ben | validator | agent",
-        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (l'agent présente la demande avec request_approval ; Ben dit oui sur sa page d'admin authentifiée, validation liée aux versions et empreintes), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout."
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (Ben dit oui avec son code TOTP relayé par approve_request), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout."
       },
       "read_or_write": "write",
       "side_effects": [
@@ -462,7 +432,7 @@
       "side_effects": [
         {
           "kind": "mutation",
-          "detail": "Passe une demande en attente au statut rejected (decidedBy agent_refusal), avec la raison dans result ; rien n'est exécuté. Journal actions_log mcp_request_refused_by_agent."
+          "detail": "Passe une demande en attente au statut rejected (decidedBy agent_refusal), avec la raison dans result ; rien n'est exécuté. Journal actions_log (« Demande refusée par un agent »)."
         }
       ],
       "idempotency": "Mise à jour conditionnelle (statut pending, non expirée) : un second refus ou une décision entre-temps est refusé sans effet.",
@@ -731,7 +701,7 @@
         "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
         "tool_level": "request",
         "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
-        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (l'agent présente la demande avec request_approval ; Ben dit oui sur sa page d'admin authentifiée, validation liée aux versions et empreintes), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (Ben dit oui avec son code TOTP relayé par approve_request), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
         "additional_grant": null
       },
       "read_or_write": "request",
@@ -923,7 +893,7 @@
         "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
         "tool_level": "request",
         "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
-        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (l'agent présente la demande avec request_approval ; Ben dit oui sur sa page d'admin authentifiée, validation liée aux versions et empreintes), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (Ben dit oui avec son code TOTP relayé par approve_request), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
         "additional_grant": null
       },
       "read_or_write": "request",
@@ -1007,7 +977,7 @@
         "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
         "tool_level": "request",
         "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
-        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (l'agent présente la demande avec request_approval ; Ben dit oui sur sa page d'admin authentifiée, validation liée aux versions et empreintes), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (Ben dit oui avec son code TOTP relayé par approve_request), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
         "additional_grant": null
       },
       "read_or_write": "request",
@@ -1069,7 +1039,7 @@
         "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
         "tool_level": "request",
         "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
-        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (l'agent présente la demande avec request_approval ; Ben dit oui sur sa page d'admin authentifiée, validation liée aux versions et empreintes), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (Ben dit oui avec son code TOTP relayé par approve_request), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
         "additional_grant": null
       },
       "read_or_write": "request",
@@ -1144,7 +1114,7 @@
         "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
         "tool_level": "request",
         "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
-        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (l'agent présente la demande avec request_approval ; Ben dit oui sur sa page d'admin authentifiée, validation liée aux versions et empreintes), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (Ben dit oui avec son code TOTP relayé par approve_request), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
         "additional_grant": null
       },
       "read_or_write": "request",
@@ -1219,7 +1189,7 @@
         "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
         "tool_level": "request",
         "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
-        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (l'agent présente la demande avec request_approval ; Ben dit oui sur sa page d'admin authentifiée, validation liée aux versions et empreintes), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (Ben dit oui avec son code TOTP relayé par approve_request), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
         "additional_grant": null
       },
       "read_or_write": "request",
@@ -1277,7 +1247,7 @@
         "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
         "tool_level": "request",
         "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
-        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (l'agent présente la demande avec request_approval ; Ben dit oui sur sa page d'admin authentifiée, validation liée aux versions et empreintes), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (Ben dit oui avec son code TOTP relayé par approve_request), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
         "additional_grant": null
       },
       "read_or_write": "request",
@@ -1369,7 +1339,7 @@
         "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
         "tool_level": "request",
         "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
-        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (l'agent présente la demande avec request_approval ; Ben dit oui sur sa page d'admin authentifiée, validation liée aux versions et empreintes), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (Ben dit oui avec son code TOTP relayé par approve_request), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
         "additional_grant": null
       },
       "read_or_write": "request",
@@ -1422,7 +1392,7 @@
         "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
         "tool_level": "request",
         "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
-        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (l'agent présente la demande avec request_approval ; Ben dit oui sur sa page d'admin authentifiée, validation liée aux versions et empreintes), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (Ben dit oui avec son code TOTP relayé par approve_request), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
         "additional_grant": null
       },
       "read_or_write": "request",
@@ -1477,7 +1447,7 @@
         "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
         "tool_level": "request",
         "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
-        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (l'agent présente la demande avec request_approval ; Ben dit oui sur sa page d'admin authentifiée, validation liée aux versions et empreintes), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (Ben dit oui avec son code TOTP relayé par approve_request), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
         "additional_grant": null
       },
       "read_or_write": "request",
@@ -1533,7 +1503,7 @@
         "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
         "tool_level": "request",
         "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
-        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (l'agent présente la demande avec request_approval ; Ben dit oui sur sa page d'admin authentifiée, validation liée aux versions et empreintes), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (Ben dit oui avec son code TOTP relayé par approve_request), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
         "additional_grant": null
       },
       "read_or_write": "request",
@@ -1593,7 +1563,7 @@
         "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
         "tool_level": "request",
         "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
-        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (l'agent présente la demande avec request_approval ; Ben dit oui sur sa page d'admin authentifiée, validation liée aux versions et empreintes), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (Ben dit oui avec son code TOTP relayé par approve_request), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
         "additional_grant": null
       },
       "read_or_write": "request",
@@ -1645,7 +1615,7 @@
         "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
         "tool_level": "request",
         "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
-        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (l'agent présente la demande avec request_approval ; Ben dit oui sur sa page d'admin authentifiée, validation liée aux versions et empreintes), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (Ben dit oui avec son code TOTP relayé par approve_request), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
         "additional_grant": null
       },
       "read_or_write": "request",
@@ -1705,7 +1675,7 @@
         "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
         "tool_level": "request",
         "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
-        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (l'agent présente la demande avec request_approval ; Ben dit oui sur sa page d'admin authentifiée, validation liée aux versions et empreintes), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (Ben dit oui avec son code TOTP relayé par approve_request), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
         "additional_grant": null
       },
       "read_or_write": "request",
@@ -2050,7 +2020,7 @@
         "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
         "tool_level": "request",
         "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
-        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (l'agent présente la demande avec request_approval ; Ben dit oui sur sa page d'admin authentifiée, validation liée aux versions et empreintes), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (Ben dit oui avec son code TOTP relayé par approve_request), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
         "additional_grant": null
       },
       "read_or_write": "request",
@@ -2148,7 +2118,7 @@
         "tool_level": "request",
         "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
         "additional_grant": null,
-        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (l'agent présente la demande avec request_approval ; Ben dit oui sur sa page d'admin authentifiée, validation liée aux versions et empreintes), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout."
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (Ben dit oui avec son code TOTP relayé par approve_request), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout."
       },
       "read_or_write": "request",
       "side_effects": [
@@ -2436,7 +2406,7 @@
         "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
         "tool_level": "request",
         "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
-        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (l'agent présente la demande avec request_approval ; Ben dit oui sur sa page d'admin authentifiée, validation liée aux versions et empreintes), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (Ben dit oui avec son code TOTP relayé par approve_request), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
         "additional_grant": null
       },
       "read_or_write": "request",
@@ -2492,7 +2462,7 @@
         "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
         "tool_level": "request",
         "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
-        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (l'agent présente la demande avec request_approval ; Ben dit oui sur sa page d'admin authentifiée, validation liée aux versions et empreintes), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (Ben dit oui avec son code TOTP relayé par approve_request), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
         "additional_grant": null
       },
       "read_or_write": "request",
@@ -2648,7 +2618,7 @@
         "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
         "tool_level": "request",
         "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
-        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (l'agent présente la demande avec request_approval ; Ben dit oui sur sa page d'admin authentifiée, validation liée aux versions et empreintes), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (Ben dit oui avec son code TOTP relayé par approve_request), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
         "additional_grant": null
       },
       "read_or_write": "request",
@@ -2714,7 +2684,7 @@
         "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
         "tool_level": "request",
         "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
-        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (l'agent présente la demande avec request_approval ; Ben dit oui sur sa page d'admin authentifiée, validation liée aux versions et empreintes), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (Ben dit oui avec son code TOTP relayé par approve_request), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
         "additional_grant": null
       },
       "read_or_write": "request",
@@ -2765,7 +2735,7 @@
         "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
         "tool_level": "request",
         "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
-        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (l'agent présente la demande avec request_approval ; Ben dit oui sur sa page d'admin authentifiée, validation liée aux versions et empreintes), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (Ben dit oui avec son code TOTP relayé par approve_request), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
         "additional_grant": null
       },
       "read_or_write": "request",
@@ -2818,7 +2788,7 @@
         "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
         "tool_level": "request",
         "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
-        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (l'agent présente la demande avec request_approval ; Ben dit oui sur sa page d'admin authentifiée, validation liée aux versions et empreintes), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (Ben dit oui avec son code TOTP relayé par approve_request), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
         "additional_grant": null
       },
       "read_or_write": "request",
@@ -2999,7 +2969,7 @@
         "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
         "tool_level": "request",
         "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
-        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (l'agent présente la demande avec request_approval ; Ben dit oui sur sa page d'admin authentifiée, validation liée aux versions et empreintes), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (Ben dit oui avec son code TOTP relayé par approve_request), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
         "additional_grant": null
       },
       "read_or_write": "request",
@@ -3049,7 +3019,7 @@
         "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
         "tool_level": "request",
         "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
-        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (l'agent présente la demande avec request_approval ; Ben dit oui sur sa page d'admin authentifiée, validation liée aux versions et empreintes), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (Ben dit oui avec son code TOTP relayé par approve_request), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
         "additional_grant": null
       },
       "read_or_write": "request",
@@ -3105,7 +3075,7 @@
         "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
         "tool_level": "request",
         "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
-        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (l'agent présente la demande avec request_approval ; Ben dit oui sur sa page d'admin authentifiée, validation liée aux versions et empreintes), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
+        "delegation": "Délégation par type de demande (lib/mcp/delegation.ts) : ben (Ben valide dans l'admin), ben_chat (Ben dit oui avec son code TOTP relayé par approve_request), checked (agent validateur), agent (exécution immédiate, journalisée), toujours plafonnée par KIND_POLICY ; plafond quotidien de demandes décidées sans Ben (DEFAULT_DAILY_CAP = 20, MAX_DAILY_CAP = 200, ben_chat non compté) ; l'arrêt général des garde-fous renvoie checked et agent à Ben, pas ben_chat. Défaut : ben partout.",
         "additional_grant": null
       },
       "read_or_write": "request",

@@ -194,7 +194,7 @@ export const requestDeletion = defineTool({
 export const listRequests = defineTool({
   name: "list_requests",
   title: "Demandes en attente",
-  description: "Les demandes préparées pour Ben : en attente de validation, et les dernières traitées avec leur résultat (fait, échec, refusé, expiré). Pour chaque demande en attente : le niveau en vigueur (niveau), revisions et summarySha ; au niveau ben_chat (« Avec mon oui »), aLireABen à lire à Ben avant de lui demander son code pour approve_request. Pour chacune de vos demandes encore en attente : l'outil qui l'a préparée et ses arguments actuels (arguments). Pour la modifier quand Ben n'est pas d'accord sur un point, rappelez cet outil avec tous les arguments dans leur nouvelle version et replaces: <numéro de la demande> ; elle garde son numéro.",
+  description: "Les demandes préparées pour Ben : en attente de validation, et les dernières traitées avec leur résultat (fait, échec, refusé, expiré). Pour chaque demande en attente : le niveau en vigueur (niveau), revisions et summarySha ; au niveau ben_chat (« Avec mon oui »), aLireABen et la marche à suivre (request_approval, puis le lien à Ben). Pour chacune de vos demandes encore en attente : l'outil qui l'a préparée et ses arguments actuels (arguments). Pour la modifier quand Ben n'est pas d'accord sur un point, rappelez cet outil avec tous les arguments dans leur nouvelle version et replaces: <numéro de la demande> ; elle garde son numéro.",
   level: "read",
   input: z.object({ limit: z.number().int().min(1).max(50).default(20), status: z.enum(["pending", "all"]).default("all").describe("pending : seulement celles qui attendent Ben") }),
   run: async ({ limit, status }, { clientId, now }) => {
@@ -214,7 +214,7 @@ export const listRequests = defineTool({
           resume: mine ? r.summary : r.summary.split("\n").slice(1, 3).join(" · "),
           resultat: r.result, decidePar: r.decidedBy, note: r.reviewNote, creee: r.createdAt, decidee: r.decidedAt, expire: r.expiresAt,
           ...(r.revisions ? { modifications: r.revisions } : {}),
-          // What an agent needs to present it to Ben (request_approval, VALIDATION-CONVERSATION §3).
+          // What an agent needs to read it to Ben and relay his code (VALIDATION-CONVERSATION §3.3).
           ...(waiting.includes(r.id) ? { niveau: levels.get(r.id) ?? "ben", revisions: r.revisions, summarySha: summarySha(r.summary) } : {}),
           ...(waiting.includes(r.id) && levels.get(r.id) === "ben_chat" ? { aLireABen: spokenSummary(r.summary), rappel: ASK_BEN } : {}),
           // What the agent needs to amend its own pending request.
@@ -228,14 +228,14 @@ export const listRequests = defineTool({
 export const delegationSettings = defineTool({
   name: "delegation_settings",
   title: "Délégation (lecture)",
-  description: "Ce que Ben vous a délégué : pour chaque type de demande, qui décide (ben = Ben valide dans l'admin ; ben_chat = vous présentez la demande à Ben avec request_approval et il dit oui sur sa page d'admin ; checked = l'agent validateur relit et, s'il approuve, c'est fait ; agent = fait dès la demande), si la validation sur lien est active, le plafond de demandes décidées sans Ben par jour et combien sont déjà passées aujourd'hui. Lecture seule : seul Ben change la délégation, dans Admin › Prise MCP › Délégation. L'arrêt général des garde-fous suspend checked et agent, pas ben_chat.",
+  description: "Ce que Ben vous a délégué : pour chaque type de demande, qui décide (ben = Ben valide dans l'admin ; ben_chat = vous demandez sa validation (request_approval) et Ben confirme sur une page de l'admin avec son code ; checked = l'agent validateur relit et, s'il approuve, c'est fait ; agent = fait dès la demande), si la validation par code est active, le plafond de demandes décidées sans Ben par jour et combien sont déjà passées aujourd'hui. Lecture seule : seul Ben change la délégation, dans Admin › Prise MCP › Délégation. L'arrêt général des garde-fous suspend ben_chat, checked et agent.",
   level: "read",
   input: z.object({}),
   run: async (_args, { now }) => {
-    const [settings, guardrails, today, approval] = await Promise.all([loadDelegation(), loadGuardrails(), autoDecidedToday(now), approvalStatus()]);
+    const [settings, guardrails, today, approval] = await Promise.all([loadDelegation(), loadGuardrails(), autoDecidedToday(now), approvalStatus(now)]);
     return {
       suspendue: guardrails.stopped,
-      validationSurLien: approval.state === "on" ? "active" : "désactivée (ben_chat se comporte comme ben)",
+      validationParCode: approval.state === "on" ? "active" : approval.state === "locked" ? "verrouillée" : "désactivée (ben_chat se comporte comme ben)",
       plafondParJour: settings.dailyCap,
       decideesSansBenAujourdhui: today,
       types: REQUEST_KINDS.map((k) => ({ type: k, libelle: KIND_LABEL[k] ?? k, niveau: chosenLevel(k, settings), maximum: policyOf(k).max })),

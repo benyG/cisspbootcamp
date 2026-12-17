@@ -29,11 +29,13 @@ const STATUS: Record<string, { label: string; style: string }> = {
 export default async function McpRequestsPage({ searchParams }: { searchParams: Promise<{ ok?: string; erreur?: string }> }) {
   const { ok, erreur } = await searchParams;
   await expireRequests();
-  const [pending, recent] = await Promise.all([
+  const [pending, recent, asked] = await Promise.all([
     prisma.mcpRequest.findMany({ where: { status: "pending" }, orderBy: { createdAt: "asc" } }),
     prisma.mcpRequest.findMany({ where: { status: { not: "pending" } }, orderBy: { createdAt: "desc" }, take: 15 }),
+    // Validations an agent asked for, still open: one link each (Avec mon oui).
+    prisma.mcpApprovalChallenge.findMany({ where: { status: "pending", expiresAt: { gt: new Date() } }, orderBy: { createdAt: "asc" }, select: { id: true, clientName: true, requests: true, expiresAt: true } }).catch(() => []),
   ]);
-  // Who relayed Ben's code, by name (§3.4); the level in force for each waiting request.
+  // Which agent asked for Ben's code validation, by name (§3.4); the level in force for each waiting request.
   const relayIds = [...new Set(recent.flatMap((r) => (r.approvalClientId ? [r.approvalClientId] : [])))];
   const [relays, levels] = await Promise.all([
     relayIds.length ? prisma.mcpClient.findMany({ where: { clientId: { in: relayIds } }, select: { clientId: true, name: true } }).then((c) => new Map(c.map((x) => [x.clientId, x.name]))) : new Map<string, string>(),
@@ -49,6 +51,20 @@ export default async function McpRequestsPage({ searchParams }: { searchParams: 
       {ok && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{ok}</p>}
       {erreur && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{erreur}</p>}
 
+      {asked.length > 0 && (
+        <section className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm">
+          <h2 className="font-bold">Validations demandées par vos agents</h2>
+          <ul className="mt-2 grid gap-1.5">
+            {asked.map((c) => (
+              <li key={c.id} className="flex flex-wrap items-center justify-between gap-2">
+                <span>{c.clientName} · {Array.isArray(c.requests) ? `${c.requests.length} demande${c.requests.length > 1 ? "s" : ""}` : ""} · jusqu’à {when.format(c.expiresAt)} UTC</span>
+                <Link href={`/admin/mcp/valider/${c.id}`} className="rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-white">Ouvrir</Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {pending.length === 0 ? (
         <p className="mt-5 rounded-xl border border-line bg-white p-4 text-sm text-muted">Aucune demande en attente.</p>
       ) : (
@@ -59,7 +75,7 @@ export default async function McpRequestsPage({ searchParams }: { searchParams: 
               <li key={r.id} className="rounded-xl border border-line border-l-4 border-l-amber-400 bg-white p-4">
                 <p className="text-xs font-semibold tracking-wide text-muted uppercase">N°{r.id} · {title} · {r.clientName} · {when.format(r.createdAt)}{r.revisions ? ` · modifiée ${r.revisions} fois` : ""}</p>
                 <p className="mt-2 text-sm whitespace-pre-line break-words">{lines.join("\n")}</p>
-                {levels.get(r.id) === "ben_chat" && !r.humanReviewRequired && <p className="mt-2 text-xs font-semibold text-accent-ink">Avec mon oui : votre agent peut vous la présenter avec un lien vers votre admin. Vous pouvez aussi valider ici.</p>}
+                {levels.get(r.id) === "ben_chat" && !r.humanReviewRequired && <p className="mt-2 text-xs font-semibold text-accent-ink">Avec mon oui : votre agent peut vous envoyer un lien pour la valider avec votre code. Vous pouvez aussi valider ici.</p>}
                 {r.humanReviewRequired && <p className="mt-2 text-xs font-semibold text-amber-900">Validation humaine obligatoire (modifiée par vous ou supervisée).</p>}
                 {r.reviewNote && <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs whitespace-pre-line text-amber-900">{r.reviewNote}</p>}
                 {editing.has(r.id) && (
@@ -107,7 +123,7 @@ export default async function McpRequestsPage({ searchParams }: { searchParams: 
                   <span className={"mt-0.5 shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold uppercase " + s.style}>{s.label}</span>
                   <span className="min-w-0">N°{r.id} · {KIND_LABEL[r.kind] ?? r.kind} · {r.summary.split("\n")[1] ?? ""}{r.decidedBy === "ben_chat" ? (
                     <span className="block text-xs font-semibold text-accent-ink">
-                      Validée par Ben {r.approvedVia === "owner" ? "sur sa page" : "avec son code"}, présentée par {relays.get(r.approvalClientId ?? "") ?? r.approvalClientId ?? "un agent"}, le {r.decidedAt ? when.format(r.decidedAt) : ""} UTC
+                      Validée par Ben avec son code dans l’admin, à la demande de {relays.get(r.approvalClientId ?? "") ?? r.approvalClientId ?? "un agent"}, le {r.decidedAt ? when.format(r.decidedAt) : ""} UTC
                       <details className="font-normal text-ink-2"><summary className="cursor-pointer">Texte exact approuvé{r.approvalWords ? " et réponse citée" : ""}</summary><span className="block whitespace-pre-line">{r.summary}</span>{r.approvalWords && <span className="mt-1 block italic">« {r.approvalWords} » (cité par l’agent)</span>}</details>
                     </span>
                   ) : r.decidedBy && r.decidedBy !== "ben" && <span className="block text-xs font-semibold text-accent-ink">{r.decidedBy === "agent_refusal" ? "Refusée par un agent" : `Décidée par ${r.decidedBy === "agent" ? "l’agent (délégation)" : "l’agent validateur (délégation)"}`}</span>}{r.result && <span className="block text-xs text-muted">{r.result}</span>}</span>
