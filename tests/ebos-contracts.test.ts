@@ -11,7 +11,7 @@ import { CATALOG, PROVIDER, TRANSITIONS, canTransition, missionProblems, product
 
 /**
  * Interoperability with the canonical EBOS contracts (services_examboot-ops
- * contracts/production/, commit 2fe5d3cb, vendored in contracts/ebos/):
+ * contracts/production/, commit 86412773, catalogue 1.1.0, vendored in contracts/ebos/):
  * the files are the pinned ones, the fingerprint is EBOS's and CTFFactory's
  * (Python json.dumps sort_keys, compact, ensure_ascii False), the zod
  * mirrors give the same verdicts as EBOS's validator (Draft 2020-12) on the
@@ -27,16 +27,19 @@ const now = new Date("2026-12-15T10:00:00Z");
 
 describe("vendored EBOS contracts", () => {
   it("are byte for byte the pinned files", () => {
-    expect(pin.commit).toBe("2fe5d3cb");
+    expect(pin.commit).toBe("86412773");
+    expect((read("contracts/ebos/capability-catalog.v1.json") as { version: string }).version).toBe("1.1.0");
     for (const file of pin.files) {
       const sha = createHash("sha256").update(readFileSync(`contracts/ebos/${file}`)).digest("hex");
       expect(sha, file).toBe(pin.sha256[file]);
     }
   });
 
-  it("declare this platform the provider of video_motion for ctffactory", () => {
+  it("declare this platform the provider of video_motion for ctffactory and examboot, never for its own brands", () => {
     const entry = CATALOG.capabilities.find((c) => c.capability === "video_motion" && c.provider.product === PROVIDER.product && c.provider.tool === PROVIDER.tool);
-    expect(entry?.serves).toContain("ctffactory");
+    expect(entry?.serves).toEqual(["ctffactory", "examboot"]);
+    expect(entry?.serves).not.toContain("cissp");
+    expect(entry?.serves).not.toContain("ia");
     expect(TRANSITIONS.requested).toEqual(["awaiting_validation", "rejected", "expired"]);
     expect(canTransition("awaiting_validation", "requested")).toBe(false);
   });
