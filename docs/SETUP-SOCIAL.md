@@ -34,3 +34,10 @@ Ce document liste ce qu'il faut configurer côté serveur. La configuration dét
 - Chaque réseau reçoit la vidéo et son texte (titre et description YouTube, légende Instagram, légende TikTok, crédits des images, chapitres d'une vidéo longue).
 - Résultat par réseau, visible sur la page de la vidéo : publiée (avec le lien quand le réseau le donne), ou l'erreur.
 - État final : publiée, publiée en partie, ou échec. Le cron de rappels retente seulement les réseaux en échec, trois passages au plus, et une alerte part à Ben en cas d'échec.
+
+## Registre des comptes (étape 1, 16/12)
+
+Admin › Marques › Registre des comptes de publication liste chaque compte connecté, avec sa marque propriétaire ou « Plateforme », son mode (local pour tous) et les autres marques autorisées à y publier.
+
+- **Comptes de la plateforme** (LinkedIn, Page Facebook et son Instagram) : CISSP et Bâtisseur IA, qui les utilisent déjà, sont « à confirmer ». Autorisez ou refusez chaque marque.
+- **Effet de vos choix** : ils sont enregistrés et journalisés. Ils ne s'appliquent à la publication qu'à partir de l'étape 2 (voir `docs/EBOS-PUBLICATION-AUDIT-FORMATIONS.md`).
