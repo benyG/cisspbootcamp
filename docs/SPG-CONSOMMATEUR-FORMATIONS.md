@@ -30,7 +30,8 @@ Cette directive prévaut sur les parties fédérées de `docs/EBOS-PUBLICATION-A
 
 | Interrupteur du compte | Effet |
 |---|---|
-| Compte absent du registre | Comme avant le registre, sauf si le connecteur est arrêté |
+| Compte absent du registre | **Migration explicite** : la passerelle inscrit d'abord les comptes connectés et leurs usages d'avant le registre comme autorisations « proposées » (visibles, journalisées, refusables par Ben), puis décide d'après le registre. Compte toujours inconnu : refus |
+| Registre illisible (base injoignable, table absente) | **Refus certain** (fail-closed) : aucune publication sans le contrôle du registre |
 | `local` | Connecteur historique, sauf si Ben a refusé la marque, si le compte est déconnecté ou si le connecteur est arrêté |
 | `delegated`, `hybrid` | SPG seule. Tant qu'elle n'est pas activée : refus certain, rien ne part, **aucun repli local** |
 | `disabled` | Refus certain, rien ne part |
@@ -64,7 +65,9 @@ Ces connecteurs n'ont **aucune publication réelle observée sur 90 jours** (aud
   - `20261217110000_publishing_registry_local_only` : suppression de `buffer_channel_id` et de son index unique.
 - **Production** : aucune de ces migrations n'y est appliquée (#207 n'est pas fusionnée). À la fusion, les deux s'appliquent dans l'ordre. Aucune donnée existante n'est touchée.
 - **Base de prévisualisation isolée** : elle a déjà les tables (ancienne étape 1). La nouvelle migration y retire la colonne : vérifié sur MariaDB.
-- **Retour arrière** : la colonne et les tables ne sont lues par aucun chemin hors du registre local. Le comportement de publication revient à celui d'avant si le registre est vide ou illisible : `gate.ts` reste sur « comme avant », sauf pour un connecteur arrêté.
+- **Politique de migration (17/12)** : aucun passage implicite. À la première publication sur un compte absent du registre, `syncRegistry()` l'inscrit. Les usages légitimes d'avant le registre deviennent des autorisations « proposées » (CISSP et Bâtisseur IA sur les comptes de la plateforme, y compris le repli Instagram de CISSP ; chaque marque sur ses propres comptes). Ben les voit dans Admin › Marques et peut les refuser. Un refus n'est jamais écrasé par une synchronisation.
+- **Fail-closed** : un registre illisible refuse toute publication, ce qui empêche tout contournement d'un refus ou d'une autorisation. Conséquence : si la base ne répond pas, les posts programmés passent en échec certain, avec la raison et une alerte à Ben, comme tout échec, sans jamais être notés « incertains ».
+- **Retour arrière** : revenir au commit précédent de ce port, sans changer de schéma.
 - **Bascule vers la SPG** (plus tard, autorisée par la direction) : compte par compte, `local` → `delegated`. Elle exige un rapprochement préalable des publications en cours. La SPG garde le journal et les résultats.
 
 ## 5. État et prochaines actions

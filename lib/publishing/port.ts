@@ -9,14 +9,18 @@ import { type Grant, PLATFORM_OWNER, type PublishingNetwork, type RegistryAccoun
  * goes out on and which authority executes it. Pure.
  *
  * One authority at a time, by the account's switch:
- * - local: this product's historical connector, as before the registry,
- *   unless Ben refused the brand there or the connector is stopped on this
+ * - local: this product's historical connector, when the registry allows
+ *   the brand there (owner, grant, or proposed legacy grant), unless Ben
+ *   refused it or the connector is stopped on this
  *   deployment (no active local mode for a stopped connector);
  * - delegated / hybrid: the SPG executes, never the local connector; refused
  *   while the SPG is not activated (contracts not pinned), never a fallback
  *   to local;
  * - disabled: nothing goes out.
- * An account the registry does not hold yet goes out locally, as before.
+ * Fail-closed: an account the registry does not hold is refused; the gate
+ * first records the connected accounts and their legacy uses as proposed
+ * grants (explicit migration policy, lib/publishing/gate.ts), so a legitimate
+ * local publication goes on, visible to Ben and revocable by him.
  * A refusal is a sure failure: nothing sent, never « uncertain ».
  * Nothing here publishes, and no token goes through it.
  */
@@ -53,7 +57,8 @@ export function routeFor(account: RegistryAccount | null, brandId: string, grant
     return opts.spgActive ? { route: "delegated", why: "Confiée à la SPG, seule à exécuter pour ce compte." } : { route: "refused", why: "Compte confié à la SPG, pas encore activée (contrats EBOS à épingler) : rien ne part en local." };
   }
   if (opts.stopped) return { route: "refused", why: opts.stopped };
-  if (!account) return { route: "local", why: "Compte pas encore au registre : publication comme avant le registre." };
+  // Fail-closed: every publication is decided by the registry (the gate records legacy uses first, as proposed grants).
+  if (!account) return { route: "refused", why: "Compte absent du registre des comptes." };
   const d = emitDecision(account, brandId, grants);
   return d.allowed ? { route: "local", why: d.why } : { route: "refused", why: d.why };
 }

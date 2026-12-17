@@ -41,6 +41,7 @@ Admin › Marques › Registre des comptes de publication liste les **comptes lo
 
 - **Comptes délégués** : ils sont gérés dans la passerelle centrale d'EBOS (SPG), avec leurs autorisations, Buffer et les quotas. Cette application les lira depuis la SPG, sans en garder de copie qui fasse autorité. Le mode délégué n'est pas activé (voir `docs/SPG-CONSOMMATEUR-FORMATIONS.md`).
 - **Connecteur arrêté** : si ce déploiement n'a pas la clé d'application d'un réseau (par exemple Meta ou TikTok), rien ne part en local sur ce réseau.
+- **Registre obligatoire** : chaque publication est décidée par le registre. Un compte nouvellement connecté y est inscrit automatiquement à la première publication, avec ses usages d'avant le registre en « à confirmer ». Si la base ne répond pas, rien ne part : la publication passe en échec, avec la raison, et vous êtes prévenu.
 
 - **Comptes de la plateforme** (LinkedIn, Page Facebook et son Instagram) : CISSP et Bâtisseur IA, qui les utilisent déjà, sont « à confirmer ». Autorisez ou refusez chaque marque.
 - **Effet de vos choix** : ils sont enregistrés et journalisés. Ils s'appliquent avant chaque publication (étape 2) : un partage que vous refusez, ou un compte coupé, n'envoie rien et la publication est notée en échec certain, avec la raison (voir `docs/EBOS-PUBLICATION-AUDIT-FORMATIONS.md` §9).

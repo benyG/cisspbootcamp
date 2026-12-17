@@ -18,10 +18,13 @@ vi.mock("@/lib/db", () => ({
     marketingAnimation: { findUnique: vi.fn(async () => ({ blobPathname: "motion/7.mp4" })), findMany: vi.fn(async () => [{ id: 7 }]) },
     longVideo: { findUnique: vi.fn(async () => null), findMany: vi.fn(async () => []) },
     actionLog: { create: vi.fn(async (a: unknown) => store.logs.push(a)) },
-    socialConnection: { findUnique: vi.fn(async () => null) },
-    publishingAccount: { findUnique: vi.fn(async ({ where }: { where: { ref: string } }) => ((store.account as { ref?: string } | null)?.ref === where.ref ? store.account : null)) },
+    // The brand connected its own accounts (Admin › Marques), Instagram included.
+    socialConnection: { findUnique: vi.fn(async () => ({ id: 1 })) },
+    // The registry as the explicit migration leaves it: each brand's own accounts; a test may set one account otherwise.
+    publishingAccount: { findUnique: vi.fn(async ({ where }: { where: { ref: string } }) => ((store.account as { ref?: string } | null)?.ref === where.ref ? store.account : { ref: where.ref, network: where.ref.split(":")[0], owner: where.ref.split(":")[1], mode: "local", present: true, grants: [] })) },
   },
 }));
+vi.mock("@/lib/publishing/server", () => ({ syncRegistry: vi.fn(async () => undefined) }));
 vi.mock("@/lib/integration-alerts-server", () => ({ reportIntegrationError: vi.fn(async () => undefined) }));
 vi.mock("@/lib/studio/publication-server", () => ({
   publicationOf: vi.fn(async () => (store.publication ? structuredClone(store.publication) : null)),

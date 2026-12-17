@@ -385,8 +385,9 @@ Les connecteurs eux-mêmes ne changent pas.
 
 | Situation | Effet |
 |---|---|
-| Compte absent du registre, ou registre illisible | Publication comme avant le registre |
-| Usage d'avant le registre (autorisation « proposée ») | Publication comme avant |
+| Compte absent du registre | *(corrigé le 17/12)* Inscrit d'abord par la migration explicite (`syncRegistry`), puis décidé d'après le registre ; toujours inconnu : refus |
+| Registre illisible | *(corrigé le 17/12)* Refus certain (fail-closed) |
+| Usage d'avant le registre (autorisation « proposée », inscrite par la migration) | Publication, tant que Ben ne la refuse pas |
 | Partage refusé par Ben, compte coupé, compte déconnecté, compte d'une autre marque sans autorisation | **Rien n'est envoyé.** Échec certain (jamais « incertain »), raison notée, Ben prévenu comme pour tout échec |
 | Modes `delegated` et `hybrid` | Refusés tant que les contrats EBOS de publication n'existent pas (étape 4) |
 

@@ -7,9 +7,12 @@ const db = vi.hoisted(() => ({
   cohort: { findMany: vi.fn<(a?: unknown) => Promise<unknown[]>>(async () => []) },
   siteSetting: { findUnique: vi.fn(async () => null as unknown) },
   actionLog: { create: vi.fn(async () => ({})) },
-  publishingAccount: { findUnique: vi.fn(async () => null as unknown) },
+  // The registry as the explicit migration leaves it: the platform's accounts, with CISSP's and Bâtisseur IA's legacy uses proposed.
+  publishingAccount: { findUnique: vi.fn(async ({ where }: { where: { ref: string } }) => ({ ref: where.ref, network: where.ref.split(":")[0], owner: "platform", mode: "local", present: true, grants: [{ brandId: "cissp", state: "proposed" }, { brandId: "ia", state: "proposed" }] }) as unknown) },
+  socialConnection: { findUnique: vi.fn(async () => null as unknown) },
 }));
 vi.mock("@/lib/db", () => ({ prisma: db }));
+vi.mock("@/lib/publishing/server", () => ({ syncRegistry: vi.fn(async () => undefined) }));
 const li = vi.hoisted(() => ({ publishOnLinkedin: vi.fn(async () => ({ urn: "urn:li:share:1", url: "https://linkedin.test/1" })) }));
 vi.mock("@/lib/linkedin", () => li);
 const meta = vi.hoisted(() => ({ publishOnFacebook: vi.fn(async () => ({ id: "fb_1" })), publishOnInstagram: vi.fn(async () => ({ id: "ig_1" })) }));

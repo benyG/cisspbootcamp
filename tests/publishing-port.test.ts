@@ -16,6 +16,14 @@ const db = vi.hoisted(() => ({
 vi.mock("@/lib/db", () => ({ prisma: db }));
 const conn = vi.hoisted(() => ({ stopped: null as string | null }));
 vi.mock("@/lib/publishing/connectors", () => ({ stoppedConnector: () => conn.stopped }));
+// The explicit migration: syncRegistry records the connected accounts and their legacy uses as proposed grants.
+const sync = vi.hoisted(() => ({ rows: new Map<string, unknown>(), fail: false }));
+vi.mock("@/lib/publishing/server", () => ({
+  syncRegistry: vi.fn(async () => {
+    if (sync.fail) throw new Error("base injoignable");
+    for (const [ref, row] of sync.rows) db.publishingAccount.findUnique.mockImplementation(async ({ where }: { where: { ref: string } }) => (where.ref === ref ? row : null));
+  }),
+}));
 
 import { publishingRoute } from "@/lib/publishing/gate";
 
@@ -39,8 +47,8 @@ describe("the port, pure", () => {
     expect(accountRefFor({ network: "tiktok", brandId: "ia", ownInstagram: false })).toBe("tiktok:ia");
   });
 
-  it("goes out locally as before when the registry does not hold the account, or the use predates it", () => {
-    expect(routeFor(null, "cissp", [])).toMatchObject({ route: "local" });
+  it("is fail-closed: an account the registry does not hold is refused; a use that predates the registry goes on as a proposed grant", () => {
+    expect(routeFor(null, "cissp", [])).toMatchObject({ route: "refused", why: expect.stringContaining("absent du registre") });
     expect(routeFor(account(), "cissp", [{ brandId: "cissp", state: "proposed" }])).toMatchObject({ route: "local" });
     expect(routeFor(account(), "ia", [{ brandId: "ia", state: "granted" }])).toMatchObject({ route: "local" });
     expect(routeFor(account({ ref: "youtube:ctffactory", network: "youtube", owner: "ctffactory" }), "ctffactory", [])).toMatchObject({ route: "local" });
@@ -79,12 +87,22 @@ describe("the port, pure", () => {
 describe("the port's gate, on the registry", () => {
   beforeEach(() => {
     conn.stopped = null;
+    sync.rows = new Map();
+    sync.fail = false;
     db.socialConnection.findUnique.mockReset().mockResolvedValue(null);
     db.publishingAccount.findUnique.mockReset().mockResolvedValue(null);
   });
 
-  it("an account not in the registry yet goes out as before", async () => {
+  it("explicit migration: an account not yet in the registry is first recorded, its legacy use as a proposed grant, then decided by the registry", async () => {
+    sync.rows.set("linkedin:platform", { ref: "linkedin:platform", network: "linkedin", owner: "platform", mode: "local", present: true, grants: [{ brandId: "cissp", state: "proposed" }, { brandId: "ia", state: "proposed" }] });
+    const { syncRegistry } = await import("@/lib/publishing/server");
     expect(await publishingRoute({ network: "linkedin", brandId: "cissp" })).toMatchObject({ route: "local", ref: "linkedin:platform", message: null });
+    expect(syncRegistry).toHaveBeenCalledTimes(1);
+  });
+
+  it("an account still unknown after the migration is refused: no publication without the registry", async () => {
+    const r = await publishingRoute({ network: "youtube", brandId: "examboot" });
+    expect(r).toMatchObject({ route: "refused", ref: "youtube:examboot", message: expect.stringContaining("absent du registre") });
   });
 
   it("CISSP's Instagram falls back to the platform's account, and Ben's refusal there stops it", async () => {
@@ -100,11 +118,14 @@ describe("the port's gate, on the registry", () => {
     expect(db.publishingAccount.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { ref: "instagram:ia" } }));
   });
 
-  it("an unreadable registry leaves publishing as before it, except a stopped connector", async () => {
+  it("fail-closed: an unreadable registry, or a migration that cannot run, never lets a publication through (it cannot bypass a refusal)", async () => {
     db.publishingAccount.findUnique.mockRejectedValue(new Error("Table 'publishing_accounts' doesn't exist"));
-    expect(await publishingRoute({ network: "youtube", brandId: "cissp" })).toMatchObject({ route: "local", ref: "youtube:cissp" });
-    conn.stopped = "Connecteur TikTok arrêté.";
-    expect(await publishingRoute({ network: "tiktok", brandId: "cissp" })).toMatchObject({ route: "refused", message: expect.stringContaining("Rien n'a été envoyé") });
+    expect(await publishingRoute({ network: "youtube", brandId: "cissp" })).toMatchObject({ route: "refused", message: expect.stringContaining("Registre des comptes illisible") });
+    db.publishingAccount.findUnique.mockReset().mockResolvedValue(null);
+    sync.fail = true;
+    expect(await publishingRoute({ network: "linkedin", brandId: "cissp" })).toMatchObject({ route: "refused", message: expect.stringContaining("illisible") });
+    db.socialConnection.findUnique.mockRejectedValue(new Error("base injoignable"));
+    expect(await publishingRoute({ network: "instagram", brandId: "cissp" })).toMatchObject({ route: "refused" });
   });
 
   it("an account confided to the SPG is not published locally while the SPG is off (spgClient() is null)", async () => {
