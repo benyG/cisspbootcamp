@@ -4,7 +4,9 @@ import { describe, expect, it } from "vitest";
 
 import { builtinBrandKit, isBuiltinBrand } from "@/lib/brand-kit/builtin";
 import { brandKitSha256 } from "@/lib/brand-kit/fingerprint";
+import { ENGINE_FONT_FILES } from "@/lib/brand-kit/engine-fonts";
 import { brandKitProblems, brandKitSchema, canonicalJson, engineReadiness } from "@/lib/brand-kit/schema";
+import { motionFonts } from "@/lib/marketing/motion/kit";
 import { motionKit } from "@/lib/marketing/motion/server";
 
 const synthetic = () => JSON.parse(readFileSync("tests/fixtures/brand-kits/ctffactory.synthetic.json", "utf8")) as Record<string, unknown>;
@@ -40,8 +42,23 @@ describe("brand-kit.v1", () => {
   it("asks a file for any face the engine does not ship", () => {
     const kit = brandKitSchema.parse(synthetic());
     expect(engineReadiness(kit)).toEqual([]);
-    const missing = brandKitSchema.parse({ ...synthetic(), typography: { display: { family: "Space Grotesk", url: null }, body: { family: "Inter", url: null }, mono: { family: "monospace", url: null } } });
-    expect(engineReadiness(missing)).toEqual(["Police display « Space Grotesk » sans fichier (typography.display.url)."]);
+    const missing = brandKitSchema.parse({ ...synthetic(), typography: { display: { family: "Archivo Black", url: null }, body: { family: "Inter", url: null }, mono: { family: "monospace", url: null } } });
+    expect(engineReadiness(missing)).toEqual(["Police display « Archivo Black » sans fichier (typography.display.url)."]);
+  });
+
+  it("ships Space Grotesk for ExamBoot (direction 17/12): no file needed in the kit, drawn from this site's own copy", () => {
+    const examboot = brandKitSchema.parse({ ...synthetic(), typography: { display: { family: "Space Grotesk", url: null }, body: { family: "Inter", url: null }, mono: { family: "ui-monospace", url: null } } });
+    expect(engineReadiness(examboot)).toEqual([]);
+    expect(motionFonts(examboot)).toMatchObject({ display: "Space Grotesk", displayUrl: "/motion/space-grotesk-latin-wght.woff2", text: "Inter", textUrl: undefined });
+    for (const path of Object.values(ENGINE_FONT_FILES)) {
+      const bytes = readFileSync(`public${path}`);
+      expect(bytes.subarray(0, 4).toString("latin1"), path).toBe("wOF2");
+      expect(bytes.length).toBeLessThan(100_000);
+    }
+    expect(readFileSync("public/motion/SPACE-GROTESK-OFL.txt", "utf8")).toContain("SIL Open Font License, Version 1.1");
+    // A kit that gives its own file keeps it.
+    const own = brandKitSchema.parse({ ...synthetic(), typography: { display: { family: "Space Grotesk", url: "https://brand.example.test/sg.woff2" }, body: { family: "Inter", url: null }, mono: { family: "ui-monospace", url: null } } });
+    expect(motionFonts(own).displayUrl).toBe("https://brand.example.test/sg.woff2");
   });
 
   it("gives this platform's videos their usual signature, address and dots", () => {
