@@ -105,7 +105,8 @@ export async function animationKit(view: AnimationView, renderToken?: string): P
   const world = motion.world;
   return {
     ...motion,
-    fonts: { ...motion.fonts, displayUrl: motion.fonts.displayUrl ? relay("display") : undefined, textUrl: motion.fonts.textUrl ? relay("body") : undefined, ...(motion.fonts.monoUrl ? { monoUrl: relay("mono") } : {}) },
+    // A face the engine ships (no URL in the kit) stays on this site's own file; only the brand's files are relayed.
+    fonts: { ...motion.fonts, displayUrl: brand.kit.typography.display.url ? relay("display") : motion.fonts.displayUrl, textUrl: brand.kit.typography.body.url ? relay("body") : motion.fonts.textUrl, ...(motion.fonts.monoUrl ? { monoUrl: relay("mono") } : {}) },
     ...(motion.logoUrl ? { logoUrl: relay("logo") } : {}),
     ...(world
       ? {
