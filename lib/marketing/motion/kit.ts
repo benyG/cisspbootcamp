@@ -1,3 +1,4 @@
+import { ENGINE_FONT_FILES } from "@/lib/brand-kit/engine-fonts";
 import type { BrandKit } from "@/lib/brand-kit/schema";
 import type { MotionProfile } from "@/lib/production/motion-profile";
 
@@ -63,8 +64,8 @@ export function motionPalette(kit: BrandKit): MotionPalette {
 
 export function motionFonts(kit: BrandKit): MotionFonts {
   const { display, body, mono } = kit.typography;
-  // A face without file (url null) is a system face or one the engine ships (BUNDLED_FONTS).
-  return { display: display.family, text: body.family, displayUrl: display.url ?? undefined, textUrl: body.url ?? undefined, ...(mono.url ? { mono: mono.family, monoUrl: mono.url } : {}) };
+  // A face without file (url null) is one the engine ships (BUNDLED_FONTS): the site's two, or a file of ENGINE_FONT_FILES.
+  return { display: display.family, text: body.family, displayUrl: display.url ?? ENGINE_FONT_FILES[display.family], textUrl: body.url ?? ENGINE_FONT_FILES[body.family], ...(mono.url ? { mono: mono.family, monoUrl: mono.url } : {}) };
 }
 
 const asMotion = (p: { background: string; surface: string; text: string; accent: string; accent_alt: string }): MotionPalette => ({ night: p.background, night2: p.surface, paper: p.text, green: p.accent, greenDeep: p.accent_alt, placeholder: mixHex(p.background, p.surface, 0.3) });

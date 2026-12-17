@@ -1,6 +1,7 @@
 import { z } from "zod/v4";
 
 import { canonicalJson } from "./canonical";
+import { ENGINE_FONT_FILES } from "./engine-fonts";
 
 /**
  * brand-kit.v1, the canonical EBOS contract (services_examboot-ops
@@ -127,8 +128,8 @@ export function brandKitProblems(kit: BrandKit, now: Date): string[] {
   return problems;
 }
 
-/** Faces the engine already ships (public/motion): a kit may name them without a file. */
-export const BUNDLED_FONTS = ["Inter", "Inter Tight"] as const;
+/** Faces the engine already ships: the site's two (loaded by loadMotionFonts) and ENGINE_FONT_FILES. */
+export const BUNDLED_FONTS = ["Inter", "Inter Tight", ...Object.keys(ENGINE_FONT_FILES)] as const;
 
 /**
  * What the motion engine needs beyond the contract, for a brand it does not
