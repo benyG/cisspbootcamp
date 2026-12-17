@@ -21,20 +21,57 @@ Le constat vient des outils MCP en lecture seule `seo_overview` et `funnel_repor
 
 **Conséquence** : les priorités ci-dessous sont des **hypothèses d'intention**, comme les listes d'EBOS. Ce ne sont pas des volumes : aucun chiffre de recherche n'est connu, et aucun n'est inventé ici.
 
-## 2. Branchement : identités et rapports séparés
+## 2. Branchement : deux identités, une par marque
 
-Le service SEO d'EBOS est mutualisé. Une seule acquisition hebdomadaire sert toutes les marques, et une SERP suivie par plusieurs marques n'est payée qu'une fois. Les lectures, elles, restent séparées par marque.
+Le service SEO d'EBOS est mutualisé. Une seule acquisition hebdomadaire sert toutes les marques, et une SERP suivie par plusieurs marques n'est payée qu'une fois. Les lectures, elles, restent séparées par marque. EBOS a livré l'exposition distante et le contrat des consommateurs `seo-consumers.v1` sur sa branche `feature/seo-mcp-distant` (commit `9b0874b`, non fusionnée, non déployée).
 
-| Identité proposée | Marques lisibles | Usage |
+**Écart à corriger côté EBOS** : le contrat prévoit un seul consommateur `formations`, avec les marques `cissp` et `ia`. La direction demande deux identités, chacune limitée à une marque. Le schéma `seo-consumers.v1` le permet sans changer de version. Il suffit de remplacer l'entrée `formations` par ces deux entrées :
+
+```json
+{
+  "consumer_id": "formations-cissp",
+  "label": "Agents SEO de CISSP Bootcamp (Formations)",
+  "product": "formations",
+  "brands": ["cissp"],
+  "status": "active",
+  "decision_ref": "direction 17/12 : une identité SEO par marque des Formations",
+  "decided_on": "2026-12-17"
+},
+{
+  "consumer_id": "formations-ia",
+  "label": "Agents SEO de Bâtisseur IA (Formations)",
+  "product": "formations",
+  "brands": ["ia"],
+  "status": "active",
+  "decision_ref": "direction 17/12 : une identité SEO par marque des Formations",
+  "decided_on": "2026-12-17"
+}
+```
+
+Cette entrée relève du dépôt EBOS (une PR sur `contracts/seo/seo-consumers.v1.json`, puis une nouvelle image). Formations ne la modifie pas. Le service limite chaque jeton aux marques de son entrée : avec le jeton `formations-cissp`, toute lecture de `ia` est refusée, sans donnée, et réciproquement. Les tests d'accès croisé d'EBOS (`tests/test_seo_mcp_remote.py`) couvrent déjà ce cas.
+
+**Côté Formations, une fois les jetons créés par EBOS** :
+
+| Identité | Jeton (coffre Vercel ou environnement de l'agent, jamais Git ni conversation) | Qui l'utilise |
 |---|---|---|
-| `formations-blog-cissp` | `cissp` | agents de rédaction du blog CISSP, `seo_overview cissp` |
-| `formations-blog-ia` | `ia` | agents de rédaction du blog Bâtisseur IA |
-| direction (déjà prévue par EBOS) | toutes | Ben |
+| `formations-cissp` | `EBOS_SEO_MCP_TOKEN_CISSP` | agents du blog CISSP seulement |
+| `formations-ia` | `EBOS_SEO_MCP_TOKEN_IA` | agents du blog Bâtisseur IA seulement |
+| `direction` | coffre de la direction | Ben |
 
-- **Écart avec EBOS** : EBOS propose un seul jeton « agents blog Formations → `cissp`, `ia` ». Je propose **deux jetons**, un par marque. Ainsi, un agent CISSP ne lit jamais les données de Bâtisseur IA, et la perte d'un jeton n'expose qu'une marque. Côté EBOS, il suffit de deux consommateurs avec `EBOS_SEO_MCP_BRANDS=cissp` et `EBOS_SEO_MCP_BRANDS=ia`.
+Configuration d'un client MCP qui accepte les serveurs HTTP, au format `.mcp.json` d'EBOS. Chaque agent reçoit **un seul** des deux serveurs :
+
+```json
+{ "mcpServers": { "ebos-seo-cissp": { "type": "http", "url": "https://<HÔTE-SEO-À-DÉCIDER>/mcp", "headers": { "Authorization": "Bearer ${EBOS_SEO_MCP_TOKEN_CISSP}" } } } }
+```
+
+```json
+{ "mcpServers": { "ebos-seo-ia": { "type": "http", "url": "https://<HÔTE-SEO-À-DÉCIDER>/mcp", "headers": { "Authorization": "Bearer ${EBOS_SEO_MCP_TOKEN_IA}" } } } }
+```
+
+- **Repli par instantané signé (A′)** : un instantané par identité (`ebos-seo snapshot --consumer formations-cissp`, puis `--consumer formations-ia`), donc deux fichiers et deux signatures, jamais fusionnés.
 - **Rapports** : un `seo-report.v1` par marque (`seo_latest_report`), avec son coût en parts égales (`ebos-seo costs`). Les deux rapports ne sont jamais fusionnés.
-- **Transport** : aujourd'hui, le serveur MCP d'EBOS est local au VPS, et son exposition distante attend une décision de la direction (ADR-004, point restant 1). Le branchement depuis Formations n'est donc possible qu'après cette décision. Il prendrait la forme d'un serveur MCP distant ajouté aux agents, ou d'un instantané signé. Aucun code n'est ajouté ici avant cette décision.
-- **Ce qui reste local à Formations** : la rédaction, le contrôle (`blog_check`), la publication (permissions par agent) et la relecture page par page (`seo_audit`). EBOS fournit les mesures : positions, opportunités, concurrents. Il ne publie rien.
+- **Ce qui reste local à Formations** : la rédaction, le contrôle (`blog_check`), la publication (permissions par agent) et la relecture page par page (`seo_audit`). EBOS fournit les mesures ; il ne publie rien.
+- **Séquence d'appel** (guide EBOS 15, § 5) : d'abord `seo_freshness`, et l'agent s'arrête si `ready` est faux. Aucun outil ne déclenche de collecte payante.
 
 ## 3. Marchés prioritaires
 
@@ -94,8 +131,8 @@ Les 8 mots-clés de la liste EBOS sont gardés. J'en ajoute un : « relance de d
 |---|---|
 | **Ben** | Activer l'API Search Console dans le projet Google Cloud de l'application : console.cloud.google.com › API et services › Bibliothèque › « Google Search Console API » › Activer. Vérifier ensuite les deux domaines s'ils ne le sont pas encore. Sans cela, aucune mesure réelle n'est possible côté Formations. |
 | **Ben** | Relire et publier `/blog/conditions-cissp-experience`, puis finir le brouillon de relance de devis. |
-| **Direction** | Accepter ou non deux identités séparées (§2) et les marchés `ci-fr` et `sn-fr` (§3). |
-| **Direction** | Exposition distante du MCP SEO, ou instantané signé : c'est le préalable au branchement. |
-| **EBOS** | Après validation : mettre à jour `seo-watchlist-seeds.v1` (marchés, deux mots-clés ajoutés) et `domain_verified` dans la politique. La source citée par EBOS, `docs/AUDIT-SEO.md` au commit `1fb6f1e2`, reste valable. |
+| **Direction** | Décidé le 17/12 : deux identités séparées (§2). Reste à décider : les marchés `ci-fr` et `sn-fr` (§3). |
+| **Direction** | GO de déploiement de l'exposition distante d'EBOS (hôte, proxy, jetons) ou de l'instantané signé : c'est le préalable au branchement. |
+| **EBOS** | Remplacer le consommateur `formations` par `formations-cissp` et `formations-ia` (§2), puis créer leurs jetons. Après validation : mettre à jour `seo-watchlist-seeds.v1` (marchés, deux mots-clés ajoutés) et `domain_verified` dans la politique. La source citée par EBOS, `docs/AUDIT-SEO.md` au commit `1fb6f1e2`, reste valable. |
 
 Aucune collecte, aucune dépense et aucune publication ne découlent de ce document.
