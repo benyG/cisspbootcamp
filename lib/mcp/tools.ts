@@ -18,6 +18,7 @@ import { EVENT_LABEL, VIEWS, parseDay, periodTitle } from "@/lib/marketing/calen
 import { runAllChecks, summary } from "@/lib/health/checks";
 import { forecastSentence, stateLabel } from "@/lib/pilotage";
 import { cohortTitle, loadPilotCohorts, topPosts } from "@/lib/pilotage-server";
+import { PILOT_KEY, resolvePilot } from "@/lib/pilot/rules";
 import { PROGRAMS, type ProgramCode } from "@/lib/programs";
 import { tunnelReport } from "@/lib/tracking/report";
 
@@ -306,12 +307,24 @@ export const healthCheck = defineTool({
 export const pilotRuns = defineTool({
   name: "pilot_runs",
   title: "Passages du pilote automatique",
-  description: "Les derniers passages du pilote automatique (Admin › Pilote) : mode (essai ou actif), statut, rapport à Ben (Fait / En attente de vous / Pour demain) et actions d'outil. Utile pour reprendre où le dernier passage s'est arrêté. Lecture seule : seul Ben règle le pilote.",
+  description: "Les derniers passages du pilote automatique (Admin › Pilote) : mode (essai ou actif), statut, rapport à Ben (Fait / En attente de vous / Pour demain), actions d'outil, plafond réglé, actions utilisées et chaque échec avec sa raison. Utile pour reprendre où le dernier passage s'est arrêté. Lecture seule : seul Ben règle le pilote.",
   level: "read",
   input: z.object({ limit: z.number().int().min(1).max(10).default(3) }),
   run: async ({ limit }) => {
     const runs = await prisma.pilotRun.findMany({ orderBy: { startedAt: "desc" }, take: limit });
-    return runs.map((r) => ({ passage: r.id, debut: r.startedAt, fin: r.finishedAt, mode: r.mode, declenchement: r.trigger, statut: r.status, rapport: r.report, erreur: r.error, actions: r.actions }));
+    const stored = await prisma.siteSetting.findUnique({ where: { key: PILOT_KEY } }).catch(() => null);
+    const cap = resolvePilot(stored?.value).maxToolCalls;
+    return runs.map((r) => {
+      const actions = (Array.isArray(r.actions) ? r.actions : []) as Array<{ tool?: string; ok?: boolean; error?: string }>;
+      const failed = actions.filter((a) => a.ok === false);
+      return {
+        passage: r.id, debut: r.startedAt, fin: r.finishedAt, mode: r.mode, declenchement: r.trigger, statut: r.status, rapport: r.report, erreur: r.error,
+        // Why a run stopped short (16/12): the ceiling now set, the calls used, and each failure with its reason.
+        plafondActuel: cap, actionsUtilisees: actions.length, actionsEnEchec: failed.length,
+        echecs: failed.map((a) => ({ outil: a.tool ?? "?", raison: a.error ?? "raison non enregistrée (passage antérieur au 17/12)" })),
+        actions: r.actions,
+      };
+    });
   },
 });
 

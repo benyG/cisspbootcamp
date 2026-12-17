@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { PILOT_EXCLUDED_TOOLS } from "@/lib/pilot/rules";
+import { PILOT_EXCLUDED_TOOLS, agentCapSchema } from "@/lib/pilot/rules";
 
 import { AGENTS, type AgentId } from "./registry";
 
@@ -20,7 +20,7 @@ export const TEAM_MODES = ["off", "trial", "on"] as const;
 export type TeamMode = (typeof TEAM_MODES)[number];
 export const TEAM_MODE_LABEL: Record<TeamMode, string> = { off: "Arrêté", trial: "Essai (lecture seule)", on: "Actif" };
 
-/** Tool calls per run at most, and the run's AI line in the budget. */
+/** Tool calls per run at most, by default (Ben sets it per agent), and the run's AI line in the budget. */
 export const TEAM_MAX_TOOL_CALLS = 12;
 export const TEAM_FEATURE = { videographer: "agent_videographer", copywriter: "agent_copywriter", strategist: "agent_strategist", "seo-blogger": "agent_seo_blogger" } as const satisfies Record<TeamRunner, string>;
 
@@ -34,12 +34,14 @@ export const teamSettingsSchema = z.object({
   weekday: z.preprocess((v) => (v === "" || v === undefined ? null : v), z.coerce.number().int().min(0).max(6).nullable()).default(null),
   /** SEO blogger: may it generate an article's image (MiniMax, billed)? Ben's choice, off by default. */
   paidImages: z.preprocess((v) => v === true || v === "on" || v === "true", z.boolean()).default(false),
+  /** Tool calls per run (failed calls and refusals count). */
+  maxToolCalls: agentCapSchema(TEAM_MAX_TOOL_CALLS),
 });
 export type TeamSettings = z.infer<typeof teamSettingsSchema>;
 
 export function resolveTeamSettings(raw: unknown): TeamSettings {
   const parsed = teamSettingsSchema.safeParse(raw ?? {});
-  return parsed.success ? parsed.data : { mode: "off", brief: "", hourUtc: 9, weekday: null, paidImages: false };
+  return parsed.success ? parsed.data : { mode: "off", brief: "", hourUtc: 9, weekday: null, paidImages: false, maxToolCalls: TEAM_MAX_TOOL_CALLS };
 }
 
 /** Whether the day's run is due: on or trial, on its weekday if it has one, past its hour, not run yet today. Pure. */

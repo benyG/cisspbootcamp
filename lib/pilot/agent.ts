@@ -10,7 +10,7 @@ import { ALL_TOOLS } from "@/lib/mcp/catalog";
 import { handleMessage, toolListing } from "@/lib/mcp/protocol";
 import { bundledSkill, skillInstructions } from "@/lib/agents/skills";
 
-import { PILOT_MAX_TOOL_CALLS, PILOT_MAX_TURNS, type PilotMode, pilotAllows, shortArgs } from "./rules";
+import { ACTION_ERROR_MAX, PILOT_MAX_TOOL_CALLS, PILOT_MAX_TURNS, type PilotMode, ceilingReport, pilotAllows, shortArgs } from "./rules";
 
 /**
  * The automatic pilot's run (Ben, 28/11): Claude, with the MCP plug's tools
@@ -30,9 +30,12 @@ export function pilotInstructions(skill?: string): string {
   return skill?.trim() ? skill : skillInstructions(bundledSkill("dispatcher"));
 }
 
+const LAST_TURN = "Limite du passage atteinte : n'appelle plus d'outil. Écris maintenant ton rapport à Ben, et termine-le par la liste des étapes prévues que tu n'as pas faites.";
+
 const TRIAL = "MODE ESSAI : tu n'as que les outils de lecture. Ne fais rien : regarde tout ce qu'il faut et écris dans ton rapport, partie « Fait », ce que tu AURAIS fait (outil et effet), en le disant au conditionnel.";
 
-export type PilotAction = { tool: string; ok: boolean; args: string };
+/** One tool call of a run; a failed one keeps why (the tool's message, the guard's refusal), cut to ACTION_ERROR_MAX. */
+export type PilotAction = { tool: string; ok: boolean; args: string; error?: string };
 /** incomplete: cut by the turn or tool-call ceiling, its report written without finishing the plan (EBOS P0-1). */
 export type PilotResult = { status: "done" | "incomplete" | "stopped" | "failed"; report: string; actions: PilotAction[]; error?: string };
 
@@ -83,6 +86,11 @@ export async function runPilotAgent(input: { mode: Exclude<PilotMode, "off">; br
     const gate = await aiBudgetGate(feature);
     if (!gate.ok) return { status: "stopped", report: "", actions, error: gate.error };
     const last = turn === PILOT_MAX_TURNS || actions.length >= cap;
+    // The last turn asks for the report and the plan's steps left undone, beside the tool results it answers.
+    const pending = messages[messages.length - 1];
+    if (last && turn > 0 && pending?.role === "user" && Array.isArray(pending.content)) {
+      pending.content.push({ type: "text", text: LAST_TURN });
+    }
     let response: Anthropic.Beta.BetaMessage;
     try {
       response = await client.beta.messages.create({
@@ -108,7 +116,10 @@ export async function runPilotAgent(input: { mode: Exclude<PilotMode, "off">; br
     if (!uses.length || response.stop_reason !== "tool_use") {
       const report = response.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text").map((b) => b.text).join("\n").trim();
       // A report written on the forced last turn was cut by a ceiling: the run is incomplete, whatever the report says.
-      return { status: last ? "incomplete" : "done", report: report || "(rapport vide)", actions, ...(last ? { error: actions.length >= cap ? "Plafond d'actions du jour atteint avant la fin du plan." : "Nombre de tours maximal atteint." } : {}) };
+      if (!last) return { status: "done", report: report || "(rapport vide)", actions };
+      const reason = actions.length >= cap ? "Plafond d'actions du jour atteint avant la fin du plan." : "Nombre de tours maximal atteint.";
+      // Never an empty report at the ceiling (16/12): one is written from the journal.
+      return { status: "incomplete", report: report || ceilingReport({ cap, actions, reason }), actions, error: reason };
     }
     const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
     for (const use of uses) {
@@ -118,7 +129,7 @@ export async function runPilotAgent(input: { mode: Exclude<PilotMode, "off">; br
       }
       const refused = input.as?.guard?.(use.name, use.input) ?? null;
       if (refused) {
-        const action = { tool: use.name, ok: false, args: shortArgs(use.input) };
+        const action: PilotAction = { tool: use.name, ok: false, args: shortArgs(use.input), error: refused.slice(0, ACTION_ERROR_MAX) };
         actions.push(action);
         await input.onAction?.(action);
         results.push({ type: "tool_result", tool_use_id: use.id, content: refused, is_error: true });
@@ -130,7 +141,7 @@ export async function runPilotAgent(input: { mode: Exclude<PilotMode, "off">; br
       const result = (res?.result ?? null) as { content?: Array<{ text: string }>; isError?: boolean } | null;
       const text = result?.content?.[0]?.text ?? (res?.error?.message ?? "Pas de réponse.");
       const ok = Boolean(result) && !result?.isError;
-      const action = { tool: use.name, ok, args: shortArgs(use.input) };
+      const action: PilotAction = { tool: use.name, ok, args: shortArgs(use.input), ...(ok ? {} : { error: text.slice(0, ACTION_ERROR_MAX) }) };
       actions.push(action);
       await input.onAction?.(action);
       // Long answers are cut: the model needs the gist, and the context stays small.

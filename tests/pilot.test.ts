@@ -54,7 +54,7 @@ vi.mock("@anthropic-ai/sdk", () => {
 process.env.ANTHROPIC_API_KEY ??= "test-key";
 
 import { runPilotAgent } from "@/lib/pilot/agent";
-import { PILOT_MAX_TOOL_CALLS, pilotAllows, pilotDue, pilotPlan, resolvePilot, shortArgs } from "@/lib/pilot/rules";
+import { ACTION_ERROR_MAX, AGENT_CAP_MAX, AGENT_CAP_MIN, PILOT_MAX_TOOL_CALLS, ceilingReport, pilotAllows, pilotDue, pilotPlan, pilotSettingsSchema, resolvePilot, shortArgs } from "@/lib/pilot/rules";
 import { runPilot } from "@/lib/pilot/server";
 
 const now = new Date("2026-11-28T08:00:00Z");
@@ -63,7 +63,7 @@ const reportTurn = { stop_reason: "end_turn", content: [{ type: "text", text: "F
 
 describe("pilot rules", () => {
   it("is off by default; trial reads only; on may act; some tools never", () => {
-    expect(resolvePilot(null)).toEqual({ mode: "off", brief: "" });
+    expect(resolvePilot(null)).toEqual({ mode: "off", brief: "", maxToolCalls: PILOT_MAX_TOOL_CALLS });
     expect(pilotAllows("trial", { name: "look", level: "read" })).toBe(true);
     expect(pilotAllows("trial", { name: "act", level: "write" })).toBe(false);
     expect(pilotAllows("trial", { name: "request_email", level: "request" })).toBe(false);
@@ -99,7 +99,8 @@ describe("the same loop for another agent of the team", () => {
     expect(calls.read).toBe(1);
     // Refused by its guard before the tool runs.
     expect(calls.act).toBe(0);
-    expect(r.actions).toEqual([{ tool: "look", ok: true, args: "{}" }, { tool: "act", ok: false, args: "{\"n\":1}" }]);
+    // A refusal keeps its reason in the journal (16/12).
+    expect(r.actions).toEqual([{ tool: "look", ok: true, args: "{}" }, { tool: "act", ok: false, args: "{\"n\":1}", error: "Dépense à faire valider par Ben." }]);
     expect(db.actionLog.create).toHaveBeenCalledWith({ data: { type: "mcp_call", payload: { tool: "look", ok: true, client: "Videographer", clientId: "agent:videographer" } } });
     expect(aiBudgetGate).toHaveBeenCalledWith("agent_videographer");
     expect(recordAiUsage).toHaveBeenCalledWith("agent_videographer", expect.anything());
@@ -123,7 +124,9 @@ describe("pilot agent", () => {
     expect(r.status).toBe("done");
     expect(calls.read).toBe(1);
     expect(calls.act).toBe(0);
-    expect(r.actions).toEqual([{ tool: "look", ok: true, args: "{}" }, { tool: "act", ok: false, args: "{\"n\":1}" }]);
+    // A failed call keeps the tool's message as its reason (16/12).
+    expect(r.actions).toEqual([{ tool: "look", ok: true, args: "{}" }, { tool: "act", ok: false, args: "{\"n\":1}", error: expect.stringMatching(/.+/) }]);
+    expect(r.actions[1]!.error!.length).toBeLessThanOrEqual(ACTION_ERROR_MAX);
     expect(r.report).toContain("Pour demain");
     const first = model.create.mock.calls[0]![0] as { tools: Array<{ name: string }> };
     expect(first.tools.map((t) => t.name)).toEqual(["look"]);
@@ -151,6 +154,18 @@ describe("pilot agent", () => {
     // Cut by the ceiling: incomplete, even though the report reads as finished (EBOS P0-1).
     expect(r.status).toBe("incomplete");
     expect(r.error).toContain("Plafond");
+    // The last turn asks for the report and the steps left undone.
+    const lastCall = model.create.mock.calls.at(-1)![0] as { messages: unknown[] };
+    expect(JSON.stringify(lastCall.messages)).toContain("étapes prévues que tu n'as pas faites");
+  });
+
+  it("never leaves an empty report at the ceiling: one is written from the journal", async () => {
+    model.create.mockImplementation(async (args: { tool_choice: { type: string } }) => (args.tool_choice.type === "none" ? { ...reportTurn, content: [] } : toolTurn));
+    const r = await runPilotAgent({ mode: "on", brief: "", now, maxToolCalls: 4 });
+    expect(r.status).toBe("incomplete");
+    expect(r.report).not.toBe("(rapport vide)");
+    expect(r.report).toContain("Plafond : 4 appels d'outils");
+    expect(r.report).toContain("Utilisés : 4");
   });
 
   it("a resumed run only gets the calls the day has left, and reads what was already done", async () => {
@@ -177,6 +192,29 @@ describe("pilotPlan (EBOS P0-1)", () => {
     // Ben's run of the day counts as the day's run; his « Lancer maintenant » is a voluntary relaunch.
     expect(pilotPlan(now, [run("done", 3, "admin")]).kind).toBe("none");
     expect(pilotPlan(now, [run("done", 3)], true)).toEqual({ kind: "admin", maxToolCalls: PILOT_MAX_TOOL_CALLS });
+  });
+
+  it("uses the ceiling Ben set (16/12), for the day's run, a resume and his relaunch", () => {
+    expect(pilotPlan(now, [], false, 40)).toEqual({ kind: "new", maxToolCalls: 40 });
+    expect(pilotPlan(now, [run("failed", 10)], false, 40)).toEqual({ kind: "resume", maxToolCalls: 30 });
+    expect(pilotPlan(now, [run("done", 3)], true, 8)).toEqual({ kind: "admin", maxToolCalls: 8 });
+  });
+});
+
+describe("the ceiling and the reasons of failures (16/12)", () => {
+  it("is set by Ben within bounds, 24 by default", () => {
+    expect(resolvePilot(null).maxToolCalls).toBe(PILOT_MAX_TOOL_CALLS);
+    expect(resolvePilot({ mode: "on", brief: "", maxToolCalls: "40" }).maxToolCalls).toBe(40);
+    expect(pilotSettingsSchema.safeParse({ maxToolCalls: AGENT_CAP_MIN - 1 }).success).toBe(false);
+    expect(pilotSettingsSchema.safeParse({ maxToolCalls: AGENT_CAP_MAX + 1 }).success).toBe(false);
+  });
+
+  it("writes the report of a cut run: ceiling, calls used and failed, each failure's reason", () => {
+    const report = ceilingReport({ cap: 3, reason: "Plafond d'actions du jour atteint avant la fin du plan.", actions: [{ tool: "look", ok: true }, { tool: "act", ok: false, error: "Refusé par la délégation." }, { tool: "act", ok: false }] });
+    expect(report).toContain("Plafond : 3 appels d'outils. Utilisés : 3 (1 réussis, 2 en échec).");
+    expect(report).toContain("- act : Refusé par la délégation.");
+    expect(report).toContain("- act : raison non transmise");
+    expect(report).toContain("ne sont pas listées");
   });
 });
 

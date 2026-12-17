@@ -15,7 +15,7 @@ describe("internal agents", () => {
     for (const id of TEAM_RUNNERS) expect(AGENTS[id].internal).toBe(true);
     expect(AGENTS.dispatcher.internal).toBe(true);
     const s = resolveTeamSettings(null);
-    expect(s).toEqual({ mode: "off", brief: "", hourUtc: 9, weekday: null, paidImages: false });
+    expect(s).toEqual({ mode: "off", brief: "", hourUtc: 9, weekday: null, paidImages: false, maxToolCalls: 12 });
     expect(teamRunDue(s, new Date("2026-12-16T10:00:00Z"), false)).toBe(false);
     const on = { ...s, mode: "on" as const };
     expect(teamRunDue(on, new Date("2026-12-16T08:59:00Z"), false)).toBe(false);

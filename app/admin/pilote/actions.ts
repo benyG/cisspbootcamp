@@ -17,8 +17,8 @@ async function requireAdmin() {
 export async function savePilotAction(formData: FormData) {
   await requireAdmin();
   const mode = String(formData.get("mode") ?? "off");
-  const parsed = pilotSettingsSchema.safeParse({ mode: (PILOT_MODES as readonly string[]).includes(mode) ? (mode as PilotMode) : "off", brief: String(formData.get("brief") ?? "") });
-  if (!parsed.success) redirect("/admin/equipe?erreur=" + encodeURIComponent("Consignes trop longues : 2 000 caractères au plus.") + "#pilote");
+  const parsed = pilotSettingsSchema.safeParse({ mode: (PILOT_MODES as readonly string[]).includes(mode) ? (mode as PilotMode) : "off", brief: String(formData.get("brief") ?? ""), maxToolCalls: formData.get("maxToolCalls") ?? undefined });
+  if (!parsed.success) redirect("/admin/equipe?erreur=" + encodeURIComponent("Consignes de 2 000 caractères au plus, et un plafond de 5 à 60 actions.") + "#pilote");
   const before = await loadPilot();
   const saved = await savePilot(parsed.data);
   await prisma.actionLog.create({ data: { type: "pilot_settings_saved", payload: { before, after: saved } } });
