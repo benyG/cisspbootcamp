@@ -1,5 +1,6 @@
 import expectedData from "@/contracts/ebos/brand-kits.expected.json";
 import { isBuiltinBrand } from "@/lib/brand-kit/builtin";
+import { parseCharter } from "@/lib/brands/charter";
 import { CATALOG, ownerProduct } from "@/lib/production/mission";
 
 /**
@@ -12,7 +13,7 @@ import { CATALOG, ownerProduct } from "@/lib/production/mission";
  */
 
 export type ExpectedKit = { brand_id: string; version: string; sha256: string; ebos_commit: string };
-export type ExpectedRegistry = { kits: ExpectedKit[] };
+export type ExpectedRegistry = { kits: ExpectedKit[]; ebos_commit?: string };
 
 export const EXPECTED_KITS = expectedData as ExpectedRegistry;
 
@@ -34,3 +35,38 @@ export function importControlProblems(kit: { brand_id: string; version: string }
 
 /** Brands the catalogue declares, owned by another product: the ones under control. */
 export const externalBrands = () => CATALOG.brands.filter((b) => b.owner_product !== "formations").map((b) => b.brand_id);
+
+/**
+ * The expected list, derived from the EBOS registry itself (17/12: coordinated
+ * with the central registry, never copied by hand): every
+ * production/brand-kits/<brand_id>.json of one EBOS commit, valid
+ * brand-kit.v1, for a brand the catalogue gives to another product, with its
+ * canonical fingerprint. This platform's own brands are left to Ben's flow.
+ * Pure; scripts/ebos-brand-kits.ts reads the files.
+ */
+export function expectedFromRegistry(files: { name: string; raw: unknown }[], commit: string, now = new Date()): { registry: ExpectedRegistry & { contract: string; source: string; note: string }; problems: string[] } {
+  const problems: string[] = [];
+  const kits: ExpectedKit[] = [];
+  for (const f of [...files].sort((a, b) => a.name.localeCompare(b.name))) {
+    const parsed = parseCharter(f.raw, now);
+    if (!parsed.ok) {
+      problems.push(`${f.name} : charte invalide (${parsed.problems.join(" ; ")}).`);
+      continue;
+    }
+    const { kit, sha256 } = parsed.charter;
+    if (f.name !== `${kit.brand_id}.json`) problems.push(`${f.name} : le fichier porte la charte de « ${kit.brand_id} » (attendu ${kit.brand_id}.json).`);
+    else if (isBuiltinBrand(kit.brand_id) || ownerProduct(kit.brand_id) === "formations") continue;
+    else if (!ownerProduct(kit.brand_id)) problems.push(`${f.name} : marque « ${kit.brand_id} » absente du catalogue EBOS.`);
+    else kits.push({ brand_id: kit.brand_id, version: kit.version, sha256, ebos_commit: commit });
+  }
+  return {
+    registry: {
+      contract: "cisspbootcamp.expected-brand-kits.v1",
+      source: "benyG/services_examboot-ops production/brand-kits/",
+      ebos_commit: commit,
+      note: "Dérivé du registre EBOS au commit ebos_commit par scripts/ebos-brand-kits.ts (ne pas modifier à la main) : chartes des marques externes que le studio accepte d'importer, avec leur empreinte canonique. Vide tant que le registre EBOS ne publie aucune charte externe.",
+      kits,
+    },
+    problems,
+  };
+}

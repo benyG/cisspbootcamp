@@ -1,6 +1,7 @@
 {
   "contract": "cisspbootcamp.expected-brand-kits.v1",
   "source": "benyG/services_examboot-ops production/brand-kits/",
-  "note": "Chartes des marques externes (propriétaire autre que formations) que le studio accepte d'importer : une entrée par version publiée au registre EBOS, avec son empreinte canonique (brand_kit_sha256). Vide tant que le registre EBOS ne publie aucune charte. Pour ajouter une version : la recopier ici depuis le registre EBOS (marque, version, empreinte, commit), par une PR que Ben fusionne ; puis l'importer dans Admin › Marques.",
+  "ebos_commit": "f9e811fb",
+  "note": "Dérivé du registre EBOS au commit ebos_commit par scripts/ebos-brand-kits.ts (ne pas modifier à la main) : chartes des marques externes que le studio accepte d'importer, avec leur empreinte canonique. Vide tant que le registre EBOS ne publie aucune charte externe.",
   "kits": []
 }
