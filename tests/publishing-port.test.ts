@@ -11,7 +11,7 @@ import type { RegistryAccount } from "@/lib/publishing/registry";
  */
 const db = vi.hoisted(() => ({
   socialConnection: { findUnique: vi.fn(async () => null as unknown) },
-  publishingAccount: { findUnique: vi.fn(async () => null as unknown) },
+  publishingAccount: { findUnique: vi.fn<(args?: unknown) => Promise<unknown>>(async () => null) },
 }));
 vi.mock("@/lib/db", () => ({ prisma: db }));
 const conn = vi.hoisted(() => ({ stopped: null as string | null }));
@@ -21,7 +21,7 @@ const sync = vi.hoisted(() => ({ rows: new Map<string, unknown>(), fail: false }
 vi.mock("@/lib/publishing/server", () => ({
   syncRegistry: vi.fn(async () => {
     if (sync.fail) throw new Error("base injoignable");
-    for (const [ref, row] of sync.rows) db.publishingAccount.findUnique.mockImplementation(async ({ where }: { where: { ref: string } }) => (where.ref === ref ? row : null));
+    for (const [ref, row] of sync.rows) db.publishingAccount.findUnique.mockImplementation(async (args?: unknown) => ((args as { where: { ref: string } }).where.ref === ref ? row : null));
   }),
 }));
 
