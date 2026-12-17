@@ -100,7 +100,7 @@ Aucun agent du studio ne dépense pour une marque cliente d'EBOS : `gateSpend` r
 | Stockage du MP4 (Vercel Blob) | quelques Mo | dans le quota du plan, non mesuré | idem |
 | Plans et voix MiniMax | jamais pour une autre marque | 0 $ | — |
 
-**Règle retenue** : `accept_cost` n'est envoyé qu'après l'accord de la direction sur l'annonce du rendu. La vidéo est ensuite livrée à EBOS par `content_brand_delivery`, que Ben valide. **Aucune publication sociale** n'a lieu sans GO spécifique.
+**Décision de la direction (17/12) : rendu autorisé** pour cette mission, dès que son scénario est écrit, y compris le code des éventuelles scènes libres. `accept_cost` est envoyé après lecture de l'annonce du rendu, sans nouvelle demande, sauf si l'annonce fait apparaître une dépense autre que celles de ce tableau. La vidéo est ensuite livrée à EBOS par `content_brand_delivery`, que Ben valide. **Aucune publication sociale** n'a lieu sans GO spécifique.
 
 ## Vérifications complémentaires (17/12) : identité agrégée et validation propriétaire
 
