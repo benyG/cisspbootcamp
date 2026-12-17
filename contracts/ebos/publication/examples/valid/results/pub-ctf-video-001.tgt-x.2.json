@@ -1,0 +1,71 @@
+{
+  "contract": "publication-result.v1",
+  "mission_id": "pub-ctf-video-001",
+  "target_id": "tgt-x",
+  "account_id": "acc-x-partage",
+  "network": "x",
+  "mode": "delegated",
+  "provider_id": "buffer",
+  "idempotency_key": "ed1651c348345cbed35b49dfea07c520ee725a462cd3ee2a9ef1d4892e928091",
+  "attempt": 2,
+  "outcome": "published",
+  "provider_post_ref": "buffer:update/synthetic-0002",
+  "public_url": null,
+  "observed_at": "2026-12-17T15:31:00Z",
+  "reconciliation": {
+    "required": false,
+    "status": "not_needed",
+    "checked_at": null,
+    "method": null
+  },
+  "retry_allowed": false,
+  "journal": [
+    {
+      "seq": 1,
+      "event_id": "x2-dispatched",
+      "event": "dispatched",
+      "at": "2026-12-17T15:30:00Z",
+      "source": "delegated",
+      "actor": {
+        "kind": "product",
+        "role": "executeur",
+        "session_ref": "synthetic:session-executeur-001",
+        "product": "ebos"
+      },
+      "evidence": {}
+    },
+    {
+      "seq": 2,
+      "event_id": "x2-published",
+      "event": "published",
+      "at": "2026-12-17T15:31:00Z",
+      "source": "delegated",
+      "actor": {
+        "kind": "product",
+        "role": "executeur",
+        "session_ref": "synthetic:session-executeur-001",
+        "product": "ebos"
+      },
+      "evidence": {
+        "http_status": 200
+      }
+    }
+  ],
+  "measurement": {
+    "status": "unavailable",
+    "as_of": null,
+    "metrics": {
+      "impressions": null,
+      "clicks": null,
+      "reactions": null,
+      "comments": null,
+      "shares": null,
+      "video_views": null
+    }
+  },
+  "cost": {
+    "amount": 0,
+    "currency": "USD",
+    "unknown": false
+  }
+}

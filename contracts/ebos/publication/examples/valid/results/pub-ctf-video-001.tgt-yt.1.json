@@ -1,0 +1,86 @@
+{
+  "contract": "publication-result.v1",
+  "mission_id": "pub-ctf-video-001",
+  "target_id": "tgt-yt",
+  "account_id": "acc-yt-ctffactory",
+  "network": "youtube",
+  "mode": "delegated",
+  "provider_id": "spg.youtube",
+  "idempotency_key": "8ae8d342d8d2d5c34a3c10557bc9a062b7b49bd8ac46945e8c151806cb8ff3d6",
+  "attempt": 1,
+  "outcome": "failed_retryable",
+  "provider_post_ref": null,
+  "public_url": null,
+  "observed_at": "2026-12-17T16:00:40Z",
+  "reconciliation": {
+    "required": true,
+    "status": "confirmed_absent",
+    "checked_at": "2026-12-17T16:05:00Z",
+    "method": "provider_lookup"
+  },
+  "retry_allowed": true,
+  "journal": [
+    {
+      "seq": 1,
+      "event_id": "yt1-dispatched",
+      "event": "dispatched",
+      "at": "2026-12-17T16:00:00Z",
+      "source": "delegated",
+      "actor": {
+        "kind": "product",
+        "role": "executeur",
+        "session_ref": "synthetic:session-executeur-001",
+        "product": "ebos"
+      },
+      "evidence": {}
+    },
+    {
+      "seq": 2,
+      "event_id": "yt1-failed",
+      "event": "failed",
+      "at": "2026-12-17T16:00:40Z",
+      "source": "delegated",
+      "actor": {
+        "kind": "product",
+        "role": "executeur",
+        "session_ref": "synthetic:session-executeur-001",
+        "product": "ebos"
+      },
+      "evidence": {
+        "http_status": 503,
+        "reason": "indisponibilité temporaire"
+      }
+    },
+    {
+      "seq": 3,
+      "event_id": "yt1-reconciled",
+      "event": "reconciled",
+      "at": "2026-12-17T16:05:00Z",
+      "source": "delegated",
+      "actor": {
+        "kind": "product",
+        "role": "executeur",
+        "session_ref": "synthetic:session-executeur-001",
+        "product": "ebos"
+      },
+      "evidence": {}
+    }
+  ],
+  "measurement": {
+    "status": "unavailable",
+    "as_of": null,
+    "metrics": {
+      "impressions": null,
+      "clicks": null,
+      "reactions": null,
+      "comments": null,
+      "shares": null,
+      "video_views": null
+    }
+  },
+  "cost": {
+    "amount": 0,
+    "currency": "USD",
+    "unknown": false
+  }
+}

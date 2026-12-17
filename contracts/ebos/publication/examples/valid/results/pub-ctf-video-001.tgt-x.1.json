@@ -1,0 +1,101 @@
+{
+  "contract": "publication-result.v1",
+  "mission_id": "pub-ctf-video-001",
+  "target_id": "tgt-x",
+  "account_id": "acc-x-partage",
+  "network": "x",
+  "mode": "delegated",
+  "provider_id": "buffer",
+  "idempotency_key": "ed1651c348345cbed35b49dfea07c520ee725a462cd3ee2a9ef1d4892e928091",
+  "attempt": 1,
+  "outcome": "uncertain",
+  "provider_post_ref": null,
+  "public_url": null,
+  "observed_at": "2026-12-17T15:00:30Z",
+  "reconciliation": {
+    "required": true,
+    "status": "confirmed_absent",
+    "checked_at": "2026-12-17T15:20:00Z",
+    "method": "provider_lookup"
+  },
+  "retry_allowed": true,
+  "journal": [
+    {
+      "seq": 1,
+      "event_id": "x1-dispatched",
+      "event": "dispatched",
+      "at": "2026-12-17T15:00:00Z",
+      "source": "delegated",
+      "actor": {
+        "kind": "product",
+        "role": "executeur",
+        "session_ref": "synthetic:session-executeur-001",
+        "product": "ebos"
+      },
+      "evidence": {}
+    },
+    {
+      "seq": 2,
+      "event_id": "x1-uncertain",
+      "event": "uncertain",
+      "at": "2026-12-17T15:00:30Z",
+      "source": "delegated",
+      "actor": {
+        "kind": "product",
+        "role": "executeur",
+        "session_ref": "synthetic:session-executeur-001",
+        "product": "ebos"
+      },
+      "evidence": {
+        "reason": "délai dépassé sans réponse du fournisseur"
+      }
+    },
+    {
+      "seq": 3,
+      "event_id": "x1-reconciliation",
+      "event": "reconciliation_started",
+      "at": "2026-12-17T15:15:00Z",
+      "source": "delegated",
+      "actor": {
+        "kind": "product",
+        "role": "executeur",
+        "session_ref": "synthetic:session-executeur-001",
+        "product": "ebos"
+      },
+      "evidence": {}
+    },
+    {
+      "seq": 4,
+      "event_id": "x1-reconciled",
+      "event": "reconciled",
+      "at": "2026-12-17T15:20:00Z",
+      "source": "delegated",
+      "actor": {
+        "kind": "product",
+        "role": "executeur",
+        "session_ref": "synthetic:session-executeur-001",
+        "product": "ebos"
+      },
+      "evidence": {
+        "reason": "aucune publication trouvée pour la clé"
+      }
+    }
+  ],
+  "measurement": {
+    "status": "unavailable",
+    "as_of": null,
+    "metrics": {
+      "impressions": null,
+      "clicks": null,
+      "reactions": null,
+      "comments": null,
+      "shares": null,
+      "video_views": null
+    }
+  },
+  "cost": {
+    "amount": 0,
+    "currency": "USD",
+    "unknown": false
+  }
+}

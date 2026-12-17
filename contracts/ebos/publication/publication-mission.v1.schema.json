@@ -1,0 +1,649 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:examboot:ebos:contracts:publication:publication-mission:v1",
+  "title": "Mission de publication sociale fédérée (publication-mission.v1)",
+  "description": "Distribution d'un contenu déjà produit et validé, pour une marque émettrice, vers des comptes choisis explicitement par le produit propriétaire de cette marque (ADR-005). EBOS (plan de contrôle) décrit, autorise et suit ; le service exécuteur habilité distribue. Le produit garde la responsabilité éditoriale. La clé d'idempotence de chaque cible ne dépend ni du fournisseur ni de la tentative : une bascule de fournisseur ne republie jamais. Aucun secret, aucune URL signée, aucune donnée personnelle.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "mission_id",
+    "created_on",
+    "requested_by",
+    "issuing_brand",
+    "owner_product",
+    "campaign_id",
+    "source",
+    "content",
+    "content_sha256",
+    "targets",
+    "review_mode",
+    "validation",
+    "authorization",
+    "status",
+    "cost"
+  ],
+  "properties": {
+    "contract": {
+      "const": "publication-mission.v1"
+    },
+    "mission_id": {
+      "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/mission_id"
+    },
+    "created_on": {
+      "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/utc"
+    },
+    "requested_by": {
+      "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/requested_by"
+    },
+    "issuing_brand": {
+      "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/brand_id"
+    },
+    "owner_product": {
+      "description": "Produit propriétaire de la marque émettrice selon capability-catalog.v1 ; il choisit les comptes et garde la responsabilité éditoriale.",
+      "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/product"
+    },
+    "campaign_id": {
+      "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/campaign_id"
+    },
+    "source": {
+      "description": "Livrable à distribuer. S'il vient d'une mission de production inter-marques, il en cite l'identifiant et les empreintes (production-mission.v1, mission-journal.v1). Le produit sert le média (registre, media_sources) ; la SPG le transfère, vérifie asset_sha256 et publie.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "production_mission_id",
+        "asset_ref",
+        "asset_sha256",
+        "media_type",
+        "brand_kit_version",
+        "brand_kit_sha256"
+      ],
+      "properties": {
+        "production_mission_id": {
+          "oneOf": [
+            {
+              "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/mission_id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "asset_ref": {
+          "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/asset_ref"
+        },
+        "asset_sha256": {
+          "oneOf": [
+            {
+              "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/sha256"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "media_type": {
+          "oneOf": [
+            {
+              "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/media_type"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "brand_kit_version": {
+          "oneOf": [
+            {
+              "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/semver"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "brand_kit_sha256": {
+          "oneOf": [
+            {
+              "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/sha256"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "asset_ref": {
+                "type": "string"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "asset_sha256": {
+                "type": "string"
+              },
+              "media_type": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "production_mission_id": {
+                "type": "string"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "asset_ref": {
+                "type": "string"
+              },
+              "brand_kit_version": {
+                "type": "string"
+              },
+              "brand_kit_sha256": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "content": {
+      "description": "Texte et métadonnées publiés. Le lien n'a ni chaîne de requête ni fragment : l'attribution UTM vient de la campagne.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "language",
+        "text",
+        "link_url",
+        "hashtags",
+        "alt_text",
+        "title"
+      ],
+      "properties": {
+        "language": {
+          "type": "string",
+          "pattern": "^[a-z]{2}$"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 5000
+        },
+        "title": {
+          "description": "Titre (vidéo YouTube, document) ; null sinon.",
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "link_url": {
+          "oneOf": [
+            {
+              "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/https_url"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "hashtags": {
+          "type": "array",
+          "maxItems": 30,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^#[^\\s#]{1,60}$"
+          }
+        },
+        "alt_text": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "content_sha256": {
+      "description": "sha256 du JSON canonique de content (clés triées, séparateurs compacts, UTF-8).",
+      "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/sha256"
+    },
+    "targets": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "items": {
+        "$ref": "#/$defs/target"
+      }
+    },
+    "review_mode": {
+      "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/review_mode"
+    },
+    "validation": {
+      "description": "Validation éditoriale par le produit propriétaire (rôle humain), distincte de l'autorisation de distribution.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "decision_ref",
+        "validated_content_sha256"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "pending",
+            "approved",
+            "rejected",
+            "not_required"
+          ]
+        },
+        "decision_ref": {
+          "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/decision_ref"
+        },
+        "validated_content_sha256": {
+          "description": "Empreinte du contenu validé ; toute modification ultérieure du contenu invalide la validation.",
+          "oneOf": [
+            {
+              "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/sha256"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "approved",
+                  "rejected"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "decision_ref": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "approved"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "validated_content_sha256": {
+                "type": "string"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "validated_content_sha256": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "authorization": {
+      "description": "Autorisation de distribution par le plan de contrôle EBOS, au regard d'une version de politique publication-policy.v1.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "decision_ref",
+        "policy_id",
+        "policy_version"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "not_requested",
+            "requested",
+            "authorized",
+            "refused"
+          ]
+        },
+        "decision_ref": {
+          "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/decision_ref"
+        },
+        "policy_id": {
+          "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/policy_id"
+        },
+        "policy_version": {
+          "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/semver"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "authorized",
+                  "refused"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "decision_ref": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "status": {
+      "enum": [
+        "draft",
+        "awaiting_review",
+        "awaiting_authorization",
+        "authorized",
+        "queued",
+        "dispatching",
+        "reconciling",
+        "partially_published",
+        "published",
+        "failed",
+        "rejected",
+        "cancelled",
+        "expired"
+      ]
+    },
+    "cost": {
+      "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/cost"
+    }
+  },
+  "allOf": [
+    {
+      "description": "draft_only : jamais distribué.",
+      "if": {
+        "properties": {
+          "review_mode": {
+            "const": "draft_only"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "enum": [
+              "draft",
+              "cancelled",
+              "expired"
+            ]
+          },
+          "authorization": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "not_requested",
+                  "refused"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "Toute distribution exige une autorisation décidée.",
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "authorized",
+              "queued",
+              "dispatching",
+              "reconciling",
+              "partially_published",
+              "published",
+              "failed"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "authorization": {
+            "properties": {
+              "status": {
+                "const": "authorized"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "En human_review, toute distribution exige une validation humaine approuvée du contenu courant.",
+      "if": {
+        "properties": {
+          "review_mode": {
+            "const": "human_review"
+          },
+          "status": {
+            "enum": [
+              "awaiting_authorization",
+              "authorized",
+              "queued",
+              "dispatching",
+              "reconciling",
+              "partially_published",
+              "published",
+              "failed"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "validation": {
+            "properties": {
+              "status": {
+                "const": "approved"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "Un contenu refusé n'est pas distribué.",
+      "if": {
+        "properties": {
+          "validation": {
+            "properties": {
+              "status": {
+                "const": "rejected"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "enum": [
+              "rejected",
+              "cancelled",
+              "expired"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "target_id",
+        "account_id",
+        "network",
+        "format",
+        "scheduled_for",
+        "route",
+        "idempotency_key"
+      ],
+      "properties": {
+        "target_id": {
+          "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/target_id"
+        },
+        "account_id": {
+          "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/account_id"
+        },
+        "network": {
+          "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/network"
+        },
+        "format": {
+          "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/format"
+        },
+        "scheduled_for": {
+          "description": "Créneau demandé (UTC) ; null : dès autorisation, dans le respect des quotas et du calendrier.",
+          "oneOf": [
+            {
+              "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/utc"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "route": {
+          "description": "Routage résolu à partir du registre au moment de l'autorisation : mode effectif, autorité d'exécution (une seule), fournisseur. Autorité spg : fournisseur de la SPG et repli éventuel ; autorité product : connecteur local du produit, que la SPG n'appelle jamais.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "mode",
+            "execution_authority",
+            "provider_id",
+            "fallback_provider_id"
+          ],
+          "properties": {
+            "mode": {
+              "enum": [
+                "local",
+                "delegated",
+                "hybrid"
+              ]
+            },
+            "execution_authority": {
+              "enum": [
+                "spg",
+                "product"
+              ]
+            },
+            "provider_id": {
+              "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/provider_id"
+            },
+            "fallback_provider_id": {
+              "oneOf": [
+                {
+                  "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/provider_id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "mode": {
+                    "const": "local"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "execution_authority": {
+                    "const": "product"
+                  },
+                  "fallback_provider_id": {
+                    "type": "null"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "mode": {
+                    "const": "delegated"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "execution_authority": {
+                    "const": "spg"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "execution_authority": {
+                    "const": "product"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "fallback_provider_id": {
+                    "type": "null"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "idempotency_key": {
+          "description": "sha256 de « publication-idem.v1\\n{mission_id}\\n{target_id}\\n{account_id}\\n{content_sha256} » : indépendante du fournisseur et de la tentative.",
+          "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/sha256"
+        }
+      }
+    }
+  }
+}

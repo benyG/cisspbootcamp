@@ -1,0 +1,178 @@
+{
+  "contract": "publication-policy.v1",
+  "policy_id": "pol-synthetique",
+  "version": "1.0.0",
+  "updated_on": "2026-12-16",
+  "status": "synthetic",
+  "approved_by": null,
+  "autonomy": {
+    "authorized": false,
+    "decision_ref": null
+  },
+  "separation_of_duties": {
+    "production": "producteur",
+    "validation": "proprietaire_marque",
+    "authorization": "direction",
+    "distribution": "executeur",
+    "measurement": "analyste_ebos"
+  },
+  "retry": {
+    "max_attempts": 3,
+    "backoff_minutes": 30,
+    "reconcile_before_retry": true,
+    "auto_retry_uncertain": false
+  },
+  "kill_switch": {
+    "engaged": false,
+    "decided_by": null
+  },
+  "rules": [
+    {
+      "rule_id": "rule-cissp-li-fondateur",
+      "brand_id": "cissp",
+      "account_id": "acc-li-fondateur",
+      "review_mode": "human_review",
+      "formats": [
+        "text",
+        "link",
+        "image",
+        "document",
+        "short_video"
+      ],
+      "max_per_day": 1,
+      "max_per_week": 5,
+      "min_interval_minutes": 240,
+      "timezone": "Africa/Douala"
+    },
+    {
+      "rule_id": "rule-ia-li-fondateur",
+      "brand_id": "ia",
+      "account_id": "acc-li-fondateur",
+      "review_mode": "human_review",
+      "formats": [
+        "text",
+        "link",
+        "image"
+      ],
+      "max_per_day": 1,
+      "max_per_week": 5,
+      "min_interval_minutes": 240,
+      "timezone": "Africa/Douala"
+    },
+    {
+      "rule_id": "rule-ctf-li-page",
+      "brand_id": "ctffactory",
+      "account_id": "acc-li-ctffactory-page",
+      "review_mode": "human_review",
+      "formats": [
+        "text",
+        "link",
+        "image",
+        "short_video"
+      ],
+      "max_per_day": 1,
+      "max_per_week": 5,
+      "min_interval_minutes": 240,
+      "timezone": "America/Toronto"
+    },
+    {
+      "rule_id": "rule-examboot-x",
+      "brand_id": "examboot",
+      "account_id": "acc-x-partage",
+      "review_mode": "human_review",
+      "formats": [
+        "text",
+        "link",
+        "image"
+      ],
+      "max_per_day": 2,
+      "max_per_week": 10,
+      "min_interval_minutes": 240,
+      "timezone": "America/Toronto"
+    },
+    {
+      "rule_id": "rule-ctf-x",
+      "brand_id": "ctffactory",
+      "account_id": "acc-x-partage",
+      "review_mode": "human_review",
+      "formats": [
+        "text",
+        "link",
+        "image",
+        "short_video"
+      ],
+      "max_per_day": 2,
+      "max_per_week": 10,
+      "min_interval_minutes": 240,
+      "timezone": "America/Toronto"
+    },
+    {
+      "rule_id": "rule-cissp-ig",
+      "brand_id": "cissp",
+      "account_id": "acc-ig-cissp",
+      "review_mode": "human_review",
+      "formats": [
+        "image",
+        "carousel",
+        "short_video"
+      ],
+      "max_per_day": 1,
+      "max_per_week": 5,
+      "min_interval_minutes": 240,
+      "timezone": "Africa/Douala"
+    },
+    {
+      "rule_id": "rule-examboot-tiktok",
+      "brand_id": "examboot",
+      "account_id": "acc-tt-examboot",
+      "review_mode": "draft_only",
+      "formats": [
+        "short_video"
+      ],
+      "max_per_day": 0,
+      "max_per_week": 0,
+      "min_interval_minutes": 240,
+      "timezone": "America/Toronto"
+    },
+    {
+      "rule_id": "rule-ctf-youtube",
+      "brand_id": "ctffactory",
+      "account_id": "acc-yt-ctffactory",
+      "review_mode": "human_review",
+      "formats": [
+        "short_video",
+        "long_video"
+      ],
+      "max_per_day": 1,
+      "max_per_week": 2,
+      "min_interval_minutes": 240,
+      "timezone": "America/Toronto"
+    },
+    {
+      "rule_id": "rule-ctf-tiktok-pilote",
+      "brand_id": "ctffactory",
+      "account_id": "acc-tt-pilote",
+      "review_mode": "human_review",
+      "formats": [
+        "short_video"
+      ],
+      "max_per_day": 1,
+      "max_per_week": 5,
+      "min_interval_minutes": 240,
+      "timezone": "America/Toronto"
+    },
+    {
+      "rule_id": "rule-cissp-tiktok-pilote",
+      "brand_id": "cissp",
+      "account_id": "acc-tt-pilote",
+      "review_mode": "human_review",
+      "formats": [
+        "short_video"
+      ],
+      "max_per_day": 1,
+      "max_per_week": 5,
+      "min_interval_minutes": 240,
+      "timezone": "Africa/Douala"
+    }
+  ]
+}

@@ -1,0 +1,107 @@
+{
+  "contract": "publication-mission.v1",
+  "mission_id": "pub-bad-url-signee",
+  "created_on": "2026-12-16T18:00:00Z",
+  "requested_by": {
+    "role": "producteur"
+  },
+  "issuing_brand": "ctffactory",
+  "owner_product": "ctffactory",
+  "campaign_id": "cmp-ctf-essai-w51",
+  "source": {
+    "production_mission_id": "example-ctf-video-001",
+    "asset_ref": "formations:animations/render-0001",
+    "asset_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "media_type": "video/mp4",
+    "brand_kit_version": "1.0.0",
+    "brand_kit_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "content": {
+    "language": "fr",
+    "text": "Essai gratuit de CTFFactory : montez votre premier CTF en une heure (exemple synthétique).",
+    "title": "CTFFactory en une minute",
+    "link_url": "https://ctffactory.example/essai?token=abc",
+    "hashtags": [
+      "#CTF",
+      "#cybersécurité"
+    ],
+    "alt_text": "Animation synthétique de démonstration."
+  },
+  "content_sha256": "fe346382f4d1f704cde6cf6d8489719f752b2d652f46a639349fcc3f0d708afa",
+  "targets": [
+    {
+      "target_id": "tgt-li",
+      "account_id": "acc-li-ctffactory-page",
+      "network": "linkedin",
+      "format": "short_video",
+      "scheduled_for": "2026-12-17T14:00:00Z",
+      "route": {
+        "mode": "delegated",
+        "execution_authority": "spg",
+        "provider_id": "buffer",
+        "fallback_provider_id": "spg.linkedin"
+      },
+      "idempotency_key": "48bcba5f7ed58372bf65006d305b24ec1d7a9e99daeb62c7f84144e861ad0f14"
+    },
+    {
+      "target_id": "tgt-x",
+      "account_id": "acc-x-partage",
+      "network": "x",
+      "format": "short_video",
+      "scheduled_for": "2026-12-17T15:00:00Z",
+      "route": {
+        "mode": "delegated",
+        "execution_authority": "spg",
+        "provider_id": "buffer",
+        "fallback_provider_id": null
+      },
+      "idempotency_key": "fc32423676ae469ce839efe20d5831e175c9a29b3a47975e86da4bd91a2e2186"
+    },
+    {
+      "target_id": "tgt-yt",
+      "account_id": "acc-yt-ctffactory",
+      "network": "youtube",
+      "format": "short_video",
+      "scheduled_for": "2026-12-17T16:00:00Z",
+      "route": {
+        "mode": "delegated",
+        "execution_authority": "spg",
+        "provider_id": "spg.youtube",
+        "fallback_provider_id": null
+      },
+      "idempotency_key": "36d02aeb5c5ffe9198313b06e3b7db8389371105911833a2fb2b211f9510900f"
+    },
+    {
+      "target_id": "tgt-tt",
+      "account_id": "acc-tt-pilote",
+      "network": "tiktok",
+      "format": "short_video",
+      "scheduled_for": "2026-12-17T17:00:00Z",
+      "route": {
+        "mode": "delegated",
+        "execution_authority": "spg",
+        "provider_id": "buffer",
+        "fallback_provider_id": null
+      },
+      "idempotency_key": "c177fdc70a5953b8c6c1a1da5c417d3a1e60889fc1396e23f189ded1914cf63e"
+    }
+  ],
+  "review_mode": "human_review",
+  "validation": {
+    "status": "approved",
+    "decision_ref": "synthetic:validation-ctffactory-001",
+    "validated_content_sha256": "fe346382f4d1f704cde6cf6d8489719f752b2d652f46a639349fcc3f0d708afa"
+  },
+  "authorization": {
+    "status": "authorized",
+    "decision_ref": "synthetic:autorisation-direction-001",
+    "policy_id": "pol-synthetique",
+    "policy_version": "1.0.0"
+  },
+  "status": "published",
+  "cost": {
+    "amount": 0,
+    "currency": "USD",
+    "unknown": false
+  }
+}

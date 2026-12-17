@@ -1,0 +1,785 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:examboot:ebos:contracts:publication:social-channel-registry:v1",
+  "title": "Registre multimarque des comptes sociaux (social-channel-registry.v1)",
+  "description": "Registre central de la Social Publishing Gateway (ADR-005, révision 2) : fournisseurs, comptes physiques, associations marques-comptes en plusieurs-à-plusieurs, interrupteur par réseau et par compte avec une seule autorité d'exécution à la fois, sources de médias, campagnes. La SPG en est la source de vérité à l'exécution ; ce contrat, maintenu dans EBOS, en est la seule forme canonique (aucun registre concurrent). Un compte partagé entre marques n'occupe qu'un canal Buffer. Aucun secret, aucune référence de coffre, aucune donnée personnelle.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "version",
+    "updated_on",
+    "status",
+    "approved_by",
+    "providers",
+    "network_defaults",
+    "accounts",
+    "media_sources",
+    "campaigns"
+  ],
+  "properties": {
+    "contract": {
+      "const": "social-channel-registry.v1"
+    },
+    "version": {
+      "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/semver"
+    },
+    "updated_on": {
+      "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/date"
+    },
+    "status": {
+      "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/registry_status"
+    },
+    "approved_by": {
+      "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/decision_ref"
+    },
+    "providers": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 30,
+      "items": {
+        "$ref": "#/$defs/provider"
+      }
+    },
+    "network_defaults": {
+      "description": "Position par défaut de l'interrupteur pour chaque réseau. disabled au niveau du réseau l'emporte sur tout compte.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "network",
+          "mode"
+        ],
+        "properties": {
+          "network": {
+            "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/network"
+          },
+          "mode": {
+            "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/switch_mode"
+          }
+        }
+      }
+    },
+    "accounts": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "$ref": "#/$defs/account"
+      }
+    },
+    "media_sources": {
+      "description": "Produits qui servent des médias à la SPG : le produit sert le fichier, la SPG le transfère (HTTPS authentifié, empreinte vérifiée), le garde au plus availability_hours, puis publie. Aucune URL signée ni jeton dans un contrat.",
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "$ref": "#/$defs/media_source"
+      }
+    },
+    "campaigns": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "$ref": "#/$defs/campaign"
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "approved"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "approved_by": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "provider": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider_id",
+        "kind",
+        "label",
+        "product",
+        "tool",
+        "networks",
+        "maturity",
+        "federated_access",
+        "paid_subscription",
+        "runtime"
+      ],
+      "properties": {
+        "provider_id": {
+          "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/provider_id"
+        },
+        "kind": {
+          "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/provider_kind"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "product": {
+          "description": "Produit qui détient le connecteur local (product_connector). null pour Buffer et pour un adaptateur natif, qui appartiennent à la SPG.",
+          "oneOf": [
+            {
+              "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/product"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tool": {
+          "description": "Point d'entrée du connecteur local du produit ; null sinon. Jamais appelé par la SPG.",
+          "oneOf": [
+            {
+              "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/catalog_tool"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "networks": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/network"
+          }
+        },
+        "maturity": {
+          "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/maturity"
+        },
+        "runtime": {
+          "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/runtime"
+        },
+        "federated_access": {
+          "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/federated_access"
+        },
+        "plan": {
+          "description": "Offre Buffer : free seulement.",
+          "const": "free"
+        },
+        "max_physical_channels": {
+          "description": "Canaux physiques Buffer connectables selon l'offre gratuite en vigueur ; jamais plus de 3 (directive du 16/12).",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3
+        },
+        "paid_subscription": {
+          "description": "Aucun abonnement payant, quel que soit le fournisseur.",
+          "const": false
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "buffer"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "plan",
+              "max_physical_channels"
+            ],
+            "properties": {
+              "product": {
+                "type": "null"
+              },
+              "tool": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "plan"
+                  ]
+                },
+                {
+                  "required": [
+                    "max_physical_channels"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "product_connector"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "product": {
+                "type": "string"
+              },
+              "tool": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "native_adapter"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "product": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "federated_access": {
+                "const": "available"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "maturity": {
+                "enum": [
+                  "tested",
+                  "operational"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "description": "Un connecteur produit n'entre jamais dans le chemin délégué.",
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "product_connector"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "federated_access": {
+                "const": "none"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "account": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "account_id",
+        "network",
+        "account_kind",
+        "label",
+        "owner",
+        "status",
+        "status_reason",
+        "authorized_brands",
+        "switch",
+        "buffer_channel",
+        "credential_custody",
+        "limits"
+      ],
+      "properties": {
+        "account_id": {
+          "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/account_id"
+        },
+        "network": {
+          "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/network"
+        },
+        "account_kind": {
+          "enum": [
+            "member_profile",
+            "organization_page",
+            "business_account",
+            "creator_account",
+            "channel"
+          ]
+        },
+        "label": {
+          "description": "Libellé public du compte (nom de page, pseudonyme public) ; jamais une adresse électronique ni un identifiant de connexion.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "not": {
+            "pattern": "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}"
+          }
+        },
+        "owner": {
+          "description": "Propriétaire du compte physique : le produit qui le détient et le rôle humain responsable.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "product",
+            "role"
+          ],
+          "properties": {
+            "product": {
+              "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/product"
+            },
+            "role": {
+              "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/role"
+            }
+          }
+        },
+        "status": {
+          "enum": [
+            "active",
+            "pending_connection",
+            "suspended",
+            "retired"
+          ]
+        },
+        "status_reason": {
+          "oneOf": [
+            {
+              "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/public_text"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "authorized_brands": {
+          "description": "Associations marques-compte (plusieurs-à-plusieurs) : marques autorisées à émettre sur ce compte, chacune par une décision explicite. Le produit choisit ses destinations parmi les comptes qui l'autorisent ; la SPG ne décide pas de la stratégie éditoriale.",
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "brand_id",
+              "authorized_by",
+              "since",
+              "formats"
+            ],
+            "properties": {
+              "brand_id": {
+                "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/brand_id"
+              },
+              "authorized_by": {
+                "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/ref"
+              },
+              "since": {
+                "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/date"
+              },
+              "formats": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/format"
+                }
+              }
+            }
+          }
+        },
+        "switch": {
+          "$ref": "#/$defs/switch"
+        },
+        "buffer_channel": {
+          "description": "Emplacement Buffer occupé par ce compte physique (un seul, même partagé entre marques) ; null si le compte n'est pas connecté à Buffer.",
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "credential_custody": {
+          "description": "Détenteurs d'un jeton de ce compte : executor (connexion OAuth de la SPG), buffer (canal Buffer de la SPG), product (voie locale). Jamais le secret ni sa référence de coffre.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/credential_custody"
+          }
+        },
+        "limits": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/limit"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "suspended",
+                  "retired"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "switch": {
+                "properties": {
+                  "mode": {
+                    "const": "disabled"
+                  }
+                }
+              },
+              "status_reason": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "buffer_channel": {
+                "type": "integer"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "credential_custody": {
+                "contains": {
+                  "const": "buffer"
+                }
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "credential_custody": {
+                "not": {
+                  "contains": {
+                    "const": "buffer"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "switch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "execution_authority",
+        "primary_provider",
+        "fallback_provider",
+        "local_provider",
+        "decided_by",
+        "decided_on"
+      ],
+      "properties": {
+        "mode": {
+          "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/switch_mode"
+        },
+        "execution_authority": {
+          "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/execution_authority"
+        },
+        "primary_provider": {
+          "description": "Fournisseur de la SPG (buffer ou native_adapter) ; null hors delegated et hybrid.",
+          "oneOf": [
+            {
+              "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/provider_id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fallback_provider": {
+          "description": "Bascule réversible : fournisseur de repli, utilisé seulement après rapprochement du résultat du fournisseur principal.",
+          "oneOf": [
+            {
+              "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/provider_id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "local_provider": {
+          "description": "Connecteur local du produit propriétaire (product_connector actif) ; null hors local et hybrid.",
+          "oneOf": [
+            {
+              "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/provider_id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "decided_by": {
+          "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/decision_ref"
+        },
+        "decided_on": {
+          "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/date"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "mode": {
+                "const": "disabled"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "execution_authority": {
+                "const": "none"
+              },
+              "primary_provider": {
+                "type": "null"
+              },
+              "fallback_provider": {
+                "type": "null"
+              },
+              "local_provider": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "mode": {
+                "const": "local"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "execution_authority": {
+                "const": "product"
+              },
+              "local_provider": {
+                "type": "string"
+              },
+              "primary_provider": {
+                "type": "null"
+              },
+              "fallback_provider": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "mode": {
+                "const": "delegated"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "execution_authority": {
+                "const": "spg"
+              },
+              "primary_provider": {
+                "type": "string"
+              },
+              "local_provider": {
+                "type": "null"
+              },
+              "decided_by": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "mode": {
+                "const": "hybrid"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "execution_authority": {
+                "enum": [
+                  "spg",
+                  "product"
+                ]
+              },
+              "primary_provider": {
+                "type": "string"
+              },
+              "local_provider": {
+                "type": "string"
+              },
+              "decided_by": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ],
+      "description": "Interrupteur du compte. primary_provider et fallback_provider sont des fournisseurs de la SPG (chemin délégué) ; local_provider est le connecteur local du produit propriétaire. Une seule autorité d'exécution à la fois (execution_authority) : en hybrid, les deux voies sont configurées pour la migration et le retour arrière, mais une seule exécute."
+    },
+    "media_source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "product",
+        "base_url",
+        "credential_custody",
+        "max_bytes",
+        "availability_hours",
+        "media_types"
+      ],
+      "properties": {
+        "product": {
+          "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/product"
+        },
+        "base_url": {
+          "description": "Point de service HTTPS des médias du produit, sans chaîne de requête ; asset_ref « produit:chemin » y est résolu.",
+          "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/https_url"
+        },
+        "credential_custody": {
+          "description": "Le jeton de lecture des médias est détenu par la SPG, jamais écrit dans un contrat.",
+          "const": "executor"
+        },
+        "max_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10737418240
+        },
+        "availability_hours": {
+          "description": "Durée de conservation du média par la SPG après transfert.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 168
+        },
+        "media_types": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/media_type"
+          }
+        }
+      }
+    },
+    "campaign": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "campaign_id",
+        "issuing_brand",
+        "owner_product",
+        "label",
+        "objective_ref",
+        "utm",
+        "starts_on",
+        "ends_on"
+      ],
+      "properties": {
+        "campaign_id": {
+          "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/campaign_id"
+        },
+        "issuing_brand": {
+          "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/brand_id"
+        },
+        "owner_product": {
+          "description": "Produit propriétaire de la marque émettrice (capability-catalog.v1) : il garde la responsabilité éditoriale.",
+          "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/product"
+        },
+        "label": {
+          "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/public_text"
+        },
+        "objective_ref": {
+          "description": "Proposition ou mission EBOS à l'origine de la campagne (ex. mission-proposal.v1) ; null si campagne propre au produit.",
+          "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/decision_ref"
+        },
+        "utm": {
+          "description": "Attribution de campagne : paramètres ajoutés par l'exécuteur au lien publié (le lien du contrat n'a jamais de chaîne de requête).",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "medium",
+            "campaign"
+          ],
+          "properties": {
+            "source": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$"
+            },
+            "medium": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$"
+            },
+            "campaign": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,79}$"
+            }
+          }
+        },
+        "starts_on": {
+          "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/date"
+        },
+        "ends_on": {
+          "oneOf": [
+            {
+              "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

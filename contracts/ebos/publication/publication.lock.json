@@ -1,0 +1,32 @@
+{
+  "description": "Empreintes des contrats de publication (ADR-005, révision 2 ; contrat de consommation de la SPG depuis la révision 3 du verrou, routes de la console depuis la révision 4). Les consommateurs épinglent le commit d'EBOS indiqué dans la PR ou le compte rendu, puis vérifient ces empreintes (sha256, fins de ligne LF). Régénérer avec scripts/publication/pin_contracts.py ; un écart fait échouer les tests.",
+  "revision": 4,
+  "ids": {
+    "publication-capability-catalog.v1.schema.json": "urn:examboot:ebos:contracts:publication:publication-capability-catalog:v1",
+    "publication-common.v1.schema.json": "urn:examboot:ebos:contracts:publication:publication-common:v1",
+    "publication-mission.v1.schema.json": "urn:examboot:ebos:contracts:publication:publication-mission:v1",
+    "publication-policy.v1.schema.json": "urn:examboot:ebos:contracts:publication:publication-policy:v1",
+    "publication-result.v1.schema.json": "urn:examboot:ebos:contracts:publication:publication-result:v1",
+    "social-channel-registry.v1.schema.json": "urn:examboot:ebos:contracts:publication:social-channel-registry:v1"
+  },
+  "schemas": {
+    "publication-capability-catalog.v1.schema.json": "476d9d2c9dec16987d5e18baf592b62c2a8406b86c62048c27246e0f8d44dc53",
+    "publication-common.v1.schema.json": "871ab6130201762ed2d22b1aa8443d82e2365bec8b97f3fb0d9bfbb9df9e1936",
+    "publication-mission.v1.schema.json": "da6031c8c1034731d4fe4c6dbb1cab38054fb59c7dc159b115eb128f6ba30338",
+    "publication-policy.v1.schema.json": "b628ea89322c955811d4e91f658c83aea8b061715f8483972d856a7348b3d377",
+    "publication-result.v1.schema.json": "82f30e4ed9b108bf212850357fe77bb372ec77d0ac038e8dd569f68b0e7000b4",
+    "social-channel-registry.v1.schema.json": "83360eb3b3f428b1e38fd5db9e0084866e51aef4eeba7c229475867d78a7652d"
+  },
+  "catalog": {
+    "path": "contracts/publication/publication-capability-catalog.v1.json",
+    "version": "1.1.0",
+    "sha256": "b6f3427f09428a7ce38cff36befe3177e75ec0ac6334c4290c808b398a86425e"
+  },
+  "api": {
+    "path": "contracts/publication/spg-api.v1.openapi.json",
+    "contract": "spg-api.v1",
+    "version": "1.1.0",
+    "sha256": "0b524c7132f56a08a641ec1838afa6a419cd154222a850c3808c9ebbe6378314"
+  },
+  "reuses": "contracts/publication/reuse.lock.json"
+}

@@ -1,0 +1,239 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:examboot:ebos:contracts:publication:publication-common:v1",
+  "title": "Définitions communes de la publication sociale fédérée (publication-common.v1)",
+  "description": "Définitions partagées par les contrats de publication (ADR-005). Ce fichier ne valide aucun document à lui seul. Les définitions déjà portées par les contrats de production (brand-kit.v1, production-mission.v1, capability-catalog.v1, mission-journal.v1) sont référencées par leur $id, jamais recopiées.",
+  "$defs": {
+    "brand_id": {
+      "$ref": "urn:examboot:ebos:contracts:production:brand-kit:v1#/$defs/brand_id"
+    },
+    "product": {
+      "$ref": "urn:examboot:ebos:contracts:production:capability-catalog:v1#/properties/brands/items/properties/owner_product"
+    },
+    "semver": {
+      "$ref": "urn:examboot:ebos:contracts:production:brand-kit:v1#/$defs/semver"
+    },
+    "date": {
+      "$ref": "urn:examboot:ebos:contracts:production:brand-kit:v1#/$defs/date"
+    },
+    "https_url": {
+      "$ref": "urn:examboot:ebos:contracts:production:brand-kit:v1#/$defs/https_url"
+    },
+    "utc": {
+      "$ref": "urn:examboot:ebos:contracts:production:production-mission:v1#/properties/created_on"
+    },
+    "mission_id": {
+      "$ref": "urn:examboot:ebos:contracts:production:production-mission:v1#/properties/mission_id"
+    },
+    "requested_by": {
+      "$ref": "urn:examboot:ebos:contracts:production:production-mission:v1#/properties/requested_by"
+    },
+    "asset_ref": {
+      "$ref": "urn:examboot:ebos:contracts:production:production-mission:v1#/properties/asset_ref"
+    },
+    "cost": {
+      "$ref": "urn:examboot:ebos:contracts:production:production-mission:v1#/properties/cost"
+    },
+    "sha256": {
+      "$ref": "urn:examboot:ebos:contracts:production:mission-journal:v1#/$defs/sha256"
+    },
+    "ref": {
+      "$ref": "urn:examboot:ebos:contracts:production:mission-journal:v1#/$defs/ref"
+    },
+    "actor": {
+      "$ref": "urn:examboot:ebos:contracts:production:mission-journal:v1#/$defs/event/properties/actor"
+    },
+    "lifecycle": {
+      "$ref": "urn:examboot:ebos:contracts:production:capability-catalog:v1#/properties/capabilities/items/properties/state"
+    },
+    "catalog_provider": {
+      "$ref": "urn:examboot:ebos:contracts:production:capability-catalog:v1#/properties/capabilities/items/properties/provider"
+    },
+    "decision_ref": {
+      "description": "Référence d'une décision humaine (PR, commentaire de revue, issue) ; null tant qu'aucune décision n'existe.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ref"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "role": {
+      "$ref": "urn:examboot:ebos:contracts:production:production-mission:v1#/properties/requested_by/properties/role"
+    },
+    "catalog_tool": {
+      "$ref": "urn:examboot:ebos:contracts:production:capability-catalog:v1#/properties/capabilities/items/properties/provider/properties/tool"
+    },
+    "event_id": {
+      "$ref": "urn:examboot:ebos:contracts:production:mission-journal:v1#/$defs/event/properties/event_id"
+    },
+    "media_type": {
+      "$ref": "urn:examboot:ebos:contracts:production:mission-journal:v1#/$defs/event/properties/evidence/properties/media_type"
+    },
+    "network": {
+      "description": "Réseau social. YouTube Shorts et YouTube long se distinguent par le format (short_video, long_video), pas par le réseau.",
+      "enum": [
+        "linkedin",
+        "x",
+        "facebook",
+        "instagram",
+        "tiktok",
+        "youtube"
+      ]
+    },
+    "format": {
+      "enum": [
+        "text",
+        "link",
+        "image",
+        "carousel",
+        "document",
+        "short_video",
+        "long_video"
+      ]
+    },
+    "switch_mode": {
+      "description": "Interrupteur par compte et par réseau. local : le produit publie avec son connecteur et sous sa propre autorité ; delegated : le plan de contrôle EBOS autorise et le service exécuteur habilité exécute (par Buffer, un adaptateur natif mutualisé ou le connecteur du produit exposé par une interface sécurisée, sans lui rendre l'autorité) ; hybrid : les deux coexistent sur le même compte avec calendrier et idempotence communs ; disabled : aucune publication par aucune voie.",
+      "enum": [
+        "local",
+        "delegated",
+        "hybrid",
+        "disabled"
+      ]
+    },
+    "review_mode": {
+      "description": "draft_only : jamais distribué ; human_review : distribué après validation humaine explicite ; autonomous : distribué sans validation unitaire, seulement si la politique en vigueur l'autorise par décision de la direction.",
+      "enum": [
+        "draft_only",
+        "human_review",
+        "autonomous"
+      ]
+    },
+    "provider_kind": {
+      "description": "Révision 2 (directive SPG du 16/12) : native_adapter et buffer sont exécutés par la Social Publishing Gateway (SPG), seule autorité de publication déléguée (adaptateurs natifs propres, client Buffer Free unique). product_connector décrit un connecteur local d'un produit : il ne sert qu'en voie locale, sous l'autorité du produit, et n'entre jamais dans le chemin délégué.",
+      "enum": [
+        "product_connector",
+        "native_adapter",
+        "buffer"
+      ]
+    },
+    "execution_authority": {
+      "description": "Autorité d'exécution d'un compte : une seule à la fois. spg : la SPG publie (chemin délégué) ; product : le produit publie avec son connecteur local actif ; none : personne (disabled).",
+      "enum": [
+        "spg",
+        "product",
+        "none"
+      ]
+    },
+    "runtime": {
+      "description": "État d'exécution d'un fournisseur : active (disponible), planned (pas encore disponible), stopped (arrêté ; ne peut être ni routé ni réactivé par le registre, ex. ExamBoot Admin App).",
+      "enum": [
+        "active",
+        "planned",
+        "stopped"
+      ]
+    },
+    "provider_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_.-]{1,63}$"
+    },
+    "account_id": {
+      "type": "string",
+      "pattern": "^acc-[a-z0-9][a-z0-9-]{1,60}$"
+    },
+    "campaign_id": {
+      "type": "string",
+      "pattern": "^cmp-[a-z0-9][a-z0-9-]{1,60}$"
+    },
+    "target_id": {
+      "type": "string",
+      "pattern": "^tgt-[a-z0-9][a-z0-9-]{0,40}$"
+    },
+    "policy_id": {
+      "type": "string",
+      "pattern": "^pol-[a-z0-9][a-z0-9-]{1,60}$"
+    },
+    "maturity": {
+      "description": "État attesté d'une capacité : envisaged (évoquée), specified (spécifiée), coded (code présent), tested (recettée), operational (réellement opérationnelle, preuve de production). Une recette synthétique ne prouve ni un déploiement ni une publication réelle.",
+      "enum": [
+        "envisaged",
+        "specified",
+        "coded",
+        "tested",
+        "operational"
+      ]
+    },
+    "federated_access": {
+      "description": "Disponibilité d'une capacité dans le chemin délégué de la SPG. Un product_connector vaut toujours none : la SPG ne rappelle jamais un produit pour publier.",
+      "enum": [
+        "none",
+        "designed",
+        "available"
+      ]
+    },
+    "credential_custody": {
+      "description": "Qui détient le jeton du compte : product (voie locale du produit), executor (la SPG, ses connexions OAuth), buffer (Buffer, client unique de la SPG), none. Le secret lui-même n'apparaît jamais dans un contrat, ni sa référence de coffre.",
+      "enum": [
+        "product",
+        "executor",
+        "buffer",
+        "none"
+      ]
+    },
+    "registry_status": {
+      "enum": [
+        "synthetic",
+        "draft",
+        "approved"
+      ]
+    },
+    "limit": {
+      "description": "Limite d'un fournisseur ou d'une plateforme, avec sa source officielle. value null : inconnue (jamais 0).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "value",
+        "unit",
+        "source_url",
+        "verified_on"
+      ],
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "value": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "source_url": {
+          "$ref": "#/$defs/https_url"
+        },
+        "verified_on": {
+          "$ref": "#/$defs/date"
+        }
+      }
+    },
+    "public_text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300
+    }
+  }
+}

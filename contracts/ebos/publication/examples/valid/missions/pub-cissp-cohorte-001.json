@@ -1,0 +1,78 @@
+{
+  "contract": "publication-mission.v1",
+  "mission_id": "pub-cissp-cohorte-001",
+  "created_on": "2026-12-16T18:05:00Z",
+  "requested_by": {
+    "role": "producteur"
+  },
+  "issuing_brand": "cissp",
+  "owner_product": "formations",
+  "campaign_id": "cmp-cissp-cohorte-janvier",
+  "source": {
+    "production_mission_id": null,
+    "asset_ref": "formations:marketing/visuel-0042",
+    "asset_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "media_type": "image/png",
+    "brand_kit_version": null,
+    "brand_kit_sha256": null
+  },
+  "content": {
+    "language": "fr",
+    "text": "La cohorte CISSP de janvier ouvre ses inscriptions (exemple synthétique).",
+    "title": null,
+    "link_url": "https://cissp.example/cohorte",
+    "hashtags": [
+      "#CISSP"
+    ],
+    "alt_text": "Visuel synthétique de la cohorte."
+  },
+  "content_sha256": "1804420d2c7d00b1f450716cfc71b927738add13a80b4e64ece165a9a1c21c68",
+  "targets": [
+    {
+      "target_id": "tgt-li",
+      "account_id": "acc-li-fondateur",
+      "network": "linkedin",
+      "format": "image",
+      "scheduled_for": "2026-12-18T08:00:00Z",
+      "route": {
+        "mode": "local",
+        "execution_authority": "product",
+        "provider_id": "formations.linkedin",
+        "fallback_provider_id": null
+      },
+      "idempotency_key": "ee2f9f7f2407e203c293ee00ec7daa682501e770787de32ae58b835cb62dd606"
+    },
+    {
+      "target_id": "tgt-ig",
+      "account_id": "acc-ig-cissp",
+      "network": "instagram",
+      "format": "image",
+      "scheduled_for": "2026-12-18T09:00:00Z",
+      "route": {
+        "mode": "hybrid",
+        "execution_authority": "spg",
+        "provider_id": "spg.meta",
+        "fallback_provider_id": null
+      },
+      "idempotency_key": "ea613b050eabe0655117df07545645fd114f19fb919c84d5cc0a68405acccbad"
+    }
+  ],
+  "review_mode": "human_review",
+  "validation": {
+    "status": "pending",
+    "decision_ref": null,
+    "validated_content_sha256": null
+  },
+  "authorization": {
+    "status": "not_requested",
+    "decision_ref": null,
+    "policy_id": "pol-synthetique",
+    "policy_version": "1.0.0"
+  },
+  "status": "awaiting_review",
+  "cost": {
+    "amount": 0,
+    "currency": "USD",
+    "unknown": false
+  }
+}

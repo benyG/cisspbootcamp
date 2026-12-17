@@ -1,0 +1,63 @@
+{
+  "contract": "publication-mission.v1",
+  "mission_id": "pub-ctf-demo-101",
+  "created_on": "2026-12-17T12:00:00Z",
+  "requested_by": {
+    "role": "producteur"
+  },
+  "issuing_brand": "ctffactory",
+  "owner_product": "ctffactory",
+  "campaign_id": "cmp-ctf-essai-w51",
+  "source": {
+    "production_mission_id": null,
+    "asset_ref": "ctffactory:videos/demo-0001.mp4",
+    "asset_sha256": "9999999999999999999999999999999999999999999999999999999999999999",
+    "media_type": "video/mp4",
+    "brand_kit_version": null,
+    "brand_kit_sha256": null
+  },
+  "content": {
+    "language": "fr",
+    "title": "CTFFactory : démonstration",
+    "link_url": "https://ctffactory.example/essai",
+    "hashtags": [
+      "#CTF"
+    ],
+    "alt_text": null,
+    "text": "Montez votre premier CTF en une heure (exemple synthétique)."
+  },
+  "targets": [
+    {
+      "target_id": "tgt-tt",
+      "account_id": "acc-tt-pilote",
+      "network": "tiktok",
+      "format": "short_video",
+      "scheduled_for": "2026-12-18T17:00:00Z"
+    },
+    {
+      "target_id": "tgt-yt",
+      "account_id": "acc-yt-ctffactory",
+      "network": "youtube",
+      "format": "long_video",
+      "scheduled_for": "2026-12-18T18:00:00Z"
+    }
+  ],
+  "review_mode": "human_review",
+  "validation": {
+    "status": "pending",
+    "decision_ref": null,
+    "validated_content_sha256": null
+  },
+  "authorization": {
+    "status": "not_requested",
+    "decision_ref": null,
+    "policy_id": "pol-synthetique",
+    "policy_version": "1.0.0"
+  },
+  "status": "awaiting_review",
+  "cost": {
+    "amount": 0,
+    "currency": "USD",
+    "unknown": false
+  }
+}
