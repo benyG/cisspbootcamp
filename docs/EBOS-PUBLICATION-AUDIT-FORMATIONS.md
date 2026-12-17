@@ -330,7 +330,7 @@ Lancée par Ben. **Rien ne change dans la publication** : aucun chemin de public
 |---|---|
 | Règles pures : comptes dérivés des connexions, « qui peut émettre », modes | `lib/publishing/registry.ts` |
 | Base : synchronisation idempotente, vue, décision de Ben journalisée (`publishing_grant_decided`) | `lib/publishing/server.ts` |
-| Tables `publishing_accounts` et `publishing_grants`, additives | `prisma/migrations/20261217090000_publishing_registry/` |
+| Tables `publishing_accounts` et `publishing_grants`, additives | `prisma/migrations/20261217100000_publishing_registry/` |
 | Admin › Marques › Registre des comptes de publication : propriétaire, mode, boutons Autoriser et Refuser par marque | `app/admin/marques/PublishingRegistry.tsx`, `publishing-actions.ts` |
 | MCP : `brands action: "accounts"`, en lecture, sans jeton ni identifiant de connexion | `lib/mcp/tools-write.ts` |
 | 11 tests vitest | `tests/publishing-registry.test.ts` |
