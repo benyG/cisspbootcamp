@@ -44,7 +44,7 @@ export default async function CisspArticlePage({ params }: Params) {
         post={{ ...post, publishAt: post.publishAt }}
         author="Ben, coach CISSP certifié"
         backHref={blogPath("cissp")}
-        cta={{ text: "Prêt pour le CISSP ? Faites l’analyse de profil : éligibilité, domaines à renforcer, délai réaliste.", label: "Analyser mon profil (3 min)", href: `/scanner?utm_source=blog&utm_medium=organic&utm_content=${post.slug}` }}
+        cta={{ text: "Prêt pour le CISSP ? Faites l’analyse de profil : éligibilité, domaines à renforcer, délai réaliste.", label: "Analyser mon profil (1 min)", href: `/scanner?utm_source=blog&utm_medium=organic&utm_content=${post.slug}` }}
       />
       <Footer settings={settings} />
     </>
