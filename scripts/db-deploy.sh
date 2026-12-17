@@ -20,4 +20,8 @@ pnpm exec prisma migrate resolve --rolled-back 20261213130000_mcp_request_revisi
 # 16/12/2026: same story for 20261216230000_mcp_request_approval (a renamed copy of
 # 20261216120000_mcp_request_approval, run once on the preview database): now a no-op.
 pnpm exec prisma migrate resolve --rolled-back 20261216230000_mcp_request_approval >/dev/null 2>&1 || true
+# 17/12/2026: 20261217090000_publishing_registry was renamed 20261217100000_publishing_registry after the
+# isolated preview database had applied it; a preview build of the rename could fail on the existing tables
+# before the SQL became idempotent. Marking that failure rolled back lets the idempotent SQL run.
+pnpm exec prisma migrate resolve --rolled-back 20261217100000_publishing_registry >/dev/null 2>&1 || true
 exec pnpm exec prisma migrate deploy

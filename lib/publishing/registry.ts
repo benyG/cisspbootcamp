@@ -1,0 +1,102 @@
+/**
+ * Publishing account registry, step 1 (EBOS direction 16/12,
+ * docs/EBOS-PUBLICATION-AUDIT-FORMATIONS.md §3.2–3.3). Pure: what the
+ * registry holds, derived from the accounts already connected, and who may
+ * emit on each. Step 1 only records: nothing here is consulted before a
+ * publication yet (step 2 wires the router), so publishing is unchanged.
+ *
+ * No token ever goes through this module: an account is a reference to a
+ * connection row, never its secret.
+ */
+
+export const PUBLISHING_NETWORKS = ["linkedin", "facebook", "instagram", "youtube", "tiktok"] as const;
+export type PublishingNetwork = (typeof PUBLISHING_NETWORKS)[number];
+
+/** local: our own connector publishes. delegated / hybrid: the EBOS gateway (step 4, after its contracts). disabled: nothing goes out. */
+export const PUBLISHING_MODES = ["local", "delegated", "hybrid", "disabled"] as const;
+export type PublishingMode = (typeof PUBLISHING_MODES)[number];
+
+export const PROVIDERS = ["native_linkedin", "native_meta", "native_youtube", "native_tiktok", "buffer"] as const;
+export type Provider = (typeof PROVIDERS)[number];
+
+/** An account no brand owns: the platform's LinkedIn profile, its Facebook Page and that Page's Instagram. */
+export const PLATFORM_OWNER = "platform";
+
+/** proposed: in use before the registry existed, Ben has not decided yet; granted / refused: Ben's decision. */
+export const GRANT_STATES = ["proposed", "granted", "refused"] as const;
+export type GrantState = (typeof GRANT_STATES)[number];
+
+export const NETWORK_NAME: Record<PublishingNetwork, string> = { linkedin: "LinkedIn", facebook: "Facebook", instagram: "Instagram", youtube: "YouTube", tiktok: "TikTok" };
+export const MODE_LABEL: Record<PublishingMode, string> = { local: "Local", delegated: "Délégué (passerelle EBOS)", hybrid: "Hybride", disabled: "Coupé" };
+
+const PROVIDER_OF: Record<PublishingNetwork, Provider> = { linkedin: "native_linkedin", facebook: "native_meta", instagram: "native_meta", youtube: "native_youtube", tiktok: "native_tiktok" };
+
+/** The accounts the application holds today, as read from their tables (names only, never tokens). */
+export type RegistrySources = {
+  linkedin: { name: string } | null;
+  meta: { pageName: string; igUsername: string | null; igUserId: string | null } | null;
+  social: { brandId: string; network: string; account: string }[];
+};
+
+export type DerivedAccount = {
+  ref: string;
+  network: PublishingNetwork;
+  provider: Provider;
+  owner: string;
+  displayName: string;
+  /** Brands that already publish on this account without owning it: their grant starts as proposed. */
+  legacyBrands: string[];
+};
+
+export const accountRef = (network: PublishingNetwork, owner: string) => `${network}:${owner}`;
+
+/**
+ * The registry's accounts from what is connected. The platform's LinkedIn
+ * and Meta accounts already carry both pillars' posts (CISSP and Bâtisseur
+ * IA), and the platform's Instagram also takes CISSP's studio videos when
+ * CISSP has no account of its own: those uses become proposed grants, for
+ * Ben to confirm or refuse, never silent sharing.
+ */
+export function deriveAccounts(src: RegistrySources, brandIds: readonly string[]): DerivedAccount[] {
+  const known = (ids: string[]) => ids.filter((id) => brandIds.includes(id));
+  const out: DerivedAccount[] = [];
+  const platform = (network: PublishingNetwork, displayName: string, legacy: string[]) =>
+    out.push({ ref: accountRef(network, PLATFORM_OWNER), network, provider: PROVIDER_OF[network], owner: PLATFORM_OWNER, displayName: displayName.slice(0, 160), legacyBrands: known(legacy) });
+  if (src.linkedin) platform("linkedin", src.linkedin.name, ["cissp", "ia"]);
+  if (src.meta) {
+    platform("facebook", src.meta.pageName, ["cissp", "ia"]);
+    if (src.meta.igUserId) platform("instagram", src.meta.igUsername ? `@${src.meta.igUsername}` : src.meta.pageName, ["cissp", "ia"]);
+  }
+  for (const c of src.social) {
+    if (!(PUBLISHING_NETWORKS as readonly string[]).includes(c.network)) continue;
+    const network = c.network as PublishingNetwork;
+    out.push({ ref: accountRef(network, c.brandId), network, provider: PROVIDER_OF[network], owner: c.brandId, displayName: c.account.slice(0, 160), legacyBrands: [] });
+  }
+  return out;
+}
+
+export type RegistryAccount = { ref: string; network: PublishingNetwork; owner: string; mode: PublishingMode; present: boolean };
+export type Grant = { brandId: string; state: GrantState };
+
+export type EmitDecision = { allowed: boolean; why: string };
+
+/**
+ * May this brand emit on this account? The owner always may; any other
+ * brand needs a grant, and a proposed one (a use that predates the
+ * registry) stays allowed until Ben refuses it, so recording changes
+ * nothing. Step 1: shown to Ben, not yet enforced.
+ */
+export function emitDecision(account: RegistryAccount, brandId: string, grants: readonly Grant[]): EmitDecision {
+  if (!account.present) return { allowed: false, why: "Compte déconnecté." };
+  if (account.mode === "disabled") return { allowed: false, why: "Compte coupé." };
+  if (account.mode !== "local") return { allowed: false, why: "Mode délégué pas encore disponible (contrats EBOS attendus)." };
+  if (account.owner === brandId) return { allowed: true, why: "Compte de la marque." };
+  const g = grants.find((x) => x.brandId === brandId);
+  if (g?.state === "granted") return { allowed: true, why: "Partage autorisé par Ben." };
+  if (g?.state === "proposed") return { allowed: true, why: "Usage d'avant le registre, à confirmer par Ben." };
+  if (g?.state === "refused") return { allowed: false, why: "Partage refusé par Ben." };
+  return { allowed: false, why: "Aucune autorisation pour cette marque." };
+}
+
+/** Who owns the account, in words. */
+export const ownerLabel = (owner: string, labels: Record<string, string>) => (owner === PLATFORM_OWNER ? "Plateforme (partagé)" : (labels[owner] ?? owner));
