@@ -80,3 +80,24 @@ Alternative à décider par la direction : embarquer Space Grotesk dans le moteu
 | Stockage (Vercel Blob) | après rendu | non mesuré | idem |
 
 Aucun agent du studio ne dépense pour une marque cliente d'EBOS : `gateSpend` refuse. Rien n'est publié, la vidéo est livrée.
+
+## Vérifications complémentaires (17/12) : identité agrégée et validation propriétaire
+
+**Cinq outils de l'identité agrégée lue par EBOS**
+- Outils : `ebos_revenue`, `ebos_leads`, `ebos_cohorts`, `ebos_operations` et `ebos_costs`. C'est exactement la liste de `contracts/formations/aggregate-contract.v1.json` dans EBOS `ff015972` et de `capabilities.v1.json` d'EBOS. Aucun outil n'a été ajouté.
+- Le contrat agrégé, les métriques et les cinq fixtures de `docs/enterprise-integration/` sont identiques, octet pour octet, aux copies d'EBOS.
+- `tests/ebos-aggregate.test.ts`, `tests/ebos-aggregate-access.test.ts` : verts.
+
+**Écart d'épinglage, côté EBOS**
+- `capabilities.v1.json` et `aggregate-contract.md` sont plus récents ici que dans la copie d'EBOS.
+- Il manque à EBOS la capacité `cisspbootcamp.mcp.approve_by_code` (#206) et la décision du 14/12 sur l'ordonnanceur externe.
+- EBOS doit les recopier à sa prochaine synchronisation. Aucun fichier de `docs/enterprise-integration/` n'est modifié ici.
+
+**Validation par challenge propriétaire**
+- En production :
+  - `approve_request` ne prend qu'un reçu `rcpt_…` ;
+  - `request_approval` renvoie un lien vers `/admin/mcp/valider/[id]`, où Ben lit les demandes et tape son code ;
+  - aucun outil ne reçoit ni ne renvoie de code.
+- Les instructions du serveur sur main (`lib/mcp/protocol.ts`) disent : « Ne lui demandez jamais son code ». Un client MCP connecté avant #206 peut encore afficher l'ancienne consigne en cache : il suffit de le reconnecter.
+- `delegation_settings` en production indique « validation par code : active ». Cette validation passe uniquement par la page de l'admin : le code ne circule dans aucune conversation. Aucune autorisation n'a été ajoutée ni élargie.
+- `tests/mcp-approval.test.ts` et `tests/mcp-approval-no-relayed-code.test.ts` : verts.
