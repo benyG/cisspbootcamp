@@ -54,7 +54,7 @@ export default async function TestPage({ searchParams }: { searchParams: SearchP
       />
       <section className="rounded-[18px] border border-line bg-white p-5">
         <div className="text-[.72rem] font-extrabold tracking-[.1em] text-accent uppercase">Étape suivante</div>
-        <h2 className="display mt-1 text-[1.3rem] leading-tight font-black">Votre analyse de profil, en 3 minutes</h2>
+        <h2 className="display mt-1 text-[1.3rem] leading-tight font-black">Votre analyse de profil, en 1 minute (5 questions)</h2>
         <p className="mt-2 text-[.95rem] text-[var(--color-muted)]">
           Le test montre comment vous raisonnez. L’analyse dit si vous êtes éligible, en combien de temps viser l’examen, et par quelle voie. Votre score la complète.
         </p>

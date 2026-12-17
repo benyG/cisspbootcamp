@@ -52,7 +52,7 @@ Contraintes : mobile-first (majorité du trafic africain sur mobile), chargement
 - Trois axes montrés au prospect : prérequis ISC², couverture des 8 domaines, anglais en lecture. Un quatrième (maturité certification) est réservé au coach.
 - Ordre du questionnaire : l'expérience ouvre (elle décide de l'éligibilité), le pays ferme (demandé en premier, il est intrusif). Tant que le pays est inconnu, la question de budget nomme les deux paliers.
 - Appel à l'action adapté au verdict :
-  - Prêt / sous conditions → « Réserver 15 min avec le coach » (→ A3)
+  - Prêt / sous conditions → « Réserver 10 min avec le coach » (→ A3)
   - Pas encore → ressources, « Je vous recontacte dans 6 mois » (lead conservé, tag `nurture`)
 
 **Scoring** (règles, pas d'IA en V1) :
@@ -66,7 +66,7 @@ Contraintes : mobile-first (majorité du trafic africain sur mobile), chargement
 **Objectif** : que le prospect réserve seul un créneau de 10 min (15 min jusqu'au 16/12/2026 ; la grille de créneaux de 15 min et le tampon de 5 min sont inchangés).
 
 - Synchronisation **Google Calendar** (OAuth compte de Ben) : les créneaux proposés sont générés à partir de plages de disponibilité configurées (ex. lun–ven, 2 créneaux/jour) moins les événements existants.
-- Durée fixe 15 min, tampon 5 min, réservation min. 12 h à l'avance, max. 14 jours.
+- Appel de 10 min sur une grille de créneaux de 15 min, tampon 5 min, réservation min. 12 h à l'avance, max. 14 jours.
 - Fuseau horaire détecté côté prospect, affiché explicitement.
 - À la réservation : événement créé dans Google Calendar avec lien Google Meet, invitation e-mail au prospect, e-mail + WhatsApp de confirmation.
 - Rappels automatiques : 24 h et 1 h avant (e-mail ; WhatsApp si consenti).

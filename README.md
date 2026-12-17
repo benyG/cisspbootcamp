@@ -22,8 +22,8 @@ une cohorte, réparer ce qui casse.
 | Rappels et polling | GitHub Actions, toutes les 15 min | Appelle `/api/cron/reminders` et `/api/cron/netticket` |
 | Taux de change | Vercel Cron, 1×/jour | `/api/cron/rates` |
 
-Parcours prospect : landing → scanner (11 questions) → résultat à l'écran et par
-e-mail → appel de 15 min → validation du message par Ben → `/inscription` →
+Parcours prospect : landing → scanner (5 questions, verdict à l'écran avant les
+coordonnées) ou `/rdv` direct, sans analyse → appel de 10 min → validation du message par Ben → `/inscription` →
 paiement → reçu PDF → place en cohorte.
 
 ## 2. Déployer

@@ -67,7 +67,7 @@ export default async function HomePage() {
             <div className="lg:sticky lg:top-6 lg:pt-7">
               <div className={eyebrow}>Diagnostic gratuit</div>
               <h2 className="display my-4 text-[clamp(2rem,3.8vw,3.8rem)] leading-[.98] font-black tracking-[-.05em]">Êtes-vous réellement prêt pour le CISSP ?</h2>
-              <p className="text-[1.04rem] font-semibold text-ink-2">3 minutes pour savoir :</p>
+              <p className="text-[1.04rem] font-semibold text-ink-2">5 questions, 1 minute, pour savoir :</p>
               <ul className="mt-3 grid gap-1">
                 {["Votre éligibilité ISC²", "Vos domaines à renforcer", "Votre délai réaliste jusqu’à l’examen"].map((l) => (
                   <li key={l} className="relative py-2 pl-7 font-bold text-ink before:absolute before:left-0 before:font-black before:text-accent before:content-['✓']">{l}</li>

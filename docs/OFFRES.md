@@ -236,7 +236,7 @@ porte d'entrée, c'est un accompagnement dans la durée).
 
 ## 10. Le parcours inversé (Ben, 24/09/2026, après-midi)
 
-- **Premier contact gratuit, 15 minutes**, ouvert à tous les verdicts, y
+- **Premier contact gratuit, 10 minutes** (15 jusqu'au 16/12/2026), ouvert à tous les verdicts, y
   compris « pas encore » : c'est l'appel de découverte, renommé. Cinq par
   semaine au plus (`FREE_CONTACT_WEEKLY_CAP`) ; une semaine pleine n'offre
   plus de créneau.
@@ -278,7 +278,7 @@ d'une carrière, pas une marche « avant » le bootcamp. Conséquences :
 
 Deux parcours distincts dès le premier écran de `/rdv`, tous deux visibles depuis la landing (barre du haut, hero, bloc final) :
 
-- **Rendez-vous gratuit · 15 min.** Le visiteur choisit un créneau ; rien n'est confirmé. Il passe par l'analyse de profil (3 minutes), qui confirme le rendez-vous en son nom. Le profil est conservé et joint au rendez-vous : Ben le reçoit par e-mail avec le code du rendez-vous.
+- **Rendez-vous gratuit · 10 min** (depuis le 16/12/2026, #199). Le visiteur le confirme sur `/rdv` avec le créneau, son identité, son pays, son accord et deux questions ; l'analyse de profil n'est plus exigée, elle est proposée ensuite, en option. Ben reçoit le rendez-vous par e-mail avec son code.
 - **Consultation approfondie · payante.** Le visiteur choisit d'abord la durée (1 h, 3 × 1 h, 2 × 45 min par mois), puis un créneau pour cette durée. La palette des séances de ce format, avec leurs prix par pays, ne s'affiche qu'à ce moment (`/rdv/conseil`). Il choisit la séance, passe par l'analyse de profil s'il n'est pas connu, puis le paiement confirme la séance au créneau retenu.
 
 `/conseil` reste la page de présentation du conseil carrière, mais n'affiche plus de prix : elle renvoie vers le choix de la durée. Une recommandation de séance sur la page de résultat mène directement à la page de la séance, où le créneau se choisit avant le paiement (§10).

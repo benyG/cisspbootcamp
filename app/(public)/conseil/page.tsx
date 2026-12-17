@@ -53,7 +53,7 @@ export default async function ConsultingPage({ searchParams }: { searchParams: P
             <div>
               <p className="text-[.78rem] font-extrabold tracking-[.08em] text-[#7be0c8] uppercase">Premier contact · 10 min · gratuit</p>
               <h2 className="display mt-1 text-[1.5rem] leading-tight font-black">Commencez par 10 minutes avec Ben, sans rien payer.</h2>
-              <p className="mt-2 text-[.95rem] text-[#cbd5df]">Vous choisissez un créneau, vous validez votre profil en 3 minutes, et Ben arrive à l’appel en sachant à qui il parle. À la fin, vous savez quelle marche prendre.</p>
+              <p className="mt-2 text-[.95rem] text-[#cbd5df]">Vous choisissez un créneau, vous validez votre profil en 1 minute, et Ben arrive à l’appel en sachant à qui il parle. À la fin, vous savez quelle marche prendre.</p>
             </div>
             <Link href="/rdv" className="inline-flex items-center justify-center rounded-[14px] bg-accent-bright px-6 py-4 font-extrabold text-ink">Réserver mon premier contact →</Link>
           </div>
