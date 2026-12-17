@@ -355,3 +355,39 @@ Lancée par Ben. **Rien ne change dans la publication** : aucun chemin de public
 - Page Admin › Marques testée en local à 360 px : le refus d'une marque est enregistré et affiché.
 
 **Niveau** : codé et testé. Aucune utilisation réelle en production avant la fusion par Ben.
+
+---
+
+## 9. Étape 2 : le port devant les connecteurs (17/12)
+
+Chaque publication passe par le port juste avant l'appel au connecteur :
+- les posts programmés : `publishDuePosts`, dans `lib/marketing/schedule.ts` ;
+- les vidéos du studio : `deliverPublication`, dans `lib/studio/publish-server.ts`.
+
+Les connecteurs eux-mêmes ne changent pas.
+
+| Élément | Fichier |
+|---|---|
+| Règles pures : marque d'un post, compte utilisé (dont le repli Instagram de CISSP sur la plateforme), route `local` ou `refused` | `lib/publishing/port.ts` |
+| Lecture du registre avant l'appel (aucun jeton, aucun appel réseau) | `lib/publishing/gate.ts` |
+| Tests | `tests/publishing-port.test.ts`, plus un cas chacun dans `tests/marketing-schedule.test.ts` et `tests/studio-social.test.ts` |
+
+**Comportement**
+
+| Situation | Effet |
+|---|---|
+| Compte absent du registre, ou registre illisible | Publication comme avant le registre |
+| Usage d'avant le registre (autorisation « proposée ») | Publication comme avant |
+| Partage refusé par Ben, compte coupé, compte déconnecté, compte d'une autre marque sans autorisation | **Rien n'est envoyé.** Échec certain (jamais « incertain »), raison notée, Ben prévenu comme pour tout échec |
+| Modes `delegated` et `hybrid` | Refusés tant que les contrats EBOS de publication n'existent pas (étape 4) |
+
+**Non-régression** : `marketing-schedule`, `studio-social`, `studio-long`, `studio-mcp`, `linkedin`, `meta` et `social-tokens` restent verts. Seuls deux cas ont été ajoutés.
+
+**Contre-épreuve** : sans le branchement du port, les deux cas d'intégration échouent. Le connecteur est appelé malgré le refus.
+
+**Reste à faire** :
+- P3 : table `PublishingAttempt` et rapprochement des résultats incertains ;
+- P4 : passerelle EBOS, après les contrats.
+
+Aucune publication réelle n'a été faite pour cette étape.
+

@@ -40,4 +40,4 @@ Ce document liste ce qu'il faut configurer côté serveur. La configuration dét
 Admin › Marques › Registre des comptes de publication liste chaque compte connecté, avec sa marque propriétaire ou « Plateforme », son mode (local pour tous) et les autres marques autorisées à y publier.
 
 - **Comptes de la plateforme** (LinkedIn, Page Facebook et son Instagram) : CISSP et Bâtisseur IA, qui les utilisent déjà, sont « à confirmer ». Autorisez ou refusez chaque marque.
-- **Effet de vos choix** : ils sont enregistrés et journalisés. Ils ne s'appliquent à la publication qu'à partir de l'étape 2 (voir `docs/EBOS-PUBLICATION-AUDIT-FORMATIONS.md`).
+- **Effet de vos choix** : ils sont enregistrés et journalisés. Ils s'appliquent avant chaque publication (étape 2) : un partage que vous refusez, ou un compte coupé, n'envoie rien et la publication est notée en échec certain, avec la raison (voir `docs/EBOS-PUBLICATION-AUDIT-FORMATIONS.md` §9).

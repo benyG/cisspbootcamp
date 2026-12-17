@@ -3,7 +3,7 @@
  * docs/EBOS-PUBLICATION-AUDIT-FORMATIONS.md §3.2–3.3). Pure: what the
  * registry holds, derived from the accounts already connected, and who may
  * emit on each. Step 1 only records: nothing here is consulted before a
- * publication yet (step 2 wires the router), so publishing is unchanged.
+ * publication here: the port (step 2, lib/publishing/port.ts) applies it before each one.
  *
  * No token ever goes through this module: an account is a reference to a
  * connection row, never its secret.
@@ -84,7 +84,7 @@ export type EmitDecision = { allowed: boolean; why: string };
  * May this brand emit on this account? The owner always may; any other
  * brand needs a grant, and a proposed one (a use that predates the
  * registry) stays allowed until Ben refuses it, so recording changes
- * nothing. Step 1: shown to Ben, not yet enforced.
+ * nothing. Applied before each publication by the port (step 2).
  */
 export function emitDecision(account: RegistryAccount, brandId: string, grants: readonly Grant[]): EmitDecision {
   if (!account.present) return { allowed: false, why: "Compte déconnecté." };

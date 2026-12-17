@@ -7,6 +7,7 @@ const db = vi.hoisted(() => ({
   cohort: { findMany: vi.fn<(a?: unknown) => Promise<unknown[]>>(async () => []) },
   siteSetting: { findUnique: vi.fn(async () => null as unknown) },
   actionLog: { create: vi.fn(async () => ({})) },
+  publishingAccount: { findUnique: vi.fn(async () => null as unknown) },
 }));
 vi.mock("@/lib/db", () => ({ prisma: db }));
 const li = vi.hoisted(() => ({ publishOnLinkedin: vi.fn(async () => ({ urn: "urn:li:share:1", url: "https://linkedin.test/1" })) }));
@@ -54,6 +55,15 @@ describe("planned LinkedIn publication (lot 7)", () => {
     expect(li.publishOnLinkedin).not.toHaveBeenCalled();
     // The claim leaves an « unknown outcome » note if the function dies, so nothing is retried blindly.
     expect(db.marketingPost.updateMany).toHaveBeenCalledWith({ where: { id: 4, publishedAt: null, linkedinUrn: null, publishError: null }, data: { publishError: expect.stringContaining("Issue incertaine") } });
+  });
+
+  it("does not send a post whose brand Ben refused on the account, and keeps the refusal as a sure failure (publishing port, step 2)", async () => {
+    db.marketingPost.findMany.mockResolvedValue([post({ cohortId: null })]);
+    db.publishingAccount.findUnique.mockResolvedValueOnce({ ref: "linkedin:platform", network: "linkedin", owner: "platform", mode: "local", present: true, grants: [{ brandId: "cissp", state: "refused" }] });
+    expect(await publishDuePosts(now)).toBe(0);
+    expect(li.publishOnLinkedin).not.toHaveBeenCalled();
+    expect(db.marketingPost.update).toHaveBeenCalledWith({ where: { id: 4 }, data: { publishError: expect.stringContaining("Rien n'a été envoyé sur linkedin") } });
+    expect(db.marketingPost.update).not.toHaveBeenCalledWith({ where: { id: 4 }, data: { publishError: expect.stringContaining("Issue incertaine") } });
   });
 
   it("publishes on Facebook and Instagram too, with the image or the video (lot 8)", async () => {

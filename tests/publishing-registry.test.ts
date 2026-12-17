@@ -147,7 +147,7 @@ describe("registry in the database", () => {
   it("never overwrites Ben's decision when it syncs again, and journals it", async () => {
     await syncRegistry();
     const r = await decideGrant(1, "ia", "refused", new Date("2026-12-17T10:00:00Z"));
-    expect(r).toEqual({ ok: true, message: "Bâtisseur IA refusé sur LinkedIn « Profil LinkedIn » (Plateforme (partagé)). Appliqué à partir de l'étape 2." });
+    expect(r).toEqual({ ok: true, message: "Bâtisseur IA refusé sur LinkedIn « Profil LinkedIn » (Plateforme (partagé)). Appliqué dès la prochaine publication." });
     await syncRegistry();
     expect(db.grants.find((g) => g.brandId === "ia")?.state).toBe("refused");
     expect(db.logs).toEqual([{ type: "publishing_grant_decided", payload: { account: "linkedin:platform", brand: "ia", state: "refused" } }]);

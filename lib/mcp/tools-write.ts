@@ -709,7 +709,7 @@ export const brands = defineTool({
     if (action === "list") return { marques: await listBrands() };
     if (action === "accounts") {
       const { registry } = await import("@/lib/publishing/server");
-      return { comptes: (await registry()).map((a) => ({ ref: a.ref, reseau: a.network, fournisseur: a.provider, proprietaire: a.owner, nom: a.displayName, mode: a.mode, connecte: a.present, partages: a.grants, marques: a.brands })), etape: "Étape 1 : registre enregistré, pas encore appliqué à la publication." };
+      return { comptes: (await registry()).map((a) => ({ ref: a.ref, reseau: a.network, fournisseur: a.provider, proprietaire: a.owner, nom: a.displayName, mode: a.mode, connecte: a.present, partages: a.grants, marques: a.brands })), etape: "Étape 2 : le registre est appliqué avant chaque publication (un partage refusé par Ben ou un compte coupé n'envoie rien) ; un compte absent du registre publie comme avant." };
     }
     if (action === "import" || action === "facts") {
       // Another brand's charter or facts: Ben's production grant, as for a mission.

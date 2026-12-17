@@ -7,6 +7,7 @@ import { SocialError, brandConnections, publishOnBrandInstagram, publishOnTikTok
 
 import { type NetworkResult, type Publication, interruptedResult, pendingNetworks, publicationOutcome } from "./publication";
 import { brandIdOf, claimPublication, missionBound, publicationOf, savePublication } from "./publication-server";
+import { publishingRoute } from "@/lib/publishing/gate";
 
 /**
  * Ben's validation publishes (mission 2, pistes 13 and 14): « validation =
@@ -83,7 +84,10 @@ export async function deliverPublication(target: Target, now = new Date()): Prom
   const fresh: NetworkResult[] = [];
   for (const n of todo) {
     let r: NetworkResult;
+    // The publishing port (step 2): a brand Ben refused on this account, or an account cut, is a sure failure: nothing is sent.
+    const gate = pathname ? await publishingRoute({ network: n, brandId }) : null;
     if (!pathname) r = { network: n, ok: false, error: "MP4 introuvable." };
+    else if (gate?.route === "refused") r = { network: n, ok: false, error: gate.message! };
     else if (!connected.includes(n)) r = { network: n, ok: false, error: "Compte non connecté pour cette marque (Admin › Marques)." };
     else {
       current = { ...current, inflight: n };
