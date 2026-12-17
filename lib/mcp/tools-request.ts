@@ -194,7 +194,7 @@ export const requestDeletion = defineTool({
 export const listRequests = defineTool({
   name: "list_requests",
   title: "Demandes en attente",
-  description: "Les demandes préparées pour Ben : en attente de validation, et les dernières traitées avec leur résultat (fait, échec, refusé, expiré). Pour chaque demande en attente : le niveau en vigueur (niveau), revisions et summarySha ; au niveau ben_chat (« Avec mon oui »), aLireABen à lire à Ben avant de lui demander son code pour approve_request. Pour chacune de vos demandes encore en attente : l'outil qui l'a préparée et ses arguments actuels (arguments). Pour la modifier quand Ben n'est pas d'accord sur un point, rappelez cet outil avec tous les arguments dans leur nouvelle version et replaces: <numéro de la demande> ; elle garde son numéro.",
+  description: "Les demandes préparées pour Ben : en attente de validation, et les dernières traitées avec leur résultat (fait, échec, refusé, expiré). Pour chaque demande en attente : le niveau en vigueur (niveau), revisions et summarySha ; au niveau ben_chat (« Avec mon oui »), aLireABen et la marche à suivre (request_approval, puis le lien à Ben). Pour chacune de vos demandes encore en attente : l'outil qui l'a préparée et ses arguments actuels (arguments). Pour la modifier quand Ben n'est pas d'accord sur un point, rappelez cet outil avec tous les arguments dans leur nouvelle version et replaces: <numéro de la demande> ; elle garde son numéro.",
   level: "read",
   input: z.object({ limit: z.number().int().min(1).max(50).default(20), status: z.enum(["pending", "all"]).default("all").describe("pending : seulement celles qui attendent Ben") }),
   run: async ({ limit, status }, { clientId, now }) => {
@@ -228,7 +228,7 @@ export const listRequests = defineTool({
 export const delegationSettings = defineTool({
   name: "delegation_settings",
   title: "Délégation (lecture)",
-  description: "Ce que Ben vous a délégué : pour chaque type de demande, qui décide (ben = Ben valide dans l'admin ; ben_chat = vous lisez la demande à Ben et il dit oui avec son code à 6 chiffres, à passer à approve_request ; checked = l'agent validateur relit et, s'il approuve, c'est fait ; agent = fait dès la demande), si la validation par code est active, le plafond de demandes décidées sans Ben par jour et combien sont déjà passées aujourd'hui. Lecture seule : seul Ben change la délégation, dans Admin › Prise MCP › Délégation. L'arrêt général des garde-fous suspend checked et agent, pas ben_chat.",
+  description: "Ce que Ben vous a délégué : pour chaque type de demande, qui décide (ben = Ben valide dans l'admin ; ben_chat = vous demandez sa validation (request_approval) et Ben confirme sur une page de l'admin avec son code ; checked = l'agent validateur relit et, s'il approuve, c'est fait ; agent = fait dès la demande), si la validation par code est active, le plafond de demandes décidées sans Ben par jour et combien sont déjà passées aujourd'hui. Lecture seule : seul Ben change la délégation, dans Admin › Prise MCP › Délégation. L'arrêt général des garde-fous suspend ben_chat, checked et agent.",
   level: "read",
   input: z.object({}),
   run: async (_args, { now }) => {
