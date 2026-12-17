@@ -3,20 +3,25 @@ import { IA_PILLARS } from "@/lib/marketing/plan";
 import { type Grant, PLATFORM_OWNER, type PublishingNetwork, type RegistryAccount, accountRef, emitDecision } from "./registry";
 
 /**
- * Publishing port, step 2 (docs/EBOS-PUBLICATION-AUDIT-FORMATIONS.md §3, P2):
- * every publication asks the port which account it goes out on and whether
- * that brand may emit there, right before the connector is called. Pure.
+ * Publishing port (docs/EBOS-PUBLICATION-AUDIT-FORMATIONS.md §9, aligned on
+ * the SPG centralisation, docs/EBOS-SPG-CENTRALISATION-2026-12-16.md): every
+ * publication asks the port, right before the connector, which account it
+ * goes out on and which authority executes it. Pure.
  *
- * Behaviour is the same as before the registry except where Ben decided
- * otherwise: an account the registry does not hold yet goes out locally, as
- * before; a proposed grant (a use from before the registry) still goes out;
- * only a grant Ben refused, or an account cut, stops it, as a definite
- * failure (nothing sent, never « uncertain »). Delegated and hybrid modes
- * stay refused until the EBOS contracts exist (step 4). Nothing here
- * publishes, and no token goes through it.
+ * One authority at a time, by the account's switch:
+ * - local: this product's historical connector, as before the registry,
+ *   unless Ben refused the brand there or the connector is stopped on this
+ *   deployment (no active local mode for a stopped connector);
+ * - delegated / hybrid: the SPG executes, never the local connector; refused
+ *   while the SPG is not activated (contracts not pinned), never a fallback
+ *   to local;
+ * - disabled: nothing goes out.
+ * An account the registry does not hold yet goes out locally, as before.
+ * A refusal is a sure failure: nothing sent, never « uncertain ».
+ * Nothing here publishes, and no token goes through it.
  */
 
-export type Route = { route: "local"; why: string } | { route: "refused"; why: string };
+export type Route = { route: "local"; why: string } | { route: "delegated"; why: string } | { route: "refused"; why: string };
 
 /** Pillars of the posts that speak for Bâtisseur IA, including the ones kept before 27/11. */
 const IA_POST_PILLARS = new Set<string>([...Object.keys(IA_PILLARS), "construire", "outils", "entrepreneur"]);
@@ -39,8 +44,15 @@ export function accountRefFor(input: { network: PublishingNetwork; brandId: stri
   return accountRef(input.network, input.brandId);
 }
 
-/** The route of one publication: local when allowed, or when the account is not in the registry yet (behaviour from before it); refused otherwise. */
-export function routeFor(account: RegistryAccount | null, brandId: string, grants: readonly Grant[]): Route {
+/** The route of one publication, from the account's switch, Ben's local decisions, the connector's state and whether the SPG is active. */
+export function routeFor(account: RegistryAccount | null, brandId: string, grants: readonly Grant[], opts: { stopped?: string | null; spgActive?: boolean } = {}): Route {
+  const mode = account?.mode ?? "local";
+  if (mode === "disabled") return { route: "refused", why: "Compte coupé." };
+  if (mode === "delegated" || mode === "hybrid") {
+    // The SPG is the only authority for this account: never a local fallback, even when it is off.
+    return opts.spgActive ? { route: "delegated", why: "Confiée à la SPG, seule à exécuter pour ce compte." } : { route: "refused", why: "Compte confié à la SPG, pas encore activée (contrats EBOS à épingler) : rien ne part en local." };
+  }
+  if (opts.stopped) return { route: "refused", why: opts.stopped };
   if (!account) return { route: "local", why: "Compte pas encore au registre : publication comme avant le registre." };
   const d = emitDecision(account, brandId, grants);
   return d.allowed ? { route: "local", why: d.why } : { route: "refused", why: d.why };

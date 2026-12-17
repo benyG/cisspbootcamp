@@ -17,7 +17,7 @@ vi.mock("@/lib/meta", () => meta);
 vi.mock("@/lib/minimax", () => ({ readBytes: vi.fn(async () => new Uint8Array([1])) }));
 const mail = vi.hoisted(() => ({ sendEmail: vi.fn<(i: { to: string; subject: string; text: string }) => Promise<{ sent: boolean; id: null }>>(async () => ({ sent: true, id: null })) }));
 vi.mock("@/lib/messaging/email", () => mail);
-vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_APP_URL: "https://x.test", ADMIN_EMAIL: "ben@x.test" } }));
+vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_APP_URL: "https://x.test", ADMIN_EMAIL: "ben@x.test", LINKEDIN_CLIENT_ID: "li-app", META_APP_ID: "meta-app" } }));
 const rhythm = vi.hoisted(() => ({ generateRhythmDrafts: vi.fn(async () => ({ ok: true as const, count: 3, topic: "Le temps perdu dans WhatsApp" })), RHYTHM_EVERY_DAYS: 6, RHYTHM_POSTS_PER_WEEK: 3 }));
 vi.mock("@/lib/marketing/rhythm", () => rhythm);
 

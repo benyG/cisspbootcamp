@@ -14,6 +14,8 @@ const db = vi.hoisted(() => ({
   publishingAccount: { findUnique: vi.fn(async () => null as unknown) },
 }));
 vi.mock("@/lib/db", () => ({ prisma: db }));
+const conn = vi.hoisted(() => ({ stopped: null as string | null }));
+vi.mock("@/lib/publishing/connectors", () => ({ stoppedConnector: () => conn.stopped }));
 
 import { publishingRoute } from "@/lib/publishing/gate";
 
@@ -44,13 +46,27 @@ describe("the port, pure", () => {
     expect(routeFor(account({ ref: "youtube:ctffactory", network: "youtube", owner: "ctffactory" }), "ctffactory", [])).toMatchObject({ route: "local" });
   });
 
-  it("refuses only what Ben refused or cut, a gone account, another brand's account without grant, and the delegated modes", () => {
+  it("refuses only what Ben refused or cut, a gone account, another brand's account without grant", () => {
     expect(routeFor(account(), "cissp", [{ brandId: "cissp", state: "refused" }])).toMatchObject({ route: "refused", why: expect.stringContaining("refusé par Ben") });
     expect(routeFor(account({ mode: "disabled" }), "cissp", [{ brandId: "cissp", state: "granted" }])).toMatchObject({ route: "refused" });
     expect(routeFor(account({ present: false }), "cissp", [{ brandId: "cissp", state: "granted" }])).toMatchObject({ route: "refused" });
     expect(routeFor(account({ ref: "youtube:ctffactory", network: "youtube", owner: "ctffactory" }), "cissp", [])).toMatchObject({ route: "refused" });
-    expect(routeFor(account({ mode: "delegated" }), "cissp", [{ brandId: "cissp", state: "granted" }])).toMatchObject({ route: "refused", why: expect.stringContaining("contrats EBOS") });
-    expect(routeFor(account({ mode: "hybrid" }), "cissp", [{ brandId: "cissp", state: "granted" }])).toMatchObject({ route: "refused" });
+  });
+
+  it("one authority per account (SPG directive 16/12): delegated and hybrid go to the SPG only, refused while it is off, never local", () => {
+    for (const mode of ["delegated", "hybrid"] as const) {
+      expect(routeFor(account({ mode }), "cissp", [{ brandId: "cissp", state: "granted" }])).toMatchObject({ route: "refused", why: expect.stringContaining("SPG") });
+      expect(routeFor(account({ mode }), "cissp", [{ brandId: "cissp", state: "granted" }], { spgActive: true })).toMatchObject({ route: "delegated" });
+      // Local grants do not apply there: the SPG holds the delegated authorisations.
+      expect(routeFor(account({ mode }), "cissp", [{ brandId: "cissp", state: "refused" }], { spgActive: true })).toMatchObject({ route: "delegated" });
+    }
+    expect(routeFor(account({ mode: "disabled" }), "cissp", [], { spgActive: true })).toMatchObject({ route: "refused" });
+  });
+
+  it("no active local mode for a stopped connector, registered or not", () => {
+    const stopped = "Connecteur Meta arrêté sur ce déploiement (META_APP_ID absent) : pas de publication locale.";
+    expect(routeFor(null, "cissp", [], { stopped })).toEqual({ route: "refused", why: stopped });
+    expect(routeFor(account({ ref: "instagram:platform", network: "instagram" }), "cissp", [{ brandId: "cissp", state: "granted" }], { stopped })).toEqual({ route: "refused", why: stopped });
   });
 
   it("says what was not sent, and where Ben decides, without any token", () => {
@@ -62,6 +78,7 @@ describe("the port, pure", () => {
 
 describe("the port's gate, on the registry", () => {
   beforeEach(() => {
+    conn.stopped = null;
     db.socialConnection.findUnique.mockReset().mockResolvedValue(null);
     db.publishingAccount.findUnique.mockReset().mockResolvedValue(null);
   });
@@ -83,8 +100,15 @@ describe("the port's gate, on the registry", () => {
     expect(db.publishingAccount.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { ref: "instagram:ia" } }));
   });
 
-  it("an unreadable registry leaves publishing as before it", async () => {
+  it("an unreadable registry leaves publishing as before it, except a stopped connector", async () => {
     db.publishingAccount.findUnique.mockRejectedValue(new Error("Table 'publishing_accounts' doesn't exist"));
     expect(await publishingRoute({ network: "youtube", brandId: "cissp" })).toMatchObject({ route: "local", ref: "youtube:cissp" });
+    conn.stopped = "Connecteur TikTok arrêté.";
+    expect(await publishingRoute({ network: "tiktok", brandId: "cissp" })).toMatchObject({ route: "refused", message: expect.stringContaining("Rien n'a été envoyé") });
+  });
+
+  it("an account confided to the SPG is not published locally while the SPG is off (spgClient() is null)", async () => {
+    db.publishingAccount.findUnique.mockResolvedValue({ ref: "linkedin:platform", network: "linkedin", owner: "platform", mode: "hybrid", present: true, grants: [] });
+    expect(await publishingRoute({ network: "linkedin", brandId: "ia" })).toMatchObject({ route: "refused", message: expect.stringContaining("SPG") });
   });
 });

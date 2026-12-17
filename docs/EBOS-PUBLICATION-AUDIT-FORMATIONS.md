@@ -1,5 +1,14 @@
 # Publication sociale — audit et proposition (session Formations)
 
+> **17/12 — Directive de la direction : SPG centralisée** (`docs/EBOS-SPG-CENTRALISATION-2026-12-16.md`).
+> Elle prévaut sur ce document. Sont abandonnés :
+> - le point d'exécution exposé par le produit (§3.5) ;
+> - Buffer côté produit (§3.6) ;
+> - le mode délégué exécuté par le produit (P4).
+>
+> Le registre ne couvre plus que les comptes locaux. L'état actuel est décrit dans `docs/SPG-CONSOMMATEUR-FORMATIONS.md`.
+
+
 Réponse de la session Formations à `docs/EBOS-DIRECTION-2026-12-16.md` (branche `docs/ebos-direction-2026-12-16`, commit `457fe18`).
 
 - Audit fait sur `main` `bab497f` de `benyG/cisspbootcamp`.

@@ -35,9 +35,12 @@ Ce document liste ce qu'il faut configurer côté serveur. La configuration dét
 - Résultat par réseau, visible sur la page de la vidéo : publiée (avec le lien quand le réseau le donne), ou l'erreur.
 - État final : publiée, publiée en partie, ou échec. Le cron de rappels retente seulement les réseaux en échec, trois passages au plus, et une alerte part à Ben en cas d'échec.
 
-## Registre des comptes (étape 1, 16/12)
+## Registre des comptes locaux (16/12, aligné sur la SPG le 17/12)
 
-Admin › Marques › Registre des comptes de publication liste chaque compte connecté, avec sa marque propriétaire ou « Plateforme », son mode (local pour tous) et les autres marques autorisées à y publier.
+Admin › Marques › Registre des comptes de publication liste les **comptes locaux** de cette application (ses connexions historiques), avec leur marque propriétaire ou « Plateforme », leur mode (local pour tous) et les autres marques autorisées à y publier en local.
+
+- **Comptes délégués** : ils sont gérés dans la passerelle centrale d'EBOS (SPG), avec leurs autorisations, Buffer et les quotas. Cette application les lira depuis la SPG, sans en garder de copie qui fasse autorité. Le mode délégué n'est pas activé (voir `docs/SPG-CONSOMMATEUR-FORMATIONS.md`).
+- **Connecteur arrêté** : si ce déploiement n'a pas la clé d'application d'un réseau (par exemple Meta ou TikTok), rien ne part en local sur ce réseau.
 
 - **Comptes de la plateforme** (LinkedIn, Page Facebook et son Instagram) : CISSP et Bâtisseur IA, qui les utilisent déjà, sont « à confirmer ». Autorisez ou refusez chaque marque.
 - **Effet de vos choix** : ils sont enregistrés et journalisés. Ils s'appliquent avant chaque publication (étape 2) : un partage que vous refusez, ou un compte coupé, n'envoie rien et la publication est notée en échec certain, avec la raison (voir `docs/EBOS-PUBLICATION-AUDIT-FORMATIONS.md` §9).

@@ -87,7 +87,7 @@ export async function deliverPublication(target: Target, now = new Date()): Prom
     // The publishing port (step 2): a brand Ben refused on this account, or an account cut, is a sure failure: nothing is sent.
     const gate = pathname ? await publishingRoute({ network: n, brandId }) : null;
     if (!pathname) r = { network: n, ok: false, error: "MP4 introuvable." };
-    else if (gate?.route === "refused") r = { network: n, ok: false, error: gate.message! };
+    else if (gate && gate.route !== "local") r = { network: n, ok: false, error: gate.message! };
     else if (!connected.includes(n)) r = { network: n, ok: false, error: "Compte non connecté pour cette marque (Admin › Marques)." };
     else {
       current = { ...current, inflight: n };
