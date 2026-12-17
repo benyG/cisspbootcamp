@@ -4,6 +4,8 @@ import { publishOnLinkedin } from "@/lib/linkedin";
 import { type MetaMedia, publishOnFacebook, publishOnInstagram } from "@/lib/meta";
 import { sendEmail } from "@/lib/messaging/email";
 import { readBytes } from "@/lib/minimax";
+import { publishingRoute } from "@/lib/publishing/gate";
+import { postBrandId } from "@/lib/publishing/port";
 
 /**
  * Planned LinkedIn publication (lot 7 of docs/PILOTAGE.md): Ben validates a
@@ -54,6 +56,11 @@ export async function publishDuePosts(now = new Date()): Promise<number> {
     });
     if (!claimed.count) continue;
     try {
+      // The publishing port (step 2): the account this post goes out on, and whether its brand may emit there.
+      const program = post.cohortId ? await Promise.resolve().then(() => prisma.cohort.findUnique({ where: { id: post.cohortId! }, select: { program: true } })).then((c) => c?.program ?? null, () => null) : null;
+      const gate = await publishingRoute({ network: channel, brandId: postBrandId(post, program) });
+      // Only the local route runs our connector: the SPG route (delegated, hybrid) never runs it here as well.
+      if (gate.route !== "local") throw new Error(gate.message!);
       let image: { bytes: Uint8Array; type: string; alt: string } | null = null;
       let video: { bytes: Uint8Array; title: string; pathname: string } | null = null;
       let document: { bytes: Uint8Array; title: string } | null = null;

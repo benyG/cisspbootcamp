@@ -47,7 +47,7 @@ export type RegistryView = {
   mode: PublishingMode;
   present: boolean;
   grants: { brandId: string; state: GrantState; decidedAt: string | null }[];
-  /** For each known brand: may it emit here, and why (informative in step 1). */
+  /** For each known brand: may it emit here, and why (applied by the port before each publication, step 2). */
   brands: { brandId: string; allowed: boolean; why: string }[];
 };
 
@@ -86,5 +86,5 @@ export async function decideGrant(accountId: number, brandId: string, state: "gr
   const name = `${NETWORK_NAME[account.network as PublishingNetwork] ?? account.network} « ${account.displayName} » (${ownerLabel(account.owner, labels)})`;
   await prisma.publishingGrant.upsert({ where: { accountId_brandId: { accountId, brandId } }, create: { accountId, brandId, state, decidedAt: now }, update: { state, decidedAt: now } });
   await prisma.actionLog.create({ data: { type: "publishing_grant_decided", payload: { account: account.ref, brand: brandId, state } } }).catch(() => undefined);
-  return { ok: true, message: `${brand.label} ${state === "granted" ? "autorisé" : "refusé"} sur ${name}. Appliqué à partir de l'étape 2.` };
+  return { ok: true, message: `${brand.label} ${state === "granted" ? "autorisé" : "refusé"} sur ${name}. Appliqué dès la prochaine publication.` };
 }

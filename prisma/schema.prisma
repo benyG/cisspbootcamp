@@ -1886,15 +1886,13 @@ model PublishingAccount {
   ref             String            @unique @db.VarChar(80)
   /// linkedin | facebook | instagram | youtube | tiktok
   network         String            @db.VarChar(12)
-  /// native_linkedin | native_meta | native_youtube | native_tiktok | buffer
+  /// native_linkedin | native_meta | native_youtube | native_tiktok (this product's local connectors only; Buffer lives in the SPG)
   provider        String            @db.VarChar(20)
   /// The owning brand_id, or "platform"
   owner           String            @db.VarChar(40)
   displayName     String            @map("display_name") @db.VarChar(160)
-  /// local | delegated | hybrid | disabled — only local until the EBOS contracts (step 4)
+  /// Execution switch of this account: local (historical connector) | delegated (SPG) | hybrid | disabled. One authority at a time; delegated and hybrid stay off until the SPG contracts are pinned.
   mode            String            @default("local") @db.VarChar(10)
-  /// One Buffer channel at most per physical account (EBOS 16/12).
-  bufferChannelId String?           @unique @map("buffer_channel_id") @db.VarChar(80)
   /// false once its connection is gone; kept with its grants for the record
   present         Boolean           @default(true)
   createdAt       DateTime          @default(now()) @map("created_at")

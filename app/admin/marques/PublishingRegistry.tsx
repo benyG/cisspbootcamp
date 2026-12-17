@@ -9,7 +9,7 @@ const STATE: Record<string, string> = { proposed: "déjà utilisé, à confirmer
 /**
  * Registry of publishing accounts (EBOS 16/12, step 1): every connected
  * account, its owner, its mode, and which other brands may emit on it.
- * Ben's decisions are recorded now and applied from step 2.
+ * Ben's decisions are applied before each local publication (lib/publishing/port.ts). Local accounts only: delegated accounts, grants and Buffer belong to the SPG.
  */
 export async function PublishingRegistry() {
   let accounts: RegistryView[] = [];
@@ -26,7 +26,7 @@ export async function PublishingRegistry() {
   return (
     <section id="registre" className="mt-6 rounded-xl border border-line bg-white p-4">
       <h2 className="font-semibold">Registre des comptes de publication</h2>
-      <p className="mt-1 text-sm text-muted">Chaque compte connecté, sa marque propriétaire et les autres marques autorisées à y publier. Étape 1 : vos choix sont enregistrés, rien ne change encore dans la publication. Tous les comptes sont en mode local.</p>
+      <p className="mt-1 text-sm text-muted">Comptes locaux de cette application (connexions historiques) : marque propriétaire et autres marques autorisées à y publier en local. Vos choix s’appliquent avant chaque publication : un partage refusé n’envoie rien. Les comptes délégués, leurs autorisations et Buffer se gèrent dans la passerelle centrale (SPG), pas ici. Tous les comptes sont en mode local.</p>
       {failed && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-900">Registre illisible pour le moment.</p>}
       {!failed && accounts.length === 0 && <p className="mt-3 text-sm text-muted">Aucun compte connecté.</p>}
       <ul className="mt-3 grid gap-3">
