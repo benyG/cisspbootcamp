@@ -63,23 +63,42 @@ Ces connecteurs n'ont **aucune publication réelle observée sur 90 jours** (aud
 - Les migrations sont **additives**, puis une suppression de colonne sur une table pas encore en production :
   - `20261217100000_publishing_registry` : tables `publishing_accounts` et `publishing_grants` ;
   - `20261217110000_publishing_registry_local_only` : suppression de `buffer_channel_id` et de son index unique.
-- **Production** : aucune de ces migrations n'y est appliquée (#207 n'est pas fusionnée). À la fusion, les deux s'appliquent dans l'ordre. Aucune donnée existante n'est touchée.
+- **Production** : les deux migrations y sont appliquées depuis la fusion de #213 (journal de build du déploiement `2dc5835`). Aucune donnée existante n'a été touchée.
 - **Base de prévisualisation isolée** : elle a déjà les tables (ancienne étape 1). La nouvelle migration y retire la colonne : vérifié sur MariaDB.
 - **Politique de migration (17/12)** : aucun passage implicite. À la première publication sur un compte absent du registre, `syncRegistry()` l'inscrit. Les usages légitimes d'avant le registre deviennent des autorisations « proposées » (CISSP et Bâtisseur IA sur les comptes de la plateforme, y compris le repli Instagram de CISSP ; chaque marque sur ses propres comptes). Ben les voit dans Admin › Marques et peut les refuser. Un refus n'est jamais écrasé par une synchronisation.
 - **Fail-closed** : un registre illisible refuse toute publication, ce qui empêche tout contournement d'un refus ou d'une autorisation. Conséquence : si la base ne répond pas, les posts programmés passent en échec certain, avec la raison et une alerte à Ben, comme tout échec, sans jamais être notés « incertains ».
 - **Retour arrière** : revenir au commit précédent de ce port, sans changer de schéma.
 - **Bascule vers la SPG** (plus tard, autorisée par la direction) : compte par compte, `local` → `delegated`. Elle exige un rapprochement préalable des publications en cours. La SPG garde le journal et les résultats.
 
-## 5. État et prochaines actions
+## 5. Contrats épinglés et client réel (17/12)
+
+- **Contrats** : `contracts/ebos/publication/` est une copie exacte de `contracts/publication/` d'EBOS au commit `ff015972` (`PIN.json`) : six schémas, catalogue 1.1.0, `publication.lock.json`, `reuse.lock.json`, exemples valides et exemples invalides de missions. Le test `tests/publishing-spg.test.ts` vérifie chaque empreinte contre le verrou d'EBOS, et que les contrats de production réutilisés sont ceux déjà épinglés ici.
+- **Empreintes** : `content_sha256` et les clés d'idempotence sont recalculés à l'identique sur les trois missions valides d'EBOS. L'exemple invalide `cle-idempotence-fausse` est bien détecté.
+- **Construction** : `buildPublicationMission()` produit une mission `publication-mission.v1` en brouillon (`draft_only`) ou en attente de la revue de Ben (`human_review`). Elle n'est jamais validée ni autorisée dans le document : c'est la SPG qui le fait. La route déclarée est provisoire. La SPG la résout depuis son registre à la soumission, car le produit ne choisit ni le fournisseur ni l'autorité d'exécution. Le mode autonome n'est jamais demandé.
+- **Client HTTP** (`httpSpgClient`, rôle `product`) :
+  - routes appelées : `GET /v1/accounts`, `POST /v1/missions`, `GET /v1/missions[?status=]`, `GET /v1/missions/{id}`, `POST /v1/missions/{id}/validate`, `POST /v1/missions/{id}/cancel`, `GET /v1/missions/{id}/results` ;
+  - routes jamais appelées : ni `authorize`, ni `/v1/admin`. Le client n'a pas ces opérations, et un test le vérifie ;
+  - toute réponse hors contrat est refusée ;
+  - le jeton n'apparaît dans aucune erreur, même si la SPG ou le réseau le renvoyait. Un test le vérifie aussi.
+- **Activation** : `spgClient()` ne renvoie un client que si `SPG_URL` (HTTPS) et `SPG_TOKEN` sont définis. Aucun des deux n'est défini : **rien n'atteint la SPG aujourd'hui**. Aucun appelant n'est encore branché sur le client. Le brancher dans la file de publication est l'étape suivante, après l'accord de la direction.
+- **Publications locales préservées** : ce lot ne change ni l'aiguillage (`lib/publishing/port.ts`), ni le registre local, ni les connecteurs. Un compte en mode `local` continue de publier par le connecteur de Formations, avec son autorisation explicite. La bascule vers la SPG reste compte par compte (section 4).
+
+### Point à régler avec EBOS
+
+Pour la soumission, la SPG exige que la mission cite **sa** politique (`policy_id` et `version`, contrôle `policy_mismatch`) et une campagne de **son** registre (`unknown_campaign`). Le rôle `product` ne peut lire ni l'une ni l'autre : seules les routes `/v1/admin` les exposent. Le client attend donc ces valeurs de la direction, comme données de configuration. L'alternative serait qu'EBOS les expose en lecture au rôle `product`, par exemple dans `GET /v1/accounts` ou dans une route `GET /v1/policy`. Cette décision revient à EBOS.
+
+## 6. État et prochaines actions
 
 | Élément | Niveau |
 |---|---|
-| Registre local, interrupteur, connecteur arrêté, aiguillage | codé, testé (simulé) |
-| Client SPG | interface et client simulé testés ; client réel absent (`spgClient() = null`) |
+| Registre local, interrupteur, connecteur arrêté, aiguillage | codé, testé, en production (#213) |
+| Contrats de publication | épinglés sur EBOS `ff015972`, empreintes vérifiées |
+| Client SPG | réel, testé contre un `fetch` simulé ; **non activé** (`SPG_URL` et `SPG_TOKEN` absents) |
 | Mode délégué | **non activé** |
 | Publication réelle | aucune |
 
 Prochaines actions :
-1. **EBOS** : corriger et fusionner les contrats de publication (#52 et #56), puis communiquer le commit exact à épingler.
-2. **Ici** : recopier `contracts/publication/` au commit épinglé, aligner `lib/publishing/spg.ts` sur `publication-mission.v1` et `publication-result.v1` (champs, issues, clé d'idempotence déjà conforme), puis ajouter les tests de contrat.
-3. **Direction** : autoriser l'intégration (URL de la SPG, identité à droits minimaux), puis la bascule de chaque compte.
+1. **EBOS** : dire comment le produit connaît la politique et les campagnes (point ci-dessus).
+2. **Direction** : autoriser l'intégration. Il faut alors créer l'identité `product` de Formations dans la SPG, puis définir `SPG_URL` et `SPG_TOKEN` dans Vercel. Le jeton se saisit directement dans Vercel, jamais dans une conversation.
+3. **Ici** : brancher la file de publication sur le client pour les comptes `delegated` et `hybrid`, et ajouter le point de service média (M1) et les prérequis F1 à F6 d'EBOS.
+4. **Direction** : bascule de chaque compte, après rapprochement.
