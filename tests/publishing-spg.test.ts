@@ -29,12 +29,15 @@ import {
 const dir = path.join(process.cwd(), "contracts/ebos/publication");
 const json = (rel: string) => JSON.parse(readFileSync(path.join(dir, rel), "utf8"));
 
-describe("pinned publication contracts (EBOS ff015972)", () => {
-  const lock = json("publication.lock.json") as { schemas: Record<string, string>; catalog: { path: string; sha256: string; version: string } };
+describe("pinned publication contracts (EBOS d5645d05, lock revision 4)", () => {
+  const lock = json("publication.lock.json") as { revision: number; schemas: Record<string, string>; catalog: { path: string; sha256: string; version: string }; api: { path: string; sha256: string; contract: string } };
   const pin = json("PIN.json") as { commit: string; lock: string };
 
   it("are exact copies: every schema and the catalog have the fingerprint of publication.lock.json", () => {
-    expect(pin.commit).toBe("ff015972");
+    expect(pin.commit).toBe("d5645d05");
+    expect(lock.revision).toBe(4);
+    expect(lock.api.contract).toBe("spg-api.v1");
+    expect(createHash("sha256").update(readFileSync(path.join(dir, path.basename(lock.api.path)))).digest("hex")).toBe(lock.api.sha256);
     expect(Object.keys(lock.schemas)).toHaveLength(6);
     for (const [file, sha] of Object.entries(lock.schemas)) {
       expect(createHash("sha256").update(readFileSync(path.join(dir, file))).digest("hex"), file).toBe(sha);
@@ -65,6 +68,15 @@ describe("fingerprints, as the SPG recomputes them", () => {
     expect(contentSha256(cissp.content)).toBe("1804420d2c7d00b1f450716cfc71b927738add13a80b4e64ece165a9a1c21c68");
     expect(idempotencyKey("pub-cissp-cohorte-001", "tgt-li", "acc-li-fondateur", cissp.content_sha256)).toBe("ee2f9f7f2407e203c293ee00ec7daa682501e770787de32ae58b835cb62dd606");
     expect(idempotencyKey("pub-cissp-cohorte-001", "tgt-ig", "acc-ig-cissp", cissp.content_sha256)).toBe("ea613b050eabe0655117df07545645fd114f19fb919c84d5cc0a68405acccbad");
+  });
+
+  it("complete EBOS's consumer submissions (spg-api.v1) exactly as the SPG does, for every brand", () => {
+    for (const f of readdirSync(path.join(dir, "examples/consumers"))) {
+      const sub = json(`examples/consumers/${f}`);
+      const sha = contentSha256(sub.content);
+      const full = { ...sub, content_sha256: sha, targets: sub.targets.map((t: { target_id: string; account_id: string }) => ({ ...t, route: { mode: "delegated", execution_authority: "spg", provider_id: "spg", fallback_provider_id: null }, idempotency_key: idempotencyKey(sub.mission_id, t.target_id, t.account_id, sha) })) };
+      expect(publicationMissionSchema.safeParse(full).success, f).toBe(true);
+    }
   });
 
   it("catch EBOS's invalid example with a false idempotency key", () => {

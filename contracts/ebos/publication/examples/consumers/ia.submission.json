@@ -1,0 +1,54 @@
+{
+  "contract": "publication-mission.v1",
+  "mission_id": "pub-ia-lancement-101",
+  "created_on": "2026-12-17T12:00:00Z",
+  "requested_by": {
+    "role": "producteur"
+  },
+  "issuing_brand": "ia",
+  "owner_product": "formations",
+  "campaign_id": "cmp-ia-lancement",
+  "source": {
+    "production_mission_id": null,
+    "asset_ref": null,
+    "asset_sha256": null,
+    "media_type": null,
+    "brand_kit_version": null,
+    "brand_kit_sha256": null
+  },
+  "content": {
+    "language": "fr",
+    "title": null,
+    "link_url": "https://ia.example/programme",
+    "hashtags": [],
+    "alt_text": null,
+    "text": "Bâtisseur IA : le programme pour concevoir vos premiers agents (exemple synthétique)."
+  },
+  "targets": [
+    {
+      "target_id": "tgt-li",
+      "account_id": "acc-li-fondateur",
+      "network": "linkedin",
+      "format": "link",
+      "scheduled_for": "2026-12-19T08:00:00Z"
+    }
+  ],
+  "review_mode": "human_review",
+  "validation": {
+    "status": "pending",
+    "decision_ref": null,
+    "validated_content_sha256": null
+  },
+  "authorization": {
+    "status": "not_requested",
+    "decision_ref": null,
+    "policy_id": "pol-synthetique",
+    "policy_version": "1.0.0"
+  },
+  "status": "awaiting_review",
+  "cost": {
+    "amount": 0,
+    "currency": "USD",
+    "unknown": false
+  }
+}

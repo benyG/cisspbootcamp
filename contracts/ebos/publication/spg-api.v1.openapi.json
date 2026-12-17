@@ -1,0 +1,2026 @@
+{
+  "openapi": "3.1.0",
+  "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
+  "info": {
+    "title": "SPG — Social Publishing Gateway : API de consommation",
+    "version": "1.1.0",
+    "description": "Contrat de consommation de la SPG pour ExamBoot (examboot), CTFFactory (ctffactory) et Formations (cissp, ia). Épinglé par contracts/publication/publication.lock.json (clé api). Guide : docs/publication/11-CONTRAT-CONSOMMATION-SPG.md. Tout est en JSON UTF-8 ; corps ≤ 2 Mio ; aucune réponse ne contient de jeton ni de secret."
+  },
+  "servers": [
+    {
+      "url": "https://{hote}",
+      "description": "Proxy TLS du VPS (nom d'hôte décidé en recette).",
+      "variables": {
+        "hote": {
+          "default": "spg.example"
+        }
+      }
+    }
+  ],
+  "security": [
+    {
+      "bearer": []
+    }
+  ],
+  "x-spg-roles": {
+    "product": "Un produit (examboot, ctffactory, formations) : comptes de ses marques, soumission, validation, annulation, résultats.",
+    "mcp": "Un produit par le serveur MCP : comme product, SANS validation ni annulation.",
+    "direction": "Administration et autorisation ; lecture de tout."
+  },
+  "paths": {
+    "/v1/health": {
+      "get": {
+        "operationId": "health",
+        "summary": "Santé, version et révision du contrat servie.",
+        "security": [],
+        "x-spg-roles": [
+          "public"
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/accounts": {
+      "get": {
+        "operationId": "listAccounts",
+        "summary": "Comptes sociaux qui autorisent au moins une marque du client.",
+        "x-spg-roles": [
+          "product",
+          "mcp",
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Account"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          }
+        }
+      }
+    },
+    "/v1/missions": {
+      "post": {
+        "operationId": "submitMission",
+        "summary": "Soumet une mission (brouillon ou attente de revue). Idempotent pour un même contenu.",
+        "x-spg-roles": [
+          "product",
+          "mcp"
+        ],
+        "responses": {
+          "201": {
+            "description": "Mission enregistrée (routes et clés calculées par la SPG).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "publication-mission.v1.schema.json"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "411": {
+            "$ref": "#/components/responses/E411"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "415": {
+            "$ref": "#/components/responses/E415"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MissionSubmission"
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listMissions",
+        "summary": "Missions du produit (toutes pour la direction).",
+        "x-spg-roles": [
+          "product",
+          "mcp",
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MissionSummary"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          }
+        },
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/MissionStatus"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/missions/{mission_id}": {
+      "get": {
+        "operationId": "getMission",
+        "summary": "Une mission du produit.",
+        "x-spg-roles": [
+          "product",
+          "mcp",
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "publication-mission.v1.schema.json"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          }
+        },
+        "parameters": [
+          {
+            "name": "mission_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/missions/{mission_id}/validate": {
+      "post": {
+        "operationId": "validateMission",
+        "summary": "Validation humaine de l'empreinte exacte du contenu soumis.",
+        "x-spg-roles": [
+          "product"
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "publication-mission.v1.schema.json"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "411": {
+            "$ref": "#/components/responses/E411"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "415": {
+            "$ref": "#/components/responses/E415"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          }
+        },
+        "parameters": [
+          {
+            "name": "mission_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "content_sha256",
+                  "decision_ref"
+                ],
+                "properties": {
+                  "content_sha256": {
+                    "$ref": "#/components/schemas/Sha256"
+                  },
+                  "decision_ref": {
+                    "$ref": "#/components/schemas/DecisionRef"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/missions/{mission_id}/authorize": {
+      "post": {
+        "operationId": "authorizeMission",
+        "summary": "Autorisation par la direction (admission : registre, quotas, calendrier).",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "publication-mission.v1.schema.json"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "411": {
+            "$ref": "#/components/responses/E411"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "415": {
+            "$ref": "#/components/responses/E415"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          }
+        },
+        "parameters": [
+          {
+            "name": "mission_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "decision_ref"
+                ],
+                "properties": {
+                  "decision_ref": {
+                    "$ref": "#/components/schemas/DecisionRef"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/missions/{mission_id}/cancel": {
+      "post": {
+        "operationId": "cancelMission",
+        "summary": "Annule une mission pas encore en file.",
+        "x-spg-roles": [
+          "product",
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "publication-mission.v1.schema.json"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "411": {
+            "$ref": "#/components/responses/E411"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "415": {
+            "$ref": "#/components/responses/E415"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          }
+        },
+        "parameters": [
+          {
+            "name": "mission_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {
+                  "decision_ref": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/DecisionRef"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/missions/{mission_id}/results": {
+      "get": {
+        "operationId": "missionResults",
+        "summary": "Résultats publication-result.v1 (un par cible traitée).",
+        "x-spg-roles": [
+          "product",
+          "mcp",
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "publication-result.v1.schema.json"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          }
+        },
+        "parameters": [
+          {
+            "name": "mission_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/admin/overview": {
+      "get": {
+        "operationId": "adminOverview",
+        "summary": "Vue d'administration (versions, comptes, emplacements Buffer, file, arrêt d'urgence).",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          }
+        }
+      }
+    },
+    "/v1/admin/registry": {
+      "put": {
+        "operationId": "putRegistry",
+        "summary": "Nouvelle version du registre (validée).",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Nouvelle version du document (registre ou politique).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocVersion"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "411": {
+            "$ref": "#/components/responses/E411"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "415": {
+            "$ref": "#/components/responses/E415"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "doc",
+                  "decision_ref"
+                ],
+                "properties": {
+                  "doc": {
+                    "$ref": "social-channel-registry.v1.schema.json"
+                  },
+                  "decision_ref": {
+                    "$ref": "#/components/schemas/DecisionRef"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/policy": {
+      "put": {
+        "operationId": "putPolicy",
+        "summary": "Nouvelle version de la politique (validée).",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Nouvelle version du document (registre ou politique).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocVersion"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "411": {
+            "$ref": "#/components/responses/E411"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "415": {
+            "$ref": "#/components/responses/E415"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "doc",
+                  "decision_ref"
+                ],
+                "properties": {
+                  "doc": {
+                    "$ref": "publication-policy.v1.schema.json"
+                  },
+                  "decision_ref": {
+                    "$ref": "#/components/schemas/DecisionRef"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/accounts/{account_id}": {
+      "put": {
+        "operationId": "putAccount",
+        "summary": "Crée ou remplace un compte du registre.",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Nouvelle version du document (registre ou politique).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocVersion"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "411": {
+            "$ref": "#/components/responses/E411"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "415": {
+            "$ref": "#/components/responses/E415"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          }
+        },
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "account",
+                  "decision_ref"
+                ],
+                "properties": {
+                  "account": {
+                    "type": "object"
+                  },
+                  "decision_ref": {
+                    "$ref": "#/components/schemas/DecisionRef"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/accounts/{account_id}/brands": {
+      "post": {
+        "operationId": "grantBrand",
+        "summary": "Autorise une marque sur un compte (formats).",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Nouvelle version du document (registre ou politique).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocVersion"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "411": {
+            "$ref": "#/components/responses/E411"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "415": {
+            "$ref": "#/components/responses/E415"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          }
+        },
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "brand_id",
+                  "formats",
+                  "decision_ref"
+                ],
+                "properties": {
+                  "brand_id": {
+                    "$ref": "#/components/schemas/Id"
+                  },
+                  "formats": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1
+                  },
+                  "decision_ref": {
+                    "$ref": "#/components/schemas/DecisionRef"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/accounts/{account_id}/brands/{brand_id}/revoke": {
+      "post": {
+        "operationId": "revokeBrand",
+        "summary": "Retire une marque d'un compte.",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Nouvelle version du document (registre ou politique).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocVersion"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "411": {
+            "$ref": "#/components/responses/E411"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "415": {
+            "$ref": "#/components/responses/E415"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          }
+        },
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "decision_ref"
+                ],
+                "properties": {
+                  "decision_ref": {
+                    "$ref": "#/components/schemas/DecisionRef"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/accounts/{account_id}/switch": {
+      "put": {
+        "operationId": "setSwitch",
+        "summary": "Interrupteur local / delegated / hybrid / disabled (une seule autorité d'exécution).",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Nouvelle version du document (registre ou politique).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocVersion"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "411": {
+            "$ref": "#/components/responses/E411"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "415": {
+            "$ref": "#/components/responses/E415"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          }
+        },
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "mode",
+                  "decision_ref"
+                ],
+                "properties": {
+                  "mode": {
+                    "enum": [
+                      "local",
+                      "delegated",
+                      "hybrid",
+                      "disabled"
+                    ]
+                  },
+                  "primary_provider": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "fallback_provider": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "local_provider": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "execution_authority": {
+                    "enum": [
+                      "spg",
+                      "product",
+                      "none",
+                      null
+                    ]
+                  },
+                  "decision_ref": {
+                    "$ref": "#/components/schemas/DecisionRef"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/accounts/{account_id}/buffer-channel": {
+      "put": {
+        "operationId": "setBufferChannel",
+        "summary": "Emplacement Buffer Free (1 à 3) ou null pour le libérer.",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Nouvelle version du document (registre ou politique).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocVersion"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "411": {
+            "$ref": "#/components/responses/E411"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "415": {
+            "$ref": "#/components/responses/E415"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          }
+        },
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "slot",
+                  "decision_ref"
+                ],
+                "properties": {
+                  "slot": {
+                    "oneOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 3
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "decision_ref": {
+                    "$ref": "#/components/schemas/DecisionRef"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/networks/{network}": {
+      "put": {
+        "operationId": "setNetworkDefault",
+        "summary": "Mode par défaut d'un réseau (disabled l'emporte sur les comptes).",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Nouvelle version du document (registre ou politique).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocVersion"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "411": {
+            "$ref": "#/components/responses/E411"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "415": {
+            "$ref": "#/components/responses/E415"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          }
+        },
+        "parameters": [
+          {
+            "name": "network",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "mode",
+                  "decision_ref"
+                ],
+                "properties": {
+                  "mode": {
+                    "enum": [
+                      "local",
+                      "delegated",
+                      "hybrid",
+                      "disabled"
+                    ]
+                  },
+                  "decision_ref": {
+                    "$ref": "#/components/schemas/DecisionRef"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/kill-switch": {
+      "put": {
+        "operationId": "setKillSwitch",
+        "summary": "Arrêt d'urgence : aucune distribution tant qu'il est engagé (le rapprochement continue).",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Nouvelle version du document (registre ou politique).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocVersion"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "411": {
+            "$ref": "#/components/responses/E411"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "415": {
+            "$ref": "#/components/responses/E415"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "engaged",
+                  "decision_ref"
+                ],
+                "properties": {
+                  "engaged": {
+                    "type": "boolean"
+                  },
+                  "decision_ref": {
+                    "$ref": "#/components/schemas/DecisionRef"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/providers": {
+      "get": {
+        "operationId": "adminProviders",
+        "summary": "Fournisseurs du registre, quotas consommés et attentes imposées (console).",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          }
+        }
+      }
+    },
+    "/v1/admin/brands": {
+      "get": {
+        "operationId": "adminBrands",
+        "summary": "Marques, comptes autorisés et sources de médias (console).",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          }
+        }
+      }
+    },
+    "/v1/admin/incidents": {
+      "get": {
+        "operationId": "adminIncidents",
+        "summary": "Incidents à décider : arrêt d'urgence, cibles incertaines ou en échec, admissions refusées, attentes (console).",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          }
+        }
+      }
+    },
+    "/v1/admin/results": {
+      "get": {
+        "operationId": "adminResults",
+        "summary": "Dernières tentatives, toutes missions (console).",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 100
+            }
+          }
+        ]
+      }
+    },
+    "/v1/admin/audit": {
+      "get": {
+        "operationId": "adminAudit",
+        "summary": "Journal d'administration, du plus récent au plus ancien (console).",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 100
+            }
+          }
+        ]
+      }
+    },
+    "/v1/admin/providers/{provider_id}/runtime": {
+      "put": {
+        "operationId": "setProviderRuntime",
+        "summary": "Ouvre (active) ou referme (planned) un fournisseur de la SPG : troisième verrou de l'exécution réelle. Un fournisseur arrêté ne se réactive pas.",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "parameters": [
+          {
+            "name": "provider_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "runtime",
+                  "decision_ref"
+                ],
+                "properties": {
+                  "runtime": {
+                    "enum": [
+                      "active",
+                      "planned"
+                    ]
+                  },
+                  "decision_ref": {
+                    "$ref": "#/components/schemas/DecisionRef"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Nouvelle version du registre.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocVersion"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "411": {
+            "$ref": "#/components/responses/E411"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "415": {
+            "$ref": "#/components/responses/E415"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "spg_<opaque>",
+        "description": "Jeton opaque créé par la direction (ebos-spg client create --token-out), remis au produit par un canal de secrets, jamais en clair dans un ticket ni dans un chat. La SPG n'en garde que le sha256."
+      }
+    },
+    "schemas": {
+      "Id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$"
+      },
+      "Sha256": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "DecisionRef": {
+        "type": "string",
+        "minLength": 3,
+        "maxLength": 200,
+        "description": "Référence de la décision humaine (ticket, PR, compte rendu)."
+      },
+      "MissionStatus": {
+        "enum": [
+          "draft",
+          "awaiting_review",
+          "awaiting_authorization",
+          "authorized",
+          "queued",
+          "dispatching",
+          "reconciling",
+          "partially_published",
+          "published",
+          "failed",
+          "rejected",
+          "cancelled",
+          "expired"
+        ]
+      },
+      "MissionSubmission": {
+        "type": "object",
+        "description": "Forme de soumission de publication-mission.v1 : le document complet, où content_sha256 et, par cible, route et idempotency_key PEUVENT être omis (la SPG les calcule et remplace toute valeur fournie). status ∈ {draft, awaiting_review} ; validation non approuvée ; authorization not_requested ou requested. owner_product = produit du jeton ; issuing_brand = une de ses marques. Exemples : contracts/publication/examples/consumers/.",
+        "required": [
+          "contract",
+          "mission_id",
+          "created_on",
+          "requested_by",
+          "issuing_brand",
+          "owner_product",
+          "campaign_id",
+          "source",
+          "content",
+          "targets",
+          "review_mode",
+          "validation",
+          "authorization",
+          "status",
+          "cost"
+        ],
+        "properties": {
+          "contract": {
+            "const": "publication-mission.v1"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "awaiting_review"
+            ]
+          },
+          "owner_product": {
+            "enum": [
+              "examboot",
+              "ctffactory",
+              "formations"
+            ]
+          },
+          "issuing_brand": {
+            "enum": [
+              "examboot",
+              "ctffactory",
+              "cissp",
+              "ia"
+            ]
+          }
+        }
+      },
+      "MissionSummary": {
+        "type": "object",
+        "required": [
+          "mission_id",
+          "issuing_brand",
+          "status",
+          "updated_at"
+        ],
+        "properties": {
+          "mission_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "issuing_brand": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/MissionStatus"
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Account": {
+        "type": "object",
+        "required": [
+          "account_id",
+          "network",
+          "label",
+          "status",
+          "mode",
+          "brands"
+        ],
+        "properties": {
+          "account_id": {
+            "type": "string"
+          },
+          "network": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "local",
+              "delegated",
+              "hybrid",
+              "disabled"
+            ]
+          },
+          "brands": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "brand_id",
+                "formats"
+              ],
+              "properties": {
+                "brand_id": {
+                  "type": "string"
+                },
+                "formats": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "Health": {
+        "type": "object",
+        "required": [
+          "status",
+          "service",
+          "version",
+          "api",
+          "contract_revision"
+        ],
+        "properties": {
+          "status": {
+            "const": "ok"
+          },
+          "service": {
+            "const": "spg"
+          },
+          "version": {
+            "type": "string"
+          },
+          "api": {
+            "const": "spg-api.v1"
+          },
+          "contract_revision": {
+            "type": "integer"
+          }
+        }
+      },
+      "DocVersion": {
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer"
+          }
+        }
+      },
+      "Issue": {
+        "type": "object",
+        "required": [
+          "code",
+          "where"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "where": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Issue"
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "E400": {
+        "description": "Requête invalide (champ requis, JSON invalide, statut inconnu, booléen non strict).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E401": {
+        "description": "Jeton absent, inconnu ou révoqué.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E403": {
+        "description": "Droit refusé pour ce rôle, ou marque non possédée par le produit.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E404": {
+        "description": "Route ou ressource introuvable (une mission d'un autre produit est introuvable).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E409": {
+        "description": "Conflit d'état (statut, empreinte, cible incertaine).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E411": {
+        "description": "Content-Length requis.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E413": {
+        "description": "Corps au-delà de 2 Mio.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E415": {
+        "description": "application/json attendu.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E422": {
+        "description": "Refus par le schéma ou par une règle croisée : issues[].code (unknown_account, account_disabled, brand_not_authorized_on_account, format_not_authorized…).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E500": {
+        "description": "Erreur interne (sans détail).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    }
+  },
+  "x-spg-console": {
+    "paths": [
+      "/admin/",
+      "/admin/app.js",
+      "/admin/app.css"
+    ],
+    "description": "Console statique de la direction (sans donnée ni jeton, CSP stricte) ; elle appelle les routes /v1/admin avec le jeton saisi dans l'onglet, gardé en mémoire seulement. GET /admin redirige (308, relatif) vers admin/."
+  }
+}

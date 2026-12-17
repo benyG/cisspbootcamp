@@ -72,7 +72,7 @@ Ces connecteurs n'ont **aucune publication réelle observée sur 90 jours** (aud
 
 ## 5. Contrats épinglés et client réel (17/12)
 
-- **Contrats** : `contracts/ebos/publication/` est une copie exacte de `contracts/publication/` d'EBOS au commit `ff015972` (`PIN.json`) : six schémas, catalogue 1.1.0, `publication.lock.json`, `reuse.lock.json`, exemples valides et exemples invalides de missions. Le test `tests/publishing-spg.test.ts` vérifie chaque empreinte contre le verrou d'EBOS, et que les contrats de production réutilisés sont ceux déjà épinglés ici.
+- **Contrats** : `contracts/ebos/publication/` est une copie exacte de `contracts/publication/` d'EBOS, **révision 4 du verrou**, au commit `d5645d05` de la branche EBOS `feature/spg-admin` (`PIN.json`). Cette branche n'est pas encore fusionnée dans main d'EBOS : il faudra ré-épingler sur son commit de fusion. La copie contient six schémas, le catalogue 1.1.0, le contrat d'API `spg-api.v1.openapi.json` 1.1.0, `publication.lock.json`, `reuse.lock.json`, les soumissions d'exemple par marque (`examples/consumers/`), et les exemples valides et invalides de missions. Les schémas sont inchangés depuis la révision 2. Le test `tests/publishing-spg.test.ts` vérifie chaque empreinte contre le verrou d'EBOS, et que les contrats de production réutilisés sont ceux déjà épinglés ici.
 - **Empreintes** : `content_sha256` et les clés d'idempotence sont recalculés à l'identique sur les trois missions valides d'EBOS. L'exemple invalide `cle-idempotence-fausse` est bien détecté.
 - **Construction** : `buildPublicationMission()` produit une mission `publication-mission.v1` en brouillon (`draft_only`) ou en attente de la revue de Ben (`human_review`). Elle n'est jamais validée ni autorisée dans le document : c'est la SPG qui le fait. La route déclarée est provisoire. La SPG la résout depuis son registre à la soumission, car le produit ne choisit ni le fournisseur ni l'autorité d'exécution. Le mode autonome n'est jamais demandé.
 - **Client HTTP** (`httpSpgClient`, rôle `product`) :
@@ -92,7 +92,7 @@ Pour la soumission, la SPG exige que la mission cite **sa** politique (`policy_i
 | Élément | Niveau |
 |---|---|
 | Registre local, interrupteur, connecteur arrêté, aiguillage | codé, testé, en production (#213) |
-| Contrats de publication | épinglés sur EBOS `ff015972`, empreintes vérifiées |
+| Contrats de publication | révision 4 épinglée (EBOS `d5645d05`), empreintes et API vérifiées |
 | Client SPG | réel, testé contre un `fetch` simulé ; **non activé** (`SPG_URL` et `SPG_TOKEN` absents) |
 | Mode délégué | **non activé** |
 | Publication réelle | aucune |
