@@ -35,7 +35,7 @@ Les chartes ont été lues au registre EBOS (`production/brand-kits/`), aux comm
    - l'empreinte affichée, égale à celle du tableau ci-dessus ;
    - le lien « Brand kit (brand-kit.v1) », qui télécharge un fichier de même empreinte.
 5. Si l'import est refusé : le message donne l'empreinte calculée. Une autre version ou une autre empreinte doit d'abord être publiée au registre EBOS, puis la liste régénérée (`scripts/ebos-brand-kits.ts`).
-6. Pour ExamBoot, l'avertissement « Police display « Space Grotesk » sans fichier » s'affiche à l'import : voir § 3.
+6. Pour ExamBoot, tant que #217 n'est pas fusionnée, l'avertissement « Police display « Space Grotesk » sans fichier » s'affiche à l'import : voir § 3.
 
 ## 3. Point bloquant pour la première mission ExamBoot
 
@@ -46,7 +46,7 @@ La charte ExamBoot 1.0.1 nomme sa police d'affichage « Space Grotesk » **sans 
 2. Ici, régénérer `contracts/ebos/brand-kits.expected.json` sur ce commit EBOS.
 3. Importer la version 1.0.2.
 
-Alternative à décider par la direction : embarquer Space Grotesk dans le moteur (licence OFL), ce qui change la chaîne de rendu.
+**Décision de la direction (17/12) : embarquer Space Grotesk dans le moteur.** C'est fait dans #217 : le fichier woff2 est sous licence OFL et servi depuis `public/motion`. Sur la vraie charte 1.0.1, `engineReadiness` ne renvoie plus aucun problème. Une fois #217 fusionnée, la charte 1.0.1 est utilisable telle quelle, et une charte 1.0.2 n'est plus nécessaire.
 
 ## 4. Recevoir la première mission ExamBoot
 
