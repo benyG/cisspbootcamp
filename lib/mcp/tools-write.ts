@@ -696,16 +696,21 @@ export const brands = defineTool({
     "Les marques pour lesquelles le studio produit (Admin › Marques) : CISSP Bootcamp et Bâtisseur IA, et toute autre marque dont la charte est enregistrée. Une charte = la charte canonique brand-kit.v1 de la marque, telle quelle (son empreinte sha256 est celle de la marque), et à côté le profil studio (couleurs produit, mascotte, scènes produit, sols ; consignes d'image en anglais : people, look, avoid ; voix MiniMax : voice_id, speed ; budget : short_usd, long_usd, month_usd ; networks : youtube, tiktok, instagram).",
     "list : les marques, la version en service et les versions en attente. get (brand) : le fichier de la charte en service (studio-charter.v1 : brand_kit et studio_profile), ses versions et ses faits publiables. import (charter : le fichier studio-charter.v1 ou une charte brand-kit.v1 seule) : enregistre une nouvelle version, qui attend toujours la validation de Ben (Admin › Marques), même la première d'une marque ; la même charte importée deux fois reste une seule version. facts (brand, facts : [{label, value, unit, as_of}], 40 au plus) : les seuls chiffres qu'une vidéo de la marque hors mission peut afficher.",
     "Une mission (animations mission) peut ne plus joindre brand_kit : la version enregistrée dont l'empreinte est celle de la mission est utilisée. animations create (brand, brief) produit une vidéo pour la marque hors mission, avec sa charte en service et ses faits.",
+    "accounts : le registre des comptes de publication (lecture seule) : chaque compte connecté (réseau, nom, marque propriétaire ou plateforme, mode local, délégué, hybride ou coupé), les partages entre marques (proposé, autorisé ou refusé par Ben) et, pour chaque marque, si elle peut y publier et pourquoi. Jamais de jeton. Seul Ben autorise ou refuse un partage (Admin › Marques).",
   ].join(" "),
   level: "write",
   input: z.object({
-    action: z.enum(["list", "get", "import", "facts"]),
+    action: z.enum(["list", "get", "import", "facts", "accounts"]),
     brand: z.string().trim().max(40).optional().describe("get, facts : l'identifiant de la marque (brand_id)"),
     charter: z.record(z.string(), z.unknown()).optional().describe("import : le fichier de la charte"),
     facts: z.array(z.record(z.string(), z.unknown())).max(40).optional().describe("facts : les faits publiables de la marque"),
   }),
   run: async ({ action, brand, charter, facts }, { clientId, clientName, now }) => {
     if (action === "list") return { marques: await listBrands() };
+    if (action === "accounts") {
+      const { registry } = await import("@/lib/publishing/server");
+      return { comptes: (await registry()).map((a) => ({ ref: a.ref, reseau: a.network, fournisseur: a.provider, proprietaire: a.owner, nom: a.displayName, mode: a.mode, connecte: a.present, partages: a.grants, marques: a.brands })), etape: "Étape 1 : registre enregistré, pas encore appliqué à la publication." };
+    }
     if (action === "import" || action === "facts") {
       // Another brand's charter or facts: Ben's production grant, as for a mission.
       const target = action === "import" ? String((charter as { brand_kit?: { brand_id?: unknown }; brand_id?: unknown } | undefined)?.brand_kit?.brand_id ?? (charter as { brand_id?: unknown } | undefined)?.brand_id ?? "") : (brand ?? "");
