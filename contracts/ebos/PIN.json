@@ -1,6 +1,6 @@
 {
   "source": "benyG/services_examboot-ops",
-  "commit": "86412773",
+  "commit": "8ffa58ae",
   "paths": {
     "contracts": "contracts/production/",
     "fixtures": "src/ebos/fixtures/production/"
@@ -11,7 +11,7 @@
     "capability-catalog.v1.schema.json",
     "capability-catalog.v1.json"
   ],
-  "note": "Copies exactes des contrats EBOS (aucune modification). Les fixtures synthétiques de tests/fixtures/ebos/ viennent du commit 2fe5d3cb ; les trois schémas sont identiques à 86412773. 86412773 est la tête de la branche EBOS feature/ebos-catalog-examboot-video (PR EBOS #48, catalogue 1.1.0) : une fois cette PR fusionnée, remplacer commit par celui de la fusion (le fichier ne change pas si elle est fusionnée telle quelle), puis relancer les tests.",
+  "note": "Copies exactes des contrats EBOS (aucune modification). 8ffa58ae est le commit de fusion officiel d'EBOS #48 (catalogue 1.1.0, 16/12). Les trois schémas et les fixtures synthétiques de tests/fixtures/ebos/ sont identiques à ceux de 2fe5d3cb. Pour suivre une nouvelle version : recopier les fichiers, changer le commit et les sha256, relancer les tests.",
   "sha256": {
     "brand-kit.v1.schema.json": "74bce07503658a13b588327276774ee59c4fd78105521d86f047e8a7b003d981",
     "production-mission.v1.schema.json": "c37520faef186071d3ca99003a906197a36682ee65df8b99b8ed0f35c6623019",
