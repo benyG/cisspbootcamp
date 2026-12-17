@@ -6,6 +6,7 @@ import { type BrandKit, brandKitSchema } from "@/lib/brand-kit/schema";
 import { prisma } from "@/lib/db";
 
 import { type BrandFact, type StudioProfile, brandFactsSchema, parseCharter, studioProfileSchema } from "./charter";
+import { importControlProblems } from "./import-control";
 
 /**
  * Brands and their stored charters (mission 2, piste 0). A charter is
@@ -104,7 +105,9 @@ export async function brandVersions(brandId: string): Promise<VersionView[]> {
 type Result<T> = ({ ok: true } & T) | { ok: false; error: string; problems?: string[] };
 
 /**
- * Imports a charter. Imported by Ben (approve: true), the version is used
+ * Imports a charter. An external brand's (ExamBoot, CTFFactory) only in a
+ * version published to the EBOS registry (lib/brands/import-control.ts).
+ * Imported by Ben (approve: true), the version is used
  * at once; imported by an agent, it always waits for Ben (pending), even for
  * a new brand: a brand comes into service, with its budget, only by Ben
  * (recette 16/12). The same kit and profile imported twice is the
@@ -115,6 +118,9 @@ export async function importCharter(input: { raw: unknown; by: string; approve: 
   const parsed = parseCharter(input.raw, now);
   if (!parsed.ok) return { ok: false, error: "Charte refusée : rien n'a été enregistré.", problems: parsed.problems };
   const { kit, rawKit, profile, sha256, warnings } = parsed.charter;
+  // An external brand's charter only as its owner published it to the EBOS registry (17/12).
+  const control = importControlProblems(kit, sha256);
+  if (control.length) return { ok: false, error: "Charte refusée : rien n'a été enregistré.", problems: control };
   const label = (input.label?.trim() || OWNED_LABEL[kit.brand_id] || kit.signature).slice(0, 80);
   const brand = await prisma.brand.upsert({ where: { brandId: kit.brand_id }, create: { brandId: kit.brand_id, label }, update: input.label?.trim() ? { label } : {}, select: { id: true, activeVersionId: true } });
   const existing = await prisma.brandVersion.findUnique({ where: { brandRef_sha256: { brandRef: brand.id, sha256 } } });
