@@ -1,7 +1,20 @@
 {
   "contract": "cisspbootcamp.expected-brand-kits.v1",
   "source": "benyG/services_examboot-ops production/brand-kits/",
-  "ebos_commit": "f9e811fb",
+  "ebos_commit": "4b866448",
   "note": "Dérivé du registre EBOS au commit ebos_commit par scripts/ebos-brand-kits.ts (ne pas modifier à la main) : chartes des marques externes que le studio accepte d'importer, avec leur empreinte canonique. Vide tant que le registre EBOS ne publie aucune charte externe.",
-  "kits": []
+  "kits": [
+    {
+      "brand_id": "ctffactory",
+      "version": "2.0.0",
+      "sha256": "0a6b5917acd832459f579a1ce52e2932cc8edde82370c001e6ad496b17f11b74",
+      "ebos_commit": "4b866448"
+    },
+    {
+      "brand_id": "examboot",
+      "version": "1.0.1",
+      "sha256": "c9308aa87f884aa461d3265aa9bc693d1fe6639148fb2646c24fca70b7768c01",
+      "ebos_commit": "4b866448"
+    }
+  ]
 }

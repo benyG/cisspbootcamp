@@ -11,11 +11,17 @@ const sha = brandKitSha256(kit);
 const registry = { kits: [{ brand_id: "ctffactory", version: kit.version, sha256: sha, ebos_commit: "test" }] };
 
 describe("controlled import of an external brand's charter", () => {
-  it("the brands under control are the catalogue's external ones; the pinned registry starts empty, like EBOS's", () => {
+  it("accepts both external charters from the pinned EBOS registry", () => {
     expect(externalBrands().sort()).toEqual(["ctffactory", "examboot"]);
-    expect(EXPECTED_KITS.kits).toEqual([]);
-    // Derived from EBOS main f9e811fb (production/brand-kits/ holds no external charter yet).
-    expect(EXPECTED_KITS.ebos_commit).toBe("f9e811fb");
+    expect(EXPECTED_KITS.kits.map(({ brand_id, version }) => [brand_id, version])).toEqual([
+      ["ctffactory", "2.0.0"],
+      ["examboot", "1.0.1"],
+    ]);
+    for (const published of EXPECTED_KITS.kits) {
+      expect(published.ebos_commit).toBe(EXPECTED_KITS.ebos_commit);
+      expect(importControlProblems(published, published.sha256)).toEqual([]);
+      expect(importControlProblems(published, "0".repeat(64))).toHaveLength(1);
+    }
   });
 
   it("accepts the published version with its fingerprint", () => {
