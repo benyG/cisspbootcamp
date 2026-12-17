@@ -13,7 +13,7 @@ d'un public de RSSI et d'auditeurs).
 | Levier (Cialdini, économie comportementale) | Présent ? | Où |
 |---|---|---|
 | Réciprocité (donner avant de demander) | Oui | Analyse de profil gratuite, résultat immédiat |
-| Engagement progressif (micro-oui) | Oui | 11 questions, barre de progression |
+| Engagement progressif (micro-oui) | Oui | 5 questions obligatoires (6 facultatives depuis #199), barre de progression |
 | Autorité | Oui | Coach certifié, titres, « à qui ça ne convient pas » |
 | Rareté | Partiel | Jauge « places restantes », mais sans date butoir |
 | Preuve sociale | Vide | Section témoignages sans contenu, chiffres « proof » génériques |
@@ -306,7 +306,7 @@ que comme argument secondaire, jamais à la place de l'analyse de profil.
 Décidé avec Ben le 24/09 :
 
 - **Créneaux sur la page résultat.** Un profil « prêt » ou « sous conditions »
-  voit les quatre prochains créneaux de l'appel de 15 min sous son verdict ;
+  voit les quatre prochains créneaux de l'appel de 10 min sous son verdict ;
   un tap réserve (`components/booking/QuickSlots.tsx`), « Voir d'autres
   créneaux » ouvre l'agenda complet. Si l'agenda n'est pas connecté, le
   bouton classique reste.

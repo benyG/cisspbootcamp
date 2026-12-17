@@ -88,7 +88,7 @@ export function Hero({ settings, cohort }: { settings: SiteSettings; cohort: Her
           ))}
         </ul>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <TrackLink href="#evaluation" label="hero" className={btnPrimary + " w-full sm:w-auto"}><ScanSearch className="size-5" aria-hidden />Analyser mon profil — 3 min →</TrackLink>
+          <TrackLink href="#evaluation" label="hero" className={btnPrimary + " w-full sm:w-auto"}><ScanSearch className="size-5" aria-hidden />Analyser mon profil — 1 min →</TrackLink>
           <TrackLink href="/rdv" label="hero-rdv" className="inline-flex w-full items-center justify-center gap-2 rounded-[14px] border border-line bg-white px-5 py-4 font-extrabold sm:w-auto"><CalendarCheck className="size-5 text-accent" aria-hidden />Rendez-vous gratuit · 10 min avec Ben</TrackLink>
         </div>
         <p className="mt-3 text-[.88rem] text-muted">{hero.microcopy}</p>
@@ -320,7 +320,7 @@ export function FinalCta({ cohort }: { cohort: HeroCohort }) {
       <div className={shell}>
         <div className="rounded-[28px] bg-ink px-6 py-10 text-center text-white sm:py-14">
           <h2 className="display text-[clamp(1.9rem,3.8vw,3.4rem)] leading-[1] font-black tracking-[-.05em]">Êtes-vous prêt pour le CISSP ?</h2>
-          <p className="mx-auto mt-3 max-w-[560px] text-[#cbd5df]">Trois minutes pour le savoir{cohort ? `, avant la cohorte de ${formatCohortMonth(cohort.startsAt)}` : ""}.</p>
+          <p className="mx-auto mt-3 max-w-[560px] text-[#cbd5df]">Une minute pour le savoir{cohort ? `, avant la cohorte de ${formatCohortMonth(cohort.startsAt)}` : ""}.</p>
           <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <TrackLink href="#evaluation" label="final" className="inline-flex items-center justify-center gap-2 rounded-[14px] bg-accent-bright px-6 py-4 font-extrabold text-ink"><ScanSearch className="size-5" aria-hidden />Analyser mon profil →</TrackLink>
             <TrackLink href="/rdv" label="final-rdv" className="inline-flex items-center justify-center gap-2 rounded-[14px] border border-white/30 px-6 py-4 font-extrabold text-white"><CalendarCheck className="size-5" aria-hidden />Rendez-vous gratuit avec Ben</TrackLink>

@@ -1,5 +1,14 @@
 # Publication sociale — audit et proposition (session Formations)
 
+> **17/12 — Directive de la direction : SPG centralisée** (`docs/EBOS-SPG-CENTRALISATION-2026-12-16.md`).
+> Elle prévaut sur ce document. Sont abandonnés :
+> - le point d'exécution exposé par le produit (§3.5) ;
+> - Buffer côté produit (§3.6) ;
+> - le mode délégué exécuté par le produit (P4).
+>
+> Le registre ne couvre plus que les comptes locaux. L'état actuel est décrit dans `docs/SPG-CONSOMMATEUR-FORMATIONS.md`.
+
+
 Réponse de la session Formations à `docs/EBOS-DIRECTION-2026-12-16.md` (branche `docs/ebos-direction-2026-12-16`, commit `457fe18`).
 
 - Audit fait sur `main` `bab497f` de `benyG/cisspbootcamp`.
@@ -171,7 +180,7 @@ Modèle additif `PublishingAccount` :
 | `ownerBrand` | Marque propriétaire, ou `platform`. |
 | `displayName` | Nom affiché du compte. |
 | `connection` | Pointeur vers `SocialConnection`, `LinkedinCredential` ou `MetaCredential`. Les jetons restent là où ils sont, scellés. |
-| `bufferChannelId` | Facultatif. **Un seul canal Buffer par compte physique.** |
+| ~~`bufferChannelId`~~ | *(abandonné le 17/12 : Buffer relève de la SPG)* |
 | `status` | État de l'entrée. |
 
 Modèle `PublishingAccountGrant(accountId, brandId, grantedBy, grantedAt, revokedAt?)` :
@@ -346,7 +355,7 @@ Lancée par Ben. **Rien ne change dans la publication** : aucun chemin de public
 - **Compte d'une marque** : seule la marque propriétaire y émet sans autorisation. Toute autre marque a besoin d'une autorisation explicite.
 - **Compte déconnecté** : il est gardé, marqué absent, avec ses autorisations.
 - **Modes** : tous les comptes sont en `local`. Les modes `delegated` et `hybrid` sont refusés tant que les contrats EBOS ne sont pas publiés. Aucun écran ne change encore le mode.
-- **Buffer** : `buffer_channel_id` est unique, donc un compte physique a au plus un canal Buffer. Aucun client Buffer n'est créé.
+- **Buffer** : *(remplacé le 17/12)* la colonne `buffer_channel_id` a été retirée par la migration `20261217110000_publishing_registry_local_only`. Buffer, ses emplacements et ses quotas appartiennent à la SPG centrale. Aucun client Buffer n'existe dans ce produit.
 
 **Vérifications faites**
 
@@ -355,3 +364,40 @@ Lancée par Ben. **Rien ne change dans la publication** : aucun chemin de public
 - Page Admin › Marques testée en local à 360 px : le refus d'une marque est enregistré et affiché.
 
 **Niveau** : codé et testé. Aucune utilisation réelle en production avant la fusion par Ben.
+
+---
+
+## 9. Étape 2 : le port devant les connecteurs (17/12)
+
+Chaque publication passe par le port juste avant l'appel au connecteur :
+- les posts programmés : `publishDuePosts`, dans `lib/marketing/schedule.ts` ;
+- les vidéos du studio : `deliverPublication`, dans `lib/studio/publish-server.ts`.
+
+Les connecteurs eux-mêmes ne changent pas.
+
+| Élément | Fichier |
+|---|---|
+| Règles pures : marque d'un post, compte utilisé (dont le repli Instagram de CISSP sur la plateforme), route `local` ou `refused` | `lib/publishing/port.ts` |
+| Lecture du registre avant l'appel (aucun jeton, aucun appel réseau) | `lib/publishing/gate.ts` |
+| Tests | `tests/publishing-port.test.ts`, plus un cas chacun dans `tests/marketing-schedule.test.ts` et `tests/studio-social.test.ts` |
+
+**Comportement**
+
+| Situation | Effet |
+|---|---|
+| Compte absent du registre | *(corrigé le 17/12)* Inscrit d'abord par la migration explicite (`syncRegistry`), puis décidé d'après le registre ; toujours inconnu : refus |
+| Registre illisible | *(corrigé le 17/12)* Refus certain (fail-closed) |
+| Usage d'avant le registre (autorisation « proposée », inscrite par la migration) | Publication, tant que Ben ne la refuse pas |
+| Partage refusé par Ben, compte coupé, compte déconnecté, compte d'une autre marque sans autorisation | **Rien n'est envoyé.** Échec certain (jamais « incertain »), raison notée, Ben prévenu comme pour tout échec |
+| Modes `delegated` et `hybrid` | Refusés tant que les contrats EBOS de publication n'existent pas (étape 4) |
+
+**Non-régression** : `marketing-schedule`, `studio-social`, `studio-long`, `studio-mcp`, `linkedin`, `meta` et `social-tokens` restent verts. Seuls deux cas ont été ajoutés.
+
+**Contre-épreuve** : sans le branchement du port, les deux cas d'intégration échouent. Le connecteur est appelé malgré le refus.
+
+**Reste à faire** :
+- P3 : table `PublishingAttempt` et rapprochement des résultats incertains ;
+- P4 : passerelle EBOS, après les contrats.
+
+Aucune publication réelle n'a été faite pour cette étape.
+

@@ -18,7 +18,7 @@ export type Channel = keyof typeof CHANNELS;
 
 export const ANGLES = {
   test: "Testez-vous : 5 questions d'entraînement CISSP corrigées",
-  eligibilite: "Suis-je éligible ? L'analyse de profil en 3 minutes",
+  eligibilite: "Suis-je éligible ? L'analyse de profil en 1 minute",
   places: "Places limitées, date de clôture",
   emploi: "Compatible avec un emploi (soirs, mercredi lecture, week-ends)",
   associate: "Sans les 5 ans : le titre Associate of ISC²",

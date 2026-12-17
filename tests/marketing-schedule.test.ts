@@ -7,8 +7,12 @@ const db = vi.hoisted(() => ({
   cohort: { findMany: vi.fn<(a?: unknown) => Promise<unknown[]>>(async () => []) },
   siteSetting: { findUnique: vi.fn(async () => null as unknown) },
   actionLog: { create: vi.fn(async () => ({})) },
+  // The registry as the explicit migration leaves it: the platform's accounts, with CISSP's and Bâtisseur IA's legacy uses proposed.
+  publishingAccount: { findUnique: vi.fn(async ({ where }: { where: { ref: string } }) => ({ ref: where.ref, network: where.ref.split(":")[0], owner: "platform", mode: "local", present: true, grants: [{ brandId: "cissp", state: "proposed" }, { brandId: "ia", state: "proposed" }] }) as unknown) },
+  socialConnection: { findUnique: vi.fn(async () => null as unknown) },
 }));
 vi.mock("@/lib/db", () => ({ prisma: db }));
+vi.mock("@/lib/publishing/server", () => ({ syncRegistry: vi.fn(async () => undefined) }));
 const li = vi.hoisted(() => ({ publishOnLinkedin: vi.fn(async () => ({ urn: "urn:li:share:1", url: "https://linkedin.test/1" })) }));
 vi.mock("@/lib/linkedin", () => li);
 const meta = vi.hoisted(() => ({ publishOnFacebook: vi.fn(async () => ({ id: "fb_1" })), publishOnInstagram: vi.fn(async () => ({ id: "ig_1" })) }));
@@ -16,7 +20,7 @@ vi.mock("@/lib/meta", () => meta);
 vi.mock("@/lib/minimax", () => ({ readBytes: vi.fn(async () => new Uint8Array([1])) }));
 const mail = vi.hoisted(() => ({ sendEmail: vi.fn<(i: { to: string; subject: string; text: string }) => Promise<{ sent: boolean; id: null }>>(async () => ({ sent: true, id: null })) }));
 vi.mock("@/lib/messaging/email", () => mail);
-vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_APP_URL: "https://x.test", ADMIN_EMAIL: "ben@x.test" } }));
+vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_APP_URL: "https://x.test", ADMIN_EMAIL: "ben@x.test", LINKEDIN_CLIENT_ID: "li-app", META_APP_ID: "meta-app" } }));
 const rhythm = vi.hoisted(() => ({ generateRhythmDrafts: vi.fn(async () => ({ ok: true as const, count: 3, topic: "Le temps perdu dans WhatsApp" })), RHYTHM_EVERY_DAYS: 6, RHYTHM_POSTS_PER_WEEK: 3 }));
 vi.mock("@/lib/marketing/rhythm", () => rhythm);
 
@@ -54,6 +58,15 @@ describe("planned LinkedIn publication (lot 7)", () => {
     expect(li.publishOnLinkedin).not.toHaveBeenCalled();
     // The claim leaves an « unknown outcome » note if the function dies, so nothing is retried blindly.
     expect(db.marketingPost.updateMany).toHaveBeenCalledWith({ where: { id: 4, publishedAt: null, linkedinUrn: null, publishError: null }, data: { publishError: expect.stringContaining("Issue incertaine") } });
+  });
+
+  it("does not send a post whose brand Ben refused on the account, and keeps the refusal as a sure failure (publishing port, step 2)", async () => {
+    db.marketingPost.findMany.mockResolvedValue([post({ cohortId: null })]);
+    db.publishingAccount.findUnique.mockResolvedValueOnce({ ref: "linkedin:platform", network: "linkedin", owner: "platform", mode: "local", present: true, grants: [{ brandId: "cissp", state: "refused" }] });
+    expect(await publishDuePosts(now)).toBe(0);
+    expect(li.publishOnLinkedin).not.toHaveBeenCalled();
+    expect(db.marketingPost.update).toHaveBeenCalledWith({ where: { id: 4 }, data: { publishError: expect.stringContaining("Rien n'a été envoyé sur linkedin") } });
+    expect(db.marketingPost.update).not.toHaveBeenCalledWith({ where: { id: 4 }, data: { publishError: expect.stringContaining("Issue incertaine") } });
   });
 
   it("publishes on Facebook and Instagram too, with the image or the video (lot 8)", async () => {

@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 
-import { BUILTIN_BRAND_IDS, builtinBrandKit, isBuiltinBrand } from "@/lib/brand-kit/builtin";
+import { BUILTIN_BRAND_IDS, builtinBrandKit, builtinRawKit, isBuiltinBrand } from "@/lib/brand-kit/builtin";
 import { brandKitSha256 } from "@/lib/brand-kit/fingerprint";
 import { type BrandKit, brandKitSchema } from "@/lib/brand-kit/schema";
 import { prisma } from "@/lib/db";
@@ -31,7 +31,8 @@ function profileOf(raw: unknown): StudioProfile | null {
 function codeCharter(brandId: string): Charter | null {
   if (!isBuiltinBrand(brandId)) return null;
   const kit = builtinBrandKit(brandId === "ia" ? "ia" : "cert");
-  return { versionId: null, brandId, version: kit.version, sha256: brandKitSha256(kit), kit, rawKit: kit, profile: null, source: "code" };
+  const rawKit = builtinRawKit(brandId);
+  return { versionId: null, brandId, version: kit.version, sha256: brandKitSha256(rawKit), kit, rawKit, profile: null, source: "code" };
 }
 
 function toCharter(v: { id: number; version: string; sha256: string; kit: unknown; profile: unknown }): Charter | null {

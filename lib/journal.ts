@@ -70,7 +70,7 @@ export const JOURNAL_LABELS: Record<string, string> = {
   mcp_call: "Appel de Claude (MCP)",
   mcp_request_decided: "Demande de Claude validée ou refusée",
   mcp_delegation_saved: "Délégation de l’agent modifiée",
-  mcp_request_approved_by_code: "Demande validée par Ben avec son code (conversation)",
+  mcp_request_approved_by_code: "Demande validée par Ben avec son code, sur la page de l’admin",
   mcp_approval_enabled: "Validation par code activée",
   mcp_approval_disabled: "Validation par code désactivée",
   mcp_approval_locked: "Validation par code verrouillée après des codes faux",

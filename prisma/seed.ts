@@ -60,7 +60,7 @@ const MESSAGE_TEMPLATES = [
     subject: "C'est confirmé : {{date_heure}}",
     body:
       "Bonjour {{prenom}},\n\n" +
-      "Notre appel de 15 minutes est fixé au {{date_heure}} ({{fuseau}}).\n" +
+      "Notre appel de 10 minutes est fixé au {{date_heure}} ({{fuseau}}).\n" +
       "Lien de visio : {{lien_meet}}\n\n" +
       "Besoin de changer ? {{lien_reprogrammation}}\n\n" +
       "Ben — Coach CISSP",
@@ -68,7 +68,7 @@ const MESSAGE_TEMPLATES = [
   {
     key: "booking_reminder_24h",
     channel: MessageChannel.email,
-    subject: "Demain : notre appel de 15 minutes",
+    subject: "Demain : notre appel de 10 minutes",
     body:
       "Bonjour {{prenom}},\n\n" +
       "Petit rappel : nous nous parlons demain à {{date_heure}} ({{fuseau}}).\n" +
@@ -100,7 +100,7 @@ const MESSAGE_TEMPLATES = [
     subject: null,
     body:
       "Bonjour {{prenom}}, Ben (coach CISSP). Vous avez fait le diagnostic il y a " +
-      "deux jours. On prend 15 minutes pour en parler ? {{lien_rdv}}",
+      "deux jours. On prend 10 minutes pour en parler ? {{lien_rdv}}",
   },
   {
     key: "followup_scanner_j7",
@@ -156,7 +156,7 @@ const MESSAGE_TEMPLATES = [
     subject: null,
     body:
       "Bonjour {{prenom}}, votre profil ressort bien sur le diagnostic CISSP. " +
-      "Je vous propose 15 minutes pour en parler : {{lien_rdv}}",
+      "Je vous propose 10 minutes pour en parler : {{lien_rdv}}",
   },
 ];
 

@@ -1,0 +1,409 @@
+{
+  "contract": "cisspbootcamp.brand-guide.v1",
+  "status": "proposition — à valider par Ben ; la charte en service reste brand-kit 1.0.0",
+  "kit": {
+    "brand_id": "ia",
+    "version": "1.0.0"
+  },
+  "purpose": "Compagnon du brand kit content/brand-kits/ia.json (brand-kit.v1, 1.0.0, inchangé). Il rassemble ce que le contrat brand-kit.v1 ne porte pas : les palettes réellement utilisées par contexte (site, e-mails, visuels composés, vidéo, carte de partage), la hiérarchie typographique, les fichiers de logo et de police vérifiés octet par octet, les règles d'écriture, de nommage et d'image, les accroches et appels à l'action en service, les interdits et les lacunes connues. Chaque valeur renvoie à un fichier du dépôt (chemin et, au besoin, ligne) ; ce qui n'existe pas dans le dépôt figure dans known_gaps.",
+  "brand_name": "Bâtisseur IA",
+  "owner": {
+    "legal_name": "Services ExamBoot",
+    "trademark": null,
+    "copyright_line": "Aucune mention de copyright dans le dépôt. Pied de page en service : « Bâtisseur IA · Services ExamBoot, en français ».",
+    "sources": [
+      "lib/ia-brand.ts:1-7 (IA_COMPANY = « Services ExamBoot » ; « a training by ExamBoot, the company »)",
+      "lib/ia-brand.ts:19-20 (IA_ISSUER, émetteur des reçus : « Services ExamBoot — Bâtisseur IA »)",
+      "components/ia/shell.tsx:30-34 (IaFooter)",
+      "app/(public)/confidentialite/page.tsx:22-26 (« Le Bâtisseur IA (batisseur-ia.com) est une formation d'ExamBoot »)"
+    ]
+  },
+  "canonical_url": "https://batisseur-ia.com",
+  "asset_base_url": "https://batisseur-ia.com/ia/",
+  "palettes": {
+    "composition": "Le site Bâtisseur IA est clair uniquement (« Light only, by choice ») : papier #F3F5F2, encre bleu nuit #071A33, vert émeraude #17B890 (vert foncé #0B6E56 pour le texte sur fond clair), bleu plan #2F6FB5 et jaune ruban #F5B700 comme seule touche chaude, réservé aux étiquettes, barres et à l'action. Les blocs « console » repassent en nuit (#071A33, #0B2440, #04101E). Les e-mails et les visuels composés reprennent ce monde. La vidéo et la carte de partage utilisent encore la palette sombre historique commune aux deux marques, qui est aussi celle du brand kit 1.0.0 (voir known_gaps).",
+    "site": {
+      "description": "Jetons CSS du site Bâtisseur IA, portés par la classe .ial (landing, Entreprises, rendez-vous, blog, fiches). Mode clair uniquement (color-scheme: light).",
+      "source": "app/(public)/ia/landing.css:1-28",
+      "colors": [
+        { "token": "--paper", "hex": "#F3F5F2", "role": "fond de page (landing.css:249)" },
+        { "token": "--sheet", "hex": "#FFFFFF", "role": "cartes et surfaces posées sur le papier" },
+        { "token": "--ink", "hex": "#071A33", "role": "texte principal, bordures et fonds des boutons encre" },
+        { "token": "--ink-2", "hex": "#33465E", "role": "texte secondaire (chapô, paragraphes de section)" },
+        { "token": "--muted", "hex": "#5E6E80", "role": "texte discret, étiquettes" },
+        { "token": "--line", "hex": "#D7DED8", "role": "filets et bordures" },
+        { "token": "--green", "hex": "#17B890", "role": "accent émeraude : bouton principal (btn-go), coches, progression, texte vert sur fond nuit" },
+        { "token": "--green-ink", "hex": "#0B6E56", "role": "vert lisible sur fond clair : mot mis en valeur du titre h1 (h1 em), icônes des faits" },
+        { "token": "--plan", "hex": "#2F6FB5", "role": "bleu plan : surtitres (kicker), pastilles, éléments « au plan »" },
+        { "token": "--plan-soft", "hex": "#E6EEF8", "role": "fond des pastilles et zones « plan »" },
+        { "token": "--tape", "hex": "#F5B700", "role": "jaune ruban : étiquettes, barre de budget, bouton de réservation du rendez-vous (entreprises.css:49, 92 ; rdv.css:9)" },
+        { "token": "--stamp", "hex": "#C2410C", "role": "tampon : mention « manuel », encadré « jamais », lien d'annulation (entreprises.css:13, 67 ; landing.css:222 ; rdv.css:11)" },
+        { "token": "--night", "hex": "#071A33", "role": "fond des blocs console et prompt" },
+        { "token": "--night-2", "hex": "#0B2440", "role": "barres et tuiles des blocs console" },
+        { "token": "--night-3", "hex": "#04101E", "role": "zones profondes des blocs console" },
+        { "token": "--on-night", "hex": "#E3EAF1", "role": "texte sur fond nuit" },
+        { "token": "--on-night-2", "hex": "#9FB2C6", "role": "texte secondaire sur fond nuit" },
+        { "token": "--grid", "hex": "rgba(47,111,181,.09)", "role": "quadrillage de plan du héros, pas de 28 px (landing.css:40)" }
+      ]
+    },
+    "email": {
+      "description": "Charte e-mail validée le 13/12/2026 : bandeau bleu nuit avec la marque, filet coloré, carte blanche de 600 px, un seul bouton, la signature, pied de page avec le domaine et la désinscription en un clic. Polices système uniquement, aucune image.",
+      "source": "lib/messaging/branded.ts:1-23",
+      "colors": [
+        { "token": "paper", "hex": "#F3F5F2", "role": "fond" },
+        { "token": "ink", "hex": "#071A33", "role": "texte et bandeau" },
+        { "token": "muted", "hex": "#5E6E80", "role": "texte discret" },
+        { "token": "line", "hex": "#D7DED8", "role": "filets" },
+        { "token": "rule", "hex": "#17B890", "role": "filet coloré sous le bandeau" },
+        { "token": "button", "hex": "#F5B700", "role": "bouton d'action (jaune ruban)" },
+        { "token": "buttonInk", "hex": "#071A33", "role": "texte du bouton" },
+        { "token": "link", "hex": "#2F6FB5", "role": "liens" },
+        { "token": "label", "hex": "#F5B700", "role": "étiquette" }
+      ]
+    },
+    "composed_visuals": {
+      "description": "Visuels composés par l'application au-dessus de la photographie générée (couverture de blog 1200 × 630, formats portrait, carré, story), gabarits validés le 13/12/2026.",
+      "source": "lib/marketing/compose-templates.tsx:12-31 ; lib/marketing/brand.ts:30-42",
+      "colors": [
+        { "token": "IA.night", "hex": "#071A33", "role": "fond nuit (compose-templates.tsx:31)" },
+        { "token": "IA.green", "hex": "#17B890", "role": "mot clé du titre sur fond nuit" },
+        { "token": "IA.greenInk", "hex": "#0B6E56", "role": "mot clé sur fond clair" },
+        { "token": "IA.plan", "hex": "#2F6FB5", "role": "étiquette mono et domaine dans la signature" },
+        { "token": "IA.tape", "hex": "#F5B700", "role": "étiquette ruban inclinée de -2° (compose-templates.tsx:82)" },
+        { "token": "IA.paper", "hex": "#F3F5F2", "role": "fond clair" },
+        { "token": "IA.onNight", "hex": "#E3EAF1", "role": "signature sur fond nuit" },
+        { "token": "BRAND_PALETTES.ia.night2", "hex": "#14324F", "role": "surface sombre (brand.ts:41)" },
+        { "token": "BRAND_PALETTES.ia.paper", "hex": "#FFFFFF", "role": "blanc (brand.ts:41)" },
+        { "token": "BRAND_PALETTES.ia.rule", "hex": "#F5B700", "role": "points, barres et bordures (brand.ts:33-35, 41)" },
+        { "token": "BRAND_PALETTES.ia.soft", "hex": "#E6EEF8", "role": "teinte douce (brand.ts:41)" }
+      ]
+    },
+    "motion": {
+      "description": "Vidéos animées du studio interne pour le kind « ia » : la palette vient du brand kit (motionPalette), c'est-à-dire la palette sombre historique commune à CISSP Bootcamp et au Bâtisseur IA ; la ligne de signature porte 6 points (les 6 journées).",
+      "source": "lib/marketing/motion/server.ts:60,72 ; lib/marketing/motion/kit.ts:39-61 ; content/brand-kits/ia.json",
+      "colors": [
+        { "token": "night (palette.background)", "hex": "#071A33", "role": "fond" },
+        { "token": "night2 (palette.surface)", "hex": "#14324F", "role": "surface" },
+        { "token": "paper (palette.text)", "hex": "#F7F8F6", "role": "texte" },
+        { "token": "green (palette.accent)", "hex": "#17B890", "role": "accent" },
+        { "token": "greenDeep (palette.accent_alt)", "hex": "#0F8E73", "role": "accent secondaire" },
+        { "token": "placeholder", "hex": "#0b2238", "role": "fond d'un plan filmé pas encore chargé (DEFAULT_MOTION_PALETTE, kit.ts:39)" }
+      ]
+    },
+    "media_prompts": {
+      "description": "Couleurs imposées aux images et plans générés (MiniMax) quand aucune charte n'est stockée : jamais de jaune dans la photographie, le jaune ruban n'apparaît que sur l'étiquette posée par l'application.",
+      "source": "lib/marketing/brand.ts:68-75,149 ; lib/marketing/plan.ts:49",
+      "colors": [
+        { "token": "night blue", "hex": "#071A33", "role": "ombres bleu nuit" },
+        { "token": "white", "hex": "#FFFFFF", "role": "blanc (cité « white » sans valeur hexadécimale dans brand.ts:149)" },
+        { "token": "emerald green", "hex": "#17B890", "role": "touches de vert émeraude" },
+        { "token": "plan blue", "hex": "#2F6FB5", "role": "touches de bleu plan" }
+      ]
+    },
+    "share_card": {
+      "description": "Carte de partage 1200 × 630 générée (opengraph et twitter) des pages Bâtisseur IA.",
+      "source": "lib/og/ia-share-image.tsx:18",
+      "colors": [
+        { "token": "C.night", "hex": "#071A33", "role": "fond" },
+        { "token": "C.night2", "hex": "#14324F", "role": "fin du dégradé" },
+        { "token": "C.panel", "hex": "#0B2440", "role": "pavés des journées" },
+        { "token": "C.paper", "hex": "#F7F8F6", "role": "titre et texte" },
+        { "token": "C.green", "hex": "#17B890", "role": "surtitre, mot clé, numéros J1 à J6" },
+        { "token": "C.muted", "hex": "#9FB0C2", "role": "sous-titre et mention de l'éditeur" }
+      ],
+      "gradient": "linear-gradient(135deg, #071A33 0%, #071A33 55%, #14324F 100%) (lib/og/ia-share-image.tsx:39)"
+    }
+  },
+  "typography": {
+    "families": [
+      {
+        "name": "Barlow Condensed",
+        "role": "titres du site (display), en capitales ; titres des visuels composés",
+        "css_stack": "var(--font-ia-display), \"Arial Narrow\", \"Roboto Condensed\", sans-serif",
+        "weights_used": [800],
+        "license": "OFL-1.1 (déclaré dans app/(public)/ia/fonts.ts:7)",
+        "obtain_from": "Fichiers latin auto-hébergés : app/fonts/barlow-condensed-800-latin.woff2 (site) et lib/marketing/fonts/barlow-condensed-800-latin.woff (visuels). Source amont non documentée dans le dépôt.",
+        "sources": ["app/(public)/ia/fonts.ts:4-9", "app/(public)/ia/landing.css:19", "lib/marketing/compose-templates.tsx:17,75,201"]
+      },
+      {
+        "name": "Barlow",
+        "role": "texte courant du site, boutons ; signature des visuels composés",
+        "css_stack": "var(--font-ia-body), \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
+        "weights_used": [400, 500, 600, 700],
+        "license": "OFL-1.1 (déclaré dans app/(public)/ia/fonts.ts:7)",
+        "obtain_from": "Fichiers latin auto-hébergés : app/fonts/barlow-400-latin.woff2, app/fonts/barlow-600-latin.woff2 (site) et lib/marketing/fonts/barlow-600-latin.woff (visuels). Source amont non documentée dans le dépôt.",
+        "sources": ["app/(public)/ia/fonts.ts:11-18", "app/(public)/ia/landing.css:20,33,249", "lib/marketing/compose-templates.tsx:154,202"]
+      },
+      {
+        "name": "JetBrains Mono",
+        "role": "prompts, surtitres, étiquettes, pastilles ; étiquette et domaine des visuels composés",
+        "css_stack": "var(--font-ia-mono), ui-monospace, \"SFMono-Regular\", Menlo, Consolas, monospace",
+        "weights_used": [400, 500, 600, 700],
+        "license": "OFL-1.1 (déclaré dans app/(public)/ia/fonts.ts:7)",
+        "obtain_from": "Fichiers latin auto-hébergés : app/fonts/jetbrains-mono-latin.woff2 (plage 400 à 600, site) et lib/marketing/fonts/jetbrains-mono-600-latin.woff (visuels). Source amont non documentée dans le dépôt.",
+        "sources": ["app/(public)/ia/fonts.ts:20", "app/(public)/ia/landing.css:21,32,45", "lib/marketing/compose-templates.tsx:169,188,203"]
+      },
+      {
+        "name": "Inter Tight",
+        "role": "familles « display » du brand kit 1.0.0 : vidéo animée, carte de partage, titres des pages IA sans classe .ial (diagnostic, inscription, guide, calendrier) et repli du logotype de l'en-tête",
+        "css_stack": "var(--font-inter-tight), var(--font-inter), ui-sans-serif, system-ui, sans-serif",
+        "weights_used": [800],
+        "license": "OFL-1.1 (content/brand-kits/ia.json, typography.display.license)",
+        "obtain_from": "Police embarquée par le moteur vidéo (BUNDLED_FONTS, lib/brand-kit/schema.ts:131) : public/motion/inter-tight-800-latin.woff, lib/marketing/fonts/inter-tight-800-latin.woff, app/fonts/inter-tight-latin.woff2.",
+        "sources": ["content/brand-kits/ia.json", "lib/og/ia-share-image.tsx:32,42", "lib/marketing/motion/export.ts:24", "app/globals.css:23", "components/ia/shell.tsx:17"]
+      },
+      {
+        "name": "Inter",
+        "role": "famille « body » du brand kit 1.0.0 : texte de la vidéo animée et de la carte de partage",
+        "css_stack": "var(--font-inter), ui-sans-serif, system-ui, sans-serif",
+        "weights_used": [600],
+        "license": "OFL-1.1 (content/brand-kits/ia.json, typography.body.license)",
+        "obtain_from": "Police embarquée par le moteur vidéo (BUNDLED_FONTS, lib/brand-kit/schema.ts:131) : public/motion/inter-600-latin.woff, lib/marketing/fonts/inter-600-latin.woff, app/fonts/inter-latin.woff2.",
+        "sources": ["content/brand-kits/ia.json", "lib/og/ia-share-image.tsx:33", "lib/marketing/motion/export.ts:24"]
+      }
+    ],
+    "hierarchy": [
+      { "element": "h1 (héros)", "family": "Barlow Condensed", "weight": 800, "letter_spacing": "-0.005em ; capitales ; clamp(2.5rem, 8.4vw, 4.3rem)/.92 ; mot clé en --green-ink (app/(public)/ia/landing.css:47-48)" },
+      { "element": "h2 (titre de section)", "family": "Barlow Condensed", "weight": 800, "letter_spacing": "normal ; capitales ; clamp(2.1rem, 6vw, 3.6rem)/.92 (landing.css:128)" },
+      { "element": "h3 (journée, carte)", "family": "Barlow Condensed", "weight": 800, "letter_spacing": "normal ; capitales ; clamp(1.8rem, 5vw, 2.6rem)/.95 (landing.css:144) ou 1.55rem/1.05 (formation-commercial.css:5)" },
+      { "element": "surtitre (kicker)", "family": "JetBrains Mono", "weight": 600, "letter_spacing": "0.06em ; capitales ; .78rem ; couleur --plan ; puce « ▸ » (landing.css:45-46)" },
+      { "element": "étiquette (label)", "family": "JetBrains Mono", "weight": 600, "letter_spacing": "0.08em ; capitales ; .74rem ; couleur --muted (landing.css:32)" },
+      { "element": "texte courant", "family": "Barlow", "weight": 400, "letter_spacing": "normal ; 17px/1.55 (landing.css:249)" },
+      { "element": "chapô (lede)", "family": "Barlow", "weight": 400, "letter_spacing": "normal ; 1.12rem ; couleur --ink-2 (landing.css:49)" },
+      { "element": "bouton", "family": "Barlow", "weight": 700, "letter_spacing": "normal ; 1rem ; hauteur minimale 48 px, rayon 10 px (landing.css:33)" },
+      { "element": "prompt et terminal", "family": "JetBrains Mono", "weight": 400, "letter_spacing": "normal ; .84rem à .92rem (landing.css:66,146)" }
+    ],
+    "allowed": [
+      "Barlow Condensed 800 en capitales pour les titres du site et des visuels composés",
+      "Barlow pour le texte",
+      "JetBrains Mono pour prompts, surtitres, étiquettes et domaine",
+      "Inter Tight 800 et Inter 600 pour la vidéo animée et la carte de partage, tant que le brand kit 1.0.0 est en service",
+      "Polices système uniquement dans les e-mails : 'Segoe UI',Roboto,Helvetica,Arial,sans-serif et, pour les capitales condensées, 'Arial Narrow','Roboto Condensed',Arial,sans-serif (lib/messaging/branded.ts:25-26)"
+    ],
+    "hosted_font_files": [
+      { "file": "app/fonts/barlow-condensed-800-latin.woff2", "bytes": 22464, "sha256": "2515494e8cc2ca07c86ea78766cfa104b796aa6ed5d66821c01d51dbb0b52bce" },
+      { "file": "app/fonts/barlow-400-latin.woff2", "bytes": 22196, "sha256": "b0a8ad37ac45f5fb22ced461576db72e44e295107aad7a9c8a7a4bad728fd03b" },
+      { "file": "app/fonts/barlow-600-latin.woff2", "bytes": 22772, "sha256": "4b52ddd4836b592df0e4832b8286956883cdc651b015126bdd18f184b7f90cc3" },
+      { "file": "app/fonts/jetbrains-mono-latin.woff2", "bytes": 31432, "sha256": "83c005d49d8a6a50474c73a5a36ac0468076e9c4a29da7bdb14995d80560a5be" },
+      { "file": "lib/marketing/fonts/barlow-condensed-800-latin.woff", "bytes": 18724, "sha256": "8ac1acb3ce8849a2fb0160f778099fc48a440d4f50b6121cd66e628816c2fb2b" },
+      { "file": "lib/marketing/fonts/barlow-600-latin.woff", "bytes": 19884, "sha256": "cb76adc8642e8980cd4bdb0e63658aa818696f3289f38400e7154ed3992bbeb6" },
+      { "file": "lib/marketing/fonts/jetbrains-mono-600-latin.woff", "bytes": 28180, "sha256": "3f4ad0687bcb0edc596c7c85138c5140ba3a9c5a3ce2ee944f27608c0f18bab9" },
+      { "file": "lib/marketing/fonts/inter-tight-800-latin.woff", "bytes": 28476, "sha256": "7716dc4ee0fd92db528ed13d10a83fe3ab96756bd18220fff09c59d7cff1d158" },
+      { "file": "lib/marketing/fonts/inter-600-latin.woff", "bytes": 30552, "sha256": "2a842dbd521badbcaccb8dd0e35f276734e485eae3b54e7c0ea625fbf6d37946" },
+      { "file": "public/motion/inter-tight-800-latin.woff", "bytes": 28476, "sha256": "7716dc4ee0fd92db528ed13d10a83fe3ab96756bd18220fff09c59d7cff1d158" },
+      { "file": "public/motion/inter-600-latin.woff", "bytes": 30552, "sha256": "2a842dbd521badbcaccb8dd0e35f276734e485eae3b54e7c0ea625fbf6d37946" },
+      { "file": "app/fonts/inter-tight-latin.woff2", "bytes": 44872, "sha256": "77fefe8ca19b9f69b5284832c519e0493127c1f091f0a8936884be7721c4e618" },
+      { "file": "app/fonts/inter-latin.woff2", "bytes": 48256, "sha256": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62" }
+    ],
+    "note": "Le site Bâtisseur IA a ses propres polices depuis le 05/11 (Barlow Condensed, Barlow, JetBrains Mono, servies depuis notre domaine, sans appel à Google), et les visuels composés les reprennent depuis le 13/12. Le brand kit 1.0.0 déclare encore Inter Tight et Inter, les seules polices que le moteur vidéo embarque sans URL de fichier (BUNDLED_FONTS) : vidéo animée et carte de partage restent donc en Inter. Les graisses 500 et 700 de Barlow et 700 de JetBrains Mono sont demandées par les feuilles de style sans fichier correspondant (le navigateur les approche ou les synthétise)."
+  },
+  "logos": [
+    {
+      "id": "apple-icon",
+      "file": "public/ia/apple-icon.png",
+      "url": "https://batisseur-ia.com/apple-icon.png",
+      "format": "png",
+      "width": 180,
+      "height": 180,
+      "bytes": 3489,
+      "sha256": "69b7b33f572b37699b49f72909de8e7332c2b025b0fe8bf16862971df9947ebf",
+      "background": "#071A33 (carré plein, sans transparence ni coins arrondis)",
+      "use": "Icône d'écran d'accueil et logo du brand kit 1.0.0 (logos[0], usage icon). Servie à la racine du domaine IA par réécriture de /apple-icon.png vers /ia/apple-icon.png (lib/ia-domain.ts:39-40, 62), et aussi à https://batisseur-ia.com/ia/apple-icon.png, adresse utilisée comme logo de l'Organization dans les données structurées (app/(public)/ia/page.tsx:61)."
+    },
+    {
+      "id": "favicon",
+      "file": "public/ia/favicon.ico",
+      "url": "https://batisseur-ia.com/favicon.ico",
+      "format": "ico (3 images PNG : 16 × 16, 32 × 32, 48 × 48)",
+      "width": 48,
+      "height": 48,
+      "bytes": 4270,
+      "sha256": "615de7f2b4275fcfa47e4633e0247adebb508a52a7ade3e46fca92a53f1eaaa9",
+      "background": "#071A33",
+      "use": "Icône d'onglet et de résultats de recherche sur le domaine IA, par réécriture de /favicon.ico vers /ia/favicon.ico (lib/ia-domain.ts:39-40)."
+    },
+    {
+      "id": "icon-svg",
+      "file": "app/(public)/ia/icon.svg",
+      "url": "https://batisseur-ia.com/ia/icon.svg",
+      "format": "svg",
+      "width": 64,
+      "height": 64,
+      "bytes": 484,
+      "sha256": "bc82c7728812164ddc99ba8b76427b431595fc745fba738263ecff257454be9d",
+      "background": "#071A33 (carreau à coins arrondis rx=14 dans le fichier)",
+      "use": "Icône vectorielle des pages /ia (convention de fichier icon de Next.js). Pictogramme « bot » au trait blanc #F7F8F6, yeux en vert émeraude #17B890. L'URL publique est déduite de la convention Next.js et peut porter un suffixe de version."
+    }
+  ],
+  "logo_rules": [
+    "Le domaine IA sert ses propres icônes, jamais celles de CISSP Bootcamp, dans l'onglet du navigateur et dans les résultats de recherche (lib/ia-domain.ts:39-40).",
+    "Le logotype de l'en-tête n'est pas un fichier : un carreau bleu nuit de 30 px à coins arrondis portant le pictogramme Bot (lucide-react) en blanc, suivi de « Bâtisseur IA » en Barlow Condensed 800 capitales, « IA » en #0B6E56 (components/ia/shell.tsx:17-20).",
+    "Dans l'icône, le trait est blanc #F7F8F6 sur bleu nuit #071A33 et seuls les yeux sont en vert émeraude #17B890 (app/(public)/ia/icon.svg).",
+    "Aucun logo ni texte dans une image ou un plan généré : le modèle ne dessine que la photographie, titre, couleurs, polices et signature sont composés par l'application (lib/marketing/brand.ts:10-17, 75 ; content/brand-kits/ia.json, video_style).",
+    "Signature graphique des visuels : « Bâtisseur IA » en bas à gauche, avec une fine ligne jaune ruban de progression en 6 points, les 6 journées (lib/marketing/plan.ts:53)."
+  ],
+  "mascot": null,
+  "photo_video": {
+    "imagery": [
+      "Photographie documentaire réaliste dans le contexte réel du public (lancement, cabinet, commerce, équipe de service) en Afrique de l'Ouest ou centrale ; personnes fictives au travail ; touches de vert émeraude et de bleu plan (content/brand-kits/ia.json, photo_style).",
+      "Objectif 35 mm, profondeur de champ naturelle, vraie texture de peau ; jamais une illustration ni un rendu 3D (lib/marketing/brand.ts:68-73).",
+      "La scène suit le contexte réel du public du post : porteur de projet qui prépare un lancement, cabinet de conseil, commerce structuré, équipe de service, site de distribution ; une action ou un objet visible soutient l'idée d'ouverture, pas toujours un écran en main (lib/marketing/plan.ts:51 ; lib/marketing/instructions.ts:98).",
+      "Personnes, quand il y en a : femmes et hommes africains francophones, fictifs, de 25 à 55 ans, tenue de ville décontractée, concentrés, sans pose, dans une ville d'Afrique de l'Ouest ou centrale (lib/marketing/brand.ts:71).",
+      "Lumière chaude sur la peau, ombres bleu nuit #071A33, blanc, touches de vert émeraude #17B890 et de bleu plan #2F6FB5 ; pas de jaune dans la photographie (lib/marketing/brand.ts:72 ; lib/marketing/plan.ts:49).",
+      "Écrans flous et illisibles ; enseignes, textes d'interface et logos hors de l'image (lib/marketing/brand.ts:75 ; lib/marketing/instructions.ts:98).",
+      "Photo du héros : public/ia/hero.webp (1200 × 900, 63096 octets, sha256 2c4b7189b954dc499f73324a6b66bc425df186f8fcdb91a27b053aa6316fa1bf) et public/ia/hero-720.webp (720 × 540, 28266 octets, sha256 47b9e1ce0f636583f83af1a3e7d87e89778d0e65cfa1d5b880a561e4794a269a) : une personne fictive, sans texte, décorative, jamais présentée comme participant ni témoignage (lib/ia-brand.ts:8-13 ; components/ia/landing/IaHero.tsx:40)."
+    ],
+    "motion": [
+      "Plans documentaires calmes, caméra posée, faible profondeur de champ, ombres bleu nuit et lumière chaude ; écrans flous, jamais de texte ni de logo dans l'image (content/brand-kits/ia.json, video_style).",
+      "Plans lents et stables, caméra à l'épaule discrète, étalonnage froid dans les ombres et chaud sur la peau ; texte à l'écran court en Inter Tight blanche, vert pour le mot clé (lib/marketing/plan.ts:54).",
+      "Plan d'ouverture : un mouvement de caméra décisif et une action visible dès la première seconde (lib/marketing/brand.ts:90).",
+      "Ligne de signature de la vidéo animée : 6 points, un par journée, et le domaine IA (lib/marketing/motion/server.ts:60,72).",
+      "Scènes de produit propres au Bâtisseur IA : draft, flow, dashboard ou inbox, présentées comme des exemples de test ; jamais de scène domains ni riskmatrix (lib/marketing/motion/ai.ts:114, 342)."
+    ],
+    "share_card": {
+      "file": null,
+      "generator": "lib/og/ia-share-image.tsx (servi par app/(public)/ia/opengraph-image.tsx, twitter-image.tsx et leurs équivalents sous diagnostic/ et entreprises/)",
+      "width": 1200,
+      "height": 630,
+      "headline": "Bâtissez votre système IA supervisé.",
+      "kicker": "BOOTCAMP · EN DIRECT · EN FRANÇAIS",
+      "subline": "Des objectifs aux actions vérifiées · vous gardez la main",
+      "signature": "Bâtisseur IA — Une formation Services ExamBoot · batisseur-ia.com",
+      "alt": "Bâtisseur IA : construisez et pilotez un système IA, formation bootcamp en 6 journées en direct, par Services ExamBoot",
+      "rules": [
+        "Aucun portrait : le Bâtisseur IA parle pour l'entreprise, pas pour Ben (lib/og/ia-share-image.tsx:10-15).",
+        "Tout ce qui doit être lu reste à 150 px des bords, la carte étant recadrée par WhatsApp, Facebook et Messenger (lib/og/ia-share-image.tsx:19-24)."
+      ]
+    },
+    "video": {
+      "status": "En service dans le studio vidéo interne (kind « ia ») avec la palette et les polices du brand kit 1.0.0 ; les vidéos du Bâtisseur IA ne passent pas par les missions EBOS (lib/marketing/motion/server.ts:60-72).",
+      "end_card": "La dernière scène est toujours un appel à l'action, et il n'y en a qu'un : texte de 70 caractères au plus, bouton de 26 caractères au plus, adresse de 48 caractères au plus (lib/marketing/motion/storyboard.ts:207, 262-263)."
+    },
+    "sources": [
+      "content/brand-kits/ia.json",
+      "lib/marketing/brand.ts",
+      "lib/marketing/plan.ts:47-55",
+      "lib/marketing/instructions.ts:98",
+      "lib/marketing/motion/server.ts",
+      "lib/marketing/motion/ai.ts:114",
+      "lib/marketing/motion/storyboard.ts",
+      "lib/og/ia-share-image.tsx",
+      "lib/ia-brand.ts"
+    ]
+  },
+  "editorial": {
+    "languages": ["fr"],
+    "voice": [
+      "L'équipe parle au nom d'ExamBoot : « nous » quand la marque prend la parole, vouvoiement (content/brand-kits/ia.json, voice ; lib/marketing/instructions.ts:61).",
+      "Ne jamais nommer Ben ni aucun formateur (lib/ia-brand.ts:1-4 ; skills/agents/_shared/regles-communes.md:25 ; lib/marketing/ai.ts:67).",
+      "Commencer par le travail du lecteur : le résultat métier à suivre, l'action qui peut être testée et la décision qu'il garde ; un seul public et une seule offre par post (lib/marketing/instructions.ts:61-63).",
+      "Pas de jargon : un mot technique nécessaire (GitHub, Vercel, base de données) s'explique en une demi-phrase (lib/marketing/ai.ts:51).",
+      "Parler de ce que le système fait, pas de ce qu'il rapporte : aucun gain chiffré, ni heures gagnées, ni chiffre d'affaires, ni « sans effort » (lib/marketing/ai.ts:48).",
+      "La formation se fait en bac à sable : l'automatisation reste bornée par les droits, la validation et l'arrêt ; application web, paiements réels, publications automatiques ou déploiement ne sont pas des livrables garantis (lib/marketing/ai.ts:49).",
+      "Des faits, pas des adjectifs : seuls les faits fournis par l'application (prix, dates, places, chiffres, témoignages) (skills/agents/_shared/regles-communes.md:23 ; docs/DESIGN.md:23-24).",
+      "Une citation externe se donne avec sa source ; la traduction est signalée « traduction libre » (app/(public)/ia/page.tsx:93).",
+      "Un prospect ne doit jamais croire qu'il échange avec une personne quand un agent écrit (skills/agents/_shared/regles-communes.md:26).",
+      "Proposer un échange, c'est donner le lien direct de réservation de 10 minutes, jamais un lien d'inscription ni une demande de disponibilités (skills/agents/dispatcher/SKILL.md:23)."
+    ],
+    "sign_off": "L’équipe Bâtisseur IA\nServices ExamBoot",
+    "naming": [
+      "« Bâtisseur IA » : B majuscule, â accent circonflexe, « IA » en capitales ; dans une phrase, « le Bâtisseur IA » (lib/programs.ts:63 ; skills/agents/_shared/regles-communes.md:25 ; app/(public)/confidentialite/page.tsx:23).",
+      "« ExamBoot » en un mot, E et B majuscules ; l'entreprise qui signe est « Services ExamBoot » (lib/ia-brand.ts:7).",
+      "Expéditeur des e-mails : « Bâtisseur IA · Services ExamBoot » ; émetteur des reçus : « Services ExamBoot — Bâtisseur IA » (lib/ia-brand.ts:18-20).",
+      "Le programme compte six « journées », écrites J1 à J6 (J majuscule collé au chiffre), de 5 h d'enseignement plus 1 h de pause, le week-end, à l'heure de Montréal (lib/ia-days.ts:4-24 ; lib/og/ia-share-image.tsx:50).",
+      "Titres des journées en service : J1 Comprendre l’intelligence artificielle moderne ; J2 Processus métiers et fondations architecturales ; J3 Structurer l’environnement de travail IA ; J4 Ingénierie des agents ; J5 Orchestration et automatisation ; J6 Pilotage intelligent par objectifs (lib/ia-days.ts:35-42). Le programme directeur V2 est une proposition interne, non publiée ; la formation actuelle reste en vigueur jusqu'à sa validation (docs/IA-PROGRAMME-DIRECTEUR-V2.md:1-5).",
+      "Titres courts des journées sur la carte de partage : Composantes de l’IA, Processus et fondations, Données et accès, Un agent testé, Coordonner deux rôles, Pilotage par objectifs (lib/og/ia-share-image.tsx:28).",
+      "Nom produit sur les reçus et paiements : « Bâtisseur IA — construisez un système IA que vous gardez sous contrôle » ; nom court « IA » (lib/programs.ts:61-66).",
+      "« Bâtisseur IA Entreprises » est le nom public de l'offre d'accompagnement des entreprises (app/(public)/ia/entreprises/page.tsx:23-24 ; app/(public)/ia/page.tsx:204) ; « Entreprises IA » est un libellé de l'administration seulement (app/admin/entreprises/page.tsx:28 ; app/admin/leads/[id]/page.tsx:296).",
+      "La formation en groupe réservé pour une entreprise se demande par devis (/entreprises?formation=ia) et reste « le Bâtisseur IA » ; l'accompagnement est « Bâtisseur IA Entreprises » (app/(public)/ia/page.tsx:204).",
+      "« Kofi Traiteur » est l'exemple fictif commun des démonstrations, signalé comme tel (lib/ia-landing.ts:20-22 ; docs/IA-PROGRAMME-DIRECTEUR-V2.md:5).",
+      "Claude et Claude Code se nomment comme des outils d'Anthropic, sans laisser croire à un partenariat (lib/marketing/ai.ts:50)."
+    ],
+    "taglines": {
+      "hero": { "text": "Apprenez à bâtir un système IA que vous pilotez.", "source": "components/ia/landing/IaHero.tsx:27" },
+      "transformation": { "text": "Passez d’utilisateur à bâtisseur de solutions IA.", "source": "app/(public)/ia/page.tsx:83" },
+      "skills": { "text": "Comprendre. Construire. Automatiser. Piloter.", "source": "app/(public)/ia/page.tsx:108" },
+      "difference": { "text": "Une formation qui ne s’arrête pas aux prompts.", "source": "app/(public)/ia/page.tsx:122" },
+      "proof": { "text": "Nous enseignons ce que nous mettons en pratique.", "source": "app/(public)/ia/page.tsx:148" },
+      "entreprises": { "text": "Transformez vos processus. Multipliez vos capacités.", "source": "app/(public)/ia/entreprises/page.tsx:106" }
+    },
+    "sources": [
+      "content/brand-kits/ia.json",
+      "lib/ia-brand.ts",
+      "lib/ia-days.ts",
+      "lib/programs.ts",
+      "lib/marketing/ai.ts:44-67",
+      "lib/marketing/instructions.ts:61-65,85",
+      "skills/agents/_shared/regles-communes.md",
+      "skills/agents/dispatcher/SKILL.md:23",
+      "docs/DESIGN.md",
+      "docs/IA-PROGRAMME-DIRECTEUR-V2.md",
+      "components/ia/landing/IaHero.tsx",
+      "app/(public)/ia/page.tsx",
+      "app/(public)/ia/entreprises/page.tsx"
+    ]
+  },
+  "signature": "Bâtisseur IA (brand kit 1.0.0) ; sur les visuels composés : « Bâtisseur IA · batisseur-ia.com » (lib/marketing/compose-templates.tsx:154) ; en fin d'e-mail : « L’équipe Bâtisseur IA », puis « Services ExamBoot » (lib/ia-brand.ts:14-16).",
+  "cta": {
+    "default": {
+      "label": "Réserver ma place",
+      "url": "https://batisseur-ia.com/inscription?entree=<cohorte>",
+      "when": "Une date d'entrée est ouverte : réserver est l'action principale partout (app/(public)/ia/page.tsx:36-41, 57-58).",
+      "fallback": { "label": "Recevoir la prochaine date", "url": "https://batisseur-ia.com/diagnostic", "when": "Aucune date ouverte." }
+    },
+    "secondary": {
+      "label": "Faire le diagnostic gratuit",
+      "url": "https://batisseur-ia.com/diagnostic",
+      "when": "Pour qui hésite : 5 questions, 3 minutes ; dans un post qui porte un lien de diagnostic, « Faites le diagnostic » est l'action, même si l'inscription est ouverte (app/(public)/ia/page.tsx:99-101 ; lib/marketing/instructions.ts:65)."
+    },
+    "others": [
+      { "label": "Échanger 10 minutes", "url": "https://batisseur-ia.com/rdv?motif=formation", "source": "app/(public)/ia/page.tsx:102 ; components/ia/shell.tsx:39" },
+      { "label": "Échangeons sur vos besoins", "url": "https://batisseur-ia.com/entreprises#demande", "source": "app/(public)/ia/entreprises/page.tsx:109 (offre Bâtisseur IA Entreprises)" },
+      { "label": "Parler 10 minutes", "url": "https://batisseur-ia.com/rdv?motif=entreprise", "source": "app/(public)/ia/entreprises/page.tsx:111" }
+    ],
+    "source": "app/(public)/ia/page.tsx ; components/ia/landing/IaHero.tsx:33-35 ; app/(public)/ia/entreprises/page.tsx:106-113 ; lib/ia-domain.ts:19-24 (chemins propres sur le domaine IA)"
+  },
+  "social": {},
+  "forbidden": [
+    "Gain chiffré promis (content/brand-kits/ia.json, forbidden.claims ; lib/marketing/ai.ts:48).",
+    "Partenariat avec Anthropic, ou certification Anthropic, suggéré de quelque manière que ce soit (content/brand-kits/ia.json, forbidden.claims ; lib/marketing/ai.ts:50 ; skills/agents/dispatcher/SKILL.md:23 ; lib/marketing/motion/ai.ts:114).",
+    "Nommer Ben ou un formateur (content/brand-kits/ia.json, forbidden.expressions ; lib/ia-brand.ts:3-4 ; skills/agents/_shared/regles-communes.md:25 ; lib/marketing/ai.ts:67).",
+    "Emoji, y compris en tête de titre ou en guise de puce (content/brand-kits/ia.json, forbidden.expressions ; docs/DESIGN.md:20).",
+    "Robots, humanoïdes, cerveaux lumineux, visages en circuits, mains robotiques, code façon Matrix, hologrammes, néons, sourires de banque d'images face caméra dans les images (content/brand-kits/ia.json, forbidden.representations ; lib/marketing/plan.ts:52 ; lib/marketing/brand.ts:75).",
+    "Tout chiffre, prix, date, place ou témoignage qui ne vient pas des faits fournis par l'application ; aucun chiffre ajouté à l'écran d'une vidéo (skills/agents/_shared/regles-communes.md:23 ; lib/marketing/motion/ai.ts:433).",
+    "Présenter une personne générée ou la photo du héros comme un participant réel ou un témoignage ; représenter Ben ou une personne réelle (lib/marketing/ai.ts:67 ; components/ia/landing/IaHero.tsx:40).",
+    "Promettre un paiement réel, une mise en ligne, une publication automatique, un déploiement ou un agent sans supervision ; annoncer la disponibilité du kit pilote (lib/marketing/ai.ts:49 ; lib/marketing/motion/ai.ts:114).",
+    "Texte, lettres, chiffres, logos ou filigranes dans une image ou un plan généré ; écran lisible (lib/marketing/brand.ts:75).",
+    "Jaune dans la photographie : le jaune ruban #F5B700 n'apparaît que sur l'étiquette posée par l'application (lib/marketing/plan.ts:49 ; lib/marketing/brand.ts:149).",
+    "Laisser croire à un prospect qu'il échange avec une personne quand un agent écrit (skills/agents/_shared/regles-communes.md:26).",
+    "Écrire sans consentement, importer des contacts en masse, envoyer un message non sollicité, recopier des données personnelles hors de la conversation (skills/agents/_shared/regles-communes.md:38 ; CLAUDE.md, Règles, Données personnelles).",
+    "Rappeler le consentement dans un message, se présenter de nouveau, présumer une inscription, envoyer un lien de paiement sans intention vérifiée et cohorte ouverte (skills/agents/dispatcher/SKILL.md:23).",
+    "Scènes domains et riskmatrix dans une vidéo du Bâtisseur IA (lib/marketing/motion/ai.ts:114)."
+  ],
+  "known_gaps": [
+    "Typographie : le brand kit 1.0.0 déclare Inter Tight et Inter, alors que le site (app/(public)/ia/fonts.ts) et les visuels composés (lib/marketing/compose-templates.tsx) utilisent Barlow Condensed, Barlow et JetBrains Mono. La direction artistique des posts (lib/marketing/plan.ts:50, 54) prescrit encore Inter Tight, la carte de partage (lib/og/ia-share-image.tsx) et la vidéo animée l'utilisent. Passer le kit en Barlow demande des URL de fichiers de police, Inter et Inter Tight étant les seules polices embarquées sans URL (lib/brand-kit/schema.ts:131).",
+    "Palette : la palette du brand kit 1.0.0 (texte #F7F8F6, surface #14324F, muted #607085, accent_alt #0F8E73) reprend les jetons du site CISSP (app/globals.css:12-20) et la palette vidéo historique commune (lib/marketing/motion/kit.ts:39), pas le monde .ial du site IA (papier #F3F5F2, muted #5E6E80, nuit-2 #0B2440, texte sur nuit #E3EAF1). #0F8E73 est le vert de CISSP Bootcamp et n'apparaît pas sur le site IA ; le bleu plan #2F6FB5 n'est que dans la variante claire et le jaune ruban #F5B700 est absent du kit.",
+    "Mode par défaut : le kit déclare default_mode « dark », alors que le site IA est clair uniquement, « by choice » (app/(public)/ia/landing.css:1-5, 28).",
+    "Pages IA hors du monde .ial : diagnostic, résultat du diagnostic, inscription, guide et calendrier n'ont pas la classe .ial et héritent des jetons et de la police display de CISSP (Inter Tight, app/globals.css:23, 40-43).",
+    "Graisses sans fichier : Barlow 500 et 700 et JetBrains Mono 700 sont demandées par les feuilles de style IA, alors que seuls Barlow 400 et 600 et JetBrains Mono 400 à 600 sont chargés (app/(public)/ia/fonts.ts).",
+    "Couleurs codées en dur hors jetons dans les feuilles de style IA (#1E3550, #FFC857, #04261C, #7F93A8, #E3F6F0, #FCEDE5, #0F6F5C, #8FF2D4, #23506E, #FF8A80, #FF5A4E, entre autres) : à nommer en jetons ou à retirer.",
+    "Logos : pas de logotype en fichier (le logotype de l'en-tête est composé en code avec le pictogramme Bot de lucide-react, licence ISC), pas de déclinaisons clair ou sombre, pas de version monochrome, pas de zone de protection ni de taille minimale documentées. Le kit ne référence que l'icône PNG 180 × 180.",
+    "Le pictogramme de la marque est un « bot » (icône, en-tête, admin), alors que les robots sont interdits dans les images (forbidden.representations) : la règle vise les photographies et plans générés, mais la tension mérite une décision explicite de Ben.",
+    "La page Confidentialité, partagée et liée depuis le pied de page IA, commence par « Ce site est édité par Ben, coach CISSP » (app/(public)/confidentialite/page.tsx:18-20), ce qui contredit la règle « ne jamais nommer Ben » côté Bâtisseur IA.",
+    "Entité juridique : « Services ExamBoot » est le nom employé comme entreprise et émetteur des reçus, mais ni forme juridique, ni immatriculation, ni marque déposée, ni ligne de copyright, ni mentions légales propres au Bâtisseur IA ne figurent dans le dépôt.",
+    "Domaine : batisseur-ia.com dépend de la variable NEXT_PUBLIC_IA_DOMAIN ; sans elle, les pages IA restent sous /ia du domaine CISSP (lib/ia-domain.ts ; lib/health/checks.ts:332). L'URL publique de app/(public)/ia/icon.svg est déduite de la convention Next.js et n'a pas été vérifiée en production.",
+    "Durée de l'échange Entreprises incohérente : bouton « Parler 10 minutes » vers /rdv?motif=entreprise, mais « Premier échange de 30 minutes » sur la même page (app/(public)/ia/entreprises/page.tsx:111, 113, 233, 244) et « appel de 30 minutes » dans la destination ia_devis (lib/marketing/plan.ts:79).",
+    "Réseaux sociaux : aucune URL de compte Bâtisseur IA dans le dépôt (le numéro WhatsApp vient des paramètres en base, app/(public)/ia/guide/page.tsx:25).",
+    "Offres : docs/OFFRES.md ne couvre que l'escalier CISSP ; aucun document ne décrit l'offre Bâtisseur IA Entreprises ni la formation en groupe réservé comme une gamme nommée.",
+    "Licences des polices : la licence OFL est déclarée en commentaire, mais aucun texte de licence ni source amont des fichiers n'est livré dans le dépôt.",
+    "Aucune mascotte, aucun guide d'accroches validé : les accroches citées sont les titres en service sur le site, pas une liste approuvée.",
+    "Le programme directeur V2 (docs/IA-PROGRAMME-DIRECTEUR-V2.md) est une proposition non validée ; les noms de journées de ce guide sont ceux en service (lib/ia-days.ts)."
+  ],
+  "changelog": [
+    {
+      "version": "1.0.0-guide.1",
+      "date": "2026-12-17",
+      "change": "Première proposition de guide, à valider par Ben."
+    }
+  ]
+}

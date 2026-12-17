@@ -8,7 +8,8 @@ import { type Publication, pendingNetworks, publicationOutcome } from "@/lib/stu
  * accounts; Ben's validation sends the video to each network, keeps each
  * result, and tries a failed network again without touching the others.
  */
-const store = vi.hoisted(() => ({ publication: null as Publication | null, logs: [] as unknown[] }));
+const store = vi.hoisted(() => ({ publication: null as Publication | null, logs: [] as unknown[], account: null as unknown, stopped: null as string | null }));
+vi.mock("@/lib/publishing/connectors", () => ({ stoppedConnector: (network: string) => (store.stopped === network ? `Connecteur ${network} arrêté sur ce déploiement.` : null) }));
 const social = vi.hoisted(() => ({ youtube: vi.fn(), tiktok: vi.fn(), instagram: vi.fn(), connected: ["youtube", "tiktok", "instagram"] as string[] }));
 
 vi.mock("next/server", () => ({ after: (task: () => Promise<unknown>) => void task() }));
@@ -17,8 +18,13 @@ vi.mock("@/lib/db", () => ({
     marketingAnimation: { findUnique: vi.fn(async () => ({ blobPathname: "motion/7.mp4" })), findMany: vi.fn(async () => [{ id: 7 }]) },
     longVideo: { findUnique: vi.fn(async () => null), findMany: vi.fn(async () => []) },
     actionLog: { create: vi.fn(async (a: unknown) => store.logs.push(a)) },
+    // The brand connected its own accounts (Admin › Marques), Instagram included.
+    socialConnection: { findUnique: vi.fn(async () => ({ id: 1 })) },
+    // The registry as the explicit migration leaves it: each brand's own accounts; a test may set one account otherwise.
+    publishingAccount: { findUnique: vi.fn(async ({ where }: { where: { ref: string } }) => ((store.account as { ref?: string } | null)?.ref === where.ref ? store.account : { ref: where.ref, network: where.ref.split(":")[0], owner: where.ref.split(":")[1], mode: "local", present: true, grants: [] })) },
   },
 }));
+vi.mock("@/lib/publishing/server", () => ({ syncRegistry: vi.fn(async () => undefined) }));
 vi.mock("@/lib/integration-alerts-server", () => ({ reportIntegrationError: vi.fn(async () => undefined) }));
 vi.mock("@/lib/studio/publication-server", () => ({
   publicationOf: vi.fn(async () => (store.publication ? structuredClone(store.publication) : null)),
@@ -126,6 +132,42 @@ describe("validation = publication", () => {
     expect(store.publication?.state).toBe("partial");
     expect(store.publication?.results?.[1]).toMatchObject({ network: "tiktok", ok: false, error: expect.stringContaining("Admin › Marques") });
     expect(social.tiktok).not.toHaveBeenCalled();
+  });
+});
+
+describe("the publishing port before each network (step 2)", () => {
+  it("a network whose account Ben cut is a sure failure, never sent, the others go out", async () => {
+    social.connected = ["youtube", "tiktok"];
+    social.youtube.mockReset().mockResolvedValue({ id: "yt1", url: "https://youtu.be/yt1" });
+    social.tiktok.mockReset();
+    store.account = { ref: "tiktok:ctffactory", network: "tiktok", owner: "ctffactory", mode: "disabled", present: true, grants: [] };
+    const { deliverPublication } = await import("@/lib/studio/publish-server");
+    store.publication = { state: "validated", at: "2026-12-16T10:00:00.000Z", by: "admin", networks: ["youtube", "tiktok"], final, texts: { youtube: { title: "Titre", description: "D" }, instagram: { caption: "L" }, tiktok: { caption: "C" }, hashtags: [] } };
+    await deliverPublication({ animationId: 7 });
+    store.account = null;
+    expect(social.tiktok).not.toHaveBeenCalled();
+    expect(social.youtube).toHaveBeenCalledTimes(1);
+    expect(store.publication?.results?.find((r) => r.network === "tiktok")).toEqual({ network: "tiktok", ok: false, error: expect.stringContaining("Rien n'a été envoyé sur tiktok") });
+  });
+
+  it("a connector stopped on this deployment never publishes locally (SPG directive 16/12), and an account confided to the SPG never falls back to local", async () => {
+    social.connected = ["youtube", "tiktok"];
+    social.youtube.mockReset().mockResolvedValue({ id: "yt1", url: "https://youtu.be/yt1" });
+    social.tiktok.mockReset();
+    store.stopped = "tiktok";
+    const { deliverPublication } = await import("@/lib/studio/publish-server");
+    store.publication = { state: "validated", at: "2026-12-16T10:00:00.000Z", by: "admin", networks: ["youtube", "tiktok"], final, texts: { youtube: { title: "Titre", description: "D" }, instagram: { caption: "L" }, tiktok: { caption: "C" }, hashtags: [] } };
+    await deliverPublication({ animationId: 7 });
+    store.stopped = null;
+    expect(social.tiktok).not.toHaveBeenCalled();
+    expect(store.publication?.results?.find((r) => r.network === "tiktok")).toMatchObject({ ok: false, error: expect.stringContaining("arrêté") });
+    social.youtube.mockReset();
+    store.account = { ref: "youtube:ctffactory", network: "youtube", owner: "ctffactory", mode: "delegated", present: true, grants: [] };
+    store.publication = { ...store.publication!, state: "validated", networks: ["youtube"], results: [], at: "2026-12-16T11:00:00.000Z" };
+    await deliverPublication({ animationId: 7 });
+    store.account = null;
+    expect(social.youtube).not.toHaveBeenCalled();
+    expect(store.publication?.results?.[0]).toMatchObject({ network: "youtube", ok: false, error: expect.stringContaining("SPG") });
   });
 });
 

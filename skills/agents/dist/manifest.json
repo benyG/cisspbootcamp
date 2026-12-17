@@ -3,8 +3,8 @@
     "agent": "dispatcher",
     "version": "1.0.0",
     "file": "cisspbootcamp-dispatcher-1.0.0.zip",
-    "sha256": "76c4a2d1b1d64d63ca31cac5dbf830484769e0eb5dc6b344ff2df129dfd72727",
-    "bytes": 8048
+    "sha256": "347070bcfe822ae8d75af58331d0190a3269fbf60abe1b40f23b8b42dba32aec",
+    "bytes": 8043
   },
   {
     "agent": "strategist",

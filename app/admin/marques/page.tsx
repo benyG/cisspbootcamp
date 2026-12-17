@@ -59,12 +59,15 @@ export default async function BrandsPage({ searchParams }: { searchParams: Promi
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="text-lg font-semibold">{b.label} <span className="text-sm font-normal text-muted">{b.brandId}</span></h2>
                 {b.active && (
-                  <a href={`/admin/marques/${b.brandId}/charte`} className="inline-flex items-center gap-1 text-sm font-semibold text-accent"><Download className="size-4" aria-hidden />Télécharger la charte</a>
+                  <span className="flex flex-wrap gap-3">
+                    <a href={`/admin/marques/${b.brandId}/brand-kit`} className="inline-flex items-center gap-1 text-sm font-semibold text-accent"><Download className="size-4" aria-hidden />Brand kit (brand-kit.v1)</a>
+                    <a href={`/admin/marques/${b.brandId}/charte`} className="inline-flex items-center gap-1 text-sm font-semibold text-accent"><Download className="size-4" aria-hidden />Charte complète (studio-charter.v1)</a>
+                  </span>
                 )}
               </div>
               {b.active ? (
                 <p className="mt-1 text-sm">
-                  Version {b.active.version} du {b.active.updatedOn}, {b.active.source === "code" ? "celle du dépôt (aucune charte importée)" : "importée"}. Budget sans demander : {budget.short_usd} $ par vidéo courte, {budget.long_usd} $ par longue, {budget.month_usd} $ par mois. Réseaux : {networksOf(charter?.profile).join(", ")}.
+                  Version {b.active.version} du {b.active.updatedOn}, source {b.active.source === "code" ? "code (celle du dépôt, aucune charte importée)" : "import"}. Empreinte canonique (sha256 du brand kit téléchargé) : <code className="break-all font-mono text-xs">{b.active.sha256}</code>. {b.pending > 0 ? `${b.pending} version${b.pending > 1 ? "s" : ""} en attente. ` : "Aucune version en attente. "}Budget sans demander : {budget.short_usd} $ par vidéo courte, {budget.long_usd} $ par longue, {budget.month_usd} $ par mois. Réseaux : {networksOf(charter?.profile).join(", ")}.
                 </p>
               ) : (
                 <p className="mt-1 text-sm text-red-800">Aucune charte en service : validez une version ci-dessous.</p>
@@ -76,7 +79,7 @@ export default async function BrandsPage({ searchParams }: { searchParams: Promi
                   <ul className="mt-2 grid gap-2">
                     {pending.map((v) => (
                       <li key={v.id} className="flex flex-wrap items-center gap-2 text-sm">
-                        <span>Version {v.version} du {v.updatedOn ?? "?"}, apportée par {v.createdBy}</span>
+                        <span>Version {v.version} du {v.updatedOn ?? "?"}, apportée par {v.createdBy} · <span className="font-mono text-xs">{v.sha256.slice(0, 12)}</span> · <a href={`/admin/marques/${b.brandId}/brand-kit?version=${v.id}`} className="underline">brand kit</a> · <a href={`/admin/marques/${b.brandId}/charte?version=${v.id}`} className="underline">charte</a></span>
                         <form action={activateVersionAction}><input type="hidden" name="versionId" value={v.id} /><button className="rounded-lg bg-ink px-3 py-1 text-xs font-semibold text-white">Mettre en service</button></form>
                         <form action={refuseVersionAction}><input type="hidden" name="versionId" value={v.id} /><button className="rounded-lg border border-line px-3 py-1 text-xs font-semibold">Refuser</button></form>
                       </li>
