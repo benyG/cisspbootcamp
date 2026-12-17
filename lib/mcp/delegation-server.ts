@@ -97,7 +97,7 @@ export type DelegationOutcome =
 export async function applyDelegation(request: { id: number; kind: string; summary: string; payload: unknown; clientName: string; revisions?: number }, now = new Date()): Promise<DelegationOutcome> {
   const [settings, guardrails, autoToday, approval, ceiling] = await Promise.all([loadDelegation(), loadGuardrails(), autoDecidedToday(now), approvalStatus(now), requestCeiling(request.kind, request.payload)]);
   const { level, reason } = decider(request.kind, settings, { stopped: guardrails.stopped, autoToday, approval: approval.state, ceiling });
-  // « Avec mon oui »: it waits for Ben's code, read out to him by the agent (approve_request).
+  // « Avec mon oui »: it waits for Ben's code, typed on an admin page (request_approval, approve_request).
   if (level === "ben_chat") return { by: "ben_chat", note: null };
   if (level === "ben") {
     if (reason) await prisma.mcpRequest.update({ where: { id: request.id }, data: { reviewNote: reason } });

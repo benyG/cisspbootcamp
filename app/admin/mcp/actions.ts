@@ -16,6 +16,7 @@ import { prisma } from "@/lib/db";
 import { DEFAULT_DAILY_CAP, LEVELS, type Level, MAX_DAILY_CAP, chosenLevel } from "@/lib/mcp/delegation";
 import { LOWERED_KEY, loadDelegation, saveDelegation } from "@/lib/mcp/delegation-server";
 import { confirmEnrollment, disableApproval, startEnrollment } from "@/lib/mcp/approval";
+import { confirmChallenge, revokeAllChallenges, revokeChallenge } from "@/lib/mcp/approval-challenge";
 import { qrSvg } from "@/lib/qr";
 import { REQUEST_KINDS, decideRequest } from "@/lib/mcp/requests";
 import { editRequest } from "@/lib/mcp/request-edit";
@@ -130,12 +131,15 @@ export async function confirmApprovalAction(formData: FormData) {
   const out = await confirmEnrollment(code.data!);
   revalidatePath("/admin/mcp/delegation");
   if (!out.ok) delegationPage("erreur", out.error);
-  delegationPage("ok", "Validation par code activée : vos agents peuvent maintenant vous demander votre code pour les demandes « Avec mon oui ».");
+  // A new secret: nothing asked under the old one can still run.
+  await revokeAllChallenges();
+  delegationPage("ok", "Validation par code activée : pour les demandes « Avec mon oui », vos agents vous donneront un lien vers une page de l’admin où taper votre code.");
 }
 
 export async function disableApprovalAction() {
   await requireAdmin();
   await disableApproval();
+  await revokeAllChallenges();
   revalidatePath("/admin/mcp/delegation");
   delegationPage("ok", "Validation par code désactivée : les demandes « Avec mon oui » attendent votre clic dans Demandes.");
 }
@@ -209,4 +213,32 @@ export async function saveProductionAgentAction(formData: FormData) {
   const r = await setProductionAgent(clientId, enabled);
   revalidatePath("/admin/mcp");
   redirect("/admin/mcp?ok=" + encodeURIComponent(!r.ok ? r.error : enabled ? "Production pour une autre marque accordée." : "Production pour une autre marque retirée."));
+}
+
+const challengeId = z.string().regex(/^[0-9a-f]{32}$/);
+const challengePage = (id: string, key: "ok" | "erreur", text: string) => redirect(`/admin/mcp/valider/${id}?${key}=${encodeURIComponent(text)}`);
+
+/** Ben confirms an agent's validation request on its admin page, with his code (never typed in a conversation). */
+export async function confirmChallengeAction(formData: FormData) {
+  await requireAdmin();
+  const id = challengeId.safeParse(formData.get("challenge"));
+  if (!id.success) redirect("/admin/mcp/demandes");
+  const code = z.string().trim().regex(/^\d{6}$/).safeParse(formData.get("code"));
+  if (!code.success) challengePage(id.data, "erreur", "Tapez les 6 chiffres affichés par l’application.");
+  const out = await confirmChallenge(id.data, code.data!);
+  revalidatePath(`/admin/mcp/valider/${id.data}`);
+  revalidatePath("/admin/mcp/demandes");
+  if (!out.ok) challengePage(id.data, "erreur", out.error);
+  challengePage(id.data, "ok", "Validé. Votre agent peut maintenant l’exécuter ; rien ne part sans lui dans les 10 minutes.");
+}
+
+/** Ben refuses it: the agent can no longer run anything with it. The requests stay in Demandes. */
+export async function revokeChallengeAction(formData: FormData) {
+  await requireAdmin();
+  const id = challengeId.safeParse(formData.get("challenge"));
+  if (!id.success) redirect("/admin/mcp/demandes");
+  await revokeChallenge(id.data);
+  revalidatePath(`/admin/mcp/valider/${id.data}`);
+  revalidatePath("/admin/mcp/demandes");
+  challengePage(id.data, "ok", "Refusé : rien ne sera exécuté avec cette validation. Les demandes restent dans Demandes.");
 }
