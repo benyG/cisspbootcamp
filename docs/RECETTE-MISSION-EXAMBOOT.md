@@ -35,23 +35,19 @@ Les chartes ont été lues au registre EBOS (`production/brand-kits/`), aux comm
    - l'empreinte affichée, égale à celle du tableau ci-dessus ;
    - le lien « Brand kit (brand-kit.v1) », qui télécharge un fichier de même empreinte.
 5. Si l'import est refusé : le message donne l'empreinte calculée. Une autre version ou une autre empreinte doit d'abord être publiée au registre EBOS, puis la liste régénérée (`scripts/ebos-brand-kits.ts`).
-6. Pour ExamBoot, tant que #217 n'est pas fusionnée, l'avertissement « Police display « Space Grotesk » sans fichier » s'affiche à l'import : voir § 3.
 
-## 3. Point bloquant pour la première mission ExamBoot
+## 3. Police d'ExamBoot : résolu (#217)
 
-La charte ExamBoot 1.0.1 nomme sa police d'affichage « Space Grotesk » **sans URL de fichier** (`typography.display.url: null`). Or le moteur n'embarque que « Inter » et « Inter Tight » (`BUNDLED_FONTS`). Faute de fichier, une mission ExamBoot est donc **refusée à la réception**, avant toute dépense, avec le motif « Police display « Space Grotesk » sans fichier ». C'est voulu : le moteur ne remplace jamais une police de la marque en silence.
+La charte ExamBoot 1.0.1 nomme sa police d'affichage « Space Grotesk » sans URL de fichier. Sur décision de la direction, le moteur l'embarque désormais : fichier woff2 sous licence OFL, servi depuis `/motion/space-grotesk-latin-wght.woff2`.
 
-**Correction attendue côté ExamBoot :**
-1. Publier une charte 1.0.2 au registre EBOS, avec `typography.display.url` vers un fichier Space Grotesk hébergé (licence OFL-1.1).
-2. Ici, régénérer `contracts/ebos/brand-kits.expected.json` sur ce commit EBOS.
-3. Importer la version 1.0.2.
-
-**Décision de la direction (17/12) : embarquer Space Grotesk dans le moteur.** C'est fait dans #217 : le fichier woff2 est sous licence OFL et servi depuis `public/motion`. Sur la vraie charte 1.0.1, `engineReadiness` ne renvoie plus aucun problème. Une fois #217 fusionnée, la charte 1.0.1 est utilisable telle quelle, et une charte 1.0.2 n'est plus nécessaire.
+- #217 est fusionnée et déployée en production (`509e2ab`). Le fichier servi en production a la même empreinte que celui du dépôt.
+- Sur main, avec la vraie charte 1.0.1, `engineReadiness` ne renvoie aucun problème. CTFFactory 2.0.0 non plus.
+- Aucune charte 1.0.2 n'est nécessaire.
 
 ## 4. Recevoir la première mission ExamBoot
 
 **Prérequis :**
-- [ ] Charte ExamBoot en service, désignée par son empreinte (§ 2), dans une version qui a un fichier de police (§ 3).
+- [x] Charte ExamBoot 1.0.1 en service en production (Admin › Marques, version n° 2, empreinte `c9308aa8…`), utilisable depuis #217 (§ 3).
 - [ ] Le client MCP d'EBOS a la permission « production pour une autre marque » (Admin › Prise MCP). Une identité « Agrégats seulement » ne peut pas l'avoir.
 - [ ] La mission porte les faits **d'ExamBoot** (`source_product: "examboot"`), datés au plus tard du jour de la mission. Un chiffre absent des faits refuse la mission ; EBOS la renvoie.
 - [ ] `brief.max_duration_s` est renseigné.
@@ -80,6 +76,31 @@ La charte ExamBoot 1.0.1 nomme sa police d'affichage « Space Grotesk » **sans 
 | Stockage (Vercel Blob) | après rendu | non mesuré | idem |
 
 Aucun agent du studio ne dépense pour une marque cliente d'EBOS : `gateSpend` refuse. Rien n'est publié, la vidéo est livrée.
+
+## 6. La mission ExamBoot retenue par EBOS
+
+**État au 17/12**
+- EBOS a retenu une seule mission ExamBoot, `plan-2026w52-examboot-video-01`. Elle est sur la branche EBOS `feature/ebos-missions-plan-w52`, pas encore sur main.
+- Statut `draft`, charte 1.0.1 (empreinte `c9308aa8…`), canal LinkedIn, 40 s au plus, en anglais, **sans aucun fait**.
+- Elle n'a **pas encore été émise** vers Formations, et la direction ne l'a pas encore autorisée : rien n'est produit.
+
+**Contrôle de réception, à blanc**
+- La mission réelle a été passée dans `missionProblems` sur main, avec la vraie charte : **aucun problème**. Rien n'a été enregistré, ni appelé, ni dépensé.
+- Sans faits, aucun chiffre ne peut apparaître à l'écran : tout chiffre écrit par le rédacteur fait refuser le scénario, qui est renvoyé.
+- La langue `en` est transmise au rédacteur. Aucune voix off n'est produite pour une autre marque.
+
+**Ce qui se passe à l'émission, dans l'ordre**
+
+| Étape | Appel payant | Prévision | Qui décide |
+|---|---|---|---|
+| Réception et rédaction du scénario | oui : rédacteur ChatGPT, réglage actuel | de l'ordre de 0,005 $ par essai, d'après les mesures précédentes ; un scénario refusé n'est réécrit que si EBOS renvoie la mission (nouvel essai) | l'émission de la mission autorisée par la direction |
+| Annonce du coût du rendu (`mission_render` sans `accept_cost`) | non | 0 $ | — |
+| Code des éventuelles scènes libres, écrit par Claude au rendu | oui, seulement s'il y en a | non chiffré à l'avance : leur nombre est donné par l'annonce | **la direction**, avant `accept_cost` |
+| Rendu MP4 (GitHub Actions, dépôt public) | non facturé | 0 $ : les exécuteurs standard sont gratuits pour un dépôt public | `accept_cost` |
+| Stockage du MP4 (Vercel Blob) | quelques Mo | dans le quota du plan, non mesuré | idem |
+| Plans et voix MiniMax | jamais pour une autre marque | 0 $ | — |
+
+**Règle retenue** : `accept_cost` n'est envoyé qu'après l'accord de la direction sur l'annonce du rendu. La vidéo est ensuite livrée à EBOS par `content_brand_delivery`, que Ben valide. **Aucune publication sociale** n'a lieu sans GO spécifique.
 
 ## Vérifications complémentaires (17/12) : identité agrégée et validation propriétaire
 
