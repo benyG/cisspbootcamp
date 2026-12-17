@@ -7,7 +7,7 @@ import { type PilotAction, runPilotAgent } from "@/lib/pilot/agent";
 import { AGENTS, displayName } from "./registry";
 import { effectiveSkill } from "./skill-store-server";
 import { skillInstructions } from "./skills";
-import { TEAM_FEATURE, internalNote, TEAM_MAX_TOOL_CALLS, TEAM_RUNNERS, TRIAL_NOTE, type TeamRunner, type TeamSettings, resolveTeamSettings, teamAllows, teamGuard, teamRunDue, teamSettingsSchema } from "./team";
+import { TEAM_FEATURE, internalNote, TEAM_RUNNERS, TRIAL_NOTE, type TeamRunner, type TeamSettings, resolveTeamSettings, teamAllows, teamGuard, teamRunDue, teamSettingsSchema } from "./team";
 
 /**
  * The internal agents' runs (Ben, 15/12): settings in site settings
@@ -86,7 +86,7 @@ async function execute(id: TeamRunner, settings: TeamSettings, trigger: "cron" |
       allow: (tool) => teamAllows(id, tool),
       guard: teamGuard(id, mode, settings),
       trialNote: TRIAL_NOTE,
-      maxToolCalls: TEAM_MAX_TOOL_CALLS,
+      maxToolCalls: settings.maxToolCalls,
     },
   }).catch((error: unknown) => {
     console.error(`[team] ${id}`, error);
@@ -95,7 +95,7 @@ async function execute(id: TeamRunner, settings: TeamSettings, trigger: "cron" |
   await prisma.actionLog.create({
     data: {
       type: "agent_run",
-      payload: { agent: id, system: AGENTS[id].system, trigger, mode, status: result.status, actions: result.actions.slice(0, TEAM_MAX_TOOL_CALLS * 2), report: result.report.slice(0, 6000), error: result.error?.slice(0, 500) ?? null, skill: { origin: skill.origin, sha256: skill.sha256.slice(0, 12) } },
+      payload: { agent: id, system: AGENTS[id].system, trigger, mode, status: result.status, maxToolCalls: settings.maxToolCalls, actions: result.actions.slice(0, settings.maxToolCalls * 2), report: result.report.slice(0, 6000), error: result.error?.slice(0, 500) ?? null, skill: { origin: skill.origin, sha256: skill.sha256.slice(0, 12) } },
     },
   });
   const outcome = result.status === "stopped" ? "stopped" : result.status;

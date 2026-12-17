@@ -19,8 +19,13 @@ export const PILOT_MODE_HINT: Record<PilotMode, string> = {
 
 /** The run of the day starts after this hour (UTC), on the first cron tick. */
 export const PILOT_HOUR_UTC = 7;
-/** Tool calls per run at most: the agent picks what matters most. */
+/** Tool calls per run at most, by default: the agent picks what matters most. Ben sets it (Admin › Équipe IA, 16/12). */
 export const PILOT_MAX_TOOL_CALLS = 24;
+/** The bounds of the ceiling Ben may set, for the pilot and the team's agents. */
+export const AGENT_CAP_MIN = 5;
+export const AGENT_CAP_MAX = 60;
+/** The setting as it comes from a form (text) or the database (number). */
+export const agentCapSchema = (fallback: number) => z.coerce.number().int().min(AGENT_CAP_MIN).max(AGENT_CAP_MAX).default(fallback);
 /** Turns with the model per run at most (each may call several tools). */
 export const PILOT_MAX_TURNS = 14;
 /** A run still « running » after this long died with its function. */
@@ -30,13 +35,15 @@ export const pilotSettingsSchema = z.object({
   mode: z.enum(PILOT_MODES).default("off"),
   /** Ben's standing instructions: priorities, what to avoid this month. */
   brief: z.string().trim().max(2000).default(""),
+  /** Tool calls per run (failed calls and refusals count). */
+  maxToolCalls: agentCapSchema(PILOT_MAX_TOOL_CALLS),
 });
 export type PilotSettings = z.infer<typeof pilotSettingsSchema>;
 export const PILOT_KEY = "pilot";
 
 export function resolvePilot(raw: unknown): PilotSettings {
   const parsed = pilotSettingsSchema.safeParse(raw ?? {});
-  return parsed.success ? parsed.data : { mode: "off", brief: "" };
+  return parsed.success ? parsed.data : { mode: "off", brief: "", maxToolCalls: PILOT_MAX_TOOL_CALLS };
 }
 
 /**
@@ -84,15 +91,15 @@ export type PilotPlan =
  * plan). Ben's « Lancer maintenant » (admin) is a voluntary relaunch with
  * its own ceiling; it still never runs beside another run.
  */
-export function pilotPlan(now: Date, today: TodayRun[], force = false): PilotPlan {
-  if (force) return { kind: "admin", maxToolCalls: PILOT_MAX_TOOL_CALLS };
+export function pilotPlan(now: Date, today: TodayRun[], force = false, cap: number = PILOT_MAX_TOOL_CALLS): PilotPlan {
+  if (force) return { kind: "admin", maxToolCalls: cap };
   if (now.getUTCHours() < PILOT_HOUR_UTC) return { kind: "none", reason: "before_hour" };
-  if (!today.length) return { kind: "new", maxToolCalls: PILOT_MAX_TOOL_CALLS };
+  if (!today.length) return { kind: "new", maxToolCalls: cap };
   const last = today[today.length - 1]!;
   if (last.status === "running") return { kind: "none", reason: "running" };
   if (last.status !== "failed") return { kind: "none", reason: `last_${last.status}` };
   if (today.some((r) => r.trigger === "resume")) return { kind: "none", reason: "resumed_once" };
-  const left = PILOT_MAX_TOOL_CALLS - today.reduce((n, r) => n + r.actions, 0);
+  const left = cap - today.reduce((n, r) => n + r.actions, 0);
   return left > 0 ? { kind: "resume", maxToolCalls: left } : { kind: "none", reason: "ceiling_reached" };
 }
 
@@ -107,4 +114,22 @@ export function pilotDue(now: Date, lastStartedAt: Date | null): boolean {
 export function shortArgs(args: unknown, max = 300): string {
   const text = JSON.stringify(args ?? {});
   return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
+}
+
+/** How long a failure's reason is kept in the run's journal. */
+export const ACTION_ERROR_MAX = 300;
+
+/**
+ * The report of a run cut by its ceiling when the model wrote none (16/12):
+ * the ceiling, the calls used and failed, why each failed, and that the
+ * plan's remaining steps were not listed. Pure.
+ */
+export function ceilingReport(input: { cap: number; actions: Array<{ tool: string; ok: boolean; error?: string }>; reason: string }): string {
+  const failed = input.actions.filter((a) => !a.ok);
+  return [
+    `Passage arrêté : ${input.reason}`,
+    `Plafond : ${input.cap} appels d'outils. Utilisés : ${input.actions.length} (${input.actions.length - failed.length} réussis, ${failed.length} en échec).`,
+    ...(failed.length ? ["Appels en échec :", ...failed.map((a) => `- ${a.tool} : ${a.error ?? "raison non transmise"}`)] : []),
+    "L'agent n'a pas écrit de rapport : les étapes prévues qui restent ne sont pas listées. Le passage suivant reprend à partir du plan.",
+  ].join("\n");
 }

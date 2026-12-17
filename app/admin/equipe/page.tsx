@@ -11,6 +11,7 @@ import { loadProfiles } from "@/lib/agents/profiles-server";
 import { AGENTS, AGENT_IDS, teamActivity } from "@/lib/agents/registry";
 import { skillOf } from "@/lib/agents/skill-download";
 import { effectiveSkill } from "@/lib/agents/skill-store-server";
+import { AGENT_CAP_MAX, AGENT_CAP_MIN } from "@/lib/pilot/rules";
 import { TEAM_MAX_TOOL_CALLS, TEAM_MODES, TEAM_MODE_LABEL, TEAM_RUNNERS, WEEKDAY_LABEL, isTeamRunner } from "@/lib/agents/team";
 import { lastTeamRuns, loadTeamSettings } from "@/lib/agents/team-server";
 import { prisma } from "@/lib/db";
@@ -101,7 +102,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                 return (
                   <details className="mt-2 text-xs">
                     <summary className="cursor-pointer font-semibold">Travail dans la plateforme</summary>
-                    <p className="mt-1 text-muted">Un passage par jour (ou le jour choisi) après son heure, {TEAM_MAX_TOOL_CALLS} appels d’outils au plus, avec sa skill et ses seuls outils. Il ne lance aucune dépense (plans, voix, rendus) : il vous la liste dans son rapport.</p>
+                    <p className="mt-1 text-muted">Un passage par jour (ou le jour choisi) après son heure, {settings.maxToolCalls} appels d’outils au plus, avec sa skill et ses seuls outils. Il ne lance aucune dépense (plans, voix, rendus) : il vous la liste dans son rapport.</p>
                     <form action={saveTeamSettingsAction} className="mt-2 grid gap-2">
                       <input type="hidden" name="agent" value={id} />
                       <label className="grid gap-1">Mode
@@ -121,6 +122,9 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                       {id === "seo-blogger" && (
                         <label className="flex items-center gap-2"><input type="checkbox" name="paidImages" defaultChecked={settings.paidImages} />Il peut générer l’image d’un article (MiniMax, facturée), une par passage au plus</label>
                       )}
+                      <label className="grid gap-1">Plafond d’appels d’outils par passage ({AGENT_CAP_MIN} à {AGENT_CAP_MAX}, {TEAM_MAX_TOOL_CALLS} par défaut)
+                        <input type="number" name="maxToolCalls" min={AGENT_CAP_MIN} max={AGENT_CAP_MAX} defaultValue={settings.maxToolCalls} className="w-24 rounded-lg border border-line px-2 py-1.5" />
+                      </label>
                       <label className="grid gap-1">Consignes permanentes
                         <textarea name="brief" defaultValue={settings.brief} maxLength={1500} rows={3} className="rounded-lg border border-line px-2 py-1.5" />
                       </label>
@@ -137,6 +141,11 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                         {runs.map((r) => (
                           <li key={r.at} className="rounded-lg border border-dashed border-line p-2">
                             <p><b>{r.at.slice(0, 16).replace("T", " ")} UTC</b> · {TEAM_MODE_LABEL[r.mode as keyof typeof TEAM_MODE_LABEL] ?? r.mode} · {r.status} · {r.actions.length} appel{r.actions.length > 1 ? "s" : ""}{r.error ? ` · ${r.error}` : ""}</p>
+                            {r.actions.some((a) => !a.ok) && (
+                              <ul className="mt-1 text-red-700">
+                                {r.actions.filter((a) => !a.ok).map((a, i) => <li key={i}>Échec de {a.tool} : {a.error ?? "raison non enregistrée"}</li>)}
+                              </ul>
+                            )}
                             {r.report && <p className="mt-1 whitespace-pre-line">{r.report}</p>}
                           </li>
                         ))}

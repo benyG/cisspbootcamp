@@ -64,7 +64,7 @@ export async function runPilot(opts: { now?: Date; trigger?: "cron" | "admin"; f
   await prisma.pilotRun.updateMany({ where: { status: "running", startedAt: { lt: new Date(now.getTime() - PILOT_STALE_MINUTES * 60_000) } }, data: { status: "failed", error: "Interrompu (délai dépassé).", finishedAt: now } });
   const day = now.toISOString().slice(0, 10);
   const today = await prisma.pilotRun.findMany({ where: { startedAt: { gte: new Date(`${day}T00:00:00Z`) } }, orderBy: { startedAt: "asc" }, select: { id: true, trigger: true, status: true, actions: true, error: true } });
-  const plan = pilotPlan(now, today.map((r) => ({ trigger: r.trigger, status: r.status, actions: Array.isArray(r.actions) ? r.actions.length : 0 })), opts.force);
+  const plan = pilotPlan(now, today.map((r) => ({ trigger: r.trigger, status: r.status, actions: Array.isArray(r.actions) ? r.actions.length : 0 })), opts.force, settings.maxToolCalls);
   if (plan.kind === "none") return { outcome: plan.reason === "running" ? "running" : "not_due" };
 
   const holder = `${plan.kind}:${now.getTime()}:${Math.random().toString(36).slice(2, 8)}`;
@@ -122,7 +122,7 @@ async function execute(settings: PilotSettings, trigger: "cron" | "resume" | "ad
       ...(incomplete && result.report ? [`Passage incomplet : ${result.error ?? "arrêté avant la fin"}. Le plan n'est pas terminé.`, ""] : []),
       result.report || `Le passage n'a pas pu se terminer : ${result.error ?? "raison inconnue"}.`,
       "",
-      `${result.actions.length} action(s) d'outil. Le détail et les réglages : ${link}`,
+      `${result.actions.length} action(s) d'outil sur ${maxToolCalls} au plus, dont ${result.actions.filter((a) => !a.ok).length} en échec. Le détail et les réglages : ${link}`,
       "Les demandes en attente : " + `${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/admin/mcp/demandes`,
     ].join("\n"),
   }).catch(() => undefined);
