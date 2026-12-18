@@ -63,7 +63,7 @@
         "Versions de protocole acceptées : 2025-11-25, 2025-06-18, 2025-03-26 (SUPPORTED_VERSIONS).",
         "Les schémas d'entrée JSON sont générés à la volée depuis Zod (toolListing) ; les résultats sont du JSON sérialisé dans un bloc texte ; seuls les outils ebos_* de l'identité agrégée publient un outputSchema et renvoient aussi structuredContent.",
         "CORS ouvert (Access-Control-Allow-Origin: *), chaque appel porte son propre jeton.",
-        "105 outils au total (test : tests/mcp-request.test.ts) ; serverInfo.version figé à 1.0.0, pas de versionnement des outils."
+        "116 outils au total (test : tests/mcp-request.test.ts) ; serverInfo.version figé à 1.0.0, pas de versionnement des outils."
       ]
     },
     {
@@ -88,7 +88,7 @@
       "output_schema": "lib/mcp/oauth-server.ts#issueTokens",
       "auth": "Enregistrement public (limité) ; autorisation par session Google de l'admin (ADMIN_EMAIL) ; échange de code avec PKCE S256 ; client confidentiel : secret (client_secret_post ou basic).",
       "scopes": {
-        "oauth_scope": "admin (unique)",
+        "oauth_scope": "admin, aggregate (agrégats seulement) ou ebos_missions (missions EBOS seulement) ; seul admin est annoncé par scopes_supported",
         "per_tool_scopes": "aucun",
         "client_mode": "readOnly choisi par Ben à l'autorisation"
       },
@@ -4344,7 +4344,8 @@
       ],
       "known_limits": [
         "N'existe pas : aucun outil ni endpoint ne modifie le cadre stratégique, les objectifs de la semaine ou la consigne du pilote depuis l'extérieur.",
-        "Doit réutiliser la file de demandes MCP et le cycle existant, sans nouvel orchestrateur."
+        "Doit réutiliser la file de demandes MCP et le cycle existant, sans nouvel orchestrateur.",
+        "Distinct des missions du plan hebdomadaire approuvé, reçues par cisspbootcamp.ebos.missions : celles-ci informent Ben et les agents, sans toucher au cycle ni à la consigne du pilote."
       ]
     },
     {
@@ -4597,6 +4598,142 @@
         "Groupes de moins de 3 (sources, pays) fondus dans « other » ; comptes de test (@example.com, @example.test) et de l'administrateur exclus des prospects et revenus.",
         "Revenus en centimes USD ; coûts IA en USD décimal ; fenêtre days (1 à 365) jusqu'à maintenant, sauf ebos_cohorts (sans fenêtre).",
         "Les outils de lecture existants (payments_overview, pilot_runs, weekly_cycle, company_requests…) restent réservés aux clients lecture seule ou lecture et actions : ils contiennent des données individuelles ou du texte libre."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.ebos.missions",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "http",
+      "tool_name": null,
+      "endpoint": "POST /api/ebos/v1/plans",
+      "related_endpoints": [
+        "GET /api/ebos/v1/actions",
+        "POST /api/ebos/v1/actions/{action_id}/validation"
+      ],
+      "input_schema": "lib/ebos/missions.ts#missionActionSchema",
+      "output_schema": "contracts/ebos/strategy/product-action-account.v1.schema.json",
+      "auth": "OAuth 2.1 + PKCE de la prise MCP ; consentement « Missions EBOS seulement » donné par ADMIN_EMAIL (Admin › Prise MCP › Autoriser). Liste d'autorisation côté serveur (site_settings mcp-ebos-missions:<client_id>), relue à chaque appel.",
+      "scopes": {
+        "oauth_scope": "ebos_missions",
+        "tool_level": null,
+        "client_mode": "cette identité n'ouvre que ces trois routes et aucun outil MCP (POST /api/mcp répond 403) ; les identités admin, lecture seule et aggregate y reçoivent 403 ; recherche d'identité impossible : HTTP 503"
+      },
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "Enregistre les missions d'un plan approuvé (ebos_actions) et le verdict d'EBOS (ebos_action_events). Aucune dépense, publication ni message."
+        }
+      ],
+      "idempotency": "Clé : action_id. Un renvoi du même plan répond already_known ; le même verdict rejoué répond la même chose sans nouvel événement.",
+      "rate_limit": "CALLS_PER_MINUTE = 60 appels par minute glissante (HTTP 429, Retry-After) ; corps de 64 Ko et 20 actions au plus.",
+      "approval_required": false,
+      "evidence": [
+        "lib/ebos/missions.ts",
+        "lib/ebos/missions-server.ts",
+        "lib/ebos/missions-route.ts",
+        "lib/mcp/missions-access.ts",
+        "app/api/ebos/v1/plans/route.ts",
+        "app/api/ebos/v1/actions/route.ts",
+        "app/api/ebos/v1/actions/[actionId]/validation/route.ts",
+        "tests/ebos-missions.test.ts",
+        "tests/ebos-missions-routes.test.ts"
+      ],
+      "known_limits": [
+        "Une marque par appel : cissp (namespaces cissp, cc) ou ia (batisseur_formation, batisseur_entreprises) ; une mission d'une marque est inconnue (404) pour l'autre.",
+        "Un plan non approuvé est refusé en entier (422) ; un plan « -fixture » est refusé en production.",
+        "Une action qui contient une adresse web, un e-mail ou une clé est refusée (rejected, raison forbidden_content).",
+        "Le verdict n'est reçu que sur une mission livrée (409 sinon) et ne clôt rien : seul Ben livre, bloque, clôt ou annule (Admin › Missions EBOS).",
+        "Chaque appel est journalisé (actions_log type ebos_missions_call : route, statut, client, comptes), jamais les textes du plan."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.ebos.missions_read",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "weekly_missions",
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-missions.ts#weekly_missions",
+      "output_schema": "lib/mcp/tools-missions.ts#weekly_missions",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "read",
+        "client_mode": "lecture seule ou lecture et actions",
+        "additional_grant": null
+      },
+      "read_or_write": "read",
+      "side_effects": [
+        {
+          "kind": "none",
+          "detail": "Lecture seule, aucune écriture métier (journal d'appel MCP seulement)."
+        }
+      ],
+      "idempotency": "Lecture sans effet : rejouable.",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/tools-missions.ts",
+        "lib/ebos/missions-server.ts",
+        "tests/ebos-missions-tools.test.ts"
+      ],
+      "known_limits": [
+        "L'argument brand est obligatoire : une marque à la fois.",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.ebos.missions_deliverable",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "weekly_mission_deliver",
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-missions.ts#weekly_mission_deliver",
+      "output_schema": "lib/mcp/tools-missions.ts#weekly_mission_deliver",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "write",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "additional_grant": null
+      },
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "Joint une référence ou une note à une mission EBOS ; une mission reçue devient commencée. Rien n'est publié, envoyé ni dépensé."
+        }
+      ],
+      "idempotency": "Chaque appel ajoute un livrable (50 au plus par mission).",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/tools-missions.ts",
+        "lib/ebos/missions-server.ts",
+        "tests/ebos-missions-tools.test.ts"
+      ],
+      "known_limits": [
+        "Ne déclare jamais une mission livrée : c'est le geste de Ben (Admin › Missions EBOS).",
+        "Refuse un e-mail, un téléphone, une clé ou une adresse avec paramètres : EBOS lit ce texte.",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
       ]
     }
   ]

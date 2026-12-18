@@ -1,0 +1,896 @@
+{
+  "contract": "weekly-plan.v1",
+  "plan_id": "plan-2026-w52-fixture",
+  "week": {
+    "iso_week": "2026-W52",
+    "start": "2026-12-21",
+    "end": "2026-12-27"
+  },
+  "status": "draft",
+  "generated_on": "2026-12-14T09:00:00Z",
+  "analyzed_run": "run-20261214T060000Z-fixture-88fbacb0",
+  "sources": {
+    "arbitration_id": "arb-2026-w51-fixture",
+    "arbitration_sha256": "add4ed8cc2f5063cda88333d37171ac3e843e3dd56991c9376921353956683ec",
+    "strategy_report_sha256": null,
+    "draft_version": "strategy-draft-3d.1",
+    "seo_reports": [
+      {
+        "brand_id": "ctffactory",
+        "cycle_id": "2026-W50",
+        "sha256": "12c4db83ed07c79bf34db5b14adf9c3f3321672d476dd23f4f1fd3b9facbce6f"
+      }
+    ]
+  },
+  "brands": [
+    {
+      "brand_id": "cissp",
+      "namespaces": [
+        "cissp"
+      ],
+      "facts": [
+        {
+          "label": "Places payées (cohorte 41, début 2027-02-02)",
+          "metric_id": "cissp.cohort.paid_seats",
+          "value": 6,
+          "unit": "seats",
+          "currency": null,
+          "as_of": "2026-12-14",
+          "source_ref": "run:run-20261214T060000Z-fixture-88fbacb0#cissp.cohort.paid_seats@cohort:41@starts_on:2027-02-02"
+        },
+        {
+          "label": "Capacité (cohorte 41, début 2027-02-02)",
+          "metric_id": "cissp.cohort.capacity",
+          "value": 15,
+          "unit": "seats",
+          "currency": null,
+          "as_of": "2026-12-14",
+          "source_ref": "run:run-20261214T060000Z-fixture-88fbacb0#cissp.cohort.capacity@cohort:41@starts_on:2027-02-02"
+        },
+        {
+          "label": "Pré-engagés (cohorte 41, début 2027-02-02)",
+          "metric_id": "cissp.cohort.pre_engaged",
+          "value": 4,
+          "unit": "people",
+          "currency": null,
+          "as_of": "2026-12-14",
+          "source_ref": "run:run-20261214T060000Z-fixture-88fbacb0#cissp.cohort.pre_engaged@cohort:41@starts_on:2027-02-02"
+        },
+        {
+          "label": "État de la courbe de remplissage (cohorte 41, début 2027-02-02)",
+          "metric_id": "cissp.cohort.curve_state",
+          "value": "on_track",
+          "unit": "state",
+          "currency": null,
+          "as_of": "2026-12-14",
+          "source_ref": "run:run-20261214T060000Z-fixture-88fbacb0#cissp.cohort.curve_state@cohort:41@starts_on:2027-02-02"
+        },
+        {
+          "label": "Prospects contactables (Formations, toutes marques)",
+          "metric_id": "cisspbootcamp.leads.contactable",
+          "value": 1700,
+          "unit": "leads",
+          "currency": null,
+          "as_of": "2026-12-14",
+          "source_ref": "run:run-20261214T060000Z-fixture-88fbacb0#cisspbootcamp.leads.contactable"
+        }
+      ],
+      "seo": {
+        "status": "unavailable",
+        "cycle_id": null,
+        "market_id": null,
+        "keywords_measured": null,
+        "in_top_n": null,
+        "top_n": null,
+        "reason": "aucune mesure SEO pour cette marque"
+      },
+      "levers": [
+        {
+          "scenario_id": "scn-cissp-pre-engaged-conversion",
+          "objective_id": "cissp.paid_seats_per_cohort",
+          "status": "non_chiffrable",
+          "reason": "hypothèse cissp.pre_engaged_to_paid_rate_target v1 non chiffrée ou non sourcée"
+        }
+      ],
+      "actions": [
+        {
+          "action_id": "act-2026w52-cissp-01",
+          "kind": "product_action",
+          "title": "Convertir les pré-engagés de la prochaine cohorte CISSP",
+          "scenario_id": "scn-cissp-pre-engaged-conversion",
+          "objective_id": "cissp.paid_seats_per_cohort",
+          "owner": {
+            "namespace": "cissp",
+            "role": "product_owner"
+          },
+          "capability": null,
+          "brief": "Relancer les pré-engagés de la prochaine cohorte par les agents de Formations, avec validation humaine des messages. Mission interne au produit : hors registre production/.",
+          "deliverable": "Relances envoyées après validation, réponses consignées dans Formations",
+          "indicator": {
+            "metric_id": "cissp.cohort.paid_seats",
+            "unit": "seats",
+            "currency": null,
+            "baseline": {
+              "status": "ok",
+              "value": 6,
+              "as_of": "2026-12-14",
+              "source_ref": "run:run-20261214T060000Z-fixture-88fbacb0#cissp.cohort.paid_seats@cohort:41@starts_on:2027-02-02"
+            },
+            "measurement_period": {
+              "start": "2026-12-21",
+              "end": "2026-12-27"
+            }
+          },
+          "due_on": "2026-12-27",
+          "facts": [
+            {
+              "label": "Pré-engagés (cohorte 41, début 2027-02-02)",
+              "metric_id": "cissp.cohort.pre_engaged",
+              "value": 4,
+              "unit": "people",
+              "currency": null,
+              "as_of": "2026-12-14",
+              "source_ref": "run:run-20261214T060000Z-fixture-88fbacb0#cissp.cohort.pre_engaged@cohort:41@starts_on:2027-02-02"
+            },
+            {
+              "label": "État de la courbe de remplissage (cohorte 41, début 2027-02-02)",
+              "metric_id": "cissp.cohort.curve_state",
+              "value": "on_track",
+              "unit": "state",
+              "currency": null,
+              "as_of": "2026-12-14",
+              "source_ref": "run:run-20261214T060000Z-fixture-88fbacb0#cissp.cohort.curve_state@cohort:41@starts_on:2027-02-02"
+            }
+          ],
+          "authorization": {
+            "business": "required",
+            "mode": "per_mission",
+            "decision_ref": null,
+            "technical_controls": [
+              "schema",
+              "catalog_capability",
+              "intra_product_guard",
+              "ceilings",
+              "mcp_identity"
+            ]
+          },
+          "mission_ref": null,
+          "status": "proposed"
+        },
+        {
+          "action_id": "act-2026w52-cissp-02",
+          "kind": "direction_decision",
+          "title": "Vérifier les marchés SEO de CISSP et le taux de conversion visé",
+          "scenario_id": "scn-cissp-pre-engaged-conversion",
+          "objective_id": "cissp.paid_seats_per_cohort",
+          "owner": {
+            "namespace": "cissp",
+            "role": "direction"
+          },
+          "capability": null,
+          "brief": "Marchés SEO non vérifiés et taux de conversion des pré-engagés absent : décider des marchés à mesurer et de la source du taux.",
+          "deliverable": "Marchés SEO vérifiés et hypothèse cissp.pre_engaged_to_paid_rate_target sourcée ou laissée absente",
+          "indicator": {
+            "metric_id": "cissp.cohort.paid_seats",
+            "unit": "seats",
+            "currency": null,
+            "baseline": {
+              "status": "ok",
+              "value": 6,
+              "as_of": "2026-12-14",
+              "source_ref": "run:run-20261214T060000Z-fixture-88fbacb0#cissp.cohort.paid_seats@cohort:41@starts_on:2027-02-02"
+            },
+            "measurement_period": {
+              "start": "2026-12-21",
+              "end": "2026-12-27"
+            }
+          },
+          "due_on": "2026-12-23",
+          "facts": [],
+          "authorization": {
+            "business": "required",
+            "mode": "per_mission",
+            "decision_ref": null,
+            "technical_controls": [
+              "schema",
+              "catalog_capability",
+              "intra_product_guard",
+              "ceilings",
+              "mcp_identity"
+            ]
+          },
+          "mission_ref": null,
+          "status": "proposed"
+        }
+      ],
+      "unavailable": [
+        "levier scn-cissp-pre-engaged-conversion non chiffrable : hypothèse cissp.pre_engaged_to_paid_rate_target v1 non chiffrée ou non sourcée",
+        "tendance cissp.paid_seats_per_cohort : moins de deux périodes consécutives mesurées (périodes de 7 jours) : aucune tendance",
+        "SEO : aucune mesure SEO pour cette marque",
+        "cisspbootcamp.mrr (Formations, toutes marques) : unavailable dans le run",
+        "cisspbootcamp.quotes.requests_by_status (Formations, toutes marques) : unavailable dans le run",
+        "cisspbootcamp.funnel.step_visitors (Formations, toutes marques) : unavailable dans le run",
+        "cisspbootcamp.receipts.amount_received (Formations, toutes marques) : unavailable dans le run",
+        "cisspbootcamp.pipeline.value (Formations, toutes marques) : unavailable dans le run"
+      ]
+    },
+    {
+      "brand_id": "ia",
+      "namespaces": [
+        "batisseur_formation"
+      ],
+      "facts": [
+        {
+          "label": "Places payées (cohorte 43, début 2027-01-18)",
+          "metric_id": "batisseur_formation.cohort.paid_seats",
+          "value": 9,
+          "unit": "seats",
+          "currency": null,
+          "as_of": "2026-12-14",
+          "source_ref": "run:run-20261214T060000Z-fixture-88fbacb0#batisseur_formation.cohort.paid_seats@cohort:43@starts_on:2027-01-18"
+        },
+        {
+          "label": "Capacité (cohorte 43, début 2027-01-18)",
+          "metric_id": "batisseur_formation.cohort.capacity",
+          "value": 16,
+          "unit": "seats",
+          "currency": null,
+          "as_of": "2026-12-14",
+          "source_ref": "run:run-20261214T060000Z-fixture-88fbacb0#batisseur_formation.cohort.capacity@cohort:43@starts_on:2027-01-18"
+        },
+        {
+          "label": "Pré-engagés (cohorte 43, début 2027-01-18)",
+          "metric_id": "batisseur_formation.cohort.pre_engaged",
+          "value": 1,
+          "unit": "people",
+          "currency": null,
+          "as_of": "2026-12-14",
+          "source_ref": "run:run-20261214T060000Z-fixture-88fbacb0#batisseur_formation.cohort.pre_engaged@cohort:43@starts_on:2027-01-18"
+        },
+        {
+          "label": "État de la courbe de remplissage (cohorte 43, début 2027-01-18)",
+          "metric_id": "batisseur_formation.cohort.curve_state",
+          "value": "ahead",
+          "unit": "state",
+          "currency": null,
+          "as_of": "2026-12-14",
+          "source_ref": "run:run-20261214T060000Z-fixture-88fbacb0#batisseur_formation.cohort.curve_state@cohort:43@starts_on:2027-01-18"
+        }
+      ],
+      "seo": {
+        "status": "unavailable",
+        "cycle_id": null,
+        "market_id": null,
+        "keywords_measured": null,
+        "in_top_n": null,
+        "top_n": null,
+        "reason": "aucune mesure SEO pour cette marque"
+      },
+      "levers": [
+        {
+          "scenario_id": "scn-ia-pre-engaged-conversion",
+          "objective_id": "batisseur_formation.paid_seats_per_cohort",
+          "status": "non_chiffrable",
+          "reason": "hypothèse batisseur_formation.pre_engaged_to_paid_rate_target v1 non chiffrée ou non sourcée"
+        }
+      ],
+      "actions": [
+        {
+          "action_id": "act-2026w52-ia-01",
+          "kind": "product_action",
+          "title": "Obtenir des pré-engagements pour la prochaine cohorte Bâtisseur IA",
+          "scenario_id": "scn-ia-pre-engaged-conversion",
+          "objective_id": "batisseur_formation.paid_seats_per_cohort",
+          "owner": {
+            "namespace": "batisseur_formation",
+            "role": "product_owner"
+          },
+          "capability": null,
+          "brief": "La prochaine cohorte n'a aucun pré-engagé et sa courbe est en retard : solliciter les prospects par les agents de Formations, avec validation humaine. Mission interne au produit.",
+          "deliverable": "Sollicitations envoyées après validation, pré-engagements consignés dans Formations",
+          "indicator": {
+            "metric_id": "batisseur_formation.cohort.pre_engaged",
+            "unit": "people",
+            "currency": null,
+            "baseline": {
+              "status": "ok",
+              "value": 1,
+              "as_of": "2026-12-14",
+              "source_ref": "run:run-20261214T060000Z-fixture-88fbacb0#batisseur_formation.cohort.pre_engaged@cohort:43@starts_on:2027-01-18"
+            },
+            "measurement_period": {
+              "start": "2026-12-21",
+              "end": "2026-12-27"
+            }
+          },
+          "due_on": "2026-12-27",
+          "facts": [
+            {
+              "label": "Places payées (cohorte 43, début 2027-01-18)",
+              "metric_id": "batisseur_formation.cohort.paid_seats",
+              "value": 9,
+              "unit": "seats",
+              "currency": null,
+              "as_of": "2026-12-14",
+              "source_ref": "run:run-20261214T060000Z-fixture-88fbacb0#batisseur_formation.cohort.paid_seats@cohort:43@starts_on:2027-01-18"
+            },
+            {
+              "label": "État de la courbe de remplissage (cohorte 43, début 2027-01-18)",
+              "metric_id": "batisseur_formation.cohort.curve_state",
+              "value": "ahead",
+              "unit": "state",
+              "currency": null,
+              "as_of": "2026-12-14",
+              "source_ref": "run:run-20261214T060000Z-fixture-88fbacb0#batisseur_formation.cohort.curve_state@cohort:43@starts_on:2027-01-18"
+            }
+          ],
+          "authorization": {
+            "business": "required",
+            "mode": "per_mission",
+            "decision_ref": null,
+            "technical_controls": [
+              "schema",
+              "catalog_capability",
+              "intra_product_guard",
+              "ceilings",
+              "mcp_identity"
+            ]
+          },
+          "mission_ref": null,
+          "status": "proposed"
+        },
+        {
+          "action_id": "act-2026w52-ia-02",
+          "kind": "direction_decision",
+          "title": "Vérifier les marchés SEO de Bâtisseur IA et le taux de conversion visé",
+          "scenario_id": "scn-ia-pre-engaged-conversion",
+          "objective_id": "batisseur_formation.paid_seats_per_cohort",
+          "owner": {
+            "namespace": "batisseur_formation",
+            "role": "direction"
+          },
+          "capability": null,
+          "brief": "Marchés SEO non vérifiés et taux de conversion des pré-engagés absent : décider des marchés à mesurer et de la source du taux.",
+          "deliverable": "Marchés SEO vérifiés et hypothèse batisseur_formation.pre_engaged_to_paid_rate_target sourcée ou laissée absente",
+          "indicator": {
+            "metric_id": "batisseur_formation.cohort.paid_seats",
+            "unit": "seats",
+            "currency": null,
+            "baseline": {
+              "status": "ok",
+              "value": 9,
+              "as_of": "2026-12-14",
+              "source_ref": "run:run-20261214T060000Z-fixture-88fbacb0#batisseur_formation.cohort.paid_seats@cohort:43@starts_on:2027-01-18"
+            },
+            "measurement_period": {
+              "start": "2026-12-21",
+              "end": "2026-12-27"
+            }
+          },
+          "due_on": "2026-12-23",
+          "facts": [],
+          "authorization": {
+            "business": "required",
+            "mode": "per_mission",
+            "decision_ref": null,
+            "technical_controls": [
+              "schema",
+              "catalog_capability",
+              "intra_product_guard",
+              "ceilings",
+              "mcp_identity"
+            ]
+          },
+          "mission_ref": null,
+          "status": "proposed"
+        }
+      ],
+      "unavailable": [
+        "levier scn-ia-pre-engaged-conversion non chiffrable : hypothèse batisseur_formation.pre_engaged_to_paid_rate_target v1 non chiffrée ou non sourcée",
+        "tendance batisseur_formation.paid_seats_per_cohort : moins de deux périodes consécutives mesurées (périodes de 7 jours) : aucune tendance",
+        "SEO : aucune mesure SEO pour cette marque",
+        "cisspbootcamp.mrr (Formations, toutes marques) : unavailable dans le run",
+        "cisspbootcamp.quotes.requests_by_status (Formations, toutes marques) : unavailable dans le run",
+        "cisspbootcamp.funnel.step_visitors (Formations, toutes marques) : unavailable dans le run",
+        "cisspbootcamp.receipts.amount_received (Formations, toutes marques) : unavailable dans le run",
+        "cisspbootcamp.pipeline.value (Formations, toutes marques) : unavailable dans le run"
+      ]
+    },
+    {
+      "brand_id": "examboot",
+      "namespaces": [
+        "examboot"
+      ],
+      "facts": [
+        {
+          "label": "Comptes inscrits sur 30 jours",
+          "metric_id": "examboot.accounts.signups",
+          "value": 176,
+          "unit": "accounts",
+          "currency": null,
+          "as_of": "2026-12-14",
+          "source_ref": "run:run-20261214T060000Z-fixture-88fbacb0#examboot.accounts.signups"
+        },
+        {
+          "label": "Abonnements payants",
+          "metric_id": "examboot.subscriptions.paying",
+          "value": 118,
+          "unit": "subscriptions",
+          "currency": null,
+          "as_of": "2026-12-14",
+          "source_ref": "run:run-20261214T060000Z-fixture-88fbacb0#examboot.subscriptions.paying"
+        },
+        {
+          "label": "Abonnements offerts (0 USD)",
+          "metric_id": "examboot.subscriptions.offered",
+          "value": 23,
+          "unit": "subscriptions",
+          "currency": null,
+          "as_of": "2026-12-14",
+          "source_ref": "run:run-20261214T060000Z-fixture-88fbacb0#examboot.subscriptions.offered"
+        },
+        {
+          "label": "MRR nominal estimé au prix catalogue",
+          "metric_id": "examboot.mrr_estimate",
+          "value": 2140.5,
+          "unit": "amount per month",
+          "currency": "USD",
+          "as_of": "2026-12-14",
+          "source_ref": "run:run-20261214T060000Z-fixture-88fbacb0#examboot.mrr_estimate"
+        },
+        {
+          "label": "Part des inscrits sur 30 jours devenus payants",
+          "metric_id": "examboot.conversion.signup_to_paid",
+          "value": 0.0625,
+          "unit": "ratio",
+          "currency": null,
+          "as_of": "2026-12-14",
+          "source_ref": "run:run-20261214T060000Z-fixture-88fbacb0#examboot.conversion.signup_to_paid"
+        },
+        {
+          "label": "Jobs en échec",
+          "metric_id": "examboot.health.failed_jobs",
+          "value": 2,
+          "unit": "jobs",
+          "currency": null,
+          "as_of": "2026-12-14",
+          "source_ref": "run:run-20261214T060000Z-fixture-88fbacb0#examboot.health.failed_jobs"
+        }
+      ],
+      "seo": {
+        "status": "unavailable",
+        "cycle_id": null,
+        "market_id": null,
+        "keywords_measured": null,
+        "in_top_n": null,
+        "top_n": null,
+        "reason": "aucune mesure SEO pour cette marque"
+      },
+      "levers": [
+        {
+          "scenario_id": "scn-examboot-signup-conversion",
+          "objective_id": "examboot.mrr_target",
+          "status": "non_chiffrable",
+          "reason": "hypothèse examboot.signup_to_paid_rate_target v1 non chiffrée ou non sourcée"
+        }
+      ],
+      "actions": [
+        {
+          "action_id": "act-2026w52-exb-01",
+          "kind": "production_mission",
+          "title": "Vidéo de valeur de l'abonnement pour les nouveaux inscrits",
+          "scenario_id": "scn-examboot-signup-conversion",
+          "objective_id": "examboot.mrr_target",
+          "owner": {
+            "namespace": "examboot",
+            "role": "product_owner"
+          },
+          "capability": "video_motion",
+          "brief": "Vidéo courte qui montre aux nouveaux inscrits ce que l'abonnement payant ajoute à leur préparation à l'examen. Aucun chiffre interne ; faits publiables fournis par ExamBoot seulement.",
+          "deliverable": "1 vidéo MP4 de 40 s au plus, livrée non publiée pour validation de la direction",
+          "indicator": {
+            "metric_id": "examboot.conversion.signup_to_paid",
+            "unit": "ratio",
+            "currency": null,
+            "baseline": {
+              "status": "ok",
+              "value": 0.0625,
+              "as_of": "2026-12-14",
+              "source_ref": "run:run-20261214T060000Z-fixture-88fbacb0#examboot.conversion.signup_to_paid"
+            },
+            "measurement_period": {
+              "start": "2026-12-21",
+              "end": "2026-12-27"
+            }
+          },
+          "due_on": "2026-12-27",
+          "facts": [
+            {
+              "label": "Comptes inscrits sur 30 jours",
+              "metric_id": "examboot.accounts.signups",
+              "value": 176,
+              "unit": "accounts",
+              "currency": null,
+              "as_of": "2026-12-14",
+              "source_ref": "run:run-20261214T060000Z-fixture-88fbacb0#examboot.accounts.signups"
+            },
+            {
+              "label": "Abonnements payants",
+              "metric_id": "examboot.subscriptions.paying",
+              "value": 118,
+              "unit": "subscriptions",
+              "currency": null,
+              "as_of": "2026-12-14",
+              "source_ref": "run:run-20261214T060000Z-fixture-88fbacb0#examboot.subscriptions.paying"
+            }
+          ],
+          "authorization": {
+            "business": "required",
+            "mode": "per_mission",
+            "decision_ref": null,
+            "technical_controls": [
+              "schema",
+              "catalog_capability",
+              "intra_product_guard",
+              "ceilings",
+              "mcp_identity"
+            ]
+          },
+          "mission_ref": {
+            "mission_id": "plan-2026w52-examboot-video-01",
+            "status": "draft"
+          },
+          "status": "proposed"
+        },
+        {
+          "action_id": "act-2026w52-exb-02",
+          "kind": "product_action",
+          "title": "Faire vérifier les jobs en échec par l'exploitant",
+          "scenario_id": null,
+          "objective_id": "examboot.mrr_target",
+          "owner": {
+            "namespace": "examboot",
+            "role": "operations"
+          },
+          "capability": null,
+          "brief": "Le rapport du run signale des jobs en échec : en identifier la cause et la corriger côté ExamBoot.",
+          "deliverable": "Cause des échecs identifiée, correctif ou décision de purge par l'exploitant d'ExamBoot",
+          "indicator": {
+            "metric_id": "examboot.health.failed_jobs",
+            "unit": "jobs",
+            "currency": null,
+            "baseline": {
+              "status": "ok",
+              "value": 2,
+              "as_of": "2026-12-14",
+              "source_ref": "run:run-20261214T060000Z-fixture-88fbacb0#examboot.health.failed_jobs"
+            },
+            "measurement_period": {
+              "start": "2026-12-21",
+              "end": "2026-12-27"
+            }
+          },
+          "due_on": "2026-12-27",
+          "facts": [],
+          "authorization": {
+            "business": "required",
+            "mode": "per_mission",
+            "decision_ref": null,
+            "technical_controls": [
+              "schema",
+              "catalog_capability",
+              "intra_product_guard",
+              "ceilings",
+              "mcp_identity"
+            ]
+          },
+          "mission_ref": null,
+          "status": "proposed"
+        },
+        {
+          "action_id": "act-2026w52-exb-03",
+          "kind": "direction_decision",
+          "title": "Valider le marché SEO d'ExamBoot et le taux de conversion visé",
+          "scenario_id": "scn-examboot-signup-conversion",
+          "objective_id": "examboot.mrr_target",
+          "owner": {
+            "namespace": "examboot",
+            "role": "direction"
+          },
+          "capability": null,
+          "brief": "Aucun marché SEO validé pour ExamBoot et taux de conversion visé absent : établir le marché à partir des données internes et décider la source du taux.",
+          "deliverable": "Marché SEO validé (politique SEO) et hypothèse examboot.signup_to_paid_rate_target sourcée ou laissée absente",
+          "indicator": {
+            "metric_id": "examboot.mrr_estimate",
+            "unit": "amount per month",
+            "currency": "USD",
+            "baseline": {
+              "status": "ok",
+              "value": 2140.5,
+              "as_of": "2026-12-14",
+              "source_ref": "run:run-20261214T060000Z-fixture-88fbacb0#examboot.mrr_estimate"
+            },
+            "measurement_period": {
+              "start": "2026-12-21",
+              "end": "2026-12-27"
+            }
+          },
+          "due_on": "2026-12-23",
+          "facts": [],
+          "authorization": {
+            "business": "required",
+            "mode": "per_mission",
+            "decision_ref": null,
+            "technical_controls": [
+              "schema",
+              "catalog_capability",
+              "intra_product_guard",
+              "ceilings",
+              "mcp_identity"
+            ]
+          },
+          "mission_ref": null,
+          "status": "proposed"
+        }
+      ],
+      "unavailable": [
+        "levier scn-examboot-signup-conversion non chiffrable : hypothèse examboot.signup_to_paid_rate_target v1 non chiffrée ou non sourcée",
+        "SEO : aucune mesure SEO pour cette marque"
+      ]
+    },
+    {
+      "brand_id": "ctffactory",
+      "namespaces": [
+        "ctffactory"
+      ],
+      "facts": [
+        {
+          "label": "MRR encaissé",
+          "metric_id": "ctffactory.mrr",
+          "value": 1310.0,
+          "unit": "amount per month",
+          "currency": "EUR",
+          "as_of": "2026-12-14",
+          "source_ref": "run:run-20261214T060000Z-fixture-88fbacb0#ctffactory.mrr"
+        },
+        {
+          "label": "Comptes",
+          "metric_id": "ctffactory.accounts",
+          "value": 1270,
+          "unit": "accounts",
+          "currency": null,
+          "as_of": "2026-12-14",
+          "source_ref": "run:run-20261214T060000Z-fixture-88fbacb0#ctffactory.accounts"
+        },
+        {
+          "label": "Comptes actifs sur 30 jours",
+          "metric_id": "ctffactory.active_accounts_30d",
+          "value": 540,
+          "unit": "accounts",
+          "currency": null,
+          "as_of": "2026-12-14",
+          "source_ref": "run:run-20261214T060000Z-fixture-88fbacb0#ctffactory.active_accounts_30d"
+        },
+        {
+          "label": "Personnes au paywall sur 30 jours",
+          "metric_id": "ctffactory.buying_signals.paywall_hit_people",
+          "value": 150,
+          "unit": "people",
+          "currency": null,
+          "as_of": "2026-12-14",
+          "source_ref": "run:run-20261214T060000Z-fixture-88fbacb0#ctffactory.buying_signals.paywall_hit_people"
+        },
+        {
+          "label": "Personnes ayant commencé un paiement",
+          "metric_id": "ctffactory.buying_signals.checkout_started_people",
+          "value": 40,
+          "unit": "people",
+          "currency": null,
+          "as_of": "2026-12-14",
+          "source_ref": "run:run-20261214T060000Z-fixture-88fbacb0#ctffactory.buying_signals.checkout_started_people"
+        }
+      ],
+      "seo": {
+        "status": "measured",
+        "cycle_id": "2026-W50",
+        "market_id": "us-en",
+        "keywords_measured": 5,
+        "in_top_n": 2,
+        "top_n": 10,
+        "reason": null
+      },
+      "levers": [
+        {
+          "scenario_id": "scn-ctf-organic-search",
+          "objective_id": "ctffactory.mrr_target",
+          "status": "non_chiffrable",
+          "reason": "hypothèse ctffactory.organic_visit_to_paid_rate v1 non chiffrée ou non sourcée; hypothèse ctffactory.average_plan_price v1 non chiffrée ou non sourcée"
+        },
+        {
+          "scenario_id": "scn-ctf-paywall-conversion",
+          "objective_id": "ctffactory.mrr_target",
+          "status": "non_chiffrable",
+          "reason": "hypothèse ctffactory.paywall_to_paid_rate_target v1 non chiffrée ou non sourcée; hypothèse ctffactory.average_plan_price v1 non chiffrée ou non sourcée"
+        }
+      ],
+      "actions": [
+        {
+          "action_id": "act-2026w52-ctf-01",
+          "kind": "production_mission",
+          "title": "Vidéo de présentation pour les personnes arrivées au paywall",
+          "scenario_id": "scn-ctf-paywall-conversion",
+          "objective_id": "ctffactory.mrr_target",
+          "owner": {
+            "namespace": "ctffactory",
+            "role": "product_owner"
+          },
+          "capability": "video_motion",
+          "brief": "Vidéo courte qui montre la génération de défis CTF et l'organisation d'un événement, destinée aux personnes qui atteignent le paywall. Aucun chiffre interne ; faits publiables fournis par CTFFactory seulement.",
+          "deliverable": "1 vidéo MP4 de 40 s au plus, livrée non publiée pour validation de la direction",
+          "indicator": {
+            "metric_id": "ctffactory.buying_signals.checkout_started_people",
+            "unit": "people",
+            "currency": null,
+            "baseline": {
+              "status": "ok",
+              "value": 40,
+              "as_of": "2026-12-14",
+              "source_ref": "run:run-20261214T060000Z-fixture-88fbacb0#ctffactory.buying_signals.checkout_started_people"
+            },
+            "measurement_period": {
+              "start": "2026-12-21",
+              "end": "2026-12-27"
+            }
+          },
+          "due_on": "2026-12-27",
+          "facts": [
+            {
+              "label": "Personnes au paywall sur 30 jours",
+              "metric_id": "ctffactory.buying_signals.paywall_hit_people",
+              "value": 150,
+              "unit": "people",
+              "currency": null,
+              "as_of": "2026-12-14",
+              "source_ref": "run:run-20261214T060000Z-fixture-88fbacb0#ctffactory.buying_signals.paywall_hit_people"
+            },
+            {
+              "label": "MRR encaissé",
+              "metric_id": "ctffactory.mrr",
+              "value": 1310.0,
+              "unit": "amount per month",
+              "currency": "EUR",
+              "as_of": "2026-12-14",
+              "source_ref": "run:run-20261214T060000Z-fixture-88fbacb0#ctffactory.mrr"
+            }
+          ],
+          "authorization": {
+            "business": "required",
+            "mode": "per_mission",
+            "decision_ref": null,
+            "technical_controls": [
+              "schema",
+              "catalog_capability",
+              "intra_product_guard",
+              "ceilings",
+              "mcp_identity"
+            ]
+          },
+          "mission_ref": {
+            "mission_id": "plan-2026w52-ctffactory-video-01",
+            "status": "draft"
+          },
+          "status": "proposed"
+        },
+        {
+          "action_id": "act-2026w52-ctf-02",
+          "kind": "product_action",
+          "title": "Pages de contenu sur les mots-clés suivis absents du classement",
+          "scenario_id": "scn-ctf-organic-search",
+          "objective_id": "ctffactory.mrr_target",
+          "owner": {
+            "namespace": "ctffactory",
+            "role": "product_owner"
+          },
+          "capability": null,
+          "brief": "Préparer une page par mot-clé suivi absent du classement, en priorité ceux que le rapport SEO signale en nouveau contenu. Brouillons soumis à validation ; aucune mise en ligne sans GO.",
+          "deliverable": "Brouillons de pages pour les mots-clés prioritaires, liste des pages et mots-clés visés",
+          "indicator": {
+            "metric_id": "ctffactory.seo.keywords_in_top_n",
+            "unit": "keywords",
+            "currency": null,
+            "baseline": {
+              "status": "ok",
+              "value": 2,
+              "as_of": null,
+              "source_ref": "seo:2026-W50#ctffactory/us-en"
+            },
+            "measurement_period": {
+              "start": "2026-12-21",
+              "end": "2026-12-27"
+            }
+          },
+          "due_on": "2026-12-27",
+          "facts": [],
+          "authorization": {
+            "business": "required",
+            "mode": "per_mission",
+            "decision_ref": null,
+            "technical_controls": [
+              "schema",
+              "catalog_capability",
+              "intra_product_guard",
+              "ceilings",
+              "mcp_identity"
+            ]
+          },
+          "mission_ref": null,
+          "status": "proposed"
+        },
+        {
+          "action_id": "act-2026w52-ctf-03",
+          "kind": "direction_decision",
+          "title": "Établir le prix moyen et le taux de conversion visé",
+          "scenario_id": "scn-ctf-paywall-conversion",
+          "objective_id": "ctffactory.mrr_target",
+          "owner": {
+            "namespace": "ctffactory",
+            "role": "direction"
+          },
+          "capability": null,
+          "brief": "Les hypothèses ctffactory.average_plan_price et ctffactory.paywall_to_paid_rate_target sont absentes : les fixer par décision sourcée, ou décider de les mesurer, pour rendre le levier chiffrable.",
+          "deliverable": "Hypothèses en version 2, sourcées (décision ou mesure), ou décision de les laisser absentes",
+          "indicator": {
+            "metric_id": "ctffactory.mrr",
+            "unit": "amount per month",
+            "currency": "EUR",
+            "baseline": {
+              "status": "ok",
+              "value": 1310.0,
+              "as_of": "2026-12-14",
+              "source_ref": "run:run-20261214T060000Z-fixture-88fbacb0#ctffactory.mrr"
+            },
+            "measurement_period": {
+              "start": "2026-12-21",
+              "end": "2026-12-27"
+            }
+          },
+          "due_on": "2026-12-23",
+          "facts": [],
+          "authorization": {
+            "business": "required",
+            "mode": "per_mission",
+            "decision_ref": null,
+            "technical_controls": [
+              "schema",
+              "catalog_capability",
+              "intra_product_guard",
+              "ceilings",
+              "mcp_identity"
+            ]
+          },
+          "mission_ref": null,
+          "status": "proposed"
+        }
+      ],
+      "unavailable": [
+        "levier scn-ctf-organic-search non chiffrable : hypothèse ctffactory.organic_visit_to_paid_rate v1 non chiffrée ou non sourcée; hypothèse ctffactory.average_plan_price v1 non chiffrée ou non sourcée",
+        "levier scn-ctf-paywall-conversion non chiffrable : hypothèse ctffactory.paywall_to_paid_rate_target v1 non chiffrée ou non sourcée; hypothèse ctffactory.average_plan_price v1 non chiffrée ou non sourcée",
+        "tendance ctffactory.mrr_target : donnée unavailable : exclue du calcul"
+      ]
+    }
+  ],
+  "approval": {
+    "status": "not_approved",
+    "approved_by": null,
+    "approved_on": null,
+    "decision_ref": null
+  },
+  "unknowns": [
+    "données synthétiques (fixtures) : aucune valeur réelle",
+    "plan rédigé automatiquement (décision 3D du 17/12) : brouillon non approuvé, décision de la direction requise",
+    "autorisation métier requise pour chaque action (mission-authorization.v1, mode per_mission) : aucune décision portée par le plan",
+    "aucune cible, devise ni budget fixé par le plan ; aucune autonomie activée",
+    "poids weights-3b.1 non approuvés",
+    "cc.paid_seats_per_cohort : hors des quatre marques du plan"
+  ]
+}

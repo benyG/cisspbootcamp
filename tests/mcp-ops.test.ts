@@ -82,7 +82,7 @@ describe("MCP ops tools", () => {
     const r = await call("journal", { leadId: 3 });
     expect(r.error).toBe(false);
     expect(r.text).toContain("Paiement confirmé");
-    expect(db.actionLog.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { type: { notIn: ["ai_usage", "mcp_call"] }, leadId: 3 } }));
+    expect(db.actionLog.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { type: { notIn: ["ai_usage", "mcp_call", "ebos_missions_call"] }, leadId: 3 } }));
     expect((await call("journal", { category: "everything" })).error).toBe(true);
   });
 

@@ -4,7 +4,7 @@ Lot 1, publié le 2026-12-13. Ce dossier documente les **contrats réels** de ce
 
 | Fichier | Contenu |
 |---|---|
-| [capabilities.v1.json](capabilities.v1.json) | Inventaire des capacités : 105 outils MCP regroupés par fonction, routes HTTP appelées par des tiers, modules internes, capacités absentes (`missing`) |
+| [capabilities.v1.json](capabilities.v1.json) | Inventaire des capacités : 116 outils MCP regroupés par fonction, routes HTTP appelées par des tiers, modules internes, capacités absentes (`missing`) |
 | [aggregate-contract.md](aggregate-contract.md), [aggregate-contract.v1.json](aggregate-contract.v1.json), [fixtures/](fixtures/) | EBOS 2D : identité « Agrégats seulement » (5 outils `ebos_*`), enveloppes MCP réelles, schémas de sortie stricts, exemples synthétiques, ordonnanceur |
 | [metrics.v1.json](metrics.v1.json) | Inventaire des métriques calculées par le code : définition, unité, devise, bornes de période, source, population, exclusions, limites |
 | [`tests/ebos-manifests.test.ts`](../../tests/ebos-manifests.test.ts) | Validation automatique des deux manifestes |
@@ -31,7 +31,7 @@ Dans les manifestes, `capability_id` et `metric_id` commencent par le namespace 
 
 Transports :
 
-- **mcp** — la prise MCP `POST /api/mcp` (JSON-RPC, Streamable HTTP sans état) : 105 outils (`lib/mcp/catalog.ts`), de niveau `read`, `write` ou `request`.
+- **mcp** — la prise MCP `POST /api/mcp` (JSON-RPC, Streamable HTTP sans état) : 116 outils (`lib/mcp/catalog.ts`), de niveau `read`, `write` ou `request`.
 - **http** — routes appelées par un tiers : webhooks (Stripe, Netticket, ExamBoot), tâches planifiées (`/api/cron/*`), suivi du tunnel (`/api/track`), tests ExamBoot, assistant public, OAuth de la prise MCP, export comptable (session admin).
 - **internal** — modules serveur (`lib/cycle`, `lib/pilot`, `lib/enterprise-server.ts`, `lib/quotes.ts`, `lib/company-requests.ts`, `lib/examboot`) : **ce ne sont pas des API distantes**.
 - **none** — capacité absente.
@@ -62,8 +62,9 @@ npx vitest run tests/ebos-manifests.test.ts
 | Surface | Mécanisme | Code |
 |---|---|---|
 | Prise MCP | OAuth 2.1 : enregistrement dynamique (`POST /api/mcp/register`, 30 par 24 h), autorisation `/admin/mcp/autoriser` derrière la connexion Google de l'admin (seul `ADMIN_EMAIL`), PKCE S256, `POST /api/mcp/token` ; accès 1 h, renouvellement 30 j à usage unique (réutilisation = client révoqué). Métadonnées : `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`. | `lib/mcp/oauth.ts`, `lib/mcp/oauth-server.ts` |
+| Missions EBOS | Identité séparée, portée `ebos_missions` (« Missions EBOS seulement » sur la page d'autorisation) : dépose les missions d'un plan approuvé, relit leur état, rend son verdict, sur `/api/ebos/v1/*` uniquement ; aucun outil MCP. Aucune autre identité n'ouvre ces routes. | `lib/mcp/missions-access.ts`, `lib/ebos/missions-route.ts` |
 | Mode du client MCP | Choisi par Ben à l'autorisation : **lecture seule** (ne voit et n'appelle que les outils `read`) ou **lecture et actions**. Déconnexion immédiate dans `/admin/mcp`. | `app/api/mcp/route.ts` |
-| Scopes | Un seul scope OAuth : `admin`. **Pas de scope par outil.** Les restrictions existent ailleurs : niveau de l'outil, mode du client, délégation par type de demande, permission « supervision des courriels » par client, scopes blog par client et par site (`blog:read`, `blog:write`, `blog:publish`, `blog:schedule`, `blog:update_published`, `blog:unpublish`, `seo:read`, `analytics:read`). | `lib/mcp/delegation.ts`, `lib/mcp/email-supervision.ts`, `lib/blog-permissions.ts` |
+| Scopes | Un seul scope OAuth annoncé : `admin` (les deux identités d'EBOS reçoivent `aggregate` ou `ebos_missions`). **Pas de scope par outil.** Les restrictions existent ailleurs : niveau de l'outil, mode du client, délégation par type de demande, permission « supervision des courriels » par client, scopes blog par client et par site (`blog:read`, `blog:write`, `blog:publish`, `blog:schedule`, `blog:update_published`, `blog:unpublish`, `seo:read`, `analytics:read`). | `lib/mcp/delegation.ts`, `lib/mcp/email-supervision.ts`, `lib/blog-permissions.ts` |
 | Tâches planifiées | `Authorization: Bearer <CRON_SECRET>` comparé à temps constant ; 401 sinon. Vercel (quotidien, `vercel.json`) et GitHub Actions (toutes les 15 min, `.github/workflows/reminders.yml`). | `app/api/cron/*/route.ts` |
 | Webhook Stripe | Signature `stripe-signature` sur le corps brut (`STRIPE_WEBHOOK_SECRET`). | `app/api/webhooks/stripe/route.ts` |
 | Webhook Netticket | En-tête `verif-hash` (secret partagé) **puis revérification serveur** de la transaction avant tout `paid`. | `app/api/webhooks/netticket/route.ts` |
@@ -195,7 +196,7 @@ Sans accès à la base ni aux secrets :
 4. `POST /api/webhooks/stripe` sans signature → 400 ; `POST /api/webhooks/netticket` sans `verif-hash` → 401 ; `POST /api/webhooks/examboot` sans signature → 401.
 5. `POST /api/track` avec `{"name":"paid"}` → 400 (événement serveur refusé au navigateur).
 6. Avec un client MCP autorisé en **lecture seule** par le propriétaire : `tools/list` ne renvoie que des outils `read` (la liste doit correspondre aux `tool_name`/`related_tools` de `read_or_write: "read"`), et un appel à un outil `write` répond « Outil inconnu ».
-7. Comparer `tools/list` (105 outils attendus) au manifeste : le test `tests/ebos-manifests.test.ts` garantit que chaque outil du catalogue figure dans une capacité.
+7. Comparer `tools/list` (116 outils attendus) au manifeste : le test `tests/ebos-manifests.test.ts` garantit que chaque outil du catalogue figure dans une capacité.
 
 Les résultats d'une vérification sur la production (identités, journaux, montants) se remettent au propriétaire en privé.
 

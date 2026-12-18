@@ -74,6 +74,10 @@ export const JOURNAL_LABELS: Record<string, string> = {
   mcp_approval_enabled: "Validation par code activée",
   mcp_approval_disabled: "Validation par code désactivée",
   mcp_approval_locked: "Validation par code verrouillée après des codes faux",
+  ebos_missions_call: "Appel d’EBOS (missions)",
+  ebos_missions_received: "Missions EBOS reçues",
+  ebos_mission_updated: "Mission EBOS mise à jour",
+  ebos_mission_verdict: "Mission EBOS validée ou refusée par EBOS",
   pilot_run: "Passage du pilote automatique",
   pilot_settings_saved: "Pilote automatique réglé",
   cycle_written: "Cycle de la semaine écrit (Claude)",
@@ -102,13 +106,13 @@ export const JOURNAL_CATEGORIES = {
   sales: { label: "Ventes", match: (t: string) => /^(registration|registered|payment|balance|seat|service|moved|call_|scanner)/.test(t) },
   playbooks: { label: "Playbooks", match: (t: string) => t.startsWith("playbook_") || t === "campaign_done" },
   ai: { label: "IA", match: (t: string) => t.startsWith("ai_") || t === "market_watch" || t === "analyst_done" },
-  mcp: { label: "Claude (MCP)", match: (t: string) => t.startsWith("mcp_") || t.startsWith("pilot_") || t.startsWith("cycle_") },
+  mcp: { label: "Claude (MCP)", match: (t: string) => t.startsWith("mcp_") || t.startsWith("pilot_") || t.startsWith("cycle_") || t.startsWith("ebos_") },
   admin: { label: "Administratif", match: (t: string) => t.startsWith("admin_") || t.startsWith("integration_") || t === "morning_digest" },
 } as const;
 export type JournalCategory = keyof typeof JOURNAL_CATEGORIES;
 
 /** Noisy, one per AI call: shown under « IA », not in « Tout ». */
-export const QUIET_TYPES = ["ai_usage", "mcp_call"] as const;
+export const QUIET_TYPES = ["ai_usage", "mcp_call", "ebos_missions_call"] as const;
 
 export function journalLabel(type: string): string {
   return JOURNAL_LABELS[type] ?? type.replaceAll("_", " ");

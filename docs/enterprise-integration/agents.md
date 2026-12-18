@@ -52,7 +52,7 @@ Répartition « qui écrit, qui analyse » : les textes de communication s'écri
   - Au plus 24 appels d'outil et 14 tours par passage (`rules.ts:23`, `rules.ts:25`).
   - Un bail empêche deux passages de se chevaucher (`lib/pilot/server.ts:34-35`).
 - **Modes.** En `trial`, il n'a que la lecture. En `on`, il a la lecture, les actions réversibles et les demandes (`rules.ts:61-65`).
-- **Outils.** `pilot_overview`, `action_queue`, `pilot_runs`, `weekly_cycle`, `cycle_plan`, `list_requests`, `delegation_settings`, `set_playbook_mode`, `request_catch_up`, `communication_calendar`, `health_check`, `journal` (`registry.ts:48`). En mode `on`, il appelle aussi les autres outils permis par son mode, par exemple `animations`, `draft_followup`, `request_email` et `request_linkedin_publish` (`dispatcher/SKILL.md:9-15`).
+- **Outils.** `pilot_overview`, `action_queue`, `pilot_runs`, `weekly_cycle`, `cycle_plan`, `list_requests`, `delegation_settings`, `set_playbook_mode`, `request_catch_up`, `communication_calendar`, `health_check`, `journal`, `weekly_missions`, `weekly_mission_deliver` (`registry.ts:48`). En mode `on`, il appelle aussi les autres outils permis par son mode, par exemple `animations`, `draft_followup`, `request_email` et `request_linkedin_publish` (`dispatcher/SKILL.md:9-15`).
 - **Ce qu'il prépare.** Des brouillons, une action réversible ou une demande `request_*`. Ce qui écrit à quelqu'un, encaisse, publie ou supprime passe par une demande, et la délégation décide (`dispatcher/SKILL.md:18`).
 - **Lignes de coût.** `pilot` et `validator` : l'agent validateur est facturé sur sa ligne (`registry.ts:49`).
 - **Ce qu'il ne fait jamais.**

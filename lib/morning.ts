@@ -31,6 +31,7 @@ export const TODO_LABELS: Record<QueueItem["kind"], [string, string]> = {
   personal: ["plan de révision", "plans de révision"],
   replay: ["replay à publier", "replays à publier"],
   cycle: ["action du cycle de la semaine", "actions du cycle de la semaine"],
+  ebos_mission: ["mission EBOS à suivre", "missions EBOS à suivre"],
   cycle_adjust: ["ajustement du cycle à décider", "ajustements du cycle à décider"],
   ready_post: ["publication prête à partir", "publications prêtes à partir"],
   enterprise: ["demande d’entreprise (IA)", "demandes d’entreprises (IA)"],

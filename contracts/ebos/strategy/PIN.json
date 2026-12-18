@@ -1,0 +1,13 @@
+{
+  "source": "benyG/services_examboot-ops",
+  "commit": "b43ff964",
+  "branch": "feature/missions-produits",
+  "paths": {
+    "contracts": "contracts/strategy/"
+  },
+  "files": ["product-action-account.v1.schema.json"],
+  "note": "Copie exacte du contrat EBOS du compte rendu des missions, au commit de la branche EBOS feature/missions-produits, pas encore fusionnée dans main d'EBOS : à ré-épingler sur le commit de fusion. tests/ebos-missions.test.ts vérifie l'empreinte et valide les réponses contre ce schéma.",
+  "sha256": {
+    "product-action-account.v1.schema.json": "182b6e388253b3f135a394a73dffdd48e1e7e94d102cbbb31e4a96bd2b7c9c88"
+  }
+}
