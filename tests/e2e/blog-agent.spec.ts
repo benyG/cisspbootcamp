@@ -94,7 +94,7 @@ test("un agent autorisé écrit, contrôle, publie, modifie et dépublie un arti
     expect(guide.data!.internalPages).toContain("/scanner");
 
     const overview = await call("seo_overview", { site: "cissp" });
-    expect(overview.data).toMatchObject({ site: "cissp", searchConsole: { available: false } });
+    expect(overview.data).toMatchObject({ site: "cissp", searchConsole: { available: false }, ebos: { state: "not_configured" } });
 
     // ── Draft with problems, check, fix, check again.
     const weak = await call("blog_draft", { site: "cissp", idempotencyKey: `recette-${tag}`, slug, title: `Recette e2e ${tag} : préparer le CISSP`, description: "Article de recette de la chaîne de publication des agents, retiré à la fin du test automatique.", question: "Comment préparer le CISSP ?", keyword: `préparer le cissp ${tag}`, body: "# Un H1 interdit\n\nTrop court, avec [un lien cassé](/page-qui-n-existe-pas)." });

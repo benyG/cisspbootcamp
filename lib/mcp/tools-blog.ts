@@ -234,7 +234,7 @@ export const seoOverviewTool = defineTool({
   name: "seo_overview",
   title: "SEO : état d’un site",
   description:
-    "L’état SEO d’un site : pages publiques (sitemap), règles robots, articles en ligne et non, mots-clés visés et ceux qui se concurrencent, données Search Console (impressions, clics, taux de clic, position, requêtes ; sinon la raison de l’indisponibilité), Bing (indisponible) et historique des changements du blog. Pour la relecture page par page (balises, canoniques, données structurées, liens cassés, pages orphelines, liens à ajouter) : seo_audit. Permission seo:read.",
+    "L’état SEO d’un site : pages publiques (sitemap), règles robots, articles en ligne et non, mots-clés visés et ceux qui se concurrencent, données Search Console (impressions, clics, taux de clic, position, requêtes ; sinon la raison de l’indisponibilité), mesures du service SEO d’EBOS pour ce blog (ebos : date du relevé, mots-clés suivis, positions par marché, opportunités ; state dit si elles sont prêtes, et une valeur null n’est pas mesurée : ne l’estimez pas), Bing (indisponible) et historique des changements du blog. Pour la relecture page par page (balises, canoniques, données structurées, liens cassés, pages orphelines, liens à ajouter) : seo_audit. Permission seo:read.",
   level: "read",
   input: z.object({ site }),
   run: ({ site }, ctx) =>

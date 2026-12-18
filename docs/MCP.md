@@ -189,7 +189,7 @@ Un agent connecté (ChatGPT, Claude, le pilote automatique) mène seul le travai
 | `blog_update` | `blog:write` hors ligne, `blog:update_published` en ligne | Modifie (l'adresse d'un article en ligne ne change pas), `restoreRevision` remet une version |
 | `blog_unpublish` | `blog:unpublish` | Retire de la publication (retour en brouillon, rien n'est supprimé) |
 | `blog_performance` | `analytics:read` | Par article : vues, visiteurs, clics vers l'action, diagnostics, prospects, inscriptions, chiffre d'affaires (direct et assisté) ; Search Console si connectée |
-| `seo_overview` | `seo:read` | Pages du sitemap, robots, articles, mots-clés en concurrence, Search Console, Bing, historique |
+| `seo_overview` | `seo:read` | Pages du sitemap, robots, articles, mots-clés en concurrence, Search Console, mesures du service SEO d'EBOS pour ce blog (`ebos`, voir `docs/SEO-MUTUALISE-CISSP-IA.md` §2), Bing, historique |
 | `seo_audit` | `seo:read` | Relecture des pages en ligne : title, description, canonique, noindex, H1, JSON-LD, liens ; liens cassés, orphelins, opportunités de maillage |
 
 **Permissions** (`lib/blog-permissions.ts`) : huit droits (`blog:read`, `blog:write`, `blog:publish`, `blog:schedule`, `blog:update_published`, `blog:unpublish`, `seo:read`, `analytics:read`), par agent et par blog, réglés dans Admin › Prise MCP › Blog et SEO (réglage `blog-agents` en base). Sans réglage, un agent a lecture, brouillons, SEO et chiffres : jamais la publication. Chaque appel relit les droits : une case décochée agit au prochain appel. La suppression définitive n'est pas un droit : elle reste dans Admin › Blog. Un client autorisé « en lecture seule » ne voit que les outils de lecture, quelles que soient ses cases.
