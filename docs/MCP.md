@@ -15,6 +15,7 @@ On l'ajoute dans Claude comme **connecteur personnalisé** (Paramètres → Conn
 - **Même porte que l'admin.** La première connexion ouvre la page de connexion Google de l'admin : seule l'adresse `ADMIN_EMAIL` passe. Ben voit ensuite quel outil demande l'accès (son nom, son adresse de retour) et clique « Autoriser ».
 - **Jetons.** Jeton d'accès valable 1 h, renouvelé automatiquement (jeton de renouvellement 30 jours, changé à chaque usage). Seule leur empreinte est stockée. PKCE obligatoire (OAuth 2.1).
 - **Lecture seule (par défaut).** À l'autorisation, Ben choisit « Autoriser en lecture seule » (bouton principal) ou « Lecture et actions ». Un outil en lecture seule ne voit et n'appelle que les outils de lecture ; `/admin/mcp` affiche le mode de chaque application.
+- **Missions EBOS seulement** (portée `ebos_missions`, `lib/mcp/missions-access.ts`). Réservé à EBOS : ce client n'ouvre que les trois routes `/api/ebos/v1/*` et aucun outil. « Agrégats seulement » et les autres modes ne les ouvrent pas. EBOS tient donc deux applications séparées, une par portée.
 - **Déconnexion.** `/admin/mcp` liste les outils connectés ; « Déconnecter » coupe l'accès immédiatement.
 - **Journal.** Chaque appel d'outil est noté (outil, application, date) et visible sur `/admin/mcp`.
 - **Trois niveaux d'outils :**
@@ -209,6 +210,12 @@ Un agent connecté (ChatGPT, Claude, le pilote automatique) mène seul le travai
 ### Modifier une demande avant de la valider (13/12/2026)
 
 Dans Admin › Prise MCP › Demandes, les demandes qui contiennent un texte destiné à quelqu'un ont un bloc « Modifier avant de valider » : objet et texte d'un e-mail à un prospect, message d'une analyse de diagnostic, texte d'un post LinkedIn, objet et contenu d'un gabarit. « Enregistrer » garde la modification, « Enregistrer et valider » l'exécute aussitôt. Le texte modifié repasse par la même validation que celui de l'agent ; le journal garde les deux versions (`mcp_request_edited`) ; une demande modifiée par Ben n'est plus décidée par la délégation. Montants, cibles, suppressions et envois groupés ne se modifient pas : on les refuse et on les refait depuis leur écran (`lib/mcp/request-edit.ts`).
+
+### Missions EBOS (17/12/2026)
+EBOS dépose ici les missions de son plan hebdomadaire approuvé, une marque à la fois (`cissp` ou `ia`), puis relit leur avancement et rend un verdict. Ben les suit dans Admin › Missions EBOS ; celles à regarder du jour sont dans sa file. Recevoir une mission n'autorise ni dépense, ni publication, ni message.
+
+- `weekly_missions` (lecture ; `brand` obligatoire, `all` facultatif) : les missions d'une marque, leur état, les livrables joints, le verdict d'EBOS.
+- `weekly_mission_deliver` (action ; `brand`, `mission`, `kind`, `ref` ou `note`) : joint ce qui a été produit. Une mission reçue devient « Commencée » ; seul Ben la déclare livrée, bloquée, close ou annulée.
 
 ### Délégation (28/11, quatre niveaux depuis le 16/12)
 

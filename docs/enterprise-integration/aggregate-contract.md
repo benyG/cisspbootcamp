@@ -20,7 +20,7 @@ D'où une **identité à outils agrégés**. Elle réutilise l'OAuth et les calc
 | Autre outil | Erreur JSON-RPC `-32602` « Outil inconnu : <nom> » : l'outil est absent de `tools/list` et ne s'exécute pas. |
 | Identité indéterminable | Si la liste d'autorisation est illisible : HTTP 503, JSON-RPC `-32603`, `Retry-After: 30`. Le client n'est jamais traité comme un client ordinaire par défaut. |
 | Révocation | « Déconnecter » supprime le client, ses jetons et sa ligne agrégée. Les autres clients gardent leurs jetons et leur mode. |
-| Autres clients | Inchangés : un client « Lecture seule » voit les outils `read` sans `ebos_*`, un client « Lecture et actions » voit les 105 outils. |
+| Autres clients | Inchangés : un client « Lecture seule » voit les outils `read` sans `ebos_*`, un client « Lecture et actions » voit les 116 outils. |
 | Journal | Chaque appel est journalisé comme avant (`actions_log` `mcp_call` : outil, succès, identifiant du client). |
 
 ## 3. Enveloppe réelle

@@ -45,7 +45,7 @@ export const AGENTS: Record<AgentId, AgentDef> = {
     role: "Coordination",
     mission: "Lit le cycle de la semaine, fait avancer le plan du jour en confiant chaque tâche au bon agent, puis te rend compte.",
     engine: "Claude (pilote automatique)",
-    tools: ["pilot_overview", "action_queue", "pilot_runs", "weekly_cycle", "cycle_plan", "list_requests", "delegation_settings", "set_playbook_mode", "request_catch_up", "communication_calendar", "health_check", "journal"],
+    tools: ["pilot_overview", "action_queue", "pilot_runs", "weekly_cycle", "cycle_plan", "list_requests", "delegation_settings", "set_playbook_mode", "request_catch_up", "communication_calendar", "health_check", "journal", "weekly_missions", "weekly_mission_deliver"],
     features: ["pilot", "validator"],
     limits: ["Ne décide rien hors de la délégation que tu as réglée.", "N'écrit pas lui-même les textes : il les fait écrire par Copywriter.", "Ne paie, ne supprime et ne change aucun prix."],
     internal: true,
