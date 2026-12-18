@@ -1,7 +1,6 @@
 import { z } from "zod/v4";
 
 import catalogData from "@/contracts/ebos/capability-catalog.v1.json";
-import { isBuiltinBrand } from "@/lib/brand-kit/builtin";
 import { type BrandKit, brandIdSchema, engineReadiness, sensitiveProblems } from "@/lib/brand-kit/schema";
 
 /**
@@ -43,7 +42,7 @@ export const MISSION_STATUS_LABEL: Record<MissionStatus, string> = {
 };
 
 /** The EBOS capability catalogue (contracts/ebos/capability-catalog.v1.json): brands, their owner product, the providers. */
-type Catalog = {
+export type Catalog = {
   brands: Array<{ brand_id: string; owner_product: string; label: string }>;
   capabilities: Array<{ capability: string; provider: { product: string; tool: string }; serves: string[]; state: string }>;
 };
@@ -118,12 +117,12 @@ export type ProductionMission = z.infer<typeof productionMissionSchema>;
  * are not dated after the mission; a new mission arrives as draft or
  * requested, without deliverable. Empty when it can be produced.
  */
-export function missionProblems(mission: ProductionMission, kit: BrandKit, kitSha256: string, now: Date): string[] {
+export function missionProblems(mission: ProductionMission, kit: BrandKit, kitSha256: string, now: Date, catalog: Catalog = CATALOG): string[] {
   const problems = sensitiveProblems(mission, "mission");
   const brand = mission.target_brand;
-  const owner = ownerProduct(brand);
+  const owner = catalog.brands.find((b) => b.brand_id === brand)?.owner_product ?? null;
   if (!owner) problems.push(`Marque cible « ${brand} » absente du catalogue EBOS.`);
-  const entries = CATALOG.capabilities.filter((e) => e.provider.product === mission.provider.product && e.provider.tool === mission.provider.tool && e.capability === mission.capability);
+  const entries = catalog.capabilities.filter((e) => e.provider.product === mission.provider.product && e.provider.tool === mission.provider.tool && e.capability === mission.capability);
   if (!entries.length) problems.push(`${mission.provider.product}/${mission.provider.tool} n'est pas déclaré pour ${mission.capability} dans le catalogue EBOS.`);
   else if (!entries.some((e) => e.serves.includes(brand))) problems.push(`${mission.provider.product}/${mission.provider.tool} ne sert pas la marque ${brand} (catalogue EBOS).`);
   else if (!entries.some((e) => e.state === "pilot" || e.state === "available")) problems.push(`${mission.provider.product}/${mission.provider.tool} est suspendu ou retiré (catalogue EBOS).`);
@@ -134,7 +133,8 @@ export function missionProblems(mission: ProductionMission, kit: BrandKit, kitSh
   if (brand !== kit.brand_id) problems.push(`La mission vise « ${brand} » mais la charte reçue est celle de « ${kit.brand_id} ».`);
   if (mission.brand_kit_version !== kit.version) problems.push(`Version de charte annoncée ${mission.brand_kit_version}, reçue ${kit.version}.`);
   if (mission.brand_kit_sha256 !== kitSha256) problems.push("L'empreinte sha256 de la charte reçue ne correspond pas à celle de la mission.");
-  if (isBuiltinBrand(brand)) problems.push(`« ${brand} » est une marque de cette plateforme : utilisez create (cohorte, post) et non une mission.`);
+  // CISSP Bootcamp and Bâtisseur IA (owned by formations) take EBOS missions like any brand, once the catalogue
+  // says this provider serves them (direction 18/12: each brand keeps its own missions and results in EBOS).
   if (mission.brief.max_duration_s === null) problems.push("Une vidéo a une durée maximale (brief.max_duration_s).");
   const created = mission.created_on.slice(0, 10);
   if (Date.parse(mission.created_on) > now.getTime() + 5 * 60_000) problems.push("created_on est dans le futur.");

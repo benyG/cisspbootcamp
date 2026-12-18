@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 
 import { z } from "zod/v4";
 
+// FROZEN (direction 18/12): this engine moves to EBOS (docs/MIGRATION-RSS-EBOS.md). Keep it working, add nothing,
+// and keep tests/topics-parity.test.ts green until the validated switch-over.
 /**
  * A brand's topic bank (mission 2, piste 1): every good idea the weekly
  * collection finds is kept, with its sources, whatever is made of it. Pure:
