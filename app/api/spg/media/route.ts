@@ -1,0 +1,32 @@
+import { type NextRequest, NextResponse } from "next/server";
+
+import { prisma } from "@/lib/db";
+import { readBytes } from "@/lib/minimax";
+import { mediaTokenOk, parseMediaRef } from "@/lib/publishing/spg-post";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * The media of a post handed to the SPG (EBOS media_sources, prerequisite M1):
+ * the SPG fetches it here with its own read token, checks its sha256 against
+ * the mission and publishes it. No signed link, no public address: without
+ * the token (SPG_MEDIA_TOKEN_SHA256 holds its sha256) nothing is served, and
+ * the answer never says whether the file exists.
+ */
+export async function GET(request: NextRequest) {
+  if (!mediaTokenOk(request.headers.get("authorization"), process.env.SPG_MEDIA_TOKEN_SHA256)) return new NextResponse("Non autorisé", { status: 401 });
+  const ref = parseMediaRef(request.nextUrl.searchParams.get("ref") ?? "");
+  if (!ref) return new NextResponse("Introuvable", { status: 404 });
+  let pathname: string | null = null;
+  let type = "image/png";
+  if (ref.kind === "image") {
+    pathname = (await prisma.marketingImage.findUnique({ where: { id: ref.id }, select: { imagePathname: true } }))?.imagePathname ?? null;
+  } else {
+    const anim = await prisma.marketingAnimation.findUnique({ where: { id: ref.id }, select: { blobPathname: true, carouselPathname: true } });
+    pathname = (ref.kind === "carousel" ? anim?.carouselPathname : anim?.blobPathname) ?? null;
+    type = ref.kind === "carousel" ? "application/pdf" : "video/mp4";
+  }
+  const bytes = pathname ? await readBytes(pathname) : null;
+  if (!bytes) return new NextResponse("Introuvable", { status: 404 });
+  return new NextResponse(Buffer.from(bytes), { headers: { "Content-Type": type, "Content-Length": String(bytes.length), "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
+}

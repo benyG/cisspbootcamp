@@ -83,6 +83,17 @@ Ces connecteurs n'ont **aucune publication réelle observée sur 90 jours** (aud
 - **Activation** : `spgClient()` ne renvoie un client que si `SPG_URL` (HTTPS) et `SPG_TOKEN` sont définis. Aucun des deux n'est défini : **rien n'atteint la SPG aujourd'hui**. Aucun appelant n'est encore branché sur le client. Le brancher dans la file de publication est l'étape suivante, après l'accord de la direction.
 - **Publications locales préservées** : ce lot ne change ni l'aiguillage (`lib/publishing/port.ts`), ni le registre local, ni les connecteurs. Un compte en mode `local` continue de publier par le connecteur de Formations, avec son autorisation explicite. La bascule vers la SPG reste compte par compte (section 4).
 
+### Branchement de la publication (18/12)
+
+- Un post programmé dont le compte est servi par la SPG (route `delegated` ou `hybrid`) **n'est plus refusé**. Il est confié à la SPG (`lib/publishing/spg-post.ts`) :
+  1. mission `pub-formations-post-<id>`, au compte que la SPG autorise pour cette marque, ce réseau et ce format ;
+  2. soumission, puis validation avec la décision de programmation de Formations (`formations:post/<id>/scheduled`) ;
+  3. autorisation par la direction dans la SPG.
+- Le post garde la mission (`marketing_posts.spg_mission_id`). Il est noté publié quand la SPG le dit, ou en échec explicite.
+- **Médias (M1)** : `GET /api/spg/media?ref=formations:animation/<id>[/carousel]` ou `formations:image/<id>`. Ils ne sont servis qu'avec le jeton de lecture de la SPG, comparé à son empreinte `SPG_MEDIA_TOKEN_SHA256`. Le point de service est à déclarer par EBOS dans `media_sources`.
+- **Configuration de la direction** : `SPG_POLICY_ID`, `SPG_POLICY_VERSION`, `SPG_CAMPAIGNS` (une campagne par marque). Sans elle, ou sans `SPG_URL` et `SPG_TOKEN`, rien ne part, et la raison est notée sur le post.
+- Les vidéos publiées directement par le studio (YouTube, TikTok) sur un compte confié à la SPG restent refusées. Elles passent par un post programmé.
+
 ### Point à régler avec EBOS
 
 Pour la soumission, la SPG exige que la mission cite **sa** politique (`policy_id` et `version`, contrôle `policy_mismatch`) et une campagne de **son** registre (`unknown_campaign`). Le rôle `product` ne peut lire ni l'une ni l'autre : seules les routes `/v1/admin` les exposent. Le client attend donc ces valeurs de la direction, comme données de configuration. L'alternative serait qu'EBOS les expose en lecture au rôle `product`, par exemple dans `GET /v1/accounts` ou dans une route `GET /v1/policy`. Cette décision revient à EBOS.
