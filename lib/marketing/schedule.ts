@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { publishOnLinkedin } from "@/lib/linkedin";
@@ -6,6 +8,8 @@ import { sendEmail } from "@/lib/messaging/email";
 import { readBytes } from "@/lib/minimax";
 import { publishingRoute } from "@/lib/publishing/gate";
 import { postBrandId } from "@/lib/publishing/port";
+import { spgClient } from "@/lib/publishing/spg";
+import { type PostMedia, handPostToSpg, postOutcome, spgPostConfig } from "@/lib/publishing/spg-post";
 
 /**
  * Planned LinkedIn publication (lot 7 of docs/PILOTAGE.md): Ben validates a
@@ -26,8 +30,8 @@ export function scheduleDay(value: string, now: Date): Date | null {
 }
 
 /** Due: its day has come, not published, no failure waiting for Ben. */
-export function isDue(post: { scheduledFor: Date | null; publishedAt: Date | null; linkedinUrn: string | null; publishError: string | null }, now: Date): boolean {
-  return !!post.scheduledFor && post.scheduledFor.getTime() <= now.getTime() && !post.publishedAt && !post.linkedinUrn && !post.publishError;
+export function isDue(post: { scheduledFor: Date | null; publishedAt: Date | null; linkedinUrn: string | null; publishError: string | null; spgMissionId?: string | null }, now: Date): boolean {
+  return !!post.scheduledFor && post.scheduledFor.getTime() <= now.getTime() && !post.publishedAt && !post.linkedinUrn && !post.publishError && !post.spgMissionId;
 }
 
 /** Channels a post can be scheduled on: the daily cron publishes them by API (lot 7, lot 8). */
@@ -40,7 +44,7 @@ export const UNCERTAIN_PREFIX = "Issue incertaine : publication commencée le";
 /** Publishes the posts whose day has come. Returns how many went out. */
 export async function publishDuePosts(now = new Date()): Promise<number> {
   const posts = await prisma.marketingPost.findMany({
-    where: { channel: { in: [...SCHEDULABLE_CHANNELS] }, scheduledFor: { lte: now }, publishedAt: null, linkedinUrn: null, publishError: null },
+    where: { channel: { in: [...SCHEDULABLE_CHANNELS] }, scheduledFor: { lte: now }, publishedAt: null, linkedinUrn: null, publishError: null, spgMissionId: null },
     orderBy: { scheduledFor: "asc" },
     take: 5,
   });
@@ -51,7 +55,7 @@ export async function publishDuePosts(now = new Date()): Promise<number> {
     // Claimed before publishing (EBOS P0-1): two overlapping ticks never publish it twice. If the function dies
     // mid-way, the post keeps this note and is not retried blindly: Ben checks the network first (unknown outcome).
     const claimed = await prisma.marketingPost.updateMany({
-      where: { id: post.id, publishedAt: null, linkedinUrn: null, publishError: null },
+      where: { id: post.id, publishedAt: null, linkedinUrn: null, publishError: null, spgMissionId: null },
       data: { publishError: `${UNCERTAIN_PREFIX} ${now.toISOString().slice(0, 16).replace("T", " ")} UTC sans confirmation : vérifiez sur ${CHANNEL_NAME[channel]} avant de la relancer.` },
     });
     if (!claimed.count) continue;
@@ -60,6 +64,13 @@ export async function publishDuePosts(now = new Date()): Promise<number> {
       const program = post.cohortId ? await Promise.resolve().then(() => prisma.cohort.findUnique({ where: { id: post.cohortId! }, select: { program: true } })).then((c) => c?.program ?? null, () => null) : null;
       const gate = await publishingRoute({ network: channel, brandId: postBrandId(post, program) });
       // Only the local route runs our connector: the SPG route (delegated, hybrid) never runs it here as well.
+      if (gate.route === "delegated") {
+        // Handed to the SPG as a publication mission (18/12): it publishes after the direction's authorisation.
+        const missionId = await handToSpg(post, postBrandId(post, program), channel, now);
+        await prisma.marketingPost.update({ where: { id: post.id }, data: { publishError: null, spgMissionId: missionId } });
+        done++;
+        continue;
+      }
       if (gate.route !== "local") throw new Error(gate.message!);
       let image: { bytes: Uint8Array; type: string; alt: string } | null = null;
       let video: { bytes: Uint8Array; title: string; pathname: string } | null = null;
@@ -104,7 +115,59 @@ export async function publishDuePosts(now = new Date()): Promise<number> {
       }).catch(() => undefined);
     }
   }
+  await syncSpgPosts(now).catch((e: unknown) => console.error("[spg] sync", e));
   return done;
+}
+
+/** A post's media as the SPG fetches it from this site (app/api/spg/media), with its fingerprint. */
+async function postMedia(post: { id: number; channel: string; media: string | null; scheduledAnimationId: number | null; scheduledImageId: number | null }): Promise<PostMedia> {
+  const sha = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
+  if (post.scheduledAnimationId) {
+    const anim = await prisma.marketingAnimation.findFirst({ where: { id: post.scheduledAnimationId, postId: post.id }, select: { title: true, blobPathname: true, carouselPathname: true } });
+    if (post.channel === "linkedin" && post.media === "carousel" && anim?.carouselPathname) {
+      const pdf = await readBytes(anim.carouselPathname);
+      if (pdf) return { kind: "document", ref: `formations:animation/${post.scheduledAnimationId}/carousel`, sha256: sha(pdf), mediaType: "application/pdf", alt: null };
+    }
+    const bytes = anim?.blobPathname ? await readBytes(anim.blobPathname) : null;
+    if (!bytes) throw new Error("La vidéo prévue est introuvable.");
+    return { kind: "video", ref: `formations:animation/${post.scheduledAnimationId}`, sha256: sha(bytes), mediaType: "video/mp4", alt: null };
+  }
+  if (post.scheduledImageId) {
+    const row = await prisma.marketingImage.findFirst({ where: { id: post.scheduledImageId, postId: post.id } });
+    const bytes = row ? await readBytes(row.imagePathname) : null;
+    if (row && bytes) return { kind: "image", ref: `formations:image/${row.id}`, sha256: sha(bytes), mediaType: "image/png", alt: row.headline || "Visuel" };
+  }
+  return null;
+}
+
+async function handToSpg(post: { id: number; text: string; scheduledFor: Date | null; channel: string; media: string | null; scheduledAnimationId: number | null; scheduledImageId: number | null }, brandId: string, network: (typeof SCHEDULABLE_CHANNELS)[number], now: Date): Promise<string> {
+  const client = spgClient();
+  if (!client) throw new Error("Compte confié à la SPG, mais la SPG n'est pas activée (SPG_URL, SPG_TOKEN) : rien n'est parti.");
+  const config = spgPostConfig(process.env);
+  if (!config.ok) throw new Error(config.error);
+  const r = await handPostToSpg(client, { post, brandId, network, media: await postMedia(post), config: config.config, now });
+  if (!r.ok) throw new Error(r.error);
+  return r.missionId;
+}
+
+/** Posts handed to the SPG: published when it says so, an explicit failure otherwise; others wait. Never throws. */
+export async function syncSpgPosts(now = new Date()): Promise<number> {
+  const client = spgClient();
+  if (!client) return 0;
+  const pending = await prisma.marketingPost.findMany({ where: { spgMissionId: { not: null }, publishedAt: null, publishError: null }, select: { id: true, spgMissionId: true }, take: 10 });
+  let changed = 0;
+  for (const p of pending) {
+    try {
+      const [mission, results] = await Promise.all([client.mission(p.spgMissionId!), client.results(p.spgMissionId!)]);
+      const outcome = postOutcome(results, mission.status);
+      if (outcome.state === "pending") continue;
+      await prisma.marketingPost.update({ where: { id: p.id }, data: outcome.state === "published" ? { publishedAt: now, linkedinUrn: outcome.ref?.slice(0, 120) ?? null } : { publishError: outcome.why.slice(0, 300) } });
+      changed++;
+    } catch (e) {
+      console.error("[spg] post", p.id, e instanceof Error ? e.message : e);
+    }
+  }
+  return changed;
 }
 
 /**
