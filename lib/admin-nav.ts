@@ -24,6 +24,7 @@ import {
   Settings2,
   Stethoscope,
   Tag,
+  Target,
   TicketPercent,
   Users,
   Wallet,
@@ -76,6 +77,7 @@ export const ADMIN_NAV: AdminNavCategory[] = [
     items: [
       // One entry for the whole automation loop and its results (Ben, 16/12: « trop de menus »).
       { href: PILOTAGE_HOME, label: "Pilotage", icon: Gauge, also: PILOTAGE_TABS.map((t) => t.href).filter((h) => h !== PILOTAGE_HOME) },
+      { href: "/admin/missions", label: "Missions EBOS", icon: Target },
       { href: "/admin/tunnel", label: "Tunnel", icon: Filter },
       { href: "/admin/journal", label: "Journal", icon: ScrollText },
     ],

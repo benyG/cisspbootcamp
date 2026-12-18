@@ -1,4 +1,4 @@
-import { MessageCircleQuestion, ShieldCheck, BellRing, Lightbulb, Bot, Building2, Rocket, CalendarCheck, Clapperboard, CalendarPlus, Flame, GraduationCap, LayoutDashboard, type LucideIcon, Megaphone, MessageSquareText, PhoneCall, RefreshCw, Timer, Users, Wallet } from "lucide-react";
+import { MessageCircleQuestion, ShieldCheck, BellRing, Lightbulb, Bot, Building2, Rocket, CalendarCheck, Clapperboard, CalendarPlus, Flame, GraduationCap, LayoutDashboard, type LucideIcon, Megaphone, MessageSquareText, PhoneCall, RefreshCw, Target, Timer, Users, Wallet } from "lucide-react";
 import Link from "next/link";
 
 import { ShortList } from "@/components/admin/ShortList";
@@ -10,6 +10,7 @@ import { IncidentsBanner } from "@/components/admin/health/IncidentsBanner";
 import { loadQueue } from "@/lib/action-queue";
 import { calendarHealth } from "@/lib/calendar/google";
 import { prisma } from "@/lib/db";
+import { MISSION_BRAND_LABEL } from "@/lib/ebos/missions";
 import { loadGuardrails } from "@/lib/guardrails-server";
 import { loadOpenIncidents } from "@/lib/integration-alerts-server";
 import { waMeLink } from "@/lib/messaging/templates";
@@ -24,6 +25,7 @@ import { markSessionOutcome, remindSessionBooking } from "./conseil/actions";
 
 export const dynamic = "force-dynamic";
 
+const MISSION_REASON = { new: "nouvelle", due: "à finir bientôt", late: "en retard", rejected: "refusée par EBOS, à reprendre" } as const;
 const READINESS: Record<string, string> = { ready: "Éligible", conditional: "Associate", not_yet: "Fondations (CC)" };
 
 /**
@@ -54,6 +56,7 @@ export default async function AdminHomePage() {
     campaign: items.filter((i) => i.kind === "campaign"),
     analyst: items.filter((i) => i.kind === "analyst"),
     cycle: items.filter((i) => i.kind === "cycle"),
+    missions: items.filter((i) => i.kind === "ebos_mission"),
     adjust: items.filter((i) => i.kind === "cycle_adjust"),
     ready: items.filter((i) => i.kind === "ready_post"),
     mcp: items.filter((i) => i.kind === "mcp" || i.kind === "approval_locked"),
@@ -217,6 +220,15 @@ export default async function AdminHomePage() {
                 <button className={primary}>Fait</button>
               </form>
             </span>
+          </li>
+        ))}
+      </Group>
+
+      <Group icon={Target} title="Missions EBOS" count={groups.missions.length}>
+        {groups.missions.map((i) => i.kind === "ebos_mission" && (
+          <li key={`e${i.missionId}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-white px-3.5 py-3">
+            <span className="min-w-0 text-sm"><b>{i.title}</b><span className="block text-xs text-muted">{MISSION_BRAND_LABEL[i.brandId]} · échéance le {i.dueOn.split("-").reverse().slice(0, 2).join("/")} · {MISSION_REASON[i.reason]}</span></span>
+            <Link href={`/admin/missions#m${i.missionId}`} className={primary}>Ouvrir</Link>
           </li>
         ))}
       </Group>
