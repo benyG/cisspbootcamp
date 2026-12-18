@@ -26,10 +26,12 @@ export const REQUEST_TOOLS = ALL_TOOLS.filter((t) => t.level === "request");
 
 /**
  * What a client may see and call, decided at every call from its server-side
- * state: an aggregate identity (EBOS 2D) the ebos_* tools only, a read-only
+ * state: the EBOS missions identity no tool at all (it only opens
+ * app/api/ebos/v1), an aggregate identity (EBOS 2D) the ebos_* tools only, a read-only
  * client the read tools, an authorized « lecture et actions » client the rest.
  */
-export function toolsFor(client: { readOnly: boolean; aggregate: boolean }): readonly ToolDef[] {
+export function toolsFor(client: { readOnly: boolean; aggregate: boolean; missions?: boolean }): readonly ToolDef[] {
+  if (client.missions) return [];
   if (client.aggregate) return AGGREGATE_TOOLS;
   return client.readOnly ? READ_TOOLS : ALL_TOOLS;
 }

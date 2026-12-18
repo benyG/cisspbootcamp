@@ -95,7 +95,7 @@ describe("MCP OAuth storage", () => {
 
   it("accepts only live access tokens of authorised clients", async () => {
     db.mcpToken.findUnique.mockResolvedValueOnce({ kind: "access", clientId: "mcp_x", expiresAt: later, client: { name: "Claude", authorizedAt: now, lastUsedAt: now } });
-    expect(await verifyAccessToken("t", now)).toEqual({ clientId: "mcp_x", name: "Claude", aggregate: false });
+    expect(await verifyAccessToken("t", now)).toEqual({ clientId: "mcp_x", name: "Claude", aggregate: false, missions: false });
     db.mcpToken.findUnique.mockResolvedValueOnce({ kind: "access", clientId: "mcp_x", expiresAt: now, client: { name: "Claude", authorizedAt: now, lastUsedAt: now } });
     expect(await verifyAccessToken("t", now)).toBeNull();
     db.mcpToken.findUnique.mockResolvedValueOnce({ kind: "refresh", clientId: "mcp_x", expiresAt: later, client: { name: "Claude", authorizedAt: now, lastUsedAt: now } });

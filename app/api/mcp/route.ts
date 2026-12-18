@@ -31,6 +31,8 @@ export async function POST(request: Request) {
     return json({ jsonrpc: "2.0", id: null, error: { code: -32603, message: "Service momentanément indisponible : réessayez." } }, 503, { "Retry-After": "30" });
   }
   if (!client) return unauthorized(request, !!token);
+  // « Missions EBOS seulement » opens app/api/ebos/v1 and nothing here.
+  if (client.missions) return json({ error: "insufficient_scope", error_description: "Cette identité n’ouvre pas la prise MCP." }, 403);
 
   const message = await request.json().catch(() => undefined);
   if (message === undefined) return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, 400);
