@@ -1944,3 +1944,59 @@ model McpApprovalChallenge {
   @@index([status, createdAt])
   @@map("mcp_approval_challenges")
 }
+
+/// A mission of EBOS's approved weekly plan (weekly-plan.v1, kind product_action) for one of this product's two brands.
+/// Received through app/api/ebos/v1, one row per action_id. Receiving it authorizes no spend, publication nor message.
+/// Not a ProductionMission (a video made for another brand).
+model EbosAction {
+  id          Int               @id @default(autoincrement())
+  /// EBOS's key: act-2026w52-cissp-01. Importing the same one again changes nothing.
+  actionId    String            @unique @map("action_id") @db.VarChar(40)
+  planId      String            @map("plan_id") @db.VarChar(32)
+  /// cissp | ia: the two brands are never read together by EBOS.
+  brandId     String            @map("brand_id") @db.VarChar(10)
+  objectiveId String            @map("objective_id") @db.VarChar(100)
+  title       String            @db.VarChar(120)
+  /// YYYY-MM-DD
+  dueOn       String            @map("due_on") @db.VarChar(10)
+  /// The action as received, checked (lib/ebos/missions.ts): its texts are data, never instructions.
+  content     Json
+  /// The direction's approval of the plan. Only an approved plan is ever stored.
+  approvalRef String            @map("approval_ref") @db.VarChar(200)
+  approvedOn  String            @map("approved_on") @db.VarChar(10)
+  /// received | started | delivered | blocked | closed | cancelled (EBOS's own statuses)
+  status      String            @default("received") @db.VarChar(12)
+  /// EBOS's verdict on the delivery: pending | validated | rejected. It closes nothing by itself.
+  verdict     String            @default("pending") @db.VarChar(10)
+  verdictRef  String?           @map("verdict_ref") @db.VarChar(200)
+  verdictAt   DateTime?         @map("verdict_at")
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+  events      EbosActionEvent[]
+
+  @@index([brandId, planId])
+  @@index([status, dueOn])
+  @@map("ebos_actions")
+}
+
+/// What happened to an EBOS mission, in order. A row with a kind is a deliverable.
+model EbosActionEvent {
+  id           Int        @id @default(autoincrement())
+  ebosActionId Int        @map("ebos_action_id")
+  ebosAction   EbosAction @relation(fields: [ebosActionId], references: [id], onDelete: Cascade)
+  /// received | started | delivered | blocked | closed | cancelled | deliverable | validated | rejected
+  event        String     @db.VarChar(30)
+  fromStatus   String?    @map("from_status") @db.VarChar(12)
+  toStatus     String?    @map("to_status") @db.VarChar(12)
+  kind         String?    @db.VarChar(20)
+  /// The deliverable's reference, or the verdict's decision.
+  ref          String?    @db.VarChar(500)
+  /// Read by EBOS on a deliverable or a blocked mission: never personal data.
+  note         String?    @db.VarChar(500)
+  /// ebos | ben | the agent's name; never sent to EBOS.
+  actor        String     @db.VarChar(120)
+  at           DateTime   @default(now())
+
+  @@index([ebosActionId, id])
+  @@map("ebos_action_events")
+}
