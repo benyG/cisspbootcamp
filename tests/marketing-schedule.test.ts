@@ -57,7 +57,7 @@ describe("planned LinkedIn publication (lot 7)", () => {
     expect(await publishDuePosts(now)).toBe(0);
     expect(li.publishOnLinkedin).not.toHaveBeenCalled();
     // The claim leaves an « unknown outcome » note if the function dies, so nothing is retried blindly.
-    expect(db.marketingPost.updateMany).toHaveBeenCalledWith({ where: { id: 4, publishedAt: null, linkedinUrn: null, publishError: null }, data: { publishError: expect.stringContaining("Issue incertaine") } });
+    expect(db.marketingPost.updateMany).toHaveBeenCalledWith({ where: { id: 4, publishedAt: null, linkedinUrn: null, publishError: null, spgMissionId: null }, data: { publishError: expect.stringContaining("Issue incertaine") } });
   });
 
   it("does not send a post whose brand Ben refused on the account, and keeps the refusal as a sure failure (publishing port, step 2)", async () => {

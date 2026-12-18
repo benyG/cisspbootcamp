@@ -998,6 +998,8 @@ model MarketingPost {
   scheduledAnimationId Int?  @map("scheduled_animation_id")
   /// Why the planned publication failed; it waits for Ben then.
   publishError     String?   @map("publish_error") @db.VarChar(300)
+  /// The SPG publication mission this post was handed to (delegated or hybrid account), until the SPG reports it published (18/12).
+  spgMissionId     String?   @map("spg_mission_id") @db.VarChar(64)
   /// Proposed by the content rhythm playbook, not yet validated by Ben.
   autoDraft        Boolean   @default(false) @map("auto_draft")
   /// Lot 5a: what the autonomous publication decided for this post (lib/cycle/publish.ts AutoReview); null = never looked at.

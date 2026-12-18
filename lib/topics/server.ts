@@ -31,6 +31,8 @@ import {
   trendsFeedUrl,
 } from "./topics";
 
+// FROZEN (direction 18/12): this engine moves to EBOS (docs/MIGRATION-RSS-EBOS.md). Keep it working, add nothing,
+// and keep tests/topics-parity.test.ts green until the validated switch-over.
 /**
  * The topic bank of each brand (mission 2, piste 1): a weekly collection
  * (Monday) reads the brand's search data, Google Trends, its RSS feeds and

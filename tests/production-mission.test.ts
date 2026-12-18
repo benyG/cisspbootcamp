@@ -6,7 +6,7 @@ import { brandKitSha256 } from "@/lib/brand-kit/fingerprint";
 import { brandKitSchema } from "@/lib/brand-kit/schema";
 import { EXTERNAL_SCENE_TYPES, externalRules, factsForBrand } from "@/lib/marketing/motion/ai";
 import type { Storyboard } from "@/lib/marketing/motion/storyboard";
-import { type ProductionMission, missionCost, missionProblems, numbersOutsideFacts, productionMissionSchema } from "@/lib/production/mission";
+import { CATALOG, type Catalog, type ProductionMission, missionCost, missionProblems, numbersOutsideFacts, productionMissionSchema } from "@/lib/production/mission";
 import { fitDuration, formatForMissionChannel, sceneTexts } from "@/lib/production/server";
 
 import { syntheticMission } from "./helpers/production-fixtures";
@@ -44,7 +44,25 @@ describe("production-mission.v1", () => {
     expect(missionProblems(mission({ status: "delivered", asset_ref: "formations:animation/1" }), kit, sha, now).join(" ")).toContain("requested");
     expect(missionProblems(mission({ brief: { ...mission().brief, max_duration_s: null } }), kit, sha, now).join(" ")).toContain("durée maximale");
     const cissp = { ...kit, brand_id: "cissp" };
-    expect(missionProblems(mission({ target_brand: "cissp" }), cissp, brandKitSha256(cissp), now).join(" ")).toContain("marque de cette plateforme");
+    // CISSP Bootcamp and Bâtisseur IA take missions only once EBOS's catalogue says the provider serves them (18/12).
+    expect(missionProblems(mission({ target_brand: "cissp" }), cissp, brandKitSha256(cissp), now).join(" ")).toContain("ne sert pas la marque cissp");
+  });
+
+  it("receives a mission for each of this platform's brands once the catalogue serves it, attributed to that brand only", () => {
+    const served: Catalog = { ...CATALOG, capabilities: CATALOG.capabilities.map((c) => (c.capability === "video_motion" ? { ...c, serves: [...c.serves, "cissp", "ia"] } : c)) };
+    for (const brand of ["cissp", "ia"]) {
+      const own = { ...kit, brand_id: brand };
+      const ownSha = brandKitSha256(own);
+      const m = mission({ target_brand: brand, brand_kit_sha256: ownSha, facts: [] });
+      expect(missionProblems(m, own, ownSha, now, served), brand).toEqual([]);
+      // Another brand's charter is refused: a mission is attributed to one brand, with that brand's charter.
+      const other = { ...kit, brand_id: brand === "cissp" ? "ia" : "cissp" };
+      expect(missionProblems(m, other, brandKitSha256(other), now, served).join(" ")).toContain(`la charte reçue est celle de « ${other.brand_id} »`);
+    }
+    // Facts of the other brand's product are refused for these brands too (formations owns both).
+    const own = { ...kit, brand_id: "ia" };
+    const withFacts = mission({ target_brand: "ia", brand_kit_sha256: brandKitSha256(own), facts: [{ ...mission().facts[0]!, source_product: "examboot" }] });
+    expect(missionProblems(withFacts, own, brandKitSha256(own), now, served).join(" ")).toContain("seul « formations » fournit");
   });
 
   it("refuses a person's name as requester and unknown fields", () => {

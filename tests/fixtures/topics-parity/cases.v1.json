@@ -1,0 +1,283 @@
+{
+  "contract": "formations.topics-parity.v1",
+  "note": "Cas de parité du moteur de sujets local (RSS, tendances, actualité, données de recherche), générés par tests/topics-parity.test.ts. Entrées synthétiques, aucune donnée réelle.",
+  "now": "2026-12-18T12:00:00.000Z",
+  "parseFeed": [
+    {
+      "name": "rss2",
+      "input": "<?xml version=\"1.0\"?><rss version=\"2.0\"><channel><title>Flux</title>\n<item><title><![CDATA[ISC² change l'examen CISSP &amp; ses règles]]></title><link>https://exemple.test/a?x=1&amp;y=2</link><pubDate>Mon, 15 Dec 2026 08:00:00 GMT</pubDate></item>\n<item><title>Lien non sécurisé</title><link>http://exemple.test/b</link></item>\n<item><title></title><link>https://exemple.test/c</link></item>\n<item><title>Sans date</title><link>https://exemple.test/d</link></item>\n</channel></rss>",
+      "output": [
+        {
+          "title": "ISC² change l'examen CISSP & ses règles",
+          "url": "https://exemple.test/a?x=1&y=2",
+          "published": "2026-12-15"
+        },
+        {
+          "title": "Sans date",
+          "url": "https://exemple.test/d",
+          "published": null
+        }
+      ]
+    },
+    {
+      "name": "atom-html-title",
+      "input": "<feed xmlns=\"http://www.w3.org/2005/Atom\"><entry><title type=\"html\">&lt;b&gt;Agents IA&lt;/b&gt; en PME</title><link href=\"https://exemple.test/e\"/><updated>2026-11-01T10:00:00Z</updated></entry></feed>",
+      "output": [
+        {
+          "title": "Agents IA en PME",
+          "url": "https://exemple.test/e",
+          "published": "2026-11-01"
+        }
+      ]
+    },
+    {
+      "name": "max-items",
+      "input": "<?xml version=\"1.0\"?><rss version=\"2.0\"><channel><title>Flux</title>\n<item><title><![CDATA[ISC² change l'examen CISSP &amp; ses règles]]></title><link>https://exemple.test/a?x=1&amp;y=2</link><pubDate>Mon, 15 Dec 2026 08:00:00 GMT</pubDate></item>\n<item><title>Lien non sécurisé</title><link>http://exemple.test/b</link></item>\n<item><title></title><link>https://exemple.test/c</link></item>\n<item><title>Sans date</title><link>https://exemple.test/d</link></item>\n</channel></rss>",
+      "max": 1,
+      "output": [
+        {
+          "title": "ISC² change l'examen CISSP & ses règles",
+          "url": "https://exemple.test/a?x=1&y=2",
+          "published": "2026-12-15"
+        }
+      ]
+    }
+  ],
+  "urls": {
+    "trends": {
+      "geo": "CI",
+      "output": "https://trends.google.com/trending/rss?geo=CI"
+    },
+    "newsFr": {
+      "query": "agents IA",
+      "language": "fr",
+      "geo": "SN",
+      "output": "https://news.google.com/rss/search?q=agents%20IA&hl=fr&gl=SN&ceid=SN:fr"
+    },
+    "newsOther": {
+      "query": "CISSP exam",
+      "language": "en",
+      "geo": "US",
+      "output": "https://news.google.com/rss/search?q=CISSP%20exam&hl=en&gl=US&ceid=US:en"
+    }
+  },
+  "settings": {
+    "cisspDefault": {
+      "keywords": [
+        "cybersécurité",
+        "CISSP",
+        "RSSI",
+        "gouvernance sécurité",
+        "cyberattaque Afrique"
+      ],
+      "geos": [
+        "FR",
+        "CI",
+        "SN",
+        "CM"
+      ],
+      "language": "fr"
+    },
+    "iaDefault": {
+      "keywords": [
+        "intelligence artificielle entreprise",
+        "agents IA",
+        "automatisation PME",
+        "IA Afrique"
+      ],
+      "geos": [
+        "FR",
+        "CI",
+        "SN",
+        "CM"
+      ],
+      "language": "fr"
+    },
+    "cisspProfile": {
+      "keywords": [
+        "CC ISC2"
+      ],
+      "geos": [
+        "CM"
+      ],
+      "language": "fr"
+    },
+    "externalEn": {
+      "keywords": [],
+      "geos": [
+        "US",
+        "GB"
+      ],
+      "language": "en"
+    }
+  },
+  "dedupe": [
+    {
+      "title": "Ce qui change à l'examen CISSP",
+      "normalized": "ce qui change a l examen cissp",
+      "key": "99bec0db326d2b1f6a40607a853cbc36afffe13f36f309ad284609cfc335542f"
+    },
+    {
+      "title": "CE QUI CHANGE à l’EXAMEN cissp !",
+      "normalized": "ce qui change a l examen cissp",
+      "key": "99bec0db326d2b1f6a40607a853cbc36afffe13f36f309ad284609cfc335542f"
+    },
+    {
+      "title": "Éligibilité au CISSP",
+      "normalized": "eligibilite au cissp",
+      "key": "25012ecdd49b6f0c3b39284a53543e2f3ab9315e0da12637dc8d672930b55ad0"
+    }
+  ],
+  "score": [
+    {
+      "input": {
+        "relevance": 5,
+        "demand": 5,
+        "ageDays": 0
+      },
+      "output": 100
+    },
+    {
+      "input": {
+        "relevance": 5,
+        "demand": 4,
+        "ageDays": 3
+      },
+      "output": 93
+    },
+    {
+      "input": {
+        "relevance": 3,
+        "demand": 2,
+        "ageDays": 20
+      },
+      "output": 53
+    },
+    {
+      "input": {
+        "relevance": 2,
+        "demand": 1,
+        "ageDays": 90
+      },
+      "output": 31
+    },
+    {
+      "input": {
+        "relevance": 4,
+        "demand": 3,
+        "ageDays": null
+      },
+      "output": 67
+    },
+    {
+      "input": {
+        "relevance": 9,
+        "demand": -2,
+        "ageDays": 1
+      },
+      "output": 65
+    }
+  ],
+  "checkIdeas": {
+    "candidates": [
+      {
+        "source": "rss",
+        "title": "ISC² change l'examen",
+        "url": "https://exemple.test/a",
+        "published": "2026-12-15"
+      },
+      {
+        "source": "news",
+        "title": "Cyberattaque à Abidjan",
+        "url": "https://exemple.test/n",
+        "published": "2026-11-01"
+      },
+      {
+        "source": "seo",
+        "title": "prix examen cissp",
+        "url": null,
+        "published": null,
+        "signal": "120 impressions, position 18"
+      }
+    ],
+    "modelAnswer": {
+      "ideas": [
+        {
+          "title": "Ce qui change à l'examen CISSP",
+          "angle": "Les candidats doivent savoir ce qui change avant de réserver leur date d'examen.",
+          "source": "rss",
+          "urls": [
+            "https://exemple.test/a"
+          ],
+          "relevance": 5,
+          "demand": 4,
+          "orientation": "light"
+        },
+        {
+          "title": "Lien inventé par le modèle",
+          "angle": "Une idée appuyée sur une adresse que la collecte n'a pas lue.",
+          "source": "news",
+          "urls": [
+            "https://invente.test/x"
+          ],
+          "relevance": 5,
+          "demand": 5,
+          "orientation": "none"
+        },
+        {
+          "title": "Ce qui change à l'examen CISSP !",
+          "angle": "Doublon du premier sujet, avec une ponctuation différente seulement.",
+          "source": "rss",
+          "urls": [
+            "https://exemple.test/a"
+          ],
+          "relevance": 3,
+          "demand": 3,
+          "orientation": "none"
+        },
+        {
+          "title": "Combien coûte vraiment le CISSP",
+          "angle": "Une recherche fréquente sans adresse : la donnée de recherche suffit.",
+          "source": "seo",
+          "urls": [],
+          "relevance": 4,
+          "demand": 3,
+          "orientation": "strong"
+        },
+        {
+          "title": "Trop court",
+          "angle": "x",
+          "source": "manual",
+          "urls": [],
+          "relevance": 1,
+          "demand": 1,
+          "orientation": "none"
+        }
+      ]
+    },
+    "output": [
+      {
+        "title": "Ce qui change à l'examen CISSP",
+        "angle": "Les candidats doivent savoir ce qui change avant de réserver leur date d'examen.",
+        "source": "rss",
+        "sources": [
+          {
+            "title": "ISC² change l'examen",
+            "url": "https://exemple.test/a",
+            "published": "2026-12-15"
+          }
+        ],
+        "score": 93,
+        "orientation": "light"
+      },
+      {
+        "title": "Combien coûte vraiment le CISSP",
+        "angle": "Une recherche fréquente sans adresse : la donnée de recherche suffit.",
+        "source": "seo",
+        "sources": [],
+        "score": 67,
+        "orientation": "strong"
+      }
+    ]
+  }
+}
