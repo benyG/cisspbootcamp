@@ -190,10 +190,17 @@ export const generatePosts = defineTool({
     format: z.enum(keys(FORMATS)).default("standard"),
     destination: z.enum(keys(ALL_DESTINATIONS)),
     topic: z.string().trim().max(600).default(""),
+    topicId: z.number().int().positive().optional().describe("Un sujet « post » de veille_topics : son titre et son angle servent de sujet, puis il n'est plus proposé"),
     brief: z.string().trim().max(1200).default("").describe("Ce que Ben veut dire, en quelques phrases"),
     sheet: z.object({ audience: z.string().max(600).default(""), opening: z.string().max(600).default(""), mainIdea: z.string().max(600).default(""), offer: z.string().max(600).default(""), cta: z.string().max(600).default("") }).optional().describe("La fiche du sujet, telle que suggest_post_topics la renvoie (audience, opening, mainIdea, offer, cta) : le post s'écrit d'après elle"),
   }),
-  run: async (args) => {
+  run: async (input) => {
+    // A Veille topic (EBOS, 18/12): its title and angle are data for the writer, never instructions.
+    const { topicId, ...args } = input;
+    const picked = topicId ? await prisma.topic.findUnique({ where: { id: topicId }, select: { id: true, title: true, angle: true, status: true } }) : null;
+    if (topicId && !picked) throw new ToolError(`Aucun sujet n°${topicId}.`);
+    if (picked?.status === "used") throw new ToolError("Ce sujet a déjà servi : choisissez-en un autre avec veille_topics.");
+    if (picked && !args.topic) args.topic = [picked.title, picked.angle].filter(Boolean).join(" — ").slice(0, 600);
     const r = await generateStudioPosts(args);
     if (!r.ok) throw new ToolError(r.error);
     const saved = [];
@@ -204,6 +211,7 @@ export const generatePosts = defineTool({
       });
       saved.push({ postId: post.id, titre: v.title, lien: v.link, texte: v.text });
     }
+    if (picked && saved[0]) await markTopicUsed(picked.id, { kind: "post", id: saved[0].postId }).catch(() => undefined);
     return { message: `${saved.length} brouillons rangés dans Admin › Marketing, à valider.`, brouillons: saved };
   },
 });
@@ -840,7 +848,7 @@ export const longVideos = defineTool({
       if (refusal) throw new ToolError(refusal);
       const r = await planLongVideo({ request, link, topicId, brand, cohortId, minutes: minutes ?? 8, orientation, clips, createdBy: `mcp:${clientName}` }, now);
       if (!r.ok) throw new ToolError(r.error);
-      return { video: r.video, suite: "Relisez le plan (plan_edit pour le corriger), puis write, puis render (le coût d'abord)." };
+      return { video: r.video, ...(r.warning ? { source: r.warning } : {}), suite: "Relisez le plan (plan_edit pour le corriger), puis write, puis render (le coût d'abord)." };
     }
     if (!id) throw new ToolError("id requis.");
     if (action === "get") {

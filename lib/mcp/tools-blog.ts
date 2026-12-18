@@ -9,6 +9,7 @@ import { HEADLINE_MAX } from "@/lib/marketing/brand";
 import { type Actor, checkPost, revisionsOf, verifyOnline } from "@/lib/blog-server";
 import { siteInfo } from "@/lib/blog-site-server";
 import { prisma } from "@/lib/db";
+import { markTopicUsed } from "@/lib/topics/server";
 import { env } from "@/lib/env";
 
 import { type ToolContext, type ToolDef, ToolError, defineTool } from "./protocol";
@@ -147,8 +148,19 @@ export const blogDraft = defineTool({
     status: z.enum(["draft", "review"]).default("draft"),
     ...content,
     publishDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    topicId: id.optional().describe("Le sujet de la Veille (veille_topics) dont l’article s’inspire : l’article reste alors à relire par Ben, et le sujet n’est plus proposé"),
   }),
-  run: ({ id: postId, site, idempotencyKey, ...fields }, ctx) => guard(() => draftAsAgent(actorOf(ctx), { id: postId, site, idempotencyKey, ...(fields as DraftFields) }, ctx.now)),
+  run: ({ id: postId, site, idempotencyKey, topicId, ...fields }, ctx) =>
+    guard(async () => {
+      const topic = topicId ? await prisma.topic.findUnique({ where: { id: topicId }, select: { id: true, brandId: true } }) : null;
+      if (topicId && (!topic || topic.brandId !== site)) throw new BlogAgentError(`Aucun sujet n°${topicId} pour ce blog.`);
+      const r = await draftAsAgent(actorOf(ctx), { id: postId, site, idempotencyKey, ...(fields as DraftFields) }, ctx.now);
+      if (topic) {
+        await prisma.blogPost.update({ where: { id: r.id }, data: { topicId: topic.id } });
+        await markTopicUsed(topic.id, { kind: "article", id: r.id }, ctx.now).catch(() => undefined);
+      }
+      return r;
+    }),
 });
 
 export const blogImage = defineTool({

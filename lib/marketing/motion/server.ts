@@ -1,3 +1,4 @@
+import { UNREADABLE_SOURCE_NOTE, researchSource } from "@/lib/veille/topics";
 import { createHmac } from "node:crypto";
 
 import type { Prisma } from "@prisma/client";
@@ -1080,7 +1081,16 @@ export async function createFromRequest(input: RequestInput, now = new Date()): 
   const w = prepared.w;
   const format = input.format ?? "vertical";
   const seconds = Math.min(MAX_TOTAL_SECONDS, Math.max(15, Math.round(input.seconds ?? 30)));
-  const researched = await runResearch({ request: request || `Le sujet de la page ${input.link}`, link: input.link ?? null, language: w.language, brand: w.signature, ...(w.brand ? { attribution: { brand: brandId, mission: `brand-${brandId}` } } : {}) }, now);
+  // A topic's source page goes to the research too (EBOS Veille, 18/12), when the page reader can take it.
+  const source = !input.link && topic ? researchSource(topic.sources) : { link: null, mention: null, note: null };
+  const asked = [request, source.mention].filter(Boolean).join(" ").slice(0, 1200);
+  const research = (link: string | null) => runResearch({ request: asked || `Le sujet de la page ${link}`, link, language: w.language, brand: w.signature, ...(w.brand ? { attribution: { brand: brandId, mission: `brand-${brandId}` } } : {}) }, now);
+  let researched = await research(input.link ?? source.link);
+  let sourceNote = source.note;
+  if (!researched.ok && source.link) {
+    researched = await research(null);
+    sourceNote = UNREADABLE_SOURCE_NOTE;
+  }
   if (!researched.ok) return researched;
   const record: ResearchRecord = { ...researched.research, orientation: input.orientation ?? topic?.orientation ?? "light", seconds, cohortId: input.cohortId ?? null };
   const script = await scriptFromResearch(w, record, format, Boolean(input.footage));
@@ -1100,9 +1110,10 @@ export async function createFromRequest(input: RequestInput, now = new Date()): 
   if (topic) await markTopicUsed(topic.id, { kind: "video", id: row.id }, now).catch(() => undefined);
   if (input.footage) {
     const shots = await generateShots(row.id, undefined, input.createdBy);
-    return { ok: true, animation: (await getAnimation(row.id))!, research: record, ...(shots.ok ? {} : { warning: shots.error }) };
+    const warning = [sourceNote, shots.ok ? null : shots.error].filter(Boolean).join(" ");
+    return { ok: true, animation: (await getAnimation(row.id))!, research: record, ...(warning ? { warning } : {}) };
   }
-  return { ok: true, animation: await withClips(row), research: record };
+  return { ok: true, animation: await withClips(row), research: record, ...(sourceNote ? { warning: sourceNote } : {}) };
 }
 
 export async function animationResearch(id: number): Promise<ResearchRecord | null> {

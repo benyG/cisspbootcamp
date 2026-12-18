@@ -161,6 +161,8 @@ export async function publishAsAgent(actor: Actor, id: number, options: { at?: D
   const grants = await requireScope(actor, scheduling ? "blog:schedule" : "blog:publish", site);
   await requireRunning();
   if (!scheduling && isOnline(post, now)) return resultOf(post, actor, null, { already: true });
+  // Written from a topic of the Veille (18/12): Ben reads it before it goes out, whatever the agent may do.
+  if (post.topicId) throw new BlogAgentError("Cet article vient d’un sujet de la Veille : il reste à relire. Ben le relit et le publie depuis l’admin (Blog).");
   if (scheduling && post.status === "scheduled" && post.publishAt?.getTime() === options.at!.getTime()) return resultOf(post, actor, null, { already: true });
 
   const report = await checkPost({ site, title: post.title, slug: post.slug, description: post.description, question: post.question, keyword: post.keyword, body: post.body, imageUrl: post.imageUrl, imageAlt: post.imageAlt, id: post.id }, now);

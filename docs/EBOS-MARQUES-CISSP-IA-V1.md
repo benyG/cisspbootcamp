@@ -93,3 +93,7 @@ Bâtisseur IA ne nomme jamais Ben, et les faits ne viennent que de la marque con
 | 3 | SPG : révision 4 sur main, lecture de la politique et des campagnes par `product`, identité et GO | EBOS, direction |
 | 4 | Dimension « marque » dans `ebos_leads` et `ebos_costs` | direction, EBOS |
 | 5 | Contrat de données de sujets centralisés (moteur RSS, V1.1) | EBOS (voir `docs/MIGRATION-RSS-EBOS.md`) |
+
+## Sujets de la Veille (18/12/2026)
+
+Blog, studio et publications lisent les sujets gardés dans la Veille d'EBOS par l'outil `veille_topics` : voir `docs/VEILLE-EBOS-FORMATIONS.md`. La collecte RSS locale reste en place (gel de `lib/topics/*`).

@@ -1,3 +1,4 @@
+import { REUSE_RULE } from "@/lib/veille/topics";
 import { type BlogSite, SITES, blogPath, isOnline, onlineWhere } from "@/lib/blog";
 import { type Attribution, FINISHES, STARTS, attribute } from "@/lib/blog-attribution";
 import { DESCRIPTION_IDEAL_MIN, TITLE_IDEAL, WORDS_GOOD, WORDS_MIN } from "@/lib/blog-check";
@@ -73,6 +74,8 @@ export async function editorialGuide(site: BlogSite, actor: Actor) {
     tone: line.tone,
     convictions: line.convictions,
     avoid: [line.avoid, ...pos.rules].filter(Boolean),
+    // Topics of EBOS's Veille (veille_topics, format article): inspire, never copy (EBOS docs/seo/26 §3).
+    veille: { tool: "veille_topics", format: "article", rule: REUSE_RULE, review: "Un article écrit à partir d’un sujet (blog_draft avec topicId) reste à relire par Ben, même avec la permission de publier." },
     testimonials: testimonials.length ? { rule: "Citer mot pour mot, avec le prénom et le rôle tels qu’ici ; aucun autre témoignage n’existe.", items: testimonials } : { rule: "Aucun témoignage publié : n’en citez aucun.", items: [] },
     internalPages: info.pages.filter((p) => !p.startsWith(blogPath(site) + "/")),
     onlineArticles: info.pages.filter((p) => p.startsWith(blogPath(site) + "/")),

@@ -189,6 +189,13 @@ describe("publication par un agent", () => {
     expect(r.report?.ok).toBe(true);
   });
 
+  it("laisse à relire un article né d'un sujet de la Veille, même avec blog:publish", async () => {
+    grant({ "blog:publish": ["cissp"] });
+    db.blogPost.findUnique.mockResolvedValue(stored({ topicId: 12 }));
+    await expect(agent.publishAsAgent(GPT, 5, { now: NOW })).rejects.toThrow(/sujet de la Veille/);
+    expect(db.blogPost.update).not.toHaveBeenCalled();
+  });
+
   it("refuse un article dont le contrôle trouve une erreur, rapport joint", async () => {
     grant({ "blog:publish": ["cissp"] });
     db.blogPost.findUnique.mockResolvedValue(stored({ body: words(50) }));
