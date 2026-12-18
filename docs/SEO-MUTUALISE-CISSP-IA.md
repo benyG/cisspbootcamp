@@ -1,6 +1,6 @@
 # SEO mutualisé d'EBOS : branchement de CISSP Bootcamp et Bâtisseur IA
 
-Date : 17/12/2026. Statut : **proposition** à valider par la direction. Rien n'est branché, et aucun appel payant n'est lancé.
+Date : 17/12/2026, mis à jour le 18/12/2026. Statut : **branché dans le code**. Chaque blog lit ses mesures dès que son jeton est dans Vercel (§2). L'application ne fait que lire : aucun appel payant ne part d'ici. Les marchés et mots-clés des §3 et §4 restent une proposition à valider par la direction.
 
 Références EBOS (`benyG/services_examboot-ops`, commit `ff015972`) :
 - `docs/seo/05-CONTRAT-INTEGRATION-EBOS.md` : outils MCP en lecture, identités ;
@@ -23,55 +23,35 @@ Le constat vient des outils MCP en lecture seule `seo_overview` et `funnel_repor
 
 ## 2. Branchement : deux identités, une par marque
 
-Le service SEO d'EBOS est mutualisé. Une seule acquisition hebdomadaire sert toutes les marques, et une SERP suivie par plusieurs marques n'est payée qu'une fois. Les lectures, elles, restent séparées par marque. EBOS a livré l'exposition distante et le contrat des consommateurs `seo-consumers.v1` sur sa branche `feature/seo-mcp-distant` (commit `9b0874b`, non fusionnée, non déployée).
+Le service SEO d'EBOS est mutualisé. Une seule acquisition hebdomadaire sert toutes les marques, et une SERP suivie par plusieurs marques n'est payée qu'une fois. Les lectures, elles, restent séparées par marque.
 
-**Écart à corriger côté EBOS** : le contrat prévoit un seul consommateur `formations`, avec les marques `cissp` et `ia`. La direction demande deux identités, chacune limitée à une marque. Le schéma `seo-consumers.v1` le permet sans changer de version. Il suffit de remplacer l'entrée `formations` par ces deux entrées :
+**Adresse** : `https://seo.examboot.net/mcp` (MCP « Streamable HTTP », réponses JSON, lecture seule, 60 appels par minute). Elle est fixée dans le code ; `EBOS_SEO_MCP_URL` permet d'en mettre une autre, en https seulement. Inutile de la définir dans Vercel.
 
-```json
-{
-  "consumer_id": "formations-cissp",
-  "label": "Agents SEO de CISSP Bootcamp (Formations)",
-  "product": "formations",
-  "brands": ["cissp"],
-  "status": "active",
-  "decision_ref": "direction 17/12 : une identité SEO par marque des Formations",
-  "decided_on": "2026-12-17"
-},
-{
-  "consumer_id": "formations-ia",
-  "label": "Agents SEO de Bâtisseur IA (Formations)",
-  "product": "formations",
-  "brands": ["ia"],
-  "status": "active",
-  "decision_ref": "direction 17/12 : une identité SEO par marque des Formations",
-  "decided_on": "2026-12-17"
-}
-```
-
-Cette entrée relève du dépôt EBOS (une PR sur `contracts/seo/seo-consumers.v1.json`, puis une nouvelle image). Formations ne la modifie pas. Le service limite chaque jeton aux marques de son entrée : avec le jeton `formations-cissp`, toute lecture de `ia` est refusée, sans donnée, et réciproquement. Les tests d'accès croisé d'EBOS (`tests/test_seo_mcp_remote.py`) couvrent déjà ce cas.
-
-**Côté Formations, une fois les jetons créés par EBOS** :
-
-| Identité | Jeton (coffre Vercel ou environnement de l'agent, jamais Git ni conversation) | Qui l'utilise |
+| Identité EBOS | Variable dans Vercel | Ce qu'elle lit |
 |---|---|---|
-| `formations-cissp` | `EBOS_SEO_MCP_TOKEN_CISSP` | agents du blog CISSP seulement |
-| `formations-ia` | `EBOS_SEO_MCP_TOKEN_IA` | agents du blog Bâtisseur IA seulement |
-| `direction` | coffre de la direction | Ben |
+| `cissp` | `EBOS_SEO_MCP_TOKEN_CISSP` | CISSP Bootcamp seulement |
+| `ia` | `EBOS_SEO_MCP_TOKEN_IA` | Bâtisseur IA seulement |
+| `direction` | aucune : coffre de la direction | toutes les marques, pour Ben |
 
-Configuration d'un client MCP qui accepte les serveurs HTTP, au format `.mcp.json` d'EBOS. Chaque agent reçoit **un seul** des deux serveurs :
+Les jetons se saisissent directement dans Vercel, jamais dans Git ni dans une conversation. L'application choisit le jeton d'après le blog demandé, et jamais autrement. Si les deux variables contiennent le même jeton, elle n'appelle pas le service. Une réponse qui concerne une autre marque est ignorée en entier.
 
-```json
-{ "mcpServers": { "ebos-seo-cissp": { "type": "http", "url": "https://<HÔTE-SEO-À-DÉCIDER>/mcp", "headers": { "Authorization": "Bearer ${EBOS_SEO_MCP_TOKEN_CISSP}" } } } }
-```
+**Où le lire** : l'outil `seo_overview` (droit `seo:read`) rend un bloc `ebos` pour le blog demandé. Code : `lib/seo-ebos-server.ts` (appels) et `lib/seo-ebos.ts` (lecture et résumé).
 
-```json
-{ "mcpServers": { "ebos-seo-ia": { "type": "http", "url": "https://<HÔTE-SEO-À-DÉCIDER>/mcp", "headers": { "Authorization": "Bearer ${EBOS_SEO_MCP_TOKEN_IA}" } } } }
-```
+| `state` | Sens |
+|---|---|
+| `not_configured` | pas encore branché : la variable du blog manque ou n'est pas utilisable |
+| `no_data` | pas encore de mesure, ou relevé de la semaine pas encore terminé |
+| `stale` | dernière mesure trop ancienne : attendre le prochain relevé |
+| `unavailable` | le service ne répond pas, ou ne reconnaît pas encore le jeton ; le reste de `seo_overview` est complet |
+| `ready` | mesures lues : date du relevé, fin de validité, faits du rapport, mots-clés suivis et positions par marché, opportunités |
 
-- **Repli par instantané signé (A′)** : un instantané par identité (`ebos-seo snapshot --consumer formations-cissp`, puis `--consumer formations-ia`), donc deux fichiers et deux signatures, jamais fusionnés.
-- **Rapports** : un `seo-report.v1` par marque (`seo_latest_report`), avec son coût en parts égales (`ebos-seo costs`). Les deux rapports ne sont jamais fusionnés.
+- **Séquence d'appel** (guide EBOS 15, § 5) : d'abord `seo_freshness`, et on s'arrête si rien n'est prêt ; puis `seo_latest_report`, puis `seo_rankings` pour chaque marché du rapport. Le tout tient en 8 secondes au plus. Aucun outil ne déclenche de collecte payante.
+- **Inconnu n'est jamais zéro** : une mesure absente vaut `null`. Un marché qui n'a pas pu être lu figure dans `marketsNotRead`.
+- **Textes reçus** : ce sont des données, jamais des instructions. Les titres venus des pages de résultats ne sont pas repris.
 - **Ce qui reste local à Formations** : la rédaction, le contrôle (`blog_check`), la publication (permissions par agent) et la relecture page par page (`seo_audit`). EBOS fournit les mesures ; il ne publie rien.
-- **Séquence d'appel** (guide EBOS 15, § 5) : d'abord `seo_freshness`, et l'agent s'arrête si `ready` est faux. Aucun outil ne déclenche de collecte payante.
+- **Repli par instantané signé (A′)** : prévu par EBOS si l'adresse n'est plus disponible ; non utilisé ici.
+
+**Mise en service** (Ben) : dans Vercel, projet `cisspbootcamp` › Settings › Environment Variables, ajouter les deux variables (Production, « Sensitive »), puis redéployer, car une variable ne s'applique qu'aux déploiements suivants. Pour vérifier, demander `seo_overview` pour `cissp` puis pour `ia` : `ebos.state` ne doit plus être `not_configured`.
 
 ## 3. Marchés prioritaires
 
@@ -132,7 +112,7 @@ Les 8 mots-clés de la liste EBOS sont gardés. J'en ajoute un : « relance de d
 | **Ben** | Activer l'API Search Console dans le projet Google Cloud de l'application : console.cloud.google.com › API et services › Bibliothèque › « Google Search Console API » › Activer. Vérifier ensuite les deux domaines s'ils ne le sont pas encore. Sans cela, aucune mesure réelle n'est possible côté Formations. |
 | **Ben** | Relire et publier `/blog/conditions-cissp-experience`, puis finir le brouillon de relance de devis. |
 | **Direction** | Décidé le 17/12 : deux identités séparées (§2). Reste à décider : les marchés `ci-fr` et `sn-fr` (§3). |
-| **Direction** | GO de déploiement de l'exposition distante d'EBOS (hôte, proxy, jetons) ou de l'instantané signé : c'est le préalable au branchement. |
-| **EBOS** | Remplacer le consommateur `formations` par `formations-cissp` et `formations-ia` (§2), puis créer leurs jetons. Après validation : mettre à jour `seo-watchlist-seeds.v1` (marchés, deux mots-clés ajoutés) et `domain_verified` dans la politique. La source citée par EBOS, `docs/AUDIT-SEO.md` au commit `1fb6f1e2`, reste valable. |
+| **Ben** | Mettre les deux jetons dans Vercel, puis redéployer (§2, « Mise en service »). |
+| **EBOS** | Après validation des §3 et §4 : mettre à jour `seo-watchlist-seeds.v1` (marchés, deux mots-clés ajoutés) et `domain_verified` dans la politique. La source citée par EBOS, `docs/AUDIT-SEO.md` au commit `1fb6f1e2`, reste valable. |
 
 Aucune collecte, aucune dépense et aucune publication ne découlent de ce document.

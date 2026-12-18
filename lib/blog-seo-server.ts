@@ -11,6 +11,7 @@ import { PROGRAMS } from "@/lib/programs";
 import { type SearchData, searchData } from "@/lib/search-console";
 import { type AuditArticle, type PageRead, auditFindings, readPage } from "@/lib/seo-audit";
 import { loadGrants } from "@/lib/blog-agent-server";
+import { ebosSeo } from "@/lib/seo-ebos-server";
 
 /**
  * What an agent reads before writing, and what it measures after (Ben,
@@ -114,10 +115,11 @@ async function articlesOf(site: BlogSite, now: Date): Promise<AuditArticle[]> {
 
 export async function seoOverview(site: BlogSite, now = new Date()) {
   const info = await siteInfo(site);
-  const [articles, changes, search] = await Promise.all([
+  const [articles, changes, search, ebos] = await Promise.all([
     articlesOf(site, now),
     prisma.actionLog.findMany({ where: { type: { startsWith: "blog_" } }, orderBy: { createdAt: "desc" }, take: 40, select: { type: true, payload: true, createdAt: true } }).catch(() => []),
     searchData(new URL(info.origin).hostname, { days: 28, rows: 10, now }),
+    ebosSeo(site),
   ]);
   const online = articles.filter((a) => a.online);
   const keywords = new Map<string, string[]>();
@@ -136,6 +138,7 @@ export async function seoOverview(site: BlogSite, now = new Date()) {
     keywords: [...keywords].map(([keyword, paths]) => ({ keyword, paths, competing: paths.length > 1 })),
     metadata: "Titre, description, canonique, Open Graph et données structurées sont produits par les gabarits des pages ; seo_audit les relit page par page sur le site en ligne.",
     searchConsole: search,
+    ebos,
     bing: { available: false, reason: "Bing Webmaster Tools n’est pas branché (clé d’API à créer par Ben, noté au backlog)." },
     history: changes.filter((c) => ((c.payload as { site?: string } | null)?.site ?? site) === site).map((c) => ({ at: c.createdAt.toISOString(), action: c.type, detail: c.payload })),
   };

@@ -40,9 +40,9 @@ Les cinq agents de la plateforme (`lib/agents/registry.ts`) servent les deux mar
 
 ## 3. SEO mutualisé : deux identités
 
-Prêt côté Formations (#216, fusionnée) : `formations-cissp` ne lit que `cissp` (`EBOS_SEO_MCP_TOKEN_CISSP`), `formations-ia` ne lit que `ia` (`EBOS_SEO_MCP_TOKEN_IA`), et chacune a son rapport. Aucune acquisition DataForSEO n'est faite ici.
+Branché dans le code le 18/12/2026 (`docs/SEO-MUTUALISE-CISSP-IA.md` §2) : le jeton `EBOS_SEO_MCP_TOKEN_CISSP` ne lit que `cissp`, le jeton `EBOS_SEO_MCP_TOKEN_IA` ne lit que `ia`, et chacune a son rapport, rendu par `seo_overview`. Aucune acquisition DataForSEO n'est faite ici.
 
-**Bloquant (EBOS)** : le contrat `seo-consumers.v1` n'existe que sur la branche `feature/seo-mcp-distant`, avec un consommateur unique `formations`. Les deux entrées à mettre à sa place sont dans `docs/SEO-MUTUALISE-CISSP-IA.md` §2. Il faut aussi le GO de déploiement de l'exposition distante, puis les jetons.
+**Reste à faire (Ben)** : mettre les deux jetons dans Vercel, puis redéployer.
 
 ## 4. SPG
 
