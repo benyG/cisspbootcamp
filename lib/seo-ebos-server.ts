@@ -59,16 +59,26 @@ async function boundedText(res: Response): Promise<string | null> {
 
 type Answer = { ok: true; envelope: EbosSeoEnvelope } | { ok: false; status: string };
 
+/** The service's address and this blog's own token, or why it is not wired yet. Shared with the Veille reader (lib/veille/server.ts). */
+export function ebosSeoTarget(site: BlogSite, env: Env): { ok: true; url: string; token: string; variable: string } | { ok: false; status: string } {
+  const variable = EBOS_SEO_TOKEN_VARS[site];
+  const token = env[variable]?.trim();
+  if (!token) return { ok: false, status: `Pas encore branché : la variable ${variable} n’est pas renseignée dans Vercel.` };
+  const other = env[EBOS_SEO_TOKEN_VARS[site === "cissp" ? "ia" : "cissp"]]?.trim();
+  if (token === other) return { ok: false, status: "Pas encore branché : les deux variables EBOS_SEO_MCP_TOKEN_CISSP et EBOS_SEO_MCP_TOKEN_IA contiennent le même jeton, alors que chaque blog a le sien." };
+  const url = endpoint(env);
+  if (!url) return { ok: false, status: "Pas encore branché : EBOS_SEO_MCP_URL doit être une adresse https complète (ou rester vide)." };
+  return { ok: true, url, token, variable };
+}
+
+export { boundedText };
+
 export async function ebosSeo(site: BlogSite, options: { env?: Env; fetchImpl?: typeof fetch; timeoutMs?: number } = {}): Promise<EbosSeo> {
   const env = options.env ?? process.env;
   const fetchImpl = options.fetchImpl ?? fetch;
-  const variable = EBOS_SEO_TOKEN_VARS[site];
-  const token = env[variable]?.trim();
-  if (!token) return notConfigured(`Pas encore branché : la variable ${variable} n’est pas renseignée dans Vercel.`);
-  const other = env[EBOS_SEO_TOKEN_VARS[site === "cissp" ? "ia" : "cissp"]]?.trim();
-  if (token === other) return notConfigured("Pas encore branché : les deux variables EBOS_SEO_MCP_TOKEN_CISSP et EBOS_SEO_MCP_TOKEN_IA contiennent le même jeton, alors que chaque blog a le sien.");
-  const url = endpoint(env);
-  if (!url) return notConfigured("Pas encore branché : EBOS_SEO_MCP_URL doit être une adresse https complète (ou rester vide).");
+  const target = ebosSeoTarget(site, env);
+  if (!target.ok) return notConfigured(target.status);
+  const { url, token, variable } = target;
 
   const signal = AbortSignal.timeout(options.timeoutMs ?? DEADLINE_MS);
   const silent = "Le service SEO d’EBOS ne répond pas pour le moment. Le reste de cet état SEO est complet.";

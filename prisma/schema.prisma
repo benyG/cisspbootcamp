@@ -1617,6 +1617,8 @@ model BlogPost {
   publishAt   DateTime? @map("publish_at")
   /// Who started it: ben | agent.
   origin      String    @default("ben") @db.VarChar(16)
+  /// The topic (local number) an agent wrote it from: such an article always waits for Ben, whatever its permissions (18/12).
+  topicId     Int?      @map("topic_id")
   /// Who put it online or programmed it: ben, or the MCP client id of an agent (lib/blog-permissions.ts). Paces agent publications.
   publishedBy String?   @map("published_by") @db.VarChar(64)
   /// Sent by an agent with its creation: the same key twice returns the same article (no duplicate on a retry).
@@ -1768,6 +1770,8 @@ model Topic {
   pinned    Boolean   @default(false)
   /// sha256 of the normalised title: the same idea is kept once per brand.
   titleKey  String    @map("title_key") @db.Char(64)
+  /// The EBOS Veille topic this one copies (topic-bank.v1 id, 18/12): its local number keeps every topicId an integer.
+  ebosId    String?   @unique @map("ebos_id") @db.VarChar(64)
   /// [{ kind: post | video | article, id }]: what was made of it.
   uses      Json?
   /// admin, cron, or mcp:<client>.

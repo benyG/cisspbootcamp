@@ -1,3 +1,4 @@
+import { UNREADABLE_SOURCE_NOTE, researchSource } from "@/lib/veille/topics";
 import { createHmac } from "node:crypto";
 
 import type { Prisma } from "@prisma/client";
@@ -71,7 +72,7 @@ export async function listLongVideos(take = 20): Promise<LongVideoView[]> {
  * The research and the chapter plan, with the estimate. Costs the research
  * and the plan's writing (a few dimes); nothing else is launched.
  */
-export async function planLongVideo(input: { request?: string; link?: string; topicId?: number; brand?: string; cohortId?: number; minutes: number; orientation?: Orientation; clips?: number; createdBy: string }, now = new Date()): Promise<Result<{ video: LongVideoView }>> {
+export async function planLongVideo(input: { request?: string; link?: string; topicId?: number; brand?: string; cohortId?: number; minutes: number; orientation?: Orientation; clips?: number; createdBy: string }, now = new Date()): Promise<Result<{ video: LongVideoView; warning?: string }>> {
   const topic = input.topicId ? await getTopic(input.topicId) : null;
   if (input.topicId && !topic) return { ok: false, error: `Aucun sujet n°${input.topicId}.` };
   const brandId = input.brand ?? topic?.brandId ?? "cissp";
@@ -81,7 +82,16 @@ export async function planLongVideo(input: { request?: string; link?: string; to
   const prepared = await writingFor(brandId, input.cohortId ?? null);
   if (!prepared.ok) return prepared;
   const w = prepared.w;
-  const researched = await runResearch({ request: request || `Le sujet de la page ${input.link}`, link: input.link ?? null, language: w.language, brand: w.signature, ...(w.brand ? { attribution: { brand: brandId, mission: `brand-${brandId}` } } : {}) }, now);
+  // A topic's source page goes to the research too (EBOS Veille, 18/12), when the page reader can take it.
+  const source = !input.link && topic ? researchSource(topic.sources) : { link: null, mention: null, note: null };
+  const asked = [request, source.mention].filter(Boolean).join(" ").slice(0, 1200);
+  const research = (link: string | null) => runResearch({ request: asked || `Le sujet de la page ${link}`, link, language: w.language, brand: w.signature, ...(w.brand ? { attribution: { brand: brandId, mission: `brand-${brandId}` } } : {}) }, now);
+  let researched = await research(input.link ?? source.link);
+  let sourceNote = source.note;
+  if (!researched.ok && source.link) {
+    researched = await research(null);
+    sourceNote = UNREADABLE_SOURCE_NOTE;
+  }
   if (!researched.ok) return researched;
   const orientation = input.orientation ?? topic?.orientation ?? "light";
   const out = await writeText({
@@ -109,7 +119,7 @@ export async function planLongVideo(input: { request?: string; link?: string; to
     data: { brandId, title: parsed.title, plan: plan as unknown as Prisma.InputJsonValue, research: { ...researched.research, orientation, seconds, cohortId: plan.cohortId } as unknown as Prisma.InputJsonValue, estimate: estimate as unknown as Prisma.InputJsonValue, createdBy: input.createdBy.slice(0, 80) },
   });
   if (topic) await markTopicUsed(topic.id, { kind: "video", id: row.id }, now).catch(() => undefined);
-  return { ok: true, video: (await view(row.id))! };
+  return { ok: true, video: (await view(row.id))!, ...(sourceNote ? { warning: sourceNote } : {}) };
 }
 
 /** Ben (or an agent) changes the plan before the chapters are written: titles, summaries, lengths. */
