@@ -22,7 +22,7 @@ const registerSchema = z.object({
   program: z.enum(PROGRAM_CODES),
   filename: z.string().trim().min(1).max(200),
   pathname: z.string().startsWith("documents/").max(255),
-  audience: z.enum(["participants", "internal"]).default("participants"),
+  audience: z.enum(["participants", "internal", "commercial"]).default("participants"),
 });
 
 /**
@@ -51,6 +51,7 @@ export async function registerDocument(input: z.input<typeof registerSchema>): P
   });
   revalidatePath("/admin/documents");
   revalidatePath("/admin/bibliotheque");
+  revalidatePath("/admin/prospection");
   return { ok: true };
 }
 

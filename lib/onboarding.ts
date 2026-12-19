@@ -87,7 +87,7 @@ function downloadLink(documentId: number, leadId: number): string {
 }
 
 /** The bytes of a stored document: from private storage, or the legacy database column. */
-async function readDocument(file: { content: Uint8Array | null; blobPathname: string | null }): Promise<Buffer | null> {
+export async function readDocument(file: { content: Uint8Array | null; blobPathname: string | null }): Promise<Buffer | null> {
   if (file.content) return Buffer.from(file.content);
   if (!file.blobPathname) return null;
   try {
