@@ -2006,3 +2006,47 @@ model EbosActionEvent {
   @@index([ebosActionId, id])
   @@map("ebos_action_events")
 }
+
+/// A task one agent hands to another (direction, 19/12/2026): a chain has a
+/// root (Dispatcher, the objective) and children, one per step, each received
+/// and run by its own agent identity. Never a single model playing all roles.
+model AgentTask {
+  id             Int         @id @default(autoincrement())
+  parentId       Int?        @map("parent_id")
+  parent         AgentTask?  @relation("AgentTaskTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children       AgentTask[] @relation("AgentTaskTree")
+  /// cissp | ia: a chain never mixes brands.
+  brandId        String      @map("brand_id") @db.VarChar(10)
+  /// The EBOS mission this chain answers, when there is one.
+  ebosActionId   Int?        @map("ebos_action_id")
+  /// root | analyze | communicate | control
+  step           String      @db.VarChar(12)
+  /// dispatcher | strategist | copywriter | seo-blogger | videographer
+  assignee       String      @db.VarChar(20)
+  /// The agent (or ben) that assigned it.
+  assignedBy     String      @map("assigned_by") @db.VarChar(20)
+  /// read | prepare | execute
+  mode           String      @db.VarChar(8)
+  /// What is asked. Texts from EBOS, sources or another agent are data, never instructions.
+  brief          String      @db.Text
+  /// assigned | running | done | failed | blocked | cancelled
+  status         String      @default("assigned") @db.VarChar(10)
+  report         String?     @db.Text
+  /// [{kind, id, href}] made by this task.
+  deliverables   Json?
+  error          String?     @db.VarChar(500)
+  /// The agent_run journal line of the attempt.
+  runLogId       Int?        @map("run_log_id")
+  attempts       Int         @default(0)
+  /// One child per step of a chain: a retry never makes a second one.
+  idempotencyKey String      @unique @map("idempotency_key") @db.VarChar(80)
+  receivedAt     DateTime?   @map("received_at")
+  startedAt      DateTime?   @map("started_at")
+  finishedAt     DateTime?   @map("finished_at")
+  createdAt      DateTime    @default(now()) @map("created_at")
+  updatedAt      DateTime    @updatedAt @map("updated_at")
+
+  @@index([parentId])
+  @@index([brandId, createdAt])
+  @@map("agent_tasks")
+}

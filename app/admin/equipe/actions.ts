@@ -8,6 +8,7 @@ import { agentIdSchema } from "@/lib/agents/profiles";
 import { removeAgentPortrait, saveAgentName, saveAgentPortrait } from "@/lib/agents/profiles-server";
 import { importAgentSkill, restoreAgentSkill } from "@/lib/agents/skill-store-server";
 import { TEAM_MODE_LABEL, isTeamRunner } from "@/lib/agents/team";
+import { advanceChain, cancelChain, startChain } from "@/lib/agents/delegation-server";
 import { runTeamAgent, saveTeamSettings } from "@/lib/agents/team-server";
 
 async function requireAdmin() {
@@ -89,4 +90,28 @@ export async function runTeamNowAction(formData: FormData) {
   const label: Record<string, string> = { off: "Agent arrêté : choisissez Essai ou Actif.", stopped: "Arrêté par les garde-fous ou le budget IA.", running: "Un passage est déjà en cours.", done: "Passage terminé : voir son rapport.", incomplete: "Passage coupé par son plafond : voir son rapport.", failed: "Le passage a échoué.", not_due: "Pas de passage dû." };
   revalidatePath("/admin/equipe");
   return back(label[r.outcome] ?? r.outcome, r.outcome === "done" || r.outcome === "incomplete");
+}
+
+/** Starts a delegation chain (Dispatcher → Strategist → Copywriter → control). Nothing runs yet. */
+export async function startChainAction(formData: FormData) {
+  await requireAdmin();
+  const ebos = Number(formData.get("ebosActionId") ?? 0);
+  const r = await startChain({ brand: formData.get("brand"), objective: formData.get("objective"), mode: formData.get("mode"), ebosActionId: ebos > 0 ? ebos : null }, "ben");
+  revalidatePath("/admin/equipe");
+  return back(r.ok ? `Chaîne n°${r.rootId} lancée : Dispatcher a confié l’analyse à Strategist. Cliquez « Étape suivante ».` : r.error, r.ok);
+}
+
+/** Runs the chain's next step now (one agent, a few minutes). */
+export async function advanceChainAction(formData: FormData) {
+  await requireAdmin();
+  const r = await advanceChain(Number(formData.get("chain") ?? 0)).catch(() => ({ outcome: "failed" as const, message: "L’étape a échoué côté serveur." }));
+  revalidatePath("/admin/equipe");
+  return back(r.message, r.outcome === "advanced" || r.outcome === "complete");
+}
+
+export async function cancelChainAction(formData: FormData) {
+  await requireAdmin();
+  const done = await cancelChain(Number(formData.get("chain") ?? 0));
+  revalidatePath("/admin/equipe");
+  return back(done ? "Chaîne annulée." : "Rien à annuler.", done);
 }
