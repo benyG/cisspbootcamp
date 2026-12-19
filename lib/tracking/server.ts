@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 
 import { prisma } from "@/lib/db";
+import { type GaContext, sendConversion } from "@/lib/ga4/server";
 import { createToken } from "@/lib/tokens";
 import { type EventName, isEventName } from "@/lib/tracking/events";
 
@@ -20,6 +21,8 @@ export type EventInput = {
   label?: string | null;
   country?: string | null;
   utm?: { source?: string | null; medium?: string | null; campaign?: string | null; content?: string | null } | null;
+  /** What Google Analytics needs besides the name, for a conversion (lib/ga4/server.ts). */
+  ga?: GaContext;
 };
 
 const clip = (value: string | null | undefined, max: number) => (value ? value.slice(0, max) : null);
@@ -28,7 +31,8 @@ const clip = (value: string | null | undefined, max: number) => (value ? value.s
  * Records one event. Never throws: measurement must not break a sale, so a
  * database hiccup is logged and swallowed. When the event has a lead but no
  * UTM, the lead's first-touch UTM is copied so attribution survives
- * server-side steps (webhooks carry no cookie).
+ * server-side steps (webhooks carry no cookie). A conversion is then told
+ * to Google Analytics, if the person accepted.
  */
 export async function recordEvent(input: EventInput): Promise<void> {
   if (!isEventName(input.name)) return;
@@ -59,6 +63,7 @@ export async function recordEvent(input: EventInput): Promise<void> {
         utmContent: clip(utm?.content, 120),
       },
     });
+    await sendConversion(input.name, input.ga);
   } catch (error) {
     console.warn("[tracking] événement non enregistré", input.name, error instanceof Error ? error.message : error);
   }

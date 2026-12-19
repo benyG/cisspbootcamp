@@ -89,7 +89,7 @@ export function ServiceCards({ services, tiers, rates, token, chooseBase, choose
                 {service.creditable && <p className="mt-1.5 text-[.78rem] text-muted">Déduite du bootcamp CISSP si vous le rejoignez dans les 90 jours.</p>}
                 <Link
                   href={chooseBase ? `${chooseBase}?code=${service.code}&pays=${country}${token ? `&t=${token}` : ""}` : `/conseil/${service.code}?pays=${country}${token ? `&t=${token}` : ""}`}
-                  onClick={() => track("cta_click", { label: `conseil-${service.code}` })}
+                  onClick={() => track("cta_click", { label: `conseil-${service.code}`, target: `/conseil/${service.code}` })}
                   className="mt-4 inline-flex w-full items-center justify-center rounded-[14px] bg-ink px-5 py-3.5 font-extrabold text-white"
                 >
                   {chooseLabel ?? "Choisir mon créneau →"}

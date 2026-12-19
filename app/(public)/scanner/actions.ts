@@ -18,6 +18,7 @@ import { clearPendingSlot, readPendingSlot } from "@/lib/pending-slot";
 import { isServiceCode } from "@/lib/services";
 import { answersSchema } from "@/lib/scoring";
 import { createToken } from "@/lib/tokens";
+import { firstTouch } from "@/lib/tracking/first-touch";
 import { currentVisitorId, recordServerEvent } from "@/lib/tracking/server";
 
 const contactSchema = z.object({
@@ -97,6 +98,9 @@ export async function submitScanner(raw: SubmissionInput): Promise<SubmissionRes
   // A placeholder until the AI draft lands; the admin shows it as "en cours".
   const placeholder = "Rédaction du message en cours…";
 
+  // The campaign of this address, else the one that first brought the visitor (a home page read before).
+  const origin = utm?.source || utm?.medium || utm?.campaign ? { utmSource: utm.source, utmMedium: utm.medium, utmCampaign: utm.campaign, utmContent: utm.content } : await firstTouch();
+
   const { lead, response } = await prisma.$transaction(async (tx) => {
     const lead = await tx.lead.upsert({
       where: { email: contact.email },
@@ -113,10 +117,7 @@ export async function submitScanner(raw: SubmissionInput): Promise<SubmissionRes
         goals: contact.goals || null,
         consentAt,
         source: "scanner",
-        utmSource: utm?.source,
-        utmMedium: utm?.medium,
-        utmCampaign: utm?.campaign,
-        utmContent: utm?.content,
+        ...origin,
         utmTerm: utm?.term,
         unsubscribeToken: createToken(),
         status: "new",

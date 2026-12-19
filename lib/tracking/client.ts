@@ -1,5 +1,6 @@
 "use client";
 
+import { countClick } from "@/lib/ga4/client";
 import type { EventName } from "@/lib/tracking/events";
 
 /**
@@ -32,8 +33,10 @@ export function rememberUtm(): Utm {
   }
 }
 
-export function track(name: EventName, props: { step?: number; label?: string } = {}): void {
+/** `target`: where a click leads, for Google Analytics only (nothing is sent without consent). */
+export function track(name: EventName, { target, ...props }: { step?: number; label?: string; target?: string } = {}): void {
   try {
+    if (name === "cta_click" || name === "book_click") countClick(target);
     const body = JSON.stringify({ name, ...props, utm: rememberUtm(), path: window.location.pathname });
     if (navigator.sendBeacon) {
       navigator.sendBeacon("/api/track", new Blob([body], { type: "application/json" }));

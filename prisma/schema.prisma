@@ -463,6 +463,8 @@ model Registration {
   /// Promo applied to a card payment in one go (lib/promo.ts): the code, or "LANCEMENT", and the discount in USD cents.
   promoCode                     String?        @map("promo_code") @db.VarChar(24)
   discountUsd                   Int            @default(0) @map("discount_usd")
+  /// The buyer's two random Google Analytics ids, only if they accepted; erased once everything is paid (lib/ga4/server.ts).
+  gaVisit                       String?        @map("ga_visit") @db.VarChar(64)
   /// Balance reminders already e-mailed (lib/installments.ts).
   balanceReminders              Int            @default(0) @map("balance_reminders")
 
@@ -782,6 +784,8 @@ model ServiceOrder {
   /// softly held for pending orders in the meantime.
   requestedStart    DateTime? @map("requested_start")
   requestedTimezone String?   @map("requested_timezone") @db.VarChar(64)
+  /// Same as Registration.gaVisit.
+  gaVisit           String?   @map("ga_visit") @db.VarChar(64)
 
   paidAt                 DateTime?     @map("paid_at")
   /// Set when this order's hour was deducted from a bootcamp registration.

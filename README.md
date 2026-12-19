@@ -70,6 +70,11 @@ client OAuth avec les deux URI de redirection, puis `/admin/parametres/google`
 → **Connecter l'agenda**. Les disponibilités (jours, heures, fuseau) se règlent
 sur la même page.
 
+### Google Analytics (mesure d'audience, une propriété par marque)
+
+Éteint tant que les identifiants sont vides. Brancher, vérifier, arrêter :
+`docs/GOOGLE-ANALYTICS.md`.
+
 ### Stripe
 
 1. Dashboard Stripe → Développeurs → Clés API : `STRIPE_SECRET_KEY` (`sk_live_…`)
