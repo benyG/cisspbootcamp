@@ -14,7 +14,8 @@ import { PRODUCT_SCENE_TYPES } from "@/lib/marketing/motion/product-scenes";
 import { newSeed } from "@/lib/marketing/motion/style";
 
 import { unreachableAssets } from "./assets";
-import { type CostPart, MISSION_STATUS_LABEL, type MissionStatus, type ProductionMission, canTransition, missionCost, missionProblems, numbersOutsideFacts, productionMissionSchema } from "./mission";
+import { declareLater } from "./declare-later";
+import { type CostPart, MISSION_STATUS_LABEL, type MissionStatus, type ProductionMission, assetRefFor, canTransition, missionCost, missionProblems, numbersOutsideFacts, productionMissionSchema } from "./mission";
 import { type MotionProfile, motionProfileSchema } from "./motion-profile";
 
 /**
@@ -62,9 +63,6 @@ const MCP_FORMAT: Record<string, MotionFormat> = { linkedin: "portrait", instagr
 export function formatForMissionChannel(channel: string): MotionFormat {
   return MCP_FORMAT[channel] ?? "vertical";
 }
-
-/** The deliverable's opaque reference here (asset_ref): never a URL, a storage path nor a token. */
-export const assetRefFor = (animationId: number) => `formations:animation/${animationId}`;
 
 const FOLLOW_UP_FIELDS = ["status", "asset_ref", "cost"];
 
@@ -447,7 +445,9 @@ export async function onMissionRenderFailed(animationId: number, error: string):
 /**
  * Ben validated the deliverable: it is the one he saw (same file), and the
  * mission is delivered (awaiting_validation → delivered) with its opaque
- * reference. Nothing is published.
+ * reference. Nothing is published. The video stays here and is then
+ * declared to EBOS's SPG (./declare.ts), after the answer: a SPG that is
+ * down or not configured never holds a delivery back.
  */
 export async function deliverMission(p: { missionId: string; animationId: number; pathname: string }): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
   const row = await prisma.productionMission.findUnique({ where: { missionId: p.missionId } });
@@ -459,5 +459,6 @@ export async function deliverMission(p: { missionId: string; animationId: number
   if (!done.count) return { ok: false, error: "La mission a changé entre-temps : rien n'a été livré." };
   const cost = await saveCost(row.missionId);
   await prisma.actionLog.create({ data: { type: "production_mission_delivered", payload: { missionId: row.missionId, brand: row.targetBrand, animationId: p.animationId } } }).catch(() => undefined);
+  declareLater(p.animationId);
   return { ok: true, message: `Mission ${row.missionId} livrée à ${row.targetBrand} (${assetRefFor(p.animationId)} ; coût : ${cost.unknown ? "inconnu en partie" : `${cost.amount} USD`}). Lien de l'éditeur : ${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/admin/marketing/animations/${p.animationId}` };
 }

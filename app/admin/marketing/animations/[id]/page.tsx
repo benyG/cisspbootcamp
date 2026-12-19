@@ -8,7 +8,8 @@ import { minimaxEnabled } from "@/lib/minimax";
 import { CAMERA_MOVES } from "@/lib/marketing/motion/storyboard";
 import { animationImages, animationKit, animationResearch, expireStaleRenders, getAnimation, headlessRenderEnabled } from "@/lib/marketing/motion/server";
 
-import { addSceneImageAction, editPublicationAction, removeAnimation, updateResearchAction } from "../actions";
+import { addSceneImageAction, declareVideoAction, editPublicationAction, removeAnimation, updateResearchAction } from "../actions";
+import { declarationOf } from "@/lib/production/declare";
 import { PUBLICATION_STATE_LABEL, type Publication } from "@/lib/studio/publication";
 import { publicationOf } from "@/lib/studio/publication-server";
 import { noteLines } from "@/lib/research/research";
@@ -28,7 +29,7 @@ export default async function AnimationPage({ params, searchParams }: { params: 
   const animation = await getAnimation(id, { sync: true });
   if (!animation) notFound();
   const kit = await animationKit(animation);
-  const [images, research, publication] = await Promise.all([animationImages(animation.id), animationResearch(animation.id), publicationOf({ animationId: animation.id }) as Promise<Publication | null>]);
+  const [images, research, publication, declaration] = await Promise.all([animationImages(animation.id), animationResearch(animation.id), publicationOf({ animationId: animation.id }) as Promise<Publication | null>, animation.external ? declarationOf(animation.id) : null]);
   const missionVideo = animation.external && animation.brandVersionId === null;
 
   return (
@@ -42,6 +43,23 @@ export default async function AnimationPage({ params, searchParams }: { params: 
       </p>
       {ok && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{ok}</p>}
       {erreur && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-900">{erreur}</p>}
+      {animation.external && animation.ready && (
+        <section className="mt-6 rounded-xl border border-line bg-white p-4">
+          <h2 className="font-semibold">La vidéo</h2>
+          <video controls preload="metadata" src={`/admin/marketing/animations/${animation.id}/mp4`} className="mt-3 max-h-[70vh] w-full rounded-lg bg-black" />
+          {declaration && (
+            <form action={declareVideoAction} className="mt-3 flex flex-wrap items-center gap-3">
+              <input type="hidden" name="id" value={animation.id} />
+              <p className="min-w-0 flex-1 break-words text-sm text-muted">
+                {declaration.declaredAt ? `Déclarée à EBOS le ${declaration.declaredAt.toISOString().slice(0, 10)}.` : "Pas encore déclarée à EBOS : la marque ne peut pas encore l’utiliser dans ses publications."}
+                {declaration.outdated ? " Elle a été rendue de nouveau depuis : déclarez-la de nouveau." : ""}
+                {declaration.error ? ` Dernier essai : ${declaration.error}` : ""}
+              </p>
+              <button className="rounded-lg border border-line px-4 py-2 text-sm font-semibold">{declaration.declaredAt ? "Déclarer de nouveau" : "Déclarer à EBOS"}</button>
+            </form>
+          )}
+        </section>
+      )}
       {publication && (
         <section className="mt-6 rounded-xl border border-line bg-white p-4">
           <h2 className="font-semibold">Publication · {PUBLICATION_STATE_LABEL[publication.state]}</h2>

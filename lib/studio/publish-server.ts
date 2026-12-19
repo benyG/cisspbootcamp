@@ -3,6 +3,7 @@ import { after } from "next/server";
 import type { Network } from "@/lib/brands/charter";
 import { prisma } from "@/lib/db";
 import { reportIntegrationError } from "@/lib/integration-alerts-server";
+import { declareLater } from "@/lib/production/declare-later";
 import { SocialError, brandConnections, publishOnBrandInstagram, publishOnTikTok, publishOnYouTube } from "@/lib/social/server";
 
 import { type NetworkResult, type Publication, interruptedResult, pendingNetworks, publicationOutcome } from "./publication";
@@ -37,6 +38,8 @@ export async function publishVideo(target: Target, now = new Date()): Promise<{ 
   if (!p.final) return { ok: false, error: "Les textes de publication manquent : préparez-les d'abord." };
   if (!(await claimPublication(target, p, { ...p, state: "validated", at: now.toISOString() }))) return { ok: false, error: "Cette vidéo vient d'être validée." };
   defer(() => deliverPublication(target));
+  // Made for another product's brand: also declared to EBOS, so that product can cite it (a video of our own brands is left out there).
+  if ("animationId" in target) declareLater(target.animationId);
   return { ok: true, message: `Vidéo validée : publication en cours sur ${p.networks.join(", ")}.` };
 }
 

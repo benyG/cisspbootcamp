@@ -1,115 +1,81 @@
-# Formations, consommateur de la SPG et producteur de médias (17/12)
+# Travailler avec EBOS pour les réseaux sociaux : mode d'emploi
 
-Alignement de cette application sur la directive de la direction du 16/12, `docs/EBOS-SPG-CENTRALISATION-2026-12-16.md` (branche `docs/spg-centralisation-2026-12-16`).
+La SPG est le service d'EBOS qui publie sur les réseaux sociaux. Trois règles :
 
-Cette directive prévaut sur les parties fédérées de `docs/EBOS-PUBLICATION-AUDIT-FORMATIONS.md`. Sont abandonnés :
-- le §3.5 : point d'exécution exposé par le produit ;
-- le §3.6 : Buffer côté produit ;
-- l'étape P4 « produit exécutant pour EBOS ».
+- **Formations prépare et envoie, la direction décide.** Pour un compte confié à EBOS, il n'y a aucun accord à donner ici : la direction autorise dans EBOS, « À autoriser », ou coche « Publier sans mon accord » et les publications partent seules.
+- **Les vidéos restent au studio.** Une vidéo faite pour ExamBoot ou CTFFactory n'est ni envoyée ni copiée. Le studio la déclare à EBOS, la marque la cite dans sa publication, et EBOS vient lire le fichier ici au moment de publier.
+- **Les blogs ne passent pas par EBOS.** Un article se valide et se publie dans cette application.
 
-## 1. Rôle de cette application
+## Livrer une vidéo à un autre produit
 
-- **Studio de production** : il livre le média et ses métadonnées. Il ne publie jamais une mission inter-marques : `missionBound`, dans `lib/studio/publication-server.ts`, reste inchangé, et `publishes: false` reste inscrit au catalogue EBOS.
-- **Publication locale historique** : les connecteurs de cette application (LinkedIn, Meta, YouTube et TikTok par marque) restent utilisables pour ses propres marques (cissp, ia). Cela passe par le registre local et l'interrupteur de chaque compte.
-- **Publication déléguée** : elle est exécutée par la SPG seule. Cette application choisira une destination parmi les comptes que la SPG autorise pour la marque, puis lui remettra la cible. Aucun rappel au produit n'est nécessaire pour publier. **Ce mode n'est pas activé.**
+1. Ouvrez Admin › Prise MCP › Demandes. La vidéo rendue y attend, sous « Livraison d'une vidéo à une autre marque ».
+2. Regardez la vidéo, puis cliquez « Valider ».
+3. La mission passe à « Livrée » et la vidéo est déclarée à EBOS dans la foulée.
+4. Pour le vérifier, ouvrez la page de la vidéo (Marketing › Animation, puis la vidéo). Le cadre « La vidéo » indique « Déclarée à EBOS le … ».
 
-## 2. Ce qui a changé dans #207
+Une vidéo faite pour une marque enregistrée, sans mission, suit le même chemin : elle est déclarée quand vous validez sa publication dans Demandes.
 
-| Avant (étape 1 du 16/12) | Maintenant |
+## Déclarer une vidéo à la main, ou de nouveau
+
+À faire si la page de la vidéo indique « Pas encore déclarée à EBOS », ou si la vidéo a été rendue de nouveau.
+
+1. Ouvrez la page de la vidéo.
+2. Dans le cadre « La vidéo », cliquez « Déclarer à EBOS », ou « Déclarer de nouveau ».
+3. Si la déclaration n'aboutit pas, la raison s'affiche. Corrigez-la avec le tableau ci-dessous, puis cliquez de nouveau.
+
+Vous pouvez déclarer la même vidéo plusieurs fois : EBOS garde une seule fiche, à jour.
+
+Sans action de votre part, l'application déclare aussi les vidéos déjà validées qu'EBOS ne connaît pas, y compris les plus anciennes : trois par passage, et une nouvelle tentative par jour pour celles qui n'ont pas abouti. Cette reprise suit l'automatisation « Publications programmées » (Garde-fous) : en pause, seul le bouton déclare.
+
+| Message affiché | Quoi faire |
 |---|---|
-| Registre présenté comme registre des comptes de publication | **Registre local** : connexions historiques de cette application uniquement |
-| Colonne `buffer_channel_id` (« un canal Buffer par compte physique »), fournisseur `buffer` | Supprimés : Buffer, ses emplacements et ses quotas appartiennent à la SPG (migration `20261217110000_publishing_registry_local_only`) |
-| Modes `delegated` et `hybrid` refusés « en attendant les contrats » | Interrupteur par compte : `local` (connecteur historique), `delegated` ou `hybrid` (SPG seule, **jamais de repli local**), `disabled` (rien). Une seule autorité d'exécution à la fois |
-| — | **Connecteur arrêté** : aucune publication locale sur un réseau dont ce déploiement n'a pas la clé d'application (`lib/publishing/connectors.ts`) |
-| Autorisations des marques décidées ici pour tout compte | Ici, uniquement pour les comptes **locaux**. Celles des comptes délégués sont lues depuis la SPG, sans copie qui fasse autorité |
-| — | Client SPG consommateur (`lib/publishing/spg.ts`) : interface, client simulé, clé d'idempotence EBOS. `spgClient()` renvoie `null` : non activé |
+| Liaison avec EBOS non configurée | Suivez « Relier Formations à EBOS » ci-dessous |
+| Révision 12 ou plus attendue | Installez la dernière version d'EBOS, puis déclarez de nouveau |
+| `view_url` : page du site déclaré dans `media_sources` | Dans EBOS, l'adresse des médias de Formations doit avoir exactement le même hôte que `NEXT_PUBLIC_APP_URL` (avec ou sans `www.`) |
+| `brand_id` : marque inconnue | Ajoutez d'abord le produit et sa marque dans EBOS |
+| Le MP4 est introuvable dans le stockage | Relancez le rendu de la vidéo, puis déclarez-la de nouveau |
+| SPG injoignable | Attendez quelques minutes et cliquez de nouveau |
 
-**Aiguillage**, dans `lib/publishing/port.ts` et `lib/publishing/gate.ts`, appelé juste avant chaque connecteur par :
-- `publishDuePosts` (`lib/marketing/schedule.ts`) ;
-- `deliverPublication` (`lib/studio/publish-server.ts`).
+## Voir la vidéo avant de l'autoriser
 
-| Interrupteur du compte | Effet |
+1. Dans EBOS, « À autoriser », cliquez « Voir la vidéo ».
+2. La page de la vidéo s'ouvre dans le studio. Si besoin, connectez-vous avec votre compte Google habituel.
+3. Lisez la vidéo, puis revenez dans EBOS pour autoriser la publication.
+
+## Confier un post de CISSP Bootcamp ou de Bâtisseur IA à EBOS
+
+1. Programmez le post comme d'habitude (Marketing, choix du jour).
+2. Le jour venu, si le compte du réseau est confié à EBOS, l'application lui envoie le post. Elle ne publie rien elle-même.
+3. La direction l'autorise dans EBOS, « À autoriser ». Si « Publier sans mon accord » est coché pour Formations, il part seul.
+4. Le post passe à « publié » quand EBOS confirme. S'il n'est pas parti, la raison est notée sur le post.
+
+Un compte resté en mode « Local » (Admin › Marques › Registre des comptes de publication) continue de publier depuis cette application.
+
+Les vidéos publiées directement par le studio (YouTube, TikTok) ne partent pas sur un compte confié à EBOS : passez par un post programmé.
+
+## Relier Formations à EBOS
+
+1. Dans EBOS, créez l'accès de Formations (rôle `product`, produit `formations`) et copiez son jeton.
+2. Dans Vercel, variables du projet, saisissez-le directement. Ne le collez jamais dans une conversation ni dans le dépôt.
+   - `SPG_URL` : l'adresse de la SPG, en https ;
+   - `SPG_TOKEN` : le jeton.
+3. Dans EBOS, déclarez l'adresse des médias de Formations : `<NEXT_PUBLIC_APP_URL>/api/spg/media`, adressage `ref_query`, types `video/mp4`, `image/png` et `application/pdf`.
+4. Créez un jeton de lecture pour la SPG. Donnez le jeton à EBOS et mettez son empreinte sha256 dans Vercel, `SPG_MEDIA_TOKEN_SHA256`.
+5. Pour les posts de CISSP Bootcamp et de Bâtisseur IA, ajoutez les valeurs lues dans EBOS : `SPG_POLICY_ID`, `SPG_POLICY_VERSION` et `SPG_CAMPAIGNS` (une campagne par marque).
+6. Redéployez, puis déclarez une vidéo livrée pour vérifier la liaison.
+
+## Repères pour le développement
+
+| Sujet | Où |
 |---|---|
-| Compte absent du registre | **Migration explicite** : la passerelle inscrit d'abord les comptes connectés et leurs usages d'avant le registre comme autorisations « proposées » (visibles, journalisées, refusables par Ben), puis décide d'après le registre. Compte toujours inconnu : refus |
-| Registre illisible (base injoignable, table absente) | **Refus certain** (fail-closed) : aucune publication sans le contrôle du registre |
-| `local` | Connecteur historique, sauf si Ben a refusé la marque, si le compte est déconnecté ou si le connecteur est arrêté |
-| `delegated`, `hybrid` | SPG seule. Tant qu'elle n'est pas activée : refus certain, rien ne part, **aucun repli local** |
-| `disabled` | Refus certain, rien ne part |
+| Client de la SPG (comptes, missions, résultats, déclaration) | `lib/publishing/spg.ts` |
+| Envoi d'un post programmé | `lib/publishing/spg-post.ts`, `lib/marketing/schedule.ts` |
+| Choix entre connecteur local et SPG | `lib/publishing/port.ts`, `lib/publishing/gate.ts` |
+| Déclaration d'une vidéo et reprise | `lib/production/declare.ts`, `app/api/cron/posts/route.ts` |
+| Lecture d'un média par la SPG | `app/api/spg/media/route.ts` |
+| Contrats d'EBOS épinglés | `contracts/ebos/publication/` (`PIN.json`) |
+| Journal | `actions_log` : `spg_production_declared`, `spg_production_declare_failed` (avec la raison) |
 
-Un refus est un échec **certain** : rien n'est envoyé, il n'est jamais noté « incertain » et la raison est notée. Seule la route `local` appelle un connecteur.
-
-## 3. Code réutilisable des adaptateurs, pour l'équipe EBOS
-
-Il s'agit de références de code source, **sans service distant et sans secret**. Les jetons restent scellés dans la base de cette application. La SPG gardera les siens.
-
-| Réseau / fonction | Fichier | Fonctions | Tests |
-|---|---|---|---|
-| LinkedIn (profil membre, `w_member_social`) | `lib/linkedin.ts` | `linkedinConsentUrl`, `connectLinkedin`, `publishOnLinkedin` (texte, image, vidéo, document PDF), `toLittleText` | `tests/linkedin.test.ts` |
-| Rappel OAuth LinkedIn | `app/api/linkedin/callback/route.ts` | état et vérification du retour | — |
-| Meta : Page Facebook et Instagram | `lib/meta.ts` | `metaConsentUrl`, `metaPagesFromCode`, `pickPage`, `connectMeta`, `publishOnFacebook` (`/feed`, `/photos`, `/videos`), `publishOnInstagram` (image, Reel, médias par lien signé) | `tests/meta.test.ts` |
-| Rappel OAuth Meta | `app/api/meta/callback/route.ts` | — | — |
-| YouTube (Shorts et longues, envoi résumable) | `lib/social/server.ts` | `publishOnYouTube` | `tests/studio-social.test.ts` |
-| Métadonnées YouTube | `lib/social/networks.ts` | `youtubeMetadata` (titre ≤ 100, description ≤ 5000 octets, catégorie) | `tests/studio-social.test.ts` |
-| TikTok (Direct Post `PULL_FROM_URL`) | `lib/social/server.ts`, `lib/social/networks.ts` | `publishOnTikTok`, `tiktokPrivacy`, `tiktokPostBody` | `tests/studio-social.test.ts` |
-| OAuth par marque (YouTube, TikTok, Instagram) | `lib/social/networks.ts`, `lib/social/server.ts`, `app/api/social/[network]/callback/route.ts` | `consentUrl`, `makeState` et `brandOfState` (marque dans l'état), `connect`, renouvellement d'accès | `tests/social-tokens.test.ts`, `tests/studio-social.test.ts` |
-| Jetons scellés | `lib/crypto.ts` | `encrypt` et `decrypt` (AES-GCM, clé hors dépôt) | `tests/crypto.test.ts`, `tests/tokens.test.ts` |
-| Erreur certaine ou incertaine | `lib/social/server.ts` | `SocialError(message, definite)` | `tests/studio-social.test.ts` |
-| Réclamation atomique et « aucune relance à l'aveugle » | `lib/studio/publication.ts`, `lib/studio/publish-server.ts`, `lib/marketing/schedule.ts` | `publicationOutcome`, `pendingNetworks`, `interruptedResult`, préfixe `UNCERTAIN_PREFIX` | `tests/studio-social.test.ts`, `tests/marketing-schedule.test.ts` |
-
-Ces connecteurs n'ont **aucune publication réelle observée sur 90 jours** (audit du 16/12, §2.1). Ils sont codés et testés, pas prouvés en production.
-
-## 4. Impacts de migration
-
-- Les migrations sont **additives**, puis une suppression de colonne sur une table pas encore en production :
-  - `20261217100000_publishing_registry` : tables `publishing_accounts` et `publishing_grants` ;
-  - `20261217110000_publishing_registry_local_only` : suppression de `buffer_channel_id` et de son index unique.
-- **Production** : les deux migrations y sont appliquées depuis la fusion de #213 (journal de build du déploiement `2dc5835`). Aucune donnée existante n'a été touchée.
-- **Base de prévisualisation isolée** : elle a déjà les tables (ancienne étape 1). La nouvelle migration y retire la colonne : vérifié sur MariaDB.
-- **Politique de migration (17/12)** : aucun passage implicite. À la première publication sur un compte absent du registre, `syncRegistry()` l'inscrit. Les usages légitimes d'avant le registre deviennent des autorisations « proposées » (CISSP et Bâtisseur IA sur les comptes de la plateforme, y compris le repli Instagram de CISSP ; chaque marque sur ses propres comptes). Ben les voit dans Admin › Marques et peut les refuser. Un refus n'est jamais écrasé par une synchronisation.
-- **Fail-closed** : un registre illisible refuse toute publication, ce qui empêche tout contournement d'un refus ou d'une autorisation. Conséquence : si la base ne répond pas, les posts programmés passent en échec certain, avec la raison et une alerte à Ben, comme tout échec, sans jamais être notés « incertains ».
-- **Retour arrière** : revenir au commit précédent de ce port, sans changer de schéma.
-- **Bascule vers la SPG** (plus tard, autorisée par la direction) : compte par compte, `local` → `delegated`. Elle exige un rapprochement préalable des publications en cours. La SPG garde le journal et les résultats.
-
-## 5. Contrats épinglés et client réel (17/12)
-
-- **Contrats** : `contracts/ebos/publication/` est une copie exacte de `contracts/publication/` d'EBOS, **révision 4 du verrou**, au commit `d5645d05` de la branche EBOS `feature/spg-admin` (`PIN.json`). Cette branche n'est pas encore fusionnée dans main d'EBOS : il faudra ré-épingler sur son commit de fusion. La copie contient six schémas, le catalogue 1.1.0, le contrat d'API `spg-api.v1.openapi.json` 1.1.0, `publication.lock.json`, `reuse.lock.json`, les soumissions d'exemple par marque (`examples/consumers/`), et les exemples valides et invalides de missions. Les schémas sont inchangés depuis la révision 2. Le test `tests/publishing-spg.test.ts` vérifie chaque empreinte contre le verrou d'EBOS, et que les contrats de production réutilisés sont ceux déjà épinglés ici.
-- **Empreintes** : `content_sha256` et les clés d'idempotence sont recalculés à l'identique sur les trois missions valides d'EBOS. L'exemple invalide `cle-idempotence-fausse` est bien détecté.
-- **Construction** : `buildPublicationMission()` produit une mission `publication-mission.v1` en brouillon (`draft_only`) ou en attente de la revue de Ben (`human_review`). Elle n'est jamais validée ni autorisée dans le document : c'est la SPG qui le fait. La route déclarée est provisoire. La SPG la résout depuis son registre à la soumission, car le produit ne choisit ni le fournisseur ni l'autorité d'exécution. Le mode autonome n'est jamais demandé.
-- **Client HTTP** (`httpSpgClient`, rôle `product`) :
-  - routes appelées : `GET /v1/accounts`, `POST /v1/missions`, `GET /v1/missions[?status=]`, `GET /v1/missions/{id}`, `POST /v1/missions/{id}/validate`, `POST /v1/missions/{id}/cancel`, `GET /v1/missions/{id}/results` ;
-  - routes jamais appelées : ni `authorize`, ni `/v1/admin`. Le client n'a pas ces opérations, et un test le vérifie ;
-  - toute réponse hors contrat est refusée ;
-  - le jeton n'apparaît dans aucune erreur, même si la SPG ou le réseau le renvoyait. Un test le vérifie aussi.
-- **Activation** : `spgClient()` ne renvoie un client que si `SPG_URL` (HTTPS) et `SPG_TOKEN` sont définis. Aucun des deux n'est défini : **rien n'atteint la SPG aujourd'hui**. Aucun appelant n'est encore branché sur le client. Le brancher dans la file de publication est l'étape suivante, après l'accord de la direction.
-- **Publications locales préservées** : ce lot ne change ni l'aiguillage (`lib/publishing/port.ts`), ni le registre local, ni les connecteurs. Un compte en mode `local` continue de publier par le connecteur de Formations, avec son autorisation explicite. La bascule vers la SPG reste compte par compte (section 4).
-
-### Branchement de la publication (18/12)
-
-- Un post programmé dont le compte est servi par la SPG (route `delegated` ou `hybrid`) **n'est plus refusé**. Il est confié à la SPG (`lib/publishing/spg-post.ts`) :
-  1. mission `pub-formations-post-<id>`, au compte que la SPG autorise pour cette marque, ce réseau et ce format ;
-  2. soumission, puis validation avec la décision de programmation de Formations (`formations:post/<id>/scheduled`) ;
-  3. autorisation par la direction dans la SPG.
-- Le post garde la mission (`marketing_posts.spg_mission_id`). Il est noté publié quand la SPG le dit, ou en échec explicite.
-- **Médias (M1)** : `GET /api/spg/media?ref=formations:animation/<id>[/carousel]` ou `formations:image/<id>`. Ils ne sont servis qu'avec le jeton de lecture de la SPG, comparé à son empreinte `SPG_MEDIA_TOKEN_SHA256`. Le point de service est à déclarer par EBOS dans `media_sources`.
-- **Configuration de la direction** : `SPG_POLICY_ID`, `SPG_POLICY_VERSION`, `SPG_CAMPAIGNS` (une campagne par marque). Sans elle, ou sans `SPG_URL` et `SPG_TOKEN`, rien ne part, et la raison est notée sur le post.
-- Les vidéos publiées directement par le studio (YouTube, TikTok) sur un compte confié à la SPG restent refusées. Elles passent par un post programmé.
-
-### Point à régler avec EBOS
-
-Pour la soumission, la SPG exige que la mission cite **sa** politique (`policy_id` et `version`, contrôle `policy_mismatch`) et une campagne de **son** registre (`unknown_campaign`). Le rôle `product` ne peut lire ni l'une ni l'autre : seules les routes `/v1/admin` les exposent. Le client attend donc ces valeurs de la direction, comme données de configuration. L'alternative serait qu'EBOS les expose en lecture au rôle `product`, par exemple dans `GET /v1/accounts` ou dans une route `GET /v1/policy`. Cette décision revient à EBOS.
-
-## 6. État et prochaines actions
-
-| Élément | Niveau |
-|---|---|
-| Registre local, interrupteur, connecteur arrêté, aiguillage | codé, testé, en production (#213) |
-| Contrats de publication | révision 4 épinglée (EBOS `d5645d05`), empreintes et API vérifiées |
-| Client SPG | réel, testé contre un `fetch` simulé ; **non activé** (`SPG_URL` et `SPG_TOKEN` absents) |
-| Mode délégué | **non activé** |
-| Publication réelle | aucune |
-
-Prochaines actions :
-1. **EBOS** : dire comment le produit connaît la politique et les campagnes (point ci-dessus).
-2. **Direction** : autoriser l'intégration. Il faut alors créer l'identité `product` de Formations dans la SPG, puis définir `SPG_URL` et `SPG_TOKEN` dans Vercel. Le jeton se saisit directement dans Vercel, jamais dans une conversation.
-3. **Ici** : brancher la file de publication sur le client pour les comptes `delegated` et `hybrid`, et ajouter le point de service média (M1) et les prérequis F1 à F6 d'EBOS.
-4. **Direction** : bascule de chaque compte, après rapprochement.
+- Une déclaration demande à la SPG la révision 12 du contrat, ou une plus récente. Les autres appels n'ont pas cette exigence.
+- Un compte confié à EBOS ne repasse jamais par le connecteur local, même si la SPG ne répond pas.
+- Pour mettre à jour les contrats : copiez `contracts/publication/` d'EBOS dans `contracts/ebos/publication/`, notez le commit dans `PIN.json`, puis lancez `tests/publishing-spg.test.ts`, qui vérifie chaque empreinte.

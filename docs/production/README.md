@@ -94,7 +94,7 @@ Chaque mission est une ligne de `production_missions` (mission et charte gardée
 
 **Validation avant toute diffusion** :
 1. Une fois le MP4 rendu, une demande « Livraison d'une vidéo à une autre marque » attend Ben dans Admin › Prise MCP › Demandes, et la mission passe à `awaiting_validation`.
-2. À la validation, seul le fichier vu est livré (`delivered`). Si la vidéo a changé, rien n'est livré.
+2. À la validation, seul le fichier vu est livré (`delivered`). Si la vidéo a changé, rien n'est livré. Le fichier reste au studio : la vidéo est déclarée à EBOS, et la marque la cite dans ses publications ([mode d'emploi](../SPG-CONSOMMATEUR-FORMATIONS.md)).
 3. Une demande refusée donne `rejected` ; une demande expirée donne `expired`.
 4. Rien n'est publié sur les canaux de CISSP Bootcamp.
 

@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { isDue } from "@/lib/marketing/schedule";
-import { contentSha256, idempotencyKey, simulatedSpg, type SpgAccount } from "@/lib/publishing/spg";
+import { contentSha256, idempotencyKey, publicationMissionSchema, simulatedSpg, type SpgAccount } from "@/lib/publishing/spg";
 import { handPostToSpg, mediaTokenOk, parseMediaRef, pickSpgAccount, postMission, postOutcome, scheduleDecisionRef, spgPostConfig } from "@/lib/publishing/spg-post";
 
 /** A scheduled post on a SPG-served account is handed to the SPG (18/12); nothing here reaches a network. */
@@ -37,11 +37,37 @@ describe("posts handed to the SPG", () => {
     expect(() => postMission({ post, brandId: "examboot", accountId: "acc-li-cissp", network: "linkedin", media: null, config, now })).toThrow(/campagne/);
   });
 
-  it("is submitted, validated with Formations' scheduling decision, once", async () => {
+  it("is submitted and left to the direction: nothing is validated here", async () => {
     const spg = simulatedSpg(accounts);
-    const r = await handPostToSpg(spg, { post, brandId: "cissp", network: "linkedin", media: null, config, now });
-    expect(r).toEqual({ ok: true, missionId: "pub-formations-post-42" });
+    const validate = vi.spyOn(spg, "validate");
+    const input = { post, brandId: "cissp", network: "linkedin" as const, media: null, config, now };
+    expect(await handPostToSpg(spg, input)).toEqual({ ok: true, missionId: "pub-formations-post-42" });
+    expect(spg.held.get("pub-formations-post-42")).toMatchObject({ status: "awaiting_authorization", validation: { status: "pending", decision_ref: null } });
+    // Sent again, the same post is the same mission.
+    expect(await handPostToSpg(spg, input)).toEqual({ ok: true, missionId: "pub-formations-post-42" });
+    expect(spg.held.size).toBe(1);
+    expect(validate).not.toHaveBeenCalled();
+  });
+
+  it("goes out by itself when the direction gave its agreement in advance", async () => {
+    const spg = simulatedSpg(accounts, {}, { standing: true });
+    const validate = vi.spyOn(spg, "validate");
+    expect(await handPostToSpg(spg, { post, brandId: "cissp", network: "linkedin", media: null, config, now })).toEqual({ ok: true, missionId: "pub-formations-post-42" });
+    const held = spg.held.get("pub-formations-post-42")!;
+    expect(held).toMatchObject({ status: "authorized", review_mode: "autonomous", validation: { status: "not_required" } });
+    // This answer is read by the client, and the post waits for its result.
+    expect(publicationMissionSchema.safeParse(held).success).toBe(true);
+    expect(postOutcome([], held.status)).toEqual({ state: "pending" });
+    expect(validate).not.toHaveBeenCalled();
+  });
+
+  it("still works with a SPG before revision 12, which waits for the validate call", async () => {
+    const spg = simulatedSpg(accounts, {}, { revision: 11 });
+    expect(await handPostToSpg(spg, { post, brandId: "cissp", network: "linkedin", media: null, config, now })).toMatchObject({ ok: true });
     expect(spg.held.get("pub-formations-post-42")).toMatchObject({ status: "awaiting_authorization", validation: { status: "approved", decision_ref: scheduleDecisionRef(42) } });
+  });
+
+  it("stays here when the SPG authorises no account for it", async () => {
     expect(await handPostToSpg(simulatedSpg(accounts), { post, brandId: "ia", network: "linkedin", media: { kind: "image", ref: "formations:image/3", sha256: "a".repeat(64), mediaType: "image/png", alt: "Visuel" }, config, now })).toMatchObject({ ok: false });
   });
 

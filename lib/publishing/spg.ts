@@ -13,11 +13,12 @@ import { canonicalJson } from "@/lib/brand-kit/canonical";
  * Contracts pinned from EBOS (contracts/ebos/publication/PIN.json, commit
  * ff015972): publication-mission.v1 and publication-result.v1. The HTTP API
  * is EBOS's src/ebos_spg/api.py with the "product" role: read accounts,
- * submit, validate, read missions and results. Never authorize, never
- * /v1/admin: authorisation belongs to the direction, in the SPG.
+ * submit, read missions and results, declare the videos the studio made for
+ * another brand. Never authorize, never /v1/admin: the direction alone
+ * decides, in EBOS (direction 19/12); this product has no step of its own.
  *
  * Not activated by default: spgClient() returns a client only when SPG_URL
- * and SPG_TOKEN are both set (neither is set today). The token travels in the
+ * and SPG_TOKEN are both set. The token travels in the
  * Authorization header only and never appears in an error or a result.
  */
 
@@ -155,6 +156,36 @@ export type SpgAccount = z.infer<typeof spgAccountSchema>;
 export const missionSummarySchema = z.object({ mission_id: z.string(), issuing_brand: z.string(), status: z.string(), updated_at: z.string(), note: z.string().nullable() });
 export type SpgMissionSummary = z.infer<typeof missionSummarySchema>;
 
+/** The lock revision that serves POST /v1/productions (spg-api.v1 1.9.0). Only a declaration asks for it. */
+export const PRODUCTIONS_REVISION = 12;
+
+/** What this product reads of GET /v1/health. */
+const healthSchema = z.object({ api: z.string(), contract_revision: z.number().int() });
+
+/** POST /v1/productions (ProductionDeclaration): a deliverable made for a brand, by its reference and fingerprint, never the file. */
+export const productionDeclarationSchema = z
+  .object({
+    asset_ref: z.string().regex(/^formations:[A-Za-z0-9][A-Za-z0-9._/-]{0,158}$/),
+    asset_sha256: sha256,
+    media_type: z.enum(["video/mp4", "image/png", "image/jpeg", "application/pdf"]),
+    brand_id: slug,
+    title: z.string().min(1).max(200),
+    description: z.string().max(1000).nullable(),
+    production_mission_id: missionId.nullable(),
+    /** The studio page where the direction watches the video: https, on the host EBOS registered for this product's media. */
+    view_url: z
+      .string()
+      .max(300)
+      .regex(/^https:\/\/[a-z0-9.-]+\/[A-Za-z0-9._/-]*$/)
+      .nullable(),
+  })
+  .strict();
+export type ProductionDeclaration = z.infer<typeof productionDeclarationSchema>;
+
+/** The declaration as the SPG keeps it: what this product reads back. */
+export const spgProductionSchema = z.object({ studio: z.string(), asset_ref: z.string(), asset_sha256: sha256, brand_id: z.string(), declared_at: z.string() });
+export type SpgProduction = z.infer<typeof spgProductionSchema>;
+
 // ---------------------------------------------------------------------------
 // Fingerprints (EBOS contracts/publication/README.md, ebos_publication.contracts)
 
@@ -200,16 +231,17 @@ export type MissionDraft = {
   source: PublicationMission["source"];
   content: PublicationMission["content"];
   targets: { targetId: string; accountId: string; network: SpgNetwork; format: SpgFormat; scheduledFor: Date | null }[];
-  /** Ben's validation is required; autonomous publication is never requested from this product. */
+  /** human_review: the direction decides, in EBOS; autonomous publication is never requested from this product. */
   reviewMode: "draft_only" | "human_review";
 };
 
 const isoSeconds = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
 
 /**
- * A publication-mission.v1 as this product submits it: a draft or awaiting
- * Ben's review, never validated nor authorised in the document itself (the
- * SPG refuses that), fingerprints computed as the SPG recomputes them.
+ * A publication-mission.v1 as this product submits it: a draft, or a
+ * publication waiting for the direction's decision, never validated nor
+ * authorised in the document itself (only EBOS decides), fingerprints
+ * computed as the SPG recomputes them.
  * Throws with the contract's problems when the draft does not fit it.
  */
 export function buildPublicationMission(draft: MissionDraft): PublicationMission {
@@ -263,18 +295,20 @@ export class SpgError extends Error {
 export interface SpgClient {
   /** GET /v1/accounts: the delegated accounts the SPG lists for this product, with the brands and formats it authorises. */
   accounts(): Promise<SpgAccount[]>;
-  /** POST /v1/missions: submits a draft or a mission awaiting review; the same content twice is accepted once. */
+  /** POST /v1/missions: submits a publication; it comes back awaiting the direction, or authorised when its agreement was given in advance. The same content twice is accepted once. */
   submit(mission: PublicationMission): Promise<PublicationMission>;
   /** GET /v1/missions/{id}: the mission as the SPG holds it (routes resolved, status). */
   mission(missionId: string): Promise<PublicationMission>;
   /** GET /v1/missions[?status=]: this product's missions. */
   missions(status?: string): Promise<SpgMissionSummary[]>;
-  /** POST /v1/missions/{id}/validate: Ben's validation of the exact content (its fingerprint), with the reference of his decision. */
+  /** POST /v1/missions/{id}/validate: the step of a SPG before revision 12. Since then a submitted mission already waits for the direction and this call changes nothing. */
   validate(missionId: string, contentSha: string, decisionRef: string): Promise<PublicationMission>;
   /** POST /v1/missions/{id}/cancel: before the queue only. */
   cancel(missionId: string, decisionRef: string | null): Promise<PublicationMission>;
   /** GET /v1/missions/{id}/results: one publication-result.v1 per attempt. */
   results(missionId: string): Promise<PublicationResult[]>;
+  /** POST /v1/productions: declares a deliverable kept here and made for a brand. Idempotent: the same reference updates its record. Needs revision 12. */
+  declareProduction(production: ProductionDeclaration): Promise<SpgProduction>;
 }
 
 export type SpgFetch = (input: string, init: { method: string; headers: Record<string, string>; body?: string; signal?: AbortSignal }) => Promise<{ status: number; text(): Promise<string> }>;
@@ -348,13 +382,21 @@ export function httpSpgClient(options: { baseUrl: string; token: string; fetchIm
     },
     cancel: async (value, decisionRef) => call("POST", `/v1/missions/${id(value)}/cancel`, publicationMissionSchema, { decision_ref: decisionRef }),
     results: async (value) => call("GET", `/v1/missions/${id(value)}/results`, z.array(publicationResultSchema)),
+    async declareProduction(p) {
+      const parsed = productionDeclarationSchema.safeParse(p);
+      if (!parsed.success) throw new Error(`Déclaration non conforme : ${parsed.error.issues.map((i) => `${i.path.join(".")} ${i.message}`).join(" ; ")}`);
+      const health = await call("GET", "/v1/health", healthSchema);
+      if (health.api !== "spg-api.v1" || health.contract_revision < PRODUCTIONS_REVISION) {
+        throw new SpgError(0, `La SPG installée (${health.api}, révision ${health.contract_revision}) ne reçoit pas encore les vidéos du studio : révision ${PRODUCTIONS_REVISION} ou plus attendue.`);
+      }
+      return call("POST", "/v1/productions", spgProductionSchema, parsed.data);
+    },
   };
 }
 
 /**
  * The live client: only when SPG_URL and SPG_TOKEN are both set in the
- * environment (direction 16/12: integration validated first). Neither is set
- * today, so nothing here reaches the SPG.
+ * environment. Without them nothing here reaches the SPG.
  */
 export function spgClient(env: Record<string, string | undefined> = process.env): SpgClient | null {
   const url = env.SPG_URL?.trim();
@@ -371,9 +413,18 @@ export function spgClient(env: Record<string, string | undefined> = process.env)
  * resolves routes, refuses a brand or a format it does not authorise on an
  * account, recomputes the fingerprints, accepts the same content twice
  * (idempotent) and refuses a changed content under the same mission id.
+ * A submitted publication waits for the direction at once, or is authorised
+ * when its agreement was given in advance (`standing`). `revision` under 12:
+ * a SPG that still waits for the product's validate call.
  */
-export function simulatedSpg(accounts: SpgAccount[], routes: Record<string, PublicationMission["targets"][number]["route"]> = {}): SpgClient & { held: Map<string, PublicationMission> } {
+export function simulatedSpg(
+  accounts: SpgAccount[],
+  routes: Record<string, PublicationMission["targets"][number]["route"]> = {},
+  opts: { standing?: boolean; revision?: number } = {},
+): SpgClient & { held: Map<string, PublicationMission>; declared: Map<string, ProductionDeclaration> } {
   const held = new Map<string, PublicationMission>();
+  const declared = new Map<string, ProductionDeclaration>();
+  const revision = opts.revision ?? PRODUCTIONS_REVISION;
   const get = (mid: string) => {
     const m = held.get(mid);
     if (!m) throw new SpgError(404, `introuvable : ${mid}`);
@@ -381,6 +432,7 @@ export function simulatedSpg(accounts: SpgAccount[], routes: Record<string, Publ
   };
   return {
     held,
+    declared,
     async accounts() {
       return accounts;
     },
@@ -400,8 +452,15 @@ export function simulatedSpg(accounts: SpgAccount[], routes: Record<string, Publ
       }
       const previous = held.get(m.mission_id);
       if (previous) {
-        if (previous.content_sha256 === sha && (previous.status === "draft" || previous.status === "awaiting_review")) return previous;
+        if (previous.content_sha256 === sha && !["rejected", "cancelled", "expired", "failed"].includes(previous.status)) return previous;
         throw new SpgError(409, `${m.mission_id} existe déjà (${previous.status}) : créer une nouvelle mission`);
+      }
+      if (revision >= PRODUCTIONS_REVISION && m.review_mode !== "draft_only" && m.status === "awaiting_review") {
+        const standing = opts.standing === true;
+        if (standing) m.review_mode = "autonomous";
+        m.status = standing ? "authorized" : "awaiting_authorization";
+        m.validation = { status: standing ? "not_required" : "pending", decision_ref: null, validated_content_sha256: null };
+        m.authorization = { ...m.authorization, status: standing ? "authorized" : "requested", decision_ref: standing ? "direction:accord-permanent" : null };
       }
       held.set(m.mission_id, m);
       return m;
@@ -415,8 +474,9 @@ export function simulatedSpg(accounts: SpgAccount[], routes: Record<string, Publ
     async validate(mid, contentSha, decisionRef) {
       const m = get(mid);
       if (m.review_mode === "draft_only") throw new SpgError(409, "draft_only : jamais distribué");
-      if (m.status !== "awaiting_review" && m.status !== "draft") throw new SpgError(409, `${mid} : ${m.status}`);
       if (contentSha !== m.content_sha256) throw new SpgError(409, "empreinte différente du contenu soumis : validation refusée");
+      if (m.status === "awaiting_authorization" || m.status === "authorized") return m;
+      if (m.status !== "awaiting_review" && m.status !== "draft") throw new SpgError(409, `${mid} : ${m.status}`);
       m.validation = { status: "approved", decision_ref: decisionRef, validated_content_sha256: m.content_sha256 };
       m.status = "awaiting_authorization";
       m.authorization = { ...m.authorization, status: "requested" };
@@ -431,6 +491,11 @@ export function simulatedSpg(accounts: SpgAccount[], routes: Record<string, Publ
     async results(mid) {
       get(mid);
       return [];
+    },
+    async declareProduction(input) {
+      const p = productionDeclarationSchema.parse(structuredClone(input));
+      declared.set(p.asset_ref, p);
+      return { studio: "formations", asset_ref: p.asset_ref, asset_sha256: p.asset_sha256, brand_id: p.brand_id, declared_at: "2026-12-19T00:00:00Z" };
     },
   };
 }

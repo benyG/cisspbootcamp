@@ -25,6 +25,8 @@ vi.mock("@/lib/db", () => ({
   },
 }));
 vi.mock("@/lib/publishing/server", () => ({ syncRegistry: vi.fn(async () => undefined) }));
+const later = vi.hoisted(() => ({ declareLater: vi.fn() }));
+vi.mock("@/lib/production/declare-later", () => later);
 vi.mock("@/lib/integration-alerts-server", () => ({ reportIntegrationError: vi.fn(async () => undefined) }));
 vi.mock("@/lib/studio/publication-server", () => ({
   publicationOf: vi.fn(async () => (store.publication ? structuredClone(store.publication) : null)),
@@ -101,6 +103,7 @@ describe("validation = publication", () => {
     const { publishVideo } = await import("@/lib/studio/publish-server");
     const r = await publishVideo({ animationId: 7 });
     expect(r.ok).toBe(true);
+    expect(later.declareLater).toHaveBeenCalledWith(7);
     await vi.waitFor(() => expect(store.publication?.state).toBe("partial"));
     expect(social.youtube).toHaveBeenCalledWith(expect.objectContaining({ brandId: "ctffactory", pathname: "motion/7.mp4", title: "Titre", tags: ["cyber"] }));
     expect(store.publication?.results).toEqual([
