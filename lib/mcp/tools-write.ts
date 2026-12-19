@@ -219,7 +219,7 @@ export const generatePosts = defineTool({
 export const editPost = defineTool({
   name: "edit_post",
   title: "Modifier un post",
-  description: "Remplace le texte d'un post pas encore publié. Le lien suivi du post doit rester dans le texte (sinon ses visites ne sont plus comptées).",
+  description: "Remplace tout le texte d'un post pas encore publié. Lisez-le d'abord avec post_details (texte complet et lienSuivi) : le lien suivi doit rester dans le nouveau texte (sinon ses visites ne sont plus comptées).",
   level: "write",
   input: z.object({ postId: z.number().int().positive(), text: z.string().trim().min(10).max(6000) }),
   run: async ({ postId, text }) => {
