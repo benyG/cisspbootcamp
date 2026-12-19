@@ -1,5 +1,6 @@
 "use client";
 
+import { type Ga4Event, ga4Event } from "@/lib/analytics/ga4";
 import type { EventName } from "@/lib/tracking/events";
 
 /**
@@ -40,6 +41,19 @@ export function track(name: EventName, props: { step?: number; label?: string } 
     } else {
       void fetch("/api/track", { method: "POST", body, headers: { "content-type": "application/json" }, keepalive: true });
     }
+    // The same event to GA4, only when the visitor accepted it (components/analytics/Ga4.tsx).
+    const ga = ga4Event(name, props);
+    if (ga) (window as Window & { __cbGa4?: (e: Ga4Event) => void }).__cbGa4?.(ga);
+  } catch {
+    /* measurement never breaks the page */
+  }
+}
+
+/** An event our server already recorded (a form sent): to GA4 only, when the visitor accepted it. */
+export function ga4Only(name: EventName, props: { label?: string; step?: number } = {}): void {
+  try {
+    const ga = ga4Event(name, props);
+    if (ga) (window as Window & { __cbGa4?: (e: Ga4Event) => void }).__cbGa4?.(ga);
   } catch {
     /* measurement never breaks the page */
   }

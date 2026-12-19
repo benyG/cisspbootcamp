@@ -1,3 +1,5 @@
+import { Ga4Fire } from "@/components/analytics/Ga4";
+import { ga4Event } from "@/lib/analytics/ga4";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -29,6 +31,7 @@ export default async function BookingConfirmedPage({
 
   return (
     <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-5 px-5 py-16">
+      <Ga4Fire onceKey={`booking:${booking.id}`} event={ga4Event("booking_done", { label: booking.kind })!} />
       <p className="text-sm font-semibold tracking-wide text-[var(--color-accent)] uppercase">{booking.kind === "consulting" ? "Séance de conseil réservée" : "C'est réservé"}</p>
       <h1 className="text-3xl font-bold text-balance">
         {booking.lead.firstName}, à {formatWhen(booking.startsAt, booking.timezone)}.

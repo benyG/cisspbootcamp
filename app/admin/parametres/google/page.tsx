@@ -95,7 +95,7 @@ export default async function GoogleSettingsPage({
           à la connexion Google, avec le compte qui gère les propriétés des deux domaines. L&apos;agenda et Drive restent connectés.
         </p>
         <form action={startGoogleSearchConsoleConnect} className="mt-4">
-          <button type="submit" className={primary}>{credential ? "Ajouter l’accès Search Console" : "Connecter Google et la Search Console"}</button>
+          <button type="submit" className={primary}>{credential ? "Ajouter l’accès Search Console et Google Analytics" : "Connecter Google, la Search Console et Google Analytics"}</button>
         </form>
       </section>
 

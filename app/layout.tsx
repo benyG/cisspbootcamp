@@ -3,7 +3,10 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { type ReactNode, Suspense } from "react";
 
+import { Ga4 } from "@/components/analytics/Ga4";
 import { ActivityFeedback } from "@/components/ui/ActivityFeedback";
+import { measurementId } from "@/lib/analytics/ga4";
+import { iaDomain } from "@/lib/ia-domain";
 import { CISSP_HOME_DESCRIPTION, CISSP_HOME_TITLE, CISSP_SHARE_TITLE } from "@/lib/seo";
 
 import "./globals.css";
@@ -63,6 +66,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         </Suspense>
         {/* Cookieless page-view counting; no personal data leaves the browser. */}
         <Analytics />
+        {/* GA4, one property per brand, only after the visitor accepts (docs/GA4.md). */}
+        <Ga4 ids={{ cissp: measurementId(process.env.NEXT_PUBLIC_GA4_ID_CISSP), ia: measurementId(process.env.NEXT_PUBLIC_GA4_ID_IA) }} iaDomain={iaDomain()} />
       </body>
     </html>
   );
