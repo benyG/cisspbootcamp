@@ -78,7 +78,7 @@ export function videographerGuard(mode: TeamMode, tool: string, args: unknown): 
 }
 
 /** Copywriter calls that cost AI writing: how many a run may make. */
-export const COPYWRITER_QUOTAS: Record<string, number> = { suggest_post_topics: 2, generate_posts: 2, catch_up_drafts: 1, draft_followup: 6, request_email: 6, request_linkedin_publish: 2 };
+export const COPYWRITER_QUOTAS: Record<string, number> = { suggest_post_topics: 2, generate_posts: 2, catch_up_drafts: 1, draft_followup: 6, request_email: 6, request_linkedin_publish: 2, request_prospect_email: 3 };
 
 /**
  * Why the Copywriter may not make this call, or null. It has ChatGPT write
