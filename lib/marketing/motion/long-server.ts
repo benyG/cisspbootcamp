@@ -1,4 +1,5 @@
 import { UNREADABLE_SOURCE_NOTE, researchSource } from "@/lib/veille/topics";
+import { cohortCampaign, recordTopicUse, topicBrandMismatch } from "@/lib/veille/usage";
 import { createHmac } from "node:crypto";
 
 import type { Prisma } from "@prisma/client";
@@ -10,7 +11,7 @@ import { notesForWriter } from "@/lib/research/research";
 import { runResearch } from "@/lib/research/server";
 import { gateSpend } from "@/lib/studio/budget-server";
 import { safeEquals } from "@/lib/tokens";
-import { getTopic, markTopicUsed } from "@/lib/topics/server";
+import { getTopic } from "@/lib/topics/server";
 import type { Orientation } from "@/lib/topics/topics";
 import { orientationRule } from "@/lib/research/research";
 
@@ -75,6 +76,8 @@ export async function listLongVideos(take = 20): Promise<LongVideoView[]> {
 export async function planLongVideo(input: { request?: string; link?: string; topicId?: number; brand?: string; cohortId?: number; minutes: number; orientation?: Orientation; clips?: number; createdBy: string }, now = new Date()): Promise<Result<{ video: LongVideoView; warning?: string }>> {
   const topic = input.topicId ? await getTopic(input.topicId) : null;
   if (input.topicId && !topic) return { ok: false, error: `Aucun sujet n°${input.topicId}.` };
+  const mismatch = topic ? await topicBrandMismatch(topic.brandId, { brand: input.brand, cohortId: input.cohortId }) : null;
+  if (mismatch) return { ok: false, error: mismatch };
   const brandId = input.brand ?? topic?.brandId ?? "cissp";
   const request = (input.request?.trim() || (topic ? `${topic.title}. ${topic.angle}` : "")).slice(0, 1200);
   if (!request && !input.link) return { ok: false, error: "Donnez une phrase, un lien ou un sujet de la banque." };
@@ -118,7 +121,7 @@ export async function planLongVideo(input: { request?: string; link?: string; to
   const row = await prisma.longVideo.create({
     data: { brandId, title: parsed.title, plan: plan as unknown as Prisma.InputJsonValue, research: { ...researched.research, orientation, seconds, cohortId: plan.cohortId } as unknown as Prisma.InputJsonValue, estimate: estimate as unknown as Prisma.InputJsonValue, createdBy: input.createdBy.slice(0, 80) },
   });
-  if (topic) await markTopicUsed(topic.id, { kind: "video", id: row.id }, now).catch(() => undefined);
+  if (topic) await recordTopicUse({ topicId: topic.id, brandId: topic.brandId, format: "video", campaign: cohortCampaign(input.cohortId), kind: "long_video", refId: row.id }, now).catch(() => undefined);
   return { ok: true, video: (await view(row.id))!, ...(sourceNote ? { warning: sourceNote } : {}) };
 }
 
