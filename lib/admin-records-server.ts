@@ -164,6 +164,7 @@ export async function eraseLead(leadId: number, now = new Date()): Promise<"dele
     prisma.booking.deleteMany({ where: { leadId, serviceOrderId: null } }),
     prisma.registration.deleteMany({ where: { leadId, status: { not: "paid" } } }),
     prisma.serviceOrder.deleteMany({ where: { leadId, status: { not: "paid" } } }),
+    prisma.registration.updateMany({ where: { leadId }, data: { gaVisit: null } }),
     // Company requests: unpaid ones go; a paid deposit keeps the organisation (receipt), not the person.
     prisma.enterpriseRequest.deleteMany({ where: { leadId, depositPaidAt: null } }),
     prisma.enterpriseRequest.updateMany({ where: { leadId }, data: { contactName: "Personne supprimée", jobTitle: null, email: `supprime-${leadId}@anonyme.invalid`, need: null, note: null } }),

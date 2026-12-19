@@ -10,6 +10,7 @@ import { firstDueUsd } from "@/lib/installments";
 import { startRegistration } from "@/lib/registration";
 import { COUNTRIES } from "@/lib/scanner/questions";
 import { createToken } from "@/lib/tokens";
+import { firstTouch } from "@/lib/tracking/first-touch";
 import { recordServerEvent } from "@/lib/tracking/server";
 
 /**
@@ -61,7 +62,7 @@ async function resolveLead(data: z.infer<typeof contactSchema>, opts: CheckoutOp
   const tier = resolveTierCode(data.pays, tiers.map((t) => ({ code: t.code, countries: Array.isArray(t.countries) ? (t.countries as string[]) : [] })));
   const lead = await prisma.lead.upsert({
     where: { email: data.email },
-    create: { firstName: data.firstName, lastName: data.lastName, email: data.email, whatsapp: data.whatsapp || null, country: data.pays, tier, consentAt: new Date(), source: opts.source, unsubscribeToken: createToken() },
+    create: { firstName: data.firstName, lastName: data.lastName, email: data.email, whatsapp: data.whatsapp || null, country: data.pays, tier, consentAt: new Date(), source: opts.source, ...(await firstTouch()), unsubscribeToken: createToken() },
     update: { firstName: data.firstName, lastName: data.lastName, whatsapp: data.whatsapp || undefined, country: data.pays, tier, consentAt: new Date(), unsubscribedAt: null },
   });
   return { leadId: lead.id };

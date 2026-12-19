@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+
+import { ConsentChoice } from "@/components/tracking/GoogleAnalytics";
+import { gaSite } from "@/lib/ga4/site";
 import { cisspMeta } from "@/lib/seo";
 
 export const metadata: Metadata = cisspMeta({
@@ -12,6 +15,8 @@ export const metadata: Metadata = cisspMeta({
  * reviewed before the first European or Canadian prospect signs up.
  */
 export default function PrivacyPage() {
+  // Described as soon as a property is set, and not before (docs/GOOGLE-ANALYTICS.md).
+  const ga = gaSite();
   return (
     <main className="mx-auto w-full max-w-xl flex-1 px-5 py-10 [&_h1]:text-3xl [&_h1]:font-bold [&_h2]:mt-8 [&_h2]:text-xl [&_h2]:font-semibold [&_p]:mt-3 [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:pl-5 [&_li]:mt-1">
       <h1>Politique de confidentialité</h1>
@@ -32,8 +37,21 @@ export default function PrivacyPage() {
         <li>La date de votre consentement ;</li>
         <li>Si vous réservez un appel : le créneau choisi et votre fuseau horaire ;</li>
         <li>Si vous vous inscrivez : le montant, le moyen de paiement et la référence de transaction. Aucun numéro de carte ne transite par ce site.</li>
-        <li>Des statistiques de fréquentation anonymes (pages vues, pays, type d&apos;appareil) via Vercel Analytics, sans cookie ni identifiant personnel.</li>
-        <li>Une mesure du parcours sur ce site (page vue, questionnaire commencé, résultat consulté…) enregistrée sur nos propres serveurs, sans tiers, à l&apos;aide d&apos;un cookie technique aléatoire valable 90 jours qui ne contient aucune donnée personnelle. Il sert uniquement à améliorer le site.</li>
+        <li>Des statistiques de fréquentation anonymes (pages vues, pays, type d&apos;appareil) via Vercel Analytics. Cette mesure-là ne dépose aucun cookie.</li>
+        <li>Une mesure du parcours sur ce site (page vue, questionnaire commencé, résultat consulté…) enregistrée sur nos propres serveurs, à l&apos;aide d&apos;un cookie technique aléatoire valable 90 jours qui ne contient aucune donnée personnelle. Il sert uniquement à améliorer le site.</li>
+        {ga && (
+          <li>
+            Seulement si vous acceptez, une mesure d&apos;audience avec Google Analytics 4 sur nos pages publiques : pages
+            vues, campagne qui vous a amené, type d&apos;appareil, localisation approximative, et les étapes franchies
+            (diagnostic ou demande envoyés, rendez-vous réservé, paiement confirmé avec son montant). Google ne reçoit
+            jamais de notre part votre nom, votre e-mail, vos réponses ni vos liens personnels, et rien ne sert à la publicité.
+            Google dépose des cookies valables 13 mois au plus et traite ces données, y compris aux États-Unis ; elles y sont
+            gardées 14 mois. Si vous commandez, deux identifiants de visite aléatoires restent avec votre commande jusqu&apos;à
+            son paiement complet, puis sont effacés. Votre réponse est retenue 180 jours dans un cookie. Le signal « Global Privacy
+            Control » d&apos;un navigateur vaut refus.
+            <ConsentChoice site={ga} />
+          </li>
+        )}
       </ul>
       <h2>Pourquoi</h2>
       <p>
@@ -47,7 +65,7 @@ export default function PrivacyPage() {
         Ben seul pour les bootcamps CISSP et CC, l&apos;équipe ExamBoot pour le
         Bâtisseur IA, et les prestataires techniques nécessaires au service : l&apos;hébergeur
         du site et de la base de données, le service d&apos;envoi d&apos;e-mails,
-        Google Calendar pour les rendez-vous, Stripe pour les paiements par carte.
+        Google Calendar pour les rendez-vous, Stripe pour les paiements par carte{ga ? ", et Google Analytics si vous avez accepté la mesure d’audience" : ""}.
       </p>
       <h2>Combien de temps</h2>
       <p>
