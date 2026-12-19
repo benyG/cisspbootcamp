@@ -1828,6 +1828,7 @@
       "tool_name": "marketing_posts",
       "related_tools": [
         "edit_post",
+        "post_details",
         "animations",
         "brands",
         "topics",
