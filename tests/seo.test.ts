@@ -1,5 +1,5 @@
-import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 
 import { describe, expect, it, vi } from "vitest";
 
@@ -40,6 +40,21 @@ describe("métadonnées des pages (audit SEO, 11/12)", () => {
     const m = iaMeta({ title: "T", description: "D", path: "/diagnostic" });
     expect(m.openGraph).not.toHaveProperty("images");
     expect(m.openGraph).toMatchObject({ siteName: "Bâtisseur IA", url: "/diagnostic" });
+  });
+
+  it("donne une miniature à chaque page du Bâtisseur IA qui a son propre titre de partage (Ben, 19/12 : /rdv sans image sur WhatsApp)", () => {
+    // A page that sets openGraph replaces the parent's card: it needs its own, unless it passes an image.
+    const pages = (readdirSync(resolve(APP, "ia"), { recursive: true }) as string[]).filter((f) => f.endsWith("page.tsx"));
+    const checked: string[] = [];
+    for (const file of pages) {
+      const source = readFileSync(resolve(APP, "ia", file), "utf8");
+      if (!/openGraph|iaMeta\(/.test(source) || /\bimage:/.test(source)) continue;
+      checked.push(file);
+      for (const card of ["opengraph-image.tsx", "twitter-image.tsx"]) {
+        expect(existsSync(resolve(APP, "ia", dirname(file), card)), `${file} → ${card}`).toBe(true);
+      }
+    }
+    expect(checked).toContain(join("rdv", "page.tsx"));
   });
 
   it("garde le titre et la description de l'accueil dans ce que Google affiche", () => {
