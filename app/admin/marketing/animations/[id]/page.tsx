@@ -53,6 +53,7 @@ export default async function AnimationPage({ params, searchParams }: { params: 
               <p className="min-w-0 flex-1 break-words text-sm text-muted">
                 {declaration.declaredAt ? `Déclarée à EBOS le ${declaration.declaredAt.toISOString().slice(0, 10)}.` : "Pas encore déclarée à EBOS : la marque ne peut pas encore l’utiliser dans ses publications."}
                 {declaration.outdated ? " Elle a été rendue de nouveau depuis : déclarez-la de nouveau." : ""}
+                {declaration.alreadyOn.length ? ` Le studio l’a déjà envoyée sur ${declaration.alreadyOn.join(", ")} : la déclarer permettrait à la marque de la publier une seconde fois.` : ""}
                 {declaration.error ? ` Dernier essai : ${declaration.error}` : ""}
               </p>
               <button className="rounded-lg border border-line px-4 py-2 text-sm font-semibold">{declaration.declaredAt ? "Déclarer de nouveau" : "Déclarer à EBOS"}</button>

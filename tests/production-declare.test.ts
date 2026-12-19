@@ -102,9 +102,16 @@ describe("declaring a delivered video", () => {
   });
 
   it("declares a video of a stored brand once its publication was validated, without a mission", async () => {
-    store.rows.set(8, brandVideo("ctffactory", "validated"));
+    store.rows.set(8, brandVideo("ctffactory", "handed"));
     expect(await declareVideo(8)).toMatchObject({ ok: true });
+    expect(await declarationOf(8)).toMatchObject({ alreadyOn: [] });
     expect(spg.declareProduction).toHaveBeenCalledWith(expect.objectContaining({ brand_id: "ctffactory", production_mission_id: null, description: "Ce que montre la vidéo." }));
+  });
+
+  it("says where the studio once posted it itself, so that declaring it stays Ben's choice", async () => {
+    const video = brandVideo("ctffactory", "partial");
+    store.rows.set(8, { ...video, publication: { ...(video.publication as unknown as object), results: [{ network: "youtube", ok: true }, { network: "tiktok", ok: false, error: "x" }, { network: "instagram", ok: false, uncertain: true }] } });
+    expect(await declarationOf(8)).toMatchObject({ declaredAt: null, alreadyOn: ["youtube", "instagram"] });
   });
 
   it("keeps the description within 1 000 characters", async () => {

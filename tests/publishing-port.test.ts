@@ -101,8 +101,14 @@ describe("the port's gate, on the registry", () => {
   });
 
   it("an account still unknown after the migration is refused: no publication without the registry", async () => {
-    const r = await publishingRoute({ network: "youtube", brandId: "examboot" });
-    expect(r).toMatchObject({ route: "refused", ref: "youtube:examboot", message: expect.stringContaining("absent du registre") });
+    const r = await publishingRoute({ network: "youtube", brandId: "cissp" });
+    expect(r).toMatchObject({ route: "refused", ref: "youtube:cissp", message: expect.stringContaining("absent du registre") });
+  });
+
+  it("another product's brand never goes out from here, whatever account is connected: EBOS publishes it", async () => {
+    db.publishingAccount.findUnique.mockResolvedValue({ ref: "youtube:ctffactory", network: "youtube", owner: "ctffactory", mode: "local", present: true, grants: [] });
+    for (const brandId of ["ctffactory", "examboot", "inconnue"]) expect(await publishingRoute({ network: "youtube", brandId })).toMatchObject({ route: "refused", message: expect.stringContaining("EBOS") });
+    expect(db.publishingAccount.findUnique).not.toHaveBeenCalled();
   });
 
   it("CISSP's Instagram falls back to the platform's account, and Ben's refusal there stops it", async () => {

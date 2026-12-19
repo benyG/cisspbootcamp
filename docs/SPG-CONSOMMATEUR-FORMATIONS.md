@@ -4,6 +4,7 @@ La SPG est le service d'EBOS qui publie sur les réseaux sociaux. Trois règles 
 
 - **Formations prépare et envoie, la direction décide.** Pour un compte confié à EBOS, il n'y a aucun accord à donner ici : la direction autorise dans EBOS, « À autoriser », ou coche « Publier sans mon accord » et les publications partent seules.
 - **Les vidéos restent au studio.** Une vidéo faite pour ExamBoot ou CTFFactory n'est ni envoyée ni copiée. Le studio la déclare à EBOS, la marque la cite dans sa publication, et EBOS vient lire le fichier ici au moment de publier.
+- **Le studio ne publie que pour CISSP Bootcamp et Bâtisseur IA.** Pour ExamBoot, CTFFactory ou toute autre marque, il fabrique la vidéo et la déclare. Il ne l'envoie sur aucun réseau, même si un compte de la marque est encore relié ici.
 - **Les blogs ne passent pas par EBOS.** Un article se valide et se publie dans cette application.
 
 ## Livrer une vidéo à un autre produit
@@ -13,7 +14,15 @@ La SPG est le service d'EBOS qui publie sur les réseaux sociaux. Trois règles 
 3. La mission passe à « Livrée » et la vidéo est déclarée à EBOS dans la foulée.
 4. Pour le vérifier, ouvrez la page de la vidéo (Marketing › Animation, puis la vidéo). Le cadre « La vidéo » indique « Déclarée à EBOS le … ».
 
-Une vidéo faite pour une marque enregistrée, sans mission, suit le même chemin : elle est déclarée quand vous validez sa publication dans Demandes.
+Une vidéo faite pour une marque enregistrée, sans mission, suit le même chemin : elle est déclarée quand vous la validez dans Demandes. Son état devient « confiée à EBOS ».
+
+Une vidéo **longue** faite pour une autre marque ne peut pas encore être lue par EBOS. Téléchargez son MP4 depuis sa page.
+
+## Retirer les comptes d'une autre marque
+
+1. Ouvrez Admin › Marques, puis la marque.
+2. Sous « Comptes de publication », cliquez « Déconnecter » pour chaque compte.
+3. Reliez ces comptes dans EBOS, « Social Gateway ».
 
 ## Déclarer une vidéo à la main, ou de nouveau
 
@@ -25,7 +34,7 @@ Une vidéo faite pour une marque enregistrée, sans mission, suit le même chemi
 
 Vous pouvez déclarer la même vidéo plusieurs fois : EBOS garde une seule fiche, à jour.
 
-Sans action de votre part, l'application déclare aussi les vidéos déjà validées qu'EBOS ne connaît pas, y compris les plus anciennes : trois par passage, et une nouvelle tentative par jour pour celles qui n'ont pas abouti. Cette reprise suit l'automatisation « Publications programmées » (Garde-fous) : en pause, seul le bouton déclare.
+Sans action de votre part, l'application déclare aussi les vidéos déjà validées qu'EBOS ne connaît pas, y compris les plus anciennes, sauf celles que le studio a déjà envoyées lui-même sur un réseau : pour celles-là, la page vous prévient et vous décidez. Elle en traite trois par passage, et une nouvelle tentative par jour pour celles qui n'ont pas abouti. Cette reprise suit l'automatisation « Publications programmées » (Garde-fous) : en pause, seul le bouton déclare.
 
 | Message affiché | Quoi faire |
 |---|---|
@@ -51,7 +60,7 @@ Sans action de votre part, l'application déclare aussi les vidéos déjà valid
 
 Un compte resté en mode « Local » (Admin › Marques › Registre des comptes de publication) continue de publier depuis cette application.
 
-Les vidéos publiées directement par le studio (YouTube, TikTok) ne partent pas sur un compte confié à EBOS : passez par un post programmé.
+Les vidéos de ces deux marques publiées directement par le studio (YouTube, TikTok) ne partent pas sur un compte confié à EBOS : passez par un post programmé.
 
 ## Relier Formations à EBOS
 

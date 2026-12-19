@@ -2,7 +2,9 @@
 
 Mission 2, piste 14. Quand Ben valide une vidéo du studio (Admin › Prise MCP › Demandes, demande « Publier une vidéo du studio »), elle part telle quelle sur chaque réseau que la charte de la marque nomme, **sur les comptes de cette marque**. Rien n'est publié sans cette validation.
 
-Chaque marque connecte ses comptes une fois dans **Admin › Marques › Comptes de publication**. Les jetons sont chiffrés (même clé que Google Agenda, `GOOGLE_TOKEN_ENCRYPTION_KEY`) et renouvelés seuls quand le réseau le permet.
+**CISSP Bootcamp et Bâtisseur IA seulement.** Une vidéo faite pour ExamBoot, CTFFactory ou une autre marque n'est jamais publiée d'ici : elle est déclarée à EBOS, qui publie (voir [SPG-CONSOMMATEUR-FORMATIONS.md](SPG-CONSOMMATEUR-FORMATIONS.md)).
+
+Chacune de ces deux marques connecte ses comptes une fois dans **Admin › Marques › Comptes de publication**. Les jetons sont chiffrés (même clé que Google Agenda, `GOOGLE_TOKEN_ENCRYPTION_KEY`) et renouvelés seuls quand le réseau le permet.
 
 Ce document liste ce qu'il faut configurer côté serveur. La configuration détaillée de chaque application (création, revue des réseaux) sera faite avec Ben.
 
@@ -26,7 +28,7 @@ Ce document liste ce qu'il faut configurer côté serveur. La configuration dét
 1. Même application Meta que la page Facebook (`META_APP_ID` / `META_APP_SECRET`, voir `SETUP-META.md`).
 2. Ajouter l'URI de redirection `https://www.cisspbootcamp.online/api/social/instagram/callback`.
 3. Le compte Instagram de la marque doit être **professionnel** et lié à une Page Facebook dont Ben est administrateur.
-4. CISSP Bootcamp publie par défaut avec la Page déjà connectée dans Paramètres › Meta ; une autre marque doit connecter son propre compte.
+4. CISSP Bootcamp publie par défaut avec la Page déjà connectée dans Paramètres › Meta ; Bâtisseur IA peut connecter son propre compte.
 
 ## Ce qui se passe à la validation
 

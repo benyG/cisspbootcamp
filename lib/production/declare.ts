@@ -26,11 +26,11 @@ const RETRY_HOURS = 24;
 const PER_PASS = 3;
 
 /** The states a studio publication only reaches after Ben's validation. */
-const VALIDATED: PublicationState[] = ["validated", "publishing", "published", "partial", "failed"];
+const VALIDATED: PublicationState[] = ["validated", "publishing", "published", "partial", "failed", "handed"];
 /** Our own brands cite their media freely: nothing to declare. */
 const OWN_BRANDS = CATALOG.brands.filter((b) => b.owner_product === "formations").map((b) => b.brand_id);
 
-type Deliverable = { animationId: number; pathname: string; renderedAt: Date | null; brand: string; title: string; description: string | null; missionId: string | null };
+type Deliverable = { animationId: number; pathname: string; renderedAt: Date | null; brand: string; title: string; description: string | null; missionId: string | null; alreadyOn: string[] };
 
 /** Cut to the SPG's limit, never in the middle of a character. */
 const cut = (text: string, max: number) => text.slice(0, max).replace(/[\uD800-\uDBFF]$/, "");
@@ -65,7 +65,7 @@ async function deliverableOf(animationId: number): Promise<{ ok: true; video: De
   const about = (brief ? `${brief.objective} Public : ${brief.audience}. Canal : ${brief.channel}.` : (publication?.final?.youtube ?? "")).trim();
   return {
     ok: true,
-    video: { animationId, pathname: row.blobPathname, renderedAt: row.renderedAt, brand, title: cut(row.title.trim(), 200) || `Vidéo n°${animationId}`, description: cut(about, 1000) || null, missionId: row.mission?.missionId ?? null },
+    video: { animationId, pathname: row.blobPathname, renderedAt: row.renderedAt, brand, title: cut(row.title.trim(), 200) || `Vidéo n°${animationId}`, description: cut(about, 1000) || null, missionId: row.mission?.missionId ?? null, alreadyOn: (publication?.results ?? []).filter((r) => r.ok || r.uncertain).map((r) => r.network) },
   };
 }
 
@@ -107,7 +107,9 @@ export async function declareVideo(animationId: number): Promise<{ ok: true; mes
 
 /**
  * The cron (app/api/cron/posts): validated videos EBOS does not know yet,
- * those delivered before this existed included. A few per pass, and a failed
+ * those delivered before this existed included. Not those the studio once
+ * posted itself on the brand's accounts: declaring one is Ben's choice, on
+ * its page, as the product could post it again. A few per pass, and a failed
  * one once a day. Returns how many were declared.
  */
 export async function declareValidatedVideos(now = new Date()): Promise<number> {
@@ -124,7 +126,7 @@ export async function declareValidatedVideos(now = new Date()): Promise<number> 
       blobPathname: { not: null },
       OR: [
         { mission: { is: { status: "delivered", targetBrand: { notIn: OWN_BRANDS } } } },
-        { mission: { is: null }, brandVersion: { is: { brand: { is: { brandId: { notIn: OWN_BRANDS } } } } }, OR: VALIDATED.map((s) => ({ publication: { path: "$.state", equals: s } })) },
+        { mission: { is: null }, brandVersion: { is: { brand: { is: { brandId: { notIn: OWN_BRANDS } } } } }, publication: { path: "$.state", equals: "handed" } },
       ],
     },
     orderBy: { id: "asc" },
@@ -136,7 +138,7 @@ export async function declareValidatedVideos(now = new Date()): Promise<number> 
   return done;
 }
 
-export type DeclarationView = { declaredAt: Date | null; /** Rendered again since: to be declared again. */ outdated: boolean; error: string | null };
+export type DeclarationView = { declaredAt: Date | null; /** Rendered again since: to be declared again. */ outdated: boolean; error: string | null; /** The networks the studio posted it on itself, or may have, before it stopped. */ alreadyOn: string[] };
 
 /** Where a video stands with EBOS, for its page; null when there is nothing to declare. */
 export async function declarationOf(animationId: number): Promise<DeclarationView | null> {
@@ -149,5 +151,6 @@ export async function declarationOf(animationId: number): Promise<DeclarationVie
     declaredAt: done?.createdAt ?? null,
     outdated: Boolean(done && renderedAt && renderedAt > done.createdAt),
     error: failed && (!done || failed.id > done.id) ? String((failed.payload as { reason?: unknown } | null)?.reason ?? "") || null : null,
+    alreadyOn: found.video.alreadyOn,
   };
 }

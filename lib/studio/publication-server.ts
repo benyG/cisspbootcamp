@@ -4,6 +4,7 @@ import { writeText } from "@/lib/ai/writer";
 import { networksOf } from "@/lib/brands/charter";
 import { activeCharter } from "@/lib/brands/server";
 import { prisma } from "@/lib/db";
+import { isOwnBrand } from "@/lib/production/mission";
 import { createRequest } from "@/lib/mcp/requests";
 import { storyboardSchema } from "@/lib/marketing/motion/storyboard";
 
@@ -67,6 +68,9 @@ export async function missionBound(target: Target): Promise<boolean> {
   return Boolean(await prisma.productionMission.findFirst({ where: { animationId: target.animationId }, select: { id: true } }));
 }
 
+/** Why a long video of another product's brand has no way out yet. */
+export const LONG_VIDEO_ELSEWHERE = "Vidéo longue d'une autre marque : le studio ne publie plus à sa place, et EBOS ne sait pas encore lire une vidéo longue ici. Rien n'a été envoyé ; téléchargez le MP4 depuis sa page.";
+
 export async function publicationOf(target: Target): Promise<Publication | null> {
   if ("longVideoId" in target) return ((await prisma.longVideo.findUnique({ where: { id: target.longVideoId }, select: { publication: true } }))?.publication as Publication | null) ?? null;
   return ((await prisma.marketingAnimation.findUnique({ where: { id: target.animationId }, select: { publication: true } }))?.publication as Publication | null) ?? null;
@@ -78,10 +82,12 @@ export async function publicationOf(target: Target): Promise<Publication | null>
  */
 export async function preparePublication(target: Target, opts: { by?: string } = {}, now = new Date()): Promise<Result<{ publication: Publication }>> {
   if (await missionBound(target)) return { ok: false, error: "Vidéo d'une mission EBOS : elle est livrée au client, jamais publiée sur nos réseaux." };
+  const brandId = await brandIdOf(target);
+  const ours = isOwnBrand(brandId);
+  if (!ours && "longVideoId" in target) return { ok: false, error: LONG_VIDEO_ELSEWHERE };
   const m = await matter(target);
   if (!m) return { ok: false, error: "Vidéo introuvable." };
-  if (m.publication && ["awaiting", "validated", "published"].includes(m.publication.state)) return { ok: true, publication: m.publication };
-  const brandId = await brandIdOf(target);
+  if (m.publication && ["awaiting", "validated", "published", "handed"].includes(m.publication.state)) return { ok: true, publication: m.publication };
   const charter = await activeCharter(brandId);
   const by = opts.by ?? m.publication?.by ?? "admin";
   const networks = m.publication?.networks?.length ? m.publication.networks : networksOf(charter?.profile);
@@ -105,7 +111,8 @@ export async function preparePublication(target: Target, opts: { by?: string } =
   if (!texts) return { ok: false, error: "Textes de publication inexploitables." };
   const final = finalTexts(texts, { credits: m.credits, chapters: m.chapters });
   const label = "longVideoId" in target ? `vidéo longue n°${target.longVideoId}` : `vidéo n°${target.animationId}`;
-  const request = await createRequest("content_video_publish", target, `Publier la ${label} « ${m.title} » sur ${networks.join(", ")} (textes et crédits prêts).`, { clientId: "studio", clientName: by.replace(/^mcp:/, "") || "studio" }, now, "studio_produce");
+  const summary = ours ? `Publier la ${label} « ${m.title} » sur ${networks.join(", ")} (textes et crédits prêts).` : `Valider la ${label} « ${m.title} » pour ${brandId} : elle est déclarée à EBOS, où le produit peut la publier. Le studio ne publie rien.`;
+  const request = await createRequest("content_video_publish", target, summary, { clientId: "studio", clientName: by.replace(/^mcp:/, "") || "studio" }, now, "studio_produce");
   const publication: Publication = { ...(m.publication ?? {}), state: "awaiting", by, networks, texts, final, credits: m.credits, requestId: request.id, at: now.toISOString() };
   await save(target, publication);
   return { ok: true, publication };

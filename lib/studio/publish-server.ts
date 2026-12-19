@@ -4,10 +4,11 @@ import type { Network } from "@/lib/brands/charter";
 import { prisma } from "@/lib/db";
 import { reportIntegrationError } from "@/lib/integration-alerts-server";
 import { declareLater } from "@/lib/production/declare-later";
+import { isOwnBrand } from "@/lib/production/mission";
 import { SocialError, brandConnections, publishOnBrandInstagram, publishOnTikTok, publishOnYouTube } from "@/lib/social/server";
 
 import { type NetworkResult, type Publication, interruptedResult, pendingNetworks, publicationOutcome } from "./publication";
-import { brandIdOf, claimPublication, missionBound, publicationOf, savePublication } from "./publication-server";
+import { LONG_VIDEO_ELSEWHERE, brandIdOf, claimPublication, missionBound, publicationOf, savePublication } from "./publication-server";
 import { publishingRoute } from "@/lib/publishing/gate";
 
 /**
@@ -16,6 +17,10 @@ import { publishingRoute } from "@/lib/publishing/gate";
  * as it is, to each network its publication names, on the brand's own
  * accounts (Admin › Marques). Each network's result is kept; a network
  * that failed is tried again by the cron, never one that succeeded.
+ *
+ * For another product's brand, his yes publishes nothing here (direction
+ * 19/12): the video is declared to EBOS, the product cites it there, and
+ * the direction decides there. One way out, so never two posts.
  */
 type Target = { animationId: number } | { longVideoId: number };
 
@@ -36,10 +41,15 @@ export async function publishVideo(target: Target, now = new Date()): Promise<{ 
   const p = await publicationOf(target);
   if (!p || p.state !== "awaiting") return { ok: false, error: "Cette vidéo n'attend pas de validation." };
   if (!p.final) return { ok: false, error: "Les textes de publication manquent : préparez-les d'abord." };
+  const brandId = await brandIdOf(target);
+  if (!isOwnBrand(brandId)) {
+    if (!("animationId" in target)) return { ok: false, error: LONG_VIDEO_ELSEWHERE };
+    if (!(await claimPublication(target, p, { ...p, state: "handed", at: now.toISOString() }))) return { ok: false, error: "Cette vidéo vient d'être validée." };
+    declareLater(target.animationId);
+    return { ok: true, message: `Vidéo validée et déclarée à EBOS pour ${brandId} : le produit peut la publier, la direction décide dans EBOS.` };
+  }
   if (!(await claimPublication(target, p, { ...p, state: "validated", at: now.toISOString() }))) return { ok: false, error: "Cette vidéo vient d'être validée." };
   defer(() => deliverPublication(target));
-  // Made for another product's brand: also declared to EBOS, so that product can cite it (a video of our own brands is left out there).
-  if ("animationId" in target) declareLater(target.animationId);
   return { ok: true, message: `Vidéo validée : publication en cours sur ${p.networks.join(", ")}.` };
 }
 
@@ -65,6 +75,30 @@ async function onNetwork(network: Network, input: { brandId: string; pathname: s
 }
 
 /**
+ * A video of another product's brand, validated before the studio stopped
+ * posting for it: nothing more is sent. Never sent yet, it is handed to
+ * EBOS; already on a network, or perhaps, it stays as it is, so that the
+ * product does not post it a second time unless Ben declares it himself.
+ */
+async function handOver(target: Target, p: Publication, now: Date): Promise<Publication | null> {
+  if (!["validated", "publishing", "partial", "failed"].includes(p.state)) return p;
+  if (p.state === "publishing" && p.at && now.getTime() - new Date(p.at).getTime() <= PUBLISHING_STALE_MINUTES * 60_000) return p;
+  const results = p.inflight ? [...(p.results ?? []).filter((r) => r.network !== p.inflight), interruptedResult(p.inflight)] : (p.results ?? []);
+  const base: Publication = { ...p, results, inflight: null, at: now.toISOString() };
+  const sent = results.some((r) => r.ok || r.uncertain);
+  if (sent || !("animationId" in target)) {
+    if (p.state === "partial" || p.state === "failed") return p;
+    const out = publicationOutcome(p.networks, results, sent ? [] : p.networks.map((network) => ({ network, ok: false, error: LONG_VIDEO_ELSEWHERE })));
+    const closed: Publication = { ...base, state: out.state, results: out.results, attempts: MAX_ATTEMPTS };
+    return (await claimPublication(target, p, closed)) ? closed : publicationOf(target);
+  }
+  const handed: Publication = { ...base, state: "handed" };
+  if (!(await claimPublication(target, p, handed))) return publicationOf(target);
+  declareLater(target.animationId);
+  return handed;
+}
+
+/**
  * Publishes a validated video on its networks still to do, and records the
  * outcome. The run is claimed atomically; each network's result is saved as
  * soon as it is known, and the network being sent to is noted first, so a
@@ -73,6 +107,8 @@ async function onNetwork(network: Network, input: { brandId: string; pathname: s
 export async function deliverPublication(target: Target, now = new Date()): Promise<Publication | null> {
   const p = await publicationOf(target);
   if (!p || !p.final) return p;
+  const brandId = await brandIdOf(target);
+  if (!isOwnBrand(brandId)) return handOver(target, p, now);
   const stale = p.state === "publishing" && (!p.at || now.getTime() - new Date(p.at).getTime() > PUBLISHING_STALE_MINUTES * 60_000);
   const retry = (p.state === "partial" || p.state === "failed") && (p.attempts ?? 1) < MAX_ATTEMPTS;
   if (p.state !== "validated" && !stale && !retry) return p;
@@ -82,7 +118,6 @@ export async function deliverPublication(target: Target, now = new Date()): Prom
   let current: Publication = { ...p, state: "publishing", at: now.toISOString(), results: carried, inflight: null };
   if (!(await claimPublication(target, p, current))) return publicationOf(target);
   const pathname = await mp4Of(target);
-  const brandId = await brandIdOf(target);
   const connected = (await brandConnections(brandId).catch(() => [])).map((c) => c.network);
   const fresh: NetworkResult[] = [];
   for (const n of todo) {

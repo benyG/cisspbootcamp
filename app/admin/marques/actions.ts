@@ -10,6 +10,7 @@ import { activateVersion, importCharter, refuseVersion, saveBrandFacts } from "@
 import { NETWORKS, type Network } from "@/lib/brands/charter";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
+import { isOwnBrand } from "@/lib/production/mission";
 import { NETWORK_LABEL, SOCIAL_STATE_COOKIE, consentUrl, makeState } from "@/lib/social/networks";
 import { disconnect, networkConfigured } from "@/lib/social/server";
 import { createToken } from "@/lib/tokens";
@@ -73,6 +74,7 @@ export async function connectNetworkAction(formData: FormData) {
   const brand = brandIdSchema.safeParse(formData.get("brand"));
   const network = networkOf(formData.get("network"));
   if (!brand.success || !network) return back("Marque ou réseau inconnu.", false);
+  if (!isOwnBrand(brand.data)) return back("Cette marque publie par EBOS : reliez ses comptes dans EBOS, Social Gateway.", false);
   if (!networkConfigured(network)) return back(`${NETWORK_LABEL[network]} n'est pas encore configuré sur le serveur : voir docs/SETUP-SOCIAL.md.`, false);
   const state = makeState(brand.data, createToken());
   const jar = await cookies();
