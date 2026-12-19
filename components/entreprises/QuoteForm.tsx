@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 
 import { submitQuoteAction } from "@/app/(public)/entreprises/actions";
-import { track } from "@/lib/tracking/client";
+import { ga4Only, track } from "@/lib/tracking/client";
 import { ANSWER_DELAY, CERTIFICATIONS, FORMATS, HEADCOUNTS, TIMINGS } from "@/lib/quotes-options";
 
 type Option = { value: string; label: string };
@@ -32,6 +32,7 @@ export function QuoteForm({ countries, initialCertification = "cissp" }: { count
         if (r.field) form.querySelector<HTMLElement>(`[name="${r.field}"]`)?.focus();
         return;
       }
+      ga4Only("quote_requested");
       setSent(true);
     });
   }

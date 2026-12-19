@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { Ga4Fire } from "@/components/analytics/Ga4";
+import { purchaseEvent } from "@/lib/analytics/ga4";
 import { prisma } from "@/lib/db";
 import { formatUsdCents } from "@/lib/pricing";
 import { NOINDEX } from "@/lib/seo";
@@ -21,7 +23,7 @@ export default async function RegistrationThanksPage({
   const registration = ref
     ? await prisma.registration.findUnique({
         where: { reference: ref },
-        include: { lead: { select: { firstName: true } }, cohort: { select: { name: true } } },
+        include: { lead: { select: { firstName: true } }, cohort: { select: { name: true, program: true } } },
       })
     : null;
 
@@ -48,6 +50,13 @@ export default async function RegistrationThanksPage({
             : "Nous attendons la confirmation de votre banque. Cette page se met à jour toute seule ; vous recevrez aussi un e-mail."}
       </p>
       {registration && <p className="text-sm text-[var(--color-muted)]">Référence : {registration.reference}</p>}
+      {/* GA4 purchase: only once our database says paid (the webhook), never from the return itself. */}
+      {paid && registration && (
+        <Ga4Fire
+          onceKey={`purchase:${registration.reference}`}
+          event={purchaseEvent({ reference: registration.reference, amountUsdCents: registration.amountUsd - registration.balanceUsd, item: registration.cohort.name, brand: registration.cohort.program === "ia" ? "ia" : "cissp" })}
+        />
+      )}
     </main>
   );
 }

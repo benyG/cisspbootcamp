@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { Ga4Fire } from "@/components/analytics/Ga4";
 import { SlotPicker } from "@/components/booking/SlotPicker";
+import { ga4Event } from "@/lib/analytics/ga4";
 import { IaFooter, IaTopbar } from "@/components/ia/shell";
 import { formatWhen } from "@/lib/booking";
 import { CALL_MINUTES, listCallSlots, requestByToken } from "@/lib/enterprise-server";
@@ -29,6 +31,7 @@ export default async function CallPage({ params }: { params: Promise<{ token: st
     <div className="ial">
       <IaTopbar current="entreprises" />
       <main className="ent">
+        <Ga4Fire onceKey={`enterprise:${request.id}`} event={ga4Event("enterprise_request")!} />
         <section className="block">
           <div className="wrap" style={{ maxWidth: 760 }}>
             <div className="sec-head">

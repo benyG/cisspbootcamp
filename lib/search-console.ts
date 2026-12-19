@@ -24,7 +24,7 @@ export function propertyFor(host: string, properties: readonly string[]): string
   return properties.find((p) => /^https?:\/\//.test(p) && new URL(p).hostname.replace(/^www\./, "") === bare) ?? null;
 }
 
-const CONNECT = "Admin › Réglages et automatisation › Connexions › Agenda Google › « Ajouter l’accès Search Console »";
+const CONNECT = "Admin › Réglages et automatisation › Connexions › Agenda Google › « Ajouter l’accès Search Console et Google Analytics »";
 
 /**
  * Pure: why Google refused, from its error body. A disabled API and a

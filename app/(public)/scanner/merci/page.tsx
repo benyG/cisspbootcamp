@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { Ga4Fire } from "@/components/analytics/Ga4";
+import { ga4Event } from "@/lib/analytics/ga4";
 import { NOINDEX } from "@/lib/seo";
 
 /** A confirmation step: kept out of search results (docs/AUDIT-SEO.md). */
@@ -7,6 +9,7 @@ export const metadata: Metadata = { title: "Analyse envoyée — CISSP Bootcamp"
 export default function ScannerThanksPage() {
   return (
     <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-5 px-5 py-16">
+      <Ga4Fire onceKey="scanner-submit" event={ga4Event("scanner_submit")!} />
       <p className="text-sm font-semibold tracking-wide text-[var(--color-accent)] uppercase">
         C&apos;est envoyé
       </p>

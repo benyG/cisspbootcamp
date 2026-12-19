@@ -19,6 +19,8 @@ const SCOPES = ["https://www.googleapis.com/auth/calendar.events", "https://www.
 export const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.readonly";
 /** Read access to the Search Console, asked only when Ben connects it for the blog agents (Ben, 11/12/2026). */
 export const SEARCH_CONSOLE_SCOPE = "https://www.googleapis.com/auth/webmasters.readonly";
+/** Google Analytics 4, read only (19/12/2026): aggregated reports of each brand's property. */
+export const ANALYTICS_SCOPE = "https://www.googleapis.com/auth/analytics.readonly";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const API = "https://www.googleapis.com/calendar/v3";
 
@@ -37,7 +39,7 @@ export function consentUrl(state: string, options: { drive?: boolean; searchCons
     client_id: env.AUTH_GOOGLE_ID,
     redirect_uri: redirectUri(),
     response_type: "code",
-    scope: [...SCOPES, ...(options.drive ? [DRIVE_SCOPE] : []), ...(options.searchConsole ? [SEARCH_CONSOLE_SCOPE] : [])].join(" "),
+    scope: [...SCOPES, ...(options.drive ? [DRIVE_SCOPE] : []), ...(options.searchConsole ? [SEARCH_CONSOLE_SCOPE, ANALYTICS_SCOPE] : [])].join(" "),
     access_type: "offline",
     // Force the consent screen so Google returns a refresh token even when
     // the account already authorised us once.

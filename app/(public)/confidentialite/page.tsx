@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ConsentLink } from "@/components/analytics/Ga4";
 import { cisspMeta } from "@/lib/seo";
 
 export const metadata: Metadata = cisspMeta({
@@ -34,6 +35,12 @@ export default function PrivacyPage() {
         <li>Si vous vous inscrivez : le montant, le moyen de paiement et la référence de transaction. Aucun numéro de carte ne transite par ce site.</li>
         <li>Des statistiques de fréquentation anonymes (pages vues, pays, type d&apos;appareil) via Vercel Analytics, sans cookie ni identifiant personnel.</li>
         <li>Une mesure du parcours sur ce site (page vue, questionnaire commencé, résultat consulté…) enregistrée sur nos propres serveurs, sans tiers, à l&apos;aide d&apos;un cookie technique aléatoire valable 90 jours qui ne contient aucune donnée personnelle. Il sert uniquement à améliorer le site.</li>
+        <li>
+          Seulement si vous l&apos;acceptez dans le bandeau : une mesure d&apos;audience avec Google Analytics 4 (pages vues, source de la visite et
+          paramètres de campagne, demandes envoyées, rendez-vous pris, inscriptions payées), avec des cookies de Google valables jusqu&apos;à 14 mois.
+          Aucune publicité, aucun signal publicitaire, aucune donnée de formulaire (nom, e-mail, téléphone) n&apos;est envoyée à Google ; les liens
+          privés (rendez-vous, documents) ne lui sont pas transmis. Un refus est gardé 6 mois et ne change rien au site. <ConsentLink />
+        </li>
       </ul>
       <h2>Pourquoi</h2>
       <p>

@@ -57,7 +57,7 @@ export const AGENTS: Record<AgentId, AgentDef> = {
     role: "Analyse stratégique",
     mission: "Mesure le tunnel et les ventes, écrit la stratégie de la semaine et le rapport du lundi, propose les ajustements.",
     engine: "Claude",
-    tools: ["analyst", "analyst_report", "funnel_report", "marketing_overview", "payments_overview", "ads_and_promos", "list_cohorts", "topics", "veille_topics"],
+    tools: ["analyst", "analyst_report", "funnel_report", "marketing_overview", "payments_overview", "ads_and_promos", "list_cohorts", "topics", "veille_topics", "ga4_report"],
     features: ["cycle", "analyst", "news", "watch", "agent_strategist"],
     limits: ["Analyse et recommande : n'exécute pas le plan.", "N'invente aucun chiffre : seulement ceux mesurés par l'application."],
     internal: true,

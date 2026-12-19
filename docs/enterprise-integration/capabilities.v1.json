@@ -1781,7 +1781,8 @@
       "tool_name": "marketing_overview",
       "related_tools": [
         "ads_and_promos",
-        "communication_calendar"
+        "communication_calendar",
+        "ga4_report"
       ],
       "endpoint": "POST /api/mcp",
       "input_schema": "lib/mcp/tools.ts#marketing_overview",
