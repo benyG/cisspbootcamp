@@ -5,6 +5,7 @@ import Link from "next/link";
 import { SeeAlso } from "@/components/admin/SeeAlso";
 import { budgetOf, charterFile, factLines, networksOf } from "@/lib/brands/charter";
 import { activeCharter, brandVersions, listBrands } from "@/lib/brands/server";
+import { isOwnBrand } from "@/lib/production/mission";
 import { NETWORK_LABEL } from "@/lib/social/networks";
 import { brandConnections, networkConfigured } from "@/lib/social/server";
 
@@ -90,8 +91,9 @@ export default async function BrandsPage({ searchParams }: { searchParams: Promi
 
               <div className="mt-3">
                 <p className="text-sm font-semibold">Comptes de publication</p>
+                {!isOwnBrand(b.brandId) && <p className="mt-1 text-sm text-muted">Cette marque publie par EBOS. Le studio lui fabrique ses vidéos et ne publie rien à sa place{connections.some((c) => !c.shared) ? " : vous pouvez déconnecter les comptes ci-dessous" : ""}.</p>}
                 <ul className="mt-1 grid gap-1 text-sm">
-                  {networksOf(charter?.profile).map((n) => {
+                  {networksOf(charter?.profile).filter((n) => isOwnBrand(b.brandId) || connections.some((x) => x.network === n && !x.shared)).map((n) => {
                     const c = connections.find((x) => x.network === n);
                     return (
                       <li key={n} className="flex flex-wrap items-center gap-2">

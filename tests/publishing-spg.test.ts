@@ -11,12 +11,14 @@ import {
   httpSpgClient,
   idempotencyKey,
   missionFingerprintProblems,
+  PRODUCTIONS_REVISION,
   publicationMissionSchema,
   publicationResultSchema,
   simulatedSpg,
   spgClient,
   SpgError,
   type MissionDraft,
+  type ProductionDeclaration,
   type SpgAccount,
   type SpgFetch,
 } from "@/lib/publishing/spg";
@@ -132,14 +134,14 @@ const accounts: SpgAccount[] = [
 ];
 
 describe("simulated SPG", () => {
-  it("resolves routes, validates the exact content once, and never authorises", async () => {
+  it("resolves routes, and leaves the decision to the direction", async () => {
     const spg = simulatedSpg(accounts, { "acc-li-fondateur": { mode: "local", execution_authority: "product", provider_id: "formations.linkedin", fallback_provider_id: null } });
     const m = await spg.submit(buildPublicationMission(draft));
     expect(m.targets[0]!.route.provider_id).toBe("formations.linkedin");
     expect(await spg.submit(buildPublicationMission(draft))).toBe(m);
     await expect(spg.validate(m.mission_id, "0".repeat(64), "formations:decision/1")).rejects.toThrow(/empreinte différente/);
     const v = await spg.validate(m.mission_id, m.content_sha256, "formations:decision/1");
-    expect(v).toMatchObject({ status: "awaiting_authorization", validation: { status: "approved" }, authorization: { status: "requested" } });
+    expect(v).toMatchObject({ status: "awaiting_authorization", validation: { status: "pending" }, authorization: { status: "requested" } });
   });
 
   it("refuses a brand or a format it does not authorise, and a changed content under the same id", async () => {
@@ -206,7 +208,7 @@ describe("HTTP client (product role)", () => {
 
   it("never calls authorize nor /v1/admin: the client has no such operation", () => {
     const spg = httpSpgClient({ baseUrl: "https://spg.example.test", token: TOKEN, fetchImpl: fakeFetch(() => ({ status: 500, body: {} })).fetchImpl });
-    expect(Object.keys(spg).sort()).toEqual(["accounts", "cancel", "mission", "missions", "results", "submit", "validate"]);
+    expect(Object.keys(spg).sort()).toEqual(["accounts", "cancel", "declareProduction", "mission", "missions", "results", "submit", "validate"]);
     const source = readFileSync(path.join(process.cwd(), "lib/publishing/spg.ts"), "utf8");
     expect(source).not.toMatch(/\/authorize|\/v1\/admin\//);
   });
@@ -236,6 +238,57 @@ describe("HTTP client (product role)", () => {
     const odd = fakeFetch(() => ({ status: 200, body: [{ account_id: 1 }] }));
     await expect(httpSpgClient({ baseUrl: "https://spg.example.test", token: TOKEN, fetchImpl: odd.fetchImpl }).accounts()).rejects.toThrow(/hors contrat/);
     await expect(httpSpgClient({ baseUrl: "https://spg.example.test", token: TOKEN, fetchImpl: odd.fetchImpl }).mission("../v1/admin")).rejects.toThrow(/invalide/);
+  });
+});
+
+describe("declaring a video made for another brand (POST /v1/productions)", () => {
+  const production: ProductionDeclaration = {
+    asset_ref: "formations:animation/70",
+    asset_sha256: "a".repeat(64),
+    media_type: "video/mp4",
+    brand_id: "examboot",
+    title: "ExamBoot · Révisez autrement (synthétique)",
+    description: "Montrer l'entraînement. Public : candidats.",
+    production_mission_id: "ebos-examboot-video-0001",
+    view_url: "https://www.formations.example/admin/marketing/animations/70",
+  };
+  const spgAt = (revision: number, api = "spg-api.v1") =>
+    fakeFetch((c) =>
+      c.url.endsWith("/v1/health")
+        ? { status: 200, body: { status: "ok", service: "spg", version: "1", api, contract_revision: revision } }
+        : { status: 201, body: { studio: "formations", ...JSON.parse(c.body!), declared_at: "2026-12-19T10:00:00Z" } },
+    );
+  const client = (fetchImpl: SpgFetch) => httpSpgClient({ baseUrl: "https://spg.example.test", token: TOKEN, fetchImpl });
+
+  it("sends the reference and the fingerprint, never the file, to a SPG of revision 12 or later", async () => {
+    for (const revision of [PRODUCTIONS_REVISION, PRODUCTIONS_REVISION + 3]) {
+      const { fetchImpl, calls } = spgAt(revision);
+      expect(await client(fetchImpl).declareProduction(production)).toMatchObject({ asset_ref: "formations:animation/70", declared_at: "2026-12-19T10:00:00Z" });
+      expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual(["GET https://spg.example.test/v1/health", "POST https://spg.example.test/v1/productions"]);
+      expect(JSON.parse(calls[1]!.body!)).toEqual(production);
+    }
+  });
+
+  it("sends nothing to an older SPG or to another contract", async () => {
+    for (const fake of [spgAt(11), spgAt(12, "spg-api.v2")]) {
+      await expect(client(fake.fetchImpl).declareProduction(production)).rejects.toThrow(/révision 12 ou plus/);
+      expect(fake.calls).toHaveLength(1);
+    }
+  });
+
+  it("asks the revision for a declaration only: the other calls keep working with an older SPG", async () => {
+    const { fetchImpl, calls } = fakeFetch(() => ({ status: 200, body: accounts }));
+    await client(fetchImpl).accounts();
+    expect(calls.map((c) => c.url)).toEqual(["https://spg.example.test/v1/accounts"]);
+  });
+
+  it("checks the declaration before any call: own media only, a plain https page, 1 000 characters", async () => {
+    const { fetchImpl, calls } = spgAt(12);
+    const wrong: Partial<ProductionDeclaration>[] = [{ asset_ref: "examboot:video/1" }, { view_url: "https://www.formations.example/a?t=1" }, { view_url: "http://www.formations.example/a" }, { description: "x".repeat(1001) }, { title: "" }];
+    for (const bad of wrong) {
+      await expect(client(fetchImpl).declareProduction({ ...production, ...bad })).rejects.toThrow(/Déclaration non conforme/);
+    }
+    expect(calls).toEqual([]);
   });
 });
 

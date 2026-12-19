@@ -53,6 +53,12 @@ export const ownerProduct = (brandId: string) => CATALOG.brands.find((b) => b.br
 export const PROVIDER = { product: "formations", tool: "animations" } as const;
 export const SUPPORTED_CAPABILITIES = ["video_motion"] as const;
 
+/** Whether a brand is Formations' own. Any other publishes through EBOS only: the studio never posts for it (direction 19/12). Pure. */
+export const isOwnBrand = (brandId: string) => ownerProduct(brandId) === PROVIDER.product;
+
+/** The deliverable's opaque reference here (asset_ref): never a URL, a storage path nor a token. */
+export const assetRefFor = (animationId: number) => `formations:animation/${animationId}`;
+
 /** Currencies EBOS has reviewed (ebos.model.ISO_4217), the ones a cost may be in. */
 const ISO_4217 = new Set(["USD", "EUR", "GBP", "CAD", "CHF", "XAF", "XOF", "MAD", "TND", "DZD", "NGN", "GHS", "KES", "ZAR", "AUD", "NZD", "JPY", "CNY", "INR", "BRL"]);
 

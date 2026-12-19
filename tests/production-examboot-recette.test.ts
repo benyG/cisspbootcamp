@@ -63,6 +63,8 @@ const requests = vi.hoisted(() => ({ createRequest: vi.fn(async () => ({ id: 501
 const brands = vi.hoisted(() => ({ charterBySha: vi.fn(async () => null as unknown), recordMissionCharter: vi.fn(async () => undefined), brandFacts: vi.fn(async () => []), charterByVersionId: vi.fn(async () => null) }));
 vi.mock("@/lib/brands/server", () => brands);
 vi.mock("@/lib/mcp/requests", () => requests);
+const later = vi.hoisted(() => ({ declareLater: vi.fn() }));
+vi.mock("@/lib/production/declare-later", () => later);
 
 import { deliverMission, getMission, measureMissionCost, missionContentSha256, onMissionRendered, receiveMission, renderMission } from "@/lib/production/server";
 
@@ -161,6 +163,7 @@ describe("first ExamBoot video mission, end to end, nothing spent (recette 17/12
     expect(waiting.mission).toMatchObject({ status: "awaiting_validation", asset_ref: "formations:animation/70", target_brand: "examboot" });
     // 9. Validation: Ben's yes delivers that file only, with an opaque reference.
     expect(await deliverMission({ missionId: MID, animationId: animation.id as number, pathname: "marketing/animations/70-a.mp4" })).toMatchObject({ ok: true });
+    expect(later.declareLater).toHaveBeenCalledWith(animation.id);
     const delivered = (await getMission(MID, now))!;
     expect(delivered.mission).toMatchObject({ status: "delivered", asset_ref: "formations:animation/70" });
     expect(productionMissionSchema.safeParse(delivered.mission).success).toBe(true);

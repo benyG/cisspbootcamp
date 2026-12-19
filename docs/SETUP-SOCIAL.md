@@ -2,7 +2,9 @@
 
 Mission 2, piste 14. Quand Ben valide une vidéo du studio (Admin › Prise MCP › Demandes, demande « Publier une vidéo du studio »), elle part telle quelle sur chaque réseau que la charte de la marque nomme, **sur les comptes de cette marque**. Rien n'est publié sans cette validation.
 
-Chaque marque connecte ses comptes une fois dans **Admin › Marques › Comptes de publication**. Les jetons sont chiffrés (même clé que Google Agenda, `GOOGLE_TOKEN_ENCRYPTION_KEY`) et renouvelés seuls quand le réseau le permet.
+**CISSP Bootcamp et Bâtisseur IA seulement.** Une vidéo faite pour ExamBoot, CTFFactory ou une autre marque n'est jamais publiée d'ici : elle est déclarée à EBOS, qui publie (voir [SPG-CONSOMMATEUR-FORMATIONS.md](SPG-CONSOMMATEUR-FORMATIONS.md)).
+
+Chacune de ces deux marques connecte ses comptes une fois dans **Admin › Marques › Comptes de publication**. Les jetons sont chiffrés (même clé que Google Agenda, `GOOGLE_TOKEN_ENCRYPTION_KEY`) et renouvelés seuls quand le réseau le permet.
 
 Ce document liste ce qu'il faut configurer côté serveur. La configuration détaillée de chaque application (création, revue des réseaux) sera faite avec Ben.
 
@@ -26,20 +28,21 @@ Ce document liste ce qu'il faut configurer côté serveur. La configuration dét
 1. Même application Meta que la page Facebook (`META_APP_ID` / `META_APP_SECRET`, voir `SETUP-META.md`).
 2. Ajouter l'URI de redirection `https://www.cisspbootcamp.online/api/social/instagram/callback`.
 3. Le compte Instagram de la marque doit être **professionnel** et lié à une Page Facebook dont Ben est administrateur.
-4. CISSP Bootcamp publie par défaut avec la Page déjà connectée dans Paramètres › Meta ; une autre marque doit connecter son propre compte.
+4. CISSP Bootcamp publie par défaut avec la Page déjà connectée dans Paramètres › Meta ; Bâtisseur IA peut connecter son propre compte.
 
 ## Ce qui se passe à la validation
 
 - La vidéo passe à « validée », puis « publication en cours ».
 - Chaque réseau reçoit la vidéo et son texte (titre et description YouTube, légende Instagram, légende TikTok, crédits des images, chapitres d'une vidéo longue).
 - Résultat par réseau, visible sur la page de la vidéo : publiée (avec le lien quand le réseau le donne), ou l'erreur.
+- Vidéo faite pour un autre produit (ExamBoot, CTFFactory) : elle est aussi déclarée à EBOS (voir `docs/SPG-CONSOMMATEUR-FORMATIONS.md`).
 - État final : publiée, publiée en partie, ou échec. Le cron de rappels retente seulement les réseaux en échec, trois passages au plus, et une alerte part à Ben en cas d'échec.
 
 ## Registre des comptes locaux (16/12, aligné sur la SPG le 17/12)
 
 Admin › Marques › Registre des comptes de publication liste les **comptes locaux** de cette application (ses connexions historiques), avec leur marque propriétaire ou « Plateforme », leur mode (local pour tous) et les autres marques autorisées à y publier en local.
 
-- **Comptes délégués** : ils sont gérés dans la passerelle centrale d'EBOS (SPG), avec leurs autorisations, Buffer et les quotas. Cette application les lira depuis la SPG, sans en garder de copie qui fasse autorité. Le mode délégué n'est pas activé (voir `docs/SPG-CONSOMMATEUR-FORMATIONS.md`).
+- **Comptes délégués** : ils sont gérés dans la passerelle centrale d'EBOS (SPG), avec leurs autorisations, Buffer et les quotas. Cette application les lit depuis la SPG, sans en garder de copie qui fasse autorité. La décision de publier se prend dans EBOS (voir `docs/SPG-CONSOMMATEUR-FORMATIONS.md`).
 - **Connecteur arrêté** : si ce déploiement n'a pas la clé d'application d'un réseau (par exemple Meta ou TikTok), rien ne part en local sur ce réseau.
 - **Registre obligatoire** : chaque publication est décidée par le registre. Un compte nouvellement connecté y est inscrit automatiquement à la première publication, avec ses usages d'avant le registre en « à confirmer ». Si la base ne répond pas, rien ne part : la publication passe en échec, avec la raison, et vous êtes prévenu.
 

@@ -64,6 +64,8 @@ const requests = vi.hoisted(() => ({ createRequest: vi.fn(async () => ({ id: 501
 const brands = vi.hoisted(() => ({ charterBySha: vi.fn(async () => null as unknown), recordMissionCharter: vi.fn(async () => undefined), brandFacts: vi.fn(async () => []), charterByVersionId: vi.fn(async () => null) }));
 vi.mock("@/lib/brands/server", () => brands);
 vi.mock("@/lib/mcp/requests", () => requests);
+const later = vi.hoisted(() => ({ declareLater: vi.fn() }));
+vi.mock("@/lib/production/declare-later", () => later);
 
 import { checkMission, deliverMission, getMission, missionContentSha256, onExternalAnimationEdited, onMissionRendered, receiveMission, renderMission } from "@/lib/production/server";
 
@@ -241,7 +243,10 @@ describe("validation and delivery", () => {
     // Re-rendered after the request: the old request cannot deliver the new file.
     Object.assign(animation, { blobPathname: "marketing/animations/70-b.mp4" });
     expect(await deliverMission({ missionId: MID, animationId: animation.id as number, pathname: "marketing/animations/70-a.mp4" })).toMatchObject({ ok: false });
+    expect(later.declareLater).not.toHaveBeenCalled();
     expect(await deliverMission({ missionId: MID, animationId: animation.id as number, pathname: "marketing/animations/70-b.mp4" })).toMatchObject({ ok: true });
+    // Once delivered, the video is declared to EBOS, apart from the delivery itself.
+    expect(later.declareLater.mock.calls).toEqual([[animation.id]]);
     const delivered = (await getMission(MID, now))!;
     expect(delivered.mission).toMatchObject({ status: "delivered", asset_ref: "formations:animation/70" });
     expect(JSON.stringify(delivered.mission)).not.toContain("marketing/animations");

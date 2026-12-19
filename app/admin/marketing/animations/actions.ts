@@ -11,6 +11,7 @@ import type { StoredTreatment } from "@/lib/marketing/motion/staging";
 import { parseNoteLines } from "@/lib/research/research";
 import { planLongVideo, renderLongVideo, updateLongPlan, writeLongChapters } from "@/lib/marketing/motion/long-server";
 import { produceVideo } from "@/lib/marketing/motion/autopilot";
+import { declareVideo } from "@/lib/production/declare";
 import { editPublication } from "@/lib/studio/publication-server";
 
 async function requireAdmin() {
@@ -238,6 +239,15 @@ export async function produceAction(formData: FormData): Promise<void> {
   });
   if (!r.ok) redirect(`/admin/marketing/animations?erreur=${encodeURIComponent(r.error)}`);
   redirect(`/admin/marketing/animations/${r.animation.id}?ok=${encodeURIComponent(r.steps.join(" "))}`);
+}
+
+/** « Déclarer à EBOS »: a validated video made for another brand, declared now, or again (lib/production/declare.ts). Publishes nothing. */
+export async function declareVideoAction(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const animationId = id.parse(formData.get("id"));
+  const r = await declareVideo(animationId);
+  revalidatePath(`/admin/marketing/animations/${animationId}`);
+  redirect(`/admin/marketing/animations/${animationId}?${r.ok ? "ok" : "erreur"}=${encodeURIComponent(r.ok ? r.message : r.error)}`);
 }
 
 /** Ben corrects a publication's texts before he validates it in Demandes. */

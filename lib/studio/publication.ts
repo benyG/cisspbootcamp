@@ -8,11 +8,13 @@ import { type MotionFormat, type Storyboard, totalSeconds } from "@/lib/marketin
  * The publication the studio prepares for a finished video (mission 2,
  * piste 13): the texts of each network (written by ChatGPT, the words being
  * its), the credits of the pictures, the free checks it passed; then Ben's
- * validation, which is the publication (piste 14). Pure. Tested.
+ * validation, which is the publication (piste 14). A video of another
+ * product's brand is « handed »: declared to EBOS, never posted from here
+ * (direction 19/12). Pure. Tested.
  */
 export type PublicationTexts = { youtube: { title: string; description: string }; instagram: { caption: string }; tiktok: { caption: string }; hashtags: string[] };
-export type PublicationState = "producing" | "awaiting" | "validated" | "publishing" | "published" | "partial" | "failed";
-export const PUBLICATION_STATE_LABEL: Record<PublicationState, string> = { producing: "en production", awaiting: "prête à valider", validated: "validée", publishing: "publication en cours", published: "publiée", partial: "publiée en partie", failed: "échec" };
+export type PublicationState = "producing" | "awaiting" | "validated" | "publishing" | "published" | "partial" | "failed" | "handed";
+export const PUBLICATION_STATE_LABEL: Record<PublicationState, string> = { producing: "en production", awaiting: "prête à valider", validated: "validée", publishing: "publication en cours", published: "publiée", partial: "publiée en partie", failed: "échec", handed: "confiée à EBOS" };
 /** uncertain: the video may have reached the network (cut, timeout, server error): never sent again by itself (recette 16/12). */
 export type NetworkResult = { network: Network; ok: boolean; id?: string; url?: string; error?: string; uncertain?: boolean };
 export type Publication = {

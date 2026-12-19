@@ -8,14 +8,14 @@ import { type MissionDraft, type PublicationMission, type SpgAccount, type SpgCl
  * A scheduled post whose account the SPG serves (delegated or hybrid route,
  * lib/publishing/port.ts) is handed to it as a publication-mission.v1
  * instead of going out through a local connector (direction 16/12, wired
- * 18/12). The post was scheduled by Formations' editorial circuit, as for a
- * local publication: the mission is submitted, validated with that decision's
- * reference, and then waits for the direction's authorisation in the SPG.
+ * 18/12). Formations prepares and sends, it decides nothing (direction
+ * 19/12): the submitted mission waits for the direction in EBOS, or goes out
+ * by itself when « Publier sans mon accord » is ticked there.
  * The SPG fetches the media from this site (app/api/spg/media), never a
  * signed link. Pure helpers here; the server side is in lib/marketing/schedule.ts.
  */
 
-/** What the SPG needs and this product cannot read from it (docs/SPG-CONSOMMATEUR-FORMATIONS.md §5): given by the direction. */
+/** What the SPG needs and this product cannot read from it (docs/SPG-CONSOMMATEUR-FORMATIONS.md, « Relier Formations à EBOS »): given by the direction. */
 const configSchema = z.object({
   SPG_POLICY_ID: z.string().regex(/^pol-[a-z0-9][a-z0-9-]{1,60}$/),
   SPG_POLICY_VERSION: z.string().regex(/^\d+\.\d+\.\d+$/),
@@ -83,12 +83,15 @@ export function postMission(input: {
   return buildPublicationMission(draft);
 }
 
-/** The decision a submitted post is validated with: Formations' scheduling of that exact post. */
+/** Reference given to a SPG before revision 12, which still waits for the product's validate call: this post's scheduling. Not an agreement. */
 export const scheduleDecisionRef = (postId: number) => `formations:post/${postId}/scheduled`;
 
 /**
- * Hands one post to the SPG: picks the account, submits, validates the exact
- * content. Returns the mission id, or why nothing was handed over.
+ * Hands one post to the SPG: picks the account, submits. The SPG answers
+ * awaiting_authorization (the direction decides in EBOS) or authorized (its
+ * agreement was given in advance): nothing more to do here. Only a SPG before
+ * revision 12 answers awaiting_review, and then needs the validate call.
+ * Returns the mission id, or why nothing was handed over.
  */
 export async function handPostToSpg(client: SpgClient, input: Omit<Parameters<typeof postMission>[0], "accountId">): Promise<{ ok: true; missionId: string } | { ok: false; error: string }> {
   const account = pickSpgAccount(await client.accounts(), input.network, input.brandId, spgFormat(input.media));

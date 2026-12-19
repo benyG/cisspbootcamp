@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { brandOfState, consentUrl, makeState, targets, tiktokPostBody, tiktokPrivacy, youtubeMetadata } from "@/lib/social/networks";
 import { type Publication, pendingNetworks, publicationOutcome } from "@/lib/studio/publication";
@@ -8,7 +8,7 @@ import { type Publication, pendingNetworks, publicationOutcome } from "@/lib/stu
  * accounts; Ben's validation sends the video to each network, keeps each
  * result, and tries a failed network again without touching the others.
  */
-const store = vi.hoisted(() => ({ publication: null as Publication | null, logs: [] as unknown[], account: null as unknown, stopped: null as string | null }));
+const store = vi.hoisted(() => ({ publication: null as Publication | null, logs: [] as unknown[], account: null as unknown, stopped: null as string | null, brand: "cissp" }));
 vi.mock("@/lib/publishing/connectors", () => ({ stoppedConnector: (network: string) => (store.stopped === network ? `Connecteur ${network} arrêté sur ce déploiement.` : null) }));
 const social = vi.hoisted(() => ({ youtube: vi.fn(), tiktok: vi.fn(), instagram: vi.fn(), connected: ["youtube", "tiktok", "instagram"] as string[] }));
 
@@ -25,6 +25,8 @@ vi.mock("@/lib/db", () => ({
   },
 }));
 vi.mock("@/lib/publishing/server", () => ({ syncRegistry: vi.fn(async () => undefined) }));
+const later = vi.hoisted(() => ({ declareLater: vi.fn() }));
+vi.mock("@/lib/production/declare-later", () => later);
 vi.mock("@/lib/integration-alerts-server", () => ({ reportIntegrationError: vi.fn(async () => undefined) }));
 vi.mock("@/lib/studio/publication-server", () => ({
   publicationOf: vi.fn(async () => (store.publication ? structuredClone(store.publication) : null)),
@@ -36,7 +38,8 @@ vi.mock("@/lib/studio/publication-server", () => ({
     return true;
   }),
   missionBound: vi.fn(async (t: { animationId?: number }) => t.animationId === 99),
-  brandIdOf: vi.fn(async () => "ctffactory"),
+  brandIdOf: vi.fn(async () => store.brand),
+  LONG_VIDEO_ELSEWHERE: "Vidéo longue d'une autre marque : rien n'a été envoyé.",
 }));
 vi.mock("@/lib/social/server", () => ({
   SocialError: class SocialError extends Error {
@@ -101,8 +104,9 @@ describe("validation = publication", () => {
     const { publishVideo } = await import("@/lib/studio/publish-server");
     const r = await publishVideo({ animationId: 7 });
     expect(r.ok).toBe(true);
+    expect(later.declareLater).not.toHaveBeenCalled();
     await vi.waitFor(() => expect(store.publication?.state).toBe("partial"));
-    expect(social.youtube).toHaveBeenCalledWith(expect.objectContaining({ brandId: "ctffactory", pathname: "motion/7.mp4", title: "Titre", tags: ["cyber"] }));
+    expect(social.youtube).toHaveBeenCalledWith(expect.objectContaining({ brandId: "cissp", pathname: "motion/7.mp4", title: "Titre", tags: ["cyber"] }));
     expect(store.publication?.results).toEqual([
       { network: "youtube", ok: true, id: "yt1", url: "https://youtu.be/yt1" },
       { network: "tiktok", ok: true, id: "tk1" },
@@ -140,7 +144,7 @@ describe("the publishing port before each network (step 2)", () => {
     social.connected = ["youtube", "tiktok"];
     social.youtube.mockReset().mockResolvedValue({ id: "yt1", url: "https://youtu.be/yt1" });
     social.tiktok.mockReset();
-    store.account = { ref: "tiktok:ctffactory", network: "tiktok", owner: "ctffactory", mode: "disabled", present: true, grants: [] };
+    store.account = { ref: "tiktok:cissp", network: "tiktok", owner: "cissp", mode: "disabled", present: true, grants: [] };
     const { deliverPublication } = await import("@/lib/studio/publish-server");
     store.publication = { state: "validated", at: "2026-12-16T10:00:00.000Z", by: "admin", networks: ["youtube", "tiktok"], final, texts: { youtube: { title: "Titre", description: "D" }, instagram: { caption: "L" }, tiktok: { caption: "C" }, hashtags: [] } };
     await deliverPublication({ animationId: 7 });
@@ -162,7 +166,7 @@ describe("the publishing port before each network (step 2)", () => {
     expect(social.tiktok).not.toHaveBeenCalled();
     expect(store.publication?.results?.find((r) => r.network === "tiktok")).toMatchObject({ ok: false, error: expect.stringContaining("arrêté") });
     social.youtube.mockReset();
-    store.account = { ref: "youtube:ctffactory", network: "youtube", owner: "ctffactory", mode: "delegated", present: true, grants: [] };
+    store.account = { ref: "youtube:cissp", network: "youtube", owner: "cissp", mode: "delegated", present: true, grants: [] };
     store.publication = { ...store.publication!, state: "validated", networks: ["youtube"], results: [], at: "2026-12-16T11:00:00.000Z" };
     await deliverPublication({ animationId: 7 });
     store.account = null;
@@ -217,5 +221,59 @@ describe("never published twice (recette 16/12)", () => {
   it("a video of an EBOS mission is delivered, never published", async () => {
     const { publishVideo } = await import("@/lib/studio/publish-server");
     expect(await publishVideo({ animationId: 99 })).toMatchObject({ ok: false, error: expect.stringContaining("mission EBOS") });
+  });
+});
+
+describe("a video of another product's brand (direction 19/12)", () => {
+  const nothingSent = () => [social.youtube, social.tiktok, social.instagram].forEach((send) => expect(send).not.toHaveBeenCalled());
+
+  beforeEach(() => {
+    store.brand = "ctffactory";
+    later.declareLater.mockClear();
+    social.connected = ["youtube", "tiktok", "instagram"];
+    for (const send of [social.youtube, social.tiktok, social.instagram]) send.mockReset().mockResolvedValue({ id: "x" });
+    store.publication = { state: "awaiting", at: "2026-12-19T10:00:00.000Z", by: "admin", networks: ["youtube", "tiktok"], final };
+  });
+  afterEach(() => {
+    store.brand = "cissp";
+  });
+
+  it("Ben's yes declares it to EBOS and posts nothing, even on connected accounts", async () => {
+    const { publishVideo, publishValidatedVideos } = await import("@/lib/studio/publish-server");
+    expect(await publishVideo({ animationId: 7 })).toMatchObject({ ok: true, message: expect.stringContaining("EBOS") });
+    expect(store.publication?.state).toBe("handed");
+    expect(later.declareLater).toHaveBeenCalledWith(7);
+    await publishValidatedVideos();
+    expect(store.publication?.state).toBe("handed");
+    nothingSent();
+  });
+
+  it("one validated before, and not sent yet, is handed to EBOS by the cron", async () => {
+    const { publishValidatedVideos } = await import("@/lib/studio/publish-server");
+    store.publication = { ...store.publication!, state: "validated" };
+    await publishValidatedVideos();
+    expect(store.publication?.state).toBe("handed");
+    expect(later.declareLater).toHaveBeenCalledWith(7);
+    nothingSent();
+  });
+
+  it("one the studio already posted somewhere is neither finished here nor declared by itself", async () => {
+    const { publishValidatedVideos } = await import("@/lib/studio/publish-server");
+    store.publication = { ...store.publication!, state: "partial", attempts: 1, results: [{ network: "youtube", ok: true, id: "yt1" }, { network: "tiktok", ok: false, error: "x" }] };
+    await publishValidatedVideos();
+    expect(store.publication?.state).toBe("partial");
+    store.publication = { ...store.publication!, state: "publishing", at: "2026-12-19T08:00:00.000Z", inflight: "tiktok", results: [] };
+    await publishValidatedVideos(new Date("2026-12-19T10:00:00Z"));
+    expect(store.publication).toMatchObject({ state: "failed", inflight: null });
+    expect(store.publication?.results?.find((r) => r.network === "tiktok")).toMatchObject({ uncertain: true });
+    expect(later.declareLater).not.toHaveBeenCalled();
+    nothingSent();
+  });
+
+  it("a long video says that nothing can go out, and still waits", async () => {
+    const { publishVideo } = await import("@/lib/studio/publish-server");
+    expect(await publishVideo({ longVideoId: 3 })).toMatchObject({ ok: false, error: expect.stringContaining("Vidéo longue") });
+    expect(store.publication?.state).toBe("awaiting");
+    nothingSent();
   });
 });
