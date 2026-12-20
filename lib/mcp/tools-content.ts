@@ -167,7 +167,7 @@ export const marketingPosts = defineTool({
   description: [
     "mark_published / mark_unpublished (postId, media facultatif) : note qu'un post a été publié à la main par Ben (ou annule cette note) ; rien n'est publié par cet outil. media : ce avec quoi il est parti (text, photo, scheme = une scène d'animation en image fixe, animation, carousel, video), pour savoir quel support ramène des prospects ; set_media (postId, media, null pour effacer) le change seul. results : ce que les posts des 90 derniers jours ont rapporté (visites, analyses ou contacts, rendez-vous, inscriptions), par support, format, canal et pilier (cohortId ou kind cert | ia). Refusé pour remettre en non publié un post programmé (il repartirait au planning) : utilisez schedule_post.",
     "set_test_threshold (threshold, 20 à 100) : score au test à partir duquel un prospect est « test réussi » (segments des relances).",
-    `generate_visual (postId, scene en une ou deux phrases, headline ≤ ${HEADLINE_MAX} caractères, keyword en vert) : MiniMax dessine la photo, l'application ajoute le titre et la signature au format du canal ; fichiers privés, rien n'est publié.`,
+    `generate_visual (postId, scene en une ou deux phrases, headline ≤ ${HEADLINE_MAX} caractères, keyword : le mot du titre à mettre en vert, donné à part, jamais écrit dans headline) : le générateur d'images choisi dans l'admin (MiniMax par défaut, ou OpenAI) dessine la photo sans aucun texte, l'application ajoute le titre et la signature au format du canal ; fichiers privés, rien n'est publié.`,
     "generate_video (postId, prompt de 20 à 1 200 caractères, imageId facultatif d'un visuel du post comme première image) : lance un clip MiniMax de 6 s pour un post TikTok ; prêt en quelques minutes, suivre avec refresh_videos.",
     `refresh_videos (postId) : vérifie les clips en cours chez MiniMax et les liste. ${BILLED}`,
   ].join(" "),
@@ -179,7 +179,7 @@ export const marketingPosts = defineTool({
     postId: z.number().int().positive().optional(),
     threshold: z.number().int().min(20).max(100).optional(),
     scene: z.string().trim().max(650).optional().describe("generate_visual : la scène de la photo"),
-    headline: z.string().trim().max(HEADLINE_MAX).optional().describe("generate_visual : titre posé sur la photo"),
+    headline: z.string().trim().max(HEADLINE_MAX).optional().describe("generate_visual : titre posé sur la photo, sans consigne de couleur"),
     keyword: z.string().trim().max(60).optional().describe("generate_visual : mot du titre en vert"),
     prompt: z.string().trim().max(1200).optional().describe("generate_video : description du clip"),
     imageId: z.number().int().positive().optional().describe("generate_video : visuel du post en première image"),
@@ -217,7 +217,7 @@ export const marketingPosts = defineTool({
     }
     if (action === "generate_visual") {
       const r = done(await generatePostVisual({ postId, scene: scene ?? "", headline: headline ?? "", keyword: keyword ?? "" }));
-      return { message: "Visuel créé (privé, rien n'est publié).", visuels: r.images.map(imageLinks) };
+      return { message: `Visuel créé (privé, rien n'est publié).${r.notice ? ` ${r.notice}` : ""}`, visuels: r.images.map(imageLinks) };
     }
     if (action === "generate_video") {
       const r = done(await startPostVideo({ postId, prompt: prompt ?? "", imageId: imageId ?? null }));
