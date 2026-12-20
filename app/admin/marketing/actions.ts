@@ -6,6 +6,8 @@ import { z } from "zod";
 import { auth } from "@/auth";
 import { loadWriterSettings, saveWriterSettings } from "@/lib/ai/writer";
 import { writerSettingsSchema } from "@/lib/ai/writer-settings";
+import { loadImageGenerator, saveImageGenerator } from "@/lib/media/image-generator";
+import { DEFAULT_OPENAI_IMAGE_MODEL, imageGeneratorSchema } from "@/lib/media/image-generator-settings";
 import { prisma } from "@/lib/db";
 import { MEDIA_KEYS } from "@/lib/marketing/attribution";
 import { type ImageRow, type VideoRow, deletePostCore, generatePostVisual, refreshPostVideos, setPostMedia, setPostPublished, setTestThreshold, startPostVideo } from "@/lib/admin-ops/content";
@@ -31,6 +33,18 @@ export async function saveWriter(input: unknown): Promise<{ ok: true } | { ok: f
   const before = await loadWriterSettings();
   await saveWriterSettings(parsed.data);
   await prisma.actionLog.create({ data: { type: "ai_writer_changed", payload: { from: before.provider, to: parsed.data.provider, model: parsed.data.provider === "openai" ? parsed.data.openaiModel : parsed.data.claudeModel } } }).catch(() => undefined);
+  revalidatePath("/admin/marketing");
+  return { ok: true };
+}
+
+/** MiniMax or OpenAI draws the visuals' photographs; Ben types the OpenAI model himself (Ben, 19/12/2026). */
+export async function saveImageGeneratorChoice(input: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
+  await requireAdmin();
+  const parsed = imageGeneratorSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Choix invalide : vérifiez le nom du modèle (lettres, chiffres, point, tiret)." };
+  const before = await loadImageGenerator();
+  await saveImageGenerator(parsed.data);
+  await prisma.actionLog.create({ data: { type: "image_generator_changed", payload: { from: before.provider, to: parsed.data.provider, model: parsed.data.provider === "openai" ? parsed.data.openaiModel || DEFAULT_OPENAI_IMAGE_MODEL : null } } }).catch(() => undefined);
   revalidatePath("/admin/marketing");
   return { ok: true };
 }
@@ -147,7 +161,7 @@ export async function refreshVideos(input: { postId: number }): Promise<VideoRow
 }
 
 /** One brand visual for a post (Ben, 03/10): see generatePostVisual. */
-export async function generateVisual(input: { postId: number; scene: string; headline: string; keyword: string; template?: string }): Promise<{ ok: true; images: ImageRow[] } | { ok: false; error: string }> {
+export async function generateVisual(input: { postId: number; scene: string; headline: string; keyword: string; template?: string }): Promise<{ ok: true; images: ImageRow[]; notice?: string } | { ok: false; error: string }> {
   await requireAdmin();
   const result = await generatePostVisual(input);
   if (result.ok) revalidatePath("/admin/marketing");

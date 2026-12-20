@@ -10,11 +10,13 @@ import { composeTemplate } from "@/lib/marketing/compose-templates";
 import { pickTemplate, templateOf, zoneOf } from "@/lib/marketing/templates";
 import { planImage } from "@/lib/marketing/image-look";
 import { newSeed } from "@/lib/marketing/motion/style";
-import { generatePhoto } from "@/lib/minimax";
+import { generateBrandPhoto } from "@/lib/media/image-generator";
+import { splitHeadline } from "@/lib/marketing/headline";
 
 /**
  * Every article has its image (Ben, 13/12/2026). An agent makes it itself:
- * MiniMax draws the photograph inside the brand's rules, the application
+ * the image generator chosen in the admin (MiniMax by default, or OpenAI)
+ * draws the photograph inside the brand's rules, the application
  * lays the headline and the signature on it in the brand's colours, at the
  * size of a share card (1200 × 630). The file sits in private storage and is
  * served by /api/blog/image/<id> on the blog's own domain.
@@ -31,15 +33,17 @@ export async function generateBlogCover(actor: Actor, id: number, input: { scene
   const site = post.site as BlogSite;
   // Ben, from the admin, is not an agent: his permissions are not the agents' grants.
   if (!options.admin) await requireScope(actor, isOnline(post, now) || post.status === "scheduled" ? "blog:update_published" : "blog:write", site);
-  const headline = (input.headline ?? post.title).trim();
+  // A colour instruction in the headline is never printed: it becomes the keyword (Ben, 19/12/2026).
+  const split = splitHeadline(input.headline ?? post.title, input.keyword ?? "");
+  const headline = split.headline;
   if (headline.length > HEADLINE_MAX) throw new BlogAgentError(`Titre de l’image trop long (${headline.length} caractères) : donnez headline, ${HEADLINE_MAX} caractères au plus.`);
-  const keyword = input.keyword?.trim() || defaultKeyword(headline);
+  const keyword = split.keyword || defaultKeyword(headline);
   const kind = site === "ia" ? "ia" : "cert";
 
   // An agent's cover takes one of the brand's three templates at random; Ben picks his in the editor (13/12/2026).
   const seed = newSeed();
   const template = templateOf(kind, input.template) ?? pickTemplate(kind, seed);
-  const photo = await generatePhoto(input.scene, COVER.aspectRatio, kind, { ...planImage(seed), layout: zoneOf(template) });
+  const photo = await generateBrandPhoto(input.scene, COVER.aspectRatio, kind, { ...planImage(seed), layout: zoneOf(template) });
   if (!photo.ok) throw new BlogAgentError(`Image non générée : ${photo.error}`);
   const png = await composeTemplate({ photo: photo.bytes, photoType: photo.type, width: COVER.width, height: COVER.height, kind, template, headline, keyword, label: "Blog" });
   const blob = await put(`blog-images/${site}-${post.id}.png`, Buffer.from(png), { access: "private", contentType: "image/png", addRandomSuffix: true });
@@ -51,5 +55,5 @@ export async function generateBlogCover(actor: Actor, id: number, input: { scene
   });
   await recordRevision(updated, "update", actor);
   refreshBlog(site, updated.slug);
-  return { id: updated.id, site, imageUrl: updated.imageUrl, imageAlt: updated.imageAlt, headline, keyword, template, size: `${COVER.width}×${COVER.height}` };
+  return { id: updated.id, site, imageUrl: updated.imageUrl, imageAlt: updated.imageAlt, headline, keyword, template, size: `${COVER.width}×${COVER.height}`, ...(photo.notice ? { notice: photo.notice } : {}) };
 }

@@ -39,7 +39,7 @@ ${PROMPT_POST_COMMUN}
 
 ${ART_DIRECTION}
 
-Pour chaque variante, donne un brief visuel court et concret qui respecte strictement cette direction artistique : ce qu'on voit, le texte à l'écran (5 à 8 mots, un mot ou un chiffre fort à mettre en vert), le cadrage, et la description en anglais de la photographie seule pour le générateur d'images (personnes fictives : jamais Ben, jamais un élève présenté comme réel).
+Pour chaque variante, donne un brief visuel court et concret qui respecte strictement cette direction artistique : ce qu'on voit, le texte à l'écran (5 à 8 mots, écrit tel qu'il s'affichera, sans aucune consigne de couleur ni guillemets), le mot ou le chiffre fort de ce texte à mettre en vert (donné à part, dans keyword), le cadrage, et la description en anglais de la photographie seule pour le générateur d'images (personnes fictives : jamais Ben, jamais un élève présenté comme réel).
 Pour TikTok : un storyboard de 3 à 6 plans (durée, image, voix off, texte à l'écran) pour 15 à 30 secondes, et un prompt texte-vers-vidéo en anglais pour MiniMax (un seul plan de 6 secondes, le plan d'ouverture : il est seul à l'écran, il doit arrêter le défilement, avec un mouvement de caméra marqué entre crochets comme [Tracking shot], [Dolly in] ou [Whip pan] et une action visible dès la première seconde, sans texte à l'écran, sans logo). Pour les autres canaux : storyboard vide et prompt vide.`;
 
 /** Bâtisseur IA (Ben, 04/11): business owners, not IT people; the same honesty, no gain promised. */
@@ -64,7 +64,7 @@ ${PROMPT_POST_COMMUN}
 
 ${IA_ART_DIRECTION}
 
-Pour chaque variante, donne un brief visuel court et concret qui respecte strictement cette direction artistique : ce qu'on voit, le texte à l'écran (5 à 8 mots, un mot ou un chiffre fort à mettre en vert), le cadrage, et la description en anglais de la photographie seule pour le générateur d'images (personnes fictives : jamais Ben ni une personne réelle, jamais un participant présenté comme réel). Le Bâtisseur IA parle au nom d'ExamBoot et de son équipe : ne nomme jamais Ben, ni aucun formateur.
+Pour chaque variante, donne un brief visuel court et concret qui respecte strictement cette direction artistique : ce qu'on voit, le texte à l'écran (5 à 8 mots, écrit tel qu'il s'affichera, sans aucune consigne de couleur ni guillemets), le mot ou le chiffre fort de ce texte à mettre en vert (donné à part, dans keyword), le cadrage, et la description en anglais de la photographie seule pour le générateur d'images (personnes fictives : jamais Ben ni une personne réelle, jamais un participant présenté comme réel). Le Bâtisseur IA parle au nom d'ExamBoot et de son équipe : ne nomme jamais Ben, ni aucun formateur.
 Pour TikTok : un storyboard de 3 à 6 plans (durée, image, voix off, texte à l'écran) pour 15 à 30 secondes, et un prompt texte-vers-vidéo en anglais pour MiniMax (un seul plan de 6 secondes, le plan d'ouverture : il est seul à l'écran, il doit arrêter le défilement, avec un mouvement de caméra marqué entre crochets comme [Tracking shot], [Dolly in] ou [Whip pan] et une action visible dès la première seconde, sans texte à l'écran, sans logo). Pour les autres canaux : storyboard vide et prompt vide.`;
 
 const CHANNEL_RULES: Record<Channel, string> = {
@@ -81,7 +81,8 @@ export type Variant = {
   text: string;
   hashtags: string[];
   /** imagePrompt: the photograph alone, in English, for MiniMax (absent on posts kept before 03/10). */
-  visual: { format: string; scene: string; onScreenText: string; direction: string; imagePrompt?: string };
+  /** keyword: the on-screen text's word in green, given apart (absent on posts kept before 19/12/2026). */
+  visual: { format: string; scene: string; onScreenText: string; keyword?: string; direction: string; imagePrompt?: string };
   video: { scenes: Array<{ seconds: number; image: string; voiceover: string; onScreen: string }>; minimaxPrompt: string };
 };
 
@@ -103,11 +104,12 @@ const VARIANTS_SCHEMA = {
           visual: {
             type: "object",
             additionalProperties: false,
-            required: ["format", "scene", "onScreenText", "direction", "imagePrompt"],
+            required: ["format", "scene", "onScreenText", "keyword", "direction", "imagePrompt"],
             properties: {
               format: { type: "string" },
               scene: { type: "string" },
-              onScreenText: { type: "string" },
+              onScreenText: { type: "string", description: "Le texte exact imprimé sur l'image, 5 à 8 mots, sans consigne (jamais « en vert »), sans guillemets autour." },
+              keyword: { type: "string", description: "Le mot ou le chiffre de onScreenText à mettre en vert, recopié tel qu'il y figure." },
               direction: { type: "string", description: "Rappel en une phrase des choix de la direction artistique appliqués." },
               imagePrompt: { type: "string", description: "La photographie seule, en anglais, pour le générateur d'images : qui (âge, genre, tenue), ce qu'il fait, où, cadrage, lumière. 40 à 80 mots. Aucun texte, logo ni écran lisible : le titre est ajouté ensuite par l'application." },
             },

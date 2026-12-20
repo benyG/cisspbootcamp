@@ -1,6 +1,8 @@
 import type { Prisma } from "@prisma/client";
 
 import { generatePostVisual } from "@/lib/admin-ops/content";
+import { splitHeadline } from "@/lib/marketing/headline";
+import { imageGeneratorReady } from "@/lib/media/image-generator";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { linkedinStatus } from "@/lib/linkedin";
@@ -228,18 +230,23 @@ export async function pickVisual(postId: number, brief: string, item: Pick<PlanI
   if (existing) return { ok: true, kind: "photo", pick: { media: "photo", why: "Visuel déjà préparé pour ce post.", test: false }, imageId: existing.id };
   let scene = "";
   let headline = "";
+  let keyword = "";
   try {
-    const v = JSON.parse(brief) as { scene?: string; onScreenText?: string };
-    scene = (v.scene ?? "").trim().slice(0, 650);
-    headline = (v.onScreenText ?? "").trim().slice(0, HEADLINE_MAX);
+    // The photograph alone, in English (imagePrompt), rather than the French description of the whole visual, which
+    // also names the on-screen text; the headline freed of its colour instruction (Ben, 19/12/2026).
+    const v = JSON.parse(brief) as { scene?: string; onScreenText?: string; imagePrompt?: string; keyword?: string };
+    scene = (v.imagePrompt?.trim() || v.scene || "").trim().slice(0, 650);
+    const split = splitHeadline(v.onScreenText ?? "", v.keyword ?? "");
+    headline = split.headline.slice(0, HEADLINE_MAX);
+    keyword = split.keyword;
   } catch { /* no brief */ }
   if (!cache.has(item.audience)) cache.set(item.audience, await mediaRows(item.audience).catch(() => []));
   const rendered = !opts.photoOnly && headlessRenderEnabled();
   // A carousel is a LinkedIn document: only there.
-  const available: AutoMedia[] = [...(minimaxEnabled() && scene.length >= 15 ? (["photo"] as const) : []), ...(rendered ? (["animation"] as const) : []), ...(rendered && channel === "linkedin" ? (["carousel"] as const) : [])];
+  const available: AutoMedia[] = [...(imageGeneratorReady() && scene.length >= 15 ? (["photo"] as const) : []), ...(rendered ? (["animation"] as const) : []), ...(rendered && channel === "linkedin" ? (["carousel"] as const) : [])];
   const pick = chooseMedia(cache.get(item.audience)!, index, available, item.media);
   // Never a post without its visual (Ben, 08/12): nothing to make, it waits for him.
-  if (!pick) return { ok: false, error: minimaxEnabled() ? "Pas de scène décrite pour la photo, et pas de rendu vidéo automatique" : "Ni MiniMax ni rendu vidéo automatique configurés : aucun visuel possible" };
+  if (!pick) return { ok: false, error: imageGeneratorReady() ? "Pas de scène décrite pour la photo, et pas de rendu vidéo automatique" : "Ni générateur d'images (MiniMax ou OpenAI) ni rendu vidéo automatique configurés : aucun visuel possible" };
   if (pick.media === "animation" || pick.media === "carousel") {
     // One storyboard, one render: the video and the carousel's pages come out together. The same chain as
     // « Produire la vidéo finale » (11/12): a video gets its MiniMax shots and its voice, then mounts itself.
@@ -247,13 +254,13 @@ export async function pickVisual(postId: number, brief: string, item: Pick<PlanI
     if (made.ok && made.state !== "failed") return { ok: true, kind: "rendering", pick, animationId: made.animation.id };
     // The video could not start: a photo, if one can be made, rather than nothing.
     if (!available.includes("photo")) return { ok: false, error: `Vidéo impossible (${made.ok ? made.message : made.error})` };
-    return pickPhoto(postId, scene, headline, { media: "photo", why: "La vidéo n’a pas pu être lancée : photo de marque à la place.", test: false });
+    return pickPhoto(postId, scene, headline, keyword, { media: "photo", why: "La vidéo n’a pas pu être lancée : photo de marque à la place.", test: false });
   }
-  return pickPhoto(postId, scene, headline, pick);
+  return pickPhoto(postId, scene, headline, keyword, pick);
 }
 
-async function pickPhoto(postId: number, scene: string, headline: string, pick: MediaPick): Promise<Visual> {
-  const made = await generatePostVisual({ postId, scene, headline, keyword: "" }).catch(() => ({ ok: false as const, error: "génération interrompue" }));
+async function pickPhoto(postId: number, scene: string, headline: string, keyword: string, pick: MediaPick): Promise<Visual> {
+  const made = await generatePostVisual({ postId, scene, headline, keyword }).catch(() => ({ ok: false as const, error: "génération interrompue" }));
   if (!made.ok || !made.images[0]) return { ok: false, error: `Visuel non produit (${made.ok ? "aucune image" : made.error})` };
   return { ok: true, kind: "photo", pick, imageId: made.images[0].id };
 }

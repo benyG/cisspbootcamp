@@ -18,11 +18,14 @@ import { MediaPicker } from "@/components/admin/marketing/MediaPicker";
 import { CohortPicker } from "@/components/admin/CohortPicker";
 import { Tabs, pickTab } from "@/components/admin/Tabs";
 import { CANVAS, defaultKeyword } from "@/lib/marketing/brand";
+import { splitHeadline } from "@/lib/marketing/headline";
 import { formatForChannel } from "@/lib/marketing/motion/storyboard";
 import { headlessRenderEnabled } from "@/lib/marketing/motion/server";
 import { ALL_DESTINATIONS, ALL_PILLARS, CHANNELS, FORMATS, MIN_SAMPLE_FOR_STATS, destinationsFor, editorialBalance, marketingKind, pillarOf } from "@/lib/marketing/plan";
 import { linkedinStatus } from "@/lib/linkedin";
 import { minimaxEnabled } from "@/lib/minimax";
+import { imageGeneratorReady, loadImageGenerator } from "@/lib/media/image-generator";
+import { ImageGeneratorPicker } from "@/components/admin/marketing/ImageGeneratorPicker";
 import { loadMarketingSettings } from "@/lib/marketing/settings";
 import { activePillars, loadEditorial } from "@/lib/marketing/editorial";
 import { PROGRAMS } from "@/lib/programs";
@@ -53,7 +56,7 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
     );
   }
 
-  const [facts, settings, writer] = await Promise.all([cohortFacts(selected.id), loadMarketingSettings(), loadWriterSettings()]);
+  const [facts, settings, writer, imageGenerator] = await Promise.all([cohortFacts(selected.id), loadMarketingSettings(), loadWriterSettings(), loadImageGenerator()]);
   if (!facts) return null;
   const threshold = settings.testThreshold;
   const kind = marketingKind(facts.program);
@@ -135,6 +138,7 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
           Les idées et les posts suivent votre ligne éditoriale : {pillars.map((p) => `${p.label} ${p.share} %`).join(" · ")}. <Link href={`/admin/marketing/ligne-editoriale?public=${kind}`} className="font-semibold underline">Modifier la ligne éditoriale</Link>
         </p>
         <WriterPicker initial={{ provider: writer.provider, claudeModel: writer.claudeModel, openaiModel: writer.openaiModel }} openaiKey={Boolean(process.env.OPENAI_API_KEY)} openaiEnvModel={process.env.OPENAI_MODEL ?? ""} />
+        <ImageGeneratorPicker initial={imageGenerator} minimaxKey={minimaxEnabled()} openaiKey={Boolean(process.env.OPENAI_API_KEY)} />
         <Studio
           key={facts.id}
           ia={ia}
@@ -197,7 +201,7 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
                   {(p.publishedAt || p.linkedinUrn) && <MediaPicker postId={p.id} initial={(p.media as Media | null) ?? null} />}
                   <form action={deletePost}><input type="hidden" name="postId" value={p.id} /><button className={ghost} aria-label="Supprimer"><Trash2 className="size-4" aria-hidden /></button></form>
                 </div>
-                {minimaxEnabled() && <ImagePanel postId={p.id} kind={kind} size={canvasLabel(p.channel)} defaults={imageDefaults(p.visualBrief)} initial={p.images.map((i) => ({ id: i.id, headline: i.headline, createdAt: i.createdAt.toISOString() }))} />}
+                {imageGeneratorReady() && <ImagePanel postId={p.id} kind={kind} size={canvasLabel(p.channel)} defaults={imageDefaults(p.visualBrief)} initial={p.images.map((i) => ({ id: i.id, headline: i.headline, createdAt: i.createdAt.toISOString() }))} />}
                 <AnimationPanel postId={p.id} treatments={treatmentsOf(p.video)} footageAvailable={minimaxEnabled()} finalAvailable={headlessRenderEnabled()} defaultFormat={formatForChannel(p.channel)} initial={p.animations.map((a) => ({ id: a.id, title: a.title, status: a.status, ready: Boolean(a.blobPathname), auto: Boolean(a.autoRender) && a.status === "draft" }))} />
                 {p.channel === "tiktok" && minimaxEnabled() && <VideoPanel postId={p.id} defaultPrompt={openingPrompt(p.video)} images={p.images.map((i) => ({ id: i.id, headline: i.headline }))} initial={p.videos.map((v) => ({ id: v.id, status: v.status, error: v.error, prompt: v.prompt, ready: Boolean(v.blobPathname), createdAt: v.createdAt.toISOString() }))} />}
               </li>
@@ -260,9 +264,11 @@ const ghost = "inline-flex items-center gap-1.5 rounded-lg border border-line bg
 /** The image panel's starting values, from the post's visual brief. */
 function imageDefaults(visualBrief: string): { scene: string; headline: string; keyword: string } {
   try {
-    const v = JSON.parse(visualBrief) as { scene?: string; onScreenText?: string; imagePrompt?: string };
-    const headline = (v.onScreenText ?? "").replace(/^[«"“]\s*|\s*[»"”]$/g, "").slice(0, 70);
-    return { scene: v.imagePrompt || v.scene || "", headline, keyword: defaultKeyword(headline) };
+    const v = JSON.parse(visualBrief) as { scene?: string; onScreenText?: string; imagePrompt?: string; keyword?: string };
+    // The colour instruction never stays in the headline (Ben, 19/12/2026): it becomes the keyword.
+    const split = splitHeadline(v.onScreenText ?? "", v.keyword ?? "");
+    const headline = split.headline.slice(0, 70);
+    return { scene: v.imagePrompt || v.scene || "", headline, keyword: split.keyword || defaultKeyword(headline) };
   } catch {
     return { scene: "", headline: "", keyword: "" };
   }

@@ -153,10 +153,27 @@ export function videoDirection(prompt: string, brand: MediaBrand, role: "backgro
   return [ROLE_MOTION[role], `Brand film style: ${brand.kit.video_style}`, img?.look ?? null, showsPeople(prompt) && img?.people ? `People: ${img.people}` : null, charterColours(brand.kit), "No text, no logo, no subtitles on screen.", charterAvoid(brand)].filter(Boolean).join(" ");
 }
 
+/** Said first in the fixed block, so the image model reads it before the style (Ben, 19/12/2026: a title was drawn in the photo). */
+export const PHOTO_ONLY = "Photograph only: no text, no headline, no caption, no letters or numbers anywhere in the image; the layout adds the headline later.";
+
+/**
+ * Pure: the scene without what would make the model draw text: an on-screen
+ * text or headline it describes (« texte à l'écran : … ») and words in quotes,
+ * which image models tend to letter onto a sign or a screen.
+ */
+export function photoOnlyScene(scene: string): string {
+  return scene
+    .replace(/(?<!\p{L})(?:texte|titre|légende|text|headline|caption|on-screen text)(?:\s+(?:à|a|sur)\s+l['’]écran|\s+on\s+screen)?\s*:\s*[^.\n]*(?:[.\n]|$)/giu, " ")
+    .replace(/[«“"]\s*[^»”"\n]{0,120}?\s*[»”"]/gu, " ")
+    .replace(/\s{2,}/g, " ")
+    .replace(/\s+([.,;:])/g, "$1")
+    .trim();
+}
+
 /** The scene Ben asked for, wrapped in the brand's photography rules (its charter's, else this file's). */
 export function brandedImagePrompt(scene: string, brand: MediaBrand = "cert", look?: Pick<ImageLook, "layout" | "framing" | "light">): string {
-  const fixed = imageDirection(brand, look);
-  return `${clip(scene.trim(), IMAGE_PROMPT_MAX - fixed.length - 2)}\n\n${fixed}`;
+  const fixed = `${PHOTO_ONLY} ${imageDirection(brand, look)}`;
+  return `${clip(photoOnlyScene(scene), IMAGE_PROMPT_MAX - fixed.length - 2)}\n\n${fixed}`;
 }
 
 /**
