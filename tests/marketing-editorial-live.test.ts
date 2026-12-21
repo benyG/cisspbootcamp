@@ -19,4 +19,3 @@ it.skipIf(process.env.RUN_LIVE_EDITORIAL !== "1")("live editorial review", async
   expect(results.every(r => r.ok && r.variants.length === 3)).toBe(true);
   expect(ideas.every(r => r.ok && r.ideas.length > 0)).toBe(true);
 }, 250000);
-

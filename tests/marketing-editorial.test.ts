@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/db", () => ({ prisma: {} }));
+const db = vi.hoisted(() => ({ findUnique: vi.fn(), updateMany: vi.fn() }));
+vi.mock("@/lib/db", () => ({ prisma: { siteSetting: db } }));
 
-import { DEFAULT_EDITORIAL, activePillars, editorialForModel, editorialSchema, readEditorial } from "@/lib/marketing/editorial";
+import { DEFAULT_EDITORIAL, activePillars, editorialForModel, editorialSchema, readEditorial, loadEditorial } from "@/lib/marketing/editorial";
 import { destinationsFor, pillarsFor } from "@/lib/marketing/plan";
 
 describe("ligne éditoriale (Ben, 27/11)", () => {
@@ -67,6 +68,20 @@ describe("ligne éditoriale (Ben, 27/11)", () => {
     expect(migrated.pillars.offre!.destination).toBe("ia_diagnostic");
     expect(migrated.pillars.cas_usage!.examples).toEqual(["Mon exemple personnalisé"]);
     expect(readEditorial("ia", migrated)).toEqual(migrated);
+  });
+
+  it("persiste la révision historique en respectant une édition concurrente", async () => {
+    const saved = structuredClone(DEFAULT_EDITORIAL.cert);
+    saved.models = "QUAND TU PROPOSES UN SUJET\nQUAND TU RÉDIGES LE POST";
+    const updatedAt = new Date("2026-12-19T00:00:00Z");
+    db.findUnique.mockReset().mockResolvedValueOnce({ value: saved, updatedAt });
+    db.updateMany.mockReset().mockResolvedValueOnce({ count: 1 });
+    const line = await loadEditorial("cert");
+    expect(db.updateMany).toHaveBeenCalledWith({ where: { key: "editorial-line:cert", updatedAt }, data: { value: line } });
+    const newer = { ...line, tone: "Une modification concurrente" };
+    db.findUnique.mockResolvedValueOnce({ value: saved, updatedAt }).mockResolvedValueOnce({ value: newer });
+    db.updateMany.mockResolvedValueOnce({ count: 0 });
+    expect(await loadEditorial("cert")).toEqual(newer);
   });
 
   it("refuse une ligne invalide et retombe sur les valeurs proposées", () => {
