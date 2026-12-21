@@ -69,6 +69,22 @@ export async function savePost(input: Parameters<typeof saveStudioPost>[0]) {
   return result;
 }
 
+/** Edit an unpublished library post, retaining its tracked link. */
+export async function editLibraryPost(input: { postId: number; text: string }): Promise<{ ok: true } | { ok: false; error: string }> {
+  await requireAdmin();
+  const parsed = z.object({ postId: id, text: z.string().trim().min(10).max(6000) }).safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Le texte doit contenir entre 10 et 6 000 caractères." };
+  const { postId, text } = parsed.data;
+  const post = await prisma.marketingPost.findUnique({ where: { id: postId }, select: { code: true, publishedAt: true, linkedinUrn: true } });
+  if (!post) return { ok: false, error: "Publication introuvable." };
+  if (post.publishedAt || post.linkedinUrn) return { ok: false, error: "Cette publication est déjà publiée." };
+  if (!text.includes(post.code)) return { ok: false, error: `Conservez le lien suivi contenant « ${post.code} ».` };
+  const updated = await prisma.marketingPost.updateMany({ where: { id: postId, publishedAt: null, linkedinUrn: null }, data: { text } });
+  if (!updated.count) return { ok: false, error: "La publication a changé. Actualisez la page." };
+  revalidatePath("/admin/marketing");
+  return { ok: true };
+}
+
 /** A personal follow-up for one consenting prospect. Nothing is sent here. */
 export async function draftFollowupFor(input: Parameters<typeof draftLeadFollowup>[0]) {
   await requireAdmin();
