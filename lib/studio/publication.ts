@@ -122,5 +122,6 @@ export function qualityChecks(storyboard: Storyboard, format: MotionFormat, opts
 
 export const PUBLICATION_SYSTEM = [
   "Tu écris les textes de publication d'une vidéo pour YouTube, Instagram et TikTok, dans la langue de la vidéo, au ton de la marque.",
+  "Chaque légende doit permettre à quelqu’un qui découvre la marque de comprendre le sujet et son intérêt avant de regarder la vidéo. Varie les formulations selon le canal. Quand la vidéo présente une offre, explique naturellement ce qu’elle apporte et termine par une action cohérente avec l’adresse fournie. Respecte l’orientation éditoriale de la vidéo lorsque celle-ci traite uniquement d’un sujet de fond.",
   "Seulement ce que la vidéo dit : aucun chiffre, aucune promesse ni aucun fait qui n'y est pas. Pas d'emoji en série, pas de majuscules criardes, pas de « lien en bio » inventé.",
 ].join("\n");
