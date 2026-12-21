@@ -34,24 +34,31 @@ export type Angle = keyof typeof ANGLES;
  * brand. Taken from the site's charter (docs/DESIGN.md).
  */
 export const ART_DIRECTION = [
-  "Direction artistique « Nuit et vert », identique sur tous les canaux :",
-  "- Couleurs de la marque CISSP Bootcamp seulement : bleu nuit #071A33, vert #0F8E73, vert clair #DFF8F0 et blanc ; rien d'autre.",
-  "- Typographie Inter Tight très grasse pour le titre (un seul mot ou chiffre en vert), Inter pour le reste. Beaucoup d'espace vide.",
-  "- Photographie réelle, jamais d'illustration générique : professionnels africains francophones de la cybersécurité, 30 à 45 ans, en contexte de travail crédible (bureau, salle de réunion, datacenter), lumière naturelle chaude, regard assuré.",
-  "- Interdits : capuche de hacker, code vert façon Matrix, cadenas 3D, globe numérique, bouclier brillant, stock photo souriant face caméra.",
-  "- Signature graphique : une fine ligne verte de progression en 15 points (les 15 jours), et « CISSP Bootcamp » en bas à gauche.",
-  "- Vidéo : plans lents et stables, caméra à l'épaule discrète, étalonnage froid dans les ombres et chaud sur la peau, texte à l'écran court en Inter Tight blanche, vert pour le mot clé.",
+  "DIRECTION ARTISTIQUE « NUIT ET VERT »",
+  "- Palette exclusive : bleu nuit #071A33, vert #0F8E73, vert clair #DFF8F0 et blanc.",
+  "- Inter Tight très grasse pour les titres, Inter pour le reste. Composition épurée et aérée.",
+  "- Photographie photoréaliste et éditoriale. Lorsque des personnes sont représentées, privilégie des professionnels africains francophones dans des environnements crédibles.",
+  "- Adapte librement le sujet photographique au contenu. Évite les scènes professionnelles répétitives.",
+  "- Lumière naturelle, expressions authentiques.",
+  "- Interdits : hacker à capuche, code Matrix, cadenas 3D, globe numérique, bouclier brillant et photographie publicitaire artificielle.",
+  "- Signature CISSP : fine ligne verte de progression en 15 points et « CISSP Bootcamp » en bas à gauche. Pour le CC, utilise uniquement les éléments confirmés par les FAITS.",
+  "- Vidéo : réalisation naturelle, ombres froides, tons de peau chauds, rythme et mouvements adaptés au sujet.",
+  "Le visuel doit enrichir le contenu éditorial, sans nécessairement ressembler à une affiche publicitaire.",
 ].join("\n");
 
 /** Bâtisseur IA art direction (Ben, 04/11): the same colours, other people, other signature. */
 export const IA_ART_DIRECTION = [
-  "Direction artistique « Nuit et vert », version Bâtisseur IA :",
-  "- Couleurs de la marque Bâtisseur IA seulement : bleu nuit #071A33, vert #17B890, bleu plan #2F6FB5, blanc, et le jaune ruban #F5B700 seulement sur l'étiquette posée par l'application, jamais dans la photo ; rien d'autre.",
-  "- Typographie Inter Tight très grasse pour le titre (un seul mot ou chiffre en vert), Inter pour le reste. Beaucoup d'espace vide.",
-  "- Photographie réelle, jamais d'illustration générique : la scène suit le contexte réel du public du post (porteur de projet qui prépare un lancement, cabinet de conseil, commerce structuré, équipe de service, site de distribution), avec une action ou un objet visible qui soutient l'idée d'ouverture ; pas toujours un écran en main. Les personnes, quand il y en a, sont africaines francophones, fictives, 25 à 55 ans, au travail, lumière naturelle chaude ; enseignes, textes d'interface et logos hors de l'image.",
-  "- Interdits : robot, humanoïde, cerveau lumineux, visage en circuits, code vert façon Matrix, hologramme, main robotique, stock photo souriant face caméra.",
-  "- Signature graphique : une fine ligne jaune ruban de progression en 6 points (les 6 journées), et « Bâtisseur IA » en bas à gauche.",
-  "- Vidéo : plans lents et stables, caméra à l'épaule discrète, étalonnage froid dans les ombres et chaud sur la peau, texte à l'écran court en Inter Tight blanche, vert pour le mot clé. Un écran peut apparaître flou, jamais lisible.",
+  "DIRECTION ARTISTIQUE « NUIT ET VERT » — BÂTISSEUR IA",
+  "- Palette exclusive : bleu nuit #071A33, vert #17B890, bleu plan #2F6FB5 et blanc. Le jaune ruban #F5B700 est réservé aux éléments graphiques prévus par l'application, jamais à la photographie.",
+  "- Inter Tight très grasse pour les titres, Inter pour le reste. Composition épurée et aérée.",
+  "- Photographie photoréaliste et éditoriale, adaptée librement au sujet de la publication.",
+  "- Lorsque des personnes sont représentées, privilégie des Africains francophones fictifs, âgés de 25 à 55 ans, dans des environnements crédibles.",
+  "- Diversifie les contextes, les actions, les objets et les compositions. Ne représente pas systématiquement une personne devant un écran.",
+  "- Lumière naturelle, expressions authentiques, aucun texte d'interface lisible, aucune enseigne ni aucun logo dans la photographie.",
+  "- Interdits : robot, humanoïde, cerveau lumineux, visage en circuits, code Matrix, hologramme, main robotique et photographie publicitaire artificielle.",
+  "- Signature graphique : fine ligne jaune de progression en 6 points et « Bâtisseur IA » en bas à gauche.",
+  "- Vidéo : réalisation naturelle et professionnelle, ombres froides, tons de peau chauds, rythme et mouvements adaptés au sujet. Les écrans éventuellement visibles restent flous.",
+  "Le visuel doit enrichir le sujet éditorial, sans nécessairement ressembler à une affiche publicitaire.",
 ].join("\n");
 
 export function artDirectionFor(kind: MarketingKind): string {
@@ -104,26 +111,26 @@ export function defaultDestination(angle: Angle): Destination {
  * destinations and weights in Marketing › Ligne éditoriale (lib/marketing/editorial.ts).
  */
 export const PILLARS = {
-  decouverte: { label: "Le saviez-vous ?", destination: "cohorte", examples: ["C'est quoi la GIA (gestion des identités et des accès) ?", "La triade confidentialité, intégrité, disponibilité en trois exemples du quotidien", "RTO et RPO : la différence en une minute"] },
-  carriere: { label: "Carrière cyber", destination: "cohorte", examples: ["RSSI, GRC, SOC, pentest : les métiers de la cybersécurité expliqués", "Passer de la technique au management de la sécurité", "Ce qu'un recruteur regarde dans un profil cyber"] },
-  tendances: { label: "Tendances du domaine", destination: "cohorte", examples: ["Ce que les lois sur les données personnelles changent pour les entreprises", "L'IA générative : nouveaux risques, nouveaux rôles en sécurité", "Le zero trust, au-delà du mot à la mode"] },
-  certification: { label: "Pourquoi se certifier", destination: "cohorte", examples: ["Ce que le CISSP dit de vous à un employeur", "CISSP, CISM ou CC : à chacun son moment", "Le titre Associate of ISC² : certifié avant les 5 ans d'expérience"] },
-  bootcamp: { label: "Pourquoi un bootcamp", destination: "cohorte", examples: ["Se préparer seul ou accompagné : ce qui change", "Pourquoi une préparation courte et intensive", "Ce qu'apporte un groupe qui avance au même rythme"] },
-  entreprises: { label: "Former une équipe", destination: "devis", examples: ["Pourquoi former toute une équipe à la gouvernance de la sécurité", "Ce qu'un manager gagne à parler le même langage que son RSSI", "Former ses équipes ou recruter : comparer honnêtement"] },
-  offre: { label: "Offre et cohorte", destination: "cohorte", examples: ["Places limitées, date de clôture", "Paiement par carte, même depuis Orange Money", "Un coach qui tient le rythme avec vous"] },
+  decouverte: { label: "Le saviez-vous ?", destination: "cohorte", examples: ["Pourquoi la sécurité des données commence par leur classification","Ce qu’un chiffrement protège réellement","Comprendre la cybersécurité au-delà des outils"] },
+  carriere: { label: "Carrière cyber", destination: "cohorte", examples: ["Comment les métiers de l’IT évoluent vers la cybersécurité","Les compétences humaines qui comptent dans la sécurité","Du réseau à la gouvernance : quelles perspectives ?"] },
+  tendances: { label: "Tendances du domaine", destination: "cohorte", examples: ["Ce que l’IA change dans les pratiques de sécurité","Comment évoluent les architectures de confiance","Les enjeux de sécurité dans les chaînes d’approvisionnement"] },
+  certification: { label: "Pourquoi se certifier", destination: "cohorte", examples: ["Comment situer une certification dans un parcours professionnel","Connaissances et expérience : leur rôle dans le CISSP","Premiers pas dans la cybersécurité avec le CC"] },
+  bootcamp: { label: "Pourquoi un bootcamp", destination: "cohorte", examples: ["Pourquoi apprendre en confrontant ses raisonnements","Comment consolider ses connaissances sans réciter un cours","Ce que la préparation structurée apporte à un parcours"] },
+  entreprises: { label: "Former une équipe", destination: "devis", examples: ["Comment la culture cyber se construit dans une organisation","Pourquoi les enjeux de sécurité concernent la direction","Former les équipes face à l’évolution des risques"] },
+  offre: { label: "Offre et cohorte", destination: "cohorte", examples: ["À qui s’adresse la préparation CISSP ?","Comment préparer une évolution en cybersécurité","Ce qu’il faut savoir avant de rejoindre une cohorte"] },
 } as const satisfies Record<string, { label: string; destination: Destination; examples: readonly string[] }>;
 
 /** Bâtisseur IA pillars (Ben, 04/11; rewritten 27/11 in the same spirit): curiosity and interest first, the offer about one post in ten. */
 export const IA_PILLARS = {
-  ia_decouverte: { label: "Le saviez-vous ? (IA)", destination: "ia_page", examples: ["C'est quoi un agent IA, en une phrase ?", "Comment une IA peut répondre à partir de vos propres documents", "Une API expliquée avec l'exemple d'une boutique"] },
-  cas_usage: { label: "Cas d'usage", destination: "ia_page", examples: ["Identifier les devis à relancer avant de préparer un message", "Repérer les paiements à vérifier", "Préparer un brouillon de devis à partir du catalogue"] },
-  autonome: { label: "L’autonomie sous contrôle", destination: "ia_page", examples: ["Quelles étapes confier à un agent et lesquelles faire valider ?", "Comment savoir si un processus s’améliore ?", "Que faire quand une donnée manque ?"] },
-  ia_tendances: { label: "Tendances IA et entreprise", destination: "ia_page", examples: ["Ce que les nouveaux modèles d'IA changent pour une petite entreprise", "Paiement en ligne et mobile money : ce qui s'automatise", "Ce qu'une petite entreprise peut automatiser aujourd'hui"] },
-  ia_pourquoi: { label: "Pourquoi bâtir soi-même", destination: "ia_page", examples: ["Agence, logiciel du marché ou sur mesure : comparer honnêtement", "Ne pas savoir coder n'empêche plus de construire", "Garder la main sur son propre système"] },
-  ia_bootcamp: { label: "Pourquoi un bootcamp", destination: "ia_page", examples: ["Apprendre en construisant son propre projet", "Six journées le week-end : pourquoi ce format", "Avancer en groupe, avec d'autres entrepreneurs"] },
-  garde_fous: { label: "Bons réflexes", destination: "ia_page", examples: ["Ne jamais confier ses mots de passe à une IA", "Relire ce que l'IA a écrit avant de publier", "Commencer petit : une tâche, puis la suivante"] },
-  ia_entreprises: { label: "L'IA dans votre entreprise", destination: "ia_devis", examples: ["Ce qu'une PME peut confier à l'IA dès ce mois-ci", "Garder ses données chez soi : l'IA installée dans vos locaux", "Un processus automatisé, mesuré, avec un interrupteur"] },
-  offre: { label: "Offre et dates", destination: "ia_inscription", examples: ["Les prochaines entrées J1", "6 journées le week-end, aux dates de votre choix", "Paiement par carte, même depuis Orange Money"] },
+  ia_decouverte: { label: "Le saviez-vous ? (IA)", destination: "ia_page", examples: ["Pourquoi une IA peut répondre avec assurance et se tromper","Ce que l’IA multimodale change pour apprendre","Les différences entre un assistant et un agent IA"] },
+  cas_usage: { label: "Cas d'usage", destination: "ia_page", examples: ["L’IA comme partenaire de créativité","Ce que l’IA peut apporter à un travail de recherche","Transformer les connaissances d’une équipe en ressources accessibles"] },
+  autonome: { label: "L’autonomie sous contrôle", destination: "ia_page", examples: ["Ce que signifie réellement une autonomie sous contrôle","Comment mesurer la qualité des décisions assistées","Pourquoi la supervision humaine reste utile"] },
+  ia_tendances: { label: "Tendances IA et entreprise", destination: "ia_page", examples: ["Comment l’IA change les métiers et compétences","L’évolution des assistants multimodaux","Les nouvelles possibilités de création avec l’IA"] },
+  ia_pourquoi: { label: "Pourquoi bâtir soi-même", destination: "ia_page", examples: ["Comment choisir un outil adapté à ses objectifs","Ce que peut construire une personne sans programmation","De l’idée à une solution que l’on peut tester"] },
+  ia_bootcamp: { label: "Pourquoi un bootcamp", destination: "ia_page", examples: ["Pourquoi apprendre à expérimenter et évaluer ses usages","Comment une compétence métier devient un projet IA","Ce que la maîtrise de l’IA apporte à un parcours professionnel"] },
+  garde_fous: { label: "Bons réflexes", destination: "ia_page", examples: ["Pourquoi vérifier les réponses générées","Comprendre les limites de l’automatisation","Comment protéger les informations confiées à l’IA"] },
+  ia_entreprises: { label: "L'IA dans votre entreprise", destination: "ia_devis", examples: ["Comment développer les compétences IA d’une équipe","Identifier des possibilités de transformation dans une organisation","Comment mesurer la valeur d’un projet pilote"] },
+  offre: { label: "Offre et dates", destination: "ia_inscription", examples: ["Faire de la maîtrise de l’IA un projet de développement professionnel","Quel projet aimeriez-vous apprendre à concrétiser ?","Découvrez les prochaines entrées en formation"] },
 } as const satisfies Record<string, { label: string; destination: Destination; examples: readonly string[] }>;
 
 /** Pillars of posts kept before 27/11, read as today's closest pillar. */
@@ -143,9 +150,9 @@ export function destinationsFor(kind: MarketingKind): Record<string, { label: st
 /** Post formats, with what the model must produce and where they fit. */
 export const FORMATS = {
   standard: { label: "Post classique", channels: ["linkedin", "whatsapp_status", "whatsapp_group", "tiktok", "facebook", "instagram"], rule: "Choisis l’ouverture adaptée au sujet : annonce claire, observation, récit bref ou comparaison. Donne la valeur du sujet et termine par le CTA lié." },
-  notion: { label: "« C'est quoi… ? »", channels: ["linkedin", "whatsapp_status", "whatsapp_group", "tiktok", "facebook", "instagram"], rule: "Ouvre sur une situation où connaître la notion change une décision. Donne ensuite le terme, une explication accessible et un exemple. Le CTA correspond à la destination." },
+  notion: { label: "« C'est quoi… ? »", channels: ["linkedin", "whatsapp_status", "whatsapp_group", "tiktok", "facebook", "instagram"], rule: "Explique une notion qui mérite d’être comprise par une définition, observation, analogie ou exemple, avec sa portée professionnelle si pertinente. Le CTA correspond à la destination." },
   le_saviez_vous: { label: "Le saviez-vous ?", channels: ["linkedin", "whatsapp_status", "whatsapp_group", "tiktok", "facebook", "instagram"], rule: "Un fait surprenant mais vrai et vérifiable du domaine (une origine, une règle méconnue, une idée reçue corrigée), puis pourquoi il compte, en quelques phrases. Aucun chiffre qui ne soit pas fourni ou établi." },
-  cas: { label: "Mini-cas : une décision", channels: ["linkedin", "whatsapp_group", "tiktok", "facebook", "instagram"], rule: "Présente une décision de cybersécurité et son enjeu. Donne au moins un critère pour décider, ou montre un arbitrage et sa conséquence. Une question ouverte peut enrichir le cas. Termine par le CTA lié." },
+  cas: { label: "Mini-cas : une décision", channels: ["linkedin", "whatsapp_group", "tiktok", "facebook", "instagram"], rule: "Présente une situation ou un sujet de cybersécurité qui mérite une analyse. Donne au moins un critère pour décider, ou montre un arbitrage et sa conséquence. Une question ouverte peut enrichir le cas. Termine par le CTA lié." },
   mythe: { label: "Mythe ou réalité", channels: ["linkedin", "whatsapp_status", "whatsapp_group", "tiktok", "facebook", "instagram"], rule: "Une idée reçue répandue, puis la réalité, expliquée simplement." },
   erreur: { label: "Erreur fréquente", channels: ["linkedin", "whatsapp_group", "tiktok", "facebook", "instagram"], rule: "Une erreur fréquente des candidats ou des professionnels, pourquoi elle coûte, comment l'éviter." },
   comparatif: { label: "Comparatif", channels: ["linkedin", "whatsapp_group"], rule: "Deux options côte à côte (certifications, parcours, méthodes) : pour qui, ce que ça demande, ce que ça apporte. Honnête, sans dénigrer." },

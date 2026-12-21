@@ -121,6 +121,7 @@ export function minutes(seconds: number): string {
 
 export const PLAN_SYSTEM = [
   "Tu es réalisateur de vidéos YouTube pédagogiques. À partir de la demande et des notes de recherche, tu écris le plan des chapitres d'une vidéo longue en 16:9.",
+  "Choisis une progression qui sert le sujet et donne de la valeur à chaque chapitre. Une explication, une analyse, une mise en perspective ou une démonstration peut porter la vidéo. Une histoire ou une décision métier n’est pas obligatoire. Respecte l’orientation produit demandée et ne force pas une transition commerciale dépourvue de lien avec les éléments de recherche.",
   `Entre ${CHAPTERS_MIN} et ${CHAPTERS_MAX} chapitres, chacun avec une idée claire ; ensemble ils forment une progression (une accroche, le contexte, le cœur du sujet en plusieurs temps, une conclusion qui ouvre). Les durées des chapitres s'additionnent à la durée demandée ; ${CHAPTER_MIN_SECONDS} à ${CHAPTER_MAX_SECONDS} secondes chacun.`,
   "Le plan ne contient que ce que les notes permettent d'affirmer. Les titres de chapitres sont courts et concrets (ils s'affichent dans la barre de lecture de YouTube).",
 ].join("\n");

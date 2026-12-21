@@ -11,13 +11,13 @@ import { type Scene, type Storyboard, sceneSchema, storyboardSchema } from "./st
 
 export const AUDIT_CRITERIA = [
   { key: "autonome", label: "Compris sans le post", rule: "Quelqu'un qui découvre la vidéo en passant, sans avoir lu le post ni connaître la marque, comprend de quoi il s'agit. Pas de sigle isolé ni de terme interne sans situation." },
-  { key: "accroche", label: "Accroche concrète", rule: "La première scène donne un repère concret (un métier, une scène, une décision ou une conséquence) lisible en une seconde, et fait sentir pourquoi ça concerne ce public. Pas d'« Et si… ? » vague ni d'abstraction." },
-  { key: "valeur", label: "Donner avant de demander", rule: "La vidéo apporte une idée utile avant l'appel à l'action : une explication, un exemple de travail, un avant/après ou un critère de décision." },
-  { key: "montrer", label: "Montrer plutôt que dire", rule: "L'idée se voit (objet concret, état, choix, transformation) au lieu d'être affirmée ; les textes décrivent ce qu'on voit, pas des qualificatifs." },
+  { key: "accroche", label: "Accroche concrète", rule: "La première scène rend le sujet reconnaissable et intéressant, par une idée, une observation, une scène ou une perspective, selon le sujet. Pas d'« Et si… ? » vague ni d'abstraction." },
+  { key: "valeur", label: "Donner avant de demander", rule: "La vidéo apporte une connaissance, réflexion ou perspective utile indépendamment de l’offre, puis rend la transition commerciale naturelle." },
+  { key: "montrer", label: "Montrer plutôt que dire", rule: "Les images enrichissent le sujet : objet, lieu, concept, exemple ou démonstration selon l’angle ; la mise en scène ne se répète pas mécaniquement." },
   { key: "progression", label: "Chaque plan apporte du neuf", rule: "Une information n'apparaît qu'une fois : aucun texte, titre ou réplique ne revient d'un plan à l'autre, chaque plan fait découvrir quelque chose. La voix ne relit pas le texte à l'écran." },
   { key: "sans_son", label: "Lisible sans le son", rule: "Le texte à l'écran se suffit à lui-même, même sans son ni fond vidéo ; il est très court et se lit en une seconde." },
   { key: "offre", label: "L'offre nommée et reliée", rule: "La formation ou le service est nommé avant ou dans la scène finale, et relié à la situation montrée : ce que le spectateur pourra apprendre, construire ou faire." },
-  { key: "cta", label: "Un seul appel à l'action", rule: "La dernière scène est une question au spectateur, avec ses mots à lui, qui relie l'histoire à sa situation ; elle ne décrit jamais la page ni le formulaire (pas de durée, pas de nombre de questions, pas de « découvrez »). Bouton : un verbe d'action court." },
+  { key: "cta", label: "Un seul appel à l'action", rule: "La dernière scène relie naturellement l’idée à l’offre et donne une raison d’agir conforme à la destination. Une question est facultative. Bouton : un verbe d'action court." },
   { key: "honnetete", label: "Honnêteté", rule: "Uniquement les faits fournis : aucun chiffre inventé (réussite, salaires, nombre d'élèves), aucun témoignage, aucune promesse de résultat ; les cas montrés sont fictifs et génériques." },
   { key: "ton", label: "Ton de la marque", rule: "Français naturel, vouvoiement, pas d'emoji, ni peur ni moquerie (on rit d'une situation, jamais d'une personne) ; la ligne éditoriale est respectée (convictions, à éviter)." },
 ] as const;
