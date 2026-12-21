@@ -62,6 +62,7 @@ export function Studio({ cohortId, channels, pillars, formats, destinations, ia 
       if (result.ok) {
         setIdeas(result.ideas);
         setSelectedIdea(null);
+        setQuery("");
         setNews(result.news);
         if (result.newsError) setIdeasNote(`Actualité : ${result.newsError} Les idées viennent de vos données.`);
       } else setIdeasNote(result.error);
@@ -113,7 +114,7 @@ export function Studio({ cohortId, channels, pillars, formats, destinations, ia 
             <label className="mt-3 block text-sm font-medium">Rechercher un sujet
               <input className={input + " mt-1 w-full"} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Mot-clé…" />
             </label>
-            <ul className="mt-3 grid gap-2">
+            <ul className="mt-3 grid max-h-72 gap-2 overflow-y-auto lg:max-h-none lg:overflow-visible">
               {ideas.map((i, k) => ({ i, k })).filter(({ i }) => i.title.toLowerCase().includes(query.toLowerCase())).map(({ i, k }) => (
                 <li key={k}>
                   <button type="button" aria-pressed={selectedIdea === k} onClick={() => { setSelectedIdea(k); pickIdea(i); }}
@@ -131,7 +132,7 @@ export function Studio({ cohortId, channels, pillars, formats, destinations, ia 
         <article className={workspacePanel + " grid gap-3"}>
           <h3 className="font-bold">Rédaction</h3>
       <label className="flex flex-col gap-1 text-sm"><span className="font-medium">Sujet</span>
-        <textarea value={topic} onChange={(e) => setTopic(e.target.value)} rows={2} maxLength={600} placeholder="Choisissez une idée, un exemple, ou écrivez le vôtre" className={input} /></label>
+        <textarea value={topic} onChange={(e) => { setTopic(e.target.value); setSelectedIdea(null); }} rows={2} maxLength={600} placeholder="Choisissez une idée, un exemple, ou écrivez le vôtre" className={input} /></label>
       <details className="rounded-lg border border-line p-2 text-sm"><summary className="cursor-pointer font-semibold">Exemples de sujets</summary>
       <div className="mt-2 flex flex-wrap gap-1.5">
         {examples.map((x) => <button key={x} type="button" onClick={() => { setTopic(x); setSheet(EMPTY_SHEET); setSelectedIdea(null); }} className="rounded-full border border-line bg-white px-2.5 py-0.5 text-xs">{x}</button>)}

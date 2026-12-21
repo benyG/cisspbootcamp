@@ -42,7 +42,7 @@ export function MarketingWorkspace({ items, title, empty, groups, settings }: {
             {groups.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
           </select>
         </label>}
-        <ul className="mt-3 grid gap-2">
+        <ul className="mt-3 grid max-h-72 gap-2 overflow-y-auto lg:max-h-none lg:overflow-visible">
           {visible.map((item) => <li key={item.id}>
             <button type="button" aria-pressed={active?.id === item.id} onClick={() => { setVisited((ids) => [...new Set([...ids, item.id, ...(active ? [active.id] : [])])]); setSelected(item.id); }}
               className={`w-full rounded-lg border p-3 text-left text-sm break-words ${active?.id === item.id ? "border-accent bg-accent-soft" : "border-line hover:bg-slate-50"}`}>
