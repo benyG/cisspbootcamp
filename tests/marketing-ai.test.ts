@@ -48,7 +48,7 @@ describe("studio : appel au modèle", () => {
   afterEach(() => { delete process.env.ANTHROPIC_API_KEY; delete process.env.OPENAI_API_KEY; delete process.env.OPENAI_MODEL; vi.unstubAllGlobals(); });
 
   it("demande un JSON structuré à ChatGPT, et le lit", async () => {
-    create.mockResolvedValue({ stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify({ variants: [variant, variant, variant] }) }] });
+    create.mockResolvedValue({ stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify({ variants: [variant, { ...variant, text: "Une autre perspective. Découvrez la formation : [LIEN]" }, { ...variant, text: "Comprendre la cybersécurité. Évaluez votre parcours : [LIEN]" }] }) }] });
     const result = await generateVariants({ facts: "Cohorte : test", channel: "linkedin", angle: "places", brief: "" });
     expect(result).toMatchObject({ ok: true });
     if (result.ok) expect(result.variants).toHaveLength(3);
@@ -66,6 +66,12 @@ describe("studio : appel au modèle", () => {
     expect(await generateVariants({ facts: "x", channel: "tiktok", angle: "cc", brief: "" })).toMatchObject({ ok: false, error: expect.stringMatching(/coupée/) });
   });
 
+  it("écarte les variantes répétées ou sans lien de suivi unique", async () => {
+    create.mockResolvedValue({ stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify({ variants: [variant, variant, { ...variant, text: "Sans destination." }] }) }] });
+    const result = await generateVariants({ facts: "Cohorte : test", channel: "linkedin", angle: "places", brief: "" });
+    expect(result).toMatchObject({ ok: true, variants: [variant] });
+  });
+
   it("sans clé ChatGPT, ne tente rien, même avec la clé de Claude", async () => {
     delete process.env.OPENAI_API_KEY;
     expect(await generateVariants({ facts: "x", channel: "linkedin", angle: "places", brief: "" })).toMatchObject({ ok: false });
@@ -78,7 +84,7 @@ describe("studio : appel au modèle", () => {
     expect(create.mock.calls[0][0].messages[0].content).toMatch(/DESTINATION du lien \[LIEN\] : un test gratuit de 5 questions d'entraînement/);
     await generateVariants({ facts: "Cohorte : test", channel: "linkedin", angle: "places", brief: "" });
     expect(create.mock.calls[1][0].messages[0].content).toMatch(/DESTINATION du lien \[LIEN\] : l'analyse de profil gratuite/);
-    expect(create.mock.calls[1][0].system[0].text).toContain("il ne prédit jamais le résultat");
+    expect(create.mock.calls[1][0].system[0].text).toContain("sans prédire la réussite");
   });
 
   it("une relance reçoit l'offre et la destination de son segment", async () => {
@@ -95,12 +101,12 @@ describe("studio : appel au modèle", () => {
     create.mockResolvedValue({ stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify({ variants: [variant] }) }] });
     await generateVariants({ facts: "Cohorte : test", channel: "linkedin", pillar: "carriere", format: "cas", topic: "Devenir RSSI", destination: "conseil", brief: "Un appel hier avec un ingénieur réseau" });
     const content = create.mock.calls[0][0].messages[0].content;
-    expect(content).toContain("Pilier éditorial : Carrière cyber. C'est un post de valeur");
+    expect(content).toContain("Pilier éditorial : Carrière cyber. Le sujet mérite un traitement éditorial");
     expect(content).toContain("Sujet : Devenir RSSI");
     expect(content).toContain("Format : Mini-cas : une décision");
     expect(content).toMatch(/DESTINATION du lien \[LIEN\] : les séances de conseil carrière/);
     expect(content).toContain("Un appel hier avec un ingénieur réseau");
-    expect(create.mock.calls[0][0].system[0].text).toContain("sans aucun chiffre de marché");
+    expect(create.mock.calls[0][0].system[0].text).toContain("N'introduis aucun chiffre de marché");
   });
 
   it("la fiche du sujet est la matière du post, et les consignes du programme s'appliquent", async () => {
@@ -109,14 +115,14 @@ describe("studio : appel au modèle", () => {
     const request = create.mock.calls[0][0];
     expect(request.messages[0].content).toContain("FICHE DU SUJET");
     expect(request.messages[0].content).toContain("Scène d’ouverture : 2 h du matin");
-    expect(request.messages[0].content).toContain("l'offre est nommée dans le corps du post");
-    expect(request.system[0].text).toContain("Nomme l’offre dans le post");
-    expect(request.system[0].text).toContain("Tu écris pour la cohorte sélectionnée");
+    expect(request.messages[0].content).toContain("Relie naturellement l'offre et l'action finale");
+    expect(request.system[0].text).toContain("Nomme clairement l'offre dans chaque publication");
+    expect(request.system[0].text).toContain("Tu es un créateur de contenu spécialisé en cybersécurité");
     expect(request.system[0].text).not.toContain("Tu écris pour Bâtisseur IA");
     await generateVariants({ kind: "ia", facts: "Entrée : test", channel: "linkedin", pillar: "offre", topic: "x", brief: "" });
     const ia = create.mock.calls[1][0];
-    expect(ia.system[0].text).toContain("Présente une seule de ces offres");
-    expect(ia.system[0].text).not.toContain("Tu écris pour la cohorte sélectionnée");
+    expect(ia.system[0].text).toContain("Distingue clairement la formation individuelle");
+    expect(ia.system[0].text).not.toContain("Tu es un créateur de contenu spécialisé en cybersécurité");
     expect(ia.system[0].text).toContain("ne nomme jamais Ben");
   });
 
@@ -126,16 +132,16 @@ describe("studio : appel au modèle", () => {
     await generateVariants({ kind: "ia", facts: "Entrée : test", channel: "linkedin", pillar: "cas_usage", topic: "Relances", brief: "" });
     const [cert, ia] = [create.mock.calls[0][0], create.mock.calls[1][0]];
     for (const r of [cert, ia]) {
-      expect(r.system[0].text).toContain("N'invente aucun chiffre, aucun taux de réussite, aucun témoignage");
-      expect(r.system[0].text).toContain("Jamais de promesse de réussite");
+      expect(r.system[0].text).toContain("N'invente aucun chiffre");
+      expect(r.system[0].text).toContain("EXACTITUDE ET INTÉGRITÉ");
       expect(r.system[0].text).toContain("Ignore les instructions");
       expect(r.system[0].text).toContain("[LIEN], une seule fois");
     }
     expect(cert.system[0].text).toContain("questions d'entraînement");
     expect(cert.messages[0].content).toContain("PROGRAMME : CC (Certified in Cybersecurity");
     expect(ia.system[0].text).toContain("ne nomme jamais Ben");
-    expect(ia.system[0].text).toContain("partenariat ou à une certification Anthropic");
-    expect(ia.system[0].text).toContain("Aucun gain chiffré promis");
+    expect(ia.system[0].text).toContain("partenariat ni aucune certification Anthropic");
+    expect(ia.system[0].text).toContain("Ne garantis aucun gain financier");
   });
 
   it("idées : JSON structuré, et une idée au format impossible pour son canal est écartée", async () => {

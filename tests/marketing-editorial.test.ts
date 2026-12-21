@@ -19,8 +19,9 @@ describe("ligne éditoriale (Ben, 27/11)", () => {
   });
 
   it("vise la curiosité, pas la méthode de la formation", () => {
-    expect(DEFAULT_EDITORIAL.cert.avoid).toContain("méthodologie de la formation");
-    expect(DEFAULT_EDITORIAL.cert.models).toContain("C'est quoi, au juste, la GIA ?");
+    expect(DEFAULT_EDITORIAL.cert.avoid).toContain("structures mécaniques");
+    expect(DEFAULT_EDITORIAL.cert.models).toBe("");
+    expect(DEFAULT_EDITORIAL.ia.audience).toContain("Particuliers");
     expect(DEFAULT_EDITORIAL.ia.tone).not.toMatch(/\bBen\b/);
     expect(DEFAULT_EDITORIAL.ia.models).not.toMatch(/\bBen\b/);
   });
@@ -50,6 +51,22 @@ describe("ligne éditoriale (Ben, 27/11)", () => {
   it("une ligne enregistrée avant le 03/12 perd l'interdiction de vendre hors du pilier Offre", () => {
     const saved = { ...DEFAULT_EDITORIAL.cert, avoid: "- Le jargon non expliqué.\n- La vente en dehors du pilier « Offre et cohorte ».\n- Les chiffres sans source." };
     expect(readEditorial("cert", saved).avoid).toBe("- Le jargon non expliqué.\n- Les chiffres sans source.");
+  });
+
+  it("retraite la recette historique enregistrée sans perdre les réglages de campagne", () => {
+    const saved = structuredClone(DEFAULT_EDITORIAL.ia);
+    saved.models = "QUAND TU PROPOSES UN SUJET\nDes consignes historiques\nQUAND TU RÉDIGES LE POST";
+    saved.audience = "Public francophone, surtout Afrique francophone et diaspora, avec ou sans bagage technique.";
+    saved.pillars.autonome!.weight = 0;
+    saved.pillars.offre!.destination = "ia_diagnostic";
+    saved.pillars.cas_usage!.examples = ["Mon exemple personnalisé"];
+    const migrated = readEditorial("ia", saved);
+    expect(migrated.models).toBe("");
+    expect(migrated.audience).toContain("Particuliers");
+    expect(migrated.pillars.autonome!.weight).toBe(0);
+    expect(migrated.pillars.offre!.destination).toBe("ia_diagnostic");
+    expect(migrated.pillars.cas_usage!.examples).toEqual(["Mon exemple personnalisé"]);
+    expect(readEditorial("ia", migrated)).toEqual(migrated);
   });
 
   it("refuse une ligne invalide et retombe sur les valeurs proposées", () => {

@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { examBootEnabled } from "@/lib/examboot/client";
-import { generateVariants } from "@/lib/marketing/ai";
+import { generateVariants, suggestTopics, type TopicIdea } from "@/lib/marketing/ai";
 import { cohortFacts, factsForModel, recentPosts, recentTestStats } from "@/lib/marketing/data";
 import { type BalancePost, type Channel, type MarketingKind, type Pillar, editorialBalance, marketingKind, newPostCode, trackedLink, withLink } from "@/lib/marketing/plan";
 import { DEFAULT_EDITORIAL, type EditorialLine, activePillars, editorialForModel, loadEditorial } from "@/lib/marketing/editorial";
@@ -23,17 +23,19 @@ export const RHYTHM_EVERY_DAYS = 6;
  * The subject of the week: the pillar furthest behind its share in Ben's
  * editorial line (the offer pillar last on a tie), one of its example subjects.
  */
-export function chooseSubject(kind: MarketingKind, recent: BalancePost[], week: number, line: EditorialLine = DEFAULT_EDITORIAL[kind]): { pillar: Pillar; topic: string; destination: string } {
+export function chooseSubject(kind: MarketingKind, recent: Array<BalancePost & { topic?: string | null }>, week: number, line: EditorialLine = DEFAULT_EDITORIAL[kind]): { pillar: Pillar; topic: string; destination: string; needsFreshTopic: boolean } {
   const { byPillar } = editorialBalance(recent, kind);
   const n = recent.length;
   const gap = (p: { key: string; share: number }) => (byPillar[p.key as Pillar] ?? 0) - (p.share / 100) * (n + 1);
-  const ranked = activePillars(line).filter((p) => p.examples.length > 0).sort((a, b) => gap(a) - gap(b) || Number(a.key === "offre") - Number(b.key === "offre") || a.key.localeCompare(b.key));
-  const chosen = ranked[0] ?? activePillars(DEFAULT_EDITORIAL[kind])[0]!;
+  const ranked = activePillars(line).sort((a, b) => gap(a) - gap(b) || Number(a.key === "offre") - Number(b.key === "offre") || a.key.localeCompare(b.key));
+  const chosen = ranked[0]!;
   const pillar = chosen.key;
-  const examples = chosen.examples;
+  const examples = chosen.examples.length ? chosen.examples : [chosen.label];
+  const used = new Set(recent.map((p) => p.topic?.trim().toLocaleLowerCase("fr")));
+  const fresh = examples.filter((example) => !used.has(example.trim().toLocaleLowerCase("fr")));
   let destination = chosen.destination;
   if (destination === "test" && !examBootEnabled()) destination = "scanner";
-  return { pillar: pillar as Pillar, topic: examples[week % examples.length]!, destination };
+  return { pillar: pillar as Pillar, topic: fresh.length ? fresh[week % fresh.length]! : chosen.label, destination, needsFreshTopic: !chosen.examples.length || !fresh.length };
 }
 
 /** Writes and keeps the week's drafts for a cohort. Returns how many were kept, or an error. */
@@ -44,7 +46,19 @@ export async function generateRhythmDrafts(cohortId: number, now = new Date()): 
   const [tests, recent] = await Promise.all([recentTestStats(settings.testThreshold, now), recentPosts(now, kind)]);
   const line = await loadEditorial(kind);
   const subject = chooseSubject(kind, recent, Math.floor(now.getTime() / (7 * 86_400_000)), line);
-  const result = await generateVariants({ kind, program: facts.program, editorial: editorialForModel(line), pillarLine: line.pillars[subject.pillar], facts: factsForModel(facts, kind === "ia" ? null : tests.stats), channel: "linkedin", pillar: subject.pillar, format: "standard", topic: subject.topic, destination: subject.destination as never, brief: "" });
+  const offerFacts = factsForModel(facts, kind === "ia" ? null : tests.stats);
+  let sheet: TopicIdea | undefined;
+  if (subject.needsFreshTopic) {
+    const onePillar = { ...line, pillars: Object.fromEntries(Object.entries(line.pillars).map(([key, p]) => [key, { ...p, weight: key === subject.pillar ? 100 : 0 }])) };
+    const ideas = await suggestTopics({ kind, program: facts.program, facts: offerFacts, insights: "", recent: recent.map((p) => p.topic ?? p.text.split("\n")[0]).join("\n"), news: "", editorial: editorialForModel(onePillar), pillarKeys: [subject.pillar] });
+    if (!ideas.ok) return ideas;
+    const used = new Set(recent.map((p) => p.topic?.trim().toLocaleLowerCase("fr")));
+    const fresh = ideas.ideas.find((idea) => !used.has(idea.title.trim().toLocaleLowerCase("fr")));
+    if (!fresh) return { ok: false, error: "Aucun nouveau sujet éditorial disponible." };
+    subject.topic = fresh.title;
+    sheet = fresh;
+  }
+  const result = await generateVariants({ kind, program: facts.program, editorial: editorialForModel(line), pillarLine: line.pillars[subject.pillar], facts: offerFacts, channel: "linkedin", pillar: subject.pillar, format: "standard", topic: subject.topic, sheet, destination: subject.destination as never, brief: "" });
   if (!result.ok) return result;
   for (const v of result.variants) {
     const code = newPostCode("linkedin");
