@@ -18,9 +18,18 @@ L'id EBOS est un texte, `topicId` est un entier. Formations garde une **copie lo
 
 Un ancien sujet (créé avant le transfert) est retrouvé par `legacy_id`, puis par son titre normalisé : il reçoit son `ebos_id` au lieu d'être recopié.
 
-## Usage
+## Usage (corrigé le 19/12/2026)
 
-L'usage est noté chez Formations (`markTopicUsed` : statut `used`, liste `uses`). Un sujet utilisé n'est plus proposé. EBOS reste en lecture seule : Ben clique « C'est traité » dans la Veille.
+Collecte (EBOS), sélection (Ben garde un sujet dans la Veille, avec ses formats) et consommation (Formations en tire un livrable) sont distinctes.
+
+L'usage est noté par **sujet, marque, format, campagne et livrable**, dans la table `topic_uses` (`lib/veille/usage.ts`, `recordTopicUse`). Un sujet n'est plus proposé que pour le format et la campagne qu'il a déjà servis : le même sujet peut donner un article et une vidéo, et des posts pour deux cohortes (campagne `cohort:<id>`). L'ancien statut global « used » n'exclut plus rien ; il reste affiché dans Admin › Sujets.
+
+- Idempotent : un livrable n'est noté qu'une fois (clé unique sujet + type de livrable + numéro), même en cas de réessai ou d'appels simultanés.
+- Historique préservé : `topics.uses` (avant le 19/12) n'est ni modifié ni migré ; il compte comme un usage sans campagne pour son format.
+- Isolation des marques : un sujet d'une marque est refusé pour un livrable d'une autre marque (`generate_posts` : marque de la cohorte ; `animations` et `long_videos` : marque demandée ou de la cohorte ; `blog_draft` : blog du sujet).
+- `veille_topics` accepte `campaign` (ex. `cohort:12`) et dit combien de sujets EBOS a envoyés quand rien n'est à produire.
+
+Migration `20261219090000_topic_uses` : création de table seule (retour arrière : `DROP TABLE topic_uses;`).
 
 ## Règles appliquées
 

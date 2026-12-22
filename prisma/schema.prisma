@@ -1778,6 +1778,7 @@ model Topic {
   ebosId    String?   @unique @map("ebos_id") @db.VarChar(64)
   /// [{ kind: post | video | article, id }]: what was made of it.
   uses      Json?
+  topicUses TopicUse[]
   /// admin, cron, or mcp:<client>.
   createdBy String    @map("created_by") @db.VarChar(80)
   usedAt    DateTime? @map("used_at")
@@ -2009,4 +2010,23 @@ model EbosActionEvent {
 
   @@index([ebosActionId, id])
   @@map("ebos_action_events")
+}
+
+/// One deliverable made from a topic (EBOS Veille, 19/12): the usage is per
+/// topic, brand, format and campaign, never a global « used ». topics.uses
+/// keeps the history from before, read as campaign "".
+model TopicUse {
+  id        Int      @id @default(autoincrement())
+  topicId   Int      @map("topic_id")
+  brandId   String   @map("brand_id") @db.VarChar(40)
+  format    String   @db.VarChar(12)
+  campaign  String   @default("") @db.VarChar(64)
+  kind      String   @db.VarChar(12)
+  refId     Int      @map("ref_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  topic     Topic    @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@unique([topicId, kind, refId])
+  @@index([topicId, format, campaign])
+  @@map("topic_uses")
 }
