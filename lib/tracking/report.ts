@@ -44,7 +44,7 @@ export type TunnelReport = {
 };
 
 /** Questions of the Bâtisseur IA diagnostic (components/ia/Diagnostic.tsx). */
-const IA_DIAGNOSTIC_STEPS = 5;
+const IA_DIAGNOSTIC_STEPS = 6;
 
 type CountRow = { name: string; visitors: bigint | number };
 

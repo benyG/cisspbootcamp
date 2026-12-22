@@ -7,8 +7,8 @@ import type { ProfileAnalysis } from "@/lib/analysis";
 import { prisma } from "@/lib/db";
 import { briefLines } from "@/lib/ia-brief";
 import { storedBrief } from "@/lib/ia-brief-schema";
-import { diagnosisSummary } from "@/lib/ia-diagnostic";
-import { iaAnswersSchema } from "@/lib/ia-diagnostic-schema";
+import { diagnosisSummary, personalSummary } from "@/lib/ia-diagnostic";
+import { iaAnswersSchema, iaPersonalAnswersSchema } from "@/lib/ia-diagnostic-schema";
 import { formatUsdCents } from "@/lib/pricing";
 import { waMeLink } from "@/lib/messaging/templates";
 
@@ -259,10 +259,11 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
           <ul className="mt-2 grid gap-1">
             {lead.iaDiagnostics.map((d) => {
               const answers = iaAnswersSchema.safeParse(d.answers);
+              const personal = iaPersonalAnswersSchema.safeParse(d.answers);
               return (
                 <li key={d.id}>
                   <span className="text-muted">{d.createdAt.toLocaleDateString("fr-FR")} · </span>
-                  {answers.success ? diagnosisSummary(answers.data) : "réponses illisibles"}
+                  {personal.success ? personalSummary(personal.data) : answers.success ? diagnosisSummary(answers.data) : "réponses illisibles"}
                   {" "}<a href={`/ia/diagnostic/resultat/${d.token}`} target="_blank" rel="noopener" className="underline">voir le résultat</a>
                 </li>
               );
