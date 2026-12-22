@@ -57,7 +57,7 @@ export type AgentRunAs = {
   maxToolCalls?: number;
 };
 
-export async function runPilotAgent(input: { mode: Exclude<PilotMode, "off">; brief: string; now: Date; instructions?: string; maxToolCalls?: number; resume?: string; onAction?: (a: PilotAction) => Promise<void> | void; as?: AgentRunAs }): Promise<PilotResult> {
+export async function runPilotAgent(input: { mode: Exclude<PilotMode, "off">; brief: string; now: Date; instructions?: string; maxToolCalls?: number; resume?: string; onAction?: (a: PilotAction) => Promise<void> | void; onResult?: (tool: string, text: string, ok: boolean) => Promise<void> | void; as?: AgentRunAs }): Promise<PilotResult> {
   // A resumed run only gets the calls the day has left: the daily ceiling holds.
   const ceiling = input.as?.maxToolCalls ?? PILOT_MAX_TOOL_CALLS;
   const cap = Math.max(0, Math.min(ceiling, input.maxToolCalls ?? ceiling));
@@ -141,6 +141,8 @@ export async function runPilotAgent(input: { mode: Exclude<PilotMode, "off">; br
       const result = (res?.result ?? null) as { content?: Array<{ text: string }>; isError?: boolean } | null;
       const text = result?.content?.[0]?.text ?? (res?.error?.message ?? "Pas de réponse.");
       const ok = Boolean(result) && !result?.isError;
+      // The caller may read the answer (a chain notes the drafts it names, 19/12).
+      await input.onResult?.(use.name, text, ok);
       const action: PilotAction = { tool: use.name, ok, args: shortArgs(use.input), ...(ok ? {} : { error: text.slice(0, ACTION_ERROR_MAX) }) };
       actions.push(action);
       await input.onAction?.(action);
