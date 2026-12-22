@@ -103,7 +103,38 @@ export async function createRequest(input: EnterpriseRequestInput, now = new Dat
       (input.dataOnSite ? "Données à garder sur site : IA privée et souveraine.\n" : "") +
       `\nLa demande : ${base()}/admin/entreprises/${request.id}`,
   }).catch((error) => console.error("[entreprises] e-mail", error));
+  // The person gets their request back with the way to the call (Ben, 22/12): whoever left before picking a slot can come back.
+  await sendEmail({ to: input.email, ...requestReceivedEmail(input, token) }).catch((error) => console.error("[entreprises] e-mail au demandeur", error));
   return { token };
+}
+
+/**
+ * What a company receives after its request (Ben, 22/12): thanks, what we
+ * understood, what happens next and the one link that matters, the slot of
+ * the free 30-minute call that comes before the quote. No price, no promise.
+ */
+export function requestReceivedEmail(input: Pick<EnterpriseRequestInput, "contactName" | "organization" | "functions" | "need" | "dataOnSite">, token: string): { subject: string; text: string } {
+  const { firstName } = splitName(input.contactName);
+  const functions = input.functions.map((f) => FUNCTIONS[f as FunctionKey]);
+  return {
+    subject: `${input.organization} : votre demande Bâtisseur IA Entreprises, et la suite`,
+    text: [
+      `Bonjour ${firstName},`,
+      "",
+      `Merci pour votre demande. Nous avons bien noté vos priorités pour ${input.organization}${functions.length ? ` : ${functions.join(", ").toLowerCase()}` : ""}.`,
+      ...(input.need ? ["", "Ce que vous nous avez indiqué :", input.need] : []),
+      ...(input.dataOnSite ? ["", "Vous souhaitez garder vos données chez vous : nous étudierons avec vous une IA privée, installée dans vos locaux."] : []),
+      "",
+      "La suite, en trois temps :",
+      "1. Un échange de 30 minutes, gratuit et sans engagement, pour vérifier ces pistes avec vous.",
+      "2. Si un projet se dessine, un devis adapté à vos processus.",
+      "3. La mise en place par notre équipe, avec la vôtre.",
+      "",
+      `Si vous n’avez pas encore choisi votre créneau, il vous attend ici : ${callUrl(token)}`,
+      "",
+      IA_SIGNATURE,
+    ].join("\n"),
+  };
 }
 
 export async function requestByToken(token: string) {
