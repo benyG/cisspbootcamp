@@ -81,7 +81,7 @@ export function diagnoseEnterprise(a: EnterpriseAnswers): EnterpriseDiagnosis {
 export function enterpriseSummary(a: EnterpriseAnswers): string {
   return [
     `Diagnostic : ${SIZES[a.size]}.`,
-    `À améliorer : ${(a.functions.length ? a.functions : ["inconnu"]).map((f) => FUNCTIONS[f]).join(", ")}.`,
+    `À améliorer : ${(a.functions.length ? a.functions : (["inconnu"] as FunctionKey[])).map((f) => FUNCTIONS[f]).join(", ")}.`,
     `Temps de l’équipe : ${TEAM_HOURS[a.hours].toLowerCase()} par semaine.`,
     `Outils : ${SYSTEMS[a.systems]}.`,
     `Données : ${DATA_POLICY[a.data]}.`,
