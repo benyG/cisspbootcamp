@@ -463,6 +463,8 @@ model Registration {
   /// Promo applied to a card payment in one go (lib/promo.ts): the code, or "LANCEMENT", and the discount in USD cents.
   promoCode                     String?        @map("promo_code") @db.VarChar(24)
   discountUsd                   Int            @default(0) @map("discount_usd")
+  /// The buyer's two random Google Analytics ids, only if they accepted; erased once everything is paid (lib/ga4/server.ts).
+  gaVisit                       String?        @map("ga_visit") @db.VarChar(64)
   /// Balance reminders already e-mailed (lib/installments.ts).
   balanceReminders              Int            @default(0) @map("balance_reminders")
 
@@ -782,6 +784,8 @@ model ServiceOrder {
   /// softly held for pending orders in the meantime.
   requestedStart    DateTime? @map("requested_start")
   requestedTimezone String?   @map("requested_timezone") @db.VarChar(64)
+  /// Same as Registration.gaVisit.
+  gaVisit           String?   @map("ga_visit") @db.VarChar(64)
 
   paidAt                 DateTime?     @map("paid_at")
   /// Set when this order's hour was deducted from a bootcamp registration.
@@ -1774,6 +1778,7 @@ model Topic {
   ebosId    String?   @unique @map("ebos_id") @db.VarChar(64)
   /// [{ kind: post | video | article, id }]: what was made of it.
   uses      Json?
+  topicUses TopicUse[]
   /// admin, cron, or mcp:<client>.
   createdBy String    @map("created_by") @db.VarChar(80)
   usedAt    DateTime? @map("used_at")
@@ -2049,4 +2054,23 @@ model AgentTask {
   @@index([parentId])
   @@index([brandId, createdAt])
   @@map("agent_tasks")
+}
+
+/// One deliverable made from a topic (EBOS Veille, 19/12): the usage is per
+/// topic, brand, format and campaign, never a global « used ». topics.uses
+/// keeps the history from before, read as campaign "".
+model TopicUse {
+  id        Int      @id @default(autoincrement())
+  topicId   Int      @map("topic_id")
+  brandId   String   @map("brand_id") @db.VarChar(40)
+  format    String   @db.VarChar(12)
+  campaign  String   @default("") @db.VarChar(64)
+  kind      String   @db.VarChar(12)
+  refId     Int      @map("ref_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  topic     Topic    @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@unique([topicId, kind, refId])
+  @@index([topicId, format, campaign])
+  @@map("topic_uses")
 }

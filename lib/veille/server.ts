@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { boundedText, ebosSeoTarget } from "@/lib/seo-ebos-server";
 import { titleKey } from "@/lib/topics/topics";
 
+import { campaignKey, servedFor, usagesOf } from "./usage";
 import { READ_FAILURE, REUSE_RULE, type TopicBank, type VeilleFormat, type VeilleTopic, bankStatus, offered, readTopicBank } from "./topics";
 
 /**
@@ -77,17 +78,16 @@ export async function fetchTopicBank(site: BlogSite, args: { format?: VeilleForm
   }
 }
 
-/** The local copy of one EBOS topic (created or linked), or null when it was already used here. */
-async function localCopy(site: BlogSite, t: VeilleTopic): Promise<number | null> {
+/** The local copy of one EBOS topic (created or linked): its local topicId. */
+async function localCopy(site: BlogSite, t: VeilleTopic): Promise<number> {
   const key = titleKey(t.title);
   const linked =
     (await prisma.topic.findUnique({ where: { ebosId: t.id } })) ??
     (t.legacy_id ? await prisma.topic.findFirst({ where: { id: t.legacy_id, brandId: site } }) : null) ??
     (await prisma.topic.findFirst({ where: { brandId: site, titleKey: key } }));
   if (linked) {
-    const used = linked.status === "used" || (Array.isArray(linked.uses) && linked.uses.length > 0);
     if (!linked.ebosId) await prisma.topic.update({ where: { id: linked.id }, data: { ebosId: t.id } }).catch(() => undefined);
-    return used ? null : linked.id;
+    return linked.id;
   }
   const row = await prisma.topic.create({
     data: {
@@ -113,16 +113,26 @@ async function localCopy(site: BlogSite, t: VeilleTopic): Promise<number | null>
  * with the rule against copying and the bank's state. A topic used here is
  * left out. Never throws: when EBOS cannot be read, it says so.
  */
-export async function veilleTopics(site: BlogSite, args: { format?: VeilleFormat; limit?: number }, options: { env?: Env; fetchImpl?: typeof fetch; timeoutMs?: number } = {}): Promise<VeilleRead> {
-  const got = await fetchTopicBank(site, args, options);
+export async function veilleTopics(site: BlogSite, args: { format?: VeilleFormat; limit?: number; campaign?: string | null }, options: { env?: Env; fetchImpl?: typeof fetch; timeoutMs?: number } = {}): Promise<VeilleRead> {
+  const got = await fetchTopicBank(site, { format: args.format, limit: args.limit }, options);
   if (!got.ok) return got;
   const status = bankStatus(got.bank);
-  const topics: OfferedTopic[] = [];
-  for (const t of offered(got.bank, args.format, new Set())) {
+  const campaign = campaignKey(args.campaign);
+  const candidates = offered(got.bank, args.format, new Set());
+  const linked: Array<{ t: VeilleTopic; topicId: number }> = [];
+  for (const t of candidates) {
     const topicId = await localCopy(site, t).catch(() => null);
-    if (topicId === null) continue;
-    topics.push({ topicId, ebosId: t.id, title: t.title, angle: t.angle, formats: t.formats, sources: t.sources, score: t.score, orientation: t.orientation });
+    if (topicId !== null) linked.push({ t, topicId });
   }
-  const empty = status.state !== "missing" && !topics.length ? " Aucun sujet gardé pour ce format n’attend encore : rien à produire." : "";
+  // Usage per format and campaign (19/12): left out only where it already served.
+  const used = await usagesOf(linked.map((l) => l.topicId));
+  const topics: OfferedTopic[] = [];
+  for (const { t, topicId } of linked) {
+    const open = (args.format ? [args.format] : t.formats).filter((f) => !servedFor(used.get(topicId), f, campaign));
+    if (!open.length) continue;
+    topics.push({ topicId, ebosId: t.id, title: t.title, angle: t.angle, formats: open, sources: t.sources, score: t.score, orientation: t.orientation });
+  }
+  const seen = `EBOS a envoyé ${got.bank.topics.length} sujet(s) gardé(s), dont ${candidates.length} avec ce format.`;
+  const empty = status.state !== "missing" && !topics.length ? ` ${seen} Aucun n’attend encore pour ce format${campaign ? " et cette campagne" : ""} : rien à produire.` : "";
   return { ok: true, state: status.state, message: `${status.message}${empty}`, rule: REUSE_RULE, topics, truncated: got.bank.truncated };
 }

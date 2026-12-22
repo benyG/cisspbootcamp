@@ -11,6 +11,7 @@ import { formatKey, isServiceCode, parseFormatKey } from "@/lib/services";
 import { resolveTierCode } from "@/lib/pricing";
 import { answersSchema } from "@/lib/scoring";
 import { createToken } from "@/lib/tokens";
+import { firstTouch } from "@/lib/tracking/first-touch";
 
 const timeZone = z.string().min(1).max(64);
 const instant = z.string().datetime();
@@ -77,7 +78,7 @@ export async function bookDirect(input: z.input<typeof directSchema>): Promise<B
 
   const lead = await prisma.lead.upsert({
     where: { email },
-    create: { firstName, lastName, email, country, tier, consentAt: new Date(), source: "rdv", unsubscribeToken: createToken() },
+    create: { firstName, lastName, email, country, tier, consentAt: new Date(), source: "rdv", ...(await firstTouch()), unsubscribeToken: createToken() },
     update: { firstName, lastName, consentAt: new Date(), unsubscribedAt: null },
   });
 

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { CADRAGE_ENTREES, EMPTY_SHEET, MEDIA_IA_SCENE, POST_PROGRAMME, PROMPT_ANIMATION, PROMPT_POST_COMMUN, PROMPT_RELANCE, PROMPT_SUJETS_COMMUN, SHEET_FIELDS, SUJETS_PROGRAMME, sheetForModel, sheetIsEmpty } from "@/lib/marketing/instructions";
+import { CADRAGE_ENTREES, EMPTY_SHEET, MEDIA_IA_SCENE, PROMPT_ANIMATION, PROMPT_RELANCE, PROMPT_SUJETS_COMMUN, SHEET_FIELDS, SUJETS_PROGRAMME, sheetForModel, sheetIsEmpty } from "@/lib/marketing/instructions";
+
+import { CERT_POST_EDITORIAL, IA_POST_EDITORIAL } from "@/lib/marketing/post-editorial";
 
 describe("fiche de sujet", () => {
   it("une fiche vide ne donne rien au rédacteur", () => {
@@ -26,11 +28,14 @@ describe("fiche de sujet", () => {
 
 describe("consignes de rédaction (rapport du 03/12)", () => {
   it("un post autonome : repère concret, valeur avant le clic, offre nommée, un seul CTA et [LIEN] une fois", () => {
-    expect(PROMPT_POST_COMMUN).toContain("Il ne connaît ni la marque");
-    expect(PROMPT_POST_COMMUN).toContain("Donne quelque chose au lecteur avant de lui demander de cliquer");
-    expect(PROMPT_POST_COMMUN).toContain("Nomme l’offre dans le post");
-    expect(PROMPT_POST_COMMUN).toContain("[LIEN] exactement une fois");
-    expect(PROMPT_POST_COMMUN).toContain("Réserve le choix multiple au sondage demandé");
+    for (const prompt of [CERT_POST_EDITORIAL, IA_POST_EDITORIAL]) {
+      expect(prompt).toContain("le lecteur ne connaît ni la marque");
+      expect(prompt).toContain("Présente un intérêt indépendamment de l'offre commerciale");
+      expect(prompt).toContain("Nomme clairement l'offre");
+      expect(prompt).toContain("[LIEN], une seule fois");
+      expect(prompt).toContain("Réserve le choix multiple aux sondages demandés");
+      expect(prompt).toContain("N'impose aucune structure narrative systématique");
+    }
   });
 
   it("les données ne donnent pas d'ordres, et la consigne passe avant les exemples", () => {
@@ -39,11 +44,11 @@ describe("consignes de rédaction (rapport du 03/12)", () => {
   });
 
   it("chaque programme a son cadrage et ses CTA ; le Bâtisseur IA ne parle jamais de Ben", () => {
-    expect(POST_PROGRAMME.ia).toContain("« Faites le diagnostic » est l’action");
-    expect(POST_PROGRAMME.cert).toContain("Pour une cohorte CC");
-    expect(POST_PROGRAMME.cert).toContain("Un score d’entraînement ne sert jamais à prédire la réussite");
+    expect(IA_POST_EDITORIAL).toContain("invite à effectuer le diagnostic");
+    expect(CERT_POST_EDITORIAL).toContain("Pour le CC");
+    expect(CERT_POST_EDITORIAL).toContain("sans prédire la réussite");
     expect(SUJETS_PROGRAMME.ia).toContain("former une équipe");
-    for (const t of [POST_PROGRAMME.ia, SUJETS_PROGRAMME.ia, MEDIA_IA_SCENE]) expect(t).not.toMatch(/\bBen\b/);
+    for (const t of [IA_POST_EDITORIAL, SUJETS_PROGRAMME.ia, MEDIA_IA_SCENE]) expect(t).not.toMatch(/\bBen\b/);
   });
 
   it("relance et animation : sans pression, et lisible sans le post", () => {

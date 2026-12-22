@@ -111,7 +111,7 @@ export const saveSchema = z.object({
   destination,
   code: z.string().regex(POST_CODE_PATTERN),
   text: z.string().trim().min(10).max(6000),
-  visual: z.object({ format: z.string(), scene: z.string(), onScreenText: z.string(), direction: z.string(), imagePrompt: z.string().max(2000).optional() }),
+  visual: z.object({ format: z.string(), scene: z.string(), onScreenText: z.string(), keyword: z.string().max(60).optional(), direction: z.string(), imagePrompt: z.string().max(2000).optional() }),
   video: z.object({ scenes: z.array(z.object({ seconds: z.number(), image: z.string(), voiceover: z.string(), onScreen: z.string() })), minimaxPrompt: z.string() }).nullable(),
 });
 

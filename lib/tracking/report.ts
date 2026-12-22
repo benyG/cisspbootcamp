@@ -39,12 +39,12 @@ export type TunnelReport = {
   examboot: { byPlacement: Array<{ placement: string; started: number; completed: number; averagePercent: number | null }> };
   /** Consulting (docs/OFFRES.md): views of a service page, payment clicks, paid orders, sessions booked. */
   services: Array<{ service: string; views: number; payClicks: number; paid: number; booked: number }>;
-  /** Bâtisseur IA diagnostic: started, reached per question (1 to 5), result seen on screen, finished with contact details. */
-  ia: { started: number; resultsSeen: number; submitted: number; dropoff: DropoffRow[]; worstDrop: { step: number; lostPercent: number } | null };
+  /** Bâtisseur IA diagnostic: page seen (Ben, 22/12), started, reached per question (1 to 5), result seen on screen, finished with contact details. */
+  ia: { views: number; started: number; resultsSeen: number; submitted: number; dropoff: DropoffRow[]; worstDrop: { step: number; lostPercent: number } | null };
 };
 
 /** Questions of the Bâtisseur IA diagnostic (components/ia/Diagnostic.tsx). */
-const IA_DIAGNOSTIC_STEPS = 5;
+const IA_DIAGNOSTIC_STEPS = 6;
 
 type CountRow = { name: string; visitors: bigint | number };
 
@@ -166,7 +166,7 @@ export async function tunnelReport(now = new Date()): Promise<TunnelReport> {
       byPlacement: tests.map((r) => ({ placement: r.placement ?? "?", started: Number(r.started), completed: Number(r.completed), averagePercent: r.average === null ? null : Math.round(Number(r.average)) })),
     },
     services: services.map((r) => ({ service: r.service ?? "?", views: Number(r.views), payClicks: Number(r.pay_clicks), paid: Number(r.paid), booked: Number(r.booked) })),
-    ia: { started: current.ia_diagnostic_start ?? 0, resultsSeen: current.ia_diagnostic_result_view ?? 0, submitted: current.ia_diagnostic_submit ?? 0, dropoff: iaDropoff, worstDrop: worstDrop(iaDropoff) },
+    ia: { views: current.ia_diagnostic_view ?? 0, started: current.ia_diagnostic_start ?? 0, resultsSeen: current.ia_diagnostic_result_view ?? 0, submitted: current.ia_diagnostic_submit ?? 0, dropoff: iaDropoff, worstDrop: worstDrop(iaDropoff) },
   };
 }
 

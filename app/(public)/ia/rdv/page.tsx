@@ -15,7 +15,7 @@ import "../entreprises/entreprises.css";
 import "./rdv.css";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { ...iaMeta({ title: "Un échange de 10 minutes · Bâtisseur IA", description: "Dix minutes en visio avec l’équipe Bâtisseur IA : ce que l’IA peut prendre en charge dans votre entreprise, ou ce que la formation vous apprendra.", path: iaPath("/ia/rdv") }), robots: NOINDEX };
+export const metadata: Metadata = { ...iaMeta({ title: "Un échange de 10 minutes · Bâtisseur IA", description: "Dix minutes en visio avec l’équipe Bâtisseur IA : ce que la formation vous apprendra pour votre activité ou votre travail, ou ce que notre équipe peut mettre en place dans votre entreprise.", path: iaPath("/ia/rdv") }), robots: NOINDEX };
 
 const HINT: Record<IaMotive, string> = { entreprise: "comprendre ce que l’IA peut prendre en charge", formation: "savoir ce que j’y apprendrai" };
 

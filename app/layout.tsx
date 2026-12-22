@@ -1,8 +1,8 @@
-import { Analytics } from "@vercel/analytics/next";
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { type ReactNode, Suspense } from "react";
 
+import { VercelAnalytics } from "@/components/tracking/VercelAnalytics";
 import { ActivityFeedback } from "@/components/ui/ActivityFeedback";
 import { CISSP_HOME_DESCRIPTION, CISSP_HOME_TITLE, CISSP_SHARE_TITLE } from "@/lib/seo";
 
@@ -61,8 +61,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <Suspense fallback={null}>
           <ActivityFeedback />
         </Suspense>
-        {/* Cookieless page-view counting; no personal data leaves the browser. */}
-        <Analytics />
+        {/* Cookieless page-view counting, of public addresses only. */}
+        <VercelAnalytics />
       </body>
     </html>
   );

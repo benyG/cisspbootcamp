@@ -62,13 +62,13 @@ describe("marketing Bâtisseur IA, deux publics (Ben, 04/11)", () => {
     expect(brandKit("ia")).toMatchObject({ dots: 6, signature: "Bâtisseur IA" });
     expect(brandKit()).toMatchObject({ dots: 15, signature: "CISSP Bootcamp" });
     const image = brandedImagePrompt("A tailor checks orders on her phone", "ia");
-    expect(image).toContain("audience's actual working context");
+    expect(image).toContain("Vary personal, learning, professional and business contexts");
     expect(image).toContain("Black African francophone");
     expect(image).not.toContain("on a laptop or a phone");
     expect(image).toContain("robots");
     expect(image).not.toContain("cybersecurity");
     expect(brandedVideoPrompt("[Push in] A shop owner", "ia")).toContain("Black African francophone women and men");
-    expect(brandedVideoPrompt("[Push in] An empty warehouse aisle", "ia")).toContain("audience's actual working context");
+    expect(brandedVideoPrompt("[Push in] An empty warehouse aisle", "ia")).toContain("a person or screen is optional");
     expect(brandedVideoPrompt("[Push in] An empty warehouse aisle", "ia")).not.toContain("Black African");
     expect(brandedImagePrompt("A CISO")).toContain("cybersecurity");
   });

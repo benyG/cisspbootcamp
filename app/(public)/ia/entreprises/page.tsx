@@ -5,7 +5,7 @@ import { headers } from "next/headers";
 import { Catalogue } from "@/components/ia/entreprises/Catalogue";
 import { ProcessMap } from "@/components/ia/entreprises/ProcessMap";
 import { HostingModes } from "@/components/ia/entreprises/Sovereign";
-import { RequestForm } from "@/components/ia/entreprises/RequestForm";
+import { EnterpriseDiagnostic } from "@/components/ia/entreprises/EnterpriseDiagnostic";
 import { Dock } from "@/components/ia/landing/Dock";
 import { IaFooter, IaTopbar } from "@/components/ia/shell";
 import { JsonLd } from "@/components/seo/JsonLd";
@@ -228,17 +228,17 @@ export default async function EntreprisesPage() {
           <div className="wrap req">
             <div>
               <div className="sec-head">
-                <span className="label">Demande</span>
-                <h2 id="demande-title">Identifions ensemble le potentiel de l’IA dans votre entreprise.</h2>
-                <p>Un premier échange de 30 minutes, gratuit et sans engagement, pour comprendre vos enjeux et explorer les opportunités pertinentes.</p>
+                <span className="label">Diagnostic et devis</span>
+                <h2 id="demande-title">Ce que l’IA peut rapporter à votre entreprise.</h2>
+                <p>Six questions, deux minutes : vous voyez le temps en jeu dans votre équipe et ce que nous mettrions en place. Puis un échange de 30 minutes, gratuit et sans engagement, avant votre devis.</p>
               </div>
               <ol className="req-steps">
-                <li>Présentez brièvement votre organisation et vos priorités.</li>
-                <li>Vous choisissez un créneau dans l’agenda, à votre heure locale.</li>
-                <li>Si un projet se dessine, nous vous proposons un accompagnement adapté à votre besoin.</li>
+                <li>Répondez au diagnostic : vos priorités, votre équipe, vos outils.</li>
+                <li>Vous choisissez un créneau de 30 minutes dans l’agenda, à votre heure locale.</li>
+                <li>Si un projet se dessine, vous recevez un devis adapté à vos processus.</li>
               </ol>
             </div>
-            <RequestForm countries={COUNTRIES} defaultCountry={known} />
+            <EnterpriseDiagnostic countries={COUNTRIES} defaultCountry={known} />
           </div>
         </section>
         <Dock href="#demande" watch="cadrage" title="Échangeons sur vos besoins" sub="30 min, gratuit" action="Échanger" />

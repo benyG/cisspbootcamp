@@ -6,6 +6,8 @@ import { z } from "zod";
 import { auth } from "@/auth";
 import { loadWriterSettings, saveWriterSettings } from "@/lib/ai/writer";
 import { writerSettingsSchema } from "@/lib/ai/writer-settings";
+import { loadImageGenerator, saveImageGenerator } from "@/lib/media/image-generator";
+import { DEFAULT_OPENAI_IMAGE_MODEL, imageGeneratorSchema } from "@/lib/media/image-generator-settings";
 import { prisma } from "@/lib/db";
 import { MEDIA_KEYS } from "@/lib/marketing/attribution";
 import { type ImageRow, type VideoRow, deletePostCore, generatePostVisual, refreshPostVideos, setPostMedia, setPostPublished, setTestThreshold, startPostVideo } from "@/lib/admin-ops/content";
@@ -35,6 +37,18 @@ export async function saveWriter(input: unknown): Promise<{ ok: true } | { ok: f
   return { ok: true };
 }
 
+/** MiniMax or OpenAI draws the visuals' photographs; Ben types the OpenAI model himself (Ben, 19/12/2026). */
+export async function saveImageGeneratorChoice(input: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
+  await requireAdmin();
+  const parsed = imageGeneratorSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Choix invalide : vérifiez le nom du modèle (lettres, chiffres, point, tiret)." };
+  const before = await loadImageGenerator();
+  await saveImageGenerator(parsed.data);
+  await prisma.actionLog.create({ data: { type: "image_generator_changed", payload: { from: before.provider, to: parsed.data.provider, model: parsed.data.provider === "openai" ? parsed.data.openaiModel || DEFAULT_OPENAI_IMAGE_MODEL : null } } }).catch(() => undefined);
+  revalidatePath("/admin/marketing");
+  return { ok: true };
+}
+
 /** Ten subject ideas (Ben, 29/09). */
 export async function suggestTopicIdeas(input: { cohortId: number; withNews: boolean }) {
   await requireAdmin();
@@ -53,6 +67,22 @@ export async function savePost(input: Parameters<typeof saveStudioPost>[0]) {
   const result = await saveStudioPost(input);
   revalidatePath("/admin/marketing");
   return result;
+}
+
+/** Edit an unpublished library post, retaining its tracked link. */
+export async function editLibraryPost(input: { postId: number; text: string }): Promise<{ ok: true } | { ok: false; error: string }> {
+  await requireAdmin();
+  const parsed = z.object({ postId: id, text: z.string().trim().min(10).max(6000) }).safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Le texte doit contenir entre 10 et 6 000 caractères." };
+  const { postId, text } = parsed.data;
+  const post = await prisma.marketingPost.findUnique({ where: { id: postId }, select: { code: true, publishedAt: true, linkedinUrn: true } });
+  if (!post) return { ok: false, error: "Publication introuvable." };
+  if (post.publishedAt || post.linkedinUrn) return { ok: false, error: "Cette publication est déjà publiée." };
+  if (!text.includes(post.code)) return { ok: false, error: `Conservez le lien suivi contenant « ${post.code} ».` };
+  const updated = await prisma.marketingPost.updateMany({ where: { id: postId, publishedAt: null, linkedinUrn: null }, data: { text } });
+  if (!updated.count) return { ok: false, error: "La publication a changé. Actualisez la page." };
+  revalidatePath("/admin/marketing");
+  return { ok: true };
 }
 
 /** A personal follow-up for one consenting prospect. Nothing is sent here. */
@@ -147,7 +177,7 @@ export async function refreshVideos(input: { postId: number }): Promise<VideoRow
 }
 
 /** One brand visual for a post (Ben, 03/10): see generatePostVisual. */
-export async function generateVisual(input: { postId: number; scene: string; headline: string; keyword: string; template?: string }): Promise<{ ok: true; images: ImageRow[] } | { ok: false; error: string }> {
+export async function generateVisual(input: { postId: number; scene: string; headline: string; keyword: string; template?: string }): Promise<{ ok: true; images: ImageRow[]; notice?: string } | { ok: false; error: string }> {
   await requireAdmin();
   const result = await generatePostVisual(input);
   if (result.ok) revalidatePath("/admin/marketing");

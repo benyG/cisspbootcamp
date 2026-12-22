@@ -61,7 +61,7 @@ Les outils appellent les mêmes fonctions que l'admin, avec la même validation 
 | `writer_settings` | Lit ou change l’IA qui écrit les posts, idées et relances : Claude ou ChatGPT, et le modèle | Studio › Rédiger avec |
 | `suggest_post_topics` | Dix fiches de sujet (IA) : public, scène d’ouverture, idée à retenir, offre, appel à l’action, canal, format, lien ; actualité en option | Studio |
 | `generate_posts` | Trois variantes (IA) écrites d’après la fiche du sujet (champ `sheet`), rangées en brouillons à valider | Studio |
-| `edit_post` | Modifier un post non publié (le lien suivi reste) | Studio |
+| `edit_post` | Modifier un post non publié (le lien suivi reste ; le lire d'abord avec `post_details`) | Studio |
 | `schedule_post` | Programmer ou déprogrammer un post (LinkedIn, Facebook ou Instagram, selon son canal) avec son visuel : `imageId` (photo), `animationId` (vidéo) ou `carousel` (le PDF de la vidéo, LinkedIn) | Studio › Programmer |
 | `produce_and_schedule` | Le circuit complet d'un post, comme l'agent interne du cycle : contrôles, relecture par Claude, visuel choisi et fabriqué (photo, vidéo avec voix off et musique, carrousel), programmation. Programme seul seulement dans l'autonomie réglée dans la Tour de contrôle ; sinon le post est rendu complet et attend Ben. Vidéo : rappeler l'outil quand le rendu est prêt | Cycle › Publication autonome |
 | `promo_codes` | Désactiver un code (créer ou activer un code passe par `request_promo_code`, 16/12) | Codes promo |
@@ -148,6 +148,7 @@ Règle de Ben : tout ce que l'admin fait, un agent peut le demander. Chaque outi
 
 | Outil | Ce qu'il fait | Action de l'admin |
 |---|---|---|
+| `post_details` | (lecture) Texte complet d'un post ou des posts d'une cohorte, avec identifiant, statut, canal, date, lien suivi et visuel programmé : ce qu'il faut pour corriger un post avec `edit_post` | Marketing › Publications |
 | `site_content` | (lecture) Visuels et clips d'un post, ligne éditoriale, seuil du test, textes de la page d'accueil, gabarits, documents | Marketing, Ligne éditoriale, Site, Gabarits, Documents |
 | `marketing_posts` | Marquer un post publié ou non, seuil du « test réussi », visuel ou clip MiniMax (facturé), suivi des clips | Marketing |
 | `blog_draft`, `blog_publish`, `blog_update`, `blog_unpublish` | Écrire, publier ou programmer, modifier, dépublier un article, selon les permissions de l'agent (voir ci-dessous) | Marketing › Blog |

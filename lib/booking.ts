@@ -234,7 +234,7 @@ export async function bookCall(input: {
     return created;
   });
 
-  await recordServerEvent({ name: "booking_done", leadId: lead.id, label: lead.source });
+  await recordServerEvent({ name: "booking_done", leadId: lead.id, label: lead.source, ga: { brand: input.ia ? "ia" : "cissp" } });
 
   await Promise.allSettled([
     sendEmail({

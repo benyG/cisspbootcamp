@@ -1,7 +1,10 @@
 import { BarChart3, BookMarked, CalendarDays, Lightbulb, Megaphone, Sparkles, Trash2, Users } from "lucide-react";
 import Link from "next/link";
 
-import { CopyButton, Studio } from "@/components/admin/marketing/Studio";
+import { Studio } from "@/components/admin/marketing/Studio";
+import { MarketingWorkspace } from "@/components/admin/marketing/MarketingWorkspace";
+import { detailGrid, workspacePanel, workspaceAside } from "@/components/admin/marketing/workspace-layout";
+import { PostEditor } from "@/components/admin/marketing/PostEditor";
 import { FollowupRow } from "@/components/admin/marketing/FollowupRow";
 import { AnimationPanel } from "@/components/admin/marketing/AnimationPanel";
 import { treatmentsOf } from "@/lib/marketing/motion/staging";
@@ -18,11 +21,14 @@ import { MediaPicker } from "@/components/admin/marketing/MediaPicker";
 import { CohortPicker } from "@/components/admin/CohortPicker";
 import { Tabs, pickTab } from "@/components/admin/Tabs";
 import { CANVAS, defaultKeyword } from "@/lib/marketing/brand";
+import { splitHeadline } from "@/lib/marketing/headline";
 import { formatForChannel } from "@/lib/marketing/motion/storyboard";
 import { headlessRenderEnabled } from "@/lib/marketing/motion/server";
 import { ALL_DESTINATIONS, ALL_PILLARS, CHANNELS, FORMATS, MIN_SAMPLE_FOR_STATS, destinationsFor, editorialBalance, marketingKind, pillarOf } from "@/lib/marketing/plan";
 import { linkedinStatus } from "@/lib/linkedin";
 import { minimaxEnabled } from "@/lib/minimax";
+import { imageGeneratorReady, loadImageGenerator } from "@/lib/media/image-generator";
+import { ImageGeneratorPicker } from "@/components/admin/marketing/ImageGeneratorPicker";
 import { loadMarketingSettings } from "@/lib/marketing/settings";
 import { activePillars, loadEditorial } from "@/lib/marketing/editorial";
 import { PROGRAMS } from "@/lib/programs";
@@ -53,7 +59,7 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
     );
   }
 
-  const [facts, settings, writer] = await Promise.all([cohortFacts(selected.id), loadMarketingSettings(), loadWriterSettings()]);
+  const [facts, settings, writer, imageGenerator] = await Promise.all([cohortFacts(selected.id), loadMarketingSettings(), loadWriterSettings(), loadImageGenerator()]);
   if (!facts) return null;
   const threshold = settings.testThreshold;
   const kind = marketingKind(facts.program);
@@ -79,7 +85,7 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
   const fmt = (d: Date) => d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
 
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-8">
+    <main className={`mx-auto w-full flex-1 px-4 py-8 sm:px-5 ${tab === "cohorte" ? "max-w-3xl" : "max-w-[1700px]"}`}>
       <Link href="/admin" className="text-sm text-muted">← Aujourd&apos;hui</Link>
       <h1 className="mt-3 flex items-center gap-2 text-2xl font-bold"><Megaphone className="size-6 text-accent" aria-hidden />{ia ? "Marketing du Bâtisseur IA" : "Marketing de la cohorte"}</h1>
       <Link href={`/admin/marketing/calendrier?cohorte=${selected.id}`} className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-1.5 text-sm font-semibold"><CalendarDays className="size-4 text-accent" aria-hidden />Calendrier de communication</Link>
@@ -131,12 +137,15 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
       {/* 2. Studio */}
       {tab === "creer" && (<section className="mt-6 rounded-xl border border-line bg-white p-4">
         <h2 className={h2}><Sparkles className="size-4 text-accent" aria-hidden />Studio de contenu</h2>
-        <p className="mt-1 mb-3 text-sm text-muted">
+        <Studio
+          key={facts.id}
+          settings={<>
+          <p className="mt-1 mb-3 text-sm text-muted">
           Les idées et les posts suivent votre ligne éditoriale : {pillars.map((p) => `${p.label} ${p.share} %`).join(" · ")}. <Link href={`/admin/marketing/ligne-editoriale?public=${kind}`} className="font-semibold underline">Modifier la ligne éditoriale</Link>
         </p>
         <WriterPicker initial={{ provider: writer.provider, claudeModel: writer.claudeModel, openaiModel: writer.openaiModel }} openaiKey={Boolean(process.env.OPENAI_API_KEY)} openaiEnvModel={process.env.OPENAI_MODEL ?? ""} />
-        <Studio
-          key={facts.id}
+        <ImageGeneratorPicker initial={imageGenerator} minimaxKey={minimaxEnabled()} openaiKey={Boolean(process.env.OPENAI_API_KEY)} />
+          </>}
           ia={ia}
           cohortId={facts.id}
           channels={Object.entries(CHANNELS).map(([value, c]) => ({ value, label: c.label }))}
@@ -154,24 +163,27 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
         ) : linkedin.expiresSoon ? (
           <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">La connexion LinkedIn expire le {linkedin.expiresAt.toLocaleDateString("fr-FR")} : <Link href="/admin/parametres/linkedin" className="underline">reconnecter</Link>.</p>
         ) : null}
-        <div className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-sm">
-          <p className="font-semibold">Équilibre éditorial, 30 derniers jours ({recent.length} post{recent.length > 1 ? "s" : ""})</p>
+        <details className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-sm">
+          <summary className="cursor-pointer font-semibold">Équilibre éditorial, 30 derniers jours ({recent.length} post{recent.length > 1 ? "s" : ""})</summary>
           <p className="mt-1 text-muted">{pillars.map((p) => `${p.label} ${balance.byPillar[p.key as keyof typeof balance.byPillar] ?? 0}`).join(" · ")}</p>
           <p className="text-muted">Liens : {(Object.keys(destinations) as Array<keyof typeof ALL_DESTINATIONS>).map((k) => `${ALL_DESTINATIONS[k].label.toLowerCase()} ${balance.byDestination[k]}`).join(" · ")}</p>
           {balance.advice && <p className="mt-1 font-semibold text-accent-ink">{balance.advice}</p>}
-        </div>
         <WhatWorks results={results} noun={ia ? "contacts" : "analyses"} labels={{
           media: (k) => (k === "unknown" ? "Support non précisé" : MEDIA[k as Media] ?? k),
           format: (k) => FORMATS[k as keyof typeof FORMATS]?.label ?? k,
           channel: (k) => CHANNELS[k as keyof typeof CHANNELS]?.label ?? k,
           pillar: (k) => label(k),
         }} />
-        {library.length === 0 ? (
-          <p className="mt-2 text-sm text-muted">Gardez une variante du studio : elle apparaît ici avec ce que son lien a rapporté.</p>
-        ) : (
-          <ul className="mt-3 grid gap-2">
-            {library.map((p) => (
-              <li key={p.id} className="rounded-lg border border-line p-3 text-sm">
+        </details>
+        <div className="mt-4">
+          <MarketingWorkspace key={facts.id} title="Publications" empty="Gardez une variante du studio pour l’afficher ici."
+            groups={[{value:"draft", label:"Brouillons"}, {value:"scheduled", label:"Programmées"}, {value:"published", label:"Publiées"}, {value:"error", label:"En erreur"}]}
+            items={library.map((p) => {
+              const group = p.publishedAt || p.linkedinUrn ? "published" : p.publishError ? "error" : p.scheduledFor ? "scheduled" : "draft";
+              const status = {draft:"Brouillon", scheduled:"Programmée", published:"Publiée", error:"En erreur"}[group];
+              return { id: p.id, title: p.topic || p.text.split("\n").find(Boolean)?.slice(0, 100) || p.code, subtitle: `${CHANNELS[p.channel as keyof typeof CHANNELS]?.label ?? p.channel} · ${status}`, group, searchText: p.text,
+                detail: <div className={detailGrid}>
+                  <article className={workspacePanel}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-semibold">{CHANNELS[p.channel as keyof typeof CHANNELS]?.label ?? p.channel} · {label(pillarOf(p, kind))}{p.format && p.format !== "standard" ? ` · ${FORMATS[p.format as keyof typeof FORMATS]?.label ?? p.format}` : ""} · vers {ALL_DESTINATIONS[p.destination as keyof typeof ALL_DESTINATIONS]?.label.toLowerCase() ?? p.destination}</span>
                   <span className="text-muted">{p.visitors} visiteur{p.visitors > 1 ? "s" : ""} · {p.destination === "test" || p.tests > 0 ? `${p.tests} test${p.tests > 1 ? "s" : ""} ouvert${p.tests > 1 ? "s" : ""} (${p.testsDone} fait${p.testsDone > 1 ? "s" : ""}) · ` : ""}{p.leads} {ia ? "contact" : "analyse"}{p.leads > 1 ? "s" : ""} · {p.paid} inscription{p.paid > 1 ? "s" : ""} · {p.code}</span>
@@ -179,12 +191,14 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
                 {p.autoDraft && !p.publishedAt && <p className="mt-1 inline-block rounded-full bg-[#e6eef8] px-2 py-0.5 text-xs font-semibold text-[#2f6fb5]">Proposé automatiquement : à relire, puis à programmer ou à supprimer</p>}
                 {p.publishError && <p className="mt-1 rounded-lg bg-red-50 px-2.5 py-1.5 text-xs text-red-800">Publication programmée refusée : {p.publishError}</p>}
                 {p.topic && <p className="mt-1 text-xs text-muted">Sujet : {p.topic}</p>}
-                <p className="mt-1 line-clamp-3 whitespace-pre-line text-ink-2">{p.text}</p>
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <CopyButton value={p.text} label="Copier" />
+                <PostEditor postId={p.id} initial={p.text} editable={!p.publishedAt && !p.linkedinUrn} />
+                  </article>
+                  <aside className={workspaceAside}>
+                    <h3 className="font-bold">Actions et médias</h3>
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
                   {p.channel === "linkedin" && linkedin.state === "connected" && !p.linkedinUrn && <LinkedinPublish postId={p.id} images={p.images.map((i) => ({ id: i.id, headline: i.headline }))} />}
                   {p.channel === "linkedin" && !p.linkedinUrn && !p.publishedAt && (p.scheduledFor && !p.publishError ? (
-                    <form action={unschedulePost} className="flex items-center gap-2"><input type="hidden" name="postId" value={p.id} /><span className="rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent-ink">Programmé le {p.scheduledFor.toLocaleDateString("fr-FR", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" })}{(p.autoReview as { decision?: string } | null)?.decision === "scheduled" ? " par le système" : ""}</span><button className={ghost}>Déprogrammer</button></form>
+                    <form action={unschedulePost} className="flex flex-wrap items-center gap-2"><input type="hidden" name="postId" value={p.id} /><span className="rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent-ink">Programmé le {p.scheduledFor.toLocaleDateString("fr-FR", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" })}{(p.autoReview as { decision?: string } | null)?.decision === "scheduled" ? " par le système" : ""}</span><button className={ghost}>Déprogrammer</button></form>
                   ) : (
                     <form action={schedulePost} className="flex flex-wrap items-center gap-1.5"><input type="hidden" name="postId" value={p.id} />
                       <input type="date" name="day" required min={new Date().toISOString().slice(0, 10)} aria-label="Jour de publication" className="rounded-lg border border-line px-2 py-1 text-sm" />
@@ -195,15 +209,15 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
                   {p.linkedinUrn && <a href={`https://www.linkedin.com/feed/update/${p.linkedinUrn}/`} target="_blank" rel="noopener" className={ghost}>Voir sur LinkedIn</a>}
                   <form action={togglePublished}><input type="hidden" name="postId" value={p.id} /><button className={ghost}>{p.publishedAt ? `Publié le ${p.publishedAt.toLocaleDateString("fr-FR")}` : "Marquer publié"}</button></form>
                   {(p.publishedAt || p.linkedinUrn) && <MediaPicker postId={p.id} initial={(p.media as Media | null) ?? null} />}
-                  <form action={deletePost}><input type="hidden" name="postId" value={p.id} /><button className={ghost} aria-label="Supprimer"><Trash2 className="size-4" aria-hidden /></button></form>
+                  <form action={deletePost}><input type="hidden" name="postId" value={p.id} /><button className={ghost} aria-label="Supprimer"><Trash2 className="size-4" aria-hidden />Supprimer</button></form>
                 </div>
-                {minimaxEnabled() && <ImagePanel postId={p.id} kind={kind} size={canvasLabel(p.channel)} defaults={imageDefaults(p.visualBrief)} initial={p.images.map((i) => ({ id: i.id, headline: i.headline, createdAt: i.createdAt.toISOString() }))} />}
+                {imageGeneratorReady() && <ImagePanel postId={p.id} kind={kind} size={canvasLabel(p.channel)} defaults={imageDefaults(p.visualBrief)} initial={p.images.map((i) => ({ id: i.id, headline: i.headline, createdAt: i.createdAt.toISOString() }))} />}
                 <AnimationPanel postId={p.id} treatments={treatmentsOf(p.video)} footageAvailable={minimaxEnabled()} finalAvailable={headlessRenderEnabled()} defaultFormat={formatForChannel(p.channel)} initial={p.animations.map((a) => ({ id: a.id, title: a.title, status: a.status, ready: Boolean(a.blobPathname), auto: Boolean(a.autoRender) && a.status === "draft" }))} />
                 {p.channel === "tiktok" && minimaxEnabled() && <VideoPanel postId={p.id} defaultPrompt={openingPrompt(p.video)} images={p.images.map((i) => ({ id: i.id, headline: i.headline }))} initial={p.videos.map((v) => ({ id: v.id, status: v.status, error: v.error, prompt: v.prompt, ready: Boolean(v.blobPathname), createdAt: v.createdAt.toISOString() }))} />}
-              </li>
-            ))}
-          </ul>
-        )}
+                  </aside>
+                </div> };
+            })} />
+        </div>
       </section>)}
 
       {/* 4. Follow-ups */}
@@ -214,27 +228,20 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
             ? "Seulement les personnes qui ont fait le diagnostic d’automatisation et accepté d’être recontactées, sans place payée au Bâtisseur IA, pas relancées d’ici depuis 3 jours. Classées selon leur aisance avec l’ordinateur. Un message personnel chacun, envoyé par vous : jamais d’envoi groupé."
             : "Seulement les personnes qui ont accepté d’être recontactées, sans place payée, pas relancées d’ici depuis 3 jours. Classées selon ce qu’elles ont fait : appel, score au test, analyse. Un message personnel chacun, envoyé par vous : jamais d’envoi groupé."}
         </p>
-        {testOn && (
-          <form action={saveTestThreshold} className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm">
+        <div className="mt-4">
+          <MarketingWorkspace key={facts.id} title="Prospects" empty="Personne à relancer pour l’instant."
+            groups={segments.map((s) => ({ value: s.key, label: `${s.label} (${s.leads.length})` }))}
+            settings={testOn ? <details className="mt-4 border-t border-line pt-3 text-sm"><summary className="cursor-pointer font-semibold">Réglages du test</summary>
+            <form action={saveTestThreshold} className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm">
             <label htmlFor="testThreshold" className="font-medium">Seuil du test</label>
             <input id="testThreshold" name="testThreshold" type="number" min={20} max={100} step={5} defaultValue={threshold} className="w-20 rounded-lg border border-line px-2 py-1 text-base" />
             <span className="text-muted">% · à partir de ce score : « Test réussi » ; en dessous : « Test à consolider ».</span>
             <button className={ghost}>Enregistrer</button>
-          </form>
-        )}
-        <div className="mt-3 grid gap-4">
-          {segments.map((s) => (
-            <details key={s.key} open={s.leads.length > 0 && s.key === segments[0].key} className="rounded-lg border border-line p-3">
-              <summary className="cursor-pointer font-semibold">{s.label} <span className="font-normal text-muted">· {s.leads.length} · {s.hint}</span></summary>
-              {s.leads.length === 0 ? (
-                <p className="mt-2 text-sm text-muted">Personne pour l&apos;instant.</p>
-              ) : (
-                <ul className="mt-2 grid gap-2">
-                  {s.leads.slice(0, 25).map((l) => <FollowupRow key={l.id} lead={{ ...l, lastContactAt: l.lastContactAt?.toISOString() ?? null }} cohortId={facts.id} segment={s.key} />)}
-                </ul>
-              )}
-            </details>
-          ))}
+          </form></details> : null}
+            items={segments.flatMap((s) => s.leads.map((l) => ({
+              id: l.id, title: `${l.firstName} ${l.lastName}`, subtitle: s.label, group: s.key, searchText: `${l.email} ${l.whatsapp ?? ""}`,
+              detail: <FollowupRow lead={{ ...l, lastContactAt: l.lastContactAt?.toISOString() ?? null }} cohortId={facts.id} segment={s.key} segmentLabel={s.label} segmentHint={s.hint} />
+            })))} />
         </div>
       </section>)}
     </main>
@@ -260,9 +267,11 @@ const ghost = "inline-flex items-center gap-1.5 rounded-lg border border-line bg
 /** The image panel's starting values, from the post's visual brief. */
 function imageDefaults(visualBrief: string): { scene: string; headline: string; keyword: string } {
   try {
-    const v = JSON.parse(visualBrief) as { scene?: string; onScreenText?: string; imagePrompt?: string };
-    const headline = (v.onScreenText ?? "").replace(/^[«"“]\s*|\s*[»"”]$/g, "").slice(0, 70);
-    return { scene: v.imagePrompt || v.scene || "", headline, keyword: defaultKeyword(headline) };
+    const v = JSON.parse(visualBrief) as { scene?: string; onScreenText?: string; imagePrompt?: string; keyword?: string };
+    // The colour instruction never stays in the headline (Ben, 19/12/2026): it becomes the keyword.
+    const split = splitHeadline(v.onScreenText ?? "", v.keyword ?? "");
+    const headline = split.headline.slice(0, 70);
+    return { scene: v.imagePrompt || v.scene || "", headline, keyword: split.keyword || defaultKeyword(headline) };
   } catch {
     return { scene: "", headline: "", keyword: "" };
   }

@@ -14,7 +14,9 @@ import { newSeed } from "@/lib/marketing/motion/style";
 import { type EditorialLine, loadEditorial, resetEditorial, saveEditorial } from "@/lib/marketing/editorial";
 import { type MarketingKind, marketingKind } from "@/lib/marketing/plan";
 import { saveMarketingSettings } from "@/lib/marketing/settings";
-import { generatePhoto, readBytes, startVideo, syncVideo } from "@/lib/minimax";
+import { generateBrandPhoto } from "@/lib/media/image-generator";
+import { splitHeadline } from "@/lib/marketing/headline";
+import { readBytes, startVideo, syncVideo } from "@/lib/minimax";
 import { SITE_CACHE_TAG, SITE_DEFAULTS, type SiteSectionKey, type SiteSettings, saveSiteSection, siteSettingsSchema } from "@/lib/site-settings";
 
 import type { OpResult } from "./leads";
@@ -87,14 +89,19 @@ export const visualSchema = z.object({
 });
 
 /**
- * One brand visual for a post (Ben, 03/10): MiniMax draws the photograph
- * from the scene, inside the brand's photography rules; the app adds the
- * headline, the green keyword and the signature with the site's fonts and
- * colours, at the channel's size. Both files go to private storage.
+ * One brand visual for a post (Ben, 03/10): the image generator chosen in
+ * the admin (MiniMax by default, or OpenAI) draws the photograph from the
+ * scene, inside the brand's photography rules and without any text; the app
+ * adds the headline, the green keyword and the signature with the site's
+ * fonts and colours, at the channel's size. A colour instruction written
+ * into the headline (« … — « arbitrage » en vert. ») is taken out and becomes
+ * the keyword: it is never printed (Ben, 19/12/2026). Both files go to
+ * private storage.
  */
-export async function generatePostVisual(input: z.input<typeof visualSchema>): Promise<{ ok: true; images: ImageRow[] } | { ok: false; error: string }> {
+export async function generatePostVisual(input: z.input<typeof visualSchema>): Promise<{ ok: true; images: ImageRow[]; notice?: string } | { ok: false; error: string }> {
   const parsed = visualSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Demande invalide." };
+  const { headline, keyword } = splitHeadline(parsed.data.headline, parsed.data.keyword);
   const post = await prisma.marketingPost.findUnique({ where: { id: parsed.data.postId }, select: { id: true, channel: true, cohort: { select: { program: true } } } });
   if (!post) return { ok: false, error: "Post introuvable." };
   const channel = (post.channel in CANVAS ? post.channel : "linkedin") as keyof typeof CANVAS;
@@ -103,23 +110,23 @@ export async function generatePostVisual(input: z.input<typeof visualSchema>): P
   const seed = newSeed();
   const template = templateOf(kind, parsed.data.template) ?? pickTemplate(kind, seed);
   const look = { ...planImage(seed), layout: zoneOf(template) };
-  const photo = await generatePhoto(parsed.data.scene, CANVAS[channel].aspectRatio, kind, look);
+  const photo = await generateBrandPhoto(parsed.data.scene, CANVAS[channel].aspectRatio, kind, look);
   if (!photo.ok) return photo;
   try {
-    const visual = await composeTemplate({ photo: photo.bytes, photoType: photo.type, width: CANVAS[channel].width, height: CANVAS[channel].height, kind, template, headline: parsed.data.headline, keyword: parsed.data.keyword || defaultKeyword(parsed.data.headline) });
+    const visual = await composeTemplate({ photo: photo.bytes, photoType: photo.type, width: CANVAS[channel].width, height: CANVAS[channel].height, kind, template, headline, keyword: keyword || defaultKeyword(headline) });
     const ext = photo.type === "image/png" ? "png" : "jpg";
     const [raw, final] = await Promise.all([
       put(`marketing-images/post-${post.id}-photo.${ext}`, Buffer.from(photo.bytes), { access: "private", contentType: photo.type, addRandomSuffix: true }),
       put(`marketing-images/post-${post.id}-visuel.png`, Buffer.from(visual), { access: "private", contentType: "image/png", addRandomSuffix: true }),
     ]);
     await prisma.marketingImage.create({
-      data: { postId: post.id, scene: parsed.data.scene, headline: parsed.data.headline, keyword: parsed.data.keyword, model: photo.model, photoPathname: raw.pathname, imagePathname: final.pathname },
+      data: { postId: post.id, scene: parsed.data.scene, headline, keyword, model: photo.model, photoPathname: raw.pathname, imagePathname: final.pathname },
     });
   } catch (error) {
     console.error("[marketing] visuel", error);
     return { ok: false, error: "La photo est faite, mais la mise en page ou l'enregistrement a échoué : réessayez." };
   }
-  return { ok: true, images: await postImages(post.id) };
+  return { ok: true, images: await postImages(post.id), ...(photo.notice ? { notice: photo.notice } : {}) };
 }
 
 export const videoSchema = z.object({ postId: z.coerce.number().int().positive(), prompt: z.string().trim().min(20, "Prompt trop court.").max(1200), imageId: z.coerce.number().int().positive().nullish() });

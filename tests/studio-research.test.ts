@@ -67,6 +67,8 @@ const research = vi.hoisted(() => ({ runResearch: vi.fn() }));
 vi.mock("@/lib/research/server", () => research);
 const topics = vi.hoisted(() => ({ getTopic: vi.fn(async () => null as unknown), markTopicUsed: vi.fn(async () => ({ ok: true })) }));
 vi.mock("@/lib/topics/server", () => topics);
+const usage = vi.hoisted(() => ({ recordTopicUse: vi.fn(async () => undefined), topicBrandMismatch: vi.fn(async () => null as string | null), cohortCampaign: (id?: number | null) => (id ? `cohort:${id}` : "") }));
+vi.mock("@/lib/veille/usage", () => usage);
 vi.mock("@/lib/brands/server", () => ({ activeCharter: vi.fn(async () => null), charterByVersionId: vi.fn(async () => null), brandFacts: vi.fn(async () => []) }));
 
 import { writeText } from "@/lib/ai/writer";
@@ -109,7 +111,14 @@ describe("a video from a request", () => {
     expect(r.ok).toBe(true);
     expect(research.runResearch).toHaveBeenCalledWith(expect.objectContaining({ request: "Les agents IA en PME. Ce qu'ils changent au quotidien.", brand: "Bâtisseur IA" }), expect.any(Date));
     expect(store.rows[0]).toMatchObject({ kind: "ia", research: { orientation: "strong" } });
-    expect(topics.markTopicUsed).toHaveBeenCalledWith(4, { kind: "video", id: 60 }, expect.any(Date));
+    expect(usage.recordTopicUse).toHaveBeenCalledWith({ topicId: 4, brandId: "ia", format: "video", campaign: "", kind: "video", refId: 60 }, expect.any(Date));
+  });
+
+  it("refuses a topic of another brand, before any research", async () => {
+    topics.getTopic.mockResolvedValue({ id: 4, brandId: "ia", title: "Les agents IA en PME", angle: "", orientation: "light" });
+    usage.topicBrandMismatch.mockResolvedValueOnce("Ce sujet appartient à la marque ia, pas à cissp.");
+    expect(await createFromRequest({ topicId: 4, brand: "cissp", createdBy: "admin" })).toEqual({ ok: false, error: "Ce sujet appartient à la marque ia, pas à cissp." });
+    expect(research.runResearch).not.toHaveBeenCalled();
   });
 
   it("asks for something to start from; a failed research stops everything", async () => {

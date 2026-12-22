@@ -30,4 +30,13 @@ describe("subject of the week", () => {
   it("speaks to the Bâtisseur IA audience with its own pillars", () => {
     expect(chooseSubject("ia", [], 0).pillar).toBe("ia_decouverte");
   });
+
+  it("demands a new editorial topic when the active pillar has exhausted its examples", () => {
+    const line = structuredClone(DEFAULT_EDITORIAL.ia);
+    for (const p of Object.values(line.pillars)) p.weight = 0;
+    line.pillars.cas_usage!.weight = 100;
+    line.pillars.cas_usage!.examples = ["Apprendre avec l’IA"];
+    const recent = [{ pillar: "cas_usage", angle: "cas_usage", destination: "ia_page", topic: "Apprendre avec l’IA" }];
+    expect(chooseSubject("ia", recent, 0, line)).toMatchObject({ pillar: "cas_usage", needsFreshTopic: true });
+  });
 });
