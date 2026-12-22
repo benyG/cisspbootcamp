@@ -7,6 +7,7 @@ import { bookingCode, confirmationText, describeBooking, formatWhen, isSlotBooka
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { sendEmail } from "@/lib/messaging/email";
+import { currentVisit } from "@/lib/ga4/server";
 import { convertUsdCents, formatLocal, formatUsdCents, isQuoteOnly, localCurrencyFor, resolveTierCode } from "@/lib/pricing";
 import { loadRates, newReference } from "@/lib/registration";
 import { type ServiceCode, formatDuration } from "@/lib/services";
@@ -129,10 +130,12 @@ export async function startServiceOrder(input: { leadId: number; code: ServiceCo
   const existing = await prisma.serviceOrder.findFirst({
     where: { leadId: lead.id, serviceCode: input.code, method: input.method, status: { in: ["pending", "pending_manual"] } },
   });
+  // Kept with the order: the payment is confirmed later, without the buyer's browser.
+  const gaVisit = await currentVisit("cissp");
   if (existing) {
-    // A retried checkout keeps the row, but follows the latest slot choice.
-    const order = input.requested
-      ? await prisma.serviceOrder.update({ where: { id: existing.id }, data: { requestedStart: input.requested.start, requestedTimezone: input.requested.timezone } })
+    // A retried checkout keeps the row, but follows the latest slot choice (and the latest answer about the measure).
+    const order = input.requested || existing.gaVisit !== gaVisit
+      ? await prisma.serviceOrder.update({ where: { id: existing.id }, data: { gaVisit, ...(input.requested ? { requestedStart: input.requested.start, requestedTimezone: input.requested.timezone } : {}) } })
       : existing;
     return { order, offer, lead } as const;
   }
@@ -151,6 +154,7 @@ export async function startServiceOrder(input: { leadId: number; code: ServiceCo
       bookingToken: createToken(),
       requestedStart: input.requested?.start ?? null,
       requestedTimezone: input.requested?.timezone ?? null,
+      gaVisit,
     },
   });
   await prisma.actionLog.create({ data: { leadId: lead.id, type: "service_order_started", payload: { orderId: order.id, service: input.code, method: input.method } } });
@@ -190,6 +194,7 @@ export async function markServiceOrderPaid(input: {
         paidAt: input.paidAt,
         stripeSessionId: input.stripeSessionId ?? order.stripeSessionId,
         netticketTransactionId: input.netticketTransactionId ?? order.netticketTransactionId,
+        gaVisit: null,
       },
     });
     if (!claimed.count) return false;
@@ -199,13 +204,13 @@ export async function markServiceOrderPaid(input: {
     return true;
   });
   if (!won) return { ok: true, alreadyPaid: true };
-  await recordEvent({ name: "service_paid", leadId: order.leadId, label: order.serviceCode, country: order.lead.country });
+  await recordEvent({ name: "service_paid", leadId: order.leadId, label: order.serviceCode, country: order.lead.country, ga: { visit: order.gaVisit, purchase: { reference: order.reference, amountUsdCents: order.amountUsd, item: { id: order.serviceCode, name: order.service.name, category: "conseil" } } } });
   await issueReceipt("service", order.id);
 
   // The slot chosen before paying becomes the first session, if it is still free.
   let bookedSession: { ok: true; bookingId: number; rescheduleToken: string } | null = null;
   if (order.requestedStart && order.requestedTimezone) {
-    const attempt = await bookSession({ bookingToken: order.bookingToken, start: order.requestedStart, timezone: order.requestedTimezone });
+    const attempt = await bookSession({ bookingToken: order.bookingToken, start: order.requestedStart, timezone: order.requestedTimezone, gaVisit: order.gaVisit });
     if (attempt.ok) bookedSession = attempt;
   }
 
@@ -246,8 +251,11 @@ export function sessionsBooked(order: { bookings: Array<{ status: string }> }): 
 
 export type BookSessionResult = { ok: true; bookingId: number; rescheduleToken: string } | { ok: false; error: string };
 
-/** Books the next session of a paid order on a consulting slot. */
-export async function bookSession(input: { bookingToken: string; start: Date; timezone: string }): Promise<BookSessionResult> {
+/**
+ * Books the next session of a paid order on a consulting slot. `gaVisit`:
+ * given when the payment books it, since that request is not the client's.
+ */
+export async function bookSession(input: { bookingToken: string; start: Date; timezone: string; gaVisit?: string | null }): Promise<BookSessionResult> {
   const order = await orderByBookingToken(input.bookingToken);
   if (!order) return { ok: false, error: "Lien inconnu." };
   if (order.status !== "paid") return { ok: false, error: "Le paiement de cette séance n'est pas encore confirmé." };
@@ -291,7 +299,7 @@ export async function bookSession(input: { bookingToken: string; start: Date; ti
     await tx.actionLog.create({ data: { leadId: lead.id, type: "session_booked", payload: { bookingId: created.id, orderId: order.id, number, startsAt: input.start } } });
     return created;
   });
-  await recordServerEvent({ name: "service_booked", leadId: lead.id, label: order.serviceCode });
+  await recordServerEvent({ name: "service_booked", leadId: lead.id, label: order.serviceCode, ga: { visit: input.gaVisit } });
 
   const what = describeBooking({ kind: "consulting", startsAt: input.start, endsAt: end });
   await Promise.allSettled([

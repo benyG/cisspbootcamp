@@ -6,6 +6,7 @@ import { type BookResult, IA_MOTIVES, type IaMotive, bookCall, cancelCall, resch
 import { prisma } from "@/lib/db";
 import { resolveTierCode } from "@/lib/pricing";
 import { createToken } from "@/lib/tokens";
+import { firstTouch } from "@/lib/tracking/first-touch";
 
 /**
  * The Bâtisseur IA 10-minute call (Ben, 13/12/2026). From the diagnostic
@@ -43,7 +44,7 @@ export async function bookIaDirect(input: z.input<typeof directSchema>): Promise
   const tier = resolveTierCode("ZZ", tiers.map((t) => ({ code: t.code, countries: Array.isArray(t.countries) ? (t.countries as string[]) : [] })));
   const lead = await prisma.lead.upsert({
     where: { email },
-    create: { firstName, lastName, email, country: "ZZ", tier, consentAt: new Date(), source: "ia_rdv", unsubscribeToken: createToken() },
+    create: { firstName, lastName, email, country: "ZZ", tier, consentAt: new Date(), source: "ia_rdv", ...(await firstTouch()), unsubscribeToken: createToken() },
     update: { firstName, lastName, consentAt: new Date(), unsubscribedAt: null },
   });
   return bookCall({ leadId: lead.id, start: new Date(start), timezone, ia: { motive: parsed.data.motive, note: parsed.data.note } });

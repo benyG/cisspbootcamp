@@ -13,6 +13,7 @@ import { sendEmail } from "@/lib/messaging/email";
 import { createCheckoutSession } from "@/lib/payments/stripe";
 import { resolveTierCode } from "@/lib/pricing";
 import { createToken } from "@/lib/tokens";
+import { firstTouch } from "@/lib/tracking/first-touch";
 import { recordServerEvent } from "@/lib/tracking/server";
 
 import {
@@ -82,7 +83,7 @@ export async function createRequest(input: EnterpriseRequestInput, now = new Dat
   const lead = existing
     ? await prisma.lead.update({ where: { id: existing.id }, data: { consentAt: existing.consentAt ?? now, ...(existing.unsubscribedAt ? { unsubscribedAt: null } : {}), jobTitle: input.jobTitle ?? undefined }, select: { id: true } })
     : await prisma.lead.create({
-        data: { firstName, lastName, email: input.email, country: input.country, tier, consentAt: now, source: "entreprise_ia", jobTitle: input.jobTitle, goals: input.need, unsubscribeToken: createToken() },
+        data: { firstName, lastName, email: input.email, country: input.country, tier, consentAt: now, source: "entreprise_ia", jobTitle: input.jobTitle, goals: input.need, ...(await firstTouch()), unsubscribeToken: createToken() },
         select: { id: true },
       });
   const token = createToken();
