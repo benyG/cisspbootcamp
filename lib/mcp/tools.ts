@@ -228,7 +228,7 @@ export const funnelReport = defineTool({
   input: z.object({}),
   run: async (_args, { now }) => {
     const r = await tunnelReport(now);
-    return { du: r.since, au: r.until, etapes: r.funnel, abandons: r.dropoff, tauxDeFinAnalyse: r.completion, questionQuiFaitPerdre: r.worstDrop, sources: r.sources, pays: r.countries, boutons: r.ctas, faq: r.faq, retours: r.returns, examboot: r.examboot, conseil: r.services, diagnosticIa: { commences: r.ia.started, resultatsVus: r.ia.resultsSeen, termines: r.ia.submitted, parQuestion: r.ia.dropoff, questionQuiFaitPerdre: r.ia.worstDrop } };
+    return { du: r.since, au: r.until, etapes: r.funnel, abandons: r.dropoff, tauxDeFinAnalyse: r.completion, questionQuiFaitPerdre: r.worstDrop, sources: r.sources, pays: r.countries, boutons: r.ctas, faq: r.faq, retours: r.returns, examboot: r.examboot, conseil: r.services, diagnosticIa: { pageVue: r.ia.views, commences: r.ia.started, resultatsVus: r.ia.resultsSeen, termines: r.ia.submitted, parQuestion: r.ia.dropoff, questionQuiFaitPerdre: r.ia.worstDrop } };
   },
 });
 

@@ -57,5 +57,6 @@ describe("débuts et étapes comptés de la même façon (Ben, 16/12/2026)", () 
   it("le résultat du diagnostic IA vu à l'écran se mesure depuis le navigateur", () => {
     expect(isEventName("ia_diagnostic_result_view")).toBe(true);
     expect(CLIENT_EVENTS).toContain("ia_diagnostic_result_view");
+    expect(CLIENT_EVENTS).toContain("ia_diagnostic_view");
   });
 });
