@@ -150,7 +150,21 @@ describe("a long video", () => {
     expect(JSON.parse(init.body).inputs).toMatchObject({ long_video_id: "1" });
     vi.unstubAllGlobals();
     await attachAssembled(1, { pathname: "marketing/long/1-x.mp4" });
+    // The machine, thrown away, says it failed: the video stays ready.
+    await attachAssembled(1, { error: "Assemblage : fetch failed" });
     expect(store.longs[0]).toMatchObject({ status: "ready", youtubeChapters: "00:00 Accroche\n01:20 Pourquoi elles\n02:40 Se défendre" });
+  });
+
+  it("lets a chapter wait when every machine is taken, and starts it later", async () => {
+    await planLongVideo({ request: "Les PME face au hameçonnage", minutes: 5, createdBy: "admin" });
+    await writeLongChapters(1);
+    motion.requestRender.mockResolvedValueOnce({ ok: false, busy: true, error: "Trop de rendus" } as never);
+    expect(await renderLongVideo(1, { acceptCost: true, by: "admin" })).toMatchObject({ ok: true, launched: true });
+    const waiting = store.anims.filter((a) => a.status !== "rendering");
+    expect(waiting).toHaveLength(1);
+    waiting[0]!.status = "draft";
+    expect(await advanceLongVideo(1)).toBe("rendering");
+    expect(store.anims.every((a) => a.status === "rendering")).toBe(true);
   });
 
   it("signs the assembly for one video and a limited time", () => {

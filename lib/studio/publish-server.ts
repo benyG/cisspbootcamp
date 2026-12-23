@@ -16,6 +16,7 @@ import { env } from "@/lib/env";
 import { readBytes } from "@/lib/minimax";
 import { publishingRoute } from "@/lib/publishing/gate";
 import { type SpgAccount, spgClient } from "@/lib/publishing/spg";
+import { MAX_PUBLICATION_ATTEMPTS, noteHandover } from "@/lib/publishing/spg-media-server";
 import { spgPostConfig } from "@/lib/publishing/spg-post";
 
 import { followSpgResult, handVideoToSpg, videoAssetRef } from "./spg-video";
@@ -31,7 +32,6 @@ type Target = { animationId: number } | { longVideoId: number };
 
 /** A run that stopped half way (the function was cut) is taken again after this. */
 export const PUBLISHING_STALE_MINUTES = 30;
-const MAX_ATTEMPTS = 3;
 
 function defer(task: () => Promise<unknown>): void {
   try {
@@ -88,7 +88,7 @@ export async function deliverPublication(target: Target, now = new Date()): Prom
   const p = await publicationOf(target);
   if (!p || !p.final) return p;
   const stale = p.state === "publishing" && (!p.at || now.getTime() - new Date(p.at).getTime() > PUBLISHING_STALE_MINUTES * 60_000);
-  const retry = (p.state === "partial" || p.state === "failed") && (p.attempts ?? 1) < MAX_ATTEMPTS;
+  const retry = (p.state === "partial" || p.state === "failed") && (p.attempts ?? 1) < MAX_PUBLICATION_ATTEMPTS;
   if (p.state !== "validated" && !stale && !retry) return p;
   // A run cut half way: the network it was sending to is uncertain, never sent again by itself.
   const carried = stale && p.inflight ? [...(p.results ?? []).filter((r) => r.network !== p.inflight), interruptedResult(p.inflight)] : (p.results ?? []);
@@ -120,6 +120,7 @@ export async function deliverPublication(target: Target, now = new Date()): Prom
           const bytes = await readBytes(pathname);
           if (!bytes) throw new Error("MP4 illisible : rien n'a été confié à la SPG.");
           mediaSha = createHash("sha256").update(bytes).digest("hex");
+          await noteHandover(videoAssetRef(target), pathname);
         }
         const language = (await activeCharter(brandId).catch(() => null))?.kit.voice.languages[0] ?? "fr";
         r = await handVideoToSpg(spg!, spgAccounts, { target, network: n, brandId, final: p.final, language, media: { sha256: mediaSha }, config: spgConfig, now });
@@ -215,6 +216,7 @@ export async function declareVideoToSpg(target: Target, now = new Date()): Promi
   const base = env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "");
   const view = "longVideoId" in target ? `${base}/admin/marketing/longues/${target.longVideoId}` : `${base}/admin/marketing/animations/${target.animationId}`;
   try {
+    await noteHandover(videoAssetRef(target), row.blobPathname);
     const declared = await client.declareProduction({
       asset_ref: videoAssetRef(target),
       asset_sha256: sha,

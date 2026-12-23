@@ -27,6 +27,8 @@ vi.mock("@/lib/minimax", () => ({
   }),
 }));
 
+vi.mock("@/lib/publishing/spg-media-server", () => ({ removeHandedMedia: vi.fn() }));
+
 import { GET } from "@/app/api/spg/media/route";
 
 const TOKEN = "spg-read-token-for-tests";

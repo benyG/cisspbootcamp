@@ -131,6 +131,7 @@ Demande de Ben : vérifier en grandeur nature que la publication par la SPG (Buf
   - `missionBound` reste inchangé ;
   - aucune publication autonome n'est demandée (`human_review`).
 - **Médias** : `/api/spg/media` sert aussi `formations:long/<id>`.
+- **Retrait** : voir la section 8.
 - **Code** :
   - `lib/studio/spg-video.ts` (mission, remise, suivi) ;
   - `lib/studio/publish-server.ts` (aiguillage, `syncSpgVideos`, `declareVideoToSpg`) ;
@@ -141,3 +142,28 @@ Prérequis côté SPG pour le test :
 1. Un compte par réseau qui autorise la marque et le format `short_video`.
 2. Une campagne de la marque dans `SPG_CAMPAIGNS`.
 3. Le compte TikTok pilote doit avoir ses marques. ExamBoot_TikTok reste suspendu.
+
+## 8. Retrait des fichiers publiés
+
+La SPG garde sa copie d'un fichier 72 h. Quand elle l'a supprimée et que toutes les publications qui le citent sont finies, elle envoie `DELETE /api/spg/media?ref=<référence>`, avec le même jeton que la lecture.
+
+| Fichier | Ce qui est supprimé | Ce qui reste |
+|---|---|---|
+| Vidéo courte (`formations:animation/<id>`) | le MP4 | le scénario : la vidéo repasse en brouillon et peut être rendue de nouveau |
+| Carrousel (`…/carousel`) | le PDF | la vidéo |
+| Vidéo longue (`formations:long/<id>`) | le MP4 assemblé | le plan et les chapitres ; la page dit quand le fichier a été supprimé |
+| Visuel (`formations:image/<id>`) | l'image finale et sa photo d'origine | le post |
+
+Pour garder un fichier, le télécharger depuis sa page avant la fin des 72 h.
+
+| Réponse | Quand |
+|---|---|
+| 204 | c'est fait |
+| 401 | jeton absent ou différent |
+| 404 | rien à retirer : fichier jamais confié à la SPG, ou déjà retiré |
+| 409 | encore utile ici : confié il y a moins de 10 minutes, post encore à publier, réseau encore à servir par le studio, ou chapitre d'une vidéo longue pas encore assemblée. La SPG redemande plus tard |
+| 503 | stockage ou base indisponible. La SPG redemande plus tard |
+
+- **Nouveau rendu** : la référence d'une vidéo ne change pas quand elle est rendue de nouveau. Chaque remise note donc le fichier exact (`spg_media_handed`, dans `actions_log`), et l'ordre ne supprime que les fichiers notés.
+- **Fichiers confiés avant cette version** : sans note, ils restent en place.
+- **Code** : `lib/publishing/spg-media-server.ts`. **Tests** : `tests/spg-media-removal.test.ts`.

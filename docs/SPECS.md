@@ -17,7 +17,7 @@ Sections, dans l'ordre :
 2. Pour qui / pas pour qui (prérequis 5 ans d'expérience, en français, 40 h)
 3. Déroulé du bootcamp (semaines, format, accompagnement jusqu'à l'examen)
 4. Témoignages (texte ou vidéo, 2 minimum ; composant vide masqué si aucun)
-5. Le coach (photo, certification CISSP, conférences, ISO 27001)
+5. Le coach (photo, certification CISSP, conférences ; Ben n'a aucun titre ISO 27001, ne jamais l'en créditer)
 6. Prochaine cohorte : date + jauge « X places restantes sur 10 »
 7. Prix affiché selon le pays détecté (voir A4), avec mention des moyens de paiement
 8. FAQ

@@ -1,4 +1,4 @@
-// Assembly of a long video (mission 2, piste 10), run by .github/workflows/assemble-video.yml:
+// Assembly of a long video (mission 2, piste 10), run on a Vercel Sandbox (lib/marketing/motion/runner.ts) or by .github/workflows/assemble-video.yml:
 // downloads its rendered chapters in order, puts them end to end WITHOUT re-encoding
 // (ffmpeg concat demuxer, stream copy: the chapters come from the same encoder, same
 // size, frame rate and audio), uploads the whole to private Blob storage through the

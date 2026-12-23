@@ -65,7 +65,7 @@ export const SERVICE_LINKS: Partial<Record<AlertService, { admin?: string; billi
   minimax: { billing: "https://www.minimax.io/platform", keys: "https://www.minimax.io/platform" },
   blob: { keys: "https://vercel.com/dashboard" },
   stream: { keys: "https://dash.cloudflare.com/profile/api-tokens" },
-  motion_render: { keys: "https://github.com/settings/personal-access-tokens" },
+  motion_render: { keys: "https://vercel.com/dashboard" },
   voice: { billing: "https://www.minimax.io/platform", keys: "https://www.minimax.io/platform" },
   ai_budget: { admin: "/admin/garde-fous" },
   youtube: { admin: "/admin/marques" },

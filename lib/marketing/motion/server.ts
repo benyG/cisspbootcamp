@@ -39,6 +39,7 @@ import { loadVideoArticle } from "./article";
 import { FORMAT_RULES } from "./formats";
 import type { AuditResult } from "./audit";
 import type { MotionKit } from "./draw";
+import { releaseMachine, sandboxRunnerEnabled, startOnSandbox } from "./runner";
 import { distinctSeeds, newSeed, seedOf } from "./style";
 import { fitPlansToLines, fitPlansToVoice, lengthenLastPlan, planLines, secondsFor, voiceDue, voiceEnd, voiceKey } from "./voice";
 import { clipsStillComing, settleClips } from "./final";
@@ -50,7 +51,7 @@ import { CAMERA_MOVES, type CameraMove, MAX_SHOTS, MAX_TOTAL_SECONDS, MOTION_FOR
  * MCP plug so an agent can do everything Ben can: write a storyboard from a
  * post or a brief, edit it, have it rendered, read the result. Rendering
  * happens in a browser (lib/marketing/motion/export.ts): Ben's, or the
- * headless Chrome of the GitHub workflow render-animation.yml.
+ * headless Chrome of a Vercel Sandbox (./runner.ts), GitHub as a fallback.
  */
 
 /**
@@ -637,8 +638,9 @@ function renderConfig() {
   return { token, repo, ref: process.env.GITHUB_RENDER_REF || "main" };
 }
 
-/** Whether a render can run without a person (the GitHub workflow is configured). */
+/** Whether a render can run without a person (Vercel Sandbox, or the GitHub workflow is configured). */
 export function headlessRenderEnabled(): boolean {
+  if (sandboxRunnerEnabled()) return true;
   const c = renderConfig();
   return Boolean(c.token && c.repo);
 }
@@ -647,9 +649,10 @@ export function headlessRenderEnabled(): boolean {
 export const RENDER_GIVE_UP_MINUTES = 30;
 
 /**
- * Asks the GitHub workflow to render the MP4 in a headless Chrome. Without
- * the workflow configured, says so: Ben (or a browser agent) opens the
- * export page in the admin instead.
+ * Has the MP4 rendered in a headless Chrome: on a Vercel Sandbox, or by the
+ * GitHub workflow when it is configured and the sandbox refuses. Without
+ * either, says so: Ben (or a browser agent) opens the export page instead.
+ * busy: every machine is taken, the same render may be asked again later.
  */
 /** What a render needs before the browser opens: clips ready, the free plans' code, the voice. An error, or null. */
 async function prepareRender(id: number, now: Date): Promise<string | null> {
@@ -682,7 +685,7 @@ export async function renderJob(id: number, now = new Date()): Promise<Result<Re
   return { ok: true, ...renderJobInputs(id, now) };
 }
 
-export async function requestRender(id: number, now = new Date()): Promise<Result<{ message: string }>> {
+export async function requestRender(id: number, now = new Date()): Promise<{ ok: true; message: string } | { ok: false; error: string; busy?: boolean }> {
   const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { id: true, status: true, renderRequestedAt: true } });
   if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
   if (row.status === "rendering" && row.renderRequestedAt && now.getTime() - row.renderRequestedAt.getTime() < RENDER_GIVE_UP_MINUTES * 60_000) {
@@ -690,9 +693,19 @@ export async function requestRender(id: number, now = new Date()): Promise<Resul
   }
   const notReady = await prepareRender(id, now);
   if (notReady) return { ok: false, error: notReady };
+  const launched = async () => {
+    await prisma.marketingAnimation.update({ where: { id }, data: { status: "rendering", error: null, renderRequestedAt: now } });
+    return { ok: true as const, message: "Rendu lancé : la vidéo MP4 sera prête dans 2 à 5 minutes (get_animation pour suivre)." };
+  };
   const c = renderConfig();
+  if (sandboxRunnerEnabled()) {
+    const token = renderToken(id, now);
+    const started = await startOnSandbox({ kind: "animation", id, env: { RENDER_URL: renderPageUrl(id, token) }, report: { url: `${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/api/marketing/animations/${id}/rendu`, token } });
+    if (started.ok) return launched();
+    if (started.busy || !c.token || !c.repo) return started;
+  }
   if (!c.token || !c.repo) {
-    return { ok: false, error: `Rendu automatique non configuré (GITHUB_RENDER_TOKEN manquant sur Vercel). En attendant, ouvrez ${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/admin/marketing/animations/${id} et cliquez « Exporter en MP4 ».` };
+    return { ok: false, error: `Rendu automatique non disponible : il tourne sur Vercel, ou sur GitHub avec GITHUB_RENDER_TOKEN. En attendant, ouvrez ${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/admin/marketing/animations/${id} et cliquez « Exporter en MP4 ».` };
   }
   const response = await fetch(`https://api.github.com/repos/${c.repo}/actions/workflows/render-animation.yml/dispatches`, {
     method: "POST",
@@ -705,8 +718,7 @@ export async function requestRender(id: number, now = new Date()): Promise<Resul
     console.error(`[motion] GitHub dispatch ${response.status}: ${detail}`);
     return { ok: false, error: response.status === 401 || response.status === 403 || response.status === 404 ? `GitHub a refusé le lancement du rendu (${response.status}) : vérifiez GITHUB_RENDER_TOKEN (droit Actions en écriture sur ${c.repo}). Un agent qui a accès au dépôt peut lancer ce rendu lui-même : animations render_job.` : `GitHub a répondu ${response.status}. Réessayez dans un instant.` };
   }
-  await prisma.marketingAnimation.update({ where: { id }, data: { status: "rendering", error: null, renderRequestedAt: now } });
-  return { ok: true, message: "Rendu lancé : la vidéo MP4 sera prête dans 2 à 5 minutes (get_animation pour suivre)." };
+  return launched();
 }
 
 /** Why the MP4 cannot be made yet: a scene's clip still being generated, or failed. Null when all are ready. */
@@ -725,6 +737,8 @@ export async function attachRender(id: number, pathname: string, now = new Date(
   const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { id: true, kind: true, longVideoId: true } });
   if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
   await prisma.marketingAnimation.update({ where: { id }, data: { status: "ready", error: null, blobPathname: pathname, renderedAt: now } });
+  // Its machine first: a chapter waiting for one can then start.
+  await releaseMachine("animation", id);
   // A video for another brand waits for Ben's validation before it is delivered (lib/production).
   if (row.kind === EXTERNAL_KIND) await (await import("@/lib/production/server")).onMissionRendered(id, pathname, now);
   // A chapter of a long video: the last one rendered starts the assembly (piste 10).
@@ -743,8 +757,22 @@ export async function attachCarousel(id: number, pathname: string): Promise<Resu
   return { ok: true };
 }
 
+/**
+ * A failure told by a render machine. Heard only about the render under way:
+ * a machine thrown away once its MP4 is recorded, or replaced by a newer one,
+ * sees its browser close and may still say it failed (23/12).
+ */
+export async function reportRenderFailure(id: number, error: string, token: string | null): Promise<void> {
+  const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { status: true, renderRequestedAt: true } });
+  if (row?.status !== "rendering") return;
+  const askedAt = (Number(token?.split(".")[0]) - RENDER_TOKEN_MINUTES * 60) * 1000;
+  if (row.renderRequestedAt && askedAt < row.renderRequestedAt.getTime() - 2_000) return;
+  await failRender(id, error);
+}
+
 export async function failRender(id: number, error: string): Promise<void> {
   await prisma.marketingAnimation.updateMany({ where: { id }, data: { status: "failed", error: error.slice(0, 300) } });
+  await releaseMachine("animation", id);
   await (await import("@/lib/production/server")).onMissionRenderFailed(id, error);
 }
 
@@ -829,7 +857,7 @@ export async function produceFinalVideo(
   input: { postId?: number; blogPostId?: number; cohortId?: number; format?: MotionFormat; brief?: string; voice?: boolean; footage?: boolean; createdBy: string },
   now = new Date(),
 ): Promise<Result<{ animation: AnimationView; state: FinalState; message: string }>> {
-  if (!headlessRenderEnabled()) return { ok: false, error: "Le montage automatique demande GITHUB_RENDER_TOKEN sur Vercel (page Santé)." };
+  if (!headlessRenderEnabled()) return { ok: false, error: "Le montage automatique n'est pas disponible ici : il tourne sur Vercel (page Santé)." };
   if (!input.postId && !input.blogPostId) return { ok: false, error: "Donnez un post (postId) ou un article (blogPostId)." };
   const made = await createAnimation({ postId: input.postId, blogPostId: input.blogPostId, cohortId: input.cohortId, format: input.format, brief: input.brief, footage: input.footage ?? minimaxEnabled(), createdBy: input.createdBy });
   if (!made.ok) return made;

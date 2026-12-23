@@ -54,7 +54,7 @@ export type PrerequisiteInput = {
   linkedin: "not_configured" | "disconnected" | "expired" | "connected";
   /** metaStatus(): state, and whether an Instagram account is linked to the Page. */
   meta: { state: "not_configured" | "disconnected" | "connected"; instagram: boolean };
-  /** headlessRenderEnabled(): a render token and a repository (GITHUB_RENDER_TOKEN + repo). */
+  /** headlessRenderEnabled(): on Vercel (Sandbox), or a GitHub render token and repository. */
   videoRender: boolean;
   /** Google Calendar connected in Paramètres (the booking page reads Ben's real agenda). */
   googleCalendar: boolean;
@@ -115,7 +115,7 @@ const wake = (i: PrerequisiteInput) => env(i, "CRON_SECRET", "Secret des tâches
 /** What any post needs before it goes out: a visual (never text alone), and storage for it. */
 function visual(i: PrerequisiteInput): Missing[] {
   const out = env(i, "BLOB_READ_WRITE_TOKEN", "Stockage des visuels (Vercel Blob)");
-  if (!i.env.MINIMAX_API_KEY && !i.videoRender) out.push({ code: "visual:none", label: "Aucun moyen de faire un visuel (ni photo MiniMax, ni rendu vidéo)", fix: ENV_FIX("MINIMAX_API_KEY") + " Ou configurer GITHUB_RENDER_TOKEN et le dépôt de rendu." });
+  if (!i.env.MINIMAX_API_KEY && !i.videoRender) out.push({ code: "visual:none", label: "Aucun moyen de faire un visuel (ni photo MiniMax, ni rendu vidéo)", fix: ENV_FIX("MINIMAX_API_KEY") + " Le rendu vidéo, lui, tourne sur Vercel (page Santé)." });
   return out;
 }
 

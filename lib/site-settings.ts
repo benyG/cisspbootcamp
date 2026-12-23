@@ -130,12 +130,11 @@ export const SITE_DEFAULTS: SiteSettings = {
   },
   coach: {
     name: "Ben",
-    tagline: "Coach CISSP certifié · Auditeur ISO 27001 · Conférencier",
+    tagline: "Coach CISSP certifié · Conférencier",
     quote: "J’aide à évaluer, structurer et avancer vers votre objectif.",
     bio: "Une préparation exigeante, structurée et basée sur le terrain, pas une lecture commentée du CBK.",
     credentials: [
       "CISSP",
-      "Auditeur ISO 27001",
       "Conférencier",
     ],
     linkedinUrl: "",

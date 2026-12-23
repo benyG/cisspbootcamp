@@ -3,35 +3,35 @@
     "agent": "dispatcher",
     "version": "1.0.0",
     "file": "cisspbootcamp-dispatcher-1.0.0.zip",
-    "sha256": "347070bcfe822ae8d75af58331d0190a3269fbf60abe1b40f23b8b42dba32aec",
-    "bytes": 8043
+    "sha256": "d9ed05484ec012ac882381b17b25f29ae1bd038d4555d7d8d25360d939955bb7",
+    "bytes": 8680
   },
   {
     "agent": "strategist",
     "version": "1.0.0",
     "file": "cisspbootcamp-strategist-1.0.0.zip",
-    "sha256": "e2e4af4989eaffec819d974af82301d0c5bac1f06210a0002ce4827ff1126f4d",
-    "bytes": 5236
+    "sha256": "31ef5162353a69031d0e14413c5fbc529b52bcf1ca89f3b5015ae9d3fdc86c02",
+    "bytes": 5873
   },
   {
     "agent": "copywriter",
     "version": "1.0.0",
     "file": "cisspbootcamp-copywriter-1.0.0.zip",
-    "sha256": "7543df5a34cc0ee56f588b146a7c0c049b6d84eea2c181b36eee60e132ea4510",
-    "bytes": 4934
+    "sha256": "8229ddb7c04a4c8b88df4906ebc3b496efbd4fe6d03ad74391736db6d394751c",
+    "bytes": 5970
   },
   {
     "agent": "seo-blogger",
     "version": "1.0.0",
     "file": "cisspbootcamp-seo-blogger-1.0.0.zip",
-    "sha256": "a3d617293b0f1bccd208e66d92c81d747edce43ef22603bef9906f7e5746c65e",
-    "bytes": 4768
+    "sha256": "c464ecfab09fe07e23e6b83af98e25630bdab998dc184b8d200e615eba64b682",
+    "bytes": 5729
   },
   {
     "agent": "videographer",
     "version": "1.0.0",
     "file": "cisspbootcamp-videographer-1.0.0.zip",
-    "sha256": "53025fb6ed0857ac6214ce4a1311eecff657f13161e18418e54227992eb5089c",
-    "bytes": 10916
+    "sha256": "1e80b8e3c9e394ea92092cc87ddd0a53365aa7ca1c70a1b60caa58815e1e9cc9",
+    "bytes": 11553
   }
 ]

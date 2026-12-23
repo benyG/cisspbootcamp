@@ -5,7 +5,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { iaOrigin } from "@/lib/ia-domain";
-import { sendEmail } from "@/lib/messaging/email";
+import { sendEmail, textToHtml } from "@/lib/messaging/email";
 import { readDocument } from "@/lib/onboarding";
 import { fetchPublic } from "@/lib/production/safe-fetch";
 
@@ -13,8 +13,13 @@ import {
   type DossierInput,
   type FrozenAttachment,
   type ProspectBrand,
+  B2B_COMPANY,
   B2B_EMAIL_COUNTRIES,
   MAX_SENDS_PER_DAY,
+  RECIPIENT_KIND_LABEL,
+  approachOf,
+  isGenericMailbox,
+  withSignature,
   ctaUrl,
   dedupeKey,
   dossierSchema,
@@ -38,6 +43,8 @@ import {
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 const BRAND_NAME: Record<ProspectBrand, string> = { cissp: "CISSP Bootcamp", ia: "Bâtisseur IA" };
+/** Sender name: company to company (Ben, 23/12/2026). */
+const FROM_NAME: Record<ProspectBrand, string> = { cissp: `${B2B_COMPANY} · ${BRAND_NAME.cissp}`, ia: `${B2B_COMPANY} · ${BRAND_NAME.ia}` };
 const EDITABLE = ["research", "blocked", "ready"];
 
 export async function saveDossier(raw: unknown, actor: string, now = new Date()): Promise<Result<{ id: number; created: boolean }>> {
@@ -66,7 +73,11 @@ export async function saveDossier(raw: unknown, actor: string, now = new Date())
     emailSubject: d.emailSubject ?? null,
     emailBody: d.emailBody ?? null,
     notes: d.notes ?? null,
-    scoreReasons: { decisionMaker: d.decisionMaker, sectorMatch: d.sectorMatch } as Prisma.InputJsonValue,
+    scoreReasons: {
+      decisionMaker: d.decisionMaker,
+      sectorMatch: d.sectorMatch,
+      approach: { recipientKind: d.recipientKind ?? null, recipientInterest: d.recipientInterest ?? null, relayProposal: d.relayProposal ?? null, selfReview: d.selfReview ?? null },
+    } as Prisma.InputJsonValue,
     // A changed address is verified again.
     ...(emailChanged ? { contactVerifiedAt: null, legalBasis: null } : {}),
   };
@@ -160,6 +171,7 @@ export async function check(id: number, now = new Date()) {
     suppressed: await suppressed(p.contactEmail, p.domain),
     existingLead,
     attachmentsOk,
+    approach: approachOf(p.scoreReasons),
   });
   const status = EDITABLE.includes(p.status) ? (blocked.length ? "blocked" : "ready") : p.status;
   return prisma.prospect.update({ where: { id }, data: { score, scoreReasons: { ...flags, reasons } as Prisma.InputJsonValue, blockedReasons: blocked as Prisma.InputJsonValue, status } });
@@ -171,13 +183,39 @@ export function composeEmail(p: { brandId: string; contactEmail: string | null; 
   const app = env.NEXT_PUBLIC_APP_URL.replace(/\/+$/, "");
   const unsubscribe = `${app}/desinscription/prospect?t=${p.unsubscribeToken}`;
   const cta = ctaUrl(brand, app, iaOrigin(app));
-  const body = withOptOut(`${(p.emailBody ?? "").replace(/\{\{\s*lien\s*\}\}/g, cta)}`, unsubscribe, BRAND_NAME[brand]);
+  // The company signs (never the writer), then the opt-out.
+  const body = withOptOut(withSignature((p.emailBody ?? "").replace(/\{\{\s*lien\s*\}\}/g, cta), brand), unsubscribe);
   return { to: p.contactEmail ?? "", subject: p.emailSubject ?? "", body, cta, unsubscribe, attachments: frozenOf(p.attachments) };
 }
 
 export function fingerprintOf(p: Parameters<typeof composeEmail>[0]): string {
   const m = composeEmail(p);
   return emailFingerprint({ to: m.to, subject: m.subject, body: m.body, attachments: m.attachments });
+}
+
+/** What Ben reads in the request, and its fingerprint (the tool and Ben's edit share it). */
+export function prospectEmailLines(p: Parameters<typeof composeEmail>[0] & { id: number; organization: string; country: string; score: number; contactRole: string | null; contactSourceUrl: string | null; need: string; needStatus: string; scoreReasons?: unknown }): { lines: string[]; hash: string } {
+  const mail = composeEmail(p);
+  const hash = fingerprintOf(p);
+  const a = approachOf(p.scoreReasons);
+  return {
+    hash,
+    lines: [
+      `Marque : ${p.brandId} · ${p.organization} (${p.country}) · score ${p.score}`,
+      `À : ${mail.to} (${p.contactRole ?? "contact"}, vu sur ${p.contactSourceUrl})`,
+      `Besoin (${p.needStatus === "confirmed" ? "confirmé" : "hypothèse"}) : ${p.need.slice(0, 300)}`,
+      ...(a.recipientKind ? [`Destinataire : ${RECIPIENT_KIND_LABEL[a.recipientKind]}`] : []),
+      ...(a.recipientInterest ? [`Ce qu’il y gagne : ${a.recipientInterest.slice(0, 300)}`] : []),
+      // A proposal to members commits Ben (a session, a rate): he reads it as such before validating.
+      ...(a.relayProposal ? [`Proposition à ses membres (votre validation vous engage à la tenir) : ${a.relayProposal.slice(0, 300)}`] : []),
+      ...(a.selfReview ? [`Relecture à sa place : ${a.selfReview.slice(0, 300)}`] : []),
+      ...(isGenericMailbox(mail.to) ? ["Attention : boîte générique, souvent peu lue ; une personne nommée qui décide vaut mieux."] : []),
+      `Objet : ${mail.subject}`,
+      `Texte :\n${mail.body}`,
+      `Pièces : ${mail.attachments.map((a) => `${a.name} v${a.version} (${a.sha256.slice(0, 12)})`).join(", ") || "aucune"}`,
+      `Empreinte : ${hash.slice(0, 16)}`,
+    ],
+  };
 }
 
 /** Marks a ready file as waiting for Ben, with the fingerprint of what he reads. */
@@ -217,8 +255,10 @@ export async function sendApproved(input: { prospectId: number; hash: string }, 
     to: mail.to,
     subject: mail.subject,
     text: mail.body,
+    // A plain letter, not the marketing template: a banner reads as mass mail (Ben, 23/12/2026).
+    html: plainHtml(mail.body),
     attachments: files,
-    fromName: BRAND_NAME[p.brandId as ProspectBrand],
+    fromName: FROM_NAME[p.brandId as ProspectBrand],
     replyTo: env.ADMIN_EMAIL,
     headers: { "List-Unsubscribe": `<${mail.unsubscribe}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
     idempotencyKey: `prospect-${p.id}-${input.hash.slice(0, 16)}`,
@@ -230,6 +270,11 @@ export async function sendApproved(input: { prospectId: number; hash: string }, 
   await prisma.prospect.update({ where: { id: p.id }, data: { providerId: r.id } });
   await journal("prospect_email_sent", { prospect: p.id, brand: p.brandId, provider: r.id, attachments: files.length, hash: input.hash.slice(0, 16) });
   return { ok: true, message: `Courriel envoyé à ${p.organization} (${p.contactRole ?? "contact"}).` };
+}
+
+/** The text as a plain e-mail: paragraphs and clickable links, no banner. */
+export function plainHtml(text: string): string {
+  return textToHtml(text).replace(/https?:\/\/[^\s<>"]+[^\s<>".,;:!?)]/g, (u) => `<a href="${u}">${u}</a>`);
 }
 
 /** One-click opt-out: the address is never contacted again (by any brand). */
