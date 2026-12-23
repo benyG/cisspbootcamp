@@ -3,6 +3,9 @@ import Link from "next/link";
 
 import { SeeAlso } from "@/components/admin/SeeAlso";
 import { CHECKS, type CheckResult, runCheck } from "@/lib/health/checks";
+import { readDiagnostic } from "@/lib/publishing/spg-diagnostic";
+
+import { spgDraftsAction, testSpgAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +24,7 @@ const BADGE: Record<CheckResult["status"], [string, string]> = {
 };
 
 export default async function ConnectionsPage() {
+  const spg = await readDiagnostic();
   const results = await Promise.all(ACCOUNTS.map((a) => {
     const check = CHECKS.find((c) => c.id === a.id);
     return check ? runCheck(check) : null;
@@ -49,6 +53,26 @@ export default async function ConnectionsPage() {
           );
         })}
       </ul>
+      <section className="mt-6 rounded-xl border border-line bg-white p-4 text-sm">
+        <div className="flex flex-wrap items-center gap-2">
+          <Share2 className="size-5 shrink-0 text-accent" aria-hidden />
+          <h2 className="font-bold">Passerelle de publication (SPG d’EBOS)</h2>
+          {spg && <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${spg.state === "connected" ? "bg-emerald-50 text-emerald-900" : spg.state === "unreachable" ? "bg-red-50 text-red-800" : "bg-slate-100 text-slate-700"}`}>{spg.state === "connected" ? "Raccordée" : spg.state === "unreachable" ? "Injoignable" : "Non configurée"}</span>}
+        </div>
+        <p className="mt-1 text-muted">Le test lit la SPG et ne publie rien. Le brouillon de test, un par marque, n’est jamais validé ici.</p>
+        {spg ? (
+          <>
+            <p className="mt-2 text-xs text-muted">Dernier test : {spg.at.slice(0, 16).replace("T", " ")} UTC{spg.firstContactAt ? ` · premier contact réussi : ${spg.firstContactAt.slice(0, 10)}` : ""}</p>
+            <ul className="mt-2 grid gap-1">{spg.steps.map((s) => <li key={s.name}><span className={s.ok ? "text-emerald-800" : "text-red-800"}>{s.ok ? "✓" : "✗"}</span> <b>{s.name}</b> : {s.detail}</li>)}</ul>
+            {spg.drafts && <ul className="mt-2 grid gap-1">{spg.drafts.map((d) => <li key={d.brand}><span className={d.ok ? "text-emerald-800" : "text-red-800"}>{d.ok ? "✓" : "✗"}</span> <b>Brouillon {d.brand}</b> : {d.detail}</li>)}</ul>}
+            <p className="mt-2 text-xs text-muted">{spg.note}</p>
+          </>
+        ) : <p className="mt-2">Jamais testée.</p>}
+        <div className="mt-3 flex flex-wrap gap-2">
+          <form action={testSpgAction}><button className="rounded-lg bg-ink px-3 py-1.5 font-semibold text-white">Tester le raccordement</button></form>
+          {spg?.state === "connected" && <form action={spgDraftsAction}><button className="rounded-lg border border-line px-3 py-1.5 font-semibold">Déposer un brouillon de test par marque</button></form>}
+        </div>
+      </section>
       <SeeAlso links={[{ href: "/admin/sante", label: "Santé de toutes les intégrations" }, { href: "/admin/marketing", label: "Marketing" }]} className="mt-6" />
     </main>
   );
