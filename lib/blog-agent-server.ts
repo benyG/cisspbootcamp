@@ -74,14 +74,15 @@ export type AgentResult = {
   already?: boolean;
 };
 
-async function resultOf(post: BlogPost, actor: Actor, report: CheckReport | null, extra: Partial<AgentResult> = {}): Promise<AgentResult> {
+async function resultOf(post: BlogPost, actor: Actor, report: CheckReport | null, extra: Partial<AgentResult> = {}, now = new Date()): Promise<AgentResult> {
   const { origin } = await originOf(post.site as BlogSite);
   return {
     id: post.id,
     site: post.site as BlogSite,
     title: post.title,
     status: post.status,
-    online: isOnline(post, new Date()),
+    // The caller's clock, not the machine's: a post scheduled for later is not online yet.
+    online: isOnline(post, now),
     url: `${origin}${blogPath(post.site as BlogSite, post.slug)}`,
     publishAt: post.publishAt?.toISOString() ?? null,
     admin: `${env.NEXT_PUBLIC_APP_URL.replace(/\/+$/, "")}/admin/blog/${post.id}`,
@@ -109,7 +110,7 @@ export async function draftAsAgent(actor: Actor, input: { id?: number; site: Blo
   await requireScope(actor, "blog:write", input.site);
   if (input.idempotencyKey) {
     const existing = await prisma.blogPost.findUnique({ where: { idempotencyKey: input.idempotencyKey } });
-    if (existing && !input.id) return resultOf(existing, actor, null, { already: true });
+    if (existing && !input.id) return resultOf(existing, actor, null, { already: true }, now);
   }
   const current = input.id ? await load(input.id) : null;
   if (current && current.site !== input.site) throw new BlogAgentError(`L’article n°${current.id} appartient au blog ${current.site}, pas ${input.site} : les deux blogs restent séparés.`);
@@ -126,7 +127,7 @@ export async function draftAsAgent(actor: Actor, input: { id?: number; site: Blo
   await recordRevision(post, current ? "update" : "create", actor);
   refreshBlog(input.site);
   const report = await checkPost({ ...p, site: input.site, slug, id: post.id }, now);
-  return resultOf(post, actor, report);
+  return resultOf(post, actor, report, {}, now);
 }
 
 // ── Publication ──────────────────────────────────────────────────────────────
@@ -160,10 +161,10 @@ export async function publishAsAgent(actor: Actor, id: number, options: { at?: D
   const scheduling = Boolean(options.at && options.at.getTime() > now.getTime() + 60_000);
   const grants = await requireScope(actor, scheduling ? "blog:schedule" : "blog:publish", site);
   await requireRunning();
-  if (!scheduling && isOnline(post, now)) return resultOf(post, actor, null, { already: true });
+  if (!scheduling && isOnline(post, now)) return resultOf(post, actor, null, { already: true }, now);
   // Written from a topic of the Veille (18/12): Ben reads it before it goes out, whatever the agent may do.
   if (post.topicId) throw new BlogAgentError("Cet article vient d’un sujet de la Veille : il reste à relire. Ben le relit et le publie depuis l’admin (Blog).");
-  if (scheduling && post.status === "scheduled" && post.publishAt?.getTime() === options.at!.getTime()) return resultOf(post, actor, null, { already: true });
+  if (scheduling && post.status === "scheduled" && post.publishAt?.getTime() === options.at!.getTime()) return resultOf(post, actor, null, { already: true }, now);
 
   const report = await checkPost({ site, title: post.title, slug: post.slug, description: post.description, question: post.question, keyword: post.keyword, body: post.body, imageUrl: post.imageUrl, imageAlt: post.imageAlt, id: post.id }, now);
   if (!report.ok) throw new BlogAgentError(`Publication refusée par le contrôle qualité (${report.errors.length} erreur(s)) : corrigez avec blog_draft puis relancez blog_check.`, report);
@@ -176,7 +177,7 @@ export async function publishAsAgent(actor: Actor, id: number, options: { at?: D
   await recordRevision(updated, scheduling ? "schedule" : "publish", actor);
   refreshBlog(site, updated.slug);
   const verification = !scheduling && options.verify !== false ? await verifyOnline(site, updated.slug) : undefined;
-  return resultOf(updated, actor, report, { verification });
+  return resultOf(updated, actor, report, { verification }, now);
 }
 
 /** Changes an article, online or not. Online, it needs blog:update_published and passes the check; it keeps its address. */
@@ -196,7 +197,7 @@ export async function updateAsAgent(actor: Actor, id: number, fields: Partial<Dr
   const updated = await prisma.blogPost.update({ where: { id }, data: { title: p.title, description: p.description, question: p.question, keyword: p.keyword, body: p.body, imageUrl: p.imageUrl, imageAlt: p.imageAlt } });
   await recordRevision(updated, "update", actor);
   refreshBlog(site, updated.slug);
-  return resultOf(updated, actor, report);
+  return resultOf(updated, actor, report, {}, now);
 }
 
 /** Takes an article offline, keeping it (back to draft, with its revisions). */
@@ -205,12 +206,12 @@ export async function unpublishAsAgent(actor: Actor, id: number, now = new Date(
   const site = post.site as BlogSite;
   await requireScope(actor, "blog:unpublish", site);
   await requireRunning();
-  if (post.status !== "scheduled" && post.status !== "published") return resultOf(post, actor, null, { already: true });
+  if (post.status !== "scheduled" && post.status !== "published") return resultOf(post, actor, null, { already: true }, now);
   const updated = await prisma.blogPost.update({ where: { id }, data: { status: "draft", publishAt: null } });
   await recordRevision(updated, "unpublish", actor);
   refreshBlog(site, updated.slug);
   void now;
-  return resultOf(updated, actor, null);
+  return resultOf(updated, actor, null, {}, now);
 }
 
 /** Puts back the content of an earlier revision (not its status). On an online article, the same rules as an update. */
