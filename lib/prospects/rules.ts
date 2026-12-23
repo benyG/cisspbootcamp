@@ -124,6 +124,25 @@ export function emailFingerprint(input: { to: string; subject: string; body: str
   return sha256(canon);
 }
 
+/**
+ * How a prospecting e-mail is written (Ben, 23/12/2026: « pourquoi ce
+ * courriel-ci mérite que je fasse un pas en avant ? »). Given to the agent
+ * that writes the file (prospects save) and to the one that corrects it
+ * (get_request). The reader decides in a few seconds: the first lines are
+ * about them, the offer comes after the reason.
+ */
+export const PROSPECT_WRITING = [
+  "Le lecteur reçoit des dizaines de courriels : en trois lignes, il doit voir que celui-ci parle de lui et pourquoi y répondre maintenant.",
+  "1. Ouverture : un fait précis et daté tiré de la source publique (ce que l'organisation a annoncé, publié, recruté, lancé), en une phrase, sans compliment générique.",
+  "2. Enjeu : ce que ce fait implique pour lui, concrètement (la difficulté, le risque ou l'occasion qui en découle). Un besoin non confirmé se formule en question, jamais en certitude.",
+  "3. Apport : ce que la marque fait de précis pour cet enjeu, en une ou deux phrases concrètes (format, durée, ce que l'équipe saura faire à la fin). Aucune liste de caractéristiques.",
+  "4. Une seule demande, petite et facile : un échange de 20 minutes, avec {{lien}}. Pas de seconde option.",
+  "Forme : 90 à 150 mots, vouvoiement, phrases courtes, paragraphes de une à trois phrases, ton d'un professionnel qui écrit à un pair. Pas de liste à puces, pas de « je me permets », « n'hésitez pas », « solution innovante », pas de majuscules d'insistance ni d'emoji.",
+  "Objet : 4 à 9 mots, propre à ce destinataire (son fait ou son enjeu), sans promesse ni point d'exclamation.",
+  "Vérité : aucun chiffre, résultat, client ou témoignage inventé ; aucune promesse de réussite. Bâtisseur IA ne nomme jamais Ben et signe « L'équipe Bâtisseur IA » ; CISSP Bootcamp signe « Ben — CISSP Bootcamp ».",
+  "La ligne de désinscription est ajoutée d'office à la fin : ne l'écrivez pas.",
+].join("\n");
+
 /** The opt-out line every prospecting e-mail ends with. */
 export function withOptOut(body: string, unsubscribeUrl: string, brandName: string): string {
   return `${body.trim()}\n\n—\nVous recevez ce message car votre adresse professionnelle est publiée par votre organisation et que ${brandName} pense pouvoir vous être utile. Pour ne plus jamais être contacté : ${unsubscribeUrl}`;

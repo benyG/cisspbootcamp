@@ -43,6 +43,15 @@ Mandat du 19/12/2026 (COM-R01), exception écrite dans `CLAUDE.md` (décision de
    - la désinscription en un clic la met en opposition définitive, valable pour les deux marques ;
    - Ben note « A répondu » ou « A décliné » dans l'écran.
 
+## Corriger un courriel avant l'envoi (23/12/2026)
+
+Tant que la demande attend, son objet et son texte se corrigent :
+
+- **par Ben**, dans Admin › Prise MCP › Demandes › « Modifier avant de valider » ;
+- **par une IA, à la demande de Ben dans la conversation** : `get_request` lit la demande, ses textes et les règles d'écriture, puis `edit_request` les corrige. L'agent auteur corrige les siennes ; une autre application a besoin de la supervision des demandes (Admin › Prise MCP › Applications connectées).
+
+Le texte du dossier et l'empreinte sont recalculés des deux côtés, dans la même opération. La validation de Ben porte donc sur la version corrigée. Une correction faite par Ben, ou par une autre IA que l'auteur, impose le clic de Ben (ni code ni délégation). Les règles d'écriture (`PROSPECT_WRITING`, `lib/prospects/rules.ts`) sont données à l'agent qui écrit le dossier et à celui qui le corrige : un fait daté du prospect d'abord, l'enjeu pour lui, l'apport précis, une seule demande.
+
 ## Base légale
 
 L'envoi est permis, au titre de l'intérêt légitime B2B, à une adresse professionnelle, au sujet du métier de la personne et avec opposition, dans ces pays : FR, BE, LU, CH, CA, US, GB, IE, DE, NL, ES, IT, PT. La liste est la constante `B2B_EMAIL_COUNTRIES`, à revoir avec un juriste. Ailleurs (Afrique de l'Ouest et centrale comprise), le dossier reste **bloqué** tant que Ben n'a pas vérifié la règle locale ; les autres canaux (appel, LinkedIn par Ben) restent possibles.
