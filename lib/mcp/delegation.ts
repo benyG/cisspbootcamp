@@ -110,6 +110,7 @@ export const KIND_POLICY: Record<string, Policy> = {
   content_document_delete: { max: "checked", why: IRREVERSIBLE },
   content_document_activate: { max: "agent" },
   content_brand_delivery: { max: "ben_chat", why: "Livrable remis à une autre marque : au plus avec votre oui." },
+  content_spg_declare: { max: "ben_chat", why: "Vidéo remise à une autre marque par la SPG : au plus avec votre oui." },
   content_video_publish: { max: "ben", why: "Publication sur les réseaux : la validation de Ben est la publication (Ben, 16/12)." },
   // Operations
   ops_guardrails: { max: "ben", why: GUARD },

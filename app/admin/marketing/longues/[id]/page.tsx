@@ -9,7 +9,9 @@ import { PUBLICATION_STATE_LABEL } from "@/lib/studio/publication";
 import { publicationOf } from "@/lib/studio/publication-server";
 import { ORIENTATION_LABEL } from "@/lib/topics/topics";
 
-import { longStepAction } from "../../animations/actions";
+import { isBuiltinBrand } from "@/lib/brand-kit/builtin";
+
+import { declareSpgAction, longStepAction } from "../../animations/actions";
 
 export const dynamic = "force-dynamic";
 // Writing every chapter takes a few minutes.
@@ -33,6 +35,13 @@ export default async function LongVideoPage({ params, searchParams }: { params: 
       <p className="mt-1 text-sm text-muted">{v.brandId} · {minutes(v.plan.seconds)} · produit : {ORIENTATION_LABEL[v.plan.orientation]} · {LONG_STATE_LABEL[v.status]}{v.error ? ` : ${v.error}` : ""}</p>
       {ok && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{ok}</p>}
       {erreur && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-900">{erreur}</p>}
+      {!isBuiltinBrand(v.brandId) && v.status === "ready" && (
+        <section className="mt-6 rounded-xl border border-line bg-white p-4">
+          <h2 className="font-semibold">Remettre à {v.brandId} par la SPG</h2>
+          <p className="mt-1 text-sm text-muted">La vidéo est déclarée à la passerelle de publication d’EBOS, par sa référence et son empreinte. C’est l’application de la marque qui la publie, avec l’autorisation de la direction. Rien n’est publié d’ici.</p>
+          <form action={declareSpgAction} className="mt-3"><input type="hidden" name="id" value={v.id} /><input type="hidden" name="kind" value="long" /><button className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Déclarer à la SPG</button></form>
+        </section>
+      )}
 
       <section className="mt-5 rounded-xl border border-line bg-white p-4">
         <h2 className="font-semibold">Devis, avant toute dépense</h2>

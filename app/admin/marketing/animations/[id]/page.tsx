@@ -8,7 +8,7 @@ import { minimaxEnabled } from "@/lib/minimax";
 import { CAMERA_MOVES } from "@/lib/marketing/motion/storyboard";
 import { animationImages, animationKit, animationResearch, expireStaleRenders, getAnimation, headlessRenderEnabled } from "@/lib/marketing/motion/server";
 
-import { addSceneImageAction, editPublicationAction, removeAnimation, updateResearchAction } from "../actions";
+import { addSceneImageAction, declareSpgAction, editPublicationAction, removeAnimation, updateResearchAction } from "../actions";
 import { PUBLICATION_STATE_LABEL, type Publication } from "@/lib/studio/publication";
 import { publicationOf } from "@/lib/studio/publication-server";
 import { noteLines } from "@/lib/research/research";
@@ -58,6 +58,13 @@ export default async function AnimationPage({ params, searchParams }: { params: 
               <button className="w-fit rounded-lg border border-line px-4 py-2 text-sm font-semibold">Enregistrer les textes</button>
             </form>
           )}
+        </section>
+      )}
+      {animation.external && animation.status === "ready" && (
+        <section className="mt-6 rounded-xl border border-line bg-white p-4">
+          <h2 className="font-semibold">Remettre à {kit.signature} par la SPG</h2>
+          <p className="mt-1 text-sm text-muted">La vidéo est déclarée à la passerelle de publication d’EBOS, par sa référence et son empreinte. C’est l’application de la marque qui la publie, avec l’autorisation de la direction. Rien n’est publié d’ici.</p>
+          <form action={declareSpgAction} className="mt-3"><input type="hidden" name="id" value={animation.id} /><button className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Déclarer à la SPG</button></form>
         </section>
       )}
       {research && (
