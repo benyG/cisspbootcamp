@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { attribute } from "@/lib/blog-attribution";
 import { type CheckContext, type CheckInput, checkArticle } from "@/lib/blog-check";
@@ -220,6 +220,10 @@ describe("publication par un agent", () => {
   });
 
   it("programmer demande blog:schedule, pas blog:publish", async () => {
+    // « En ligne » se lit à l'heure du serveur : figée au jour du test, sinon la date prévue finit par passer.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    onTestFinished(() => vi.useRealTimers());
     grant({ "blog:publish": ["cissp"] });
     db.blogPost.findUnique.mockResolvedValue(stored());
     const at = new Date("2026-12-20T07:00:00Z");
