@@ -39,9 +39,10 @@ describe("la balise de Google", () => {
     countPage(page("home"), site);
     history.pushState(null, "", "/entreprises");
     countPage(page("enterprise"), site);
+    const seen = { page_location: "https://www.example.test/entreprises", page_referrer: "https://www.example.test/", content_group: "enterprise", brand: "cissp", page_lang: "fr" };
     expect(commands().slice(5)).toEqual([
-      ["set", expect.objectContaining({ page_location: "https://www.example.test/entreprises", page_referrer: "https://www.example.test/", content_group: "enterprise" })],
-      ["event", "page_view", { send_to: "G-CISSP00001" }],
+      ["set", expect.objectContaining(seen)],
+      ["event", "page_view", { send_to: "G-CISSP00001", ...seen }],
     ]);
   });
 });
