@@ -9,6 +9,7 @@ import { readBytes } from "@/lib/minimax";
 import { publishingRoute } from "@/lib/publishing/gate";
 import { postBrandId } from "@/lib/publishing/port";
 import { spgClient } from "@/lib/publishing/spg";
+import { noteHandover } from "@/lib/publishing/spg-media-server";
 import { type PostMedia, handPostToSpg, postOutcome, spgPostConfig } from "@/lib/publishing/spg-post";
 
 /**
@@ -120,22 +121,22 @@ export async function publishDuePosts(now = new Date()): Promise<number> {
 }
 
 /** A post's media as the SPG fetches it from this site (app/api/spg/media), with its fingerprint. */
-async function postMedia(post: { id: number; channel: string; media: string | null; scheduledAnimationId: number | null; scheduledImageId: number | null }): Promise<PostMedia> {
+async function postMedia(post: { id: number; channel: string; media: string | null; scheduledAnimationId: number | null; scheduledImageId: number | null }): Promise<(NonNullable<PostMedia> & { pathname: string }) | null> {
   const sha = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
   if (post.scheduledAnimationId) {
     const anim = await prisma.marketingAnimation.findFirst({ where: { id: post.scheduledAnimationId, postId: post.id }, select: { title: true, blobPathname: true, carouselPathname: true } });
     if (post.channel === "linkedin" && post.media === "carousel" && anim?.carouselPathname) {
       const pdf = await readBytes(anim.carouselPathname);
-      if (pdf) return { kind: "document", ref: `formations:animation/${post.scheduledAnimationId}/carousel`, sha256: sha(pdf), mediaType: "application/pdf", alt: null };
+      if (pdf) return { pathname: anim.carouselPathname, kind: "document", ref: `formations:animation/${post.scheduledAnimationId}/carousel`, sha256: sha(pdf), mediaType: "application/pdf", alt: null };
     }
     const bytes = anim?.blobPathname ? await readBytes(anim.blobPathname) : null;
     if (!bytes) throw new Error("La vidéo prévue est introuvable.");
-    return { kind: "video", ref: `formations:animation/${post.scheduledAnimationId}`, sha256: sha(bytes), mediaType: "video/mp4", alt: null };
+    return { pathname: anim!.blobPathname!, kind: "video", ref: `formations:animation/${post.scheduledAnimationId}`, sha256: sha(bytes), mediaType: "video/mp4", alt: null };
   }
   if (post.scheduledImageId) {
     const row = await prisma.marketingImage.findFirst({ where: { id: post.scheduledImageId, postId: post.id } });
     const bytes = row ? await readBytes(row.imagePathname) : null;
-    if (row && bytes) return { kind: "image", ref: `formations:image/${row.id}`, sha256: sha(bytes), mediaType: "image/png", alt: row.headline || "Visuel" };
+    if (row && bytes) return { pathname: row.imagePathname, kind: "image", ref: `formations:image/${row.id}`, sha256: sha(bytes), mediaType: "image/png", alt: row.headline || "Visuel" };
   }
   return null;
 }
@@ -145,7 +146,9 @@ async function handToSpg(post: { id: number; text: string; scheduledFor: Date | 
   if (!client) throw new Error("Compte confié à la SPG, mais la SPG n'est pas activée (SPG_URL, SPG_TOKEN) : rien n'est parti.");
   const config = spgPostConfig(process.env);
   if (!config.ok) throw new Error(config.error);
-  const r = await handPostToSpg(client, { post, brandId, network, media: await postMedia(post), config: config.config, now });
+  const media = await postMedia(post);
+  if (media) await noteHandover(media.ref, media.pathname);
+  const r = await handPostToSpg(client, { post, brandId, network, media, config: config.config, now });
   if (!r.ok) throw new Error(r.error);
   return r.missionId;
 }

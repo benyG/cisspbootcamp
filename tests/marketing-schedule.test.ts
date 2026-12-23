@@ -24,6 +24,10 @@ vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_APP_URL: "https://x.test", ADMI
 const rhythm = vi.hoisted(() => ({ generateRhythmDrafts: vi.fn(async () => ({ ok: true as const, count: 3, topic: "Le temps perdu dans WhatsApp" })), RHYTHM_EVERY_DAYS: 6, RHYTHM_POSTS_PER_WEEK: 3 }));
 vi.mock("@/lib/marketing/rhythm", () => rhythm);
 
+const spgState = vi.hoisted(() => ({ client: null as unknown }));
+vi.mock("@/lib/publishing/spg", async (orig) => ({ ...(await orig<typeof import("@/lib/publishing/spg")>()), spgClient: () => spgState.client }));
+
+import { simulatedSpg } from "@/lib/publishing/spg";
 import { isDue, publishDuePosts, scheduleDay } from "@/lib/marketing/schedule";
 import { planContent, runContent } from "@/lib/playbooks/content";
 
@@ -67,6 +71,21 @@ describe("planned LinkedIn publication (lot 7)", () => {
     expect(li.publishOnLinkedin).not.toHaveBeenCalled();
     expect(db.marketingPost.update).toHaveBeenCalledWith({ where: { id: 4 }, data: { publishError: expect.stringContaining("Rien n'a été envoyé sur linkedin") } });
     expect(db.marketingPost.update).not.toHaveBeenCalledWith({ where: { id: 4 }, data: { publishError: expect.stringContaining("Issue incertaine") } });
+  });
+
+  it("notes the exact file of a post handed to the SPG, for the removal order that follows", async () => {
+    vi.stubEnv("SPG_POLICY_ID", "pol-formations");
+    vi.stubEnv("SPG_POLICY_VERSION", "1.0.0");
+    vi.stubEnv("SPG_CAMPAIGNS", JSON.stringify({ cissp: "cmp-cissp-essai" }));
+    spgState.client = simulatedSpg([{ account_id: "acc-li-cissp", network: "linkedin", label: "LinkedIn (synthétique)", status: "active", mode: "delegated", brands: [{ brand_id: "cissp", formats: ["image"] }] }]);
+    db.marketingPost.findMany.mockResolvedValueOnce([post({ cohortId: null, scheduledImageId: 9 })]).mockResolvedValueOnce([]);
+    db.marketingImage.findFirst.mockResolvedValue({ id: 9, postId: 4, imagePathname: "x.png", headline: "Budget" });
+    db.publishingAccount.findUnique.mockResolvedValueOnce({ ref: "linkedin:platform", network: "linkedin", owner: "platform", mode: "delegated", present: true, grants: [{ brandId: "cissp", state: "granted" }] });
+    expect(await publishDuePosts(now)).toBe(1);
+    expect(db.marketingPost.update).toHaveBeenCalledWith({ where: { id: 4 }, data: { publishError: null, spgMissionId: "pub-formations-post-4" } });
+    expect(db.actionLog.create).toHaveBeenCalledWith({ data: { type: "spg_media_handed", payload: { assetRef: "formations:image/9", pathname: "x.png" } } });
+    spgState.client = null;
+    vi.unstubAllEnvs();
   });
 
   it("publishes on Facebook and Instagram too, with the image or the video (lot 8)", async () => {
