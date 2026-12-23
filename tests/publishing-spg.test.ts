@@ -206,7 +206,7 @@ describe("HTTP client (product role)", () => {
 
   it("never calls authorize nor /v1/admin: the client has no such operation", () => {
     const spg = httpSpgClient({ baseUrl: "https://spg.example.test", token: TOKEN, fetchImpl: fakeFetch(() => ({ status: 500, body: {} })).fetchImpl });
-    expect(Object.keys(spg).sort()).toEqual(["accounts", "cancel", "mission", "missions", "results", "submit", "validate"]);
+    expect(Object.keys(spg).sort()).toEqual(["accounts", "cancel", "declareProduction", "mission", "missions", "results", "submit", "validate"]);
     const source = readFileSync(path.join(process.cwd(), "lib/publishing/spg.ts"), "utf8");
     expect(source).not.toMatch(/\/authorize|\/v1\/admin\//);
   });
