@@ -115,6 +115,7 @@ export const ADMIN_NAV: AdminNavCategory[] = [
     items: [
       { href: "/admin/marketing", label: "Marketing", icon: Megaphone },
       { href: "/admin/marketing/calendrier", label: "Calendrier de communication", icon: CalendarDays },
+      { href: "/admin/marketing/animations", label: "Studio vidéo", icon: Clapperboard },
       { href: "/admin/blog", label: "Blog", icon: Newspaper },
       { href: "/admin/publicite", label: "Pub payante", icon: BadgeDollarSign },
       { href: "/admin/temoignages", label: "Témoignages", icon: MessageSquareQuote },
