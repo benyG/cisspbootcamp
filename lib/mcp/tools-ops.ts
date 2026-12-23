@@ -25,6 +25,8 @@ import { loadGuardrails } from "@/lib/guardrails-server";
 import { JOURNAL_CATEGORIES, type JournalCategory, QUIET_TYPES, journalLabel, typesOf } from "@/lib/journal";
 import { generateRhythmDrafts } from "@/lib/marketing/rhythm";
 import { PRICED_PROGRAMS, PROGRAMS, type PricedProgram } from "@/lib/programs";
+import { MODE_LABEL, NETWORK_NAME, SETTABLE_MODES } from "@/lib/publishing/registry";
+import { publicationAccounts } from "@/lib/publishing/server";
 
 import { fullName, prepare } from "./prepare";
 import { businessSha, programPriceSha, tierSha } from "./request-kinds/ops";
@@ -303,6 +305,24 @@ export const requestGuardrailsChange = defineTool({
   },
 });
 
+export const requestPublishingMode = defineTool({
+  name: "request_publishing_mode",
+  title: "Préparer le changement de qui publie sur un compte",
+  description:
+    "Prépare, pour validation par Ben (même réglage qu'Admin › Marques › Qui publie) : pour un compte de publication (ref, lu dans brands action accounts, ex. linkedin:platform), mode local (ce site publie lui-même), delegated (confié à la SPG d'EBOS, qui choisit la page de chaque marque ; ce site ne publie plus jamais sur ce compte) ou disabled (rien ne part). delegated est refusé si la SPG ne liste pas un compte de ce réseau pour chaque marque qui y publie. Rien n'est publié.",
+  level: "request",
+  input: z.object({ ref: z.string().trim().min(3).max(80), mode: z.enum(SETTABLE_MODES) }),
+  run: async ({ ref, mode }, ctx) => {
+    const view = await publicationAccounts();
+    const a = view.accounts.find((x) => x.ref === ref);
+    if (!a) throw new ToolError(`Compte « ${ref} » inconnu : voir brands action accounts.`);
+    if (a.mode === mode) throw new ToolError(`${ref} est déjà en mode ${MODE_LABEL[mode]}.`);
+    if (mode === "delegated" && !a.handover.ok) throw new ToolError(a.handover.error);
+    const spg = a.spg?.map((c) => `${c.brandId} → ${c.accounts.map((x) => x.label).join(", ") || "aucun compte"}`).join(" ; ");
+    return prepare("ops_publishing_mode", { ref, mode, before: a.mode }, [`${NETWORK_NAME[a.network]} (${ref}) : ${MODE_LABEL[a.mode]} → ${MODE_LABEL[mode]}.`, ...(mode === "delegated" && spg ? [`Comptes que la SPG utilisera : ${spg}.`] : []), "Rien n'est publié par ce changement."], ctx);
+  },
+});
+
 export const requestAdminRecords = defineTool({
   name: "request_admin_records",
   title: "Préparer une action administrative",
@@ -397,4 +417,4 @@ export const requestPriceSettings = defineTool({
   },
 });
 
-export const OPS_TOOLS: readonly ToolDef[] = [settingsOverview, journal, guardrailsSafer, availability, adminRecords, catchUpDrafts, requestGuardrailsChange, requestAvailability, requestAdminRecords, requestPriceSettings];
+export const OPS_TOOLS: readonly ToolDef[] = [settingsOverview, journal, guardrailsSafer, availability, adminRecords, catchUpDrafts, requestGuardrailsChange, requestAvailability, requestAdminRecords, requestPriceSettings, requestPublishingMode];

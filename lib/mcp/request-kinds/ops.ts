@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db";
 import { AUTOMATION_KEYS, type AutomationKey } from "@/lib/guardrails";
 import { loadGuardrails } from "@/lib/guardrails-server";
 import { sha256 } from "@/lib/mcp/oauth";
+import { SETTABLE_MODES } from "@/lib/publishing/registry";
 
 import { defineKind, type RequestKindDef } from "../request-kind";
 
@@ -89,6 +90,17 @@ export const OPS_KINDS: Record<string, RequestKindDef> = {
     label: "Ouvrir une plage de rendez-vous",
     payload: z.object({ kind: z.enum(["discovery", "consulting"]), weekday: z.number().int().min(0).max(6), start: z.string().regex(/^\d{2}:\d{2}$/), end: z.string().regex(/^\d{2}:\d{2}$/) }),
     execute: async (p) => addAvailabilityRuleCore(p),
+  }),
+  ops_publishing_mode: defineKind({
+    label: "Qui publie sur un compte (ce site ou la SPG d’EBOS)",
+    // The mode Ben read in the request: changed since, nothing is done.
+    payload: z.object({ ref: z.string().min(3).max(80), mode: z.enum(SETTABLE_MODES), before: z.string().max(10) }),
+    execute: async (p, now) => {
+      const current = await prisma.publishingAccount.findUnique({ where: { ref: p.ref }, select: { mode: true } });
+      if ((current?.mode ?? "local") !== p.before) return STALE;
+      const { setPublishingMode } = await import("@/lib/publishing/server");
+      return setPublishingMode(p.ref, p.mode, "mcp:demande validée", now);
+    },
   }),
   ops_calendar_update: defineKind({
     label: "Agenda Google et fuseau des plages",

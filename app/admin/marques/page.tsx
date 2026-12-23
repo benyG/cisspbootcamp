@@ -8,6 +8,7 @@ import { activeCharter, brandVersions, listBrands } from "@/lib/brands/server";
 import { NETWORK_LABEL } from "@/lib/social/networks";
 import { brandConnections, networkConfigured } from "@/lib/social/server";
 
+import { PublishingModes } from "./PublishingModes";
 import { PublishingRegistry } from "./PublishingRegistry";
 import { activateVersionAction, connectNetworkAction, disconnectNetworkAction, importCharterAction, refuseVersionAction, saveFactsAction } from "./actions";
 
@@ -148,6 +149,7 @@ export default async function BrandsPage({ searchParams }: { searchParams: Promi
         })}
       </ul>
 
+      <PublishingModes />
       <PublishingRegistry />
     </main>
   );

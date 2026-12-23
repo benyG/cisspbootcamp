@@ -57,7 +57,7 @@ describe("MCP ops tools", () => {
     expect(levels).toEqual({
       settings_overview: "read", journal: "read",
       guardrails_safer: "write", availability: "write", admin_records: "write", catch_up_drafts: "write",
-      request_guardrails_change: "request", request_availability: "request", request_admin_records: "request", request_price_settings: "request",
+      request_guardrails_change: "request", request_availability: "request", request_admin_records: "request", request_price_settings: "request", request_publishing_mode: "request",
     });
     for (const t of OPS_TOOLS) if (t.level === "request") expect(t.name.startsWith("request_")).toBe(true);
     for (const t of toolListing(OPS_TOOLS)) {
