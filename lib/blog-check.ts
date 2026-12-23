@@ -131,7 +131,7 @@ export function checkArticle(input: CheckInput, ctx: CheckContext): CheckReport 
   if (!title) add("error", "title_missing", "Le titre est vide.");
   else if (title.length > TITLE_MAX) add("error", "title_too_long", `Titre de ${title.length} caractères : ${TITLE_MAX} au plus.`);
   else if (title.length > TITLE_IDEAL) add("warning", "title_long", `Titre de ${title.length} caractères : Google en affiche environ ${TITLE_IDEAL}. La fin sera coupée.`);
-  else if (title.length < 25) add("recommendation", "title_short", "Titre court : un titre de 40 à 65 caractères décrit mieux la réponse.");
+  else if (title.length < 25) add("recommendation", "title_short", "Titre court : un titre de 40 à 65 caractères décrit mieux le sujet.");
   if (description.length < 50) add("error", "description_short", "Description de moins de 50 caractères : Google la remplacera par un extrait du texte.");
   else if (description.length > DESCRIPTION_MAX) add("error", "description_long", `Description de ${description.length} caractères : ${DESCRIPTION_MAX} au plus.`);
   else if (description.length < DESCRIPTION_IDEAL_MIN) add("recommendation", "description_short_ish", "Description courte : 110 à 160 caractères donnent plus de raisons de cliquer.");

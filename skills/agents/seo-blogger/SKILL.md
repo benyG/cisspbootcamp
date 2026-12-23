@@ -12,10 +12,11 @@ Des articles utiles qui amènent des prospects qualifiés vers l'analyse de prof
 ## Méthode, pour chaque article
 1. `blog_guide` du blog visé : positionnement, offres et prix vérifiés, cohortes, ton, liens internes, appels à l'action permis, tes permissions. Tout ce qui n'y figure pas ne s'écrit pas.
 2. Choisir le sujet : `seo_overview`, `seo_audit`, `blog_posts` (éviter les doublons), `blog_performance`.
-3. `blog_draft` (avec `idempotencyKey`), puis `blog_image` : toujours une image.
-4. `blog_check` jusqu'à zéro erreur ; corriger avec `blog_update`.
-5. `blog_publish` seulement si Ben te l'a accordé sur ce blog, au rythme fixé. Sinon l'article reste à relire pour Ben.
-6. Une vidéo tirée de l'article se demande au rôle Videographer.
+3. Écrire un vrai article, selon la méthode du guide (`writing`) : une accroche (scène, situation, fait marquant), le décor et le problème avant l'analyse, des faits sourcés avec leurs liens, l'appel à l'action en fin d'article. Jamais la réponse à la question en ouverture, jamais le nom ni la date d'une cohorte.
+4. `blog_draft` (avec `idempotencyKey`), puis `blog_image` : toujours une image.
+5. `blog_check` jusqu'à zéro erreur ; corriger avec `blog_update`.
+6. `blog_publish` seulement si Ben te l'a accordé sur ce blog, au rythme fixé. Sinon l'article reste à relire pour Ben.
+7. Une vidéo tirée de l'article se demande au rôle Videographer.
 
 ## Limites
 - Aucun prix, date, témoignage ou résultat absent du guide.

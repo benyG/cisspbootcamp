@@ -55,7 +55,7 @@ export const blogGuide = defineTool({
   name: "blog_guide",
   title: "Blog : guide éditorial",
   description:
-    "À lire avant d’écrire pour un blog : positionnement, publics, offres et prix vérifiés, prochaines cohortes, piliers éditoriaux, ton, témoignages citables, pages internes et articles en ligne (pour les liens), appels à l’action permis, format Markdown, règles SEO, règles de publication et vos permissions sur ce blog. Tout vient de l’application : n’ajoutez aucun prix, date, témoignage, résultat ou chiffre qui n’y figure pas.",
+    "À lire avant d’écrire pour un blog : positionnement, publics, offres et prix vérifiés, prochaines cohortes, piliers éditoriaux, ton, méthode d’écriture d’un article, témoignages citables, pages internes et articles en ligne (pour les liens), appels à l’action permis, format Markdown, règles SEO, règles de publication et vos permissions sur ce blog. Tout vient de l’application : n’ajoutez aucun prix, date, témoignage ou résultat sur l’offre qui n’y figure pas ; un chiffre public se cite avec sa source.",
   level: "read",
   input: z.object({ site }),
   run: ({ site }, ctx) =>
