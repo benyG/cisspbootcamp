@@ -169,6 +169,12 @@ export async function readStored(pathname: string): Promise<ReadableStream<Uint8
   return result && result.statusCode === 200 ? result.stream : null;
 }
 
+/** A stored file as a stream with its size, to serve it without holding it in memory (a Vercel function answers 4.5 MB at most unless it streams). */
+export async function readStoredSized(pathname: string): Promise<{ stream: ReadableStream<Uint8Array>; size: number | null } | null> {
+  const result = await get(pathname, { access: "private" });
+  return result && result.statusCode === 200 ? { stream: result.stream, size: result.blob.size ?? null } : null;
+}
+
 export async function readBytes(pathname: string): Promise<Uint8Array | null> {
   const stream = await readStored(pathname);
   return stream ? new Uint8Array(await new Response(stream).arrayBuffer()) : null;
