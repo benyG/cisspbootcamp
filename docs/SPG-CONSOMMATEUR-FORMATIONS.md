@@ -173,3 +173,54 @@ Pour garder un fichier, le télécharger depuis sa page avant la fin des 72 h.
 - **Nouveau rendu** : la référence d'une vidéo ne change pas quand elle est rendue de nouveau. Chaque remise note donc le fichier exact (`spg_media_handed`, dans `actions_log`), et l'ordre ne supprime que les fichiers notés.
 - **Fichiers confiés avant cette version** : sans note, ils restent en place.
 - **Code** : `lib/publishing/spg-media-server.ts`. **Tests** : `tests/spg-media-removal.test.ts`.
+
+## 9. Durée de conservation des fichiers du studio
+
+Une fois par jour, le studio supprime définitivement les fichiers dont le délai est passé.
+
+| Fichier | Délai par défaut |
+|---|---|
+| Utilisé nulle part | 14 jours |
+| Publié sur les réseaux | 7 jours après la publication |
+| Image montrée par un article de blog, même en brouillon | toujours gardée |
+
+### Savoir quand un fichier sera supprimé
+
+1. Ouvrir la page de la vidéo (Marketing › Studio vidéo). Pour un visuel ou un plan filmé, ouvrir le post dans Marketing › Publications.
+2. Lire la ligne « Suppression du fichier prévue le… », ou « Fichier gardé : … » avec la raison.
+
+### Garder un fichier
+
+- **Pour s'en servir** : le programmer dans un post ou demander sa publication. Le délai s'arrête. Il repart de zéro si le fichier ne sert plus.
+- **Pour l'archiver** : le télécharger depuis sa page avant la date prévue.
+
+### Changer les durées
+
+1. Ouvrir Marketing › Studio vidéo, section « Durée de conservation des fichiers ».
+2. Saisir les deux durées, de 1 à 90 jours, puis « Enregistrer ». Elles s'appliquent dès le passage suivant, aussi aux fichiers déjà présents.
+
+### Refaire une vidéo supprimée
+
+1. Ouvrir la page de la vidéo : le scénario et les textes y sont toujours.
+2. Relancer les plans filmés et rajouter les images des plans, si la vidéo en avait. MiniMax les facture de nouveau.
+3. Lancer le rendu. La voix est relue à ce moment, et facturée de nouveau.
+
+Une vidéo longue garde son plan et ses chapitres, mais son MP4 ne se refait pas : la télécharger avant la date prévue.
+
+### Retrouver ce qui a été supprimé
+
+Ouvrir Admin › Journal : chaque suppression y a sa ligne, « Fichier du studio supprimé (durée de conservation) ».
+
+### Vérifier après un incident
+
+1. Dans les journaux Vercel, chercher `[cron:media]` : la ligne donne le nombre de fichiers lus, supprimés et en attente.
+2. Une erreur à cet endroit signifie que la base ou le stockage n'a pas répondu. Il n'y a rien à relancer : le passage du lendemain reprend.
+
+### Ce qui n'est jamais supprimé par cette règle
+
+- un fichier attendu par un post programmé, une demande en attente de validation ou une demande en cours à la SPG ;
+- une vidéo déclarée à la SPG pour une autre marque : c'est la SPG qui ordonne son retrait (section 8). Si aucun produit ne la cite, la supprimer depuis sa page : son fichier part ensuite avec le délai « utilisé nulle part » ;
+- un chapitre d'une vidéo longue pas encore assemblée, un rendu ou une mission de production en cours ;
+- les documents, les replays, les portraits et les couvertures d'articles.
+
+**Code** : `lib/studio/media-retention.ts` (règle), `lib/studio/media-retention-server.ts` (passage), `app/api/cron/media`. **Tests** : `tests/media-retention.test.ts`.

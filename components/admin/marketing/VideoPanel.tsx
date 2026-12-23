@@ -57,6 +57,7 @@ export function VideoPanel({ postId, defaultPrompt, initial, images = [] }: { po
               {v.ready ? (
                 <>
                   <video src={`/admin/marketing/videos/${v.id}`} controls playsInline preload="metadata" className="mt-1 aspect-[9/16] max-h-80 w-full rounded bg-black object-contain" />
+                  {v.expiry && <p className="mt-1 text-xs text-muted">{v.expiry}</p>}
                   <a href={`/admin/marketing/videos/${v.id}?telecharger`} className="mt-1 inline-flex items-center gap-1 text-xs underline"><Download className="size-3.5" aria-hidden />Télécharger le MP4</a>
                 </>
               ) : v.error ? <p className="mt-1 text-xs text-red-800">{v.error}</p> : <p className="mt-1 text-xs text-muted">Patientez…</p>}
