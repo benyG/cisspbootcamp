@@ -1902,7 +1902,7 @@ model PublishingAccount {
   /// The owning brand_id, or "platform"
   owner           String            @db.VarChar(40)
   displayName     String            @map("display_name") @db.VarChar(160)
-  /// Execution switch of this account: local (historical connector) | delegated (SPG) | hybrid | disabled. One authority at a time; delegated and hybrid stay off until the SPG contracts are pinned.
+  /// Execution switch of this account: local (historical connector) | delegated (SPG) | hybrid | disabled. One authority at a time; the direction chooses local or delegated in Admin › Marques.
   mode            String            @default("local") @db.VarChar(10)
   /// false once its connection is gone; kept with its grants for the record
   present         Boolean           @default(true)

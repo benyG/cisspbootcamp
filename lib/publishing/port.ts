@@ -54,7 +54,7 @@ export function routeFor(account: RegistryAccount | null, brandId: string, grant
   if (mode === "disabled") return { route: "refused", why: "Compte coupé." };
   if (mode === "delegated" || mode === "hybrid") {
     // The SPG is the only authority for this account: never a local fallback, even when it is off.
-    return opts.spgActive ? { route: "delegated", why: "Confiée à la SPG, seule à exécuter pour ce compte." } : { route: "refused", why: "Compte confié à la SPG, pas encore activée (contrats EBOS à épingler) : rien ne part en local." };
+    return opts.spgActive ? { route: "delegated", why: "Confiée à la SPG, seule à exécuter pour ce compte." } : { route: "refused", why: "Compte confié à EBOS, mais la SPG n'est pas raccordée (SPG_URL, SPG_TOKEN) : rien ne part en local." };
   }
   if (opts.stopped) return { route: "refused", why: opts.stopped };
   // Fail-closed: every publication is decided by the registry (the gate records legacy uses first, as proposed grants).

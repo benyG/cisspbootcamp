@@ -686,6 +686,13 @@
           "description": "Point de service HTTPS des médias du produit, sans chaîne de requête ; asset_ref « produit:chemin » y est résolu.",
           "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/https_url"
         },
+        "addressing": {
+          "description": "Façon de désigner le média. « path » (par défaut) : base_url/chemin. « ref_query » : base_url?ref=<asset_ref encodé>. asset_ref est un identifiant opaque, jamais un secret ; le jeton reste dans l'en-tête Authorization.",
+          "enum": [
+            "path",
+            "ref_query"
+          ]
+        },
         "credential_custody": {
           "description": "Le jeton de lecture des médias est détenu par la SPG, jamais écrit dans un contrat.",
           "const": "executor"

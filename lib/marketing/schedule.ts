@@ -8,8 +8,8 @@ import { sendEmail } from "@/lib/messaging/email";
 import { readBytes } from "@/lib/minimax";
 import { publishingRoute } from "@/lib/publishing/gate";
 import { postBrandId } from "@/lib/publishing/port";
-import { spgClient } from "@/lib/publishing/spg";
-import { type PostMedia, handPostToSpg, postOutcome, spgPostConfig } from "@/lib/publishing/spg-post";
+import { SpgError, spgClient } from "@/lib/publishing/spg";
+import { type PostMedia, handPostToSpg, postOutcome } from "@/lib/publishing/spg-post";
 
 /**
  * Planned LinkedIn publication (lot 7 of docs/PILOTAGE.md): Ben validates a
@@ -66,8 +66,11 @@ export async function publishDuePosts(now = new Date()): Promise<number> {
       // Only the local route runs our connector: the SPG route (delegated, hybrid) never runs it here as well.
       if (gate.route === "delegated") {
         // Handed to the SPG as a publication mission (18/12): it publishes after the direction's authorisation.
-        const missionId = await handToSpg(post, postBrandId(post, program), channel, now);
-        await prisma.marketingPost.update({ where: { id: post.id }, data: { publishError: null, spgMissionId: missionId } });
+        const handed = await handToSpg(post, postBrandId(post, program), channel, now);
+        if (!handed.ok && !handed.uncertain) throw new Error(handed.error);
+        // Handed over, or perhaps (no answer): the post follows that mission and never goes out another way.
+        await prisma.marketingPost.update({ where: { id: post.id }, data: { publishError: null, spgMissionId: handed.missionId } });
+        if (!handed.ok) console.warn("[spg] soumission sans réponse, suivie par la mission", handed.missionId);
         done++;
         continue;
       }
@@ -140,14 +143,10 @@ async function postMedia(post: { id: number; channel: string; media: string | nu
   return null;
 }
 
-async function handToSpg(post: { id: number; text: string; scheduledFor: Date | null; channel: string; media: string | null; scheduledAnimationId: number | null; scheduledImageId: number | null }, brandId: string, network: (typeof SCHEDULABLE_CHANNELS)[number], now: Date): Promise<string> {
+async function handToSpg(post: { id: number; text: string; scheduledFor: Date | null; channel: string; media: string | null; scheduledAnimationId: number | null; scheduledImageId: number | null }, brandId: string, network: (typeof SCHEDULABLE_CHANNELS)[number], now: Date) {
   const client = spgClient();
-  if (!client) throw new Error("Compte confié à la SPG, mais la SPG n'est pas activée (SPG_URL, SPG_TOKEN) : rien n'est parti.");
-  const config = spgPostConfig(process.env);
-  if (!config.ok) throw new Error(config.error);
-  const r = await handPostToSpg(client, { post, brandId, network, media: await postMedia(post), config: config.config, now });
-  if (!r.ok) throw new Error(r.error);
-  return r.missionId;
+  if (!client) throw new Error("Compte confié à EBOS, mais la SPG n'est pas raccordée (SPG_URL, SPG_TOKEN) : rien n'est parti.");
+  return handPostToSpg(client, { post, brandId, network, media: await postMedia(post), now });
 }
 
 /** Posts handed to the SPG: published when it says so, an explicit failure otherwise; others wait. Never throws. */
@@ -158,7 +157,17 @@ export async function syncSpgPosts(now = new Date()): Promise<number> {
   let changed = 0;
   for (const p of pending) {
     try {
-      const [mission, results] = await Promise.all([client.mission(p.spgMissionId!), client.results(p.spgMissionId!)]);
+      const mission = await client.mission(p.spgMissionId!).catch((e: unknown) => {
+        // A submission that got no answer and never reached the SPG: nothing was published anywhere.
+        if (e instanceof SpgError && e.status === 404) return null;
+        throw e;
+      });
+      if (!mission) {
+        await prisma.marketingPost.update({ where: { id: p.id }, data: { publishError: "La SPG n'a jamais reçu cette publication : rien n'est parti. Reprogrammez-la si besoin." } });
+        changed++;
+        continue;
+      }
+      const results = await client.results(p.spgMissionId!);
       const outcome = postOutcome(results, mission.status);
       if (outcome.state === "pending") continue;
       await prisma.marketingPost.update({ where: { id: p.id }, data: outcome.state === "published" ? { publishedAt: now, linkedinUrn: outcome.ref?.slice(0, 120) ?? null } : { publishError: outcome.why.slice(0, 300) } });

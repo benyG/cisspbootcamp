@@ -31,7 +31,7 @@ export const GRANT_STATES = ["proposed", "granted", "refused"] as const;
 export type GrantState = (typeof GRANT_STATES)[number];
 
 export const NETWORK_NAME: Record<PublishingNetwork, string> = { linkedin: "LinkedIn", facebook: "Facebook", instagram: "Instagram", youtube: "YouTube", tiktok: "TikTok" };
-export const MODE_LABEL: Record<PublishingMode, string> = { local: "Local", delegated: "Délégué (SPG)", hybrid: "Hybride (SPG)", disabled: "Coupé" };
+export const MODE_LABEL: Record<PublishingMode, string> = { local: "Publié par cette application", delegated: "Confié à EBOS", hybrid: "Confié à EBOS (hybride)", disabled: "Coupé" };
 
 const PROVIDER_OF: Record<PublishingNetwork, Provider> = { linkedin: "native_linkedin", facebook: "native_meta", instagram: "native_meta", youtube: "native_youtube", tiktok: "native_tiktok" };
 
@@ -93,7 +93,7 @@ export type EmitDecision = { allowed: boolean; why: string };
 export function emitDecision(account: RegistryAccount, brandId: string, grants: readonly Grant[]): EmitDecision {
   if (!account.present) return { allowed: false, why: "Compte déconnecté." };
   if (account.mode === "disabled") return { allowed: false, why: "Compte coupé." };
-  if (account.mode !== "local") return { allowed: false, why: "Compte confié à la SPG : ses autorisations se lisent dans la SPG (mode délégué pas encore activé)." };
+  if (account.mode !== "local") return { allowed: false, why: "Compte confié à EBOS : la SPG publie, avec les autorisations de la direction." };
   if (account.owner === brandId) return { allowed: true, why: "Compte de la marque." };
   const g = grants.find((x) => x.brandId === brandId);
   if (g?.state === "granted") return { allowed: true, why: "Partage autorisé par Ben." };

@@ -10,16 +10,20 @@ import { canonicalJson } from "@/lib/brand-kit/canonical";
  * and results; it executes delegated publications itself and never calls
  * this product to publish.
  *
- * Contracts pinned from EBOS (contracts/ebos/publication/PIN.json, commit
- * ff015972): publication-mission.v1 and publication-result.v1. The HTTP API
- * is EBOS's src/ebos_spg/api.py with the "product" role: read accounts,
- * submit, validate, read missions and results. Never authorize, never
- * /v1/admin: authorisation belongs to the direction, in the SPG.
+ * Contracts pinned from EBOS (contracts/ebos/publication/PIN.json, lock
+ * revision 13): publication-mission.v1, publication-result.v1, spg-api.v1.
+ * The "product" role reads its accounts, its publishing context (policy and
+ * campaigns) and the connection test, submits, cancels and reads missions
+ * and results. Never authorize, never /v1/admin, and since revision 12 no
+ * validation either: the direction decides in EBOS.
  *
- * Not activated by default: spgClient() returns a client only when SPG_URL
- * and SPG_TOKEN are both set (neither is set today). The token travels in the
- * Authorization header only and never appears in an error or a result.
+ * spgClient() returns a client only when SPG_URL and SPG_TOKEN are both set.
+ * The token travels in the Authorization header only and never appears in
+ * an error or a result.
  */
+
+/** The contract revision this product uses: the SPG must serve it or a later one. */
+export const SPG_REVISION = 13;
 
 // ---------------------------------------------------------------------------
 // Contract shapes (publication-common.v1 patterns, publication-mission.v1)
@@ -152,6 +156,27 @@ export const spgAccountSchema = z.object({
 });
 export type SpgAccount = z.infer<typeof spgAccountSchema>;
 
+/** GET /v1/publishing-context: the policy in force and the campaigns of this product's brands, to cite in a mission. */
+export const publishingContextSchema = z.object({
+  policy: z.object({ policy_id: z.string(), version: z.string() }),
+  campaigns: z.array(z.object({ campaign_id: z.string(), issuing_brand: z.string(), label: z.string(), starts_on: z.string(), ends_on: z.string().nullable() })),
+});
+export type PublishingContext = z.infer<typeof publishingContextSchema>;
+
+const step = z.object({ ok: z.boolean(), message: z.string(), action: z.string().nullable() });
+export const DIAGNOSTIC_STEPS = ["connected", "compatible", "ready", "sending", "published"] as const;
+
+/** GET /v1/diagnostic (revision 13): the connection test, read only. Fields may be added: only these are read. */
+export const diagnosticSchema = z.object({
+  checked_at: z.string(),
+  product: z.string(),
+  brands: z.array(z.string()),
+  steps: z.object({ connected: step, compatible: step, ready: step, sending: step, published: step }),
+  accounts: z.array(z.object({ brand_id: z.string(), account_id: z.string(), network: z.string(), label: z.string(), ready: z.boolean(), reason: z.string().nullable(), sending: z.boolean(), sending_reason: z.string().nullable() })),
+  media: z.object({ ok: z.boolean(), reason: z.string().nullable(), action: z.string().nullable() }),
+});
+export type SpgDiagnostic = z.infer<typeof diagnosticSchema>;
+
 export const missionSummarySchema = z.object({ mission_id: z.string(), issuing_brand: z.string(), status: z.string(), updated_at: z.string(), note: z.string().nullable() });
 export type SpgMissionSummary = z.infer<typeof missionSummarySchema>;
 
@@ -200,7 +225,7 @@ export type MissionDraft = {
   source: PublicationMission["source"];
   content: PublicationMission["content"];
   targets: { targetId: string; accountId: string; network: SpgNetwork; format: SpgFormat; scheduledFor: Date | null }[];
-  /** Ben's validation is required; autonomous publication is never requested from this product. */
+  /** The direction's review is required; autonomous publication is never requested from this product. */
   reviewMode: "draft_only" | "human_review";
 };
 
@@ -208,8 +233,8 @@ const isoSeconds = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
 
 /**
  * A publication-mission.v1 as this product submits it: a draft or awaiting
- * Ben's review, never validated nor authorised in the document itself (the
- * SPG refuses that), fingerprints computed as the SPG recomputes them.
+ * the direction's review, never validated nor authorised in the document
+ * itself (the SPG refuses that), fingerprints computed as the SPG recomputes them.
  * Throws with the contract's problems when the draft does not fit it.
  */
 export function buildPublicationMission(draft: MissionDraft): PublicationMission {
@@ -263,14 +288,16 @@ export class SpgError extends Error {
 export interface SpgClient {
   /** GET /v1/accounts: the delegated accounts the SPG lists for this product, with the brands and formats it authorises. */
   accounts(): Promise<SpgAccount[]>;
+  /** GET /v1/publishing-context: the policy and campaigns a mission cites, read before each one. */
+  publishingContext(): Promise<PublishingContext>;
+  /** GET /v1/diagnostic?revision=: the connection test. Nothing is sent or written. */
+  diagnostic(revision: number): Promise<SpgDiagnostic>;
   /** POST /v1/missions: submits a draft or a mission awaiting review; the same content twice is accepted once. */
   submit(mission: PublicationMission): Promise<PublicationMission>;
   /** GET /v1/missions/{id}: the mission as the SPG holds it (routes resolved, status). */
   mission(missionId: string): Promise<PublicationMission>;
   /** GET /v1/missions[?status=]: this product's missions. */
   missions(status?: string): Promise<SpgMissionSummary[]>;
-  /** POST /v1/missions/{id}/validate: Ben's validation of the exact content (its fingerprint), with the reference of his decision. */
-  validate(missionId: string, contentSha: string, decisionRef: string): Promise<PublicationMission>;
   /** POST /v1/missions/{id}/cancel: before the queue only. */
   cancel(missionId: string, decisionRef: string | null): Promise<PublicationMission>;
   /** GET /v1/missions/{id}/results: one publication-result.v1 per attempt. */
@@ -332,6 +359,11 @@ export function httpSpgClient(options: { baseUrl: string; token: string; fetchIm
 
   return {
     accounts: () => call("GET", "/v1/accounts", z.array(spgAccountSchema)),
+    publishingContext: () => call("GET", "/v1/publishing-context", publishingContextSchema),
+    async diagnostic(revision) {
+      if (!Number.isInteger(revision) || revision < 1 || revision > 9999) throw new Error("Révision invalide.");
+      return call("GET", `/v1/diagnostic?revision=${revision}`, diagnosticSchema);
+    },
     async submit(m) {
       const problems = missionFingerprintProblems(m);
       if (problems.length) throw new Error(problems.join(" "));
@@ -341,11 +373,6 @@ export function httpSpgClient(options: { baseUrl: string; token: string; fetchIm
     },
     mission: async (value) => call("GET", `/v1/missions/${id(value)}`, publicationMissionSchema),
     missions: (status) => call("GET", `/v1/missions${status ? `?status=${encodeURIComponent(status)}` : ""}`, z.array(missionSummarySchema)),
-    async validate(value, contentSha, decisionRef) {
-      if (!sha256.safeParse(contentSha).success) throw new Error("Empreinte de contenu invalide.");
-      if (!ref.safeParse(decisionRef).success) throw new Error("Référence de décision invalide.");
-      return call("POST", `/v1/missions/${id(value)}/validate`, publicationMissionSchema, { content_sha256: contentSha, decision_ref: decisionRef });
-    },
     cancel: async (value, decisionRef) => call("POST", `/v1/missions/${id(value)}/cancel`, publicationMissionSchema, { decision_ref: decisionRef }),
     results: async (value) => call("GET", `/v1/missions/${id(value)}/results`, z.array(publicationResultSchema)),
   };
@@ -353,8 +380,7 @@ export function httpSpgClient(options: { baseUrl: string; token: string; fetchIm
 
 /**
  * The live client: only when SPG_URL and SPG_TOKEN are both set in the
- * environment (direction 16/12: integration validated first). Neither is set
- * today, so nothing here reaches the SPG.
+ * environment (direction 16/12: integration validated first).
  */
 export function spgClient(env: Record<string, string | undefined> = process.env): SpgClient | null {
   const url = env.SPG_URL?.trim();
@@ -370,9 +396,14 @@ export function spgClient(env: Record<string, string | undefined> = process.env)
  * A simulated SPG: lists accounts and brand authorisations as the SPG would,
  * resolves routes, refuses a brand or a format it does not authorise on an
  * account, recomputes the fingerprints, accepts the same content twice
- * (idempotent) and refuses a changed content under the same mission id.
+ * (idempotent), refuses a changed content under the same mission id, and
+ * holds a submitted mission for the direction (awaiting_authorization).
  */
-export function simulatedSpg(accounts: SpgAccount[], routes: Record<string, PublicationMission["targets"][number]["route"]> = {}): SpgClient & { held: Map<string, PublicationMission> } {
+export function simulatedSpg(
+  accounts: SpgAccount[],
+  routes: Record<string, PublicationMission["targets"][number]["route"]> = {},
+  context: PublishingContext = { policy: { policy_id: "pol-formations", version: "1.0.0" }, campaigns: [] },
+): SpgClient & { held: Map<string, PublicationMission> } {
   const held = new Map<string, PublicationMission>();
   const get = (mid: string) => {
     const m = held.get(mid);
@@ -383,6 +414,12 @@ export function simulatedSpg(accounts: SpgAccount[], routes: Record<string, Publ
     held,
     async accounts() {
       return accounts;
+    },
+    async publishingContext() {
+      return context;
+    },
+    async diagnostic() {
+      throw new SpgError(404, "pas de test de raccordement dans la simulation");
     },
     async submit(input) {
       const m = publicationMissionSchema.parse(structuredClone(input));
@@ -400,8 +437,12 @@ export function simulatedSpg(accounts: SpgAccount[], routes: Record<string, Publ
       }
       const previous = held.get(m.mission_id);
       if (previous) {
-        if (previous.content_sha256 === sha && (previous.status === "draft" || previous.status === "awaiting_review")) return previous;
+        if (previous.content_sha256 === sha) return previous;
         throw new SpgError(409, `${m.mission_id} existe déjà (${previous.status}) : créer une nouvelle mission`);
+      }
+      if (m.status === "awaiting_review") {
+        m.status = "awaiting_authorization";
+        m.authorization = { ...m.authorization, status: "requested" };
       }
       held.set(m.mission_id, m);
       return m;
@@ -411,16 +452,6 @@ export function simulatedSpg(accounts: SpgAccount[], routes: Record<string, Publ
     },
     async missions(status) {
       return [...held.values()].filter((m) => !status || m.status === status).map((m) => ({ mission_id: m.mission_id, issuing_brand: m.issuing_brand, status: m.status, updated_at: m.created_on, note: null }));
-    },
-    async validate(mid, contentSha, decisionRef) {
-      const m = get(mid);
-      if (m.review_mode === "draft_only") throw new SpgError(409, "draft_only : jamais distribué");
-      if (m.status !== "awaiting_review" && m.status !== "draft") throw new SpgError(409, `${mid} : ${m.status}`);
-      if (contentSha !== m.content_sha256) throw new SpgError(409, "empreinte différente du contenu soumis : validation refusée");
-      m.validation = { status: "approved", decision_ref: decisionRef, validated_content_sha256: m.content_sha256 };
-      m.status = "awaiting_authorization";
-      m.authorization = { ...m.authorization, status: "requested" };
-      return m;
     },
     async cancel(mid) {
       const m = get(mid);

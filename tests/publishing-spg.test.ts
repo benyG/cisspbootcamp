@@ -16,6 +16,7 @@ import {
   simulatedSpg,
   spgClient,
   SpgError,
+  SPG_REVISION,
   type MissionDraft,
   type SpgAccount,
   type SpgFetch,
@@ -29,13 +30,13 @@ import {
 const dir = path.join(process.cwd(), "contracts/ebos/publication");
 const json = (rel: string) => JSON.parse(readFileSync(path.join(dir, rel), "utf8"));
 
-describe("pinned publication contracts (EBOS d5645d05, lock revision 4)", () => {
+describe("pinned publication contracts (EBOS d329c7f7, lock revision 13)", () => {
   const lock = json("publication.lock.json") as { revision: number; schemas: Record<string, string>; catalog: { path: string; sha256: string; version: string }; api: { path: string; sha256: string; contract: string } };
   const pin = json("PIN.json") as { commit: string; lock: string };
 
   it("are exact copies: every schema and the catalog have the fingerprint of publication.lock.json", () => {
-    expect(pin.commit).toBe("d5645d05");
-    expect(lock.revision).toBe(4);
+    expect(pin.commit).toBe("d329c7f7");
+    expect(lock.revision).toBe(SPG_REVISION);
     expect(lock.api.contract).toBe("spg-api.v1");
     expect(createHash("sha256").update(readFileSync(path.join(dir, path.basename(lock.api.path)))).digest("hex")).toBe(lock.api.sha256);
     expect(Object.keys(lock.schemas)).toHaveLength(6);
@@ -132,14 +133,12 @@ const accounts: SpgAccount[] = [
 ];
 
 describe("simulated SPG", () => {
-  it("resolves routes, validates the exact content once, and never authorises", async () => {
+  it("resolves routes, holds the mission for the direction once, and never authorises", async () => {
     const spg = simulatedSpg(accounts, { "acc-li-fondateur": { mode: "local", execution_authority: "product", provider_id: "formations.linkedin", fallback_provider_id: null } });
     const m = await spg.submit(buildPublicationMission(draft));
     expect(m.targets[0]!.route.provider_id).toBe("formations.linkedin");
     expect(await spg.submit(buildPublicationMission(draft))).toBe(m);
-    await expect(spg.validate(m.mission_id, "0".repeat(64), "formations:decision/1")).rejects.toThrow(/empreinte différente/);
-    const v = await spg.validate(m.mission_id, m.content_sha256, "formations:decision/1");
-    expect(v).toMatchObject({ status: "awaiting_authorization", validation: { status: "approved" }, authorization: { status: "requested" } });
+    expect(m).toMatchObject({ status: "awaiting_authorization", validation: { status: "pending" }, authorization: { status: "requested" } });
   });
 
   it("refuses a brand or a format it does not authorise, and a changed content under the same id", async () => {
@@ -165,6 +164,13 @@ function fakeFetch(reply: (c: Call) => { status: number; body: unknown }): { fet
   };
 }
 const TOKEN = "spg_synthetic-token-for-tests";
+/** A connection test as the SPG serves it (revision 13), synthetic; extra fields are ignored. */
+const DIAGNOSTIC = {
+  checked_at: "2026-12-22T10:00:00Z", product: "formations", brands: ["cissp", "ia"], contract: { api: "spg-api.v1", revision: 13, pinned: 13 },
+  steps: { connected: { ok: true, message: "Premier appel reçu.", action: null }, compatible: { ok: true, message: "Révision 13 servie.", action: null }, ready: { ok: false, message: "Pas de campagne.", action: "Ouvrir une campagne." }, sending: { ok: false, message: "Envoi fermé.", action: "Ouvrir l’envoi." }, published: { ok: false, message: "Rien de publié.", action: null } },
+  brand_settings: [], accounts: [{ brand_id: "cissp", account_id: "acc-li-x", network: "linkedin", label: "LinkedIn (synthétique)", formats: ["text"], ready: false, reason: "Aucune campagne ouverte.", sending: false, sending_reason: null }],
+  media: { ok: true, base_url: "https://media.example.test", open: true, reason: null, action: null }, queue: { waiting: 0, uncertain: 0, failed: 0 },
+};
 
 describe("HTTP client (product role)", () => {
   it("is not activated without SPG_URL and SPG_TOKEN", () => {
@@ -185,30 +191,32 @@ describe("HTTP client (product role)", () => {
     const { fetchImpl, calls } = fakeFetch((c) => {
       if (c.url.endsWith("/v1/accounts")) return { status: 200, body: accounts };
       if (c.url.endsWith("/v1/missions") && c.method === "POST") return { status: 201, body: JSON.parse(c.body!) };
-      if (c.url.endsWith("/validate")) return { status: 200, body: { ...mission, status: "awaiting_authorization", validation: { status: "approved", decision_ref: "formations:decision/1", validated_content_sha256: mission.content_sha256 }, authorization: { ...mission.authorization, status: "requested" } } };
+      if (c.url.endsWith("/v1/publishing-context")) return { status: 200, body: { policy: { policy_id: "pol-formations", version: "1.0.0" }, campaigns: [{ campaign_id: "cmp-cissp-x", issuing_brand: "cissp", label: "Synthétique", starts_on: "2026-12-01", ends_on: null }] } };
+      if (c.url.includes("/v1/diagnostic?")) return { status: 200, body: DIAGNOSTIC };
       if (c.url.endsWith("/results")) return { status: 200, body: [json("examples/valid/results/pub-ctf-video-001.tgt-li.1.json")] };
       return { status: 404, body: { error: "route inconnue" } };
     });
     const spg = httpSpgClient({ baseUrl: "https://spg.example.test/", token: TOKEN, fetchImpl });
     expect(await spg.accounts()).toHaveLength(2);
     expect((await spg.submit(mission)).content_sha256).toBe(mission.content_sha256);
-    expect((await spg.validate(mission.mission_id, mission.content_sha256, "formations:decision/1")).status).toBe("awaiting_authorization");
+    expect((await spg.publishingContext()).policy.policy_id).toBe("pol-formations");
+    expect((await spg.diagnostic(SPG_REVISION)).steps.ready.action).toBe("Ouvrir une campagne.");
     expect((await spg.results(mission.mission_id))[0]!.outcome).toBe("published");
     expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
       "GET https://spg.example.test/v1/accounts",
       "POST https://spg.example.test/v1/missions",
-      "POST https://spg.example.test/v1/missions/pub-cissp-cohorte-001/validate",
+      "GET https://spg.example.test/v1/publishing-context",
+      `GET https://spg.example.test/v1/diagnostic?revision=${SPG_REVISION}`,
       "GET https://spg.example.test/v1/missions/pub-cissp-cohorte-001/results",
     ]);
     for (const c of calls) expect(c.headers.Authorization).toBe(`Bearer ${TOKEN}`);
-    expect(JSON.parse(calls[2]!.body!)).toEqual({ content_sha256: mission.content_sha256, decision_ref: "formations:decision/1" });
   });
 
   it("never calls authorize nor /v1/admin: the client has no such operation", () => {
     const spg = httpSpgClient({ baseUrl: "https://spg.example.test", token: TOKEN, fetchImpl: fakeFetch(() => ({ status: 500, body: {} })).fetchImpl });
-    expect(Object.keys(spg).sort()).toEqual(["accounts", "cancel", "mission", "missions", "results", "submit", "validate"]);
+    expect(Object.keys(spg).sort()).toEqual(["accounts", "cancel", "diagnostic", "mission", "missions", "publishingContext", "results", "submit"]);
     const source = readFileSync(path.join(process.cwd(), "lib/publishing/spg.ts"), "utf8");
-    expect(source).not.toMatch(/\/authorize|\/v1\/admin\//);
+    expect(source).not.toMatch(/\/authorize|\/validate|\/v1\/admin\//);
   });
 
   it("refuses to send a mission with wrong fingerprints, validated, or autonomous", async () => {

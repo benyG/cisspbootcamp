@@ -505,6 +505,20 @@
       },
       "starts_on": "2026-12-16",
       "ends_on": null
+    },
+    {
+      "campaign_id": "cmp-ia-lancement",
+      "issuing_brand": "ia",
+      "owner_product": "formations",
+      "label": "Lancement Bâtisseur IA (synthétique)",
+      "objective_ref": null,
+      "utm": {
+        "source": "social",
+        "medium": "organic",
+        "campaign": "ia-lancement"
+      },
+      "starts_on": "2026-12-16",
+      "ends_on": null
     }
   ]
 }

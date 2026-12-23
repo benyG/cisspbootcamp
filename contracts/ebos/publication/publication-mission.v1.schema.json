@@ -47,7 +47,7 @@
       "$ref": "urn:examboot:ebos:contracts:publication:publication-common:v1#/$defs/campaign_id"
     },
     "source": {
-      "description": "Livrable à distribuer. S'il vient d'une mission de production inter-marques, il en cite l'identifiant et les empreintes (production-mission.v1, mission-journal.v1). Le produit sert le média (registre, media_sources) ; la SPG le transfère, vérifie asset_sha256 et publie.",
+      "description": "Livrable à distribuer. S'il vient d'une mission de production inter-marques, il en cite l'identifiant et les empreintes (production-mission.v1, mission-journal.v1). Le produit nommé par le préfixe de asset_ref garde et sert le média (registre, media_sources) ; la SPG le transfère, vérifie asset_sha256 et publie. Une vidéo du studio se cite telle que GET /v1/productions la donne, sans la recopier.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -452,7 +452,7 @@
       }
     },
     {
-      "description": "En human_review, toute distribution exige une validation humaine approuvée du contenu courant.",
+      "description": "En human_review, toute distribution exige que la direction ait approuvé le contenu courant. En attente de la direction, la validation est « pending ».",
       "if": {
         "properties": {
           "review_mode": {
@@ -460,7 +460,6 @@
           },
           "status": {
             "enum": [
-              "awaiting_authorization",
               "authorized",
               "queued",
               "dispatching",

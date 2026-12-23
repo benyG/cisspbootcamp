@@ -3,12 +3,13 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
 import { isDue } from "@/lib/marketing/schedule";
-import { contentSha256, idempotencyKey, simulatedSpg, type SpgAccount } from "@/lib/publishing/spg";
-import { handPostToSpg, mediaTokenOk, parseMediaRef, pickSpgAccount, postMission, postOutcome, scheduleDecisionRef, spgPostConfig } from "@/lib/publishing/spg-post";
+import { contentSha256, idempotencyKey, type PublishingContext, simulatedSpg, type SpgAccount, type SpgClient, SpgError } from "@/lib/publishing/spg";
+import { handPostToSpg, mediaTokenOk, parseMediaRef, pickSpgAccount, postConfig, postMission, postOutcome, spgPostConfig } from "@/lib/publishing/spg-post";
 
 /** A scheduled post on a SPG-served account is handed to the SPG (18/12); nothing here reaches a network. */
 const now = new Date("2026-12-18T09:00:00Z");
 const env = { SPG_POLICY_ID: "pol-formations", SPG_POLICY_VERSION: "1.0.0", SPG_CAMPAIGNS: JSON.stringify({ cissp: "cmp-cissp-janvier", ia: "cmp-ia-janvier" }) };
+const context: PublishingContext = { policy: { policy_id: "pol-ebos", version: "2.1.0" }, campaigns: [{ campaign_id: "cmp-cissp-janvier", issuing_brand: "cissp", label: "Janvier", starts_on: "2026-12-01", ends_on: "2027-01-31" }, { campaign_id: "cmp-ia-ancienne", issuing_brand: "ia", label: "Close", starts_on: "2026-10-01", ends_on: "2026-11-30" }] };
 const config = (spgPostConfig(env) as { ok: true; config: Parameters<typeof postMission>[0]["config"] }).config;
 const accounts: SpgAccount[] = [
   { account_id: "acc-li-cissp", network: "linkedin", label: "LinkedIn (synthétique)", status: "active", mode: "delegated", brands: [{ brand_id: "cissp", formats: ["text", "image", "short_video", "document"] }] },
@@ -17,7 +18,7 @@ const accounts: SpgAccount[] = [
 const post = { id: 42, text: "La cohorte CISSP de janvier ouvre (exemple synthétique).", scheduledFor: new Date("2026-12-19T08:00:00Z") };
 
 describe("posts handed to the SPG", () => {
-  it("needs the direction's policy and campaigns, never guessed", () => {
+  it("still reads the settings an older SPG needed from the environment", () => {
     expect(spgPostConfig({}).ok).toBe(false);
     expect(spgPostConfig({ ...env, SPG_CAMPAIGNS: "{cissp" }).ok).toBe(false);
     expect(config).toEqual({ policy: { id: "pol-formations", version: "1.0.0" }, campaigns: { cissp: "cmp-cissp-janvier", ia: "cmp-ia-janvier" } });
@@ -37,12 +38,33 @@ describe("posts handed to the SPG", () => {
     expect(() => postMission({ post, brandId: "examboot", accountId: "acc-li-cissp", network: "linkedin", media: null, config, now })).toThrow(/campagne/);
   });
 
-  it("is submitted, validated with Formations' scheduling decision, once", async () => {
-    const spg = simulatedSpg(accounts);
-    const r = await handPostToSpg(spg, { post, brandId: "cissp", network: "linkedin", media: null, config, now });
+  it("is submitted once with the policy and campaign the SPG gives, then waits for the direction in EBOS", async () => {
+    const spg = simulatedSpg(accounts, {}, context);
+    const r = await handPostToSpg(spg, { post, brandId: "cissp", network: "linkedin", media: null, now });
     expect(r).toEqual({ ok: true, missionId: "pub-formations-post-42" });
-    expect(spg.held.get("pub-formations-post-42")).toMatchObject({ status: "awaiting_authorization", validation: { status: "approved", decision_ref: scheduleDecisionRef(42) } });
-    expect(await handPostToSpg(simulatedSpg(accounts), { post, brandId: "ia", network: "linkedin", media: { kind: "image", ref: "formations:image/3", sha256: "a".repeat(64), mediaType: "image/png", alt: "Visuel" }, config, now })).toMatchObject({ ok: false });
+    expect(spg.held.get("pub-formations-post-42")).toMatchObject({ status: "awaiting_authorization", campaign_id: "cmp-cissp-janvier", authorization: { policy_id: "pol-ebos", policy_version: "2.1.0" }, validation: { status: "pending" } });
+    expect(await handPostToSpg(spg, { post, brandId: "cissp", network: "linkedin", media: null, now })).toEqual(r);
+    expect(spg.held.size).toBe(1);
+    expect(await handPostToSpg(simulatedSpg(accounts, {}, context), { post, brandId: "ia", network: "linkedin", media: { kind: "image", ref: "formations:image/3", sha256: "a".repeat(64), mediaType: "image/png", alt: "Visuel" }, now })).toMatchObject({ ok: false, uncertain: false });
+  });
+
+  it("takes the one open campaign of the brand, never a guessed one", () => {
+    expect(postConfig(context, "cissp", now)).toEqual({ ok: true, config: { policy: { id: "pol-ebos", version: "2.1.0" }, campaigns: { cissp: "cmp-cissp-janvier" } } });
+    expect(postConfig(context, "ia", now)).toMatchObject({ ok: false, error: expect.stringContaining("Aucune campagne ia ouverte") });
+    const two = { ...context, campaigns: [...context.campaigns, { campaign_id: "cmp-cissp-fevrier", issuing_brand: "cissp", label: "Février", starts_on: "2026-12-10", ends_on: null }] };
+    expect(postConfig(two, "cissp", now)).toMatchObject({ ok: false, error: expect.stringContaining("Plusieurs") });
+    expect(postConfig(two, "cissp", now, env)).toMatchObject({ ok: true, config: { campaigns: { cissp: "cmp-cissp-janvier" } } });
+  });
+
+  it("follows the mission when the submission gets no answer, and never sends it another way", async () => {
+    const spg = simulatedSpg(accounts, {}, context);
+    const lost: SpgClient = { ...spg, submit: async (m) => { await spg.submit(m); throw new SpgError(0, "SPG injoignable (POST /v1/missions) : délai dépassé"); } };
+    expect(await handPostToSpg(lost, { post, brandId: "cissp", network: "linkedin", media: null, now })).toEqual({ ok: false, uncertain: true, missionId: "pub-formations-post-42", error: expect.stringContaining("injoignable") });
+    // Before the submission, a failure is certain: nothing was handed over.
+    const down: SpgClient = { ...spg, publishingContext: async () => { throw new SpgError(0, "SPG injoignable (GET /v1/publishing-context)"); } };
+    expect(await handPostToSpg(down, { post: { ...post, id: 43 }, brandId: "cissp", network: "linkedin", media: null, now })).toMatchObject({ ok: false, uncertain: false });
+    const refused: SpgClient = { ...spg, submit: async () => { throw new SpgError(422, "SPG 422 : unknown_campaign"); } };
+    expect(await handPostToSpg(refused, { post: { ...post, id: 44 }, brandId: "cissp", network: "linkedin", media: null, now })).toMatchObject({ ok: false, uncertain: false });
   });
 
   it("is published when the SPG says so, failed for good otherwise, and not scheduled twice", () => {

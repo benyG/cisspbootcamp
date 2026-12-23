@@ -1,11 +1,11 @@
 {
   "source": "benyG/services_examboot-ops",
-  "commit": "d5645d05",
+  "commit": "d329c7f7",
   "paths": {
     "contracts": "contracts/publication/"
   },
-  "note": "Copies exactes des contrats de publication EBOS, révision 4 du verrou (contrat d'API spg-api.v1 1.1.0 depuis la révision 3, routes de la console depuis la révision 4). Commit de la branche EBOS feature/spg-admin, pas encore fusionnée dans main d'EBOS : à ré-épingler sur le commit de fusion dès qu'il existe. Schémas et catalogue inchangés depuis la révision 2. Le README d'EBOS et les exemples invalides de registre, de politique, de catalogue et de résultats ne sont pas recopiés. tests/publishing-spg.test.ts vérifie chaque empreinte.",
+  "note": "Copies exactes des contrats de publication EBOS, révision 13 du verrou (spg-api.v1 1.10.0 : contexte de publication depuis la révision 5, décision prise par la SPG seule depuis la révision 12, test de raccordement depuis la révision 13), commit de main d'EBOS. Le README d'EBOS et les exemples invalides de registre, de politique, de catalogue et de résultats ne sont pas recopiés. tests/publishing-spg.test.ts vérifie chaque empreinte.",
   "lock": "publication.lock.json",
   "reuse_lock": "reuse.lock.json",
-  "branch": "feature/spg-admin"
+  "branch": "main"
 }

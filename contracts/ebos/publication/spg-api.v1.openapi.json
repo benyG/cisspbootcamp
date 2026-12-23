@@ -3,7 +3,7 @@
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
   "info": {
     "title": "SPG — Social Publishing Gateway : API de consommation",
-    "version": "1.1.0",
+    "version": "1.10.0",
     "description": "Contrat de consommation de la SPG pour ExamBoot (examboot), CTFFactory (ctffactory) et Formations (cissp, ia). Épinglé par contracts/publication/publication.lock.json (clé api). Guide : docs/publication/11-CONTRAT-CONSOMMATION-SPG.md. Tout est en JSON UTF-8 ; corps ≤ 2 Mio ; aucune réponse ne contient de jeton ni de secret."
   },
   "servers": [
@@ -88,10 +88,186 @@
         }
       }
     },
+    "/v1/publishing-context": {
+      "get": {
+        "operationId": "getPublishingContext",
+        "summary": "Politique en vigueur et campagnes des marques du client : les valeurs à citer dans une mission (authorization.policy_id, authorization.policy_version, campaign_id).",
+        "x-spg-roles": [
+          "product",
+          "mcp",
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishingContext"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          }
+        }
+      }
+    },
+    "/v1/diagnostic": {
+      "get": {
+        "operationId": "getDiagnostic",
+        "summary": "Test de raccordement du produit, lecture seule : raccordé, compatible, prêt, envoi réel, publication attestée, avec la raison et le geste à faire. Aucun fournisseur n'est appelé.",
+        "x-spg-roles": [
+          "product",
+          "mcp"
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Diagnostic"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          }
+        },
+        "parameters": [
+          {
+            "name": "revision",
+            "in": "query",
+            "required": false,
+            "description": "Révision du contrat que le produit utilise.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9999
+            }
+          }
+        ]
+      }
+    },
+    "/v1/productions": {
+      "get": {
+        "operationId": "listProductions",
+        "summary": "Livrables du studio faits pour les marques du client, du plus récent au plus ancien. Pour en publier un, recopier asset_ref, asset_sha256, media_type et production_mission_id dans source : le fichier reste au studio, la SPG l'y lit.",
+        "x-spg-roles": [
+          "product",
+          "mcp",
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Production"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          }
+        }
+      },
+      "post": {
+        "operationId": "declareProduction",
+        "summary": "Le studio déclare un livrable fait pour une marque : référence et empreinte, jamais le fichier. Idempotent ; la même référence met la fiche à jour.",
+        "x-spg-roles": [
+          "product"
+        ],
+        "responses": {
+          "201": {
+            "description": "Livrable déclaré.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Production"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "411": {
+            "$ref": "#/components/responses/E411"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "415": {
+            "$ref": "#/components/responses/E415"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductionDeclaration"
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/missions": {
       "post": {
         "operationId": "submitMission",
-        "summary": "Soumet une mission (brouillon ou attente de revue). Idempotent pour un même contenu.",
+        "summary": "Soumet une mission. awaiting_review : elle attend la direction dans EBOS (awaiting_authorization), ou part aussitôt (authorized) si la direction a donné son accord d'avance à cette marque. draft : gardée, jamais publiée. Idempotent pour un même contenu.",
         "x-spg-roles": [
           "product",
           "mcp"
@@ -247,7 +423,7 @@
     "/v1/missions/{mission_id}/validate": {
       "post": {
         "operationId": "validateMission",
-        "summary": "Validation humaine de l'empreinte exacte du contenu soumis.",
+        "summary": "Ancienne étape, gardée pour compatibilité : le produit n'a plus rien à valider depuis la révision 12. Rend la mission telle qu'elle est.",
         "x-spg-roles": [
           "product"
         ],
@@ -331,7 +507,7 @@
     "/v1/missions/{mission_id}/authorize": {
       "post": {
         "operationId": "authorizeMission",
-        "summary": "Autorisation par la direction (admission : registre, quotas, calendrier).",
+        "summary": "La direction a relu le contenu exact et autorise sa publication : la seule décision humaine.",
         "x-spg-roles": [
           "direction"
         ],
@@ -897,6 +1073,113 @@
             }
           }
         }
+      },
+      "put": {
+        "operationId": "setAccountBrands",
+        "summary": "Marques qui publient sur ce compte et leur rythme (autorisation et règle ensemble).",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "411": {
+            "$ref": "#/components/responses/E411"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "415": {
+            "$ref": "#/components/responses/E415"
+          }
+        },
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "brands",
+                  "decision_ref"
+                ],
+                "properties": {
+                  "brands": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "brand_id"
+                      ],
+                      "properties": {
+                        "brand_id": {
+                          "$ref": "#/components/schemas/Id"
+                        },
+                        "max_per_day": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "max_per_week": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "min_interval_minutes": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    },
+                    "maxItems": 10
+                  },
+                  "decision_ref": {
+                    "$ref": "#/components/schemas/DecisionRef"
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/v1/admin/accounts/{account_id}/brands/{brand_id}/revoke": {
@@ -1436,6 +1719,90 @@
         }
       }
     },
+    "/v1/admin/brands/{brand_id}/automatic": {
+      "put": {
+        "operationId": "setBrandAutomatic",
+        "summary": "Accord donné d'avance à une marque : ce que son produit valide est distribué sans autorisation unitaire de la direction. Rythme, formats, comptes et arrêt d'urgence s'appliquent toujours.",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Nouvelle version du document (registre ou politique).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocVersion"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "411": {
+            "$ref": "#/components/responses/E411"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "415": {
+            "$ref": "#/components/responses/E415"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "enabled",
+                  "decision_ref"
+                ],
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "decision_ref": {
+                    "$ref": "#/components/schemas/DecisionRef"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ]
+      }
+    },
     "/v1/admin/incidents": {
       "get": {
         "operationId": "adminIncidents",
@@ -1665,6 +2032,1938 @@
           }
         }
       }
+    },
+    "/v1/admin/settings": {
+      "get": {
+        "operationId": "adminSettings",
+        "summary": "Réglages affichés par la console : comptes, marques, rythme, campagnes, approbation, valeurs à recopier dans chaque produit, présence des clés (jamais leur valeur).",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          }
+        }
+      }
+    },
+    "/v1/admin/approve": {
+      "post": {
+        "operationId": "approveSettings",
+        "summary": "Approuve ensemble le registre et la politique en vigueur.",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "411": {
+            "$ref": "#/components/responses/E411"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "415": {
+            "$ref": "#/components/responses/E415"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "decision_ref"
+                ],
+                "properties": {
+                  "decision_ref": {
+                    "$ref": "#/components/schemas/DecisionRef"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/secrets/{name}": {
+      "put": {
+        "operationId": "putSecret",
+        "summary": "Range une clé dans le volume privé du serveur ; écriture seule, jamais relue ni journalisée.",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "411": {
+            "$ref": "#/components/responses/E411"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "415": {
+            "$ref": "#/components/responses/E415"
+          }
+        },
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "buffer_api_key",
+                "media_token_ctffactory",
+                "media_token_examboot",
+                "media_token_formations"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "value",
+                  "decision_ref"
+                ],
+                "properties": {
+                  "value": {
+                    "type": "string",
+                    "writeOnly": true,
+                    "minLength": 16,
+                    "maxLength": 4096
+                  },
+                  "decision_ref": {
+                    "$ref": "#/components/schemas/DecisionRef"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/media-tokens/{product}": {
+      "post": {
+        "operationId": "createMediaToken",
+        "summary": "Tire et range le jeton de lecture des médias d'un produit ; seule son empreinte sha256 est rendue.",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "201": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "411": {
+            "$ref": "#/components/responses/E411"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "415": {
+            "$ref": "#/components/responses/E415"
+          }
+        },
+        "parameters": [
+          {
+            "name": "product",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "decision_ref"
+                ],
+                "properties": {
+                  "decision_ref": {
+                    "$ref": "#/components/schemas/DecisionRef"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/campaigns": {
+      "post": {
+        "operationId": "createCampaign",
+        "summary": "Crée la campagne d'une marque dans le registre ; son identifiant est cité par les missions.",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "201": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "411": {
+            "$ref": "#/components/responses/E411"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "415": {
+            "$ref": "#/components/responses/E415"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "brand_id",
+                  "label",
+                  "decision_ref"
+                ],
+                "properties": {
+                  "brand_id": {
+                    "$ref": "#/components/schemas/Id"
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 80
+                  },
+                  "ends_on": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "decision_ref": {
+                    "$ref": "#/components/schemas/DecisionRef"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/buffer/channels": {
+      "get": {
+        "operationId": "bufferChannels",
+        "summary": "Comptes reliés dans Buffer (lecture chez Buffer ; ne publie rien).",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "502": {
+            "$ref": "#/components/responses/E502"
+          }
+        }
+      }
+    },
+    "/v1/admin/buffer/connection": {
+      "put": {
+        "operationId": "connectBuffer",
+        "summary": "Relie de 1 à 3 comptes Buffer à la SPG.",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "502": {
+            "$ref": "#/components/responses/E502"
+          },
+          "411": {
+            "$ref": "#/components/responses/E411"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "415": {
+            "$ref": "#/components/responses/E415"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "organization_id",
+                  "channel_ids",
+                  "decision_ref"
+                ],
+                "properties": {
+                  "organization_id": {
+                    "type": "string"
+                  },
+                  "channel_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1,
+                    "maxItems": 3,
+                    "uniqueItems": true
+                  },
+                  "decision_ref": {
+                    "$ref": "#/components/schemas/DecisionRef"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/accounts/{account_id}/paused": {
+      "put": {
+        "operationId": "pauseAccount",
+        "summary": "Met un compte en pause ou le remet en marche.",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "411": {
+            "$ref": "#/components/responses/E411"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "415": {
+            "$ref": "#/components/responses/E415"
+          }
+        },
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "paused",
+                  "decision_ref"
+                ],
+                "properties": {
+                  "paused": {
+                    "type": "boolean"
+                  },
+                  "decision_ref": {
+                    "$ref": "#/components/schemas/DecisionRef"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/clients": {
+      "get": {
+        "operationId": "adminClients",
+        "summary": "Accès des produits (sans jeton).",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createProductClient",
+        "summary": "Crée l'accès d'un produit ; le jeton n'est rendu qu'une fois.",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "201": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "411": {
+            "$ref": "#/components/responses/E411"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "415": {
+            "$ref": "#/components/responses/E415"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "product",
+                  "decision_ref"
+                ],
+                "properties": {
+                  "product": {
+                    "type": "string"
+                  },
+                  "decision_ref": {
+                    "$ref": "#/components/schemas/DecisionRef"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/clients/{client_id}/close": {
+      "post": {
+        "operationId": "closeClient",
+        "summary": "Ferme l'accès d'un produit.",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "411": {
+            "$ref": "#/components/responses/E411"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "415": {
+            "$ref": "#/components/responses/E415"
+          }
+        },
+        "parameters": [
+          {
+            "name": "client_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "decision_ref"
+                ],
+                "properties": {
+                  "decision_ref": {
+                    "$ref": "#/components/schemas/DecisionRef"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/publications": {
+      "get": {
+        "operationId": "adminPublications",
+        "summary": "Suivi : une ligne par publication et par compte, de la décision au lien public (console).",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 100
+            }
+          }
+        ]
+      }
+    },
+    "/v1/admin/plan": {
+      "put": {
+        "operationId": "applyPlan",
+        "summary": "Applique et approuve d'un seul geste le tableau relu : marques et rythme de chaque compte changé. 409 si la politique a changé depuis la lecture.",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "411": {
+            "$ref": "#/components/responses/E411"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "415": {
+            "$ref": "#/components/responses/E415"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "accounts",
+                  "policy_version",
+                  "decision_ref"
+                ],
+                "properties": {
+                  "policy_version": {
+                    "type": "string"
+                  },
+                  "accounts": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "account_id",
+                        "brands"
+                      ],
+                      "properties": {
+                        "account_id": {
+                          "$ref": "#/components/schemas/Id"
+                        },
+                        "brands": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "brand_id"
+                            ],
+                            "properties": {
+                              "brand_id": {
+                                "$ref": "#/components/schemas/Id"
+                              },
+                              "max_per_day": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "max_per_week": {
+                                "type": "integer",
+                                "minimum": 1
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "decision_ref": {
+                    "$ref": "#/components/schemas/DecisionRef"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/products": {
+      "post": {
+        "operationId": "createProduct",
+        "summary": "Ajoute un produit, avec sa campagne courante et, s'il a un site, sa source de médias.",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "201": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "411": {
+            "$ref": "#/components/responses/E411"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "415": {
+            "$ref": "#/components/responses/E415"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "color",
+                  "decision_ref"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 40
+                  },
+                  "site": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "type": "string",
+                    "pattern": "^#[0-9a-f]{6}$"
+                  },
+                  "logo": {
+                    "description": "Image PNG ou WebP en « data: », 40 Ko au plus.",
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 80000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "decision_ref": {
+                    "$ref": "#/components/schemas/DecisionRef"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/products/{product_id}": {
+      "put": {
+        "operationId": "updateProduct",
+        "summary": "Modifie un produit ajouté depuis la console.",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "411": {
+            "$ref": "#/components/responses/E411"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "415": {
+            "$ref": "#/components/responses/E415"
+          }
+        },
+        "parameters": [
+          {
+            "name": "product_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "decision_ref"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 40
+                  },
+                  "site": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "type": "string",
+                    "pattern": "^#[0-9a-f]{6}$"
+                  },
+                  "logo": {
+                    "description": "Image PNG ou WebP en « data: », 40 Ko au plus.",
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 80000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "decision_ref": {
+                    "$ref": "#/components/schemas/DecisionRef"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/products/{product_id}/archive": {
+      "post": {
+        "operationId": "archiveProduct",
+        "summary": "Retire un produit du tableau : comptes, rythme et accès ferment, l'historique reste.",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "411": {
+            "$ref": "#/components/responses/E411"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "415": {
+            "$ref": "#/components/responses/E415"
+          }
+        },
+        "parameters": [
+          {
+            "name": "product_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "decision_ref"
+                ],
+                "properties": {
+                  "decision_ref": {
+                    "$ref": "#/components/schemas/DecisionRef"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/products/{product_id}/diagnostic": {
+      "get": {
+        "operationId": "adminProductDiagnostic",
+        "summary": "Test de raccordement d'un produit, vu de la console (lecture seule).",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Diagnostic"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          }
+        },
+        "parameters": [
+          {
+            "name": "product_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/admin/products/{product_id}/connection": {
+      "post": {
+        "operationId": "prepareConnection",
+        "summary": "Crée ce qui manque au produit (campagne, jeton de médias) et un accès neuf ; rend une seule fois les lignes à coller.",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "201": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "411": {
+            "$ref": "#/components/responses/E411"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "415": {
+            "$ref": "#/components/responses/E415"
+          }
+        },
+        "parameters": [
+          {
+            "name": "product_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "decision_ref"
+                ],
+                "properties": {
+                  "decision_ref": {
+                    "$ref": "#/components/schemas/DecisionRef"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/accounts/{account_id}/disconnect": {
+      "post": {
+        "operationId": "disconnectAccount",
+        "summary": "Retire un compte : place Buffer rendue ou connexion directe effacée.",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "411": {
+            "$ref": "#/components/responses/E411"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "415": {
+            "$ref": "#/components/responses/E415"
+          }
+        },
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "decision_ref"
+                ],
+                "properties": {
+                  "decision_ref": {
+                    "$ref": "#/components/schemas/DecisionRef"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/products/{product_id}/restore": {
+      "post": {
+        "operationId": "restoreProduct",
+        "summary": "Remet un produit retiré, sans réseau ni accès.",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "411": {
+            "$ref": "#/components/responses/E411"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "415": {
+            "$ref": "#/components/responses/E415"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "decision_ref"
+                ],
+                "properties": {
+                  "decision_ref": {
+                    "$ref": "#/components/schemas/DecisionRef"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "product_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/admin/apps/{app}": {
+      "put": {
+        "operationId": "putNetworkApp",
+        "summary": "Enregistre les clés de l'application créée chez un réseau (écriture seule).",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "411": {
+            "$ref": "#/components/responses/E411"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "415": {
+            "$ref": "#/components/responses/E415"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "client_id",
+                  "client_secret",
+                  "decision_ref"
+                ],
+                "properties": {
+                  "client_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  },
+                  "client_secret": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  },
+                  "decision_ref": {
+                    "$ref": "#/components/schemas/DecisionRef"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "app",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/admin/apps/{app}/start": {
+      "post": {
+        "operationId": "startNetworkConnection",
+        "summary": "Adresse de connexion chez le réseau, valable dix minutes.",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "411": {
+            "$ref": "#/components/responses/E411"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "415": {
+            "$ref": "#/components/responses/E415"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "network"
+                ],
+                "properties": {
+                  "network": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "app",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/admin/connections/finish": {
+      "post": {
+        "operationId": "finishNetworkConnection",
+        "summary": "Retour du réseau : comptes gérés (sans jeton), nouvelle adresse à ouvrir, ou raison donnée par le réseau.",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "502": {
+            "$ref": "#/components/responses/E502"
+          },
+          "411": {
+            "$ref": "#/components/responses/E411"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "415": {
+            "$ref": "#/components/responses/E415"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "state"
+                ],
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  },
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  },
+                  "error": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "error_description": {
+                    "type": "string",
+                    "maxLength": 4096
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/connections": {
+      "put": {
+        "operationId": "connectNetworkAccounts",
+        "summary": "Relie directement les comptes choisis, sans Buffer.",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "502": {
+            "$ref": "#/components/responses/E502"
+          },
+          "411": {
+            "$ref": "#/components/responses/E411"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "415": {
+            "$ref": "#/components/responses/E415"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "ticket",
+                  "external_ids",
+                  "decision_ref"
+                ],
+                "properties": {
+                  "ticket": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  },
+                  "external_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1,
+                    "uniqueItems": true
+                  },
+                  "visibility": {
+                    "enum": [
+                      "public",
+                      "unlisted",
+                      "private"
+                    ]
+                  },
+                  "decision_ref": {
+                    "$ref": "#/components/schemas/DecisionRef"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/missions/{mission_id}/picture": {
+      "get": {
+        "operationId": "missionPicture",
+        "summary": "Image jointe à une publication, lue chez le produit et contrôlée par son empreinte (console, « À autoriser »).",
+        "x-spg-roles": [
+          "direction"
+        ],
+        "parameters": [
+          {
+            "name": "mission_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Octets exacts de l'image.",
+            "content": {
+              "image/png": {},
+              "image/jpeg": {}
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1838,6 +4137,68 @@
           }
         }
       },
+      "PublishingContext": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "policy",
+          "campaigns"
+        ],
+        "properties": {
+          "policy": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "policy_id",
+              "version"
+            ],
+            "properties": {
+              "policy_id": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              }
+            }
+          },
+          "campaigns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "campaign_id",
+                "issuing_brand",
+                "label",
+                "starts_on",
+                "ends_on"
+              ],
+              "properties": {
+                "campaign_id": {
+                  "type": "string"
+                },
+                "issuing_brand": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "starts_on": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "ends_on": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date"
+                }
+              }
+            }
+          }
+        }
+      },
       "Health": {
         "type": "object",
         "required": [
@@ -1908,6 +4269,257 @@
             "items": {
               "$ref": "#/components/schemas/Issue"
             }
+          }
+        }
+      },
+      "ProductionDeclaration": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "asset_ref",
+          "asset_sha256",
+          "media_type",
+          "brand_id",
+          "title"
+        ],
+        "properties": {
+          "asset_ref": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "« <produit qui garde le fichier>:<chemin> », par exemple formations:animation/42. Jamais une adresse."
+          },
+          "asset_sha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "media_type": {
+            "enum": [
+              "video/mp4",
+              "image/png",
+              "image/jpeg",
+              "application/pdf"
+            ]
+          },
+          "brand_id": {
+            "type": "string",
+            "description": "Marque pour laquelle le livrable est fait : seul son produit le voit et peut le publier."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 1000,
+            "description": "Ce que montre le livrable."
+          },
+          "production_mission_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80
+          },
+          "view_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 300,
+            "description": "Page du studio où la direction regarde la vidéo avec sa propre connexion : https, sur le site déclaré dans media_sources, sans requête ni fragment."
+          }
+        }
+      },
+      "Production": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "studio",
+          "asset_ref",
+          "asset_sha256",
+          "media_type",
+          "brand_id",
+          "title",
+          "description",
+          "production_mission_id",
+          "view_url",
+          "declared_at"
+        ],
+        "properties": {
+          "studio": {
+            "type": "string",
+            "description": "Produit qui garde et sert le fichier."
+          },
+          "asset_ref": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "« <produit qui garde le fichier>:<chemin> », par exemple formations:animation/42. Jamais une adresse."
+          },
+          "asset_sha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "media_type": {
+            "enum": [
+              "video/mp4",
+              "image/png",
+              "image/jpeg",
+              "application/pdf"
+            ]
+          },
+          "brand_id": {
+            "type": "string",
+            "description": "Marque pour laquelle le livrable est fait : seul son produit le voit et peut le publier."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 1000,
+            "description": "Ce que montre le livrable."
+          },
+          "production_mission_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80
+          },
+          "view_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 300,
+            "description": "Page du studio où la direction regarde la vidéo avec sa propre connexion : https, sur le site déclaré dans media_sources, sans requête ni fragment."
+          },
+          "declared_at": {
+            "type": "string"
+          }
+        }
+      },
+      "Diagnostic": {
+        "type": "object",
+        "description": "Des champs peuvent s'ajouter. Raccordé, prêt et publié sont trois choses différentes.",
+        "required": [
+          "checked_at",
+          "product",
+          "brands",
+          "contract",
+          "steps",
+          "brand_settings",
+          "accounts",
+          "media",
+          "queue"
+        ],
+        "properties": {
+          "checked_at": {
+            "type": "string"
+          },
+          "product": {
+            "type": "string"
+          },
+          "brands": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "contract": {
+            "type": "object",
+            "required": [
+              "api",
+              "revision",
+              "pinned"
+            ]
+          },
+          "steps": {
+            "type": "object",
+            "required": [
+              "connected",
+              "compatible",
+              "ready",
+              "sending",
+              "published"
+            ],
+            "additionalProperties": {
+              "type": "object",
+              "required": [
+                "ok",
+                "message",
+                "action"
+              ],
+              "properties": {
+                "ok": {
+                  "type": "boolean"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "action": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "brand_settings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "brand_id",
+                "campaign_id",
+                "policy_id",
+                "policy_version",
+                "without_approval"
+              ]
+            }
+          },
+          "accounts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "brand_id",
+                "account_id",
+                "network",
+                "label",
+                "formats",
+                "ready",
+                "reason",
+                "sending",
+                "sending_reason"
+              ]
+            }
+          },
+          "media": {
+            "type": "object",
+            "required": [
+              "ok",
+              "base_url",
+              "open",
+              "reason",
+              "action"
+            ]
+          },
+          "queue": {
+            "type": "object",
+            "required": [
+              "waiting",
+              "uncertain",
+              "failed"
+            ]
           }
         }
       }
@@ -2005,6 +4617,16 @@
       },
       "E500": {
         "description": "Erreur interne (sans détail).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E502": {
+        "description": "Service extérieur injoignable (Buffer).",
         "content": {
           "application/json": {
             "schema": {

@@ -1,7 +1,7 @@
 import { listBrands } from "@/lib/brands/server";
 import { prisma } from "@/lib/db";
 
-import { type GrantState, NETWORK_NAME, type PublishingMode, type PublishingNetwork, type RegistrySources, deriveAccounts, emitDecision, ownerLabel } from "./registry";
+import { type GrantState, MODE_LABEL, NETWORK_NAME, type PublishingMode, type PublishingNetwork, type RegistrySources, deriveAccounts, emitDecision, ownerLabel } from "./registry";
 
 /**
  * The registry, step 1: mirrored from the accounts already connected
@@ -72,6 +72,33 @@ export async function registry(sync = true): Promise<RegistryView[]> {
       brands: brandIds.map((brandId) => ({ brandId, ...emitDecision(account, brandId, grants) })),
     };
   });
+}
+
+/** The two choices offered to the direction: this application publishes, or EBOS (the SPG) does. Never both. */
+export const CHOSEN_MODES = ["local", "delegated"] as const;
+export type ChosenMode = (typeof CHOSEN_MODES)[number];
+
+/**
+ * The direction entrusts an account to EBOS, or takes it back. From then on
+ * the port routes every publication on it to that one authority: a delegated
+ * account is never published here, even if the SPG does not answer; posts
+ * already handed to the SPG stay with it. Journaled, with who decided.
+ */
+export async function setAccountMode(accountId: number, mode: ChosenMode, decidedBy: string, opts: { spgConnected: boolean }): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
+  const account = await prisma.publishingAccount.findUnique({ where: { id: accountId }, select: { ref: true, network: true, displayName: true, mode: true } });
+  if (!account) return { ok: false, error: "Compte inconnu." };
+  if (account.mode === mode) return { ok: false, error: "Ce compte est déjà dans ce mode." };
+  if (mode === "delegated" && !opts.spgConnected) return { ok: false, error: "La SPG n'est pas raccordée (SPG_URL, SPG_TOKEN) : ce compte ne peut pas lui être confié." };
+  const changed = await prisma.publishingAccount.updateMany({ where: { id: accountId, mode: account.mode }, data: { mode } });
+  if (!changed.count) return { ok: false, error: "Le compte vient de changer : rechargez la page." };
+  await prisma.actionLog.create({ data: { type: "publishing_mode_changed", payload: { account: account.ref, from: account.mode, to: mode, by: decidedBy } } });
+  const name = `${NETWORK_NAME[account.network as PublishingNetwork] ?? account.network} « ${account.displayName} »`;
+  return {
+    ok: true,
+    message: mode === "delegated"
+      ? `${name} est confié à EBOS : ses prochaines publications attendent votre accord dans EBOS, et cette application n'y publie plus.`
+      : `${name} est de nouveau publié par cette application (${MODE_LABEL.local}). Les publications déjà confiées à EBOS y restent.`,
+  };
 }
 
 /** Ben grants or refuses a brand the use of an account it does not own. Journaled. */
