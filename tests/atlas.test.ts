@@ -4,6 +4,7 @@ import { ACCESS_ROOMS } from "@/lib/atlas/access-a";
 import { type Request, MODEL_ORDER, decide } from "@/lib/atlas/decision";
 import { ATLAS_PATH, DEPARTMENTS, JOURNEYS, STAKEHOLDERS, department, notion, notionHome, notions, rooms, searchEntries } from "@/lib/atlas";
 import { search } from "@/lib/atlas/search";
+import { pageGroup } from "@/lib/ga4/shared";
 import { isPublicPath } from "@/lib/public-address";
 
 /** The programme page: every door leads somewhere, every sheet is complete. */
@@ -70,7 +71,7 @@ describe("les histoires et la recherche", () => {
     expect(search(searchEntries(), query).map((r) => r.href)).toContain(`${ATLAS_PATH}/acces/${id}`);
   });
   it("chaque adresse est déclarée publique, et une valeur inconnue ne l'est pas", () => {
-    for (const e of searchEntries()) expect(isPublicPath(e.href), e.href).toBe(true);
+    for (const e of searchEntries()) { expect(isPublicPath(e.href), e.href).toBe(true); expect(pageGroup(e.href), e.href).toBe("programme"); }
     expect(isPublicPath(`${ATLAS_PATH}/Zx9_kQ-2bTn7Yw4LmR8sVd1`)).toBe(false);
   });
 });

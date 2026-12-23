@@ -57,6 +57,7 @@ const PAGES: ReadonlyArray<[RegExp, string]> = [
   [/^(\/ia)?\/rdv$|^\/rdv\/conseil$/, "booking"],
   [/^(\/ia|\/demarrer)?\/inscription$|^\/inscription\/merci$/, "checkout"],
   [/^(\/ia)?\/blog(\/[a-z0-9-]{1,200})?$/, "blog"],
+  [/^\/programme-cissp(\/(gouvernance|actifs|architecture|reseau|acces|evaluation|operations|logiciel|parcours)(\/[a-z-]{1,40})?)?$/, "programme"],
   [/^\/confidentialite$/, "legal"],
 ];
 
