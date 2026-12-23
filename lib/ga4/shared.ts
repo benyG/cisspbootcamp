@@ -32,8 +32,15 @@ export function measurementIds(env: Env = process.env): GaIds {
   return { ...(cissp ? { cissp } : {}), ...(ia ? { ia } : {}) };
 }
 
-/** What the browser needs to know about the site, given by the public layout. */
-export type GaSite = { ids: GaIds; appUrl: string; iaDomain: string | null };
+/**
+ * Must a visitor say yes before being measured? Yes, unless GA4_ASK_CONSENT is
+ * "0": decided by the direction on 23/12/2026, until the question is put up.
+ * A refusal, or a browser sending Global Privacy Control, always counts.
+ */
+export const asksFirst = (env: Env = process.env): boolean => env.GA4_ASK_CONSENT?.trim() !== "0";
+
+/** What the browser needs to know about the site, given by the public layout. `ask`: nothing before a yes. */
+export type GaSite = { ids: GaIds; ask: boolean; appUrl: string; iaDomain: string | null };
 
 /**
  * The public pages measured, by their path in app/(public), and their GA4
@@ -110,10 +117,12 @@ export function cleanReferrer(referrer: string): string {
 
 /**
  * The visitor's two random GA ids, "client|session", from their cookies.
- * Null unless they accepted, and when the browser sends Global Privacy Control.
+ * Null after a refusal, without a yes when one is asked for, and when the
+ * browser sends Global Privacy Control.
  */
-export function visitFrom(cookie: (name: string) => string | undefined, gpc: string | null, id: string): string | null {
-  if (cookie(CONSENT_COOKIE) !== GRANTED || gpc === "1") return null;
+export function visitFrom(cookie: (name: string) => string | undefined, gpc: string | null, id: string, ask = true): string | null {
+  const answer = cookie(CONSENT_COOKIE) || (ask ? DENIED : GRANTED);
+  if (answer !== GRANTED || gpc === "1") return null;
   const client = /^GA\d\.[\d-]+\.(\d{1,20}\.\d{1,20})$/.exec(cookie("_ga") ?? "")?.[1];
   if (!client) return null;
   // GS1.1.<session>.<n>… or GS2.1.s<session>$o<n>…

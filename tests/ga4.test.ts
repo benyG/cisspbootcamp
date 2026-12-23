@@ -3,12 +3,12 @@ import { join, relative, sep } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { type GaSite, cleanReferrer, cleanUrl, hasPrivateQuery, measuredPage, measurementIds, pageGroup, visitFrom } from "@/lib/ga4/shared";
+import { type GaSite, cleanReferrer, cleanUrl, hasPrivateQuery, asksFirst, measuredPage, measurementIds, pageGroup, visitFrom } from "@/lib/ga4/shared";
 
 /** Google Analytics 4 — docs/GOOGLE-ANALYTICS.md: what may be measured, and what an address may say. */
 
 const ID = { NEXT_PUBLIC_GA4_ID_CISSP: "G-CISSP00001", NEXT_PUBLIC_GA4_ID_IA: "G-BATIA00001" };
-const site: GaSite = { ids: { cissp: "G-CISSP00001", ia: "G-BATIA00001" }, appUrl: "https://www.example.test", iaDomain: "ia.example" };
+const site: GaSite = { ids: { cissp: "G-CISSP00001", ia: "G-BATIA00001" }, ask: true, appUrl: "https://www.example.test", iaDomain: "ia.example" };
 const brand = (url: string, s = site) => measuredPage(new URL(url), s)?.brand ?? null;
 
 describe("réglages", () => {
@@ -21,6 +21,13 @@ describe("réglages", () => {
 
   it("un identifiant mal saisi est ignoré, l'autre marque reste mesurée", () => {
     expect(measurementIds({ ...ID, NEXT_PUBLIC_GA4_ID_IA: "UA-12345-1", VERCEL_ENV: "production" })).toEqual({ cissp: "G-CISSP00001" });
+  });
+});
+
+describe("la question", () => {
+  it("est posée, sauf réglage exprès", () => {
+    for (const GA4_ASK_CONSENT of [undefined, "", "1", "non"]) expect(asksFirst({ GA4_ASK_CONSENT })).toBe(true);
+    expect(asksFirst({ GA4_ASK_CONSENT: "0" })).toBe(false);
   });
 });
 
@@ -102,5 +109,11 @@ describe("les identifiants du visiteur", () => {
     expect(visitFrom(jar({ cb_consent: "denied" }), null, "G-CISSP00001")).toBeNull();
     expect(visitFrom(jar(), "1", "G-CISSP00001")).toBeNull();
     expect(visitFrom(jar({ _ga: "n'importe quoi" }), null, "G-CISSP00001")).toBeNull();
+  });
+
+  it("sans question posée, seuls un refus et Global Privacy Control les retiennent", () => {
+    expect(visitFrom(jar({ cb_consent: "" }), null, "G-CISSP00001", false)).toBe("111222333.1700000000|1700000100");
+    expect(visitFrom(jar({ cb_consent: "denied" }), null, "G-CISSP00001", false)).toBeNull();
+    expect(visitFrom(jar({ cb_consent: "" }), "1", "G-CISSP00001", false)).toBeNull();
   });
 });
