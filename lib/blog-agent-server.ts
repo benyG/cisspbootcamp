@@ -74,7 +74,6 @@ export type AgentResult = {
   already?: boolean;
 };
 
-/** `now` is the caller's clock, never the machine's: « online » is judged at the same instant as the rest of the call. */
 async function resultOf(post: BlogPost, actor: Actor, report: CheckReport | null, extra: Partial<AgentResult> = {}, now = new Date()): Promise<AgentResult> {
   const { origin } = await originOf(post.site as BlogSite);
   return {
@@ -82,6 +81,7 @@ async function resultOf(post: BlogPost, actor: Actor, report: CheckReport | null
     site: post.site as BlogSite,
     title: post.title,
     status: post.status,
+    // The caller's clock, not the machine's: a post scheduled for later is not online yet.
     online: isOnline(post, now),
     url: `${origin}${blogPath(post.site as BlogSite, post.slug)}`,
     publishAt: post.publishAt?.toISOString() ?? null,
@@ -210,6 +210,7 @@ export async function unpublishAsAgent(actor: Actor, id: number, now = new Date(
   const updated = await prisma.blogPost.update({ where: { id }, data: { status: "draft", publishAt: null } });
   await recordRevision(updated, "unpublish", actor);
   refreshBlog(site, updated.slug);
+  void now;
   return resultOf(updated, actor, null, {}, now);
 }
 

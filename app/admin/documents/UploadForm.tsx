@@ -9,7 +9,7 @@ import type { ProgramCode } from "@/lib/programs";
 
 import { registerDocument } from "./actions";
 
-type Props = { programs: Array<{ code: string; name: string }>; audience?: "participants" | "internal" };
+type Props = { programs: Array<{ code: string; name: string }>; audience?: "participants" | "internal" | "commercial" };
 
 /**
  * The browser sends the file directly to private storage, with a progress

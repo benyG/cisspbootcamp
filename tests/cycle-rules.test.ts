@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import { CYCLE_JSON_SCHEMA, type CycleOutput, MAX_PLAN_ITEMS, cycleDay, cycleOutputSchema, cycleWeekKey, fitCycleOutput, latest, normalizeCycle, progressOf, resolveCycleSettings, resolveStrategy, schemaIssues } from "@/lib/cycle/rules";
 
-const item = (over: Partial<CycleOutput["plan"][number]>): CycleOutput["plan"][number] => ({ day: 0, title: "Post", kind: "post", audience: "cert", channel: "linkedin", objectiveKeys: ["a1"], autonomy: "agent", priority: 2, details: "", topic: "Le réflexe du manager", media: "photo", ...over });
+const item = (over: Partial<CycleOutput["plan"][number]>): CycleOutput["plan"][number] => ({ day: 0, title: "Post", kind: "post", audience: "cert", channel: "linkedin", objectiveKeys: ["a1"], autonomy: "agent", priority: 2, details: "", topic: "Le réflexe du manager", media: "photo", cta: "", kpi: "", costUsd: 0, missionId: "", ...over });
 const output = (plan: CycleOutput["plan"], objectives: CycleOutput["objectives"] = [{ key: "a1", title: "Analyses", metric: "analyses", target: 12, why: "Remplir janvier" }]): CycleOutput => ({
   summary: "La semaine",
   objectives,
   strategy: { diagnosis: "d", priorities: [], channels: [], contentMix: "", budget: "0", risks: [] },
   communication: { keyMessage: "k", themes: [] },
+  sources: [],
+  baseline: [],
+  hypotheses: [],
   plan,
 });
 

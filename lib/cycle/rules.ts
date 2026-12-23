@@ -144,6 +144,8 @@ export const CHANNELS = ["linkedin", "facebook", "instagram", "whatsapp_status",
 export const AUDIENCES = ["cert", "ia"] as const;
 
 export const MAX_OBJECTIVES = 5;
+export const MAX_SOURCES = 8;
+const brandStrategy = z.object({ goal: z.string().max(300), audience: z.string().max(200), message: z.string().max(300) });
 export const MAX_PLAN_ITEMS = 20;
 
 export const cycleOutputSchema = z.object({
@@ -170,6 +172,14 @@ export const cycleOutputSchema = z.object({
     keyMessage: z.string().max(400),
     themes: z.array(z.string().max(160)).max(6),
   }),
+  /** MKT-R01 (19/12/2026): the independent sources the cycle actually used, by their names in SOURCES. */
+  sources: z.array(z.string().max(40)).max(MAX_SOURCES).default([]),
+  /** The starting point: a measured value per indicator, with the source it was read in. */
+  baseline: z.array(z.object({ metric: z.string().max(80), value: z.number(), source: z.string().max(40) })).max(8).default([]),
+  /** What the week tests, how, and the indicator that settles it. */
+  hypotheses: z.array(z.object({ text: z.string().max(300), test: z.string().max(300), metric: z.string().max(80) })).max(4).default([]),
+  /** One strategy per brand: never one message for both. */
+  brands: z.object({ cert: brandStrategy, ia: brandStrategy }).optional(),
   plan: z.array(z.object({
     /** 0 = Monday … 6 = Sunday. */
     day: z.number().int().min(0).max(6),
@@ -186,11 +196,16 @@ export const cycleOutputSchema = z.object({
     topic: z.string().max(240),
     /** For a post: the visual it goes out with (lot 6), the strategist's editorial choice; « none » for the other actions. */
     media: z.enum(PLAN_MEDIA).default("none"),
+    /** MKT-R01: what the reader is asked to do, the indicator that measures it, the planned cost (USD, 0 = none), the EBOS mission served. */
+    cta: z.string().max(200).default(""),
+    kpi: z.string().max(120).default(""),
+    costUsd: z.number().int().min(0).max(100_000).default(0),
+    missionId: z.string().max(40).default(""),
   })).max(MAX_PLAN_ITEMS),
 });
 export type CycleOutput = z.infer<typeof cycleOutputSchema>;
 /** A plan item as stored; `media` is absent on cycles written before lot 6. */
-export type PlanItem = Omit<CycleOutput["plan"][number], "media"> & { media?: CycleOutput["plan"][number]["media"]; id: string; status: PlanStatus; postIds?: number[]; note?: string };
+export type PlanItem = Omit<CycleOutput["plan"][number], "media" | "cta" | "kpi" | "costUsd" | "missionId"> & Partial<Pick<CycleOutput["plan"][number], "media" | "cta" | "kpi" | "costUsd" | "missionId">> & { id: string; status: PlanStatus; postIds?: number[]; note?: string };
 export const PLAN_STATUSES = ["planned", "drafted", "requested", "done", "waiting_ben", "skipped", "failed"] as const;
 export type PlanStatus = (typeof PLAN_STATUSES)[number];
 export const PLAN_STATUS_LABEL: Record<PlanStatus, string> = { planned: "Prévu", drafted: "Contenu prêt (brouillon)", requested: "Demande faite (en validation)", done: "Fait", waiting_ben: "À vous", skipped: "Abandonné", failed: "Échec" };
@@ -265,7 +280,7 @@ export function schemaIssues(error: z.ZodError): string {
 export const CYCLE_JSON_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["summary", "objectives", "strategy", "communication", "plan"],
+  required: ["summary", "objectives", "strategy", "communication", "sources", "baseline", "hypotheses", "brands", "plan"],
   properties: {
     summary: { type: "string" },
     objectives: {
@@ -289,12 +304,27 @@ export const CYCLE_JSON_SCHEMA = {
       required: ["keyMessage", "themes"],
       properties: { keyMessage: { type: "string" }, themes: { type: "array", items: { type: "string" } } },
     },
+    sources: { type: "array", items: { type: "string" } },
+    baseline: {
+      type: "array",
+      items: { type: "object", additionalProperties: false, required: ["metric", "value", "source"], properties: { metric: { type: "string" }, value: { type: "number" }, source: { type: "string" } } },
+    },
+    hypotheses: {
+      type: "array",
+      items: { type: "object", additionalProperties: false, required: ["text", "test", "metric"], properties: { text: { type: "string" }, test: { type: "string" }, metric: { type: "string" } } },
+    },
+    brands: {
+      type: "object",
+      additionalProperties: false,
+      required: ["cert", "ia"],
+      properties: Object.fromEntries((["cert", "ia"] as const).map((b) => [b, { type: "object", additionalProperties: false, required: ["goal", "audience", "message"], properties: { goal: { type: "string" }, audience: { type: "string" }, message: { type: "string" } } }])),
+    },
     plan: {
       type: "array",
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["day", "title", "kind", "audience", "channel", "objectiveKeys", "autonomy", "priority", "details", "topic", "media"],
+        required: ["day", "title", "kind", "audience", "channel", "objectiveKeys", "autonomy", "priority", "details", "topic", "media", "cta", "kpi", "costUsd", "missionId"],
         properties: {
           day: { type: "integer" },
           title: { type: "string" },
@@ -307,6 +337,10 @@ export const CYCLE_JSON_SCHEMA = {
           details: { type: "string" },
           topic: { type: "string" },
           media: { type: "string", enum: PLAN_MEDIA },
+          cta: { type: "string" },
+          kpi: { type: "string" },
+          costUsd: { type: "integer" },
+          missionId: { type: "string" },
         },
       },
     },
@@ -319,7 +353,14 @@ export const CYCLE_JSON_SCHEMA = {
  * a starting status. Anything that touches money or a price is Ben's,
  * whatever the model said.
  */
-export function normalizeCycle(output: CycleOutput, curve: CycleOutput["objectives"] = []): { output: CycleOutput; plan: PlanItem[] } {
+export type CycleContext = {
+  /** The names of the SOURCES given to the model that held data: anything else is dropped. */
+  sources?: readonly string[];
+  /** The open EBOS missions per audience: a plan item may only serve one of its own brand. */
+  missions?: Partial<Record<(typeof AUDIENCES)[number], readonly string[]>>;
+};
+
+export function normalizeCycle(output: CycleOutput, curve: CycleOutput["objectives"] = [], ctx: CycleContext = {}): { output: CycleOutput; plan: PlanItem[] } {
   const seen = new Set<string>(curve.map((o) => o.key));
   // The cohorts' seats are the code's objectives (curveObjectives): the model's own are dropped, the code's come first.
   const objectives = [
@@ -337,13 +378,19 @@ export function normalizeCycle(output: CycleOutput, curve: CycleOutput["objectiv
     .map((p) => ({
       ...p,
       objectiveKeys: p.objectiveKeys.map((k) => k.trim().toLowerCase()).filter((k) => keys.has(k)),
-      autonomy: p.kind === "ads" || money.test(`${p.title} ${p.details}`) ? ("ben" as const) : p.autonomy,
+      autonomy: p.kind === "ads" || (p.costUsd ?? 0) > 0 || money.test(`${p.title} ${p.details}`) ? ("ben" as const) : p.autonomy,
+      // A mission of the other brand, or one EBOS never sent, is not claimed.
+      missionId: p.missionId && ctx.missions?.[p.audience]?.includes(p.missionId) ? p.missionId : "",
       // Every post is illustrated (Ben, 08/12): a post without a chosen visual gets a photo; an animation item is a video.
       media: p.kind === "animation" ? ("animation" as const) : p.kind === "post" ? (p.media === "none" ? ("photo" as const) : p.media) : ("none" as const),
     }))
     .sort((a, b) => a.day - b.day || a.priority - b.priority);
   const plan: PlanItem[] = items.map((p, i) => ({ ...p, id: `p${i + 1}`, status: p.autonomy === "ben" ? "waiting_ben" : "planned" }));
-  return { output: { ...output, objectives, plan: items }, plan };
+  // Only the sources that were really given, with data, are cited; a baseline value without one is dropped.
+  const known = ctx.sources ? new Set(ctx.sources) : null;
+  const sources = [...new Set(output.sources ?? [])].filter((s) => !known || known.has(s));
+  const baseline = (output.baseline ?? []).filter((b) => Number.isFinite(b.value) && (!known || known.has(b.source)));
+  return { output: { ...output, objectives, plan: items, sources, baseline, hypotheses: output.hypotheses ?? [] }, plan };
 }
 
 // --- Progress --------------------------------------------------------------------

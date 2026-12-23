@@ -18,6 +18,7 @@ import { autoAttemptAllowed, clearAutoFailures, pausedMessage, recordAutoFailure
 import { acquireLease, releaseLease } from "@/lib/leases";
 
 import { measureWeek } from "./measure";
+import { BASE_SOURCES, cycleSources, sourcesForPrompt } from "./sources-server";
 import { loadMemory } from "./memory-server";
 import { type CycleReport, memoryForPrompt } from "./report";
 import {
@@ -93,6 +94,13 @@ Plan (${MAX_PLAN_ITEMS} actions au plus, du lundi = 0 au dimanche = 6) :
 Communication : le message clé de la semaine et 3 à 6 thèmes ; les posts du plan les déclinent.
 
 Visuel de chaque post (media) : aucun post ne part sans visuel. C'est un choix éditorial : « photo » (photo de marque avec un titre, pour une idée forte en une image) « animation » (vidéo animée de 15 à 30 secondes avec voix off, musique et bruitages, pour un raisonnement en étapes, une comparaison, un avant/après, une matrice) ou « carousel » (sur LinkedIn seulement : un document de 4 à 8 pages qu'on fait défiler, pour une méthode ou une liste à garder). Appuie-toi sur CE QUI RAMÈNE DES PROSPECTS par support et sur la MÉMOIRE ; varie les supports sur la semaine. « none » pour les actions qui ne sont pas des posts.
+
+Analyse (MKT-R01) :
+- « sources » : les noms des sources réellement utilisées, pris dans la liste fournie (photo_semaine, resultats_posts_90j, cycle_precedent, cadre_ben et les SOURCES INDÉPENDANTES qui ont des données). Au moins deux sources indépendantes quand elles existent ; jamais une source sans données.
+- « baseline » : le point de départ, un chiffre réel par indicateur suivi, avec la source où il est lu. Aucun chiffre sans source ; si un indicateur n'est pas mesuré, ne l'invente pas (ni zéro).
+- « hypotheses » : au plus 4 hypothèses que la semaine teste, comment, et l'indicateur qui tranche.
+- « brands » : une stratégie par marque, jamais un message commun. cert = CISSP et CC (Ben, cohortes de certification) ; ia = Bâtisseur IA (dirigeants et équipes, entreprises ; ne nomme pas Ben).
+- Plan : pour chaque action, « cta » (ce qu'on demande au lecteur, avec le lien de la marque), « kpi » (l'indicateur qui la mesure), « costUsd » (0 sans dépense ; toute dépense est à Ben) et « missionId » (l'identifiant d'une mission EBOS ouverte de la même marque qu'elle sert, sinon vide). Les missions et la Veille orientent, sans obliger à produire tous les formats : choisis ceux que les chiffres justifient.
 
 Règles non négociables :
 - Aucun chiffre inventé : tout chiffre que tu écris vient des données fournies.
@@ -278,6 +286,8 @@ async function writeCycle(weekKey: string, now: Date, current: Exclude<CycleMode
   if (!gate.ok) return { ok: false, error: gate.error };
 
   const [stored, snapshot, works, previous, memory, curve, ads] = await Promise.all([loadStrategy(), buildSnapshot(now), whatWorks(now), previousCycle(weekKey), loadMemory(), curveCohorts(now).then(curveObjectives), loadAdBudget(now).catch(() => null)]);
+  // Independent sources (MKT-R01): EBOS missions, Veille and shared SEO, per brand. Free reads; each says when it is empty.
+  const sources = await cycleSources().catch(() => ({ list: [], missions: { cert: [], ia: [] } }));
   // One ad budget (audit, 10/12): the week's comes from the cohorts' campaign budgets, not from a figure typed apart.
   const frame = { ...stored, adsBudgetUsd: ads?.weeklyUsd ?? 0 };
   const prompt = [
@@ -296,6 +306,8 @@ async function writeCycle(weekKey: string, now: Date, current: Exclude<CycleMode
     previous ? `CYCLE PRÉCÉDENT (JSON) :\n${JSON.stringify(previous, null, 1)}` : "CYCLE PRÉCÉDENT : aucun, c'est le premier cycle.",
     "",
     memoryForPrompt(memory),
+    "",
+    sourcesForPrompt(sources),
     "",
     "Écris le cycle de la semaine.",
   ].join("\n");
@@ -332,7 +344,7 @@ async function writeCycle(weekKey: string, now: Date, current: Exclude<CycleMode
     return { ok: false, error: "L'écriture du cycle a échoué. Réessayez." };
   }
 
-  const clean = normalizeCycle(output, curve);
+  const clean = normalizeCycle(output, curve, { sources: [...BASE_SOURCES, ...sources.list.filter((s) => s.available).map((s) => s.name)], missions: sources.missions });
   const measurements: Measurements = { [now.toISOString().slice(0, 10)]: await measureWeek(weekKey, now, cohortIdsOf(clean.output.objectives)) };
   const data = {
     mode: current,
