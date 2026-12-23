@@ -24,6 +24,8 @@ const PUBLIC_PATHS: readonly RegExp[] = [
   /^\/guide$/,
   /^\/fiches$/,
   /^\/confidentialite$/,
+  // Known departments only: any other value could be a token.
+  /^\/programme-cissp(\/(gouvernance|actifs|architecture|reseau|acces|evaluation|operations|logiciel|parcours)(\/[a-z-]{1,40})?)?$/,
 ];
 
 const CAMPAIGN = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"];
