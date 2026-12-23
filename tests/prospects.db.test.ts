@@ -13,7 +13,7 @@ describe.skipIf(!enabled)("prospection B2B sur base réelle", async () => {
   const { prisma } = await import("@/lib/db");
   const s = await import("@/lib/prospects/server");
   const PDF = Buffer.from("%PDF-1.4 plaquette de test");
-  const sent: Array<{ to: string; subject: string; text: string; headers?: Record<string, string>; attachments?: Array<{ filename: string; content: Buffer }>; idempotencyKey?: string }> = [];
+  const sent: Array<{ to: string; subject: string; text: string; headers?: Record<string, string>; attachments?: Array<{ filename: string; content: Buffer }>; idempotencyKey?: string; fromName?: string; html?: string }> = [];
   const fakeSend = (async (m: (typeof sent)[number]) => {
     sent.push(m);
     return { sent: true, id: `re_test_${sent.length}` };
