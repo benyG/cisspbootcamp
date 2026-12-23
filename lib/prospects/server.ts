@@ -180,6 +180,24 @@ export function fingerprintOf(p: Parameters<typeof composeEmail>[0]): string {
   return emailFingerprint({ to: m.to, subject: m.subject, body: m.body, attachments: m.attachments });
 }
 
+/** What Ben reads in the request, and its fingerprint (the tool and Ben's edit share it). */
+export function prospectEmailLines(p: Parameters<typeof composeEmail>[0] & { id: number; organization: string; country: string; score: number; contactRole: string | null; contactSourceUrl: string | null; need: string; needStatus: string }): { lines: string[]; hash: string } {
+  const mail = composeEmail(p);
+  const hash = fingerprintOf(p);
+  return {
+    hash,
+    lines: [
+      `Marque : ${p.brandId} · ${p.organization} (${p.country}) · score ${p.score}`,
+      `À : ${mail.to} (${p.contactRole ?? "contact"}, vu sur ${p.contactSourceUrl})`,
+      `Besoin (${p.needStatus === "confirmed" ? "confirmé" : "hypothèse"}) : ${p.need.slice(0, 300)}`,
+      `Objet : ${mail.subject}`,
+      `Texte :\n${mail.body}`,
+      `Pièces : ${mail.attachments.map((a) => `${a.name} v${a.version} (${a.sha256.slice(0, 12)})`).join(", ") || "aucune"}`,
+      `Empreinte : ${hash.slice(0, 16)}`,
+    ],
+  };
+}
+
 /** Marks a ready file as waiting for Ben, with the fingerprint of what he reads. */
 export async function markPending(id: number, hash: string, requestId: number): Promise<boolean> {
   const { count } = await prisma.prospect.updateMany({ where: { id, status: "ready" }, data: { status: "pending", approvedHash: hash, requestId } });

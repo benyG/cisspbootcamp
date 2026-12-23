@@ -452,6 +452,92 @@
       ]
     },
     {
+      "capability_id": "cisspbootcamp.requests.read_one",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "get_request",
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-request-edit.ts#get_request",
+      "output_schema": "lib/mcp/tools-request-edit.ts#get_request",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "read",
+        "client_mode": "lecture seule ou lecture et actions",
+        "additional_grant": "Aucune."
+      },
+      "read_or_write": "read",
+      "side_effects": [
+        {
+          "kind": "none",
+          "detail": "Lecture seule, aucune écriture métier (journal d'appel MCP seulement)."
+        }
+      ],
+      "idempotency": "Lecture seule.",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/tools-request-edit.ts",
+        "lib/mcp/request-edit.ts",
+        "tests/mcp-request-edit-agent.test.ts"
+      ],
+      "known_limits": [
+        "Seulement une demande encore en attente.",
+        "Les champs listés sont les seuls textes que edit_request corrige.",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
+      "capability_id": "cisspbootcamp.requests.edit_text",
+      "namespaces": [
+        "cissp",
+        "cc",
+        "batisseur_formation",
+        "batisseur_entreprises"
+      ],
+      "status": "tested",
+      "transport": "mcp",
+      "tool_name": "edit_request",
+      "endpoint": "POST /api/mcp",
+      "input_schema": "lib/mcp/tools-request-edit.ts#edit_request",
+      "output_schema": "lib/mcp/tools-request-edit.ts#edit_request",
+      "auth": "OAuth 2.1 de la prise MCP (lib/mcp/oauth.ts) : enregistrement dynamique du client, PKCE S256 obligatoire, jeton Bearer d'accès 1 h et jeton de renouvellement 30 j à usage unique (empreintes sha256 seulement). Le consentement passe par la connexion Google de l'admin : seul ADMIN_EMAIL peut autoriser un client, en mode « lecture seule » ou « lecture et actions ».",
+      "scopes": {
+        "oauth_scope": "admin (seul scope annoncé par scopes_supported ; aucun scope OAuth par outil)",
+        "tool_level": "write",
+        "client_mode": "lecture et actions uniquement (un client lecture seule ne voit ni n'appelle cet outil)",
+        "additional_grant": "Aucune pour corriger ses propres demandes ; permission « supervision des demandes » (SiteSetting mcp_request_supervisors) pour celles d'un autre agent ou une demande verrouillée pour Ben."
+      },
+      "read_or_write": "write",
+      "side_effects": [
+        {
+          "kind": "mutation",
+          "detail": "Remplace les textes d'une demande en attente (objet, message, post, gabarit, courriel de prospection : texte du dossier et empreinte recalculée). La demande reste en attente ; corrigée par un autre agent que son auteur, ou déjà verrouillée, elle attend le clic de Ben (humanReviewRequired). Journal actions_log mcp_request_edited (avant, après)."
+        }
+      ],
+      "idempotency": "Comparaison sur la version lue (revisions) : une demande changée ou traitée entre-temps n'est pas modifiée.",
+      "rate_limit": "Aucune limite de débit connue dans le code.",
+      "approval_required": false,
+      "evidence": [
+        "lib/mcp/tools-request-edit.ts",
+        "lib/mcp/request-edit.ts",
+        "lib/mcp/request-supervisors.ts",
+        "tests/mcp-request-edit-agent.test.ts"
+      ],
+      "known_limits": [
+        "Seulement les textes : destinataire, montant ou cible se changent par l'auteur avec replaces.",
+        "Rien n'est envoyé ni décidé.",
+        "Exclu du pilote interne (lib/pilot/rules.ts).",
+        "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
+      ]
+    },
+    {
       "capability_id": "cisspbootcamp.overview.read",
       "namespaces": [
         "cissp",

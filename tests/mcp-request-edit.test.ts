@@ -4,6 +4,7 @@ const db = vi.hoisted(() => ({
   mcpRequest: { findUnique: vi.fn(), update: vi.fn(async () => ({})), updateMany: vi.fn(async () => ({ count: 1 })) },
   marketingPost: { findUnique: vi.fn(), update: vi.fn(async () => ({})) },
   actionLog: { create: vi.fn(async () => ({})) },
+  $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(db)),
 }));
 vi.mock("@/lib/db", () => ({ prisma: db }));
 vi.mock("next/cache", () => ({ revalidateTag: vi.fn(), revalidatePath: vi.fn(), unstable_cache: (fn: unknown) => fn }));

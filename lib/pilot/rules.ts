@@ -59,6 +59,8 @@ export const PILOT_EXCLUDED_TOOLS = new Set([
   "approve_request",
   // Refusing other agents' requests is a right Ben grants to a connected application, not to the in-process pilot (16/12).
   "refuse_request",
+  // Correcting a request is asked by Ben in his own conversation, to a connected application (23/12).
+  "edit_request",
   "send_test_email",
   "record_call_outcome",
   "mark_followup_done",
