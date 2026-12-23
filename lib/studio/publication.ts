@@ -11,10 +11,15 @@ import { type MotionFormat, type Storyboard, totalSeconds } from "@/lib/marketin
  * validation, which is the publication (piste 14). Pure. Tested.
  */
 export type PublicationTexts = { youtube: { title: string; description: string }; instagram: { caption: string }; tiktok: { caption: string }; hashtags: string[] };
-export type PublicationState = "producing" | "awaiting" | "validated" | "publishing" | "published" | "partial" | "failed";
-export const PUBLICATION_STATE_LABEL: Record<PublicationState, string> = { producing: "en production", awaiting: "prête à valider", validated: "validée", publishing: "publication en cours", published: "publiée", partial: "publiée en partie", failed: "échec" };
+export type PublicationState = "producing" | "awaiting" | "validated" | "publishing" | "handed" | "published" | "partial" | "failed";
+export const PUBLICATION_STATE_LABEL: Record<PublicationState, string> = { producing: "en production", awaiting: "prête à valider", validated: "validée", publishing: "publication en cours", handed: "confiée à la SPG", published: "publiée", partial: "publiée en partie", failed: "échec" };
 /** uncertain: the video may have reached the network (cut, timeout, server error): never sent again by itself (recette 16/12). */
-export type NetworkResult = { network: Network; ok: boolean; id?: string; url?: string; error?: string; uncertain?: boolean };
+/**
+ * spg: the network was handed to the central gateway (EBOS SPG) as a
+ * publication mission; pending until the SPG says published or failed.
+ * Never handed again by itself: the SPG holds it (idempotent mission).
+ */
+export type NetworkResult = { network: Network; ok: boolean; id?: string; url?: string; error?: string; uncertain?: boolean; spg?: { missionId: string; pending: boolean } };
 export type Publication = {
   state: PublicationState;
   /** Who asked the studio for it (an agent, or Ben). */
@@ -39,15 +44,19 @@ export type Publication = {
  * (a success is never overwritten), and the state it leaves: published when
  * every network took the video, partial when some did, failed otherwise. Pure.
  */
-export function publicationOutcome(networks: readonly Network[], previous: readonly NetworkResult[], fresh: readonly NetworkResult[]): { results: NetworkResult[]; state: "published" | "partial" | "failed" } {
-  const results = networks.map((n) => previous.find((r) => r.network === n && (r.ok || r.uncertain)) ?? fresh.find((r) => r.network === n) ?? previous.find((r) => r.network === n) ?? { network: n, ok: false, error: "Pas encore publié." });
+export function publicationOutcome(networks: readonly Network[], previous: readonly NetworkResult[], fresh: readonly NetworkResult[]): { results: NetworkResult[]; state: "published" | "handed" | "partial" | "failed" } {
+  const results = networks.map((n) => previous.find((r) => r.network === n && (r.ok || r.uncertain || r.spg)) ?? fresh.find((r) => r.network === n) ?? previous.find((r) => r.network === n) ?? { network: n, ok: false, error: "Pas encore publié." });
   const ok = results.filter((r) => r.ok).length;
-  return { results, state: ok === networks.length && ok > 0 ? "published" : ok > 0 ? "partial" : "failed" };
+  const waiting = results.filter((r) => !r.ok && r.spg?.pending).length;
+  if (ok === networks.length && ok > 0) return { results, state: "published" };
+  // Every network either published or still with the SPG: nothing failed, the SPG has the rest.
+  if (waiting > 0 && ok + waiting === networks.length) return { results, state: "handed" };
+  return { results, state: ok > 0 || waiting > 0 ? "partial" : "failed" };
 }
 
-/** The networks still to publish on: those without a success, and without a send whose outcome is uncertain. Pure. */
+/** The networks still to publish on: those without a success, without a send whose outcome is uncertain, and not handed to the SPG. Pure. */
 export function pendingNetworks(p: Pick<Publication, "networks" | "results">): Network[] {
-  return p.networks.filter((n) => !(p.results ?? []).some((r) => r.network === n && (r.ok || r.uncertain)));
+  return p.networks.filter((n) => !(p.results ?? []).some((r) => r.network === n && (r.ok || r.uncertain || r.spg)));
 }
 
 /** What a send cut half way leaves: the network it was on, uncertain. Pure. */

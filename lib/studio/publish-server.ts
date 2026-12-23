@@ -1,4 +1,8 @@
+import { createHash } from "node:crypto";
+
 import { after } from "next/server";
+
+import { isBuiltinBrand } from "@/lib/brand-kit/builtin";
 
 import type { Network } from "@/lib/brands/charter";
 import { prisma } from "@/lib/db";
@@ -7,7 +11,14 @@ import { SocialError, brandConnections, publishOnBrandInstagram, publishOnTikTok
 
 import { type NetworkResult, type Publication, interruptedResult, pendingNetworks, publicationOutcome } from "./publication";
 import { brandIdOf, claimPublication, missionBound, publicationOf, savePublication } from "./publication-server";
+import { activeCharter } from "@/lib/brands/server";
+import { env } from "@/lib/env";
+import { readBytes } from "@/lib/minimax";
 import { publishingRoute } from "@/lib/publishing/gate";
+import { type SpgAccount, spgClient } from "@/lib/publishing/spg";
+import { spgPostConfig } from "@/lib/publishing/spg-post";
+
+import { followSpgResult, handVideoToSpg, videoAssetRef } from "./spg-video";
 
 /**
  * Ben's validation publishes (mission 2, pistes 13 and 14): « validation =
@@ -81,13 +92,35 @@ export async function deliverPublication(target: Target, now = new Date()): Prom
   const pathname = await mp4Of(target);
   const brandId = await brandIdOf(target);
   const connected = (await brandConnections(brandId).catch(() => [])).map((c) => c.network);
+  const spg = spgClient();
+  let spgAccounts: SpgAccount[] | null = null;
+  let mediaSha: string | null = null;
   const fresh: NetworkResult[] = [];
   for (const n of todo) {
     let r: NetworkResult;
     // The publishing port (step 2): a brand Ben refused on this account, or an account cut, is a sure failure: nothing is sent.
     const gate = pathname ? await publishingRoute({ network: n, brandId }) : null;
+    // The SPG serves the network when the account is confié to it, or when the brand has no local account there.
+    const viaSpg = Boolean(spg) && gate !== null && (gate.route === "delegated" || !connected.includes(n));
     if (!pathname) r = { network: n, ok: false, error: "MP4 introuvable." };
-    else if (gate && gate.route !== "local") r = { network: n, ok: false, error: gate.message! };
+    else if (viaSpg && !isBuiltinBrand(brandId)) r = { network: n, ok: false, error: `${brandId} n'est pas une marque de Formations : la SPG ne prend sa publication que du produit qui la possède. Déclarez la vidéo à la SPG (page de la vidéo) pour que ce produit la publie.` };
+    else if (viaSpg) {
+      const config = spgPostConfig(process.env);
+      try {
+        if (!config.ok) throw new Error(config.error);
+        const spgConfig = config.config;
+        spgAccounts ??= await spg!.accounts();
+        if (!mediaSha) {
+          const bytes = await readBytes(pathname);
+          if (!bytes) throw new Error("MP4 illisible : rien n'a été confié à la SPG.");
+          mediaSha = createHash("sha256").update(bytes).digest("hex");
+        }
+        const language = (await activeCharter(brandId).catch(() => null))?.kit.voice.languages[0] ?? "fr";
+        r = await handVideoToSpg(spg!, spgAccounts, { target, network: n, brandId, final: p.final, language, media: { sha256: mediaSha }, config: spgConfig, now });
+      } catch (e) {
+        r = { network: n, ok: false, error: (e instanceof Error ? e.message : "SPG injoignable.").slice(0, 300) };
+      }
+    } else if (gate && gate.route !== "local") r = { network: n, ok: false, error: gate.message! };
     else if (!connected.includes(n)) r = { network: n, ok: false, error: "Compte non connecté pour cette marque (Admin › Marques)." };
     else {
       current = { ...current, inflight: n };
@@ -101,8 +134,8 @@ export async function deliverPublication(target: Target, now = new Date()): Prom
   const out = publicationOutcome(p.networks, carried, fresh);
   const next: Publication = { ...current, state: out.state, results: out.results, inflight: null, at: now.toISOString(), attempts: (p.attempts ?? 0) + 1 };
   await savePublication(target, next);
-  await prisma.actionLog.create({ data: { type: "studio_published", payload: { ...target, brand: brandId, state: out.state, results: out.results.map((r) => ({ network: r.network, ok: r.ok, uncertain: Boolean(r.uncertain), url: r.url ?? null })) } } }).catch(() => undefined);
-  if (out.state !== "published") await reportIntegrationError("motion_render", new Error(`Publication ${out.state === "partial" ? "partielle" : "échouée"} : ${out.results.filter((r) => !r.ok).map((r) => `${r.network} (${r.error})`).join(" ; ")}`)).catch(() => undefined);
+  await prisma.actionLog.create({ data: { type: "studio_published", payload: { ...target, brand: brandId, state: out.state, results: out.results.map((r) => ({ network: r.network, ok: r.ok, uncertain: Boolean(r.uncertain), url: r.url ?? null, spg: r.spg?.missionId ?? null })) } } }).catch(() => undefined);
+  if (out.state === "partial" || out.state === "failed") await reportIntegrationError("motion_render", new Error(`Publication ${out.state === "partial" ? "partielle" : "échouée"} : ${out.results.filter((r) => !r.ok).map((r) => `${r.network} (${r.error})`).join(" ; ")}`)).catch(() => undefined);
   return next;
 }
 
@@ -120,5 +153,75 @@ export async function publishValidatedVideos(now = new Date()): Promise<number> 
     const after_ = await deliverPublication(t, now).catch(() => null);
     if (after_ && after_ !== before && after_.state !== before?.state) done++;
   }
-  return done;
+  return done + (await syncSpgVideos(now).catch(() => 0));
+}
+
+/**
+ * Videos handed to the SPG: each pending network takes the SPG's answer
+ * (published with its address, or failed for good); the others wait. Never
+ * hands anything again. Returns how many videos changed.
+ */
+export async function syncSpgVideos(now = new Date()): Promise<number> {
+  const client = spgClient();
+  if (!client) return 0;
+  const or = ["handed", "partial"].map((s) => ({ publication: { path: "$.state", equals: s } }));
+  const [shorts, longs] = await Promise.all([
+    prisma.marketingAnimation.findMany({ where: { longVideoId: null, OR: or }, select: { id: true }, take: 10 }),
+    prisma.longVideo.findMany({ where: { OR: or }, select: { id: true }, take: 5 }),
+  ]);
+  let changed = 0;
+  for (const t of [...shorts.map((r) => ({ animationId: r.id })), ...longs.map((r) => ({ longVideoId: r.id }))] as Target[]) {
+    const p = await publicationOf(t);
+    if (!p?.results?.some((r) => r.spg?.pending)) continue;
+    const results = await Promise.all(p.results.map((r) => followSpgResult(client, r).catch((e: unknown) => (console.error("[spg] vidéo", t, e instanceof Error ? e.message : e), r))));
+    if (JSON.stringify(results) === JSON.stringify(p.results)) continue;
+    const out = publicationOutcome(p.networks, results, []);
+    const next: Publication = { ...p, state: out.state, results: out.results, at: now.toISOString() };
+    if (!(await claimPublication(t, p, next))) continue;
+    changed++;
+    await prisma.actionLog.create({ data: { type: "studio_published", payload: { ...t, brand: await brandIdOf(t), state: out.state, results: out.results.map((r) => ({ network: r.network, ok: r.ok, url: r.url ?? null, spg: r.spg?.missionId ?? null })) } } }).catch(() => undefined);
+    if (out.state === "partial" || out.state === "failed") await reportIntegrationError("motion_render", new Error(`Publication SPG ${out.state === "partial" ? "partielle" : "échouée"} : ${out.results.filter((r) => !r.ok && !r.spg?.pending).map((r) => `${r.network} (${r.error})`).join(" ; ")}`)).catch(() => undefined);
+  }
+  return changed;
+}
+
+/**
+ * A video made for another brand (ExamBoot, CTF Factory), declared to the
+ * SPG by reference and fingerprint (POST /v1/productions): that brand's own
+ * product cites it in its publication mission; the direction authorises it.
+ * Nothing is published from here. Ben's gesture (admin) or his validation of
+ * the request an agent prepared (content_spg_declare).
+ */
+export async function declareVideoToSpg(target: Target, now = new Date()): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
+  const client = spgClient();
+  if (!client) return { ok: false, error: "La SPG n'est pas activée sur ce déploiement (SPG_URL, SPG_TOKEN)." };
+  const brandId = await brandIdOf(target);
+  if (isBuiltinBrand(brandId)) return { ok: false, error: "Vidéo d'une marque de Formations : elle se publie par la validation (Demandes), pas par une déclaration." };
+  const row =
+    "longVideoId" in target
+      ? await prisma.longVideo.findUnique({ where: { id: target.longVideoId }, select: { title: true, blobPathname: true } })
+      : await prisma.marketingAnimation.findUnique({ where: { id: target.animationId }, select: { title: true, blobPathname: true } });
+  if (!row?.blobPathname) return { ok: false, error: "La vidéo n'est pas encore rendue (MP4 manquant)." };
+  const bytes = await readBytes(row.blobPathname);
+  if (!bytes) return { ok: false, error: "MP4 illisible : rien n'a été déclaré." };
+  const sha = createHash("sha256").update(bytes).digest("hex");
+  const mission = "animationId" in target ? await prisma.productionMission.findFirst({ where: { animationId: target.animationId }, select: { missionId: true } }) : null;
+  const base = env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "");
+  const view = "longVideoId" in target ? `${base}/admin/marketing/longues/${target.longVideoId}` : `${base}/admin/marketing/animations/${target.animationId}`;
+  try {
+    const declared = await client.declareProduction({
+      asset_ref: videoAssetRef(target),
+      asset_sha256: sha,
+      media_type: "video/mp4",
+      brand_id: brandId,
+      title: row.title.slice(0, 200) || "Vidéo du studio",
+      description: null,
+      production_mission_id: mission?.missionId && /^[a-z0-9][a-z0-9-]{2,63}$/.test(mission.missionId) ? mission.missionId : null,
+      view_url: /^https:\/\/[a-z0-9.-]+\/[A-Za-z0-9._/-]*$/.test(view) ? view : null,
+    });
+    await prisma.actionLog.create({ data: { type: "spg_production_declared", payload: { ...target, brand: brandId, assetRef: declared.asset_ref, sha256: sha, at: now.toISOString() } } }).catch(() => undefined);
+    return { ok: true, message: `Vidéo déclarée à la SPG pour ${brandId} (${declared.asset_ref}) : ce produit peut maintenant la citer dans sa mission de publication.` };
+  } catch (e) {
+    return { ok: false, error: (e instanceof Error ? e.message : "SPG injoignable.").slice(0, 300) };
+  }
 }

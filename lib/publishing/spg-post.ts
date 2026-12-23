@@ -115,10 +115,10 @@ export function mediaTokenOk(header: string | null, expectedSha256: string | und
   return timingSafeEqual(got, Buffer.from(expectedSha256, "hex"));
 }
 
-/** A media reference this site serves to the SPG: formations:animation/<id>[/carousel] or formations:image/<id>. Pure. */
-export function parseMediaRef(ref: string): { kind: "animation" | "carousel" | "image"; id: number } | null {
-  const m = /^formations:(animation|image)\/(\d{1,9})(\/carousel)?$/.exec(ref);
+/** A media reference this site serves to the SPG: formations:animation/<id>[/carousel], formations:long/<id> or formations:image/<id>. Pure. */
+export function parseMediaRef(ref: string): { kind: "animation" | "carousel" | "image" | "long"; id: number } | null {
+  const m = /^formations:(animation|image|long)\/(\d{1,9})(\/carousel)?$/.exec(ref);
   if (!m) return null;
-  if (m[1] === "image" && m[3]) return null;
-  return { kind: m[1] === "image" ? "image" : m[3] ? "carousel" : "animation", id: Number(m[2]) };
+  if (m[1] !== "animation" && m[3]) return null;
+  return { kind: m[1] === "image" ? "image" : m[1] === "long" ? "long" : m[3] ? "carousel" : "animation", id: Number(m[2]) };
 }
