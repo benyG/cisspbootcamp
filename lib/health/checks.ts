@@ -256,7 +256,10 @@ export const CHECKS: Check[] = [
       const res = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/render-animation.yml`, { headers: { Authorization: `Bearer ${process.env.GITHUB_RENDER_TOKEN}`, Accept: "application/vnd.github+json" }, signal: AbortSignal.timeout(8000) });
       if (res.status === 401) return { status: "fail", detail: "GitHub refuse le jeton (expiré ou révoqué).", fix: steps };
       if (!res.ok) return { status: "fail", detail: `GitHub ne trouve pas le workflow de rendu (HTTP ${res.status}) : jeton sans accès au dépôt ${repo}, ou workflow absent de main.`, fix: steps };
-      return { status: "ok", detail: `Workflow de rendu accessible sur ${repo}.` };
+      // Reading the workflow is not launching it (23/12: read accepted, launch refused for weeks). A launch on a branch that
+      // does not exist runs nothing: GitHub answers 422 when the token may launch, 403 or 404 when it may not.
+      const probe = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/render-animation.yml/dispatches`, { method: "POST", headers: { Authorization: `Bearer ${process.env.GITHUB_RENDER_TOKEN}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" }, body: JSON.stringify({ ref: RENDER_PROBE_REF, inputs: { animation_id: "0", render_url: "https://example.invalid/" } }), signal: AbortSignal.timeout(8000) }).catch(() => null);
+      return renderDispatchVerdict(probe?.status ?? 0, repo, steps);
     },
   },
   {
@@ -357,4 +360,14 @@ export async function runAllChecks(): Promise<CheckResult[]> {
 /** The order of seriousness, for the summary line. */
 export function summary(results: CheckResult[]): { fail: number; warn: number; ok: number; off: number } {
   return results.reduce((s, r) => ({ ...s, [r.status]: s[r.status] + 1 }), { fail: 0, warn: 0, ok: 0, off: 0 });
+}
+
+/** A branch that never exists: launching the render workflow on it tests the right to launch without running anything. */
+export const RENDER_PROBE_REF = "health-check-probe-never-a-branch";
+
+/** What the launch probe says about the render token (23/12). Pure. */
+export function renderDispatchVerdict(status: number, repo: string, fix: string[]): { status: "ok" | "fail" | "warn"; detail: string; fix?: string[] } {
+  if (status === 422) return { status: "ok", detail: `Workflow de rendu accessible et lançable sur ${repo}.` };
+  if (status === 401 || status === 403 || status === 404) return { status: "fail", detail: `Le jeton lit le workflow de rendu mais ne peut pas le lancer (HTTP ${status}) : il lui manque le droit Actions en écriture sur ${repo}. Un agent qui a accès au dépôt peut lancer le rendu lui-même (animations render_job).`, fix };
+  return { status: "warn", detail: `Lancement du rendu non vérifié (GitHub : ${status || "injoignable"}).` };
 }
