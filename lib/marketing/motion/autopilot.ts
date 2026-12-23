@@ -77,7 +77,15 @@ export async function produceVideo(input: ProduceInput, now = new Date()): Promi
 export async function onAutopilotRendered(id: number, now = new Date()): Promise<void> {
   const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { publication: true, longVideoId: true } });
   const p = row?.publication as Publication | null;
-  if (!row || row.longVideoId || p?.state !== "producing") return;
+  if (!row || row.longVideoId || !p) return;
+  // A publication that failed outright (nothing sent, nothing uncertain, nothing with the SPG) starts again on the new MP4:
+  // new texts from the new script, a new validation for Ben (23/12: edited after the request, published nowhere).
+  const failedOutright = p.state === "failed" && !(p.results ?? []).some((r) => r.ok || r.uncertain || r.spg);
+  if (p.state !== "producing" && !failedOutright) return;
+  if (failedOutright) {
+    const fresh: Publication = { state: "producing", by: p.by, networks: p.networks, ...(p.checks ? { checks: p.checks } : {}) };
+    await prisma.marketingAnimation.update({ where: { id }, data: { publication: fresh as unknown as Prisma.InputJsonValue } });
+  }
   await preparePublication({ animationId: id }, { by: p.by }, now).catch(() => null);
 }
 
