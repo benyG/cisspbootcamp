@@ -46,6 +46,12 @@ export async function publishVideo(target: Target, now = new Date()): Promise<{ 
   const p = await publicationOf(target);
   if (!p || p.state !== "awaiting") return { ok: false, error: "Cette vidéo n'attend pas de validation." };
   if (!p.final) return { ok: false, error: "Les textes de publication manquent : préparez-les d'abord." };
+  // A video edited after the request is no longer rendered: refused at once, never three failed sends (23/12).
+  if (!(await mp4Of(target))) {
+    // Back in production: the next render prepares new texts and a new request (lib/marketing/motion/autopilot.ts).
+    await savePublication(target, { state: "producing", by: p.by, networks: p.networks, ...(p.checks ? { checks: p.checks } : {}) });
+    return { ok: false, error: "La vidéo a été modifiée depuis la demande et n'est plus rendue : rien n'est publié. Une nouvelle demande sera préparée quand elle sera rendue de nouveau." };
+  }
   if (!(await claimPublication(target, p, { ...p, state: "validated", at: now.toISOString() }))) return { ok: false, error: "Cette vidéo vient d'être validée." };
   defer(() => deliverPublication(target));
   return { ok: true, message: `Vidéo validée : publication en cours sur ${p.networks.join(", ")}.` };
