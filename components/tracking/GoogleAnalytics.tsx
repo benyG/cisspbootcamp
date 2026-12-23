@@ -11,8 +11,9 @@ const REOPEN = "cb:consent";
 
 /**
  * The consent question and the page count of the public pages
- * (docs/GOOGLE-ANALYTICS.md). Nothing is asked of Google before a yes, and
- * both answers weigh the same. Renders nothing once answered.
+ * (docs/GOOGLE-ANALYTICS.md). With `site.ask`, nothing is asked of Google
+ * before a yes. Without it, pages are counted at once and the question only
+ * opens from the privacy page. Both answers weigh the same.
  */
 export function GoogleAnalytics({ site }: { site: GaSite }) {
   const pathname = usePathname();
@@ -20,7 +21,7 @@ export function GoogleAnalytics({ site }: { site: GaSite }) {
 
   useEffect(() => {
     const page = measuredPage(new URL(location.href), site);
-    const answer = choice();
+    const answer = choice(site.ask);
     setAsking(Boolean(page) && answer === null);
     if (page && answer === "granted") countPage(page, site);
   }, [pathname, site]);
@@ -64,5 +65,5 @@ export function ConsentChoice({ site }: { site: GaSite }) {
   }, [site]);
   if (state === "none") return null;
   if (state === "browser") return <> Votre navigateur envoie ce signal : rien n’est mesuré.</>;
-  return <> <button type="button" onClick={() => window.dispatchEvent(new Event(REOPEN))} className="font-semibold underline underline-offset-4">Changer mon choix</button></>;
+  return <> <button type="button" onClick={() => window.dispatchEvent(new Event(REOPEN))} className="font-semibold underline underline-offset-4">{site.ask ? "Changer mon choix" : "Refuser cette mesure ou changer mon choix"}</button></>;
 }

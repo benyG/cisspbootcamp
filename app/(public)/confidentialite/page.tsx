@@ -41,7 +41,7 @@ export default function PrivacyPage() {
         <li>Une mesure du parcours sur ce site (page vue, questionnaire commencé, résultat consulté…) enregistrée sur nos propres serveurs, à l&apos;aide d&apos;un cookie technique aléatoire valable 90 jours qui ne contient aucune donnée personnelle. Il sert uniquement à améliorer le site.</li>
         {ga && (
           <li>
-            Seulement si vous acceptez, une mesure d&apos;audience avec Google Analytics 4 sur nos pages publiques : pages
+            {ga.ask ? "Seulement si vous acceptez, une" : "Une"} mesure d&apos;audience avec Google Analytics 4 sur nos pages publiques : pages
             vues, campagne qui vous a amené, type d&apos;appareil, localisation approximative, et les étapes franchies
             (diagnostic ou demande envoyés, rendez-vous réservé, paiement confirmé avec son montant). Google ne reçoit
             jamais de notre part votre nom, votre e-mail, vos réponses ni vos liens personnels, et rien ne sert à la publicité.
@@ -49,6 +49,7 @@ export default function PrivacyPage() {
             gardées 14 mois. Si vous commandez, deux identifiants de visite aléatoires restent avec votre commande jusqu&apos;à
             son paiement complet, puis sont effacés. Votre réponse est retenue 180 jours dans un cookie. Le signal « Global Privacy
             Control » d&apos;un navigateur vaut refus.
+            {!ga.ask && " Vous pouvez refuser cette mesure à tout moment."}
             <ConsentChoice site={ga} />
           </li>
         )}
@@ -65,7 +66,7 @@ export default function PrivacyPage() {
         Ben seul pour les bootcamps CISSP et CC, l&apos;équipe ExamBoot pour le
         Bâtisseur IA, et les prestataires techniques nécessaires au service : l&apos;hébergeur
         du site et de la base de données, le service d&apos;envoi d&apos;e-mails,
-        Google Calendar pour les rendez-vous, Stripe pour les paiements par carte{ga ? ", et Google Analytics si vous avez accepté la mesure d’audience" : ""}.
+        Google Calendar pour les rendez-vous, Stripe pour les paiements par carte{ga ? `, et Google Analytics ${ga.ask ? "si vous avez accepté" : "pour"} la mesure d’audience` : ""}.
       </p>
       <h2>Combien de temps</h2>
       <p>

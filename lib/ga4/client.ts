@@ -2,7 +2,8 @@ import { CONSENT_COOKIE, CONSENT_DAYS, DENIED, GRANTED, type GaPage, type GaSite
 
 /**
  * Google Analytics 4 in the browser (docs/GOOGLE-ANALYTICS.md). Google's
- * script is requested only after a yes. The site changes page without
+ * script is requested only after a yes, when one is asked for (`ask`), and
+ * never after a refusal. The site changes page without
  * reloading, and Google's script can watch those changes by itself and read
  * the full address: so as soon as the visit touches an address it must not
  * see, measuring stops until the next page load (Google's own switch,
@@ -29,10 +30,11 @@ export const refusedByBrowser = () => (navigator as Navigator & { globalPrivacyC
 
 const cookieValue = (name: string) => document.cookie.split("; ").find((c) => c.startsWith(`${name}=`))?.slice(name.length + 1);
 
-export function choice(): "granted" | "denied" | null {
+export function choice(ask: boolean): "granted" | "denied" | null {
   if (refusedByBrowser()) return DENIED;
   const value = cookieValue(CONSENT_COOKIE);
-  return value === GRANTED || value === DENIED ? value : null;
+  if (value === GRANTED || value === DENIED) return value;
+  return ask ? null : GRANTED;
 }
 
 function writeCookie(name: string, value: string, seconds: number, domain = "") {

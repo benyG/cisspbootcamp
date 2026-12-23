@@ -1,6 +1,19 @@
 # Google Analytics 4 : brancher, vérifier, arrêter
 
 Une propriété par marque, CISSP Bootcamp et Bâtisseur IA. Sans identifiant, le site ne charge rien et ne demande rien.
+
+## Poser la question, ou non
+
+Dans Vercel, `GA4_ASK_CONSENT`, portée **Production**, puis redéployer :
+
+| Valeur | Effet |
+|---|---|
+| vide ou absente | la question s'affiche ; rien n'est mesuré avant « Accepter » |
+| `0` | tout le monde est mesuré sans question ; la page Confidentialité le dit et garde le bouton de refus |
+
+Dans les deux cas, un refus et le signal « Global Privacy Control » du navigateur sont respectés. **Remettre la question** :
+supprimer la variable et redéployer. Au Québec (Loi 25) et en Europe (RGPD), un accord préalable est en principe attendu.
+
 Les noms des événements sont communs aux marques : `benyG/ctffactory`, `docs/enterprise-integration/ga4.md`.
 
 ## Brancher une marque
@@ -37,6 +50,7 @@ Environ 15 minutes par marque, gratuit. Ne jamais coller un code secret dans une
 ## Vérifier
 
 1. Fenêtre privée, page d'accueil : la question apparaît, et l'onglet *Réseau* ne montre aucun appel à Google.
+   Avec `GA4_ASK_CONSENT` à `0` : pas de question, et la page est comptée tout de suite.
 2. « Refuser » : toujours aucun appel, sur aucune page.
 3. Page Confidentialité › « Changer mon choix » › « Accepter » : un appel à `googletagmanager.com`, puis à
    `google-analytics.com`.
@@ -59,7 +73,7 @@ Confidentialité disparaissent.
 | `book_meeting` | l'appel ou la séance est réservé | `lead_type` : `discovery` ou `consulting` |
 | `purchase` | le paiement est confirmé | montant en USD, référence chiffrée ; un paiement en deux fois compte deux achats |
 
-- **Les ventes de l'admin font foi.** Google ne voit que les personnes qui ont accepté : ses totaux sont plus bas.
+- **Les ventes de l'admin font foi.** Google ne voit pas les personnes qui refusent ou bloquent la mesure : ses totaux sont plus bas.
 - Ne sont pas envoyés : l'appel de cadrage et l'acompte Bâtisseur IA Entreprises, les inscriptions saisies par Ben.
 - Une visite qui passe par un lien personnel (`/rdv?t=…`, un résultat, un reçu) n'est plus comptée jusqu'au prochain
   chargement de page. Ses conversions le restent.

@@ -3,13 +3,13 @@ import { createHmac } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { after } from "next/server";
 
-import { type GaBrand, measurementIds, visitFrom } from "@/lib/ga4/shared";
+import { type GaBrand, asksFirst, measurementIds, visitFrom } from "@/lib/ga4/shared";
 import type { EventName } from "@/lib/tracking/events";
 
 /**
  * Conversions told to Google Analytics 4 by the server (Measurement
  * Protocol), from recordEvent (lib/tracking/server.ts): once, when our own
- * database has the fact, and only for a visitor who accepted. No name,
+ * database has the fact, and never for a visitor who refused. No name,
  * e-mail, country, token or reference leaves.
  */
 
@@ -41,13 +41,13 @@ const CONVERSIONS: Partial<Record<EventName, { event: "generate_lead" | "book_me
 
 export const brandOfProgram = (program: string): GaBrand => (program === "ia" ? "ia" : "cissp");
 
-/** The GA ids of the person making this request, when they accepted. Kept with an order until it is paid. */
+/** The GA ids of the person making this request, when they may be measured. Kept with an order until it is paid. */
 export async function currentVisit(brand: GaBrand): Promise<string | null> {
   const id = measurementIds()[brand];
   if (!id) return null;
   try {
     const [jar, head] = await Promise.all([cookies(), headers()]);
-    return visitFrom((name) => jar.get(name)?.value, head.get("sec-gpc"), id);
+    return visitFrom((name) => jar.get(name)?.value, head.get("sec-gpc"), id, asksFirst());
   } catch {
     return null; // No request: a scheduled job, a script.
   }
