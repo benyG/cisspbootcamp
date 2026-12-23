@@ -98,7 +98,7 @@ export const AUTONOMY_LEVELS: ReadonlyArray<{ name: string; text: string }> = [
 
 export const IA_FAQ: ReadonlyArray<{ q: string; a: string }> = [
   { q: "Une entreprise sans humains ?", a: "Non. Vous définissez les objectifs, les permissions et les validations. Les processus adaptés peuvent gagner en autonomie, tandis que les décisions sensibles restent supervisées." },
-  { q: "Je n’ai pas encore d’entreprise.", a: "Venez avec une idée, une activité, un projet associatif ou un besoin professionnel. Vous pouvez commencer avec des documents et données de test." },
+  { q: "Je n’ai pas encore d’entreprise.", a: "Venez avec une idée, une activité, votre travail, un projet associatif ou personnel. Vous pouvez commencer avec des documents et données de test." },
   { q: "Je ne sais pas coder.", a: "C’est prévu. Vous décrivez le besoin en français et vérifiez le résultat. Vous pouvez commencer avec un processus simple et des données de test. Une séance d’accueil d’une heure installe tout avec vous avant la J1 si besoin." },
   { q: "Construisez-vous le système pour moi ?", a: "Non : vous construisez votre projet avec l’accompagnement de l’équipe. L’objectif est de savoir le tester, le corriger et le faire évoluer. La maturité finale dépend du périmètre choisi." },
   { q: "J’utilise déjà ChatGPT ou Claude. Est-ce utile ?", a: "Oui si vous souhaitez aller au-delà des échanges ponctuels : concevoir des agents, connecter des outils, structurer des données et automatiser des processus." },

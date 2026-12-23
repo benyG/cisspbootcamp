@@ -9,7 +9,7 @@ import { HEADLINE_MAX } from "@/lib/marketing/brand";
 import { type Actor, checkPost, revisionsOf, verifyOnline } from "@/lib/blog-server";
 import { siteInfo } from "@/lib/blog-site-server";
 import { prisma } from "@/lib/db";
-import { markTopicUsed } from "@/lib/topics/server";
+import { recordTopicUse } from "@/lib/veille/usage";
 import { env } from "@/lib/env";
 
 import { type ToolContext, type ToolDef, ToolError, defineTool } from "./protocol";
@@ -148,7 +148,7 @@ export const blogDraft = defineTool({
     status: z.enum(["draft", "review"]).default("draft"),
     ...content,
     publishDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-    topicId: id.optional().describe("Le sujet de la Veille (veille_topics) dont l’article s’inspire : l’article reste alors à relire par Ben, et le sujet n’est plus proposé"),
+    topicId: id.optional().describe("Le sujet de la Veille (veille_topics) dont l’article s’inspire : l’article reste alors à relire par Ben, et le sujet n’est plus proposé pour un article"),
   }),
   run: ({ id: postId, site, idempotencyKey, topicId, ...fields }, ctx) =>
     guard(async () => {
@@ -157,7 +157,7 @@ export const blogDraft = defineTool({
       const r = await draftAsAgent(actorOf(ctx), { id: postId, site, idempotencyKey, ...(fields as DraftFields) }, ctx.now);
       if (topic) {
         await prisma.blogPost.update({ where: { id: r.id }, data: { topicId: topic.id } });
-        await markTopicUsed(topic.id, { kind: "article", id: r.id }, ctx.now).catch(() => undefined);
+        await recordTopicUse({ topicId: topic.id, brandId: site, format: "article", kind: "article", refId: r.id }, ctx.now);
       }
       return r;
     }),

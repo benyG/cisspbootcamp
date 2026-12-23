@@ -80,7 +80,7 @@ export function QuoteForm({ countries, initialCertification = "cissp" }: { count
         J&apos;accepte que CISSP Bootcamp utilise ces informations pour répondre à ma demande. Elles ne sont ni revendues ni utilisées pour autre chose.
       </label>
       {error && <p role="alert" className="rounded-xl bg-red-50 px-3.5 py-2.5 text-[.92rem] text-red-800">{error.message}</p>}
-      <button disabled={pending} onClick={() => track("cta_click", { label: "quote-submit" })} className="inline-flex items-center justify-center rounded-[14px] bg-ink px-5.5 py-4 font-extrabold text-white disabled:opacity-60">
+      <button disabled={pending} onClick={() => track("cta_click", { label: "quote-submit", target: "/entreprises" })} className="inline-flex items-center justify-center rounded-[14px] bg-ink px-5.5 py-4 font-extrabold text-white disabled:opacity-60">
         {pending ? "Envoi…" : "Demander un devis"}
       </button>
       <p className="text-[.84rem] text-muted">Pas de prix affiché : chaque devis dépend du nombre de personnes, du format et du lieu.</p>

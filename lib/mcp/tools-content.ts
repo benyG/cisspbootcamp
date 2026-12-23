@@ -27,6 +27,7 @@ import { HEADLINE_MAX } from "@/lib/marketing/brand";
 import { postResults } from "@/lib/marketing/data";
 import { DEFAULT_EDITORIAL, type PillarLine, loadEditorial } from "@/lib/marketing/editorial";
 import { pillarsFor } from "@/lib/marketing/plan";
+import { POST_STATES, postDetails, stateWhere } from "@/lib/marketing/post-details";
 import { loadMarketingSettings } from "@/lib/marketing/settings";
 import { PROGRAM_CODES, PROGRAMS, type ProgramCode } from "@/lib/programs";
 import { SITE_DEFAULTS, siteSettingsSchema } from "@/lib/site-settings";
@@ -108,6 +109,56 @@ export const siteContent = defineTool({
   },
 });
 
+const POST_DETAILS_SELECT = {
+  id: true, cohortId: true, channel: true, destination: true, code: true, topic: true, pillar: true, format: true, text: true, autoDraft: true, createdAt: true,
+  scheduledFor: true, publishedAt: true, publishError: true, linkedinUrn: true, media: true, scheduledImageId: true, scheduledAnimationId: true,
+} as const;
+
+/** Programmed posts first, by day, then the drafts, newest first. */
+const byDayThenNewest = (a: { scheduledFor: Date | null; createdAt: Date }, b: { scheduledFor: Date | null; createdAt: Date }) =>
+  a.scheduledFor && b.scheduledFor ? a.scheduledFor.getTime() - b.scheduledFor.getTime() : a.scheduledFor ? -1 : b.scheduledFor ? 1 : b.createdAt.getTime() - a.createdAt.getTime();
+
+export const postDetailsTool = defineTool({
+  name: "post_details",
+  title: "Posts : texte complet et lien suivi",
+  description: [
+    "Lecture seule. Le texte complet d'un post (postId) ou des posts d'une cohorte (cohortId), avec son identifiant, son statut, son canal, sa date (programmée ou de publication), son lien suivi tel qu'écrit dans le texte (lienSuivi, lienDansLeTexte) et son visuel (imageId ou animationId programmés, support, titres des visuels générés).",
+    "state (avec cohortId) : a_publier (brouillons et programmés, par défaut), brouillons, programmes, publies ou tous ; limit 1 à 50 (20 par défaut).",
+    "Pour corriger un post non publié : edit_post avec le nouveau texte entier, lienSuivi gardé tel quel.",
+  ].join(" "),
+  level: "read",
+  input: z.object({
+    postId: z.number().int().positive().optional(),
+    cohortId: z.number().int().positive().optional(),
+    state: z.enum(POST_STATES).default("a_publier"),
+    limit: z.number().int().min(1).max(50).default(20),
+  }),
+  run: async ({ postId, cohortId, state, limit }) => {
+    if (!postId && !cohortId) throw new ToolError("postId ou cohortId requis.");
+    const headlines = async (ids: number[]) => {
+      if (ids.length === 0) return new Map<number, Array<{ id: number; headline: string }>>();
+      const rows = await prisma.marketingImage.findMany({ where: { postId: { in: ids } }, orderBy: { createdAt: "desc" }, select: { id: true, postId: true, headline: true } });
+      const out = new Map<number, Array<{ id: number; headline: string }>>();
+      for (const r of rows) out.set(r.postId, [...(out.get(r.postId) ?? []), { id: r.id, headline: r.headline }].slice(0, 6));
+      return out;
+    };
+    if (postId) {
+      const post = await prisma.marketingPost.findUnique({ where: { id: postId }, select: POST_DETAILS_SELECT });
+      if (!post) throw new ToolError(`Aucun post n°${postId}.`);
+      return postDetails(post, base(), (await headlines([post.id])).get(post.id));
+    }
+    const rows = await prisma.marketingPost.findMany({ where: { cohortId, ...stateWhere(state) }, select: POST_DETAILS_SELECT, orderBy: { createdAt: "desc" }, take: limit + 1 });
+    const posts = rows.slice(0, limit).sort(byDayThenNewest);
+    const images = await headlines(posts.map((p) => p.id));
+    return {
+      cohortId,
+      state,
+      posts: posts.map((p) => postDetails(p, base(), images.get(p.id))),
+      plus: rows.length > limit ? `D'autres posts existent : augmentez limit (50 au plus) ou précisez state.` : null,
+    };
+  },
+});
+
 // --- Write -------------------------------------------------------------------------
 
 export const marketingPosts = defineTool({
@@ -116,7 +167,7 @@ export const marketingPosts = defineTool({
   description: [
     "mark_published / mark_unpublished (postId, media facultatif) : note qu'un post a été publié à la main par Ben (ou annule cette note) ; rien n'est publié par cet outil. media : ce avec quoi il est parti (text, photo, scheme = une scène d'animation en image fixe, animation, carousel, video), pour savoir quel support ramène des prospects ; set_media (postId, media, null pour effacer) le change seul. results : ce que les posts des 90 derniers jours ont rapporté (visites, analyses ou contacts, rendez-vous, inscriptions), par support, format, canal et pilier (cohortId ou kind cert | ia). Refusé pour remettre en non publié un post programmé (il repartirait au planning) : utilisez schedule_post.",
     "set_test_threshold (threshold, 20 à 100) : score au test à partir duquel un prospect est « test réussi » (segments des relances).",
-    `generate_visual (postId, scene en une ou deux phrases, headline ≤ ${HEADLINE_MAX} caractères, keyword en vert) : MiniMax dessine la photo, l'application ajoute le titre et la signature au format du canal ; fichiers privés, rien n'est publié.`,
+    `generate_visual (postId, scene en une ou deux phrases, headline ≤ ${HEADLINE_MAX} caractères, keyword : le mot du titre à mettre en vert, donné à part, jamais écrit dans headline) : le générateur d'images choisi dans l'admin (MiniMax par défaut, ou OpenAI) dessine la photo sans aucun texte, l'application ajoute le titre et la signature au format du canal ; fichiers privés, rien n'est publié.`,
     "generate_video (postId, prompt de 20 à 1 200 caractères, imageId facultatif d'un visuel du post comme première image) : lance un clip MiniMax de 6 s pour un post TikTok ; prêt en quelques minutes, suivre avec refresh_videos.",
     `refresh_videos (postId) : vérifie les clips en cours chez MiniMax et les liste. ${BILLED}`,
   ].join(" "),
@@ -128,7 +179,7 @@ export const marketingPosts = defineTool({
     postId: z.number().int().positive().optional(),
     threshold: z.number().int().min(20).max(100).optional(),
     scene: z.string().trim().max(650).optional().describe("generate_visual : la scène de la photo"),
-    headline: z.string().trim().max(HEADLINE_MAX).optional().describe("generate_visual : titre posé sur la photo"),
+    headline: z.string().trim().max(HEADLINE_MAX).optional().describe("generate_visual : titre posé sur la photo, sans consigne de couleur"),
     keyword: z.string().trim().max(60).optional().describe("generate_visual : mot du titre en vert"),
     prompt: z.string().trim().max(1200).optional().describe("generate_video : description du clip"),
     imageId: z.number().int().positive().optional().describe("generate_video : visuel du post en première image"),
@@ -166,7 +217,7 @@ export const marketingPosts = defineTool({
     }
     if (action === "generate_visual") {
       const r = done(await generatePostVisual({ postId, scene: scene ?? "", headline: headline ?? "", keyword: keyword ?? "" }));
-      return { message: "Visuel créé (privé, rien n'est publié).", visuels: r.images.map(imageLinks) };
+      return { message: `Visuel créé (privé, rien n'est publié).${r.notice ? ` ${r.notice}` : ""}`, visuels: r.images.map(imageLinks) };
     }
     if (action === "generate_video") {
       const r = done(await startPostVideo({ postId, prompt: prompt ?? "", imageId: imageId ?? null }));
@@ -339,4 +390,4 @@ export const requestDocumentActivation = defineTool({
   },
 });
 
-export const CONTENT_TOOLS: readonly ToolDef[] = [siteContent, marketingPosts, editorialLine, participantDocuments, requestPostDeletion, requestSiteCopyChange, requestTemplateUpdate, requestDocumentDeletion, requestDocumentActivation];
+export const CONTENT_TOOLS: readonly ToolDef[] = [siteContent, postDetailsTool, marketingPosts, editorialLine, participantDocuments, requestPostDeletion, requestSiteCopyChange, requestTemplateUpdate, requestDocumentDeletion, requestDocumentActivation];

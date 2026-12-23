@@ -16,6 +16,7 @@ import { TEAM_MAX_TOOL_CALLS, TEAM_MODES, TEAM_MODE_LABEL, TEAM_RUNNERS, WEEKDAY
 import { lastTeamRuns, loadTeamSettings } from "@/lib/agents/team-server";
 import { prisma } from "@/lib/db";
 
+import { ChainsSection } from "./chains";
 import { runTeamNowAction, saveAgentProfileAction, saveAgentSkillAction, saveTeamSettingsAction } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -190,6 +191,8 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
       </ul>
 
       <PilotSection />
+
+      <ChainsSection />
 
       <section className="mt-6 rounded-xl border border-line bg-white p-4 text-sm">
         <h2 className="font-bold">Installer un agent dans Claude</h2>

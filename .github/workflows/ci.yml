@@ -72,6 +72,9 @@ jobs:
       - name: Migrate and seed the test database
         run: pnpm db:deploy && pnpm db:seed
 
+      - name: Database integration tests
+        run: INTEGRATION_DB=1 pnpm exec vitest run tests/agent-delegation.db.test.ts
+
       - name: Build
         run: pnpm build
 

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => ({
-  marketingPost: { findUnique: vi.fn(async () => null as unknown), update: vi.fn(async () => ({})), delete: vi.fn(async () => ({})) },
+  marketingPost: { findUnique: vi.fn(async () => null as unknown), findMany: vi.fn(async () => [] as unknown[]), update: vi.fn(async () => ({})), delete: vi.fn(async () => ({})) },
   marketingImage: { findMany: vi.fn(async () => [] as unknown[]), findFirst: vi.fn(async () => null as unknown), create: vi.fn(async () => ({})) },
   marketingVideo: { findMany: vi.fn(async () => [] as unknown[]) },
   siteSetting: { findUnique: vi.fn(async () => null as unknown), create: vi.fn(async () => ({})), update: vi.fn(async () => ({})), upsert: vi.fn(async () => ({})), deleteMany: vi.fn(async () => ({})), delete: vi.fn(async () => ({})) },
@@ -61,11 +61,38 @@ describe("MCP content tools", () => {
     }
     const level = Object.fromEntries(CONTENT_TOOLS.map((t) => [t.name, t.level]));
     expect(level).toEqual({
-      site_content: "read", marketing_posts: "write", editorial_line: "write", participant_documents: "write",
+      site_content: "read", post_details: "read", marketing_posts: "write", editorial_line: "write", participant_documents: "write",
       request_post_deletion: "request", request_site_copy_change: "request", request_template_update: "request", request_document_deletion: "request", request_document_activation: "request",
     });
     for (const t of CONTENT_TOOLS) if (t.level === "request") expect(t.name.startsWith("request_")).toBe(true);
     expect(Object.keys(CONTENT_KINDS).every((k) => k.startsWith("content_"))).toBe(true);
+  });
+
+  it("post_details gives a post whole with its tracked link, or a cohort's posts, read only", async () => {
+    const post = {
+      id: 55, cohortId: 7, channel: "linkedin", destination: "scanner", code: "li-a1b2c3", topic: "Arbitrage", pillar: null, format: "standard",
+      text: "Accroche.\n\nCorps du post.\n\nhttps://www.cisspbootcamp.online/scanner?utm_content=li-a1b2c3", autoDraft: false, createdAt: now,
+      scheduledFor: new Date("2026-12-22T13:00:00Z"), publishedAt: null, publishError: null, linkedinUrn: null, media: "photo", scheduledImageId: 91, scheduledAnimationId: null,
+    };
+    db.marketingPost.findUnique.mockResolvedValueOnce(post);
+    db.marketingImage.findMany.mockResolvedValueOnce([{ id: 91, postId: 55, headline: "Titre" }]);
+    const one = await call("post_details", { postId: 55 });
+    expect(one.error).toBe(false);
+    const d = JSON.parse(one.text);
+    expect(d.texte).toContain("Corps du post.");
+    expect(d.lienSuivi).toBe("https://www.cisspbootcamp.online/scanner?utm_content=li-a1b2c3");
+    expect(d.visuel.imageId).toBe(91);
+    expect(db.marketingPost.update).not.toHaveBeenCalled();
+
+    const draft = { ...post, id: 56, code: "li-d4e5f6", scheduledFor: null, text: "Brouillon https://www.cisspbootcamp.online/scanner?utm_content=li-d4e5f6" };
+    db.marketingPost.findMany.mockResolvedValueOnce([draft, post]);
+    const list = JSON.parse((await call("post_details", { cohortId: 7, limit: 5 })).text);
+    expect(list.posts.map((p: { postId: number }) => p.postId)).toEqual([55, 56]);
+    expect((db.marketingPost.findMany.mock.calls[0] as unknown as [{ where: object; take: number }])[0]).toMatchObject({ where: { cohortId: 7, publishedAt: null, linkedinUrn: null }, take: 6 });
+    expect(list.plus).toBeNull();
+
+    expect((await call("post_details", {})).text).toBe("postId ou cohortId requis.");
+    expect((await call("post_details", { postId: 9 })).text).toBe("Aucun post n°9.");
   });
 
   it("site_content reads a post's media with admin links, and refuses an unknown post", async () => {

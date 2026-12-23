@@ -1,4 +1,5 @@
 import { UNREADABLE_SOURCE_NOTE, researchSource } from "@/lib/veille/topics";
+import { cohortCampaign, recordTopicUse, topicBrandMismatch } from "@/lib/veille/usage";
 import { createHmac } from "node:crypto";
 
 import type { Prisma } from "@prisma/client";
@@ -31,7 +32,7 @@ import { motionKitFromBrand } from "./kit";
 import { type StoryboardInput, auditStoryboard, factsForBrand, writeStoryboard, writeTreatments } from "./ai";
 import { NOTES_MAX, type Research, type ResearchNote, notesAsFacts, notesForWriter, numberTokens } from "@/lib/research/research";
 import { runResearch } from "@/lib/research/server";
-import { getTopic, markTopicUsed } from "@/lib/topics/server";
+import { getTopic } from "@/lib/topics/server";
 import type { Orientation } from "@/lib/topics/topics";
 import { type MissionFact, numbersOutsideFacts } from "@/lib/production/mission";
 import { loadVideoArticle } from "./article";
@@ -1073,6 +1074,8 @@ export async function scriptFromResearch(w: Writing, record: ResearchRecord, for
 export async function createFromRequest(input: RequestInput, now = new Date()): Promise<Result<{ animation: AnimationView; research: ResearchRecord; warning?: string }>> {
   const topic = input.topicId ? await getTopic(input.topicId) : null;
   if (input.topicId && !topic) return { ok: false, error: `Aucun sujet n°${input.topicId}.` };
+  const mismatch = topic ? await topicBrandMismatch(topic.brandId, { brand: input.brand, cohortId: input.cohortId }) : null;
+  if (mismatch) return { ok: false, error: mismatch };
   const brandId = input.brand ?? topic?.brandId ?? "cissp";
   const request = (input.request?.trim() || (topic ? `${topic.title}. ${topic.angle}` : "")).slice(0, 1200);
   if (!request && !input.link) return { ok: false, error: "Donnez une phrase, un lien ou un sujet de la banque." };
@@ -1107,7 +1110,7 @@ export async function createFromRequest(input: RequestInput, now = new Date()): 
       createdBy: input.createdBy.slice(0, 80),
     },
   });
-  if (topic) await markTopicUsed(topic.id, { kind: "video", id: row.id }, now).catch(() => undefined);
+  if (topic) await recordTopicUse({ topicId: topic.id, brandId: topic.brandId, format: "video", campaign: cohortCampaign(input.cohortId), kind: "video", refId: row.id }, now).catch(() => undefined);
   if (input.footage) {
     const shots = await generateShots(row.id, undefined, input.createdBy);
     const warning = [sourceNote, shots.ok ? null : shots.error].filter(Boolean).join(" ");

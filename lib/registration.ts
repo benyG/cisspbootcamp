@@ -15,6 +15,7 @@ import { type RateTable, convertUsdCents, formatLocal, formatUsdCents, isQuoteOn
 import { PROGRAMS, type ProgramCode } from "@/lib/programs";
 import { consultingCredit } from "@/lib/services";
 import { createToken } from "@/lib/tokens";
+import { type GaContext, brandOfProgram, currentVisit } from "@/lib/ga4/server";
 import { recordEvent } from "@/lib/tracking/server";
 import { iaUrl } from "@/lib/ia-domain";
 import { senderFor, signatureFor } from "@/lib/ia-brand";
@@ -219,10 +220,15 @@ export async function startRegistration(input: { leadId: number; method: "stripe
   /** What this checkout charges now, and with which Netticket ticket. */
   const checkout = { amountUsd: amountUsd - balanceUsd, netticketTicketCode: plan ? plan.netticketTicketCode : offer.netticketTicketCode };
 
+  // Kept with the seat: the payment is confirmed later, without the buyer's browser.
+  const gaVisit = await currentVisit(brandOfProgram(offer.program));
   const existing = await prisma.registration.findFirst({
     where: { leadId: input.leadId, cohortId: offer.cohort.id, status: { in: ["pending", "pending_manual"] }, method: input.method, amountUsd, balanceUsd },
   });
-  if (existing) return { registration: existing, offer, checkout } as const;
+  if (existing) {
+    if (existing.gaVisit !== gaVisit) await prisma.registration.update({ where: { id: existing.id }, data: { gaVisit } });
+    return { registration: existing, offer, checkout } as const;
+  }
 
   const registration = await prisma.registration.create({
     data: {
@@ -238,6 +244,7 @@ export async function startRegistration(input: { leadId: number; method: "stripe
       reference: newReference(),
       promoCode: promo ? promo.code ?? "LANCEMENT" : null,
       discountUsd: promo ? promo.discountUsdCents : 0,
+      gaVisit,
     },
   });
 
@@ -282,6 +289,11 @@ async function afterEntryPaid(leadId: number, cohortId: number): Promise<string 
     console.error("[ia] après paiement", error);
     return undefined;
   }
+}
+
+/** A payment as Google Analytics counts it. The second instalment comes weeks later: it names no visit, only the visitor. */
+function purchaseOf(program: ProgramCode, reference: string, amountUsdCents: number, visit: string | null | undefined): GaContext {
+  return { brand: brandOfProgram(program), visit: visit ?? null, purchase: { reference, amountUsdCents, item: { id: program, name: PROGRAMS[program].name, category: "formation" } } };
 }
 
 export type PaidResult = { ok: true; alreadyPaid: boolean } | { ok: false; error: string };
@@ -340,6 +352,7 @@ export async function markRegistrationPaid(input: {
         stripeSessionId: input.stripeSessionId ?? registration.stripeSessionId,
         netticketTransactionId: input.netticketTransactionId ?? registration.netticketTransactionId,
         cohortId: target?.id ?? registration.cohortId,
+        ...(registration.balanceUsd > 0 ? {} : { gaVisit: null }),
       },
     });
     if (!claimed.count) return false;
@@ -376,7 +389,7 @@ export async function markRegistrationPaid(input: {
 
   // The public gauge must reflect this seat now, not in 60 s.
   revalidateTag(COHORTS_CACHE_TAG);
-  await recordEvent({ name: "paid", leadId: registration.leadId, label: registration.method });
+  await recordEvent({ name: "paid", leadId: registration.leadId, label: registration.method, ga: purchaseOf(program, registration.reference, expected, registration.gaVisit) });
   await issueReceipt("registration", registration.id);
 
   const planUrl = program === "ia" ? await afterEntryPaid(registration.leadId, target?.id ?? registration.cohortId) : undefined;
@@ -425,6 +438,7 @@ export async function markBalancePaid(input: {
   const updated = await prisma.registration.updateMany({
     where: { id: registration.id, balancePaidAt: null },
     data: {
+      gaVisit: null,
       balancePaidAt: input.paidAt,
       balanceMethod: input.method,
       balanceNote: input.note || null,
@@ -434,7 +448,7 @@ export async function markBalancePaid(input: {
   });
   if (updated.count === 0) return { ok: true, alreadyPaid: true };
   await prisma.actionLog.create({ data: { leadId: registration.leadId, type: "balance_paid", payload: { reference: input.reference, method: input.method, amountUsd: registration.balanceUsd } } });
-  await recordEvent({ name: "paid", leadId: registration.leadId, label: `${input.method}:solde` });
+  await recordEvent({ name: "paid", leadId: registration.leadId, label: `${input.method}:solde`, ga: purchaseOf(registration.cohort.program, balanceReference(registration.reference), registration.balanceUsd, registration.gaVisit?.split("|")[0]) });
   await issueReceipt("balance", registration.id);
 
   const cohortName = `${PROGRAMS[registration.cohort.program].name} — ${registration.cohort.name}`;

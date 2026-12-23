@@ -25,14 +25,14 @@ export function IaHero({ days, capacity, book, bookLabel, next, diagnostic }: { 
         <div>
           <div className="kicker"><span>Formation intensive</span><span>en direct</span><span>en français</span></div>
           <h1>Apprenez à bâtir un système IA <em>que vous pilotez</em>.</h1>
-          <p className="lede">Choisissez un processus à améliorer. <b>Construisez des agents qui agissent selon vos règles</b>, testez leurs actions et mesurez les résultats. Une formation pratique {IA_COMPANY}, en direct le week-end.</p>
+          <p className="lede">Pour votre entreprise, votre travail ou les processus de votre équipe, choisissez ce que vous voulez améliorer. <b>Construisez des agents qui agissent selon vos règles</b>, testez leurs actions et mesurez les résultats. Une formation pratique {IA_COMPANY}, en direct le week-end.</p>
           <ul className="facts">
             {facts.map(({ Icon, text }, i) => <li key={i}><Icon className="fact-icon" aria-hidden />{text}</li>)}
           </ul>
           <div className="hero-cta" id="reserver">
             <Link className="btn btn-go btn-big" href={book}>{bookLabel} →</Link>
             {next && <span className="next-group">Prochain groupe : {next.day} · <b>{next.left} place{next.left > 1 ? "s" : ""} sur {next.capacity}</b></span>}
-            <p className="soft">Vous hésitez encore ? <Link href={diagnostic}>Évaluez le potentiel d’automatisation de votre activité ou projet</Link> en 3 minutes.</p>
+            <p className="soft">Vous hésitez encore ? <Link href={diagnostic}>Voyez ce que l’IA peut changer pour vous</Link> en 3 minutes.</p>
           </div>
         </div>
         <div className={"hero-visual" + (IA_HERO_PHOTO ? " has-photo" : "")}>

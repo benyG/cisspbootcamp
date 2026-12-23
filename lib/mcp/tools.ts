@@ -228,7 +228,7 @@ export const funnelReport = defineTool({
   input: z.object({}),
   run: async (_args, { now }) => {
     const r = await tunnelReport(now);
-    return { du: r.since, au: r.until, etapes: r.funnel, abandons: r.dropoff, tauxDeFinAnalyse: r.completion, questionQuiFaitPerdre: r.worstDrop, sources: r.sources, pays: r.countries, boutons: r.ctas, faq: r.faq, retours: r.returns, examboot: r.examboot, conseil: r.services, diagnosticIa: { commences: r.ia.started, resultatsVus: r.ia.resultsSeen, termines: r.ia.submitted, parQuestion: r.ia.dropoff, questionQuiFaitPerdre: r.ia.worstDrop } };
+    return { du: r.since, au: r.until, etapes: r.funnel, abandons: r.dropoff, tauxDeFinAnalyse: r.completion, questionQuiFaitPerdre: r.worstDrop, sources: r.sources, pays: r.countries, boutons: r.ctas, faq: r.faq, retours: r.returns, examboot: r.examboot, conseil: r.services, diagnosticIa: { pageVue: r.ia.views, commences: r.ia.started, resultatsVus: r.ia.resultsSeen, termines: r.ia.submitted, parQuestion: r.ia.dropoff, questionQuiFaitPerdre: r.ia.worstDrop } };
   },
 });
 
@@ -331,7 +331,7 @@ export const pilotRuns = defineTool({
 export const communicationCalendar = defineTool({
   name: "communication_calendar",
   title: "Calendrier de communication",
-  description: "Ce que la campagne d'une cohorte planifie, jour par jour : posts programmés, publiés ou refusés, et les étapes datées du plan de campagne (automatiques, à valider par Ben, points de mesure, jalons). view : jour, semaine (lundi à dimanche) ou mois ; date : un jour de la période (AAAA-MM-JJ, défaut aujourd'hui). Aussi le nombre de brouillons sans jour. Lecture seule ; pour programmer un post, schedule_post.",
+  description: "Ce que la campagne d'une cohorte planifie, jour par jour : posts programmés, publiés ou refusés, et les étapes datées du plan de campagne (automatiques, à valider par Ben, points de mesure, jalons). view : jour, semaine (lundi à dimanche) ou mois ; date : un jour de la période (AAAA-MM-JJ, défaut aujourd'hui). Aussi le nombre de brouillons sans jour. Chaque post porte son postId : post_details donne son texte complet et son lien suivi. Lecture seule ; pour programmer un post, schedule_post.",
   level: "read",
   input: z.object({
     cohortId: z.number().int().positive(),
@@ -346,7 +346,7 @@ export const communicationCalendar = defineTool({
       cohorte: cal.cohort,
       vue: view,
       periode: { du: cal.range.from, au: cal.range.to, titre: periodTitle(view, anchor) },
-      jours: [...cal.byDay.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([jour, list]) => ({ jour, evenements: list.map((e) => ({ type: EVENT_LABEL[e.kind], titre: e.title, par: e.by ?? null, detail: e.detail ?? null, fait: e.done ?? null })) })),
+      jours: [...cal.byDay.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([jour, list]) => ({ jour, evenements: list.map((e) => ({ type: EVENT_LABEL[e.kind], ...(e.postId ? { postId: e.postId } : {}), titre: e.title, par: e.by ?? null, detail: e.detail ?? null, fait: e.done ?? null })) })),
       brouillonsSansJour: cal.undated,
       planDeCampagne: cal.hasPlan ? "oui" : "aucun : seuls les posts apparaissent (Cohortes › Lancer la campagne)",
     };

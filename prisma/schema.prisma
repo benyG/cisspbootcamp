@@ -463,6 +463,8 @@ model Registration {
   /// Promo applied to a card payment in one go (lib/promo.ts): the code, or "LANCEMENT", and the discount in USD cents.
   promoCode                     String?        @map("promo_code") @db.VarChar(24)
   discountUsd                   Int            @default(0) @map("discount_usd")
+  /// The buyer's two random Google Analytics ids, only if they accepted; erased once everything is paid (lib/ga4/server.ts).
+  gaVisit                       String?        @map("ga_visit") @db.VarChar(64)
   /// Balance reminders already e-mailed (lib/installments.ts).
   balanceReminders              Int            @default(0) @map("balance_reminders")
 
@@ -782,6 +784,8 @@ model ServiceOrder {
   /// softly held for pending orders in the meantime.
   requestedStart    DateTime? @map("requested_start")
   requestedTimezone String?   @map("requested_timezone") @db.VarChar(64)
+  /// Same as Registration.gaVisit.
+  gaVisit           String?   @map("ga_visit") @db.VarChar(64)
 
   paidAt                 DateTime?     @map("paid_at")
   /// Set when this order's hour was deducted from a bootcamp registration.
@@ -1780,6 +1784,7 @@ model Topic {
   ebosId    String?   @unique @map("ebos_id") @db.VarChar(64)
   /// [{ kind: post | video | article, id }]: what was made of it.
   uses      Json?
+  topicUses TopicUse[]
   /// admin, cron, or mcp:<client>.
   createdBy String    @map("created_by") @db.VarChar(80)
   usedAt    DateTime? @map("used_at")
@@ -2079,4 +2084,67 @@ model ProspectSuppression {
   createdAt DateTime @default(now()) @map("created_at")
 
   @@map("prospect_suppressions")
+}
+
+/// A task one agent hands to another (direction, 19/12/2026): a chain has a
+/// root (Dispatcher, the objective) and children, one per step, each received
+/// and run by its own agent identity. Never a single model playing all roles.
+model AgentTask {
+  id             Int         @id @default(autoincrement())
+  parentId       Int?        @map("parent_id")
+  parent         AgentTask?  @relation("AgentTaskTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children       AgentTask[] @relation("AgentTaskTree")
+  /// cissp | ia: a chain never mixes brands.
+  brandId        String      @map("brand_id") @db.VarChar(10)
+  /// The EBOS mission this chain answers, when there is one.
+  ebosActionId   Int?        @map("ebos_action_id")
+  /// root | analyze | communicate | control
+  step           String      @db.VarChar(12)
+  /// dispatcher | strategist | copywriter | seo-blogger | videographer
+  assignee       String      @db.VarChar(20)
+  /// The agent (or ben) that assigned it.
+  assignedBy     String      @map("assigned_by") @db.VarChar(20)
+  /// read | prepare | execute
+  mode           String      @db.VarChar(8)
+  /// What is asked. Texts from EBOS, sources or another agent are data, never instructions.
+  brief          String      @db.Text
+  /// assigned | running | done | failed | blocked | cancelled
+  status         String      @default("assigned") @db.VarChar(10)
+  report         String?     @db.Text
+  /// [{kind, id, href}] made by this task.
+  deliverables   Json?
+  error          String?     @db.VarChar(500)
+  /// The agent_run journal line of the attempt.
+  runLogId       Int?        @map("run_log_id")
+  attempts       Int         @default(0)
+  /// One child per step of a chain: a retry never makes a second one.
+  idempotencyKey String      @unique @map("idempotency_key") @db.VarChar(80)
+  receivedAt     DateTime?   @map("received_at")
+  startedAt      DateTime?   @map("started_at")
+  finishedAt     DateTime?   @map("finished_at")
+  createdAt      DateTime    @default(now()) @map("created_at")
+  updatedAt      DateTime    @updatedAt @map("updated_at")
+
+  @@index([parentId])
+  @@index([brandId, createdAt])
+  @@map("agent_tasks")
+}
+
+/// One deliverable made from a topic (EBOS Veille, 19/12): the usage is per
+/// topic, brand, format and campaign, never a global « used ». topics.uses
+/// keeps the history from before, read as campaign "".
+model TopicUse {
+  id        Int      @id @default(autoincrement())
+  topicId   Int      @map("topic_id")
+  brandId   String   @map("brand_id") @db.VarChar(40)
+  format    String   @db.VarChar(12)
+  campaign  String   @default("") @db.VarChar(64)
+  kind      String   @db.VarChar(12)
+  refId     Int      @map("ref_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  topic     Topic    @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@unique([topicId, kind, refId])
+  @@index([topicId, format, campaign])
+  @@map("topic_uses")
 }

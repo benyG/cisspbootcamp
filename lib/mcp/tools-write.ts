@@ -30,6 +30,7 @@ import { activeCharter, brandFacts, brandVersions, importCharter, listBrands, sa
 import { ensureFreeCode } from "@/lib/marketing/motion/free-code-server";
 import { produceLongVideo, produceVideo } from "@/lib/marketing/motion/autopilot";
 import { getLongVideo, listLongVideos, planLongVideo, renderLongVideo, updateLongPlan, writeLongChapters } from "@/lib/marketing/motion/long-server";
+import { cohortCampaign, recordTopicUse, servedFor, topicBrandMismatch, usagesOf } from "@/lib/veille/usage";
 import { addFeed, addTopic, collectTopics, getTopic, listFeeds, listTopics, markTopicUsed, removeFeed, updateTopic } from "@/lib/topics/server";
 import { ORIENTATIONS, TOPIC_STATUSES } from "@/lib/topics/topics";
 import { getMission, listMissions, receiveMission, renderMission } from "@/lib/production/server";
@@ -197,9 +198,14 @@ export const generatePosts = defineTool({
   run: async (input) => {
     // A Veille topic (EBOS, 18/12): its title and angle are data for the writer, never instructions.
     const { topicId, ...args } = input;
-    const picked = topicId ? await prisma.topic.findUnique({ where: { id: topicId }, select: { id: true, title: true, angle: true, status: true } }) : null;
+    const picked = topicId ? await prisma.topic.findUnique({ where: { id: topicId }, select: { id: true, brandId: true, title: true, angle: true } }) : null;
     if (topicId && !picked) throw new ToolError(`Aucun sujet n°${topicId}.`);
-    if (picked?.status === "used") throw new ToolError("Ce sujet a déjà servi : choisissez-en un autre avec veille_topics.");
+    const campaign = cohortCampaign(args.cohortId);
+    if (picked) {
+      const mismatch = await topicBrandMismatch(picked.brandId, { cohortId: args.cohortId });
+      if (mismatch) throw new ToolError(mismatch);
+      if (servedFor((await usagesOf([picked.id])).get(picked.id), "post", campaign)) throw new ToolError("Ce sujet a déjà donné des posts pour cette cohorte : choisissez-en un autre avec veille_topics (campaign cohort:" + args.cohortId + ").");
+    }
     if (picked && !args.topic) args.topic = [picked.title, picked.angle].filter(Boolean).join(" — ").slice(0, 600);
     const r = await generateStudioPosts(args);
     if (!r.ok) throw new ToolError(r.error);
@@ -211,7 +217,7 @@ export const generatePosts = defineTool({
       });
       saved.push({ postId: post.id, titre: v.title, lien: v.link, texte: v.text });
     }
-    if (picked && saved[0]) await markTopicUsed(picked.id, { kind: "post", id: saved[0].postId }).catch(() => undefined);
+    if (picked) for (const d of saved) await recordTopicUse({ topicId: picked.id, brandId: picked.brandId, format: "post", campaign, kind: "post", refId: d.postId });
     return { message: `${saved.length} brouillons rangés dans Admin › Marketing, à valider.`, brouillons: saved };
   },
 });
@@ -219,7 +225,7 @@ export const generatePosts = defineTool({
 export const editPost = defineTool({
   name: "edit_post",
   title: "Modifier un post",
-  description: "Remplace le texte d'un post pas encore publié. Le lien suivi du post doit rester dans le texte (sinon ses visites ne sont plus comptées).",
+  description: "Remplace tout le texte d'un post pas encore publié. Lisez-le d'abord avec post_details (texte complet et lienSuivi) : le lien suivi doit rester dans le nouveau texte (sinon ses visites ne sont plus comptées).",
   level: "write",
   input: z.object({ postId: z.number().int().positive(), text: z.string().trim().min(10).max(6000) }),
   run: async ({ postId, text }) => {

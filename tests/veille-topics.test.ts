@@ -2,12 +2,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // A fake EBOS (EBOS docs/seo/26): synthetic topics only, no real data.
 const db = vi.hoisted(() => ({
-  topic: { findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
+  topic: { findUnique: vi.fn(), findFirst: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn() },
+  topicUse: { findMany: vi.fn(), upsert: vi.fn() },
+  cohort: { findUnique: vi.fn() },
 }));
+const topicsServer = vi.hoisted(() => ({ markTopicUsed: vi.fn(async () => ({ ok: true })) }));
 vi.mock("@/lib/db", () => ({ prisma: db }));
+vi.mock("@/lib/topics/server", () => topicsServer);
 
 import { veilleTopics } from "@/lib/veille/server";
 import { REUSE_RULE, offered, readTopicBank, researchSource } from "@/lib/veille/topics";
+import { recordTopicUse, topicBrandMismatch } from "@/lib/veille/usage";
+import { Prisma } from "@prisma/client";
 
 const ENV = { EBOS_SEO_MCP_TOKEN_CISSP: "test-token-cissp" } as unknown as NodeJS.ProcessEnv;
 
@@ -53,6 +59,9 @@ describe("Veille d'EBOS : lecture des sujets", () => {
     db.topic.findUnique.mockResolvedValue(null);
     db.topic.findFirst.mockResolvedValue(null);
     db.topic.create.mockImplementation(async ({ data }) => ({ id: 41, ...data }));
+    db.topic.findMany.mockResolvedValue([]);
+    db.topic.update.mockResolvedValue({});
+    db.topicUse.findMany.mockResolvedValue([]);
   });
 
   it("bonne marque : propose le sujet avec son topicId local, la règle et l'appel au bon outil", async () => {
@@ -105,12 +114,53 @@ describe("Veille d'EBOS : lecture des sujets", () => {
     expect(r).toMatchObject({ ok: false, message: "Le service d’EBOS ne répond pas pour le moment." });
   });
 
-  it("un sujet déjà utilisé ici n'est plus proposé ; un ancien sujet se retrouve par legacy_id", async () => {
+  it("un ancien sujet se retrouve par legacy_id ; son usage historique ne bloque que son format", async () => {
     db.topic.findFirst.mockImplementation(async ({ where }) => (where.id === 7 ? { id: 7, ebosId: null, status: "used", uses: [{ kind: "article", id: 3 }] } : null));
-    const r = await veilleTopics("cissp", {}, { env: ENV, fetchImpl: fake(rpc(bank({ topics: [topic({ legacy_id: 7 })] }))) });
-    expect(r).toMatchObject({ ok: true, topics: [] });
+    db.topic.findMany.mockResolvedValue([{ id: 7, uses: [{ kind: "article", id: 3 }] }]);
+    const fetchImpl = fake(rpc(bank({ topics: [topic({ legacy_id: 7 })] })));
+    expect(await veilleTopics("cissp", { format: "article" }, { env: ENV, fetchImpl })).toMatchObject({ ok: true, topics: [] });
+    const video = await veilleTopics("cissp", { format: "video" }, { env: ENV, fetchImpl });
+    expect(video).toMatchObject({ ok: true, topics: [{ topicId: 7, formats: ["video"] }] });
+    const all = await veilleTopics("cissp", {}, { env: ENV, fetchImpl });
+    expect(all).toMatchObject({ ok: true, topics: [{ topicId: 7, formats: ["video"] }] });
     expect(db.topic.update).toHaveBeenCalledWith({ where: { id: 7 }, data: { ebosId: "tpc_cissp_0001" } });
     expect(db.topic.create).not.toHaveBeenCalled();
+  });
+
+  it("usage par format et par campagne : des posts pour une cohorte n'empêchent ni une autre cohorte, ni la vidéo", async () => {
+    db.topicUse.findMany.mockResolvedValue([{ topicId: 41, format: "post", campaign: "cohort:12" }]);
+    const fetchImpl = fake(rpc(bank({ topics: [topic({ formats: ["post", "video"] })] })));
+    expect(await veilleTopics("cissp", { format: "post", campaign: "cohort:12" }, { env: ENV, fetchImpl })).toMatchObject({ ok: true, topics: [], message: expect.stringMatching(/1 sujet/) });
+    expect(await veilleTopics("cissp", { format: "post", campaign: "cohort:13" }, { env: ENV, fetchImpl })).toMatchObject({ topics: [{ topicId: 41 }] });
+    expect(await veilleTopics("cissp", { format: "video", campaign: "cohort:12" }, { env: ENV, fetchImpl })).toMatchObject({ topics: [{ topicId: 41 }] });
+  });
+
+  it("note un usage une seule fois, même en cas de réessai ou de deux appels simultanés", async () => {
+    const use = { topicId: 41, brandId: "cissp", format: "video" as const, campaign: "cohort:12", kind: "long_video" as const, refId: 5 };
+    db.topicUse.upsert.mockResolvedValueOnce({}).mockRejectedValueOnce(new Prisma.PrismaClientKnownRequestError("dup", { code: "P2002", clientVersion: "t" }));
+    await Promise.all([recordTopicUse(use), recordTopicUse(use)]);
+    expect(db.topicUse.upsert).toHaveBeenCalledWith(expect.objectContaining({ where: { topicId_kind_refId: { topicId: 41, kind: "long_video", refId: 5 } }, update: {} }));
+    expect(topicsServer.markTopicUsed).toHaveBeenCalledWith(41, { kind: "video", id: 5 }, expect.any(Date));
+    db.topicUse.upsert.mockRejectedValueOnce(new Error("panne"));
+    await expect(recordTopicUse(use)).rejects.toThrow("panne");
+  });
+
+  it("isolation des marques : un sujet cissp ne sert ni à la marque ia, ni à une cohorte IA", async () => {
+    expect(await topicBrandMismatch("cissp", { brand: "ia" })).toMatch(/marque cissp/);
+    db.cohort.findUnique.mockResolvedValue({ program: "ia" });
+    expect(await topicBrandMismatch("cissp", { cohortId: 3 })).toMatch(/cohorte n°3/);
+    expect(await topicBrandMismatch("ia", { cohortId: 3 })).toBeNull();
+    db.cohort.findUnique.mockResolvedValue({ program: "cissp" });
+    expect(await topicBrandMismatch("cissp", { brand: "cissp", cohortId: 4 })).toBeNull();
+    db.cohort.findUnique.mockResolvedValue(null);
+    expect(await topicBrandMismatch("cissp", { cohortId: 99 })).toMatch(/Aucune cohorte/);
+  });
+
+  it("une réponse de la marque ia demandée pour cissp ne crée aucune copie locale", async () => {
+    const r = await veilleTopics("cissp", { format: "post" }, { env: ENV, fetchImpl: fake(rpc(bank({ brand_id: "ia", topics: [topic({ formats: ["post"] })] }))) });
+    expect(r.ok).toBe(false);
+    expect(db.topic.create).not.toHaveBeenCalled();
+    expect(db.topic.findUnique).not.toHaveBeenCalled();
   });
 
   it("texte externe piégé (balise, adresse e-mail) : la réponse n'est pas reprise", () => {

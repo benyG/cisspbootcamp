@@ -43,7 +43,7 @@ export async function lastTeamRuns(id: TeamRunner, take = 5): Promise<TeamRun[]>
 }
 
 /** The skill as the agent reads it: its SKILL.md, and the shared rules it points to. */
-function instructionsOf(id: TeamRunner, skill: Awaited<ReturnType<typeof effectiveSkill>>): string {
+export function instructionsOf(id: TeamRunner, skill: Awaited<ReturnType<typeof effectiveSkill>>): string {
   const rules = skill.files["references/regles-communes.md"];
   return [skillInstructions(skill), rules ? `\n\n# references/regles-communes.md\n\n${rules}` : "", `\n\n${internalNote(id)}`].join("");
 }

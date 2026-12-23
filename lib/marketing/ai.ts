@@ -5,7 +5,8 @@ import { followupTextProblems } from "./followup-policy";
 import { aiBudgetGate, recordAiUsage } from "@/lib/ai-usage-server";
 import { reportIntegrationError } from "@/lib/integration-alerts-server";
 
-import { CADRAGE_ENTREES, POST_PROGRAMME, PROMPT_POST_COMMUN, PROMPT_RELANCE, PROMPT_SUJETS_COMMUN, SUJETS_PROGRAMME, type TopicSheet, sheetForModel } from "./instructions";
+import { CERT_POST_EDITORIAL, IA_POST_EDITORIAL } from "./post-editorial";
+import { CADRAGE_ENTREES, PROMPT_RELANCE, PROMPT_SUJETS_COMMUN, SUJETS_PROGRAMME, type TopicSheet, sheetForModel } from "./instructions";
 import { ALL_DESTINATIONS, ALL_PILLARS, ANGLES, ART_DIRECTION, type Angle, CHANNELS, type Channel, type Destination, FORMATS, type Format, IA_ART_DIRECTION, type MarketingKind, type Pillar, destinationsFor, formatRule, pillarsFor } from "./plan";
 
 /**
@@ -26,20 +27,11 @@ const HONESTY = [
   "- Français clair, vouvoiement, phrases courtes, aucun emoji sauf sur TikTok et WhatsApp (deux au plus), aucune formule creuse.",
 ].join("\n");
 
-const STUDIO_SYSTEM = `${POST_PROGRAMME.cert}
-
-${HONESTY}
-- Dates, places, prix, chiffres et résultats ne viennent que des FAITS. Pour les posts de valeur (notions, carrière, certifications), tu peux t'appuyer sur des connaissances professionnelles établies (CBK du CISSP, exigences publiques d'ISC², métiers de la cybersécurité), sans aucun chiffre de marché (salaires, nombre de postes, taux) qui ne soit pas fourni. Une actualité ne se cite que si elle est fournie avec sa source, et la source se mentionne.
-
-${CADRAGE_ENTREES}
-
-Le lien s'écrit exactement [LIEN], une seule fois, dans le texte ; il sera remplacé par un lien suivi. Seuls les hashtags peuvent venir après.
-
-${PROMPT_POST_COMMUN}
+const STUDIO_SYSTEM = `${CERT_POST_EDITORIAL}
 
 ${ART_DIRECTION}
 
-Pour chaque variante, donne un brief visuel court et concret qui respecte strictement cette direction artistique : ce qu'on voit, le texte à l'écran (5 à 8 mots, un mot ou un chiffre fort à mettre en vert), le cadrage, et la description en anglais de la photographie seule pour le générateur d'images (personnes fictives : jamais Ben, jamais un élève présenté comme réel).
+Pour chaque variante, donne un brief visuel court et concret qui respecte strictement cette direction artistique : ce qu'on voit, le texte à l'écran (5 à 8 mots, écrit tel qu'il s'affichera, sans aucune consigne de couleur ni guillemets), le mot ou le chiffre fort de ce texte à mettre en vert (donné à part, dans keyword), le cadrage, et la description en anglais de la photographie seule pour le générateur d'images (personnes fictives : jamais Ben, jamais un élève présenté comme réel).
 Pour TikTok : un storyboard de 3 à 6 plans (durée, image, voix off, texte à l'écran) pour 15 à 30 secondes, et un prompt texte-vers-vidéo en anglais pour MiniMax (un seul plan de 6 secondes, le plan d'ouverture : il est seul à l'écran, il doit arrêter le défilement, avec un mouvement de caméra marqué entre crochets comme [Tracking shot], [Dolly in] ou [Whip pan] et une action visible dès la première seconde, sans texte à l'écran, sans logo). Pour les autres canaux : storyboard vide et prompt vide.`;
 
 /** Bâtisseur IA (Ben, 04/11): business owners, not IT people; the same honesty, no gain promised. */
@@ -51,25 +43,16 @@ const IA_HONESTY = [
   "- Pas de jargon : si un mot technique est nécessaire (GitHub, Vercel, base de données), il s'explique en une demi-phrase.",
 ].join("\n");
 
-const IA_STUDIO_SYSTEM = `${POST_PROGRAMME.ia}
-
-${IA_HONESTY}
-- Dates, places, prix ne viennent que des FAITS. Pour les posts de valeur, tu peux t'appuyer sur des connaissances établies (ce que fait un formulaire, une base de données, un paiement en ligne, un e-mail automatique), sans aucun chiffre de marché qui ne soit pas fourni. Une actualité ne se cite que si elle est fournie avec sa source, et la source se mentionne.
-
-${CADRAGE_ENTREES}
-
-Le lien s'écrit exactement [LIEN], une seule fois, dans le texte ; il sera remplacé par un lien suivi. Seuls les hashtags peuvent venir après.
-
-${PROMPT_POST_COMMUN}
+const IA_STUDIO_SYSTEM = `${IA_POST_EDITORIAL}
 
 ${IA_ART_DIRECTION}
 
-Pour chaque variante, donne un brief visuel court et concret qui respecte strictement cette direction artistique : ce qu'on voit, le texte à l'écran (5 à 8 mots, un mot ou un chiffre fort à mettre en vert), le cadrage, et la description en anglais de la photographie seule pour le générateur d'images (personnes fictives : jamais Ben ni une personne réelle, jamais un participant présenté comme réel). Le Bâtisseur IA parle au nom d'ExamBoot et de son équipe : ne nomme jamais Ben, ni aucun formateur.
+Pour chaque variante, donne un brief visuel court et concret qui respecte strictement cette direction artistique : ce qu'on voit, le texte à l'écran (5 à 8 mots, écrit tel qu'il s'affichera, sans aucune consigne de couleur ni guillemets), le mot ou le chiffre fort de ce texte à mettre en vert (donné à part, dans keyword), le cadrage, et la description en anglais de la photographie seule pour le générateur d'images (personnes fictives : jamais Ben ni une personne réelle, jamais un participant présenté comme réel). Le Bâtisseur IA parle au nom d'ExamBoot et de son équipe : ne nomme jamais Ben, ni aucun formateur.
 Pour TikTok : un storyboard de 3 à 6 plans (durée, image, voix off, texte à l'écran) pour 15 à 30 secondes, et un prompt texte-vers-vidéo en anglais pour MiniMax (un seul plan de 6 secondes, le plan d'ouverture : il est seul à l'écran, il doit arrêter le défilement, avec un mouvement de caméra marqué entre crochets comme [Tracking shot], [Dolly in] ou [Whip pan] et une action visible dès la première seconde, sans texte à l'écran, sans logo). Pour les autres canaux : storyboard vide et prompt vide.`;
 
 const CHANNEL_RULES: Record<Channel, string> = {
-  linkedin: "LinkedIn : 120 à 220 mots. Dans les deux premières lignes, le sujet et son enjeu sont identifiables. Paragraphes courts, CTA final et [LIEN]. Trois à cinq hashtags pertinents en fin.",
-  whatsapp_status: "Statut WhatsApp : 25 à 60 mots, lisible sur téléphone. Une situation ou un bénéfice clair, le nom de l'offre, puis le CTA et [LIEN]. Aucun hashtag.",
+  linkedin: "LinkedIn : 120 à 220 mots. Rends le sujet et son intérêt identifiables dès l’ouverture, avec la forme qui convient. Paragraphes courts, CTA final et [LIEN]. Trois à cinq hashtags pertinents en fin.",
+  whatsapp_status: "Statut WhatsApp : 25 à 60 mots, lisible sur téléphone. Une idée ou un bénéfice clair, le nom de l'offre, puis le CTA et [LIEN]. Aucun hashtag.",
   whatsapp_group: "Groupe WhatsApp : 60 à 120 mots. Présente d'emblée ce que le sujet concerne et pourquoi il mérite l'attention du groupe. Apporte une idée utile, nomme l'offre, termine par le CTA et [LIEN]. Aucun hashtag.",
   tiktok: "TikTok : montre ou dis le sujet et l'enjeu dans les deux premières secondes. Le storyboard présente l'offre et l'action. Légende autonome de 20 à 50 mots avec le CTA et [LIEN]. Trois à cinq hashtags pertinents en fin.",
   facebook: "Page Facebook : 60 à 150 mots. La première phrase donne le sujet et son enjeu. Paragraphes courts, ton direct, CTA final et [LIEN]. Un à trois hashtags au plus.",
@@ -81,7 +64,8 @@ export type Variant = {
   text: string;
   hashtags: string[];
   /** imagePrompt: the photograph alone, in English, for MiniMax (absent on posts kept before 03/10). */
-  visual: { format: string; scene: string; onScreenText: string; direction: string; imagePrompt?: string };
+  /** keyword: the on-screen text's word in green, given apart (absent on posts kept before 19/12/2026). */
+  visual: { format: string; scene: string; onScreenText: string; keyword?: string; direction: string; imagePrompt?: string };
   video: { scenes: Array<{ seconds: number; image: string; voiceover: string; onScreen: string }>; minimaxPrompt: string };
 };
 
@@ -103,13 +87,14 @@ const VARIANTS_SCHEMA = {
           visual: {
             type: "object",
             additionalProperties: false,
-            required: ["format", "scene", "onScreenText", "direction", "imagePrompt"],
+            required: ["format", "scene", "onScreenText", "keyword", "direction", "imagePrompt"],
             properties: {
               format: { type: "string" },
               scene: { type: "string" },
-              onScreenText: { type: "string" },
+              onScreenText: { type: "string", description: "Le texte exact imprimé sur l'image, 5 à 8 mots, sans consigne (jamais « en vert »), sans guillemets autour." },
+              keyword: { type: "string", description: "Le mot ou le chiffre de onScreenText à mettre en vert, recopié tel qu'il y figure." },
               direction: { type: "string", description: "Rappel en une phrase des choix de la direction artistique appliqués." },
-              imagePrompt: { type: "string", description: "La photographie seule, en anglais, pour le générateur d'images : qui (âge, genre, tenue), ce qu'il fait, où, cadrage, lumière. 40 à 80 mots. Aucun texte, logo ni écran lisible : le titre est ajouté ensuite par l'application." },
+              imagePrompt: { type: "string", description: "La photographie seule, en anglais : sujet, composition, lieu ou objet, action si pertinente, cadrage, lumière. Personnes fictives si présentes. 40 à 80 mots. Aucun texte, logo ni écran lisible." },
             },
           },
           video: {
@@ -179,13 +164,14 @@ export async function generateVariants(input: GenerateInput): Promise<StudioResu
     "",
     `Canal : ${CHANNELS[input.channel].label}. ${CHANNEL_RULES[input.channel]}`,
     `Format visuel : ${CHANNELS[input.channel].format}.`,
-    input.pillar ? `Pilier éditorial : ${pillarLabel}.${input.pillarLine?.intent ? ` ${input.pillarLine.intent}` : ""}${input.pillar === "offre" ? "" : " C'est un post de valeur : l'idée utile passe d'abord ; l'offre est nommée dans le corps du post, sans prendre le dessus, puis revient avec l'action finale."}` : null,
+    input.pillar ? `Pilier éditorial : ${pillarLabel}.${input.pillarLine?.intent ? ` ${input.pillarLine.intent}` : ""}${input.pillar === "offre" ? "" : " Le sujet mérite un traitement éditorial en lui-même. Relie naturellement l'offre et l'action finale."}` : null,
     input.topic ? `Sujet : ${input.topic}` : input.angle ? `Angle : ${ANGLES[input.angle]}.` : null,
     sheetForModel(input.sheet),
     `Format : ${FORMATS[input.format ?? "standard"].label}. ${formatRule(input.format ?? "standard", kind)}`,
     `DESTINATION du lien [LIEN] : ${ALL_DESTINATIONS[destination].forModel}.`,
     input.brief ? `CONSIGNE de Ben (elle passe avant les exemples ; c'est sa parole : tu peux la reprendre, sans rien y ajouter de factuel) : ${input.brief}` : null,
     "",
+    "Avant d’écrire, choisis trois angles qui apportent des connaissances ou perspectives différentes à partir du même sujet. Chaque variante doit pouvoir intéresser quelqu’un qui a lu les deux autres. Varie la progression et le rythme, ainsi que l’argument qui relie le sujet à l’offre. Une annonce, une explication, une réflexion ou une démonstration sont des possibilités ; choisis les traitements qui servent le sujet et le format. Évite de répéter la même opposition, la même chute ou la même transition commerciale. Les accroches passe-partout (« on parle souvent de », « ce n’est pas seulement », « le vrai changement ») sont à remplacer par une idée précise. La première phrase doit déjà apporter un élément de fond, même si elle est courte.",
     "Écris trois variantes.",
   ].filter((l): l is string => l !== null).join("\n");
 
@@ -205,7 +191,15 @@ export async function generateVariants(input: GenerateInput): Promise<StudioResu
   }
   try {
     const parsed = JSON.parse(out.text) as { variants: Variant[] };
-    const variants = parsed.variants.filter((v) => v.text?.trim()).slice(0, 3);
+    const seen = new Set<string>();
+    const variants = parsed.variants.filter((v) => {
+      const text = v.text?.trim();
+      if (!text || (text.match(/\[LIEN\]/g) ?? []).length !== 1) return false;
+      const key = text.toLocaleLowerCase("fr").replace(/\s+/g, " ");
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    }).slice(0, 3);
     return variants.length ? { ok: true, variants } : { ok: false, error: "Aucune variante exploitable. Réessayez." };
   } catch {
     return { ok: false, error: "La réponse n'est pas lisible. Réessayez." };
@@ -267,8 +261,8 @@ const ideasSchema = (kind: MarketingKind, pillarKeys?: string[]) => ({
           channel: { type: "string", enum: Object.keys(CHANNELS) },
           destination: { type: "string", enum: Object.keys(destinationsFor(kind)) },
           title: { type: "string", description: "Le sujet en une phrase, 12 mots au plus." },
-          audience: { type: "string", description: "Le public visé et la situation dans laquelle il peut se reconnaître (une à deux phrases)." },
-          opening: { type: "string", description: "La scène d'ouverture, concrète, et la question, la difficulté ou la décision qu'elle fait apparaître (deux phrases)." },
+          audience: { type: "string", description: "Le public visé et son intérêt pour le sujet (une à deux phrases)." },
+          opening: { type: "string", description: "Une accroche, observation, idée, question ou scène facultative (une à deux phrases)." },
           mainIdea: { type: "string", description: "L'idée principale que le lecteur doit retenir (une phrase)." },
           offer: { type: "string", description: "L'offre qui correspond au sujet et la raison pour laquelle elle intéresserait ce public (une à deux phrases, faits fournis seulement)." },
           cta: { type: "string", description: "L'appel à l'action commercial principal : ce que le lecteur pourra faire ou trouver après le clic (une phrase)." },
@@ -279,7 +273,7 @@ const ideasSchema = (kind: MarketingKind, pillarKeys?: string[]) => ({
   },
 });
 
-const IDEAS_SYSTEM = `Tu proposes des sujets de posts pour LinkedIn, WhatsApp et TikTok pour les bootcamps CISSP et CC de Ben, coach CISSP certifié et francophone. Le public : des professionnels de l'informatique et de la cybersécurité en Afrique francophone et dans la diaspora.
+const IDEAS_SYSTEM = `Tu proposes des sujets de posts pour LinkedIn, WhatsApp, TikTok, Facebook et Instagram pour les bootcamps CISSP et CC de Ben, coach CISSP certifié et francophone. Le public : des professionnels de l'informatique et de la cybersécurité en Afrique francophone et dans la diaspora.
 
 ${HONESTY}
 
@@ -294,7 +288,7 @@ Règles de choix :
 - Ce que les prospects disent et font aide à choisir. Ne cite jamais leurs phrases, ne les reconnais jamais : reformule le besoin.
 - Évite les sujets déjà traités ce mois-ci.`;
 
-const IA_IDEAS_SYSTEM = `Tu proposes des sujets de posts pour LinkedIn, WhatsApp et TikTok pour le Bâtisseur IA, la formation d'ExamBoot, et Bâtisseur IA Entreprises. On parle au nom d'ExamBoot et de son équipe : ne nomme jamais Ben.
+const IA_IDEAS_SYSTEM = `Tu proposes des sujets de posts pour LinkedIn, WhatsApp, TikTok, Facebook et Instagram pour le Bâtisseur IA, la formation d'ExamBoot, et Bâtisseur IA Entreprises. On parle au nom d'ExamBoot et de son équipe : ne nomme jamais Ben.
 
 ${IA_HONESTY}
 
@@ -343,7 +337,13 @@ export async function suggestTopics(input: { facts: string; insights: string; re
   });
   if (!out.ok) return { ok: false, error: out.error };
   try {
-    const ideas = (JSON.parse(out.text) as { ideas: TopicIdea[] }).ideas.filter((i) => i.title && (FORMATS[i.format]?.channels as readonly string[] | undefined)?.includes(i.channel) && (!input.pillarKeys?.length || input.pillarKeys.includes(i.pillar)));
+    const seen = new Set<string>();
+    const ideas = (JSON.parse(out.text) as { ideas: TopicIdea[] }).ideas.filter((i) => {
+      const title = i.title?.trim().toLocaleLowerCase("fr").replace(/\s+/g, " ");
+      if (!title || seen.has(title) || !(FORMATS[i.format]?.channels as readonly string[] | undefined)?.includes(i.channel) || (input.pillarKeys?.length && !input.pillarKeys.includes(i.pillar))) return false;
+      seen.add(title);
+      return true;
+    });
     return ideas.length ? { ok: true, ideas: ideas.slice(0, 10) } : { ok: false, error: "Aucune idée exploitable. Réessayez." };
   } catch {
     return { ok: false, error: "La réponse n'est pas lisible. Réessayez." };

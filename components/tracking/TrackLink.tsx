@@ -14,7 +14,7 @@ export function TrackLink({ event = "cta_click", label, onClick, ...rest }: Prop
     <Link
       {...rest}
       onClick={(e) => {
-        track(event, { label });
+        track(event, { label, target: typeof rest.href === "string" ? rest.href : (rest.href.pathname ?? undefined) });
         onClick?.(e);
       }}
     />
