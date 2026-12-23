@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   /* The reading plan route reads its HTML template at runtime. */
   /* The marketing page composes visuals with fonts read at runtime (lib/marketing/compose.tsx). */
   outputFileTracingIncludes: {
+    /* The scripts sent to the render machine: a render starts from many pages and crons (lib/marketing/motion/runner.ts). */
+    "/**": ["./scripts/render-animation.mjs", "./scripts/assemble-video.mjs"],
     "/admin/bibliotheque/skill/*": ["./training/ia-v2/dist/*.zip"],
     /* The AI team's skills, to import into Claude or ChatGPT (lib/agents/skill-download.ts). */
     "/admin/equipe/skill/*": ["./skills/agents/dist/*.zip"],

@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Rendu", robots: { index: false, follow: false } };
 
 /**
- * The headless render (Ben, 28/11): the GitHub workflow opens this page in
+ * The headless render (Ben, 28/11): the render machine opens this page in
  * Chrome with a render token valid 45 minutes for one animation; the page
  * encodes the MP4 and uploads it. Nothing is shown without the token.
  */

@@ -246,6 +246,14 @@ export const CHECKS: Check[] = [
     name: "Rendu automatique des animations",
     role: "MP4 des vidéos animées, commandées par l’admin ou un agent",
     run: async () => {
+      // On Vercel, the render runs in a Vercel Sandbox (23/12): no token, so only the account's answer to check.
+      const { probeSandbox, refusal, sandboxRunnerEnabled } = await import("@/lib/marketing/motion/runner");
+      if (sandboxRunnerEnabled()) {
+        const probe = await probeSandbox();
+        if (!probe.ok) return { status: "fail", detail: refusal(probe.status, probe.detail).error, fix: ["Vercel › projet cisspbootcamp › Settings › Security : l’accès OIDC doit être activé.", "Vercel › Usage : vérifiez le quota Sandbox du mois.", "En attendant : ouvrez l’animation dans l’admin et cliquez « Exporter en MP4 »."] };
+        const last = await prisma.marketingAnimation.findFirst({ where: { renderedAt: { not: null } }, orderBy: { renderedAt: "desc" }, select: { renderedAt: true } });
+        return { status: "ok", detail: `Vercel Sandbox répond.${last?.renderedAt ? ` Dernière vidéo rendue ${ago(last.renderedAt, new Date())}.` : " Aucune vidéo rendue pour l’instant."}` };
+      }
       const repo = process.env.GITHUB_RENDER_REPO || (process.env.VERCEL_GIT_REPO_OWNER && process.env.VERCEL_GIT_REPO_SLUG ? `${process.env.VERCEL_GIT_REPO_OWNER}/${process.env.VERCEL_GIT_REPO_SLUG}` : "");
       const steps = [
         "github.com › Settings › Developer settings › Fine-grained tokens › Generate new token : dépôt « cisspbootcamp » seulement, permission Actions : Read and write, expiration 1 an.",

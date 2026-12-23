@@ -16,6 +16,7 @@ import type { Orientation } from "@/lib/topics/topics";
 import { orientationRule } from "@/lib/research/research";
 
 import { CHAPTERS_MAX, type ChapterPlan, LONG_MAX_SECONDS, LONG_MIN_SECONDS, type LongEstimate, type LongState, PLAN_JSON_SCHEMA, PLAN_SYSTEM, checkPlan, estimateLong, youtubeChapters } from "./long";
+import { releaseMachine, sandboxRunnerEnabled, startOnSandbox } from "./runner";
 import { EXTERNAL_KIND, type ResearchRecord, generateShots, requestRender, scriptFromResearch, writingFor } from "./server";
 import { newSeed } from "./style";
 import { totalSeconds } from "./storyboard";
@@ -25,7 +26,7 @@ import { totalSeconds } from "./storyboard";
  * research, then the chapter plan (ChatGPT), its estimate said before
  * anything costs; then a script per chapter, each a 16:9 animation of its
  * own; each chapter rendered by the headless render; then the chapters put
- * end to end without re-encoding by a GitHub workflow (ffmpeg concat, copy),
+ * end to end without re-encoding on a machine of its own (./runner.ts, ffmpeg concat),
  * which uploads the whole. Nothing is published.
  */
 type Result<T> = ({ ok: true } & T) | { ok: false; error: string };
@@ -205,7 +206,8 @@ export async function renderLongVideo(id: number, input: { acceptCost: boolean; 
     if (c.status === "ready") continue;
     if (plan.clips > 0) await generateShots(c.id, undefined, input.by).catch(() => undefined);
     const r = await requestRender(c.id, now);
-    if (!r.ok) errors.push(r.error);
+    // Every machine taken: the chapter waits, advanceLongVideo starts it when one is free.
+    if (!r.ok && !r.busy) errors.push(r.error);
   }
   if (errors.length) {
     await prisma.longVideo.update({ where: { id }, data: { status: "failed", error: errors[0]!.slice(0, 300) } });
@@ -238,11 +240,12 @@ export async function chapterParts(id: number): Promise<Array<{ index: number; p
 
 /**
  * Moves a long video on: once every chapter is rendered, the assembly is
- * asked of GitHub (concat without re-encoding); a failed chapter fails it.
+ * launched (concat without re-encoding); a failed chapter fails it, a chapter
+ * still waiting for a machine is started.
  * Called from the video's page and by the cron.
  */
 export async function advanceLongVideo(id: number, now = new Date()): Promise<LongState | null> {
-  const row = await prisma.longVideo.findUnique({ where: { id }, include: { chapters: { select: { status: true, error: true } } } });
+  const row = await prisma.longVideo.findUnique({ where: { id }, include: { chapters: { select: { id: true, status: true, error: true }, orderBy: { chapterIndex: "asc" } } } });
   if (!row) return null;
   if (row.status !== "rendering") return row.status as LongState;
   const failed = row.chapters.find((c) => c.status === "failed");
@@ -250,14 +253,34 @@ export async function advanceLongVideo(id: number, now = new Date()): Promise<Lo
     await prisma.longVideo.update({ where: { id }, data: { status: "failed", error: `Un chapitre n'a pas été rendu : ${failed.error ?? "relancez-le"}`.slice(0, 300) } });
     return "failed";
   }
-  if (row.chapters.some((c) => c.status !== "ready")) return "rendering";
-  const token = process.env.GITHUB_RENDER_TOKEN ?? "";
-  const repo = process.env.GITHUB_RENDER_REPO || (process.env.VERCEL_GIT_REPO_OWNER && process.env.VERCEL_GIT_REPO_SLUG ? `${process.env.VERCEL_GIT_REPO_OWNER}/${process.env.VERCEL_GIT_REPO_SLUG}` : "");
-  if (!token || !repo) {
-    await prisma.longVideo.update({ where: { id }, data: { status: "failed", error: "Assemblage automatique non configuré (GITHUB_RENDER_TOKEN)." } });
+  for (const c of row.chapters.filter((x) => x.status === "draft")) {
+    const r = await requestRender(c.id, now);
+    if (r.ok) continue;
+    if (r.busy) break;
+    await prisma.longVideo.update({ where: { id }, data: { status: "failed", error: r.error.slice(0, 300) } });
     return "failed";
   }
+  if (row.chapters.some((c) => c.status !== "ready")) return "rendering";
   const base = env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "");
+  const token = process.env.GITHUB_RENDER_TOKEN ?? "";
+  const repo = process.env.GITHUB_RENDER_REPO || (process.env.VERCEL_GIT_REPO_OWNER && process.env.VERCEL_GIT_REPO_SLUG ? `${process.env.VERCEL_GIT_REPO_OWNER}/${process.env.VERCEL_GIT_REPO_SLUG}` : "");
+  if (sandboxRunnerEnabled()) {
+    const t = assemblyToken(id, now);
+    const started = await startOnSandbox({ kind: "assembly", id, env: { LONG_VIDEO_ID: String(id), APP_URL: base, ASSEMBLY_TOKEN: t }, report: { url: `${base}/api/marketing/long/${id}/assembled`, token: t } });
+    if (started.ok) {
+      await prisma.longVideo.update({ where: { id }, data: { status: "assembling" } });
+      return "assembling";
+    }
+    if (started.busy) return "rendering";
+    if (!token || !repo) {
+      await prisma.longVideo.update({ where: { id }, data: { status: "failed", error: started.error.slice(0, 300) } });
+      return "failed";
+    }
+  }
+  if (!token || !repo) {
+    await prisma.longVideo.update({ where: { id }, data: { status: "failed", error: "Assemblage automatique non disponible : il tourne sur Vercel." } });
+    return "failed";
+  }
   const response = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/assemble-video.yml/dispatches`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "Content-Type": "application/json" },
@@ -284,6 +307,7 @@ export async function advancePendingLongVideos(now = new Date()): Promise<number
 export async function attachAssembled(id: number, input: { pathname: string } | { error: string }): Promise<Result<object>> {
   const row = await prisma.longVideo.findUnique({ where: { id }, include: { chapters: { select: { title: true, storyboard: true, chapterIndex: true }, orderBy: { chapterIndex: "asc" } } } });
   if (!row) return { ok: false, error: `Aucune vidéo longue n°${id}.` };
+  await releaseMachine("assembly", id);
   if ("error" in input) {
     await prisma.longVideo.update({ where: { id }, data: { status: "failed", error: input.error.slice(0, 300) } });
     return { ok: true };

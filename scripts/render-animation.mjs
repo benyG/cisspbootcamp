@@ -1,4 +1,5 @@
-// Headless render of one animation (Ben, 28/11), run by .github/workflows/render-animation.yml:
+// Headless render of one animation (Ben, 28/11), run on a Vercel Sandbox (lib/marketing/motion/runner.ts)
+// or by .github/workflows/render-animation.yml:
 // opens the signed render page in Chrome, which encodes the MP4 and uploads it itself,
 // then waits for the page to say it is done or failed.
 import { execFileSync } from "node:child_process";
@@ -32,6 +33,14 @@ try {
   const detail = await page.textContent("#render-state");
   console.log(detail);
   if (state !== "done") process.exitCode = 1;
+} catch (error) {
+  // The page never said how it ended: the app is told, rather than waiting for its own time limit.
+  console.error(error);
+  process.exitCode = 1;
+  const page = new URL(url);
+  const id = page.pathname.split("/").pop();
+  const detail = (error instanceof Error ? error.message : String(error)).split("\n")[0];
+  await fetch(`${page.origin}/api/marketing/animations/${id}/rendu`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ error: `Rendu automatique : ${detail}`.slice(0, 300), t: page.searchParams.get("t") }) }).catch(() => undefined);
 } finally {
   await browser.close();
 }
