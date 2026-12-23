@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 
 import { prisma } from "@/lib/db";
 import { readBytes } from "@/lib/minimax";
+import { removeHandedMedia } from "@/lib/publishing/spg-media-server";
 import { mediaTokenOk, parseMediaRef } from "@/lib/publishing/spg-post";
 
 export const dynamic = "force-dynamic";
@@ -32,4 +33,21 @@ export async function GET(request: NextRequest) {
   const bytes = pathname ? await readBytes(pathname) : null;
   if (!bytes) return new NextResponse("Introuvable", { status: 404 });
   return new NextResponse(Buffer.from(bytes), { headers: { "Content-Type": type, "Content-Length": String(bytes.length), "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
+}
+
+/**
+ * The SPG's order to remove a file whose publications are over
+ * (lib/publishing/spg-media-server.ts). 204 once done; 404 tells the SPG
+ * there is nothing left to remove; any other answer makes it ask again later.
+ */
+export async function DELETE(request: NextRequest) {
+  if (!mediaTokenOk(request.headers.get("authorization"), process.env.SPG_MEDIA_TOKEN_SHA256)) return new NextResponse("Non autorisé", { status: 401 });
+  try {
+    const outcome = await removeHandedMedia(request.nextUrl.searchParams.get("ref") ?? "");
+    if (outcome === "removed") return new NextResponse(null, { status: 204 });
+    return outcome === "busy" ? new NextResponse("Encore utilisé", { status: 409 }) : new NextResponse("Introuvable", { status: 404 });
+  } catch (e) {
+    console.error("[spg] retrait d'un média", e);
+    return new NextResponse("Retrait impossible pour le moment", { status: 503 });
+  }
 }
