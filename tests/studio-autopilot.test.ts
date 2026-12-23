@@ -108,6 +108,19 @@ describe("one instruction, one video", () => {
     expect(pub.preparePublication).not.toHaveBeenCalled();
   });
 
+  it("starts the publication again on a new MP4 when it failed outright, never when something went out", async () => {
+    store.anim!.publication = { state: "failed", by: "mcp:Claude", networks: ["youtube", "tiktok"], attempts: 3, results: [{ network: "youtube", ok: false, error: "MP4 introuvable." }, { network: "tiktok", ok: false, error: "MP4 introuvable." }] };
+    await onAutopilotRendered(9);
+    expect(store.anim!.publication).toEqual({ state: "producing", by: "mcp:Claude", networks: ["youtube", "tiktok"] });
+    expect(pub.preparePublication).toHaveBeenCalledWith({ animationId: 9 }, { by: "mcp:Claude" }, expect.any(Date));
+    vi.clearAllMocks();
+    for (const sent of [{ ok: true }, { ok: false, uncertain: true }, { ok: false, spg: { missionId: "m", pending: false } }]) {
+      store.anim!.publication = { state: "failed", by: "x", networks: ["youtube"], results: [{ network: "youtube", ...sent }] };
+      await onAutopilotRendered(9);
+    }
+    expect(pub.preparePublication).not.toHaveBeenCalled();
+  });
+
   it("stops on a blocking check, and says why", async () => {
     store.anim!.storyboard = JSON.stringify({ scenes: [...scenes.slice(0, 2), { type: "shot", seconds: 3, caption: "" }, scenes[2]] });
     const r = await produceVideo({ request: "Un sujet", by: "mcp:x" });

@@ -111,6 +111,15 @@ describe("validation = publication", () => {
     expect(await publishVideo({ animationId: 7 })).toMatchObject({ ok: false });
   });
 
+  it("refuses at once a video edited since the request (no MP4), and puts it back in production", async () => {
+    const { prisma } = await import("@/lib/db");
+    vi.mocked(prisma.marketingAnimation.findUnique).mockResolvedValueOnce({ blobPathname: null } as never);
+    const { publishVideo } = await import("@/lib/studio/publish-server");
+    expect(await publishVideo({ animationId: 7 })).toMatchObject({ ok: false, error: expect.stringContaining("modifiée depuis la demande") });
+    expect(store.publication).toEqual({ state: "producing", by: "mcp:Videographer", networks: ["youtube", "tiktok", "instagram"] });
+    expect(social.youtube).not.toHaveBeenCalled();
+  });
+
   it("the cron tries only the failed network again, three runs at most", async () => {
     const { deliverPublication, publishValidatedVideos } = await import("@/lib/studio/publish-server");
     store.publication = { ...store.publication!, state: "partial", attempts: 1, at: "2026-12-16T10:00:00.000Z", results: [{ network: "youtube", ok: true, id: "yt1" }, { network: "tiktok", ok: true, id: "tk1" }, { network: "instagram", ok: false, error: "x" }] };
