@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 
 import { describe, expect, it } from "vitest";
 
-import { contactProblem, ctaUrl, dedupeKey, emailFingerprint, offerAllowed, readiness, scoreOf, suppressionHashes, withOptOut } from "@/lib/prospects/rules";
+import { approachOf, approachProblems, contactProblem, ctaUrl, dedupeKey, emailFingerprint, offerAllowed, readiness, scoreOf, suppressionHashes, withOptOut, withSignature, writingProblems } from "@/lib/prospects/rules";
 import { verifySvix } from "@/lib/prospects/webhook";
 
 const NOW = new Date("2026-12-19T12:00:00Z");
@@ -73,7 +73,40 @@ describe("prospection B2B : règles", () => {
   });
 
   it("chaque courriel finit par la désinscription", () => {
-    expect(withOptOut("Bonjour", "https://x/desinscription/prospect?t=abc", "CISSP Bootcamp")).toMatch(/Pour ne plus jamais être contacté : https:\/\/x\/desinscription\/prospect\?t=abc$/);
+    expect(withOptOut("Bonjour", "https://x/desinscription/prospect?t=abc")).toMatch(/de Services ExamBoot, ce lien suffit : https:\/\/x\/desinscription\/prospect\?t=abc$/);
+  });
+
+  it("B2B : l'entreprise signe, jamais Ben seul ni « l'équipe » (Ben, 23/12/2026)", () => {
+    expect(withSignature("Bonjour", "cissp")).toBe("Bonjour\n\nBien cordialement,\nServices ExamBoot — CISSP Bootcamp");
+    expect(withSignature("Bonjour", "ia")).toBe("Bonjour\n\nBien cordialement,\nServices ExamBoot — Bâtisseur IA");
+  });
+});
+
+describe("écriture d'un courriel de prospection (Ben, 23/12/2026)", () => {
+  const good = "Bonjour,\n\nVotre article du 11 juin invite les PME du secteur à passer à l'IA. Beaucoup ne savent pas par où commencer. Une session d'information offerte à vos membres serait-elle utile ? Si oui, répondez simplement à ce courriel.";
+  it("un texte centré sur le destinataire passe", () => {
+    expect(writingProblems("ia", "Vos PME membres et l'IA", good)).toEqual([]);
+  });
+  it("refuse la signature écrite à la main, le titre ISO 27001, la durée chiffrée, l'ouverture sur nous", () => {
+    expect(writingProblems("cissp", "Objet", `${good}\n\nBien cordialement,\nBen — CISSP Bootcamp`)).toEqual([expect.stringMatching(/Ne signez pas/)]);
+    expect(writingProblems("cissp", "Objet", `${good} Ben est auditeur ISO 27001.`)).toEqual([expect.stringMatching(/ISO 27001/)]);
+    expect(writingProblems("cissp", "Objet", `${good} Un échange de 20 minutes ?`)).toEqual([expect.stringMatching(/durée chiffrée/)]);
+    expect(writingProblems("cissp", "Objet", "Bonjour,\n\nCISSP Bootcamp prépare des équipes au CISSP. " + "x ".repeat(40))).toEqual([expect.stringMatching(/parle de nous/)]);
+    expect(writingProblems("ia", "Objet", `${good} Ben vous rappellera.`)).toEqual([expect.stringMatching(/ne nomme jamais Ben/)]);
+    expect(writingProblems("ia", "Objet", `${good} ${"mot ".repeat(150)}`)).toEqual([expect.stringMatching(/trop long/)]);
+  });
+  it("le cabinet qui parle de sa propre activité ISO 27001 n'est pas un titre pour nous", () => {
+    expect(writingProblems("cissp", "Objet", `${good} Vous accompagnez vos clients en conformité ISO 27001.`)).toEqual([]);
+  });
+  it("le profil du destinataire est décidé avant d'écrire, une proposition aux membres pour un relais", () => {
+    expect(approachProblems({})).toHaveLength(3);
+    expect(approachProblems({ recipientKind: "relay", recipientInterest: "x".repeat(20), selfReview: "y".repeat(40) })).toEqual([expect.stringMatching(/relayProposal/)]);
+    expect(approachProblems({ recipientKind: "buyer", recipientInterest: "x".repeat(20), selfReview: "y".repeat(40) })).toEqual([]);
+    expect(approachOf({ approach: { recipientKind: "nope", recipientInterest: " a " } })).toEqual({ recipientKind: undefined, recipientInterest: "a", relayProposal: undefined, selfReview: undefined });
+  });
+  it("readiness bloque un texte qui ne passe pas, et un dossier sans approche", () => {
+    expect(readiness({ ...ready, emailBody: `${good}\n\nL'équipe Bâtisseur IA` })).toEqual([expect.stringMatching(/Ne signez pas/)]);
+    expect(readiness({ ...ready, emailBody: good, approach: {} })).toHaveLength(3);
   });
 });
 

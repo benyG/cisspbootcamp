@@ -52,6 +52,18 @@ Tant que la demande attend, son objet et son texte se corrigent :
 
 Le texte du dossier et l'empreinte sont recalculés des deux côtés, dans la même opération. La validation de Ben porte donc sur la version corrigée. Une correction faite par Ben, ou par une autre IA que l'auteur, impose le clic de Ben (ni code ni délégation). Les règles d'écriture (`PROSPECT_WRITING`, `lib/prospects/rules.ts`) sont données à l'agent qui écrit le dossier et à celui qui le corrige : un fait daté du prospect d'abord, l'enjeu pour lui, l'apport précis, une seule demande.
 
+## Écrire un courriel qu'on lit (23/12/2026)
+
+Ben a jugé les deux premiers courriels (Kéoni Consulting, essenscia) illisibles pour leur destinataire : ils parlaient de nous, offraient une vente à une fédération, ressemblaient à un envoi en masse et signaient comme un particulier. Ce qui manquait, et ce que le code impose désormais :
+
+1. **Le profil du destinataire, décidé avant d'écrire** (`recipientKind`) : `buyer` (forme ses équipes), `relay` (fédération, association, réseau : sert ses membres), `school` (école, organisme de formation), `event` (organisateur d'événement), `recruiter` (recrute et évalue des candidats). L'angle et l'offre se choisissent d'après ce profil.
+2. **Ce que le destinataire y gagne, dans ses mots** (`recipientInterest`), et pour un relais **ce qu'on proposerait à ses membres** (`relayProposal`). Ben lit cette proposition dans la demande : sa validation l'engage à la tenir.
+3. **La relecture à la place du destinataire** (`selfReview`) : le lirais-je, y répondrais-je ? Sans elle, le dossier reste bloqué.
+4. **Un plancher vérifié par le code** (`writingProblems`, sur le dossier et sur toute correction par une IA) : pas de signature écrite à la main, pas de titre ISO 27001 (Ben est certifié CISSP, rien d'autre), pas de durée chiffrée (« 20 minutes » : elle diffère selon les pages), pas d'ouverture sur la marque, 160 mots au plus, pas de formules creuses.
+5. **Entreprise à entreprise** : l'application ajoute « Bien cordialement, Services ExamBoot — CISSP Bootcamp » (ou « — Bâtisseur IA »), l'expéditeur « Services ExamBoot · CISSP Bootcamp », et envoie une lettre simple, sans le gabarit graphique des courriels marketing. La ligne de désinscription est plus sobre.
+
+La demande signale aussi une boîte générique (info@, contact@), souvent peu lue. Les demandes déjà en attente avant ce changement ne correspondent plus à leur empreinte : l'envoi les refuse sans rien envoyer, il faut les préparer de nouveau.
+
 ## Base légale
 
 L'envoi est permis, au titre de l'intérêt légitime B2B, à une adresse professionnelle, au sujet du métier de la personne et avec opposition, dans ces pays : FR, BE, LU, CH, CA, US, GB, IE, DE, NL, ES, IT, PT. La liste est la constante `B2B_EMAIL_COUNTRIES`, à revoir avec un juriste. Ailleurs (Afrique de l'Ouest et centrale comprise), le dossier reste **bloqué** tant que Ben n'a pas vérifié la règle locale ; les autres canaux (appel, LinkedIn par Ben) restent possibles.
