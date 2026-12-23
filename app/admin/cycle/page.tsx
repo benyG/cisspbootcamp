@@ -131,6 +131,37 @@ export default async function CyclePage({ searchParams }: { searchParams: Promis
             {cycle.output.strategy.risks.length > 0 && <p className="mt-1"><b>Risques :</b> {cycle.output.strategy.risks.join(" · ")}</p>}
           </section>
 
+          {(cycle.output.sources?.length || cycle.output.baseline?.length || cycle.output.hypotheses?.length || cycle.output.brands) ? (
+            <section className="mt-4 rounded-xl border border-line bg-white p-4 text-sm">
+              <h2 className={h2}>Analyse</h2>
+              {cycle.output.sources?.length ? <p className="mt-2"><b>Sources :</b> {cycle.output.sources.join(" · ")}</p> : null}
+              {cycle.output.baseline?.length ? (
+                <>
+                  <p className="mt-3 font-semibold">Point de départ</p>
+                  <ul className="mt-1 list-disc pl-5">{cycle.output.baseline.map((b) => <li key={`${b.metric}${b.source}`}>{b.metric} : <b>{b.value.toLocaleString("fr-FR")}</b> <span className="text-muted">({b.source})</span></li>)}</ul>
+                </>
+              ) : null}
+              {cycle.output.hypotheses?.length ? (
+                <>
+                  <p className="mt-3 font-semibold">Hypothèses testées</p>
+                  <ul className="mt-1 list-disc pl-5">{cycle.output.hypotheses.map((h) => <li key={h.text}>{h.text} <span className="text-muted">— test : {h.test} · indicateur : {h.metric}</span></li>)}</ul>
+                </>
+              ) : null}
+              {cycle.output.brands ? (
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  {(["cert", "ia"] as const).map((b) => (
+                    <div key={b} className="rounded-lg border border-line p-2">
+                      <p className="font-semibold">{b === "ia" ? "Bâtisseur IA" : "CISSP / CC"}</p>
+                      <p className="mt-1">{cycle.output.brands![b].goal}</p>
+                      <p className="mt-1 text-muted">{cycle.output.brands![b].audience}</p>
+                      <p className="mt-1 italic">{cycle.output.brands![b].message}</p>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </section>
+          ) : null}
+
           <section className="mt-4 rounded-xl border border-line bg-white p-4 text-sm">
             <h2 className={h2}>Communication</h2>
             <p className="mt-2 font-semibold">{cycle.output.communication.keyMessage}</p>
@@ -156,6 +187,7 @@ export default async function CyclePage({ searchParams }: { searchParams: Promis
                           <p className="mt-0.5 text-xs text-muted">{PLAN_KINDS[p.kind]} · {p.audience === "ia" ? "Bâtisseur IA" : "CISSP / CC"}{p.channel !== "none" ? ` · ${p.channel}` : ""} · {p.autonomy === "ben" ? "à vous" : "système"}{p.objectiveKeys.length ? ` · sert : ${p.objectiveKeys.map((k) => titles.get(k) ?? k).join(", ")}` : ""}</p>
                           <p className="mt-1">{p.details}</p>
                           {p.topic && <p className="mt-1 text-xs text-muted">Sujet : {p.topic}</p>}
+                          {(p.cta || p.kpi || p.costUsd || p.missionId) ? <p className="mt-1 text-xs text-muted">{[p.cta && `Appel à l’action : ${p.cta}`, p.kpi && `Indicateur : ${p.kpi}`, p.costUsd ? `Coût prévu : ${p.costUsd} USD` : "", p.missionId && `Mission EBOS : ${p.missionId}`].filter(Boolean).join(" · ")}</p> : null}
                           {p.postIds?.length ? <p className="mt-1 text-xs"><Link href="/admin/marketing?onglet=publications" className="font-semibold underline">Brouillon{p.postIds.length > 1 ? "s" : ""} dans Marketing (n° {p.postIds.join(", ")})</Link></p> : null}
                           {p.note && <p className="mt-1 text-xs text-amber-900">{p.note}</p>}
                           {weekKey === thisWeek && isOpen(p) && (
