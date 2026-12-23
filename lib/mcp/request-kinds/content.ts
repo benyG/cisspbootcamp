@@ -28,6 +28,12 @@ export const CONTENT_KINDS: Record<string, RequestKindDef> = {
     payload: z.union([z.object({ animationId: id }).strict(), z.object({ longVideoId: id }).strict()]),
     execute: async (p) => (await import("@/lib/studio/publish-server")).publishVideo(p),
   }),
+  // A video made for another brand, declared to the EBOS SPG by reference and fingerprint (direction 16/12): that brand's product publishes it, never this one.
+  content_spg_declare: defineKind({
+    label: "Déclaration d’une vidéo à la SPG pour une autre marque",
+    payload: z.union([z.object({ animationId: id }).strict(), z.object({ longVideoId: id }).strict()]),
+    execute: async (p) => (await import("@/lib/studio/publish-server")).declareVideoToSpg(p),
+  }),
   content_post_delete: defineKind({
     label: "Suppression d’un post",
     payload: z.object({ postId: id }),

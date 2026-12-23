@@ -241,6 +241,19 @@ export async function produceAction(formData: FormData): Promise<void> {
 }
 
 /** Ben corrects a publication's texts before he validates it in Demandes. */
+/** Ben declares a video made for another brand to the EBOS SPG: that brand's product publishes it (nothing is published here). */
+export async function declareSpgAction(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const id = Number(formData.get("id"));
+  const long = formData.get("kind") === "long";
+  if (!Number.isInteger(id) || id <= 0) redirect("/admin/marketing?erreur=" + encodeURIComponent("Vidéo inconnue."));
+  const { declareVideoToSpg } = await import("@/lib/studio/publish-server");
+  const r = await declareVideoToSpg(long ? { longVideoId: id } : { animationId: id });
+  const page = long ? `/admin/marketing/longues/${id}` : `/admin/marketing/animations/${id}`;
+  revalidatePath(page);
+  redirect(`${page}?${r.ok ? "ok" : "erreur"}=${encodeURIComponent(r.ok ? r.message : r.error)}`);
+}
+
 export async function editPublicationAction(formData: FormData): Promise<void> {
   await requireAdmin();
   const id = Number(formData.get("id"));

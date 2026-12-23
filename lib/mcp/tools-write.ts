@@ -22,6 +22,7 @@ import { treatmentPlans } from "@/lib/marketing/motion/staging";
 import { loadVideoArticle } from "@/lib/marketing/motion/article";
 import { minimaxEnabled } from "@/lib/minimax";
 import { type AnimationView, addSceneImage, addVoiceover, animationImages, animationResearch, auditAnimation, createFromRequest, updateResearch, createAnimation, expireStaleRenders, produceFinalVideo, generateShots, getAnimation, headlessRenderEnabled, listAnimations, proposeTreatments, requestRender, restyleAnimation, stageTreatment, updateAnimation, animationVersions } from "@/lib/marketing/motion/server";
+import { createRequest } from "./requests";
 import { planPost, scheduleDay } from "@/lib/marketing/schedule";
 import { producerRefusal } from "@/lib/production/permission";
 import { isBuiltinBrand } from "@/lib/brand-kit/builtin";
@@ -440,10 +441,11 @@ export const animations = defineTool({
     "voice (id) : lit la voix off plan par plan (MiniMax lit la phrase de voix de chaque plan, chaque plan prend la durée de sa phrase, la musique baisse sous la voix) ; à faire avant render, ou relancer render ensuite. La voix off est aussi lue automatiquement quand les textes changent (edit) et avant chaque rendu, sauf si le scénario porte noVoice: true. create accepte aussi voice: true (voix off avant le rendu).",
     "Le rendu produit aussi le carrousel (PDF, une page par scène) pour LinkedIn. Les images fixes d'une scène se font depuis l'éditeur de l'admin (il faut un navigateur pour les dessiner). Rien n'est publié ici : pour publier la vidéo ou le carrousel avec son post, schedule_post (animationId, carousel) ou produce_and_schedule.",
     "Production pour une autre marque (EBOS, contrats canoniques production-mission.v1 et brand-kit.v1) : permission « production pour une autre marque » accordée par Ben nécessaire (jamais pour une application « Agrégats seulement »). mission : la mission (mission), la charte de la marque telle que publiée (brand_kit, son empreinte sha256 canonique doit être celle de la mission) et, facultatif, le profil motion (motion_profile : couleurs produit, mascotte, scènes produit, sols ; adaptation de ce moteur, hors contrat). Avant tout appel payant, l'application vérifie le catalogue EBOS (marque, fournisseur formations/animations), la version et l'empreinte de la charte, les faits (produit propriétaire de la marque, pas datés après la mission) et les fichiers de la charte (https public) ; sinon rien n'est produit. Le même mission_id n'est produit qu'une fois (même contenu : la mission telle qu'elle est ; autre contenu : refusé). La vidéo est écrite avec la charte et les seuls faits de la marque (aucun autre chiffre à l'écran, ni plans MiniMax ni voix off) ; rien n'est rendu à la réception. mission_render (missionId) : sans accept_cost, le coût du rendu (en partie inconnu, jamais présenté comme nul) sans rien lancer ; avec accept_cost: true, lance le rendu une fois. Une fois rendue, la vidéo attend la validation de Ben (Demandes, « Livraison d'une vidéo à une autre marque ») ; elle n'est jamais programmée ni publiée sur les canaux de CISSP Bootcamp. mission_get (missionId) : la mission canonique à jour (status, asset_ref opaque, cost) et le suivi. missions (brand facultatif) : les dernières missions. Une vidéo de mission ne passe ni par render, shots, voice, versions ni restyle ; edit et audit restent possibles tant qu'elle est en production (l'audit suit la charte et les seuls faits de la marque).",
+    "spg_declare (id) : une vidéo prête faite pour une autre marque (ExamBoot, CTF Factory) est remise à la passerelle de publication d'EBOS (SPG), par sa référence et son empreinte, pour que le produit de cette marque la publie avec l'autorisation de la direction ; prépare une demande que Ben valide, rien n'est publié d'ici. Une vidéo de CISSP Bootcamp ou du Bâtisseur IA se publie par la validation de sa publication : la SPG la prend sur les réseaux qu'elle sert pour la marque.",
   ].join(" "),
   level: "write",
   input: z.object({
-    action: z.enum(["create", "edit", "render", "get", "list", "shots", "restyle", "versions", "voice", "treatments", "stage", "audit", "image", "images", "request", "research", "code", "mission", "mission_render", "mission_get", "missions"]),
+    action: z.enum(["create", "edit", "render", "get", "list", "shots", "restyle", "versions", "voice", "treatments", "stage", "audit", "image", "images", "request", "research", "code", "mission", "mission_render", "mission_get", "missions", "spg_declare"]),
     request: z.string().trim().max(1200).optional().describe("request : la phrase libre (le sujet de la vidéo)"),
     link: z.string().trim().max(500).optional().describe("request : une page https d'où partir (article d'actualité, billet d'une autre marque…)"),
     topicId: z.number().int().positive().optional().describe("request : un sujet de la banque (outil topics) : son titre et son angle deviennent la demande"),
@@ -552,6 +554,15 @@ export const animations = defineTool({
       const rendered = render ? await requestRender(r.animation.id, now) : null;
       const article = blogPostId ? await loadVideoArticle(blogPostId) : null;
       return { animation: animationLinks(r.animation), ...(article && !("error" in article) ? { lienSuivi: article.link } : {}), ...(r.warning ? { clips: r.warning } : {}), ...(spoken ? { voixOff: spoken.ok ? `${spoken.seconds} s` : spoken.error } : {}), rendu: rendered ? (rendered.ok ? rendered.message : rendered.error) : "Pas encore rendue : action render quand le scénario convient." };
+    }
+    if (action === "spg_declare") {
+      if (!id) throw new ToolError("id requis.");
+      const anim = await getAnimation(id);
+      if (!anim) throw new ToolError(`Aucune animation n°${id}.`);
+      if (!anim.external) throw new ToolError("Vidéo d'une marque de Formations : elle se publie par la validation de sa publication, pas par une déclaration à la SPG.");
+      if (anim.status !== "ready") throw new ToolError("La vidéo n'est pas encore rendue : render d'abord (statut ready).");
+      const r = await createRequest("content_spg_declare", { animationId: id }, `Remettre la vidéo n°${id} « ${anim.title} » à la SPG pour l'autre marque (référence et empreinte ; rien n'est publié d'ici).`, { clientId, clientName }, now, "animations");
+      return { demande: r.id, suite: "Ben valide la demande (Admin › Prise MCP › Demandes) : la vidéo est déclarée à la SPG ; le produit de la marque la cite dans sa mission de publication." };
     }
     if (!id) throw new ToolError("id requis.");
     if (["shots", "voice", "versions", "restyle", "render"].includes(action)) {

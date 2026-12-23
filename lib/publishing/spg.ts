@@ -152,6 +152,28 @@ export const spgAccountSchema = z.object({
 });
 export type SpgAccount = z.infer<typeof spgAccountSchema>;
 
+/**
+ * A studio deliverable as the SPG holds it (POST /v1/productions): made by
+ * this product for a brand, by reference and fingerprint only. The file stays
+ * here; the SPG reads it at publication time (media_sources, /api/spg/media).
+ */
+export const PRODUCTION_MEDIA_TYPES = ["video/mp4", "image/png", "image/jpeg", "application/pdf"] as const;
+export const productionDeclarationSchema = z
+  .object({
+    asset_ref: z.string().regex(/^formations:[A-Za-z0-9][A-Za-z0-9._/-]{0,158}$/).refine((r) => !r.split(":")[1]!.split("/").includes(".."), "chemin simple"),
+    asset_sha256: sha256,
+    media_type: z.enum(PRODUCTION_MEDIA_TYPES),
+    brand_id: z.string().regex(/^[a-z][a-z0-9_-]{1,39}$/),
+    title: z.string().trim().min(1).max(200),
+    description: z.string().max(1000).nullable(),
+    production_mission_id: missionId.nullable(),
+    view_url: z.string().max(300).regex(/^https:\/\/[a-z0-9.-]+\/[A-Za-z0-9._/-]*$/).nullable(),
+  })
+  .strict();
+export type ProductionDeclaration = z.infer<typeof productionDeclarationSchema>;
+export const productionSchema = z.object({ asset_ref: z.string(), asset_sha256: z.string(), media_type: z.string(), brand_id: z.string(), title: z.string(), declared_at: z.string() });
+export type SpgProduction = z.infer<typeof productionSchema>;
+
 export const missionSummarySchema = z.object({ mission_id: z.string(), issuing_brand: z.string(), status: z.string(), updated_at: z.string(), note: z.string().nullable() });
 export type SpgMissionSummary = z.infer<typeof missionSummarySchema>;
 
@@ -275,6 +297,8 @@ export interface SpgClient {
   cancel(missionId: string, decisionRef: string | null): Promise<PublicationMission>;
   /** GET /v1/missions/{id}/results: one publication-result.v1 per attempt. */
   results(missionId: string): Promise<PublicationResult[]>;
+  /** POST /v1/productions: the studio declares a deliverable made for a brand (reference and fingerprint, never the file). */
+  declareProduction(doc: ProductionDeclaration): Promise<SpgProduction>;
 }
 
 export type SpgFetch = (input: string, init: { method: string; headers: Record<string, string>; body?: string; signal?: AbortSignal }) => Promise<{ status: number; text(): Promise<string> }>;
@@ -348,6 +372,11 @@ export function httpSpgClient(options: { baseUrl: string; token: string; fetchIm
     },
     cancel: async (value, decisionRef) => call("POST", `/v1/missions/${id(value)}/cancel`, publicationMissionSchema, { decision_ref: decisionRef }),
     results: async (value) => call("GET", `/v1/missions/${id(value)}/results`, z.array(publicationResultSchema)),
+    async declareProduction(doc) {
+      const parsed = productionDeclarationSchema.safeParse(doc);
+      if (!parsed.success) throw new Error(`Déclaration non conforme : ${parsed.error.issues.map((i) => `${i.path.join(".")} ${i.message}`).join(" ; ")}`);
+      return call("POST", "/v1/productions", productionSchema, parsed.data);
+    },
   };
 }
 
@@ -372,8 +401,11 @@ export function spgClient(env: Record<string, string | undefined> = process.env)
  * account, recomputes the fingerprints, accepts the same content twice
  * (idempotent) and refuses a changed content under the same mission id.
  */
-export function simulatedSpg(accounts: SpgAccount[], routes: Record<string, PublicationMission["targets"][number]["route"]> = {}): SpgClient & { held: Map<string, PublicationMission> } {
+export function simulatedSpg(accounts: SpgAccount[], routes: Record<string, PublicationMission["targets"][number]["route"]> = {}, opts: { brands?: string[] } = {}): SpgClient & { held: Map<string, PublicationMission>; productions: Map<string, SpgProduction> } {
   const held = new Map<string, PublicationMission>();
+  const productions = new Map<string, SpgProduction>();
+  // The brands this product owns at the SPG: a mission is submitted only for one of them (service.submit).
+  const own = new Set(opts.brands ?? ["cissp", "ia"]);
   const get = (mid: string) => {
     const m = held.get(mid);
     if (!m) throw new SpgError(404, `introuvable : ${mid}`);
@@ -381,11 +413,13 @@ export function simulatedSpg(accounts: SpgAccount[], routes: Record<string, Publ
   };
   return {
     held,
+    productions,
     async accounts() {
       return accounts;
     },
     async submit(input) {
       const m = publicationMissionSchema.parse(structuredClone(input));
+      if (!own.has(m.issuing_brand)) throw new SpgError(403, "une mission n'est soumise que par le produit propriétaire de sa marque émettrice");
       if (m.validation.status === "approved") throw new SpgError(409, "la validation se fait par la SPG (operation validate), pas dans la soumission");
       const sha = contentSha256(m.content);
       m.content_sha256 = sha;
@@ -431,6 +465,12 @@ export function simulatedSpg(accounts: SpgAccount[], routes: Record<string, Publ
     async results(mid) {
       get(mid);
       return [];
+    },
+    async declareProduction(doc) {
+      const d = productionDeclarationSchema.parse(doc);
+      const row = { asset_ref: d.asset_ref, asset_sha256: d.asset_sha256, media_type: d.media_type, brand_id: d.brand_id, title: d.title, declared_at: "2026-12-23T00:00:00Z" };
+      productions.set(d.asset_ref, row);
+      return row;
     },
   };
 }

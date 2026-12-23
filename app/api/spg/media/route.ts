@@ -21,6 +21,9 @@ export async function GET(request: NextRequest) {
   let type = "image/png";
   if (ref.kind === "image") {
     pathname = (await prisma.marketingImage.findUnique({ where: { id: ref.id }, select: { imagePathname: true } }))?.imagePathname ?? null;
+  } else if (ref.kind === "long") {
+    pathname = (await prisma.longVideo.findUnique({ where: { id: ref.id }, select: { blobPathname: true } }))?.blobPathname ?? null;
+    type = "video/mp4";
   } else {
     const anim = await prisma.marketingAnimation.findUnique({ where: { id: ref.id }, select: { blobPathname: true, carouselPathname: true } });
     pathname = (ref.kind === "carousel" ? anim?.carouselPathname : anim?.blobPathname) ?? null;

@@ -113,3 +113,31 @@ Prochaines actions :
 2. **Direction** : autoriser l'intégration. Il faut alors créer l'identité `product` de Formations dans la SPG, puis définir `SPG_URL` et `SPG_TOKEN` dans Vercel. Le jeton se saisit directement dans Vercel, jamais dans une conversation.
 3. **Ici** : brancher la file de publication sur le client pour les comptes `delegated` et `hybrid`, et ajouter le point de service média (M1) et les prérequis F1 à F6 d'EBOS.
 4. **Direction** : bascule de chaque compte, après rapprochement.
+
+## 7. Vidéos du studio sur la SPG (23/12)
+
+Demande de Ben : vérifier en grandeur nature que la publication par la SPG (Buffer : YouTube, Instagram, TikTok) fonctionne pour une vidéo du studio.
+
+| Vidéo | Ce que fait le studio | Qui publie |
+|---|---|---|
+| CISSP Bootcamp ou Bâtisseur IA (marques de Formations) | Après la validation de Ben (`content_video_publish`), chaque réseau qui n'a pas de compte local pour la marque, ou dont le compte est confié à la SPG, devient **une mission par réseau** (`pub-formations-anim-<id>-<réseau>` ou `pub-formations-long-<id>-<réseau>`). Chaque mission a le texte de son réseau, porte la vidéo par sa référence et son empreinte (`formations:animation/<id>` ou `formations:long/<id>`), et elle est validée avec `formations:video/…/validated`. | La SPG, après l'autorisation de la direction dans sa console |
+| ExamBoot, CTF Factory (autres marques) | **Jamais soumise d'ici** : la SPG ne prend une mission que du produit propriétaire de la marque émettrice. Le studio **déclare** la vidéo (`POST /v1/productions`, bouton « Déclarer à la SPG » ou demande `content_spg_declare` validée par Ben). | Le produit de la marque, qui cite la vidéo dans sa mission, puis la SPG, après l'autorisation de la direction |
+
+- **Suivi** : la tâche de publication (cron) relit les missions en attente. Un réseau devient « publié », avec son adresse, quand la SPG le dit, ou « échec » avec sa raison. Il n'est jamais confié une seconde fois.
+- **Nouvel état** : « confiée à la SPG » (`handed`) tant qu'aucun réseau n'a échoué ici.
+- **Ce qui ne change pas** :
+  - une marque qui a son propre compte local garde son connecteur local ;
+  - un partage refusé par Ben reste refusé ;
+  - `missionBound` reste inchangé ;
+  - aucune publication autonome n'est demandée (`human_review`).
+- **Médias** : `/api/spg/media` sert aussi `formations:long/<id>`.
+- **Code** :
+  - `lib/studio/spg-video.ts` (mission, remise, suivi) ;
+  - `lib/studio/publish-server.ts` (aiguillage, `syncSpgVideos`, `declareVideoToSpg`) ;
+  - `lib/publishing/spg.ts` (`declareProduction`).
+- **Tests** : `tests/studio-spg-video.test.ts`.
+
+Prérequis côté SPG pour le test :
+1. Un compte par réseau qui autorise la marque et le format `short_video`.
+2. Une campagne de la marque dans `SPG_CAMPAIGNS`.
+3. Le compte TikTok pilote doit avoir ses marques. ExamBoot_TikTok reste suspendu.
