@@ -181,6 +181,8 @@ describe("the publication run with the SPG", () => {
     const held = (spgState.client as ReturnType<typeof simulatedSpg>).held;
     expect([...held.keys()].sort()).toEqual(["pub-formations-anim-42-instagram", "pub-formations-anim-42-youtube"]);
     expect(held.get("pub-formations-anim-42-youtube")!.content.language).toBe("en");
+    // Once for the file, whatever the number of networks: what the SPG's removal order will delete.
+    expect(store.logs.filter((l) => JSON.stringify(l).includes("spg_media_handed"))).toEqual([{ data: { type: "spg_media_handed", payload: { assetRef: "formations:animation/42", pathname: "motion/42.mp4" } } }]);
   });
 
   it("a retry never hands a network the SPG holds again", async () => {
@@ -229,6 +231,7 @@ describe("the publication run with the SPG", () => {
     const row = (spgState.client as ReturnType<typeof simulatedSpg>).productions.get("formations:animation/42")!;
     expect(row).toMatchObject({ brand_id: "examboot", media_type: "video/mp4", title: "Le domaine 1 du CISSP" });
     expect(row.asset_sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(store.logs).toContainEqual({ data: { type: "spg_media_handed", payload: { assetRef: "formations:animation/42", pathname: "motion/42.mp4" } } });
     store.brand = "cissp";
     expect(await declareVideoToSpg({ animationId: 42 }, NOW)).toEqual({ ok: false, error: "Vidéo d'une marque de Formations : elle se publie par la validation (Demandes), pas par une déclaration." });
     spgState.client = null;
