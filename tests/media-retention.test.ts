@@ -32,7 +32,7 @@ vi.mock("@/lib/db", () => {
   const matches = (row: Row, where: Row = {}): boolean =>
     Object.entries(where).every(([k, v]) => {
       if (k === "OR") return (v as Row[]).some((w) => matches(row, w));
-      if (v && typeof v === "object" && !(v instanceof Date)) return "not" in v ? (row[k] ?? null) !== null : (row[k] as Date) > (v as { gt: Date }).gt;
+      if (v && typeof v === "object" && !(v instanceof Date)) return "not" in v ? (row[k] ?? null) !== null : "gte" in v ? (row[k] as Date) >= (v as { gte: Date }).gte : (row[k] as Date) > (v as { gt: Date }).gt;
       return same(row[k], v);
     });
   const table = (name: string) => {
@@ -206,6 +206,22 @@ describe("what something needs stays, however old", () => {
     await passes(0, 40);
     expect([...db.blobs.keys()]).toEqual([pathname]);
     expect((await expiryNotes(day(40)))(pathname)).toMatch(/^Fichier gardé : /);
+  });
+
+  it("a send the SPG failed keeps its file while it can be relaunched in EBOS, then the delay runs", async () => {
+    await saveRetention({ unusedDays: 1, postedDays: 1 });
+    await passes(0, 0);
+    store("marketing/animations/1-a.mp4", day(1));
+    store("marketing-images/3-a.png", day(1));
+    db.tables.marketingAnimation = [animation(1, { publication: { state: "partial", attempts: 1, networks: ["youtube", "tiktok"], at: day(2).toISOString(), results: [{ network: "youtube", ok: true }, { network: "tiktok", ok: false, error: "x", spg: { missionId: "m", pending: false, failedAt: day(2).toISOString() } }] } })];
+    db.tables.marketingImage = [{ id: 3, postId: 5, imagePathname: "marketing-images/3-a.png", photoPathname: null }];
+    db.tables.marketingPost = [post(5, { scheduledFor: day(2), scheduledImageId: 3, spgMissionId: "pub-1", publishError: "x" })];
+    db.tables.actionLog = [{ type: "spg_post_failed", payload: { postId: 5 }, createdAt: day(2) }];
+    await passes(2, 8);
+    expect([has("marketing/animations/1-a.mp4"), has("marketing-images/3-a.png")]).toEqual([true, true]);
+    expect((await expiryNotes(day(8)))("marketing/animations/1-a.mp4")).toBe("Fichier gardé : envoi échoué, encore relançable dans EBOS.");
+    await passes(9, 11);
+    expect(db.blobs.size).toBe(0);
   });
 
   it("a render under way keeps what it plays", async () => {

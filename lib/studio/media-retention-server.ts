@@ -4,9 +4,11 @@ import { del, list } from "@vercel/blob";
 import type { AutoReview } from "@/lib/cycle/publish";
 import { prisma } from "@/lib/db";
 import { stillToSend } from "@/lib/publishing/spg-media-server";
+import { SPG_RELAUNCH_DAYS } from "@/lib/publishing/spg-post";
 
 import { type Clock, IDLE, type MediaUse, RETENTION_DEFAULTS, type RetentionSettings, deadline, isStudioFile, mergeUses, nextClock, packClock, retentionSchema, storyboardMedia, unpackClock, withoutMedia } from "./media-retention";
 import type { Publication } from "./publication";
+import { spgFollowed } from "./spg-video";
 
 /**
  * The daily pass that applies the direction's retention rule
@@ -58,11 +60,15 @@ export type MediaState = { stateOf: (pathname: string) => MediaUse; ownersOf: (p
 const underWay = (since: Date | null, now: Date) => since !== null && now.getTime() - since.getTime() < UNDER_WAY_MS;
 const kept = (why: string): MediaUse => ({ state: "kept", why });
 
+const RELAUNCHABLE = "envoi échoué, encore relançable dans EBOS";
+
 /** What the studio's own publication of a video says of its file. */
-function publicationUse(p: Publication | null): MediaUse | null {
+function publicationUse(p: Publication | null, now: Date): MediaUse | null {
   if (!p) return null;
   if (stillToSend(p)) return kept("publication en cours");
   if (p.results?.some((r) => r.spg?.pending)) return kept("demande en cours à la SPG");
+  // Failed there, the direction may still relaunch it in EBOS.
+  if (p.results?.some((r) => spgFollowed(r, p.at, now))) return kept(RELAUNCHABLE);
   // An uncertain send may have been published: it counts as such.
   if (p.at && p.results?.some((r) => r.ok || r.uncertain)) return { state: "posted", at: new Date(p.at) };
   return null;
@@ -70,7 +76,7 @@ function publicationUse(p: Publication | null): MediaUse | null {
 
 /** Reads, once, everything that can need a studio file. Throws when any of it cannot be read. */
 export async function mediaState(now = new Date()): Promise<MediaState> {
-  const [animations, longs, images, clips, stills, posts, requests, articles, handed, declared] = await Promise.all([
+  const [animations, longs, images, clips, stills, posts, requests, articles, handed, declared, failures] = await Promise.all([
     prisma.marketingAnimation.findMany({ select: { id: true, postId: true, status: true, storyboard: true, blobPathname: true, carouselPathname: true, autoRender: true, renderRequestedAt: true, publication: true, longVideoId: true, updatedAt: true, mission: { select: { status: true } } } }),
     prisma.longVideo.findMany({ select: { id: true, status: true, blobPathname: true, publication: true, updatedAt: true } }),
     prisma.marketingImage.findMany({ select: { id: true, postId: true, imagePathname: true, photoPathname: true } }),
@@ -81,6 +87,7 @@ export async function mediaState(now = new Date()): Promise<MediaState> {
     prisma.blogPost.findMany({ select: { imagePathname: true, imageUrl: true, body: true } }),
     prisma.actionLog.findMany({ where: { type: "spg_media_handed" }, select: { payload: true } }),
     prisma.actionLog.findMany({ where: { type: "spg_production_declared" }, select: { payload: true } }),
+    prisma.actionLog.findMany({ where: { type: "spg_post_failed", createdAt: { gte: new Date(now.getTime() - SPG_RELAUNCH_DAYS * 86_400_000) } }, select: { payload: true } }),
   ]);
 
   // The uses of each post's visuals, of each video and of each long video.
@@ -90,6 +97,7 @@ export async function mediaState(now = new Date()): Promise<MediaState> {
   const byLong = new Map<number, MediaUse[]>();
   const add = (map: Map<number, MediaUse[]>, id: number, use: MediaUse) => void map.set(id, [...(map.get(id) ?? []), use]);
   const today = now.toISOString().slice(0, 10);
+  const relaunchable = new Set(failures.map((f) => (f.payload as { postId: number }).postId));
   for (const p of posts) {
     // The visual chosen for the publication; without one (sent or marked by hand), any of the post's may have gone out.
     const chosen = (use: MediaUse) => {
@@ -102,6 +110,7 @@ export async function mediaState(now = new Date()): Promise<MediaState> {
       continue;
     }
     if (p.spgMissionId && !p.publishError) chosen(kept("demande en cours à la SPG"));
+    else if (p.spgMissionId && relaunchable.has(p.id)) chosen(kept(RELAUNCHABLE));
     else if (p.scheduledFor && !p.linkedinUrn && !p.publishError) chosen(kept("post programmé"));
     // The week's cycle: its video is being made, or the complete post waits for Ben to publish it by hand on its day.
     const review = p.autoReview as AutoReview | null;
@@ -141,7 +150,7 @@ export async function mediaState(now = new Date()): Promise<MediaState> {
     if (a.autoRender && a.status === "draft" && underWay(a.updatedAt, now)) list.push(kept("montage en cours"));
     if (a.longVideoId && longStatus.get(a.longVideoId) !== "ready") list.push(kept("chapitre d'une vidéo longue pas encore assemblée"));
     if (a.mission && ["requested", "awaiting_validation"].includes(a.mission.status)) list.push(kept("mission de production en cours"));
-    const published = publicationUse(a.publication as Publication | null);
+    const published = publicationUse(a.publication as Publication | null, now);
     if (published) list.push(published);
     const use = mergeUses(list);
     own(a.blobPathname, mergeUses([use, declaredUse(`formations:animation/${a.id}`, a.blobPathname)]), { kind: "video", id: a.id, updatedAt: a.updatedAt });
@@ -155,7 +164,7 @@ export async function mediaState(now = new Date()): Promise<MediaState> {
   for (const l of longs) {
     const list: MediaUse[] = [{ state: "idle", at: l.updatedAt }, declaredUse(`formations:long/${l.id}`, l.blobPathname), ...(byLong.get(l.id) ?? [])];
     if (l.status !== "ready" && underWay(l.updatedAt, now)) list.push(kept("montage en cours"));
-    const published = publicationUse(l.publication as Publication | null);
+    const published = publicationUse(l.publication as Publication | null, now);
     if (published) list.push(published);
     own(l.blobPathname, mergeUses(list), { kind: "long", id: l.id, updatedAt: l.updatedAt });
   }
