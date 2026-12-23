@@ -3,7 +3,7 @@ import { sha256 } from "@/lib/mcp/oauth";
 import type { OpResult } from "@/lib/admin-ops/leads";
 import { KIND_LABEL, REQUEST_REGISTRY, type RequestAuthor, requestAuthors } from "@/lib/mcp/requests";
 import { isRequestSupervisor } from "@/lib/mcp/request-supervisors";
-import { dossierSchema } from "@/lib/prospects/rules";
+import { dossierSchema, writingProblems, type ProspectBrand } from "@/lib/prospects/rules";
 import { prospectEmailLines } from "@/lib/prospects/server";
 
 /**
@@ -28,7 +28,7 @@ export type EditableField = { key: string; label: string; max: number; rows: num
 const EDITABLE: Record<string, { fields: EditableField[]; when?: (p: Record<string, unknown>) => boolean }> = {
   email: { when: (p) => p.type === "followup", fields: [{ key: "subject", label: "Objet", max: 160, rows: 1 }, { key: "text", label: "Message", max: 5000, rows: 10 }] },
   // The text lives on the file (prospects); the request keeps its fingerprint, recomputed on each edit.
-  prospect_email: { fields: [{ key: "subject", label: "Objet", max: 160, rows: 1 }, { key: "text", label: "Texte (avant la ligne de désinscription, ajoutée d’office ; {{lien}} = lien de rendez-vous)", max: 4000, rows: 14 }] },
+  prospect_email: { fields: [{ key: "subject", label: "Objet", max: 160, rows: 1 }, { key: "text", label: "Texte, sans signature (la signature de l’entreprise et la désinscription sont ajoutées d’office ; {{lien}} = lien de rendez-vous)", max: 4000, rows: 14 }] },
   cohorts_personal_refuse: { fields: [{ key: "note", label: "Message au participant", max: 1000, rows: 5 }] },
   diagnosis: { when: (p) => p.decision === "send", fields: [{ key: "message", label: "Message", max: 5000, rows: 12 }] },
   linkedin: { fields: [{ key: "text", label: "Texte du post", max: 6000, rows: 10 }] },
@@ -96,6 +96,11 @@ export async function editRequest(requestId: number, values: Record<string, stri
     if (!file || file.status !== "pending" || file.requestId !== row.id || file.approvedHash !== payload.hash) return { ok: false, error: "Le dossier a changé depuis la demande : refusez-la et préparez-en une nouvelle." };
     const checked = dossierSchema.pick({ emailSubject: true, emailBody: true }).safeParse({ emailSubject: after.subject, emailBody: after.text });
     if (!checked.success) return { ok: false, error: checked.error.issues.map((i) => `${i.path[0] === "emailSubject" ? "Objet" : "Texte"} : ${i.message}`).join(" ; ") };
+    // An AI's correction meets the same writing floor as a first draft; Ben's own edit is his call.
+    if (editor.by !== "ben") {
+      const problems = writingProblems(file.brandId as ProspectBrand, after.subject, after.text);
+      if (problems.length) return { ok: false, error: `Texte refusé : ${problems.join(" ")}` };
+    }
     const next = prospectEmailLines({ ...file, emailSubject: after.subject, emailBody: after.text });
     prospectHash = { from: file.approvedHash ?? "", to: next.hash };
     payload.hash = next.hash;

@@ -13,7 +13,7 @@ describe.skipIf(!enabled)("prospection B2B sur base réelle", async () => {
   const { prisma } = await import("@/lib/db");
   const s = await import("@/lib/prospects/server");
   const PDF = Buffer.from("%PDF-1.4 plaquette de test");
-  const sent: Array<{ to: string; subject: string; text: string; headers?: Record<string, string>; attachments?: Array<{ filename: string; content: Buffer }>; idempotencyKey?: string }> = [];
+  const sent: Array<{ to: string; subject: string; text: string; headers?: Record<string, string>; attachments?: Array<{ filename: string; content: Buffer }>; idempotencyKey?: string; fromName?: string; html?: string }> = [];
   const fakeSend = (async (m: (typeof sent)[number]) => {
     sent.push(m);
     return { sent: true, id: `re_test_${sent.length}` };
@@ -39,7 +39,10 @@ describe.skipIf(!enabled)("prospection B2B sur base réelle", async () => {
     sectorMatch: true,
     offerCode: "cissp_team",
     emailSubject: "Certifier votre future équipe sécurité",
-    emailBody: "Bonjour Alex, votre annonce de recrutement montre une équipe sécurité en construction. Nous formons des équipes au CISSP. Un appel de 20 minutes pour en parler ? {{lien}}",
+    emailBody: "Bonjour Alex, votre annonce de recrutement du 10 décembre montre une équipe sécurité en construction. Préparer vos futurs responsables au CISSP pendant leur prise de poste serait-il utile ? Nous formons des équipes en cohorte, en ligne. Si le sujet est d’actualité, répondez simplement à ce courriel. {{lien}}",
+    recipientKind: "buyer",
+    recipientInterest: "Une équipe sécurité opérationnelle et reconnue plus vite, sans recruter des profils déjà certifiés.",
+    selfReview: "À sa place, je lirais : le message part de son annonce et pose une question simple, sans pression.",
   };
 
   beforeAll(async () => {
@@ -83,7 +86,10 @@ describe.skipIf(!enabled)("prospection B2B sur base réelle", async () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ to: "rssi@banque.example.org", subject: dossier.emailSubject, idempotencyKey: `prospect-${id}-${hash.slice(0, 16)}` });
     expect(sent[0]!.text).toMatch(/\/entreprises\?utm_source=prospection&utm_medium=email&utm_campaign=b2b-cissp/);
-    expect(sent[0]!.text).toMatch(/Pour ne plus jamais être contacté : .*\/desinscription\/prospect\?t=[a-f0-9]{48}$/);
+    expect(sent[0]!.text).toMatch(/Bien cordialement,\nServices ExamBoot — CISSP Bootcamp\n/);
+    expect(sent[0]!.text).toMatch(/ne plus recevoir de message de Services ExamBoot, ce lien suffit : .*\/desinscription\/prospect\?t=[a-f0-9]{48}$/);
+    expect(sent[0]!.fromName).toBe("Services ExamBoot · CISSP Bootcamp");
+    expect(sent[0]!.html).not.toMatch(/<table/);
     expect(sent[0]!.headers?.["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
     expect(sent[0]!.attachments?.[0]?.filename).toBe("plaquette-cissp.pdf");
     expect(await s.sendApproved({ prospectId: id, hash }, new Date(), { send: fakeSend })).toMatchObject({ ok: true, message: expect.stringMatching(/Déjà envoyé/) });

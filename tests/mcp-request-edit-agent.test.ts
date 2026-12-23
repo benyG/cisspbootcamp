@@ -31,7 +31,7 @@ const file = (over: Record<string, unknown> = {}) => {
 const request = (over: Record<string, unknown> = {}) => ({ id: 40, kind: "prospect_email", status: "pending", expiresAt: new Date("2026-12-30T00:00:00Z"), reviewNote: null, revisions: 0, humanReviewRequired: false, summary: "Courriel de prospection B2B\nObjet : Votre article sur l'IA", ...over });
 type Data = { payload: Record<string, unknown>; summary: string; reviewNote: string; humanReviewRequired?: boolean };
 const updated = () => (db.mcpRequest.updateMany.mock.calls as unknown as Array<[{ data: Data }]>)[0]![0].data;
-const NEW_BODY = "Bonjour,\n\nLe 11 juin, vous encouragiez vos membres à passer à l'IA. Beaucoup ne savent pas par où commencer : un diagnostic de deux heures leur donne trois usages concrets. Vingt minutes pour en parler ? {{lien}}\n\nL'équipe Bâtisseur IA";
+const NEW_BODY = "Bonjour,\n\nLe 11 juin, vous encouragiez vos membres à passer à l'IA. Beaucoup ne savent pas par où commencer : un diagnostic leur donne trois usages concrets. Un court échange pour en parler ? {{lien}}";
 
 describe("corriger le texte d'une demande", () => {
   beforeEach(() => {

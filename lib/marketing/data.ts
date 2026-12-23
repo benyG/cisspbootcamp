@@ -90,7 +90,7 @@ export function factsForModel(f: CohortFacts, stats: TestStats | null = null): s
     `Clôture des admissions : ${fmt(f.admissionClosesAt)}.`,
     `Tarif : ${f.prices.africa ?? "?"} en Afrique francophone, ${f.prices.international ?? "?"} à l'international. Paiement par carte bancaire (Visa, Mastercard) ; avec Orange Money, via une carte Visa virtuelle de l’application Max it.`,
     f.program === "cissp" ? "Frais d'examen ISC² en plus (~750 USD). Sans les 5 ans d'expérience, l'examen réussi donne le titre Associate of ISC²." : "Aucun prérequis. Première marche vers le CISSP.",
-    "Coach : Ben, coach CISSP certifié, auditeur ISO 27001, francophone. Plan de lecture interactif et documents de préparation fournis.",
+    "Coach : Ben, coach CISSP certifié, francophone. Plan de lecture interactif et documents de préparation fournis.",
     "Analyse de profil gratuite en 1 minute (5 questions) : éligibilité, délai estimé, voie conseillée.",
     examBootEnabled() ? "Test gratuit : 5 questions d'entraînement originales, au niveau et dans l'esprit du CISSP (pas des questions officielles), corrigées, sans compte, en 10 minutes." : null,
     stats

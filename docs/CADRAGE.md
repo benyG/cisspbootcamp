@@ -11,7 +11,7 @@ Le produit est prêt : bootcamp CISSP de 40 h, exclusivement en français, suppo
 ## 2. Positionnement
 
 - **Coach CISSP**, pas formateur. Le coach diagnostique, oriente, accompagne jusqu'à l'examen.
-- Légitimité : certifié CISSP, conférencier, présence établie sur les réseaux, expérience d'audit ISO 27001.
+- Légitimité : certifié CISSP, conférencier, présence établie sur les réseaux. Ben n'est pas certifié ISO 27001 (Ben, 23/12/2026) : ne jamais lui attribuer ce titre.
 - Promesse implicite : *« Je te dis honnêtement si tu es prêt, puis je t'y amène. »*
 
 Ce positionnement justifie l'appel de découverte et le prix.

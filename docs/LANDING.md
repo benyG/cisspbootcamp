@@ -387,7 +387,7 @@ Une longue biographie.
 
 ### Credentials courts
 
-**CISSP · Auditeur ISO 27001 · Conférencier**
+**CISSP · Conférencier**
 
 ### Une seule phrase
 
