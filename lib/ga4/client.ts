@@ -78,18 +78,28 @@ export function countPage(current: GaPage, from: GaSite) {
     lastUrl = here.href;
     watchAddress();
     gtag("consent", "default", { ad_storage: DENIED, ad_user_data: DENIED, ad_personalization: DENIED, analytics_storage: GRANTED });
-    gtag("js", new Date());
   }
-  gtag("config", current.id, {
+  const seen = {
     page_location: cleanUrl(here),
     page_referrer: referrer,
     content_group: current.group,
     brand: current.brand,
     page_lang: "fr",
+  };
+  // Google's tag starts by itself and ignores what `config` says: it would then send the full address, and
+  // never count a second page. `set` is read before it starts, and each page is an event of its own.
+  gtag("set", {
+    ...seen,
     allow_google_signals: false,
     allow_ad_personalization_signals: false,
     cookie_expires: 13 * 30 * 24 * 3600,
+    send_page_view: false,
   });
+  if (first) {
+    gtag("js", new Date());
+    gtag("config", current.id, { send_page_view: false });
+  }
+  gtag("event", "page_view", { send_to: current.id, ...seen });
   if (first) {
     const script = document.createElement("script");
     script.async = true;

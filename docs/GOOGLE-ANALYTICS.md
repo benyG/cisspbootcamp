@@ -32,6 +32,9 @@ Environ 15 minutes par marque, gratuit. Ne jamais coller un code secret dans une
    - *Clics sortants*, *Recherche sur le site*, *Interactions avec les formulaires* : **décocher**.
 4. **Masquage.** Dans le flux, *Masquer les données* : activer l'e-mail, et les paramètres d'URL `t`, `d`, `ref`, `erreur`,
    `code`. Le site les retire déjà ; c'est une seconde barrière.
+   Puis *Configurer les paramètres de la balise* › *Paramètres* › *Autoriser les fonctionnalités de données fournies par
+   l'utilisateur* : **désactiver**, enregistrer, puis *Envoyer* › *Publier*. Google cherche sinon les e-mails, téléphones et
+   noms affichés dans les pages.
 5. **Code secret.** Même écran, *Codes secrets de l'API Measurement Protocol* › *Créer*, nom `serveur`.
 6. **Vercel.** Projet `cisspbootcamp` › *Settings* › *Environment Variables*, portée **Production** seulement :
 
