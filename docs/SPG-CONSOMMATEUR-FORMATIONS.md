@@ -124,6 +124,12 @@ Demande de Ben : vérifier en grandeur nature que la publication par la SPG (Buf
 | ExamBoot, CTF Factory (autres marques) | **Jamais soumise d'ici** : la SPG ne prend une mission que du produit propriétaire de la marque émettrice. Le studio **déclare** la vidéo (`POST /v1/productions`, bouton « Déclarer à la SPG » ou demande `content_spg_declare` validée par Ben). | Le produit de la marque, qui cite la vidéo dans sa mission, puis la SPG, après l'autorisation de la direction |
 
 - **Suivi** : la tâche de publication (cron) relit les missions en attente. Un réseau devient « publié », avec son adresse, quand la SPG le dit, ou « échec » avec sa raison. Il n'est jamais confié une seconde fois.
+- **Envoi relancé dans EBOS** : la direction peut y relancer un envoi refusé par un réseau. Rien n'est à faire ici.
+  - Pendant 7 jours après l'échec, la tâche continue de relire la mission, au même rythme que les missions en attente.
+  - Relance en cours : le réseau repasse en attente chez la SPG. Relance réussie : il devient « publié », avec son adresse. Nouvel échec : 7 jours de plus.
+  - Après 7 jours sans relance, l'échec reste affiché et la mission n'est plus relue.
+  - La SPG garde un résultat par essai : tant que la mission est `queued`, `dispatching` ou `reconciling`, un ancien refus ne compte pas.
+  - Les posts programmés suivent la même règle (`syncSpgPosts`). La date de l'échec est notée dans `actions_log` (`spg_post_failed`) : un post en échec avant cette version n'est pas relu.
 - **Nouvel état** : « confiée à la SPG » (`handed`) tant qu'aucun réseau n'a échoué ici.
 - **Ce qui ne change pas** :
   - une marque qui a son propre compte local garde son connecteur local ;
@@ -136,7 +142,7 @@ Demande de Ben : vérifier en grandeur nature que la publication par la SPG (Buf
   - `lib/studio/spg-video.ts` (mission, remise, suivi) ;
   - `lib/studio/publish-server.ts` (aiguillage, `syncSpgVideos`, `declareVideoToSpg`) ;
   - `lib/publishing/spg.ts` (`declareProduction`).
-- **Tests** : `tests/studio-spg-video.test.ts`.
+- **Tests** : `tests/studio-spg-video.test.ts`, `tests/marketing-schedule.test.ts` (posts), `tests/spg-post.test.ts`.
 
 Prérequis côté SPG pour le test :
 1. Un compte par réseau qui autorise la marque et le format `short_video`.

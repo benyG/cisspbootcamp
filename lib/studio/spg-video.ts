@@ -1,6 +1,6 @@
 import type { Network } from "@/lib/brands/charter";
 import { type MissionDraft, type PublicationMission, type SpgAccount, type SpgClient, type SpgFormat, SpgError, buildPublicationMission } from "@/lib/publishing/spg";
-import { type SpgPostConfig, pickSpgAccount, postOutcome } from "@/lib/publishing/spg-post";
+import { SPG_RELAUNCH_DAYS, type SpgPostConfig, pickSpgAccount, postOutcome } from "@/lib/publishing/spg-post";
 
 import type { NetworkResult, Publication } from "./publication";
 
@@ -84,15 +84,33 @@ export async function handVideoToSpg(client: SpgClient, accounts: SpgAccount[], 
   }
 }
 
-/** The result of a network handed to the SPG, once the SPG has answered: published, failed for good, or unchanged. */
-export async function followSpgResult(client: SpgClient, r: NetworkResult): Promise<NetworkResult> {
-  if (!r.spg?.pending) return r;
+/**
+ * Whether the SPG is still asked about this network: while it is pending,
+ * then for SPG_RELAUNCH_DAYS after a failure (the direction may relaunch it
+ * in EBOS). A failure noted before failedAt existed counts from the
+ * publication's own date. Pure.
+ */
+export function spgFollowed(r: NetworkResult, publicationAt: string | undefined, now: Date): boolean {
+  if (!r.spg || r.ok) return false;
+  if (r.spg.pending) return true;
+  return now.getTime() - Date.parse(r.spg.failedAt ?? publicationAt ?? "") < SPG_RELAUNCH_DAYS * 86_400_000;
+}
+
+/**
+ * The result of a network handed to the SPG, once the SPG has answered:
+ * published, failed, pending again when a failed one was relaunched there,
+ * or unchanged. Only reads: nothing is submitted.
+ */
+export async function followSpgResult(client: SpgClient, r: NetworkResult, now: Date): Promise<NetworkResult> {
+  if (!r.spg || r.ok) return r;
   const [mission, results] = await Promise.all([client.mission(r.spg.missionId), client.results(r.spg.missionId)]);
   const outcome = postOutcome(results, mission.status);
-  if (outcome.state === "pending") return r;
+  if (outcome.state === "pending") return r.spg.pending ? r : { network: r.network, ok: false, error: "Relancée dans EBOS : envoi en cours par la SPG.", spg: { missionId: r.spg.missionId, pending: true } };
   if (outcome.state === "published") {
     const url = outcome.ref && /^https:\/\//.test(outcome.ref) ? outcome.ref : undefined;
     return { network: r.network, ok: true, ...(outcome.ref ? { id: outcome.ref.slice(0, 200) } : {}), ...(url ? { url } : {}), spg: { missionId: r.spg.missionId, pending: false } };
   }
-  return { network: r.network, ok: false, error: outcome.why, spg: { missionId: r.spg.missionId, pending: false } };
+  // Already known as failed: unchanged, its first date kept.
+  if (!r.spg.pending) return r;
+  return { network: r.network, ok: false, error: outcome.why, spg: { missionId: r.spg.missionId, pending: false, failedAt: now.toISOString() } };
 }
