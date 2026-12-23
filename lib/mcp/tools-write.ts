@@ -21,7 +21,7 @@ import { CAMERA_MOVES, MAX_SCENES, MAX_TOTAL_SECONDS, MOTION_FORMAT_KEYS, MOTION
 import { treatmentPlans } from "@/lib/marketing/motion/staging";
 import { loadVideoArticle } from "@/lib/marketing/motion/article";
 import { minimaxEnabled } from "@/lib/minimax";
-import { type AnimationView, addSceneImage, addVoiceover, animationImages, animationResearch, auditAnimation, createFromRequest, updateResearch, createAnimation, expireStaleRenders, produceFinalVideo, generateShots, getAnimation, headlessRenderEnabled, listAnimations, proposeTreatments, requestRender, restyleAnimation, stageTreatment, updateAnimation, animationVersions } from "@/lib/marketing/motion/server";
+import { type AnimationView, addSceneImage, addVoiceover, animationImages, animationResearch, auditAnimation, createFromRequest, updateResearch, createAnimation, expireStaleRenders, produceFinalVideo, generateShots, getAnimation, headlessRenderEnabled, listAnimations, proposeTreatments, renderJob, requestRender, restyleAnimation, stageTreatment, updateAnimation, animationVersions } from "@/lib/marketing/motion/server";
 import { createRequest } from "./requests";
 import { planPost, scheduleDay } from "@/lib/marketing/schedule";
 import { producerRefusal } from "@/lib/production/permission";
@@ -442,10 +442,11 @@ export const animations = defineTool({
     "Le rendu produit aussi le carrousel (PDF, une page par scène) pour LinkedIn. Les images fixes d'une scène se font depuis l'éditeur de l'admin (il faut un navigateur pour les dessiner). Rien n'est publié ici : pour publier la vidéo ou le carrousel avec son post, schedule_post (animationId, carousel) ou produce_and_schedule.",
     "Production pour une autre marque (EBOS, contrats canoniques production-mission.v1 et brand-kit.v1) : permission « production pour une autre marque » accordée par Ben nécessaire (jamais pour une application « Agrégats seulement »). mission : la mission (mission), la charte de la marque telle que publiée (brand_kit, son empreinte sha256 canonique doit être celle de la mission) et, facultatif, le profil motion (motion_profile : couleurs produit, mascotte, scènes produit, sols ; adaptation de ce moteur, hors contrat). Avant tout appel payant, l'application vérifie le catalogue EBOS (marque, fournisseur formations/animations), la version et l'empreinte de la charte, les faits (produit propriétaire de la marque, pas datés après la mission) et les fichiers de la charte (https public) ; sinon rien n'est produit. Le même mission_id n'est produit qu'une fois (même contenu : la mission telle qu'elle est ; autre contenu : refusé). La vidéo est écrite avec la charte et les seuls faits de la marque (aucun autre chiffre à l'écran, ni plans MiniMax ni voix off) ; rien n'est rendu à la réception. mission_render (missionId) : sans accept_cost, le coût du rendu (en partie inconnu, jamais présenté comme nul) sans rien lancer ; avec accept_cost: true, lance le rendu une fois. Une fois rendue, la vidéo attend la validation de Ben (Demandes, « Livraison d'une vidéo à une autre marque ») ; elle n'est jamais programmée ni publiée sur les canaux de CISSP Bootcamp. mission_get (missionId) : la mission canonique à jour (status, asset_ref opaque, cost) et le suivi. missions (brand facultatif) : les dernières missions. Une vidéo de mission ne passe ni par render, shots, voice, versions ni restyle ; edit et audit restent possibles tant qu'elle est en production (l'audit suit la charte et les seuls faits de la marque).",
     "spg_declare (id) : une vidéo prête faite pour une autre marque (ExamBoot, CTF Factory) est remise à la passerelle de publication d'EBOS (SPG), par sa référence et son empreinte, pour que le produit de cette marque la publie avec l'autorisation de la direction ; prépare une demande que Ben valide, rien n'est publié d'ici. Une vidéo de CISSP Bootcamp ou du Bâtisseur IA se publie par la validation de sa publication : la SPG la prend sur les réseaux qu'elle sert pour la marque.",
+    "render_job (id) : quand l'application ne peut pas lancer le rendu elle-même (GitHub refuse son jeton), le même travail pour un agent qui a accès au dépôt benyG/cisspbootcamp : le workflow render-animation.yml et ses entrées (animation_id, render_url : la page signée de cette seule vidéo, valable 45 minutes ; ne la recopiez nulle part ailleurs). L'agent lance ce workflow (workflow_dispatch, ref main) ; le MP4 est déposé par la page elle-même. Une vidéo de mission passe par mission_render.",
   ].join(" "),
   level: "write",
   input: z.object({
-    action: z.enum(["create", "edit", "render", "get", "list", "shots", "restyle", "versions", "voice", "treatments", "stage", "audit", "image", "images", "request", "research", "code", "mission", "mission_render", "mission_get", "missions", "spg_declare"]),
+    action: z.enum(["create", "edit", "render", "get", "list", "shots", "restyle", "versions", "voice", "treatments", "stage", "audit", "image", "images", "request", "research", "code", "mission", "mission_render", "mission_get", "missions", "spg_declare", "render_job"]),
     request: z.string().trim().max(1200).optional().describe("request : la phrase libre (le sujet de la vidéo)"),
     link: z.string().trim().max(500).optional().describe("request : une page https d'où partir (article d'actualité, billet d'une autre marque…)"),
     topicId: z.number().int().positive().optional().describe("request : un sujet de la banque (outil topics) : son titre et son angle deviennent la demande"),
@@ -565,7 +566,7 @@ export const animations = defineTool({
       return { demande: r.id, suite: "Ben valide la demande (Admin › Prise MCP › Demandes) : la vidéo est déclarée à la SPG ; le produit de la marque la cite dans sa mission de publication." };
     }
     if (!id) throw new ToolError("id requis.");
-    if (["shots", "voice", "versions", "restyle", "render"].includes(action)) {
+    if (["shots", "voice", "versions", "restyle", "render", "render_job"].includes(action)) {
       // A video for another brand renders only through its mission (cost said and accepted first), without MiniMax.
       const target = await getAnimation(id);
       if (target?.external && target.brandVersionId === null) throw new ToolError(action === "render" ? "Vidéo d'une mission : mission_render (missionId) donne le coût puis lance le rendu." : "Vidéo d'une mission : ni plans MiniMax, ni voix off, ni copies, ni nouveau style hors de sa mission.");
@@ -602,6 +603,11 @@ export const animations = defineTool({
       const r = await requestRender(id, now);
       if (!r.ok) throw new ToolError(r.error);
       return r;
+    }
+    if (action === "render_job") {
+      const r = await renderJob(id, now);
+      if (!r.ok) throw new ToolError(r.error);
+      return { workflow: r.workflow, depot: "benyG/cisspbootcamp", ref: "main", inputs: r.inputs, valableJusqua: r.expiresAt, suite: "Lancez ce workflow (workflow_dispatch) avec ces entrées, puis suivez avec get jusqu'au statut ready. La page signée ne sert qu'à cette vidéo : ne la recopiez nulle part." };
     }
     if (action === "images") return { images: await animationImages(id) };
     if (action === "code") {
