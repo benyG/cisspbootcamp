@@ -15,7 +15,7 @@ Les cycles enregistrés avant ce lot se lisent toujours : les nouveaux champs pr
 
 ## Pas encore fait (dépend d'autres lots)
 
-- **GA4 dans le cycle** : la collecte est sur main (#230). La lecture agrégée pour les agents reste à décider (voir #229).
+- **GA4 dans le cycle** : la collecte est sur main (#230). Décision de Ben (23/12) : seul EBOS lit Google Analytics ; le cycle en recevra les agrégats par EBOS (missions ou SEO mutualisé), jamais par une lecture directe.
 - **Attribution directe et assistée** : `lib/blog-attribution.ts` et `lib/marketing/attribution.ts` existent ; leur résultat n'est pas encore une source du cycle.
 - **Production via le studio et la SPG** : inchangée. Le plan reste exécuté par les circuits existants (brouillons, studio, publication avec validation).
 
