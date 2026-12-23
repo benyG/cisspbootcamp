@@ -757,6 +757,19 @@ export async function attachCarousel(id: number, pathname: string): Promise<Resu
   return { ok: true };
 }
 
+/**
+ * A failure told by a render machine. Heard only about the render under way:
+ * a machine thrown away once its MP4 is recorded, or replaced by a newer one,
+ * sees its browser close and may still say it failed (23/12).
+ */
+export async function reportRenderFailure(id: number, error: string, token: string | null): Promise<void> {
+  const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { status: true, renderRequestedAt: true } });
+  if (row?.status !== "rendering") return;
+  const askedAt = (Number(token?.split(".")[0]) - RENDER_TOKEN_MINUTES * 60) * 1000;
+  if (row.renderRequestedAt && askedAt < row.renderRequestedAt.getTime() - 2_000) return;
+  await failRender(id, error);
+}
+
 export async function failRender(id: number, error: string): Promise<void> {
   await prisma.marketingAnimation.updateMany({ where: { id }, data: { status: "failed", error: error.slice(0, 300) } });
   await releaseMachine("animation", id);

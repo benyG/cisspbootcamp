@@ -11,9 +11,10 @@ const Sandbox = vi.hoisted(() => ({ create: vi.fn(), get: vi.fn(), list: vi.fn()
 vi.mock("@vercel/sandbox", () => ({ Sandbox }));
 const db = vi.hoisted(() => ({ marketingAnimation: { findUnique: vi.fn(), update: vi.fn(async () => ({})), updateMany: vi.fn(async () => ({ count: 1 })) }, marketingVideo: { findMany: vi.fn(async () => []) } }));
 vi.mock("@/lib/db", () => ({ prisma: db }));
+vi.mock("@/lib/production/server", () => ({ onMissionRenderFailed: vi.fn(async () => undefined) }));
 
 import { machineName, machineScript, refusal, releaseMachine, sandboxRunnerEnabled, startOnSandbox } from "@/lib/marketing/motion/runner";
-import { headlessRenderEnabled, requestRender, verifyRenderToken } from "@/lib/marketing/motion/server";
+import { headlessRenderEnabled, renderToken, reportRenderFailure, requestRender, verifyRenderToken } from "@/lib/marketing/motion/server";
 
 const http = (status: number) => Object.assign(new Error(`Status code ${status}`), { response: { status } });
 const job = { kind: "animation" as const, id: 10, env: { RENDER_URL: "https://x.test/rendu/animation/10?t=a" }, report: { url: "https://x.test/api", token: "a" } };
@@ -90,6 +91,27 @@ describe("the machine of a job", () => {
       expect(JSON.parse(r.out.split("BODY:")[1]!)).toEqual({ error: expect.stringContaining("n'a pas pu se préparer"), t: "1.ab-_" });
     }
     expect(run("none")).toEqual({ code: 0, out: "RAN:render-animation.mjs\n" });
+  });
+});
+
+describe("a failure told by a machine", () => {
+  const asked = new Date("2026-12-23T13:31:00.400Z");
+  const heard = async (row: object, token: string) => {
+    db.marketingAnimation.findUnique.mockResolvedValue(row);
+    await reportRenderFailure(2, "Target page has been closed", token);
+    return db.marketingAnimation.updateMany.mock.calls.length > 0;
+  };
+
+  it("is heard for the render under way", async () => {
+    expect(await heard({ status: "rendering", renderRequestedAt: asked }, renderToken(2, asked))).toBe(true);
+  });
+
+  it("is not heard once the MP4 is recorded: the video stays ready", async () => {
+    expect(await heard({ status: "ready", renderRequestedAt: asked }, renderToken(2, asked))).toBe(false);
+  });
+
+  it("is not heard from a machine replaced by a newer render", async () => {
+    expect(await heard({ status: "rendering", renderRequestedAt: asked }, renderToken(2, new Date(asked.getTime() - 60_000)))).toBe(false);
   });
 });
 

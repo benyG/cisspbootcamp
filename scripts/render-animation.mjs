@@ -37,6 +37,8 @@ try {
   // The page never said how it ended: the app is told, rather than waiting for its own time limit.
   console.error(error);
   process.exitCode = 1;
+  // The browser also closes when the app throws this machine away, its MP4 recorded: these seconds are then never over.
+  await new Promise((resolve) => setTimeout(resolve, 5_000));
   const page = new URL(url);
   const id = page.pathname.split("/").pop();
   const detail = (error instanceof Error ? error.message : String(error)).split("\n")[0];

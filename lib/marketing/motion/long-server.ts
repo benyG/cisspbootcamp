@@ -307,6 +307,8 @@ export async function advancePendingLongVideos(now = new Date()): Promise<number
 export async function attachAssembled(id: number, input: { pathname: string } | { error: string }): Promise<Result<object>> {
   const row = await prisma.longVideo.findUnique({ where: { id }, include: { chapters: { select: { title: true, storyboard: true, chapterIndex: true }, orderBy: { chapterIndex: "asc" } } } });
   if (!row) return { ok: false, error: `Aucune vidéo longue n°${id}.` };
+  // Its machine is thrown away once the video is recorded, and may then say it failed: no longer heard.
+  if ("error" in input && row.status !== "assembling") return { ok: true };
   await releaseMachine("assembly", id);
   if ("error" in input) {
     await prisma.longVideo.update({ where: { id }, data: { status: "failed", error: input.error.slice(0, 300) } });

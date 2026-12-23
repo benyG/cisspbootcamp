@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { auth } from "@/auth";
-import { attachCarousel, attachRender, failRender, verifyRenderToken } from "@/lib/marketing/motion/server";
+import { attachCarousel, attachRender, reportRenderFailure, verifyRenderToken } from "@/lib/marketing/motion/server";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +21,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const session = await auth();
   if (!session?.user?.email && !verifyRenderToken(id, parsed.data.t)) return NextResponse.json({ error: "Non autorisé." }, { status: 401 });
   if ("error" in parsed.data) {
-    await failRender(id, parsed.data.error);
+    await reportRenderFailure(id, parsed.data.error, parsed.data.t);
     return NextResponse.json({ ok: true });
   }
   const result = "carousel" in parsed.data ? await attachCarousel(id, parsed.data.carousel) : await attachRender(id, parsed.data.pathname);
