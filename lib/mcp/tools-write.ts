@@ -742,7 +742,7 @@ export const brands = defineTool({
     "Les marques pour lesquelles le studio produit (Admin › Marques) : CISSP Bootcamp et Bâtisseur IA, et toute autre marque dont la charte est enregistrée. Une charte = la charte canonique brand-kit.v1 de la marque, telle quelle (son empreinte sha256 est celle de la marque), et à côté le profil studio (couleurs produit, mascotte, scènes produit, sols ; consignes d'image en anglais : people, look, avoid ; voix MiniMax : voice_id, speed ; budget : short_usd, long_usd, month_usd ; networks : youtube, tiktok, instagram).",
     "list : les marques, la version en service et les versions en attente. get (brand) : le fichier de la charte en service (studio-charter.v1 : brand_kit et studio_profile), ses versions et ses faits publiables. import (charter : le fichier studio-charter.v1 ou une charte brand-kit.v1 seule) : enregistre une nouvelle version, qui attend toujours la validation de Ben (Admin › Marques), même la première d'une marque ; la même charte importée deux fois reste une seule version. facts (brand, facts : [{label, value, unit, as_of}], 40 au plus) : les seuls chiffres qu'une vidéo de la marque hors mission peut afficher.",
     "Une mission (animations mission) peut ne plus joindre brand_kit : la version enregistrée dont l'empreinte est celle de la mission est utilisée. animations create (brand, brief) produit une vidéo pour la marque hors mission, avec sa charte en service et ses faits.",
-    "accounts : le registre des comptes de publication (lecture seule) : chaque compte connecté (réseau, nom, marque propriétaire ou plateforme, mode local, délégué, hybride ou coupé), les partages entre marques (proposé, autorisé ou refusé par Ben) et, pour chaque marque, si elle peut y publier et pourquoi. Jamais de jeton. Seul Ben autorise ou refuse un partage (Admin › Marques).",
+    "accounts : le registre des comptes de publication (lecture seule) : chaque compte connecté (réseau, nom, marque propriétaire ou plateforme, mode local, délégué, hybride ou coupé), les partages entre marques (proposé, autorisé ou refusé par Ben) et, pour chaque marque, si elle peut y publier et pourquoi ; et qui_publie : chaque compte où partent les publications du site, son mode (ce site ou la SPG d'EBOS) et les comptes que la SPG liste pour chaque marque. Jamais de jeton. Seul Ben autorise ou refuse un partage (Admin › Marques) ; changer qui publie : request_publishing_mode.",
   ].join(" "),
   level: "write",
   input: z.object({
@@ -754,8 +754,13 @@ export const brands = defineTool({
   run: async ({ action, brand, charter, facts }, { clientId, clientName, now }) => {
     if (action === "list") return { marques: await listBrands() };
     if (action === "accounts") {
-      const { registry } = await import("@/lib/publishing/server");
-      return { comptes: (await registry()).map((a) => ({ ref: a.ref, reseau: a.network, fournisseur: a.provider, proprietaire: a.owner, nom: a.displayName, mode: a.mode, connecte: a.present, partages: a.grants, marques: a.brands })), etape: "Registre local (connexions historiques de cette application), appliqué avant chaque publication locale : un partage refusé par Ben, un compte coupé ou un connecteur arrêté n'envoie rien. Les comptes délégués et leurs autorisations sont dans la passerelle centrale SPG (pas encore activée ici)." };
+      const { registry, publicationAccounts } = await import("@/lib/publishing/server");
+      const routes = await publicationAccounts();
+      return {
+        comptes: (await registry(false)).map((a) => ({ ref: a.ref, reseau: a.network, fournisseur: a.provider, proprietaire: a.owner, nom: a.displayName, mode: a.mode, connecte: a.present, partages: a.grants, marques: a.brands })),
+        qui_publie: { spg: routes.spg, erreur_spg: routes.spgError, comptes: routes.accounts.map((a) => ({ ref: a.ref, reseau: a.network, proprietaire: a.owner, mode: a.mode, connecte_ici: a.local, spg: a.spg, confiable_a_la_spg: a.handover.ok ? true : a.handover.error })) },
+        etape: "Chaque compte a un mode : local (ce site publie, selon les partages ci-dessus), délégué (la SPG d'EBOS publie, jamais ce site) ou coupé. qui_publie liste tous les comptes où partent les publications du site, connectés ici ou non, et ce que la SPG liste pour chacun. Changer un mode : Admin › Marques › Qui publie, ou request_publishing_mode (Ben valide).",
+      };
     }
     if (action === "import" || action === "facts") {
       // Another brand's charter or facts: Ben's production grant, as for a mission.

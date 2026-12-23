@@ -122,6 +122,7 @@ export const KIND_POLICY: Record<string, Policy> = {
   ops_tier_update: { max: "ben_chat", why: PRICE },
   ops_program_price_update: { max: "ben_chat", why: PRICE },
   ops_availability_add: { max: "agent" },
+  ops_publishing_mode: { max: "ben_chat", why: "Qui publie au nom des marques sur les réseaux : au plus avec votre oui." },
   ops_calendar_update: { max: "checked", why: "L’agenda lu décide de ce que les prospects peuvent réserver : au plus avec le contrôle du validateur." },
 };
 
