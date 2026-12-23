@@ -838,6 +838,12 @@ model Document {
   /// participants: preparation documents sent with the onboarding e-mail;
   /// internal: Ben's own files (slides, trainer files), never sent (Ben, 24/11).
   audience     String  @default("participants") @db.VarChar(16)
+  /// Commercial library (19/12/2026): approved by Ben before any prospect may
+  /// receive it; its checksum is frozen with the e-mail that carries it.
+  approvedAt   DateTime? @map("approved_at")
+  sha256       String?   @db.VarChar(64)
+  version      Int       @default(1)
+  language     String    @default("fr") @db.VarChar(5)
 
   createdAt DateTime @default(now()) @map("created_at")
 
@@ -2010,6 +2016,74 @@ model EbosActionEvent {
 
   @@index([ebosActionId, id])
   @@map("ebos_action_events")
+}
+
+/// An outbound B2B prospect file (direction, 19/12/2026, COM-R01): one
+/// organisation, its decision-maker and a public professional contact
+/// verified on a public page (never guessed), the score and its reasons, the
+/// legal basis, the offer from the catalogue, the e-mail and its approved
+/// attachments. Sent one by one after Ben's approval, never in bulk.
+model Prospect {
+  id               Int       @id @default(autoincrement())
+  /// cissp | ia
+  brandId          String    @map("brand_id") @db.VarChar(10)
+  /// research | blocked | ready | pending | sent | replied | declined | closed
+  status           String    @default("research") @db.VarChar(10)
+  organization     String    @db.VarChar(160)
+  domain           String    @db.VarChar(120)
+  country          String    @db.VarChar(2)
+  sector           String?   @db.VarChar(120)
+  /// Where the organisation was found, and when (public source).
+  orgSourceUrl     String    @map("org_source_url") @db.VarChar(500)
+  orgSourceDate    String    @map("org_source_date") @db.VarChar(10)
+  need             String    @db.Text
+  /// hypothesis | confirmed
+  needStatus       String    @default("hypothesis") @map("need_status") @db.VarChar(12)
+  contactName      String?   @map("contact_name") @db.VarChar(120)
+  contactRole      String?   @map("contact_role") @db.VarChar(120)
+  contactEmail     String?   @map("contact_email") @db.VarChar(180)
+  /// The public page that shows this address (it is read to verify).
+  contactSourceUrl String?   @map("contact_source_url") @db.VarChar(500)
+  contactVerifiedAt DateTime? @map("contact_verified_at")
+  score            Int       @default(0)
+  scoreReasons     Json?     @map("score_reasons")
+  /// b2b_legitimate_interest, or null when it is not established.
+  legalBasis       String?   @map("legal_basis") @db.VarChar(40)
+  offerCode        String?   @map("offer_code") @db.VarChar(40)
+  emailSubject     String?   @map("email_subject") @db.VarChar(160)
+  emailBody        String?   @map("email_body") @db.Text
+  /// [{documentId, name, filename, sha256, size, mimeType, version}]
+  attachments      Json?
+  blockedReasons   Json?     @map("blocked_reasons")
+  /// The sha256 of recipient, subject, body and attachments that Ben approved.
+  approvedHash     String?   @map("approved_hash") @db.VarChar(64)
+  requestId        Int?      @map("request_id")
+  sentAt           DateTime? @map("sent_at")
+  providerId       String?   @map("provider_id") @db.VarChar(120)
+  /// delivered | bounced | complained | null
+  delivery         String?   @db.VarChar(12)
+  unsubscribeToken String    @unique @map("unsubscribe_token") @db.VarChar(64)
+  /// One file per brand and organisation (and contact): the CRM never duplicates.
+  dedupeKey        String    @unique @map("dedupe_key") @db.VarChar(255)
+  notes            String?   @db.Text
+  createdBy        String    @map("created_by") @db.VarChar(120)
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  @@index([brandId, status])
+  @@map("prospects")
+}
+
+/// Never contacted again (opt-out, bounce, complaint, or Ben's choice): an
+/// address or a whole domain, kept as a sha256 only.
+model ProspectSuppression {
+  id        Int      @id @default(autoincrement())
+  /// sha256 of the lowercased address, or of "@domain".
+  hash      String   @unique @db.VarChar(64)
+  reason    String   @db.VarChar(20)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("prospect_suppressions")
 }
 
 /// A task one agent hands to another (direction, 19/12/2026): a chain has a

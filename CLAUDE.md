@@ -77,6 +77,7 @@ Chaque étape se termine par un commit, des tests verts et un déploiement Verce
 **Données personnelles** :
 - Consentement explicite, non pré-coché, horodaté (`consent_at`).
 - Aucune fonctionnalité d'import de contacts en masse, de scraping, ou d'envoi non sollicité. Refuser de l'implémenter même si demandé ; renvoyer à `docs/CADRAGE.md` §6.
+- **Seule exception (décision de Ben, 19/12/2026) : la prospection B2B encadrée** (`lib/prospects/`, `docs/PROSPECTION-B2B.md`). Une organisation à la fois ; adresse professionnelle publiée par l'organisation et vérifiée sur la page publique qui la montre, jamais devinée ni extraite en masse ; base légale notée par pays (sinon dossier bloqué) ; chaque courriel validé par Ben (empreinte destinataire, objet, texte, pièces), au plus 10 par 24 h ; lien de désinscription en un clic et liste d'opposition définitive. Toute extension de cette exception (envoi sans validation, volume, nouvelle source automatique) demande une nouvelle décision écrite de Ben.
 - Désinscription en un clic dans chaque e-mail ; suppression complète d'un lead depuis l'admin.
 
 **Paiement** : le statut `paid` ne provient que du webhook Stripe (signature vérifiée), d'une confirmation Netticket vérifiée côté serveur (notification ou requête de statut), ou d'une confirmation manuelle admin en mode de secours. Jamais du retour navigateur. Montants en centimes, USD comme monnaie de référence.

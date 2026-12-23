@@ -78,6 +78,9 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: Prospecting integration tests (database)
+        run: INTEGRATION_DB=1 pnpm exec vitest run tests/prospects.db.test.ts
+
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps chromium
 

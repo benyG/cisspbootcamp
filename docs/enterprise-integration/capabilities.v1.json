@@ -1493,7 +1493,9 @@
       "transport": "mcp",
       "tool_name": "request_email",
       "related_tools": [
-        "draft_followup"
+        "draft_followup",
+        "prospects",
+        "request_prospect_email"
       ],
       "endpoint": "POST /api/mcp",
       "input_schema": "lib/mcp/tools-request.ts#request_email",

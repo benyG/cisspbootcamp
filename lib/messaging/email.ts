@@ -28,6 +28,10 @@ export async function sendEmail(input: {
   replyTo?: string;
   /** false for the integration alerts themselves: a Resend failure there is recorded by the caller. */
   report?: boolean;
+  /** Extra headers (List-Unsubscribe for prospecting, 19/12). */
+  headers?: Record<string, string>;
+  /** Resend keeps one e-mail per key for 24 h: a retry never sends twice. */
+  idempotencyKey?: string;
 }): Promise<EmailResult> {
   const apiKey = process.env.RESEND_API_KEY;
   const from = withSenderName(process.env.EMAIL_FROM ?? "CISSP Bootcamp <bonjour@cisspbootcamp.online>", input.fromName);
@@ -48,7 +52,8 @@ export async function sendEmail(input: {
     html: input.html ?? emailHtml(input),
     attachments: input.attachments?.map((a) => ({ filename: a.filename, content: a.content })),
     ...(input.replyTo ? { replyTo: input.replyTo } : {}),
-  });
+    ...(input.headers ? { headers: input.headers } : {}),
+  }, input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : undefined);
 
   if (error) {
     console.error("[email] échec Resend", error);
