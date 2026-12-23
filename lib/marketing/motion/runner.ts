@@ -34,18 +34,16 @@ export const machineName = (kind: RunnerJob["kind"], id: number) => `${process.e
 /** What the machine runs: its tools (about 45 s), then the script. A failed preparation is reported to the app. Pure. */
 export function machineScript(kind: RunnerJob["kind"]): string {
   const job = JOBS[kind];
+  // Chained with &&: "set -e" is ignored inside a condition, a failed step would go unseen.
+  const steps = [
+    "sudo apt-get update -qq",
+    ...(job.chrome ? ["curl -fsSL --retry 3 -o /tmp/chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb"] : []),
+    `sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ${job.chrome ? "/tmp/chrome.deb " : ""}ffmpeg`,
+    "npm init -y",
+    `npm install --no-audit --no-fund ${job.packages}`,
+  ];
   return [
-    "set -o pipefail",
-    "prepare() {",
-    "  set -e",
-    "  sudo apt-get update -qq",
-    ...(job.chrome
-      ? ["  curl -fsSL --retry 3 -o /tmp/chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb", "  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq /tmp/chrome.deb ffmpeg"]
-      : ["  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ffmpeg"]),
-    "  npm init -y",
-    `  npm install --no-audit --no-fund ${job.packages}`,
-    "}",
-    "if ! (prepare) >/tmp/prepare.log 2>&1; then",
+    `if ! { ${steps.join(" && \\\n  ")}; } >/tmp/prepare.log 2>&1; then`,
     "  tail -n 20 /tmp/prepare.log",
     `  curl -fsS --retry 3 -X POST -H 'Content-Type: application/json' -d "{\\"error\\":\\"La machine de rendu n'a pas pu se préparer : relancez.\\",\\"t\\":\\"$REPORT_TOKEN\\"}" "$REPORT_URL"`,
     "  exit 1",

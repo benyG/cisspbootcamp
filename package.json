@@ -67,23 +67,5 @@
       "prisma",
       "esbuild"
     ]
-  },
-  "description": "Application de vente et de pilotage des bootcamps CISSP de Ben. Stratégie : `docs/CADRAGE.md`. Fonctionnel et modèle de données : `docs/SPECS.md`. Charte graphique : `docs/DESIGN.md`. Cadre technique : `CLAUDE.md`.",
-  "main": "index.js",
-  "directories": {
-    "doc": "docs",
-    "lib": "lib",
-    "test": "tests"
-  },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/benyG/cisspbootcamp.git"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "bugs": {
-    "url": "https://github.com/benyG/cisspbootcamp/issues"
-  },
-  "homepage": "https://github.com/benyG/cisspbootcamp#readme"
+  }
 }

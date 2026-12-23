@@ -1,4 +1,8 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 
 /** The render on a Vercel Sandbox (23/12), GitHub only as a fallback. */
@@ -70,12 +74,22 @@ describe("the machine of a job", () => {
     expect(machineScript("assembly")).not.toContain("google-chrome");
   });
 
-  it("reports a failed preparation as the JSON the app expects", () => {
-    // Every tool is a stub; apt-get fails, and curl prints what it was asked to send.
-    const stubs = "sudo() { return 1; }; curl() { while [ $# -gt 0 ]; do [ \"$1\" = -d ] && echo \"BODY:$2\"; shift; done; };\n";
-    let out = "";
-    try { execFileSync("bash", [], { input: stubs + machineScript("assembly"), env: { ...process.env, REPORT_URL: "https://x.test", REPORT_TOKEN: "1.ab-_" } }); } catch (e) { out = String((e as { stdout: Buffer }).stdout); }
-    expect(JSON.parse(out.split("BODY:")[1]!)).toEqual({ error: expect.stringContaining("n'a pas pu se préparer"), t: "1.ab-_" });
+  it("stops at the first tool that fails and reports it as the JSON the app expects", () => {
+    // Every tool is a stub, in an empty folder: only the named step fails; curl prints what it was asked to send.
+    const run = (failing: string) => {
+      const cwd = mkdtempSync(join(tmpdir(), "runner-"));
+      const stub = (name: string) => `${name}() { [ "${failing}" = ${name} ] && return 1; return 0; }\n`;
+      const curl = 'curl() { while [ $# -gt 0 ]; do [ "$1" = -d ] && echo "BODY:$2"; shift; done; return 0; }\n';
+      const r = spawnSync("bash", [], { cwd, input: stub("sudo") + stub("npm") + 'node() { echo "RAN:$1"; }\n' + curl + machineScript("animation"), env: { ...process.env, REPORT_URL: "https://x.test", REPORT_TOKEN: "1.ab-_" }, encoding: "utf8" });
+      return { code: r.status, out: r.stdout };
+    };
+    for (const failing of ["sudo", "npm"]) {
+      const r = run(failing);
+      expect(r.code).toBe(1);
+      expect(r.out).not.toContain("RAN:");
+      expect(JSON.parse(r.out.split("BODY:")[1]!)).toEqual({ error: expect.stringContaining("n'a pas pu se préparer"), t: "1.ab-_" });
+    }
+    expect(run("none")).toEqual({ code: 0, out: "RAN:render-animation.mjs\n" });
   });
 });
 
