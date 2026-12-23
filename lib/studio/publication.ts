@@ -18,8 +18,10 @@ export const PUBLICATION_STATE_LABEL: Record<PublicationState, string> = { produ
  * spg: the network was handed to the central gateway (EBOS SPG) as a
  * publication mission; pending until the SPG says published or failed.
  * Never handed again by itself: the SPG holds it (idempotent mission).
+ * failedAt: when the SPG said it failed; the direction may relaunch it there,
+ * so it is read again for a while (lib/studio/spg-video.ts, spgFollowed).
  */
-export type NetworkResult = { network: Network; ok: boolean; id?: string; url?: string; error?: string; uncertain?: boolean; spg?: { missionId: string; pending: boolean } };
+export type NetworkResult = { network: Network; ok: boolean; id?: string; url?: string; error?: string; uncertain?: boolean; spg?: { missionId: string; pending: boolean; failedAt?: string } };
 export type Publication = {
   state: PublicationState;
   /** Who asked the studio for it (an agent, or Ben). */

@@ -19,7 +19,7 @@ import { type SpgAccount, spgClient } from "@/lib/publishing/spg";
 import { MAX_PUBLICATION_ATTEMPTS, noteHandover } from "@/lib/publishing/spg-media-server";
 import { spgPostConfig } from "@/lib/publishing/spg-post";
 
-import { followSpgResult, handVideoToSpg, videoAssetRef } from "./spg-video";
+import { followSpgResult, handVideoToSpg, spgFollowed, videoAssetRef } from "./spg-video";
 
 /**
  * Ben's validation publishes (mission 2, pistes 13 and 14): « validation =
@@ -165,29 +165,33 @@ export async function publishValidatedVideos(now = new Date()): Promise<number> 
 
 /**
  * Videos handed to the SPG: each pending network takes the SPG's answer
- * (published with its address, or failed for good); the others wait. Never
- * hands anything again. Returns how many videos changed.
+ * (published with its address, or failed); the others wait. A failed one is
+ * read for SPG_RELAUNCH_DAYS more, in case the direction relaunches it in
+ * EBOS. Never hands anything again. Returns how many videos changed.
  */
 export async function syncSpgVideos(now = new Date()): Promise<number> {
   const client = spgClient();
   if (!client) return 0;
-  const or = ["handed", "partial"].map((s) => ({ publication: { path: "$.state", equals: s } }));
+  const or = ["handed", "partial", "failed"].map((s) => ({ publication: { path: "$.state", equals: s } }));
+  // Newest first: a video partial or failed for good stays in that state, and must not take the place of the recent ones.
   const [shorts, longs] = await Promise.all([
-    prisma.marketingAnimation.findMany({ where: { longVideoId: null, OR: or }, select: { id: true }, take: 10 }),
-    prisma.longVideo.findMany({ where: { OR: or }, select: { id: true }, take: 5 }),
+    prisma.marketingAnimation.findMany({ where: { longVideoId: null, OR: or }, select: { id: true }, orderBy: { id: "desc" }, take: 20 }),
+    prisma.longVideo.findMany({ where: { OR: or }, select: { id: true }, orderBy: { id: "desc" }, take: 10 }),
   ]);
   let changed = 0;
   for (const t of [...shorts.map((r) => ({ animationId: r.id })), ...longs.map((r) => ({ longVideoId: r.id }))] as Target[]) {
     const p = await publicationOf(t);
-    if (!p?.results?.some((r) => r.spg?.pending)) continue;
-    const results = await Promise.all(p.results.map((r) => followSpgResult(client, r).catch((e: unknown) => (console.error("[spg] vidéo", t, e instanceof Error ? e.message : e), r))));
+    if (!p?.results?.some((r) => spgFollowed(r, p.at, now))) continue;
+    const results = await Promise.all(p.results.map((r) => (spgFollowed(r, p.at, now) ? followSpgResult(client, r, now) : Promise.resolve(r)).catch((e: unknown) => (console.error("[spg] vidéo", t, e instanceof Error ? e.message : e), r))));
     if (JSON.stringify(results) === JSON.stringify(p.results)) continue;
     const out = publicationOutcome(p.networks, results, []);
     const next: Publication = { ...p, state: out.state, results: out.results, at: now.toISOString() };
     if (!(await claimPublication(t, p, next))) continue;
     changed++;
     await prisma.actionLog.create({ data: { type: "studio_published", payload: { ...t, brand: await brandIdOf(t), state: out.state, results: out.results.map((r) => ({ network: r.network, ok: r.ok, url: r.url ?? null, spg: r.spg?.missionId ?? null })) } } }).catch(() => undefined);
-    if (out.state === "partial" || out.state === "failed") await reportIntegrationError("motion_render", new Error(`Publication SPG ${out.state === "partial" ? "partielle" : "échouée"} : ${out.results.filter((r) => !r.ok && !r.spg?.pending).map((r) => `${r.network} (${r.error})`).join(" ; ")}`)).catch(() => undefined);
+    // Only a new failure is reported: a relaunch, or a success beside an old failure, is not one.
+    const failedNow = results.some((r, i) => p.results![i]!.spg?.pending && !r.ok && !r.spg?.pending);
+    if (failedNow) await reportIntegrationError("motion_render", new Error(`Publication SPG ${out.state === "partial" ? "partielle" : "échouée"} : ${out.results.filter((r) => !r.ok && !r.spg?.pending).map((r) => `${r.network} (${r.error})`).join(" ; ")}`)).catch(() => undefined);
   }
   return changed;
 }

@@ -49,6 +49,10 @@ describe("posts handed to the SPG", () => {
     expect(postOutcome([{ outcome: "published", public_url: "https://www.linkedin.com/feed/update/x", provider_post_ref: null }], "published")).toEqual({ state: "published", ref: "https://www.linkedin.com/feed/update/x" });
     expect(postOutcome([], "rejected")).toMatchObject({ state: "failed" });
     expect(postOutcome([{ outcome: "uncertain", public_url: null, provider_post_ref: null }], "reconciling")).toEqual({ state: "pending" });
+    const refusal = { outcome: "failed_permanent", public_url: null, provider_post_ref: null };
+    expect(postOutcome([refusal], "failed")).toMatchObject({ state: "failed" });
+    // Relaunched in EBOS: the earlier attempt's refusal no longer counts.
+    for (const status of ["queued", "dispatching", "reconciling"]) expect(postOutcome([refusal], status)).toEqual({ state: "pending" });
     expect(isDue({ scheduledFor: now, publishedAt: null, linkedinUrn: null, publishError: null, spgMissionId: "pub-formations-post-42" }, now)).toBe(false);
     expect(isDue({ scheduledFor: now, publishedAt: null, linkedinUrn: null, publishError: null, spgMissionId: null }, now)).toBe(true);
   });

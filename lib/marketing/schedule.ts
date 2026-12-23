@@ -10,7 +10,7 @@ import { publishingRoute } from "@/lib/publishing/gate";
 import { postBrandId } from "@/lib/publishing/port";
 import { spgClient } from "@/lib/publishing/spg";
 import { noteHandover } from "@/lib/publishing/spg-media-server";
-import { type PostMedia, handPostToSpg, postOutcome, spgPostConfig } from "@/lib/publishing/spg-post";
+import { type PostMedia, SPG_RELAUNCH_DAYS, handPostToSpg, postOutcome, spgPostConfig } from "@/lib/publishing/spg-post";
 
 /**
  * Planned LinkedIn publication (lot 7 of docs/PILOTAGE.md): Ben validates a
@@ -153,18 +153,33 @@ async function handToSpg(post: { id: number; text: string; scheduledFor: Date | 
   return r.missionId;
 }
 
-/** Posts handed to the SPG: published when it says so, an explicit failure otherwise; others wait. Never throws. */
+/** Noted when the SPG fails a post: until when it is still read (a post has no failure date of its own). */
+const SPG_POST_FAILED = "spg_post_failed";
+
+/**
+ * Posts handed to the SPG: published when it says so, an explicit failure
+ * otherwise; others wait. A failed one is read for SPG_RELAUNCH_DAYS more:
+ * relaunched by the direction in EBOS, it waits again, then is published.
+ * Only reads the SPG: nothing is submitted again.
+ */
 export async function syncSpgPosts(now = new Date()): Promise<number> {
   const client = spgClient();
   if (!client) return 0;
-  const pending = await prisma.marketingPost.findMany({ where: { spgMissionId: { not: null }, publishedAt: null, publishError: null }, select: { id: true, spgMissionId: true }, take: 10 });
+  const select = { id: true, spgMissionId: true, publishError: true } as const;
+  const pending = await prisma.marketingPost.findMany({ where: { spgMissionId: { not: null }, publishedAt: null, publishError: null }, select, take: 10 });
+  const notes = await prisma.actionLog.findMany({ where: { type: SPG_POST_FAILED, createdAt: { gte: new Date(now.getTime() - SPG_RELAUNCH_DAYS * DAY_MS) } }, select: { payload: true } });
+  const failedIds = [...new Set(notes.map((n) => (n.payload as { postId: number }).postId))];
+  const failed = failedIds.length ? await prisma.marketingPost.findMany({ where: { id: { in: failedIds }, spgMissionId: { not: null }, publishedAt: null, publishError: { not: null } }, select, orderBy: { id: "desc" }, take: 10 }) : [];
   let changed = 0;
-  for (const p of pending) {
+  for (const p of [...pending, ...failed]) {
     try {
       const [mission, results] = await Promise.all([client.mission(p.spgMissionId!), client.results(p.spgMissionId!)]);
       const outcome = postOutcome(results, mission.status);
-      if (outcome.state === "pending") continue;
-      await prisma.marketingPost.update({ where: { id: p.id }, data: outcome.state === "published" ? { publishedAt: now, linkedinUrn: outcome.ref?.slice(0, 120) ?? null } : { publishError: outcome.why.slice(0, 300) } });
+      // Nothing new: still on its way, or still failed.
+      if (outcome.state === (p.publishError ? "failed" : "pending")) continue;
+      if (outcome.state === "failed") await prisma.actionLog.create({ data: { type: SPG_POST_FAILED, payload: { postId: p.id } } });
+      const data = outcome.state === "published" ? { publishedAt: now, linkedinUrn: outcome.ref?.slice(0, 120) ?? null, publishError: null } : { publishError: outcome.state === "failed" ? outcome.why.slice(0, 300) : null };
+      await prisma.marketingPost.update({ where: { id: p.id }, data });
       changed++;
     } catch (e) {
       console.error("[spg] post", p.id, e instanceof Error ? e.message : e);

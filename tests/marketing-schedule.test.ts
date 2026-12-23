@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => ({
   marketingPost: { findMany: vi.fn<(a?: unknown) => Promise<unknown[]>>(async () => []), update: vi.fn(async () => ({})), updateMany: vi.fn(async () => ({ count: 1 })), count: vi.fn(async () => 0), findFirst: vi.fn(async () => null as unknown), create: vi.fn(async () => ({})) },
@@ -6,7 +6,7 @@ const db = vi.hoisted(() => ({
   marketingAnimation: { findFirst: vi.fn(async () => null as unknown) },
   cohort: { findMany: vi.fn<(a?: unknown) => Promise<unknown[]>>(async () => []) },
   siteSetting: { findUnique: vi.fn(async () => null as unknown) },
-  actionLog: { create: vi.fn(async () => ({})) },
+  actionLog: { create: vi.fn(async () => ({})), findMany: vi.fn<(a?: unknown) => Promise<unknown[]>>(async () => []) },
   // The registry as the explicit migration leaves it: the platform's accounts, with CISSP's and Bâtisseur IA's legacy uses proposed.
   publishingAccount: { findUnique: vi.fn(async ({ where }: { where: { ref: string } }) => ({ ref: where.ref, network: where.ref.split(":")[0], owner: "platform", mode: "local", present: true, grants: [{ brandId: "cissp", state: "proposed" }, { brandId: "ia", state: "proposed" }] }) as unknown) },
   socialConnection: { findUnique: vi.fn(async () => null as unknown) },
@@ -28,7 +28,7 @@ const spgState = vi.hoisted(() => ({ client: null as unknown }));
 vi.mock("@/lib/publishing/spg", async (orig) => ({ ...(await orig<typeof import("@/lib/publishing/spg")>()), spgClient: () => spgState.client }));
 
 import { simulatedSpg } from "@/lib/publishing/spg";
-import { isDue, publishDuePosts, scheduleDay } from "@/lib/marketing/schedule";
+import { isDue, publishDuePosts, scheduleDay, syncSpgPosts } from "@/lib/marketing/schedule";
 import { planContent, runContent } from "@/lib/playbooks/content";
 
 const now = new Date("2026-11-12T05:30:00Z");
@@ -105,6 +105,38 @@ describe("planned LinkedIn publication (lot 7)", () => {
     expect(await publishDuePosts(now)).toBe(0);
     expect(db.marketingPost.update).toHaveBeenCalledWith({ where: { id: 4 }, data: { publishError: "Jeton LinkedIn expiré" } });
     expect(mail.sendEmail.mock.calls[0]![0].text).toContain("https://x.test/admin/marketing?cohorte=3");
+  });
+});
+
+describe("a post the SPG failed, then relaunched in EBOS", () => {
+  const refusal = { outcome: "failed_permanent", public_url: null, provider_post_ref: null };
+  const says = (status: string, results: unknown[]) => { spgState.client = { submit: vi.fn(), mission: vi.fn(async () => ({ status })), results: vi.fn(async () => results) }; };
+  const held = (publishError: string | null) => ({ id: 4, spgMissionId: "pub-formations-post-4", publishError });
+  beforeEach(() => { vi.clearAllMocks(); db.marketingPost.findMany.mockReset().mockResolvedValue([]); db.actionLog.findMany.mockResolvedValue([]); });
+  afterEach(() => { spgState.client = null; db.actionLog.findMany.mockResolvedValue([]); });
+
+  it("notes the failure, so the post is read for 7 days more", async () => {
+    db.marketingPost.findMany.mockResolvedValueOnce([held(null)]);
+    says("failed", [refusal]);
+    expect(await syncSpgPosts(now)).toBe(1);
+    expect(db.actionLog.create).toHaveBeenCalledWith({ data: { type: "spg_post_failed", payload: { postId: 4 } } });
+    expect(db.actionLog.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { type: "spg_post_failed", createdAt: { gte: new Date(now.getTime() - 7 * 86_400_000) } } }));
+  });
+
+  it("waits again while it is sent, is published with its address, and changes nothing while still failed", async () => {
+    const read = () => { db.actionLog.findMany.mockResolvedValueOnce([{ payload: { postId: 4 } }, { payload: { postId: 4 } }]); db.marketingPost.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([held("échec")]); };
+    read();
+    says("failed", [refusal]);
+    expect(await syncSpgPosts(now)).toBe(0);
+    expect(db.marketingPost.update).not.toHaveBeenCalled();
+    read();
+    says("queued", [refusal]);
+    expect(await syncSpgPosts(now)).toBe(1);
+    expect(db.marketingPost.update).toHaveBeenLastCalledWith({ where: { id: 4 }, data: { publishError: null } });
+    read();
+    says("published", [refusal, { outcome: "published", public_url: "https://instagram.com/p/abc", provider_post_ref: "abc" }]);
+    expect(await syncSpgPosts(now)).toBe(1);
+    expect(db.marketingPost.update).toHaveBeenLastCalledWith({ where: { id: 4 }, data: { publishedAt: now, linkedinUrn: "https://instagram.com/p/abc", publishError: null } });
   });
 });
 

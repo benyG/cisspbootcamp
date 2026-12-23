@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type SpgAccount, type SpgClient, missionFingerprintProblems, simulatedSpg } from "@/lib/publishing/spg";
 import { parseMediaRef } from "@/lib/publishing/spg-post";
 import { type NetworkResult, type Publication, pendingNetworks, publicationOutcome } from "@/lib/studio/publication";
-import { followSpgResult, handVideoToSpg, videoAssetRef, videoDecisionRef, videoMission } from "@/lib/studio/spg-video";
+import { followSpgResult, handVideoToSpg, spgFollowed, videoAssetRef, videoDecisionRef, videoMission } from "@/lib/studio/spg-video";
 
 /**
  * A studio video on the EBOS SPG (Ben, 23/12): a video of one of this
@@ -85,9 +85,38 @@ describe("handing a video to the (simulated) SPG", () => {
   it("follows a pending network until the SPG publishes it or fails it", async () => {
     const pending: NetworkResult = { network: "youtube", ok: false, spg: { missionId: "pub-formations-anim-42-youtube", pending: true } };
     const client = (status: string, results: Array<Record<string, unknown>>) => ({ mission: vi.fn(async () => ({ status })), results: vi.fn(async () => results) }) as unknown as SpgClient;
-    expect(await followSpgResult(client("awaiting_authorization", []), pending)).toBe(pending);
-    expect(await followSpgResult(client("published", [{ outcome: "published", public_url: "https://youtube.com/shorts/abc", provider_post_ref: "abc" }]), pending)).toEqual({ network: "youtube", ok: true, id: "https://youtube.com/shorts/abc", url: "https://youtube.com/shorts/abc", spg: { missionId: "pub-formations-anim-42-youtube", pending: false } });
-    expect(await followSpgResult(client("cancelled", []), pending)).toEqual({ network: "youtube", ok: false, error: "Mission SPG cancelled : rien n'a été publié.", spg: { missionId: "pub-formations-anim-42-youtube", pending: false } });
+    expect(await followSpgResult(client("awaiting_authorization", []), pending, NOW)).toBe(pending);
+    expect(await followSpgResult(client("published", [{ outcome: "published", public_url: "https://youtube.com/shorts/abc", provider_post_ref: "abc" }]), pending, NOW)).toEqual({ network: "youtube", ok: true, id: "https://youtube.com/shorts/abc", url: "https://youtube.com/shorts/abc", spg: { missionId: "pub-formations-anim-42-youtube", pending: false } });
+    expect(await followSpgResult(client("cancelled", []), pending, NOW)).toEqual({ network: "youtube", ok: false, error: "Mission SPG cancelled : rien n'a été publié.", spg: { missionId: "pub-formations-anim-42-youtube", pending: false, failedAt: NOW.toISOString() } });
+  });
+
+  it("a failed network relaunched in EBOS waits again, whatever its earlier refusal, then is published", async () => {
+    const failed: NetworkResult = { network: "instagram", ok: false, error: "La SPG n'a pas pu publier (échec définitif).", spg: { missionId: "m-ig", pending: false, failedAt: NOW.toISOString() } };
+    const refusal = { outcome: "failed_permanent", public_url: null, provider_post_ref: null };
+    const client = (status: string, results: unknown[]) => ({ mission: vi.fn(async () => ({ status })), results: vi.fn(async () => results) }) as unknown as SpgClient;
+    expect(await followSpgResult(client("failed", [refusal]), failed, NOW)).toBe(failed);
+    for (const status of ["queued", "dispatching", "reconciling"]) {
+      const again = await followSpgResult(client(status, [refusal]), failed, NOW);
+      expect(again).toMatchObject({ ok: false, spg: { missionId: "m-ig", pending: true } });
+      expect(again.spg!.failedAt).toBeUndefined();
+      // And it keeps waiting at the next reading.
+      expect(await followSpgResult(client(status, [refusal]), again, NOW)).toBe(again);
+    }
+    expect(await followSpgResult(client("published", [refusal, { outcome: "published", public_url: "https://instagram.com/p/abc", provider_post_ref: "abc" }]), failed, NOW)).toMatchObject({ ok: true, url: "https://instagram.com/p/abc", spg: { pending: false } });
+  });
+
+  it("reads a failure for 7 days, from its own date or else the publication's, and never one the SPG does not hold", () => {
+    const failed = (failedAt?: string): NetworkResult => ({ network: "instagram", ok: false, spg: { missionId: "m", pending: false, ...(failedAt ? { failedAt } : {}) } });
+    const after = (days: number) => new Date(NOW.getTime() + days * 86_400_000);
+    const at = NOW.toISOString();
+    expect(spgFollowed(failed(at), undefined, after(6.9))).toBe(true);
+    expect(spgFollowed(failed(at), after(7).toISOString(), after(7))).toBe(false);
+    expect(spgFollowed(failed(), at, after(6.9))).toBe(true);
+    expect(spgFollowed(failed(), at, after(7))).toBe(false);
+    expect(spgFollowed(failed(), undefined, NOW)).toBe(false);
+    expect(spgFollowed({ network: "instagram", ok: false, spg: { missionId: "m", pending: true } }, at, after(30))).toBe(true);
+    expect(spgFollowed({ network: "instagram", ok: true, spg: { missionId: "m", pending: false } }, at, NOW)).toBe(false);
+    expect(spgFollowed({ network: "tiktok", ok: false, error: "aucun compte" }, at, NOW)).toBe(false);
   });
 
   it("declares a video made for another brand, but never submits a mission for it", async () => {
@@ -222,6 +251,58 @@ describe("the publication run with the SPG", () => {
     const p = store.publication!;
     expect(p.results!.filter((r) => r.ok).map((r) => r.network)).toEqual(["youtube", "instagram"]);
     expect(p.results!.find((r) => r.network === "youtube")!.url).toBe("https://example.test/pub-formations-anim-42-youtube");
+  });
+
+  describe("a send the SPG failed", () => {
+    const refusal = { outcome: "failed_permanent", public_url: null, provider_post_ref: null };
+    const target = { animationId: 42 };
+    /** The SPG as it answers for this mission; submitting or validating again would be seen. */
+    const spgSays = (status: string, results: unknown[]) => {
+      const c = { accounts: vi.fn(async () => ACCOUNTS), submit: vi.fn(), validate: vi.fn(), mission: vi.fn(async () => ({ status })), results: vi.fn(async () => results) };
+      spgState.client = c;
+      return c;
+    };
+    const day = (n: number) => new Date(NOW.getTime() + n * 86_400_000);
+    beforeEach(async () => {
+      vi.mocked((await import("@/lib/integration-alerts-server")).reportIntegrationError).mockClear();
+      store.publication = { state: "handed", by: "admin", networks: ["instagram"], final: FINAL, at: NOW.toISOString(), attempts: 1, results: [{ network: "instagram", ok: false, spg: { missionId: "pub-formations-anim-42-instagram", pending: true } }] };
+      spgSays("failed", [refusal]);
+      expect(await syncSpgVideos(NOW)).toBe(1);
+      expect(store.publication!.state).toBe("failed");
+    });
+
+    it("is shown published once relaunched in EBOS, without a second submission nor a second alert", async () => {
+      const { reportIntegrationError } = await import("@/lib/integration-alerts-server");
+      expect(reportIntegrationError).toHaveBeenCalledTimes(1);
+      const sending = spgSays("queued", [refusal]);
+      expect(await syncSpgVideos(day(1))).toBe(1);
+      expect(store.publication!.state).toBe("handed");
+      await deliverPublication(target, day(1));
+      const sent = spgSays("published", [refusal, { outcome: "published", public_url: "https://instagram.com/p/abc", provider_post_ref: "abc" }]);
+      expect(await syncSpgVideos(day(2))).toBe(1);
+      expect(store.publication!).toMatchObject({ state: "published", results: [{ network: "instagram", ok: true, url: "https://instagram.com/p/abc" }] });
+      for (const c of [sending, sent]) for (const f of [c.submit, c.validate]) expect(f).not.toHaveBeenCalled();
+      expect(reportIntegrationError).toHaveBeenCalledTimes(1);
+    });
+
+    it("a lasting failure stays failed, is read for 7 days, then no more", async () => {
+      const spg = spgSays("failed", [refusal]);
+      const before = structuredClone(store.publication);
+      expect(await syncSpgVideos(day(6))).toBe(0);
+      expect(spg.mission).toHaveBeenCalledTimes(1);
+      expect(await syncSpgVideos(day(7))).toBe(0);
+      expect(spg.mission).toHaveBeenCalledTimes(1);
+      expect(store.publication).toEqual(before);
+    });
+
+    it("is never submitted a second time by the publication run", async () => {
+      expect(pendingNetworks(store.publication!)).toEqual([]);
+      const spg = spgSays("failed", [refusal]);
+      for (const n of [1, 2, 3]) await deliverPublication(target, day(n));
+      expect(spg.submit).not.toHaveBeenCalled();
+      expect(spg.validate).not.toHaveBeenCalled();
+      expect(store.publication!.results![0]!.spg!.failedAt).toBe(NOW.toISOString());
+    });
   });
 
   it("declares another brand's video to the SPG by reference and fingerprint, and refuses one of this product's brands", async () => {

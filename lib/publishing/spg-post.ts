@@ -99,12 +99,18 @@ export async function handPostToSpg(client: SpgClient, input: Omit<Parameters<ty
   return { ok: true, missionId: held.mission_id };
 }
 
-/** What a SPG result means for the post: published (with its address), failed for good, or still on its way. Pure. */
+/** How long a mission the SPG failed is still read: the direction may relaunch it in EBOS meanwhile. */
+export const SPG_RELAUNCH_DAYS = 7;
+
+/** The mission is being sent, for the first time or relaunched: a refusal among its results is then an earlier attempt's. */
+const SENDING = ["queued", "dispatching", "reconciling"];
+
+/** What a SPG result means for the post: published (with its address), failed, or still on its way. The SPG keeps one result per attempt. Pure. */
 export function postOutcome(results: Array<{ outcome: string; public_url: string | null; provider_post_ref: string | null }>, missionStatus: string): { state: "published"; ref: string | null } | { state: "failed"; why: string } | { state: "pending" } {
   const published = results.find((r) => r.outcome === "published" || r.outcome === "skipped_duplicate");
   if (published) return { state: "published", ref: published.public_url ?? published.provider_post_ref };
   if (["rejected", "cancelled", "expired", "failed"].includes(missionStatus)) return { state: "failed", why: `Mission SPG ${missionStatus} : rien n'a été publié.` };
-  if (results.some((r) => r.outcome === "failed_permanent")) return { state: "failed", why: "La SPG n'a pas pu publier (échec définitif)." };
+  if (!SENDING.includes(missionStatus) && results.some((r) => r.outcome === "failed_permanent")) return { state: "failed", why: "La SPG n'a pas pu publier (échec définitif)." };
   return { state: "pending" };
 }
 
