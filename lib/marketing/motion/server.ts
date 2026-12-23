@@ -651,18 +651,45 @@ export const RENDER_GIVE_UP_MINUTES = 30;
  * the workflow configured, says so: Ben (or a browser agent) opens the
  * export page in the admin instead.
  */
+/** What a render needs before the browser opens: clips ready, the free plans' code, the voice. An error, or null. */
+async function prepareRender(id: number, now: Date): Promise<string | null> {
+  const clipsNotReady = await pendingClips(id);
+  if (clipsNotReady) return clipsNotReady;
+  // The free plans' drawing code (piste 12), written by Claude before the render; a plan without code keeps its template.
+  await (await import("./free-code-server")).ensureFreeCode(id, now).catch(() => null);
+  // The voice-over is never forgotten: read now if missing or out of date.
+  await ensureVoice(id);
+  return null;
+}
+
+/** The workflow inputs of one render: the signed page (this animation only, RENDER_TOKEN_MINUTES). Pure but for the signature. */
+export function renderJobInputs(id: number, now = new Date()): { workflow: "render-animation.yml"; inputs: { animation_id: string; render_url: string }; expiresAt: string } {
+  return { workflow: "render-animation.yml", inputs: { animation_id: String(id), render_url: renderPageUrl(id, renderToken(id, now)) }, expiresAt: new Date(now.getTime() + RENDER_TOKEN_MINUTES * 60_000).toISOString() };
+}
+
+/**
+ * A render the app cannot start itself (its GitHub token cannot dispatch the
+ * workflow): the same job, handed to a runner that can (an agent with access
+ * to the repository dispatches render-animation.yml with these inputs). The
+ * page renders this one animation and uploads its MP4, for 45 minutes.
+ */
+export async function renderJob(id: number, now = new Date()): Promise<Result<ReturnType<typeof renderJobInputs>>> {
+  const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { id: true } });
+  if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
+  const notReady = await prepareRender(id, now);
+  if (notReady) return { ok: false, error: notReady };
+  await prisma.marketingAnimation.update({ where: { id }, data: { status: "rendering", error: null, renderRequestedAt: now } });
+  return { ok: true, ...renderJobInputs(id, now) };
+}
+
 export async function requestRender(id: number, now = new Date()): Promise<Result<{ message: string }>> {
   const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { id: true, status: true, renderRequestedAt: true } });
   if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
   if (row.status === "rendering" && row.renderRequestedAt && now.getTime() - row.renderRequestedAt.getTime() < RENDER_GIVE_UP_MINUTES * 60_000) {
     return { ok: true, message: "Rendu déjà en cours : la vidéo sera prête dans quelques minutes." };
   }
-  const clipsNotReady = await pendingClips(id);
-  if (clipsNotReady) return { ok: false, error: clipsNotReady };
-  // The free plans' drawing code (piste 12), written by Claude before the render; a plan without code keeps its template.
-  await (await import("./free-code-server")).ensureFreeCode(id, now).catch(() => null);
-  // The voice-over is never forgotten: read now if missing or out of date.
-  await ensureVoice(id);
+  const notReady = await prepareRender(id, now);
+  if (notReady) return { ok: false, error: notReady };
   const c = renderConfig();
   if (!c.token || !c.repo) {
     return { ok: false, error: `Rendu automatique non configuré (GITHUB_RENDER_TOKEN manquant sur Vercel). En attendant, ouvrez ${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/admin/marketing/animations/${id} et cliquez « Exporter en MP4 ».` };
@@ -676,7 +703,7 @@ export async function requestRender(id: number, now = new Date()): Promise<Resul
   if (!response.ok) {
     const detail = (await response.text()).slice(0, 160);
     console.error(`[motion] GitHub dispatch ${response.status}: ${detail}`);
-    return { ok: false, error: response.status === 401 || response.status === 403 || response.status === 404 ? `GitHub a refusé le lancement du rendu (${response.status}) : vérifiez GITHUB_RENDER_TOKEN (droit Actions en écriture sur ${c.repo}).` : `GitHub a répondu ${response.status}. Réessayez dans un instant.` };
+    return { ok: false, error: response.status === 401 || response.status === 403 || response.status === 404 ? `GitHub a refusé le lancement du rendu (${response.status}) : vérifiez GITHUB_RENDER_TOKEN (droit Actions en écriture sur ${c.repo}). Un agent qui a accès au dépôt peut lancer ce rendu lui-même : animations render_job.` : `GitHub a répondu ${response.status}. Réessayez dans un instant.` };
   }
   await prisma.marketingAnimation.update({ where: { id }, data: { status: "rendering", error: null, renderRequestedAt: now } });
   return { ok: true, message: "Rendu lancé : la vidéo MP4 sera prête dans 2 à 5 minutes (get_animation pour suivre)." };
