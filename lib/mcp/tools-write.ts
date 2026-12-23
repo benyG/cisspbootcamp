@@ -23,6 +23,8 @@ import { loadVideoArticle } from "@/lib/marketing/motion/article";
 import { minimaxEnabled } from "@/lib/minimax";
 import { type AnimationView, addSceneImage, addVoiceover, animationImages, animationResearch, auditAnimation, createFromRequest, updateResearch, createAnimation, expireStaleRenders, produceFinalVideo, generateShots, getAnimation, headlessRenderEnabled, listAnimations, proposeTreatments, renderJob, requestRender, restyleAnimation, stageTreatment, updateAnimation, animationVersions } from "@/lib/marketing/motion/server";
 import { createRequest } from "./requests";
+import { PUBLICATION_STATE_LABEL, type Publication } from "@/lib/studio/publication";
+import { publicationOf } from "@/lib/studio/publication-server";
 import { planPost, scheduleDay } from "@/lib/marketing/schedule";
 import { producerRefusal } from "@/lib/production/permission";
 import { isBuiltinBrand } from "@/lib/brand-kit/builtin";
@@ -422,6 +424,19 @@ const animationLinks = (a: AnimationView) => {
   return { ...a, editeur: base, mp4: a.ready ? `${base}/mp4` : null };
 };
 
+/** A video's publication as an agent follows it: state and, per network, the outcome and its reason (SPG mission included). */
+function publicationView(p: Publication | null) {
+  if (!p) return null;
+  return {
+    etat: p.state,
+    libelle: PUBLICATION_STATE_LABEL[p.state],
+    reseaux: p.networks,
+    demande: p.requestId ?? null,
+    resultats: (p.results ?? []).map((r) => ({ reseau: r.network, publie: r.ok, adresse: r.url ?? null, raison: r.ok ? null : (r.error ?? null), incertain: Boolean(r.uncertain), missionSpg: r.spg?.missionId ?? null, chezLaSpg: Boolean(r.spg?.pending) })),
+    tentatives: p.attempts ?? 0,
+  };
+}
+
 export const animations = defineTool({
   name: "animations",
   title: "Vidéos animées (motion design)",
@@ -580,7 +595,7 @@ export const animations = defineTool({
       await expireStaleRenders(now);
       const a = await getAnimation(id, { sync: true });
       if (!a) throw new ToolError(`Aucune animation n°${id}.`);
-      return animationLinks(a);
+      return { ...animationLinks(a), publication: publicationView(await publicationOf({ animationId: id })) };
     }
     if (action === "versions") {
       const r = await animationVersions(id, count ?? 2);
@@ -877,7 +892,7 @@ export const longVideos = defineTool({
     if (action === "get") {
       const v = await getLongVideo(id);
       if (!v) throw new ToolError(`Aucune vidéo longue n°${id}.`);
-      return { video: v };
+      return { video: v, publication: publicationView(await publicationOf({ longVideoId: id })) };
     }
     if (action === "plan_edit") {
       if (!chapters) throw new ToolError("chapters requis.");
