@@ -2,6 +2,7 @@ import { ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { loadChallengeView } from "@/lib/mcp/approval-challenge";
 import { KIND_LABEL } from "@/lib/mcp/requests";
 
@@ -57,7 +58,7 @@ export default async function ValidatePage({ params, searchParams }: { params: P
           ) : view.blocked.length ? (
             <div className="mt-5 grid gap-2">
               <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Cette validation ne peut plus aboutir telle quelle : votre agent doit la redemander. Vous pouvez aussi décider chaque demande dans Demandes.</p>
-              <form action={revokeChallengeAction}><input type="hidden" name="challenge" value={view.id} /><button className="rounded-lg border border-line px-4 py-2 text-sm font-semibold">Annuler cette validation</button></form>
+              <form action={revokeChallengeAction}><input type="hidden" name="challenge" value={view.id} /><SubmitButton className="rounded-lg border border-line px-4 py-2 text-sm font-semibold">Annuler cette validation</SubmitButton></form>
             </div>
           ) : (
             <div className="mt-5 grid gap-3 rounded-xl border border-line bg-white p-4">
@@ -67,9 +68,9 @@ export default async function ValidatePage({ params, searchParams }: { params: P
                   <span className="font-semibold">Votre code à 6 chiffres</span>
                   <input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required className="w-36 rounded-lg border border-line px-3 py-2 text-base tracking-widest" />
                 </label>
-                <button className="rounded-lg bg-ink px-4 py-2.5 text-sm font-semibold text-white">Valider {view.requests.length > 1 ? `les ${view.requests.length} demandes` : "la demande"}</button>
+                <SubmitButton className="rounded-lg bg-ink px-4 py-2.5 text-sm font-semibold text-white">Valider {view.requests.length > 1 ? `les ${view.requests.length} demandes` : "la demande"}</SubmitButton>
               </form>
-              <form action={revokeChallengeAction}><input type="hidden" name="challenge" value={view.id} /><button className="text-sm text-red-700 underline">Refuser</button></form>
+              <form action={revokeChallengeAction}><input type="hidden" name="challenge" value={view.id} /><SubmitButton className="text-sm text-red-700 underline">Refuser</SubmitButton></form>
               <p className="text-xs text-muted">Valable jusqu’à {when.format(view.expiresAt)} UTC. Les demandes sont vérifiées ensemble avant que votre code serve ; elles s’exécutent ensuite une par une{view.requests.length > 1 ? " : si l’une échoue, celles déjà faites restent faites" : ""}.</p>
             </div>
           )}

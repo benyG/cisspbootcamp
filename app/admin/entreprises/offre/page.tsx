@@ -1,6 +1,7 @@
 import { Settings2 } from "lucide-react";
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { type EnterprisePackage, SOVEREIGN_NAME } from "@/lib/enterprise";
 import { loadOffer } from "@/lib/enterprise-server";
 
@@ -64,7 +65,7 @@ export default async function EnterpriseOfferPage({ searchParams }: { searchPara
             </div>
           ))}
         </fieldset>
-        <button className="justify-self-start rounded-lg bg-accent px-5 py-2.5 font-semibold text-white">Enregistrer le catalogue</button>
+        <SubmitButton className="justify-self-start rounded-lg bg-accent px-5 py-2.5 font-semibold text-white">Enregistrer le catalogue</SubmitButton>
       </form>
     </main>
   );

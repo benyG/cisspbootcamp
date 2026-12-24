@@ -1,6 +1,7 @@
 import { Share2 } from "lucide-react";
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { META_SCOPES, metaRedirectUri, metaStatus } from "@/lib/meta";
 
 import { disconnectMetaAction, startMetaConnect } from "./actions";
@@ -37,7 +38,7 @@ export default async function MetaSettingsPage({ searchParams }: { searchParams:
         {status.state === "disconnected" && (
           <>
             <p>Aucune Page connectée.</p>
-            <form action={startMetaConnect} className="mt-3"><button className={primary}>Connecter Facebook et Instagram</button></form>
+            <form action={startMetaConnect} className="mt-3"><SubmitButton className={primary}>Connecter Facebook et Instagram</SubmitButton></form>
             <p className="mt-2 text-xs text-muted">À la connexion, cochez la Page et le compte Instagram de CISSP Bootcamp et acceptez toutes les autorisations ({META_SCOPES.join(", ")}).</p>
           </>
         )}
@@ -46,8 +47,8 @@ export default async function MetaSettingsPage({ searchParams }: { searchParams:
             <p>Page connectée : <strong>{status.page}</strong>.</p>
             <p className="mt-1">{status.instagram ? <>Instagram : <strong>@{status.instagram}</strong>.</> : <span className="text-amber-900">Aucun compte Instagram professionnel lié à cette Page : liez-le dans les paramètres de la Page, puis reconnectez.</span>}</p>
             <div className="mt-3 flex flex-wrap gap-3">
-              <form action={startMetaConnect}><button className={ghost}>Reconnecter</button></form>
-              <form action={disconnectMetaAction}><button className="text-sm text-red-700 underline">Déconnecter</button></form>
+              <form action={startMetaConnect}><SubmitButton className={ghost}>Reconnecter</SubmitButton></form>
+              <form action={disconnectMetaAction}><SubmitButton className="text-sm text-red-700 underline">Déconnecter</SubmitButton></form>
             </div>
           </>
         )}

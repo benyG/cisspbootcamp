@@ -1,6 +1,7 @@
 import { MessageCircleQuestion, ShieldCheck, BellRing, Lightbulb, Bot, Building2, Rocket, CalendarCheck, Clapperboard, CalendarPlus, Flame, GraduationCap, LayoutDashboard, type LucideIcon, Megaphone, MessageSquareText, PhoneCall, RefreshCw, Target, Timer, Users, Wallet } from "lucide-react";
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { ShortList } from "@/components/admin/ShortList";
 import { heatColor } from "@/lib/scoring";
 
@@ -116,7 +117,7 @@ export default async function AdminHomePage() {
             <span className="min-w-0 text-sm"><b>{q.email}</b><span className="block text-xs text-muted">{q.question.length > 160 ? `${q.question.slice(0, 160)}…` : q.question}</span></span>
             <span className="flex gap-1.5">
               <a href={`mailto:${q.email}?subject=${encodeURIComponent("Votre question")}&body=${encodeURIComponent(`Bonjour,\n\nVous nous avez demandé : « ${q.question.slice(0, 300)} »\n\n`)}`} className={primary}>Répondre</a>
-              <form action={markQuestionAnswered}><input type="hidden" name="id" value={q.id} /><button className="rounded-lg border border-line px-3 py-1.5 text-sm font-semibold">Répondu</button></form>
+              <form action={markQuestionAnswered}><input type="hidden" name="id" value={q.id} /><SubmitButton className="rounded-lg border border-line px-3 py-1.5 text-sm font-semibold">Répondu</SubmitButton></form>
             </span>
           </li>
         ))}
@@ -153,7 +154,7 @@ export default async function AdminHomePage() {
               <form action={markSessionOutcome} className="flex gap-1">
                 <input type="hidden" name="bookingId" value={i.bookingId} />
                 <select name="outcome" className="rounded-lg border border-line px-2 py-1.5 text-sm" defaultValue="done"><option value="done">Séance faite</option><option value="no_show">Absent</option></select>
-                <button className={primary}>Marquer</button>
+                <SubmitButton className={primary}>Marquer</SubmitButton>
               </form>
             ) : (
             <form action={markCallOutcome} className="flex gap-1">
@@ -161,7 +162,7 @@ export default async function AdminHomePage() {
               <select name="outcome" className="rounded-lg border border-line px-2 py-1.5 text-sm" defaultValue="registered">
                 <option value="registered">Inscrit</option><option value="to_follow_up">À relancer</option><option value="not_now">Pas maintenant</option><option value="not_qualified">Non qualifié</option><option value="no_show">Absent</option>
               </select>
-              <button className={primary}>Marquer</button>
+              <SubmitButton className={primary}>Marquer</SubmitButton>
             </form>
             )}
           </Row>
@@ -171,7 +172,7 @@ export default async function AdminHomePage() {
       <Group icon={CalendarPlus} title="Séances payées à réserver" count={groups.session.length}>
         {groups.session.map((i) => i.kind === "session" && (
           <Row key={`s${i.orderId}`} name={i.name} meta={`${i.service} · séance ${i.number}/${i.total} · payée il y a ${i.daysSincePaid} j`} leadId={i.leadId}>
-            <form action={remindSessionBooking}><input type="hidden" name="orderId" value={i.orderId} /><button className={ghost}>Renvoyer le lien</button></form>
+            <form action={remindSessionBooking}><input type="hidden" name="orderId" value={i.orderId} /><SubmitButton className={ghost}>Renvoyer le lien</SubmitButton></form>
           </Row>
         ))}
       </Group>
@@ -181,8 +182,8 @@ export default async function AdminHomePage() {
           <Row key={`f${i.leadId}`} name={i.name} meta={`${i.stage}${i.overdueDays > 0 ? ` · en retard de ${i.overdueDays} j` : ""}`} heat={i.heat} leadId={i.leadId} note={i.emailBody}>
             {i.waLink && <a href={i.waLink} target="_blank" rel="noopener" className={primary}>WhatsApp</a>}
             <a href={`mailto:${i.email}?subject=${encodeURIComponent(i.emailSubject)}&body=${encodeURIComponent(i.emailBody)}`} className={ghost}>E-mail</a>
-            <form action={followupSent}><input type="hidden" name="leadId" value={i.leadId} /><input type="hidden" name="channel" value={i.waLink ? "whatsapp" : "email"} /><button className={ghost}>Envoyé</button></form>
-            <form action={followupPostpone}><input type="hidden" name="leadId" value={i.leadId} /><button className="px-2 py-1.5 text-sm text-muted underline">Reporter</button></form>
+            <form action={followupSent}><input type="hidden" name="leadId" value={i.leadId} /><input type="hidden" name="channel" value={i.waLink ? "whatsapp" : "email"} /><SubmitButton className={ghost}>Envoyé</SubmitButton></form>
+            <form action={followupPostpone}><input type="hidden" name="leadId" value={i.leadId} /><SubmitButton className="px-2 py-1.5 text-sm text-muted underline">Reporter</SubmitButton></form>
           </Row>
         ))}
       </Group>
@@ -193,7 +194,7 @@ export default async function AdminHomePage() {
             <form action={confirmManualPayment} className="flex gap-1">
               <input type="hidden" name="registrationId" value={i.registrationId} />
               <input name="transactionId" placeholder="N° transaction" className="w-32 rounded-lg border border-line px-2 py-1.5 text-sm" />
-              <button className={primary}>Confirmer</button>
+              <SubmitButton className={primary}>Confirmer</SubmitButton>
             </form>
           </Row>
         ))}
@@ -217,7 +218,7 @@ export default async function AdminHomePage() {
               <form action={closePlanItemAction}>
                 <input type="hidden" name="itemId" value={i.itemId} />
                 <input type="hidden" name="from" value="queue" />
-                <button className={primary}>Fait</button>
+                <SubmitButton className={primary}>Fait</SubmitButton>
               </form>
             </span>
           </li>
@@ -251,13 +252,13 @@ export default async function AdminHomePage() {
                 <input type="hidden" name="id" value={i.id} />
                 <input type="hidden" name="what" value="refuse" />
                 <input type="hidden" name="from" value="queue" />
-                <button className={ghost}>Refuser</button>
+                <SubmitButton className={ghost}>Refuser</SubmitButton>
               </form>
               <form action={adjustmentAction}>
                 <input type="hidden" name="id" value={i.id} />
                 <input type="hidden" name="what" value="apply" />
                 <input type="hidden" name="from" value="queue" />
-                <button className={primary}>Appliquer</button>
+                <SubmitButton className={primary}>Appliquer</SubmitButton>
               </form>
             </span>
           </li>
@@ -273,7 +274,7 @@ export default async function AdminHomePage() {
               <form action={markBetDone}>
                 <input type="hidden" name="week" value={i.week} />
                 <input type="hidden" name="rank" value={i.rank} />
-                <button className={primary}>Fait</button>
+                <SubmitButton className={primary}>Fait</SubmitButton>
               </form>
             </span>
           </li>
@@ -289,7 +290,7 @@ export default async function AdminHomePage() {
               <form action={markCampaignDone}>
                 <input type="hidden" name="cohortId" value={i.cohortId} />
                 <input type="hidden" name="key" value={i.key} />
-                <button className={primary}>Fait</button>
+                <SubmitButton className={primary}>Fait</SubmitButton>
               </form>
             </span>
           </li>
@@ -303,7 +304,7 @@ export default async function AdminHomePage() {
             <form action={unfinishedHandled}>
               <input type="hidden" name="registrationId" value={i.registrationId} />
               <input type="hidden" name="leadId" value={i.leadId} />
-              <button className={primary}>Fait</button>
+              <SubmitButton className={primary}>Fait</SubmitButton>
             </form>
           </Row>
         ))}
@@ -316,7 +317,7 @@ export default async function AdminHomePage() {
             <form action={confirmBalancePayment} className="flex gap-1">
               <input type="hidden" name="registrationId" value={i.registrationId} />
               <input name="note" placeholder="Reçu comment ?" className="w-32 rounded-lg border border-line px-2 py-1.5 text-sm" />
-              <button className={primary}>Solde reçu</button>
+              <SubmitButton className={primary}>Solde reçu</SubmitButton>
             </form>
           </Row>
         ))}
@@ -357,7 +358,7 @@ export default async function AdminHomePage() {
       <Group icon={Timer} title="Places tenues" count={groups.hold.length}>
         {groups.hold.map((i) => i.kind === "hold" && (
           <Row key={`h${i.holdId}`} name={i.name} meta={`${i.cohortName} · libérée dans ${i.hoursLeft} h${i.reminded ? " · rappel envoyé" : ""}`} leadId={i.leadId}>
-            <form action={releaseHoldAction}><input type="hidden" name="holdId" value={i.holdId} /><input type="hidden" name="leadId" value={i.leadId} /><button className={ghost}>Libérer</button></form>
+            <form action={releaseHoldAction}><input type="hidden" name="holdId" value={i.holdId} /><input type="hidden" name="leadId" value={i.leadId} /><SubmitButton className={ghost}>Libérer</SubmitButton></form>
           </Row>
         ))}
       </Group>
@@ -367,7 +368,7 @@ export default async function AdminHomePage() {
           <Row key={`h${i.leadId}`} name={i.name} meta={i.readiness ? READINESS[i.readiness] : ""} heat={i.heat} leadId={i.leadId} note={i.inviteBody}>
             {i.waLink && <a href={i.waLink} target="_blank" rel="noopener" className={primary}>Inviter (WhatsApp)</a>}
             <a href={`mailto:${i.email}?subject=${encodeURIComponent("10 minutes pour en parler ?")}&body=${encodeURIComponent(i.inviteBody)}`} className={ghost}>E-mail</a>
-            <form action={inviteToBook}><input type="hidden" name="leadId" value={i.leadId} /><button className={ghost}>Fait</button></form>
+            <form action={inviteToBook}><input type="hidden" name="leadId" value={i.leadId} /><SubmitButton className={ghost}>Fait</SubmitButton></form>
           </Row>
         ))}
       </Group>

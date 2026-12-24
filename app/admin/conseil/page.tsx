@@ -1,6 +1,7 @@
 import { CalendarPlus, Compass, List, ShoppingCart } from "lucide-react";
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { ordersAwaitingBooking } from "@/lib/consulting";
 import { prisma } from "@/lib/db";
 import { formatUsdCents } from "@/lib/pricing";
@@ -37,7 +38,7 @@ export default async function ConsultingAdminPage() {
             {awaiting.map((o) => (
               <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-white p-3 text-sm">
                 <span><Link href={`/admin/leads/${o.lead.id}`} className="font-bold hover:underline">{o.lead.firstName} {o.lead.lastName}</Link> · {o.service.name} · séance {o.sessionsBooked + 1}/{o.sessionsTotal} · payé il y a {o.daysSincePaid} j</span>
-                <form action={remindSessionBooking}><input type="hidden" name="orderId" value={o.id} /><button className={ghost}>Renvoyer le lien</button></form>
+                <form action={remindSessionBooking}><input type="hidden" name="orderId" value={o.id} /><SubmitButton className={ghost}>Renvoyer le lien</SubmitButton></form>
               </li>
             ))}
           </ul>
@@ -69,7 +70,7 @@ export default async function ConsultingAdminPage() {
                   );
                 })}
               </div>
-              <div className="mt-3 flex justify-end"><button className={primary}>Enregistrer</button></div>
+              <div className="mt-3 flex justify-end"><SubmitButton className={primary}>Enregistrer</SubmitButton></div>
             </form>
           ))}
         </div>
@@ -91,7 +92,7 @@ export default async function ConsultingAdminPage() {
                   <form action={confirmServicePayment} className="mt-2 flex gap-1">
                     <input type="hidden" name="orderId" value={o.id} />
                     <input name="transactionId" placeholder="N° transaction" className="w-32 rounded-lg border border-line px-2 py-1.5" />
-                    <button className={primary}>Confirmer le paiement</button>
+                    <SubmitButton className={primary}>Confirmer le paiement</SubmitButton>
                   </form>
                 )}
               </li>

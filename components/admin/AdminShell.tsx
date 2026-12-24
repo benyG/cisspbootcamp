@@ -5,13 +5,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
-import { ADMIN_NAV, type AdminNavCategory, type AdminNavItem, adminSection } from "@/lib/admin-nav";
+import { ADMIN_NAV, type AdminNavCategory, type AdminNavItem, adminSection, isBareAdminPage } from "@/lib/admin-nav";
 import { type SearchHit, searchAdmin } from "@/lib/admin-search";
 
 import { PageTools } from "./PageTools";
-
-/** Pages without the menu: the sign-in, and the pages a headless browser renders. */
-const BARE = ["/admin/connexion"];
 
 /** The four pages Ben opens most, always one tap away on a phone. */
 const QUICK: AdminNavItem[] = [
@@ -92,7 +89,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
     })).filter((c) => c.items.length);
   }, [query]);
 
-  if (BARE.some((p) => pathname.startsWith(p))) return <>{children}</>;
+  if (isBareAdminPage(pathname)) return <>{children}</>;
 
   const item = ({ href, label, icon: Icon }: AdminNavItem) => (
     <li key={href}>

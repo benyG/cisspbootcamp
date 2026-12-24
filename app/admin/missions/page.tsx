@@ -1,6 +1,7 @@
 import { Target } from "lucide-react";
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { MISSION_BRANDS, MISSION_BRAND_LABEL, MISSION_STATUS_LABEL, type MissionStatus, NOTE_MAX, VERDICT_LABEL, type Verdict, blockedReasonOf, deliverablesOf, nextStatuses, queueReason } from "@/lib/ebos/missions";
 import { type Mission, listMissions } from "@/lib/ebos/missions-server";
 
@@ -30,7 +31,7 @@ function MissionCard({ m, now }: { m: Mission; now: Date }) {
       <form action={moveMissionAction}>
         <input type="hidden" name="id" value={m.id} />
         <input type="hidden" name="to" value={to} />
-        <button className={cls}>{label}</button>
+        <SubmitButton className={cls}>{label}</SubmitButton>
       </form>
     );
   return (
@@ -63,7 +64,7 @@ function MissionCard({ m, now }: { m: Mission; now: Date }) {
                 <label className="grid gap-1 text-xs text-muted">Référence (numéro, adresse publique)<input name="ref" maxLength={NOTE_MAX} className={field} /></label>
                 <label className="grid gap-1 text-xs text-muted">Note<textarea name="note" rows={2} maxLength={NOTE_MAX} className={field} /></label>
                 <p className="text-xs text-muted">{files.length ? "Les livrables déjà joints suffisent ; ajoutez une note si besoin." : "Une note ou une référence est nécessaire."} Jamais de nom ni de coordonnées : EBOS lit ce texte.</p>
-                <button className={`${primary} w-fit`}>Marquer livrée</button>
+                <SubmitButton className={`${primary} w-fit`}>Marquer livrée</SubmitButton>
               </form>
             </details>
           )}
@@ -74,7 +75,7 @@ function MissionCard({ m, now }: { m: Mission; now: Date }) {
                 <input type="hidden" name="id" value={m.id} />
                 <input type="hidden" name="to" value="blocked" />
                 <label className="grid gap-1 text-xs text-muted">Pourquoi ? EBOS lit ce texte : jamais de nom ni de coordonnées.<textarea name="note" rows={2} required maxLength={NOTE_MAX} className={field} /></label>
-                <button className={`${primary} w-fit`}>Marquer bloquée</button>
+                <SubmitButton className={`${primary} w-fit`}>Marquer bloquée</SubmitButton>
               </form>
             </details>
           )}

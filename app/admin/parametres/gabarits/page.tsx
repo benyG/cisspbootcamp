@@ -1,6 +1,7 @@
 import { Mail } from "lucide-react";
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { TEMPLATE_LABELS } from "@/lib/admin-ops/content";
 import { prisma } from "@/lib/db";
 
@@ -24,7 +25,7 @@ export default async function TemplatesPage() {
             <p className="font-semibold">{LABELS[t.key] ?? t.key} <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-muted">{t.channel}</span></p>
             {t.channel === "email" && <input name="subject" defaultValue={t.subject ?? ""} placeholder="Objet" className={input} />}
             <textarea name="body" rows={t.channel === "email" ? 6 : 3} defaultValue={t.body} className={input} />
-            <div className="flex justify-end"><button className="rounded-lg bg-accent px-4 py-2 font-semibold text-white">Enregistrer</button></div>
+            <div className="flex justify-end"><SubmitButton className="rounded-lg bg-accent px-4 py-2 font-semibold text-white">Enregistrer</SubmitButton></div>
           </form>
         ))}
       </div>

@@ -1,6 +1,7 @@
 import { BadgeDollarSign } from "lucide-react";
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { SeeAlso } from "@/components/admin/SeeAlso";
 import { CopyLink } from "@/components/admin/CopyLink";
 import { AD_CHANNELS, AD_DESTINATIONS, type AdVerdict, VERDICT_LABEL, adLink, adMetrics, adTotals, usdCents, verdictText } from "@/lib/ads";
@@ -97,11 +98,11 @@ export default async function AdsPage({ searchParams }: { searchParams: Promise<
                     <form action={updateAdSpend} className="flex items-end gap-2">
                       <input type="hidden" name="id" value={r.id} />
                       <label className="grid gap-1 text-xs"><span className="font-medium">Dépensé à ce jour (USD){r.spentUpdatedAt ? `, saisi le ${day.format(r.spentUpdatedAt)}` : ""}</span><input name="spent" inputMode="decimal" defaultValue={m.spentCents ? String(m.spentCents / 100).replace(".", ",") : ""} placeholder="0" className={input + " w-32"} /></label>
-                      <button className="rounded-lg border border-line px-3 py-2 text-sm font-semibold">Enregistrer</button>
+                      <SubmitButton className="rounded-lg border border-line px-3 py-2 text-sm font-semibold">Enregistrer</SubmitButton>
                     </form>
                     <form action={toggleAdCampaign}>
                       <input type="hidden" name="id" value={r.id} />
-                      <button className="rounded-lg px-2 py-2 text-xs text-muted underline">{r.active ? "Marquer terminée" : "Réactiver"}</button>
+                      <SubmitButton className="rounded-lg px-2 py-2 text-xs text-muted underline">{r.active ? "Marquer terminée" : "Réactiver"}</SubmitButton>
                     </form>
                   </div>
                 </li>
@@ -117,9 +118,9 @@ export default async function AdsPage({ searchParams }: { searchParams: Promise<
           <label className="col-span-2 grid gap-1"><span className="font-medium">Nom</span><input name="name" required maxLength={80} placeholder="Relance décembre, Facebook Côte d’Ivoire" className={input} /></label>
           <label className="grid gap-1"><span className="font-medium">Où</span><select name="channel" className={input}>{Object.entries(AD_CHANNELS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></label>
           <label className="grid gap-1"><span className="font-medium">Vers</span><select name="destination" className={input}>{Object.entries(AD_DESTINATIONS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></label>
-          <label className="grid gap-1"><span className="font-medium">Cohorte (facultatif)</span><select name="cohortId" defaultValue={c ?? ""} className={input}><option value="">Aucune</option>{cohorts.map((x) => <option key={x.id} value={x.id}>{PROGRAMS[x.program as ProgramCode]?.name} — {x.name}</option>)}</select></label>
+          <label className="grid gap-1"><span className="font-medium">Cohorte (facultatif)</span><select key={String(c ?? "")} name="cohortId" defaultValue={c ?? ""} className={input}><option value="">Aucune</option>{cohorts.map((x) => <option key={x.id} value={x.id}>{PROGRAMS[x.program as ProgramCode]?.name} — {x.name}</option>)}</select></label>
           <label className="grid gap-1"><span className="font-medium">Budget prévu (USD, facultatif)</span><input name="budgetUsd" type="number" min={1} className={input} /></label>
-          <div className="col-span-2 flex justify-end"><button className="rounded-lg bg-[var(--color-accent)] px-4 py-2.5 font-semibold text-white">Créer et obtenir le lien</button></div>
+          <div className="col-span-2 flex justify-end"><SubmitButton className="rounded-lg bg-[var(--color-accent)] px-4 py-2.5 font-semibold text-white">Créer et obtenir le lien</SubmitButton></div>
         </form>
       </section>
     </main>

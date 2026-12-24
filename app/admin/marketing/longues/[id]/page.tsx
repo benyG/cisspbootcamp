@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { LONG_STATE_LABEL, minutes } from "@/lib/marketing/motion/long";
 import { advanceLongVideo, getLongVideo } from "@/lib/marketing/motion/long-server";
 import { PUBLICATION_STATE_LABEL } from "@/lib/studio/publication";
@@ -39,7 +40,7 @@ export default async function LongVideoPage({ params, searchParams }: { params: 
         <section className="mt-6 rounded-xl border border-line bg-white p-4">
           <h2 className="font-semibold">Remettre à {v.brandId} par la SPG</h2>
           <p className="mt-1 text-sm text-muted">La vidéo est déclarée à la passerelle de publication d’EBOS, par sa référence et son empreinte. C’est l’application de la marque qui la publie, avec l’autorisation de la direction. Rien n’est publié d’ici.</p>
-          <form action={declareSpgAction} className="mt-3"><input type="hidden" name="id" value={v.id} /><input type="hidden" name="kind" value="long" /><button className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Déclarer à la SPG</button></form>
+          <form action={declareSpgAction} className="mt-3"><input type="hidden" name="id" value={v.id} /><input type="hidden" name="kind" value="long" /><SubmitButton className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Déclarer à la SPG</SubmitButton></form>
         </section>
       )}
 
@@ -59,7 +60,7 @@ export default async function LongVideoPage({ params, searchParams }: { params: 
             <input type="hidden" name="step" value="plan" />
             <textarea name="chapters" rows={Math.min(14, v.plan.chapters.length + 2)} defaultValue={v.plan.chapters.map((c) => `${c.title} | ${c.seconds} | ${c.summary}`).join("\n")} className="rounded-lg border border-line px-3 py-2 font-mono text-xs" />
             <p className="text-xs text-muted">Un chapitre par ligne : « titre | secondes | ce qu’il raconte ». Les durées sont remises à l’échelle de la durée totale.</p>
-            <button className="w-fit rounded-lg border border-line px-4 py-2 text-sm font-semibold">Enregistrer le plan</button>
+            <SubmitButton className="w-fit rounded-lg border border-line px-4 py-2 text-sm font-semibold">Enregistrer le plan</SubmitButton>
           </form>
         ) : (
           <ol className="mt-2 grid gap-1 text-sm">
@@ -68,10 +69,10 @@ export default async function LongVideoPage({ params, searchParams }: { params: 
         )}
         <div className="mt-3 flex flex-wrap gap-2">
           {v.status === "planned" && (
-            <form action={longStepAction}><input type="hidden" name="id" value={v.id} /><input type="hidden" name="step" value="write" /><button className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Écrire les chapitres</button></form>
+            <form action={longStepAction}><input type="hidden" name="id" value={v.id} /><input type="hidden" name="step" value="write" /><SubmitButton className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Écrire les chapitres</SubmitButton></form>
           )}
           {(v.status === "written" || v.status === "failed") && v.chapters.length > 0 && (
-            <form action={longStepAction}><input type="hidden" name="id" value={v.id} /><input type="hidden" name="step" value="render" /><button className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Accepter le devis ({v.estimate.knownUsd} USD connus) et lancer le rendu</button></form>
+            <form action={longStepAction}><input type="hidden" name="id" value={v.id} /><input type="hidden" name="step" value="render" /><SubmitButton className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Accepter le devis ({v.estimate.knownUsd} USD connus) et lancer le rendu</SubmitButton></form>
           )}
         </div>
       </section>

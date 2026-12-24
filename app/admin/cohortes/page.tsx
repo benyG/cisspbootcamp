@@ -1,6 +1,7 @@
 import { GraduationCap, Rocket } from "lucide-react";
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { CohortGauge } from "@/components/cohorts/CohortGauge";
 import { MANUAL_COHORT_STATUSES, COHORT_STATUS_LABEL as STATUS_LABEL, formatAdmissionDeadline, formatCohortMonth } from "@/lib/cohorts";
 import { listCohortsWithGauge, syncCohortStatuses } from "@/lib/cohorts-admin";
@@ -85,7 +86,7 @@ export default async function CohortsPage({ searchParams }: { searchParams: Prom
             </select>
           </label>
           <div className="col-span-2 flex justify-end">
-            <button type="submit" className="rounded-lg bg-[var(--color-accent)] px-4 py-2.5 font-semibold text-white">Créer</button>
+            <SubmitButton type="submit" className="rounded-lg bg-[var(--color-accent)] px-4 py-2.5 font-semibold text-white">Créer</SubmitButton>
           </div>
         </form>
       </section>

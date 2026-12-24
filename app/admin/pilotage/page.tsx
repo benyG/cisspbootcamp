@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { PilotageHeader } from "@/components/admin/PilotageHeader";
 import { SeeAlso } from "@/components/admin/SeeAlso";
 import { PilotChart } from "@/components/admin/pilotage/PilotChart";
@@ -171,14 +172,14 @@ function CatchUp({ plan, late, behind }: { plan: CatchUpPlan; late: boolean; beh
             <>
               <span className="text-ink-2">{plan.eligible} personne{plan.eligible > 1 ? "s" : ""} à qui écrire{plan.eligible > ready ? ` ; ${ready} par clic` : ""}, avec les {plan.seatsLeft} places restantes et la vraie date de fermeture.{plan.alreadySent ? ` Déjà relancées pour cette cohorte : ${plan.alreadySent}.` : ""}</span>
               <details className="rounded-lg bg-slate-50 px-3 py-2"><summary className="cursor-pointer text-xs font-semibold">Lire l’e-mail ({plan.steps[0]!.email.subject})</summary><pre className="mt-2 whitespace-pre-wrap font-sans text-xs text-ink-2">{plan.steps[0]!.email.text}</pre></details>
-              <form action={catchUpEmails}><input type="hidden" name="cohortId" value={plan.cohortId} /><button className="rounded-lg bg-[var(--color-accent)] px-4 py-2 font-semibold text-white">Envoyer {ready} e-mail{ready > 1 ? "s" : ""}</button></form>
+              <form action={catchUpEmails}><input type="hidden" name="cohortId" value={plan.cohortId} /><SubmitButton className="rounded-lg bg-[var(--color-accent)] px-4 py-2 font-semibold text-white">Envoyer {ready} e-mail{ready > 1 ? "s" : ""}</SubmitButton></form>
             </>
           ) : <span className="text-muted">Personne à relancer : chaque prospect consentant a déjà reçu un message récent ou cette relance{plan.alreadySent ? ` (${plan.alreadySent} relancé${plan.alreadySent > 1 ? "s" : ""})` : ""}.</span>}
         </li>
         <li className="grid gap-1.5">
           <b>Publier plus cette semaine</b>
           <span className="text-ink-2">Le Studio écrit 3 publications LinkedIn sur le pilier le moins traité ; vous les relisez et leur donnez un jour dans Marketing.</span>
-          <form action={catchUpDrafts}><input type="hidden" name="cohortId" value={plan.cohortId} /><button className="rounded-lg border border-line px-4 py-2 font-semibold">Écrire 3 publications</button></form>
+          <form action={catchUpDrafts}><input type="hidden" name="cohortId" value={plan.cohortId} /><SubmitButton className="rounded-lg border border-line px-4 py-2 font-semibold">Écrire 3 publications</SubmitButton></form>
         </li>
         {plan.unfinished > 0 && <li className="grid gap-1"><b>{plan.unfinished === 1 ? "1 paiement commencé" : `${plan.unfinished} paiements commencés`} sans être terminé{plan.unfinished > 1 ? "s" : ""}</b><span className="text-ink-2">Le message WhatsApp est prêt dans votre <Link href="/admin" className="underline">file d’actions</Link>.</span></li>}
         {plan.alumni > 0 && <li className="grid gap-1"><b>{plan.alumni === 1 ? "1 ancien participant" : `${plan.alumni} anciens participants`}</b><span className="text-ink-2">Envoyez à chacun son code de parrainage par WhatsApp depuis <Link href="/admin/promos" className="underline">Codes promo</Link>.</span></li>}

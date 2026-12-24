@@ -1,6 +1,7 @@
 import { Building2, FileText } from "lucide-react";
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { prisma } from "@/lib/db";
 import { CERTIFICATIONS, FORMATS, HEADCOUNTS, STATUSES, type QuoteStatus, TIMINGS, countryLabel, quoteSummary } from "@/lib/quotes";
 
@@ -53,14 +54,14 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
             <label className="grid gap-1 font-medium">Note interne
               <textarea name="note" rows={3} maxLength={4000} defaultValue={open.note ?? ""} placeholder="Ex. : appel le 23/10, devis 8 personnes en ligne envoyé" className="rounded-lg border border-line px-3 py-2 text-base font-normal" /></label>
             <div className="flex flex-wrap items-center gap-2">
-              <select name="status" defaultValue={open.status} className="rounded-lg border border-line bg-white px-3 py-2">{Object.entries(STATUSES).map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
-              <button className="rounded-lg bg-accent px-4 py-2 font-semibold text-white">Enregistrer</button>
+              <select key={String(open.status)} name="status" defaultValue={open.status} className="rounded-lg border border-line bg-white px-3 py-2">{Object.entries(STATUSES).map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
+              <SubmitButton className="rounded-lg bg-accent px-4 py-2 font-semibold text-white">Enregistrer</SubmitButton>
             </div>
           </form>
           <form action={deleteQuoteAction} className="flex flex-wrap items-center gap-2 border-t border-dashed border-line pt-3">
             <input type="hidden" name="id" value={open.id} />
             <label className="flex items-center gap-1.5 text-xs"><input type="checkbox" name="confirm" />Supprimer définitivement cette demande et ses coordonnées</label>
-            <button className="rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-800">Supprimer</button>
+            <SubmitButton className="rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-800">Supprimer</SubmitButton>
           </form>
         </section>
       )}

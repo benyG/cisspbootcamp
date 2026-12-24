@@ -2,6 +2,7 @@ import { Compass } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { examBootEnabled } from "@/lib/examboot/client";
 import { activePillars, loadEditorial } from "@/lib/marketing/editorial";
 import { type MarketingKind, destinationsFor } from "@/lib/marketing/plan";
@@ -56,7 +57,7 @@ export default async function EditorialLinePage({ searchParams }: { searchParams
                 <label className="mt-3 block text-sm font-semibold">Intention : ce que ces posts doivent faire<textarea name={`${k}.intent`} defaultValue={p.intent} rows={2} maxLength={400} className={input} /></label>
                 <label className="mt-3 block text-sm font-semibold">Exemples de sujets<textarea name={`${k}.examples`} defaultValue={p.examples.join("\n")} rows={3} className={input} /></label>
                 <label className="mt-3 block text-sm font-semibold">Le lien du post mène à
-                  <select name={`${k}.destination`} defaultValue={p.destination} className={input}>
+                  <select key={String(p.destination)} name={`${k}.destination`} defaultValue={p.destination} className={input}>
                     {destinations.map(([value, d]) => <option key={value} value={value}>{d.label}</option>)}
                   </select>
                 </label>
@@ -75,13 +76,13 @@ export default async function EditorialLinePage({ searchParams }: { searchParams
         </section>
 
         <div className="sticky bottom-0 flex flex-wrap gap-2 border-t border-line bg-white/95 py-3">
-          <button className="rounded-lg bg-ink px-4 py-2 font-semibold text-white">Enregistrer</button>
+          <SubmitButton className="rounded-lg bg-ink px-4 py-2 font-semibold text-white">Enregistrer</SubmitButton>
         </div>
       </form>
 
       <form action={resetEditorialLine} className="mt-2">
         <input type="hidden" name="kind" value={kind} />
-        <button className="text-sm text-muted underline">Revenir aux valeurs proposées le 27/11</button>
+        <SubmitButton className="text-sm text-muted underline">Revenir aux valeurs proposées le 27/11</SubmitButton>
       </form>
     </main>
   );

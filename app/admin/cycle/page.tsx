@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { PilotageHeader } from "@/components/admin/PilotageHeader";
 import { SeeAlso } from "@/components/admin/SeeAlso";
 import { loadAdBudget } from "@/lib/ads-server";
@@ -79,13 +80,13 @@ export default async function CyclePage({ searchParams }: { searchParams: Promis
           {/* The mode is set in the control tower only (audit, 10/12): kept as it is when the frame is saved. */}
           <input type="hidden" name="mode" value={settings.mode} />
           <p className="text-sm">Mode : <b>{CYCLE_MODE_LABEL[settings.mode]}</b>. Il se règle dans l’onglet <Link href="/admin/controle" className="font-semibold underline">Aujourd’hui</Link>.</p>
-          <button className={`${button} justify-self-start`}>Enregistrer</button>
+          <SubmitButton className={`${button} justify-self-start`}>Enregistrer</SubmitButton>
         </form>
       </details>
 
       <div className="mt-4 flex flex-wrap gap-2">
-        <form action={writeCycleNowAction}><button className={button}>{cycle && weekKey === thisWeek ? "Réécrire le cycle de cette semaine" : "Écrire le cycle de cette semaine"}</button></form>
-        {cycle && weekKey === thisWeek && <form action={draftContentNowAction}><button className={button}>Produire les posts du plan (ChatGPT)</button></form>}
+        <form action={writeCycleNowAction}><SubmitButton className={button}>{cycle && weekKey === thisWeek ? "Réécrire le cycle de cette semaine" : "Écrire le cycle de cette semaine"}</SubmitButton></form>
+        {cycle && weekKey === thisWeek && <form action={draftContentNowAction}><SubmitButton className={button}>Produire les posts du plan (ChatGPT)</SubmitButton></form>}
       </div>
 
       {weeks.length > 1 && (
@@ -192,8 +193,8 @@ export default async function CyclePage({ searchParams }: { searchParams: Promis
                           {p.note && <p className="mt-1 text-xs text-amber-900">{p.note}</p>}
                           {weekKey === thisWeek && isOpen(p) && (
                             <div className="mt-2 flex gap-1.5">
-                              <form action={closePlanItemAction}><input type="hidden" name="itemId" value={p.id} /><input type="hidden" name="status" value="done" /><button className="rounded-lg border border-line bg-white px-2.5 py-1 text-xs font-semibold">Fait</button></form>
-                              <form action={closePlanItemAction}><input type="hidden" name="itemId" value={p.id} /><input type="hidden" name="status" value="skipped" /><button className="rounded-lg border border-line bg-white px-2.5 py-1 text-xs font-semibold text-muted">Abandonner</button></form>
+                              <form action={closePlanItemAction}><input type="hidden" name="itemId" value={p.id} /><input type="hidden" name="status" value="done" /><SubmitButton className="rounded-lg border border-line bg-white px-2.5 py-1 text-xs font-semibold">Fait</SubmitButton></form>
+                              <form action={closePlanItemAction}><input type="hidden" name="itemId" value={p.id} /><input type="hidden" name="status" value="skipped" /><SubmitButton className="rounded-lg border border-line bg-white px-2.5 py-1 text-xs font-semibold text-muted">Abandonner</SubmitButton></form>
                             </div>
                           )}
                         </li>
@@ -219,13 +220,13 @@ export default async function CyclePage({ searchParams }: { searchParams: Promis
                 <p className="mt-2 text-xs text-muted">Écrit le {new Date(cycle.report.writtenAt).toLocaleString("fr-FR", { timeZone: "UTC" })} UTC.</p>
               </>
             ) : <p className="mt-2 text-muted">Le bilan s’écrit dimanche à partir de 18 h UTC : Claude compare les résultats aux objectifs, en tire des leçons pour la mémoire du système ; vous le recevez lundi matin dans le rapport du lundi, avec le nouveau cycle.</p>}
-            <form action={writeReportAction} className="mt-3"><input type="hidden" name="weekKey" value={cycle.weekKey} /><button className={button}>{cycle.report ? "Réécrire le bilan" : "Écrire le bilan maintenant"}</button></form>
+            <form action={writeReportAction} className="mt-3"><input type="hidden" name="weekKey" value={cycle.weekKey} /><SubmitButton className={button}>{cycle.report ? "Réécrire le bilan" : "Écrire le bilan maintenant"}</SubmitButton></form>
           </section>
 
           <section className="mt-4 rounded-xl border border-line bg-white p-4" id="ajustements">
             <h2 className={h2}>Ajustements · {ADJUST_MODE_LABEL[adjust.mode].split(" :")[0]}</h2>
             <p className="mt-1 text-sm text-muted">Chaque matin du mardi au samedi, si un objectif est en retard ou une action en échec, Claude fait le point et ajuste le plan. Le système applique seul ce qui est dans son périmètre (ses propres actions, ajouter un post, une vidéo ou un point de mesure) ; les objectifs, vos actions et tout ce qui touche à l’argent vous sont proposés. Tout ajustement appliqué s’annule en un clic.</p>
-            {weekKey === thisWeek && <form action={reviewNowAction} className="mt-3"><button className={button}>Faire le point maintenant (Claude)</button></form>}
+            {weekKey === thisWeek && <form action={reviewNowAction} className="mt-3"><SubmitButton className={button}>Faire le point maintenant (Claude)</SubmitButton></form>}
             {reviews.length > 0 && (
               <ul className="mt-3 grid gap-1.5 text-sm">
                 {reviews.map((r) => <li key={r.day} className="rounded-lg bg-slate-50 px-3 py-2"><b>{dayFmt.format(new Date(`${r.day}T12:00:00Z`))}</b> · {r.diagnosis}{r.reasons.length > 0 && <span className="block text-xs text-muted">{r.reasons.join(" · ")}</span>}</li>)}
@@ -245,11 +246,11 @@ export default async function CyclePage({ searchParams }: { searchParams: Promis
                       <div className="mt-2 flex gap-1.5">
                         {a.status === "proposed" ? (
                           <>
-                            <form action={adjustmentAction}><input type="hidden" name="id" value={a.id} /><input type="hidden" name="what" value="apply" /><button className={small}>Appliquer</button></form>
-                            <form action={adjustmentAction}><input type="hidden" name="id" value={a.id} /><input type="hidden" name="what" value="refuse" /><button className={`${small} text-muted`}>Refuser</button></form>
+                            <form action={adjustmentAction}><input type="hidden" name="id" value={a.id} /><input type="hidden" name="what" value="apply" /><SubmitButton className={small}>Appliquer</SubmitButton></form>
+                            <form action={adjustmentAction}><input type="hidden" name="id" value={a.id} /><input type="hidden" name="what" value="refuse" /><SubmitButton className={`${small} text-muted`}>Refuser</SubmitButton></form>
                           </>
                         ) : (
-                          <form action={adjustmentAction}><input type="hidden" name="id" value={a.id} /><input type="hidden" name="what" value="undo" /><button className={small}>Annuler</button></form>
+                          <form action={adjustmentAction}><input type="hidden" name="id" value={a.id} /><input type="hidden" name="what" value="undo" /><SubmitButton className={small}>Annuler</SubmitButton></form>
                         )}
                       </div>
                     )}
@@ -267,7 +268,7 @@ export default async function CyclePage({ searchParams }: { searchParams: Promis
                   <label className="grid gap-1"><span className="font-medium">Actions ajoutées seules, par semaine</span><input name="maxAddedPerWeek" type="number" min={0} max={10} defaultValue={adjust.maxAddedPerWeek} className={field} /></label>
                 </div>
                 <p className="text-xs text-muted">En mode Autonome, le cycle doit aussi être « Actif » : en Essai, tout vous est proposé.</p>
-                <button className={`${button} justify-self-start`}>Enregistrer</button>
+                <SubmitButton className={`${button} justify-self-start`}>Enregistrer</SubmitButton>
               </form>
             </details>
           </section>
@@ -289,7 +290,7 @@ export default async function CyclePage({ searchParams }: { searchParams: Promis
                 ))}
               </ul>
             )}
-            {weekKey === thisWeek && publish.mode === "on" && <form action={publishNowAction} className="mt-3"><button className={button}>Programmer maintenant</button></form>}
+            {weekKey === thisWeek && publish.mode === "on" && <form action={publishNowAction} className="mt-3"><SubmitButton className={button}>Programmer maintenant</SubmitButton></form>}
             <details className="mt-3 text-sm">
               <summary className="cursor-pointer font-semibold">Périmètre de publication</summary>
               <form action={savePublishSettingsAction} className="mt-2 grid gap-3">
@@ -301,7 +302,7 @@ export default async function CyclePage({ searchParams }: { searchParams: Promis
                   <label className="flex items-center gap-2"><input type="checkbox" name="ia" defaultChecked={publish.ia} />Bâtisseur IA</label>
                 </fieldset>
                 <label className="flex items-center gap-2"><input type="checkbox" name="voice" defaultChecked={publish.voice} />Voix off sur les vidéos (MiniMax lit le texte des scènes)</label>
-                <button className={`${button} justify-self-start`}>Enregistrer</button>
+                <SubmitButton className={`${button} justify-self-start`}>Enregistrer</SubmitButton>
               </form>
             </details>
           </section>
@@ -316,8 +317,8 @@ export default async function CyclePage({ searchParams }: { searchParams: Promis
                     <p className="font-semibold">{l.pinned ? "📌 " : ""}{l.text}</p>
                     <p className="mt-0.5 text-xs text-muted">{l.evidence} · {CONFIDENCE_LABEL[l.confidence]} · semaine du {l.weekKey.split("-").reverse().slice(0, 2).join("/")}</p>
                     <div className="mt-2 flex gap-1.5">
-                      <form action={lessonAction}><input type="hidden" name="id" value={l.id} /><input type="hidden" name="what" value={l.pinned ? "unpin" : "pin"} /><button className={small}>{l.pinned ? "Désépingler" : "Épingler"}</button></form>
-                      <form action={lessonAction}><input type="hidden" name="id" value={l.id} /><input type="hidden" name="what" value="forget" /><button className={`${small} text-muted`}>Oublier</button></form>
+                      <form action={lessonAction}><input type="hidden" name="id" value={l.id} /><input type="hidden" name="what" value={l.pinned ? "unpin" : "pin"} /><SubmitButton className={small}>{l.pinned ? "Désépingler" : "Épingler"}</SubmitButton></form>
+                      <form action={lessonAction}><input type="hidden" name="id" value={l.id} /><input type="hidden" name="what" value="forget" /><SubmitButton className={`${small} text-muted`}>Oublier</SubmitButton></form>
                     </div>
                   </li>
                 ))}

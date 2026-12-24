@@ -1,6 +1,7 @@
 import { Share2 } from "lucide-react";
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { linkedinRedirectUri, linkedinStatus } from "@/lib/linkedin";
 
 import { disconnectLinkedin, startLinkedinConnect } from "./actions";
@@ -37,7 +38,7 @@ export default async function LinkedinSettingsPage({ searchParams }: { searchPar
         {(status.state === "disconnected" || status.state === "expired") && (
           <>
             <p>{status.state === "expired" ? `La connexion de ${status.name} a expiré (LinkedIn la limite à 60 jours).` : "Aucun profil LinkedIn connecté."}</p>
-            <form action={startLinkedinConnect} className="mt-3"><button className={primary}>{status.state === "expired" ? "Reconnecter LinkedIn" : "Connecter LinkedIn"}</button></form>
+            <form action={startLinkedinConnect} className="mt-3"><SubmitButton className={primary}>{status.state === "expired" ? "Reconnecter LinkedIn" : "Connecter LinkedIn"}</SubmitButton></form>
             <p className="mt-2 text-xs text-muted">Adresse de retour à déclarer dans l&apos;application : {linkedinRedirectUri()}</p>
           </>
         )}
@@ -46,8 +47,8 @@ export default async function LinkedinSettingsPage({ searchParams }: { searchPar
             <p>Connecté : <strong>{status.name}</strong>. Valable jusqu&apos;au {fmt(status.expiresAt)}.</p>
             {status.expiresSoon && <p className="mt-2 rounded bg-amber-50 px-2 py-1 text-amber-900">Expire bientôt : reconnectez maintenant pour ne pas être coupé.</p>}
             <div className="mt-3 flex flex-wrap gap-3">
-              <form action={startLinkedinConnect}><button className={ghost}>Reconnecter (60 jours de plus)</button></form>
-              <form action={disconnectLinkedin}><button className="text-sm text-red-700 underline">Déconnecter</button></form>
+              <form action={startLinkedinConnect}><SubmitButton className={ghost}>Reconnecter (60 jours de plus)</SubmitButton></form>
+              <form action={disconnectLinkedin}><SubmitButton className="text-sm text-red-700 underline">Déconnecter</SubmitButton></form>
             </div>
           </>
         )}

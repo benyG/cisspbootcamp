@@ -1,6 +1,8 @@
 import { BookOpenCheck, FileText } from "lucide-react";
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
+import { SwitchSetting } from "@/components/admin/Setting";
 import { prisma } from "@/lib/db";
 import { ATTACHMENT_BUDGET_BYTES, extension, formatBytes, PARTICIPANTS } from "@/lib/documents";
 import { PROGRAMS } from "@/lib/programs";
@@ -36,12 +38,12 @@ export default async function DocumentsPage() {
         {documents.map((d) => (
           <div key={d.id} className={"flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-white px-4 py-3 text-sm" + (d.active ? "" : " opacity-60")}>
             <div>
-              <p className="font-semibold">{d.name} <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-muted">{PROGRAMS[d.program].name}</span>{!d.active && <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-900">désactivé</span>}</p>
+              <p className="font-semibold">{d.name} <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-muted">{PROGRAMS[d.program].name}</span></p>
               <p className="text-muted">{d.filename} · {extension(d.filename).toUpperCase()} · {formatBytes(d.size)} · ajouté le {d.createdAt.toLocaleDateString("fr-FR")}</p>
             </div>
             <div className="flex gap-2">
-              <form action={toggleDocument}><input type="hidden" name="documentId" value={d.id} /><button className={ghost}>{d.active ? "Désactiver" : "Activer"}</button></form>
-              <form action={deleteDocument}><input type="hidden" name="documentId" value={d.id} /><button className={ghost}>Supprimer</button></form>
+              <SwitchSetting action={toggleDocument} fields={{ documentId: d.id }} name="active" on={d.active} values={["yes", "no"]} words={["Actif", "Désactivé"]} label="Document" />
+              <form action={deleteDocument}><input type="hidden" name="documentId" value={d.id} /><SubmitButton className={ghost}>Supprimer</SubmitButton></form>
             </div>
           </div>
         ))}
