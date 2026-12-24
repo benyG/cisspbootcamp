@@ -18,7 +18,9 @@ export function settleClips(storyboard: Storyboard, ready: ReadonlySet<number>):
       continue;
     }
     if (scene.type !== "shot") {
-      scenes.push({ ...scene, clip: null });
+      // A drawing made around a clip that never came is drawn again without it.
+      const around = scene.type === "free" && scene.full && typeof scene.clip === "number";
+      scenes.push({ ...scene, clip: null, ...(around ? { code: "", shot: undefined } : {}) } as Scene);
       continue;
     }
     const words = [scene.caption, scene.audio?.line, scene.beat?.reveal].map((w) => (w ?? "").trim()).find(Boolean);

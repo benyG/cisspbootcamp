@@ -2317,6 +2317,12 @@ function drawWorldFooter(ctx: Ctx, kit: MotionKit, w: number, h: number, u: numb
     ctx.drawImage(logo.source, pad, h - pad - lh * 0.8, lw, lh);
   }
   ctx.textBaseline = "alphabetic";
+  // A brand without a logo file signs with its name.
+  if (!logo && !kit.world) {
+    font(ctx, 800, 32 * u, F.display);
+    ctx.fillStyle = C.paper;
+    ctx.fillText(kit.signature, pad, h - pad);
+  }
   font(ctx, 700, 30 * u, MONO());
   ctx.fillStyle = C.green;
   ctx.fillText(kit.domain, w - pad - ctx.measureText(kit.domain).width, h - pad);

@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { auth } from "@/auth";
 import { CAMERA_MOVES, type CameraMove, MAX_SCENES, MOTION_FORMAT_KEYS } from "@/lib/marketing/motion/storyboard";
-import { type AnimationView, addSceneImage, createFromRequest, updateResearch, advanceFinalVideo, animationVersions, auditAnimation, ensureVoice, createAnimation, deleteAnimation, produceFinalVideo, generateShots, getAnimation, listAnimations, proposeTreatments, requestRender, stageTreatment, updateAnimation } from "@/lib/marketing/motion/server";
+import { type AnimationView, addSceneImage, createFromRequest, updateResearch, animationVersions, auditAnimation, ensureVoice, createAnimation, deleteAnimation, produceFinalVideo, generateShots, getAnimation, listAnimations, proposeTreatments, produceFilm, redrawPlan, launchRender, rewriteFilm, tickVideo, stageTreatment, updateAnimation } from "@/lib/marketing/motion/server";
 import type { StoredTreatment } from "@/lib/marketing/motion/staging";
 import { parseNoteLines } from "@/lib/research/research";
 import { planLongVideo, renderLongVideo, updateLongPlan, writeLongChapters } from "@/lib/marketing/motion/long-server";
@@ -76,14 +76,14 @@ export async function saveAnimation(input: { id: number; title: string; format: 
 /** The headless render (GitHub workflow), for when Ben does not want to wait on the page. */
 export async function renderAnimation(input: { id: number }): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
   await requireAdmin();
-  return requestRender(id.parse(input.id));
+  return launchRender(id.parse(input.id));
 }
 
 export async function refreshAnimation(input: { id: number }): Promise<AnimationView | null> {
   await requireAdmin();
   const animationId = id.parse(input.id);
   // A final video mounts itself as soon as its clips are ready, page open or not.
-  await advanceFinalVideo(animationId).catch(() => undefined);
+  await tickVideo(animationId).catch(() => undefined);
   return getAnimation(animationId, { sync: true });
 }
 
@@ -172,10 +172,13 @@ export async function createFromRequestAction(formData: FormData): Promise<void>
     format: fmt.success ? fmt.data : "vertical",
     seconds: num("seconds"),
     orientation: orientation === "none" || orientation === "strong" ? orientation : "light",
+    // The filmed plans are written in the story; none is ordered before the production.
+    footage: formData.get("footage") === "yes",
+    producing: true,
     createdBy: "admin",
   });
   if (!r.ok) redirect(`/admin/marketing/animations?erreur=${encodeURIComponent(r.error)}`);
-  redirect(`/admin/marketing/animations/${r.animation.id}?ok=${encodeURIComponent(`${r.research.notes.length} notes sourcées, scénario écrit. Relisez les notes avant la voix et le rendu.`)}`);
+  redirect(`/admin/marketing/animations/${r.animation.id}?ok=${encodeURIComponent(`${r.research.notes.length} notes sourcées, récit écrit.${r.warning ? ` ${r.warning}` : ""} Relisez-le avant de lancer la production.`)}`);
 }
 
 /** Ben's corrected notes; with « Réécrire », the script is written again from them. */
@@ -246,6 +249,32 @@ export async function produceAction(formData: FormData): Promise<void> {
   });
   if (!r.ok) redirect(`/admin/marketing/animations?erreur=${encodeURIComponent(r.error)}`);
   redirect(`/admin/marketing/animations/${r.animation.id}?ok=${encodeURIComponent(r.steps.join(" "))}`);
+}
+
+const back = (id: number, r: { ok: true; message: string } | { ok: false; error: string }): never => {
+  revalidatePath(`/admin/marketing/animations/${id}`);
+  redirect(`/admin/marketing/animations/${id}?${r.ok ? "ok" : "erreur"}=${encodeURIComponent(r.ok ? r.message : r.error)}`);
+};
+
+/** A written video made up to its MP4: voice, useful filmed plans, drawings, render. */
+export async function produceFilmAction(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const animationId = id.parse(formData.get("id"));
+  back(animationId, await produceFilm(animationId));
+}
+
+/** « Dites ce qui ne va pas » : Claude takes the whole story again (plan empty), or draws one plan again. */
+export async function correctFilmAction(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const animationId = id.parse(formData.get("id"));
+  const wish = String(formData.get("wish") ?? "").trim().slice(0, 1000);
+  const plan = Number(formData.get("plan") ?? 0);
+  if (Number.isInteger(plan) && plan > 0) {
+    const r = await redrawPlan(animationId, plan - 1, wish);
+    return back(animationId, r.ok ? { ok: true, message: `Plan ${plan} redessiné. Regardez l'aperçu, puis relancez la production.` } : r);
+  }
+  const r = await rewriteFilm(animationId, wish);
+  return back(animationId, r.ok ? { ok: true, message: "Récit réécrit et relu par un regard neuf. Rien n'est commandé tant que vous ne lancez pas la production." } : r);
 }
 
 /** Ben corrects a publication's texts before he validates it in Demandes. */

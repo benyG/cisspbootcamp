@@ -42,7 +42,7 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
 
       <section className="mt-6 rounded-xl border border-line bg-white p-4">
         <h2 className="font-semibold">Une vidéo à partir d’une demande</h2>
-        <p className="mt-1 text-sm text-muted">Une phrase, un lien ou un sujet de la banque. Claude cherche d’abord des sources (faits, dates, chiffres, citations), puis ChatGPT écrit la vidéo à partir de ces seules notes. Rien n’est rendu ni publié.</p>
+        <p className="mt-1 text-sm text-muted">Une phrase, un lien ou un sujet de la banque. Claude cherche des sources (faits, dates, chiffres, citations) et écrit le récit à partir de ces seules notes, pour quelqu’un qui ne connaît pas le produit. Un regard neuf le relit ; il est réécrit s’il n’est pas clair. Ensuite viennent la voix, le dessin de chaque plan et le montage. Rien n’est publié sans votre validation.</p>
         <form action={createFromRequestAction} className="mt-3 grid gap-2 sm:grid-cols-2">
           <textarea name="request" rows={2} maxLength={1200} placeholder="Le sujet, en une phrase" className="rounded-lg border border-line px-3 py-2 text-sm sm:col-span-2" />
           <input name="link" type="url" placeholder="…ou une page d’où partir (https://…)" className="rounded-lg border border-line px-3 py-2 text-sm" />
@@ -65,7 +65,7 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
           </label>
           <label className="text-sm">Durée <input name="seconds" type="number" min={15} max={40} defaultValue={30} className="ml-2 w-16 rounded border border-line px-2 py-1" /> s</label>
           <label className="text-sm">Cohorte (faits de l’offre, facultatif) <input name="cohortId" type="number" min={1} className="ml-2 w-20 rounded border border-line px-2 py-1" /></label>
-          <label className="text-sm sm:col-span-2"><input type="checkbox" name="footage" value="yes" className="mr-1" />Plans filmés MiniMax (facturés)</label>
+          <label className="text-sm sm:col-span-2"><input type="checkbox" name="footage" value="yes" className="mr-1" />Plans filmés MiniMax, si le récit en a besoin (0,28 $ chacun). Chaque plan est commandé en dernier, après vérification d’une photo de la scène ; sinon le passage est dessiné.</label>
           <div className="flex flex-wrap gap-2 sm:col-span-2">
             <SubmitButton className="rounded-lg border border-line px-4 py-2 text-sm font-semibold">Chercher et écrire</SubmitButton>
             <SubmitButton formAction={produceAction} className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Tout produire jusqu’à la validation</SubmitButton>

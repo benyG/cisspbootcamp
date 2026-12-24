@@ -94,8 +94,8 @@ const PERFORMANCE_STYLE = "Cinematic short-film look: the action or the facial r
 
 const VIDEO_STYLE = "Cinematic documentary look: slow, steady camera moves, discreet handheld feel, shallow depth of field, cool night-blue shadows and warm light on skin, the brand colours below, realistic motion, no text, no logo, no subtitles on screen.";
 
-/** Longest prompt MiniMax accepts for an image (characters). */
-export const IMAGE_PROMPT_MAX = 1500;
+/** Longest prompt MiniMax accepts for an image (characters): it refuses 1500 and more. */
+export const IMAGE_PROMPT_MAX = 1499;
 /** Longest prompt MiniMax accepts for a clip (characters). */
 export const VIDEO_PROMPT_MAX = 2000;
 
@@ -123,8 +123,9 @@ const ROLE_MOTION = {
   performance: "Cinematic short-film look: the action or the facial reaction described is the whole point, readable in the first second and held long enough to land; natural acting, no talking and no lip movement toward the camera, a motivated camera (static for a reaction, a short push in for a realisation), shallow depth of field.",
 } as const;
 
-function charterColours(kit: CharterMedia["kit"]): string {
+function charterColours(kit: CharterMedia["kit"], ownPlace = false): string {
   const p = kit.palette;
+  if (ownPlace) return `The place keeps its natural colours and light; at most a small touch of ${p.accent}.`;
   return `Brand colours only, as light, set or wardrobe touches: ${[p.background, p.surface, p.accent, p.accent_alt].join(", ")}; no other strong colour.`;
 }
 function charterAvoid(c: CharterMedia): string {
@@ -132,17 +133,58 @@ function charterAvoid(c: CharterMedia): string {
   return `${NO_TEXT}${avoid ? ` Never show: ${avoid}.` : ""}`;
 }
 
+/**
+ * The scene asked for always wins over the charter (Ben, 24/12: a fire drill
+ * in a staircase came back twice as a dark office, the charter's set). It is
+ * said in the prompt, and a scene that names its own place gets neither the
+ * charter's set nor its strict colours.
+ */
+export const SCENE_FIRST = "The scene above decides the place, the people, the action and the light; what follows only tunes the finish and adds nothing to it.";
+
+/** Whether a scene names the place where it happens: the charter then keeps its own set for itself. Pure. */
+export function describesPlace(scene: string): boolean {
+  return /\b(office|room|hall|hallway|corridor|stairs?|stairwell|staircase|lobby|reception|building|street|road|city|market|shop|store|warehouse|factory|workshop|kitchen|home|house|living room|bedroom|caf[eé]|restaurant|school|classroom|campus|hospital|station|airport|train|bus|car|park|garden|field|beach|sea|river|mountain|forest|sky|outdoors?|outside|rooftop|terrace|desk|table|stage|theat(?:re|er)|stadium|gym|garage|elevator|lift|bridge|harbou?r|port)\b/i.test(scene);
+}
+
+const firstSentence = (text: string) => text.match(/^[\s\S]*?[.!?](?=\s|$)/)?.[0] ?? text;
+
+/**
+ * The charter's blocks within a length: the rules (`always`) whole, then
+ * each note in order while there is room, the first one that does not fit cut
+ * and the rest left out. So a long charter shortens itself, never the scene.
+ */
+function fitCharter(always: string[], notes: Array<string | null | undefined>, max: number): string {
+  let out = always.join(" ");
+  for (const note of notes) {
+    if (!note) continue;
+    const room = max - out.length - 1;
+    if (room < 60) break;
+    out = `${out} ${clip(note, room)}`;
+    if (note.length > room) break;
+  }
+  return out;
+}
+
+/** The part of a prompt a scene may always fill, whatever the length of the charter. */
+const SCENE_SHARE = 0.45;
+const charterRoom = (scene: string, max: number) => max - 2 - Math.min(scene.length, Math.floor(max * SCENE_SHARE));
+
 /** The fixed blocks for a brand: its charter's, or (CISSP Bootcamp, Bâtisseur IA without a stored charter) this file's. Pure. */
-export function imageDirection(brand: MediaBrand, look?: Pick<ImageLook, "layout" | "framing" | "light">): string {
+export function imageDirection(brand: MediaBrand, look?: Pick<ImageLook, "layout" | "framing" | "light">, scene = "", max = IMAGE_PROMPT_MAX): string {
   if (typeof brand === "string") {
     const kit = brandKit(brand);
     return `${kit.photoStyle} ${lookForPrompt(look)} ${kit.avoid}`;
   }
   const img = brand.profile?.image;
-  return [TECH_IMAGE, `Brand photo style: ${brand.kit.photo_style}`, img?.look ?? null, img?.people ? `People, when they appear: ${img.people}` : null, charterColours(brand.kit), lookForPrompt(look), charterAvoid(brand)].filter(Boolean).join(" ");
+  const own = describesPlace(scene);
+  return fitCharter(
+    [SCENE_FIRST, TECH_IMAGE, clip(charterAvoid(brand), Math.floor(max * 0.3))],
+    [lookForPrompt(look), `Brand photo style: ${brand.kit.photo_style}`, img?.people ? `People, when they appear: ${own ? firstSentence(img.people) : img.people}` : null, charterColours(brand.kit, own), own ? null : img?.look],
+    max,
+  );
 }
 
-export function videoDirection(prompt: string, brand: MediaBrand, role: "background" | "opening" | "performance"): string {
+export function videoDirection(prompt: string, brand: MediaBrand, role: "background" | "opening" | "performance", max = VIDEO_PROMPT_MAX): string {
   if (typeof brand === "string") {
     const kind = brand;
     const kit = brandKit(kind);
@@ -150,7 +192,12 @@ export function videoDirection(prompt: string, brand: MediaBrand, role: "backgro
     return [role === "opening" ? OPENING_STYLE : role === "performance" ? PERFORMANCE_STYLE : VIDEO_STYLE, colours, kind === "ia" ? MEDIA_IA_SCENE : null, showsPeople(prompt) ? kit.videoPeople : null, kit.avoid].filter(Boolean).join(" ");
   }
   const img = brand.profile?.image;
-  return [ROLE_MOTION[role], `Brand film style: ${brand.kit.video_style}`, img?.look ?? null, showsPeople(prompt) && img?.people ? `People: ${img.people}` : null, charterColours(brand.kit), "No text, no logo, no subtitles on screen.", charterAvoid(brand)].filter(Boolean).join(" ");
+  const own = describesPlace(prompt);
+  return fitCharter(
+    [SCENE_FIRST, ROLE_MOTION[role], "No text, no logo, no subtitles on screen.", clip(charterAvoid(brand), Math.floor(max * 0.3))],
+    [`Brand film style: ${brand.kit.video_style}`, showsPeople(prompt) && img?.people ? `People: ${own ? firstSentence(img.people) : img.people}` : null, charterColours(brand.kit, own), own ? null : img?.look],
+    max,
+  );
 }
 
 /** Said first in the fixed block, so the image model reads it before the style (Ben, 19/12/2026: a title was drawn in the photo). */
@@ -172,8 +219,9 @@ export function photoOnlyScene(scene: string): string {
 
 /** The scene Ben asked for, wrapped in the brand's photography rules (its charter's, else this file's). */
 export function brandedImagePrompt(scene: string, brand: MediaBrand = "cert", look?: Pick<ImageLook, "layout" | "framing" | "light">): string {
-  const fixed = `${PHOTO_ONLY} ${imageDirection(brand, look)}`;
-  return `${clip(photoOnlyScene(scene), IMAGE_PROMPT_MAX - fixed.length - 2)}\n\n${fixed}`;
+  const said = photoOnlyScene(scene);
+  const fixed = `${PHOTO_ONLY} ${imageDirection(brand, look, said, charterRoom(said, IMAGE_PROMPT_MAX) - PHOTO_ONLY.length - 1)}`;
+  return `${clip(said, IMAGE_PROMPT_MAX - fixed.length - 2)}\n\n${fixed}`;
 }
 
 /**
@@ -188,9 +236,9 @@ export function showsPeople(shot: string): boolean {
 
 /** A clip prompt; role "background" (under an animation's text: calm) or "opening" (alone, at the start of a TikTok: livelier). Camera moves in brackets kept as Ben wrote them) with the brand's film rules; the people's description only when the shot shows people. */
 export function brandedVideoPrompt(prompt: string, brand: MediaBrand = "cert", role: "background" | "opening" | "performance" = "background"): string {
-  const fixed = videoDirection(prompt, brand, role);
-  const room = VIDEO_PROMPT_MAX - fixed.length - 2;
-  return `${clip(prompt.trim(), room)}\n\n${fixed}`;
+  const said = prompt.trim();
+  const fixed = videoDirection(said, brand, role, charterRoom(said, VIDEO_PROMPT_MAX));
+  return `${clip(said, VIDEO_PROMPT_MAX - fixed.length - 2)}\n\n${fixed}`;
 }
 
 /**

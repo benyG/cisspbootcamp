@@ -8,13 +8,15 @@ import { reportIntegrationError } from "@/lib/integration-alerts-server";
 import { MARKETING_MODEL } from "@/lib/marketing/ai";
 
 import { freeIndex, freeLoopGuard, guardFreeCode } from "./free-guard";
-import { FREE_CODE_SYSTEM, type WordTime, wordTimes } from "./free-scene";
-import { MOTION_FORMATS, type MotionFormat, type Scene, storyboardSchema } from "./storyboard";
+import { filmDrawingRules, filmPlanBrief, isFilm } from "./film";
+import { FREE_CODE_SYSTEM, type WordTime, freeCodeProblems, wordTimes } from "./free-scene";
+import { MOTION_FORMATS, type MotionFormat, type Scene, type Storyboard, storyboardSchema } from "./storyboard";
 
 /**
  * The code of the free plans (mission 2, piste 12), written by Claude (the
- * technical montage is Claude's, Ben 16/12; the words stay ChatGPT's). Each
- * code is refused if it names anything outside the canvas, then run dry in
+ * technical montage is Claude's, Ben 16/12). In a film (film.ts) every plan
+ * is drawn this way, on the whole frame, knowing the plans around it and the
+ * real length of its line. Each code is refused if it names anything outside the canvas, then run dry in
  * an empty sandbox at the start, the middle and the end of its plan with a
  * fake canvas: an error or a slow frame and it is written again once, else
  * the plan keeps its template.
@@ -121,13 +123,75 @@ export async function codeFreeScene(input: { scene: Extract<Scene, { type: "free
  * its mission (cost of production-mission.v1), a stored brand's video its
  * brand, as the other AI calls made for them; our own videos, nobody.
  */
-async function attributionOf(id: number, row: { kind: string; brandVersionId: number | null }): Promise<AiAttribution | undefined> {
+export async function attributionOf(id: number, row: { kind: string; brandVersionId: number | null }): Promise<AiAttribution | undefined> {
   if (row.kind !== "ext") return undefined;
   const mission = await prisma.productionMission.findUnique({ where: { animationId: id }, select: { missionId: true, targetBrand: true } });
   if (mission) return { brand: mission.targetBrand, mission: mission.missionId };
   if (!row.brandVersionId) return undefined;
   const v = await prisma.brandVersion.findUnique({ where: { id: row.brandVersionId }, select: { brand: { select: { brandId: true } } } });
   return v ? { brand: v.brand.brandId, mission: `brand-${v.brand.brandId}` } : undefined;
+}
+
+/**
+ * One plan of a film: drawn on the whole frame, with what the plans around
+ * it show, the real length of its line and whether its clip is there.
+ * `previous` and `fault`: its drawing is made again because of what was seen.
+ */
+export async function codeFilmPlan(input: { storyboard: Storyboard; index: number; format: MotionFormat; brand: string; attribution?: AiAttribution; previous?: string; fault?: string }, now = new Date()): Promise<{ ok: true; code: string } | { ok: false; error: string }> {
+  const gate = await aiBudgetGate("free_scenes", now);
+  if (!gate.ok) return gate;
+  const { storyboard, index, format } = input;
+  const scene = storyboard.scenes[index]!;
+  if (scene.type !== "free" && scene.type !== "cta") return { ok: false, error: "Ce plan n'est pas dessiné par Claude." };
+  const { width, height } = MOTION_FORMATS[format];
+  const line = storyboard.noVoice ? "" : scene.audio?.line ?? "";
+  const words = line ? wordTimes(line, storyboard.voice?.lines?.[index]?.seconds ?? Math.max(1, scene.seconds - 0.6)) : [];
+  const brief = filmPlanBrief(storyboard, index, input.brand, Boolean(scene.clip || scene.image));
+  let code = input.previous ?? "";
+  let error = input.fault ?? "";
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const response = await new Anthropic().messages.create(
+        {
+          model: FREE_CODE_MODEL,
+          max_tokens: 14_000,
+          system: `${FREE_CODE_SYSTEM}\n\n${filmDrawingRules(format)}`,
+          output_config: { effort: "medium", format: { type: "json_schema", schema: { type: "object", additionalProperties: false, required: ["code"], properties: { code: { type: "string" } } } } },
+          messages: [{ role: "user", content: error ? `${brief}\n\nTON DESSIN PRÉCÉDENT :\n${code || "(aucun)"}\n\nCe qui ne va pas : ${error}\nCorrige-le et rends le code entier.` : brief }],
+        },
+        { timeout: 130_000, maxRetries: 1 },
+      );
+      await recordAiUsage("free_scenes", response, now, input.attribution);
+      if (response.stop_reason === "refusal") return { ok: false, error: "Claude n'a pas dessiné ce plan." };
+      if (response.stop_reason === "max_tokens") {
+        error = "Le code était trop long et s'est arrêté avant la fin : fais plus court.";
+        continue;
+      }
+      const text = response.content.filter((b): b is Anthropic.TextBlock => b.type === "text").map((b) => b.text).join("");
+      code = String((JSON.parse(text) as { code?: unknown }).code ?? "");
+      const problems = freeCodeProblems(code);
+      const failed = problems.length ? problems.join(" ") : dryRun(code, { seconds: scene.seconds, text: scene.text, keyword: scene.type === "cta" ? scene.button : scene.keyword, words }, { w: width, h: height });
+      if (!failed) return { ok: true, code };
+      error = failed;
+    } catch (e) {
+      await reportIntegrationError("anthropic", e);
+      return { ok: false, error: "Claude n'a pas répondu pour ce plan." };
+    }
+  }
+  return { ok: false, error: error.slice(0, 200) };
+}
+
+/** Who a video is made for, as its drawings are told. */
+export const brandName = (row: { kind: string; title: string }) => (row.kind === "ia" ? "Bâtisseur IA" : row.kind === "cert" ? "CISSP Bootcamp" : row.title.split(" · ")[0] ?? "la marque");
+
+/** Every plan of a film that has no drawing yet, all at once. Each drawing is kept as soon as the pass is over. */
+async function ensureFilmCode(id: number, storyboard: Storyboard, format: MotionFormat, brand: string, attribution: AiAttribution | undefined, now: Date): Promise<{ coded: number; failed: string[] }> {
+  const todo = storyboard.scenes.flatMap((s, i) => ((s.type === "free" || s.type === "cta") && !s.code ? [i] : []));
+  if (!todo.length) return { coded: 0, failed: [] };
+  const drawn = await Promise.all(todo.map(async (index) => ({ index, r: await codeFilmPlan({ storyboard, index, format, brand, ...(attribution ? { attribution } : {}) }, now) })));
+  const codes = new Map(drawn.flatMap(({ index, r }) => (r.ok ? [[index, r.code] as const] : [])));
+  if (codes.size) await prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify({ ...storyboard, scenes: storyboard.scenes.map((s, i) => (codes.has(i) ? { ...s, code: codes.get(i)! } : s)) }) } });
+  return { coded: codes.size, failed: drawn.flatMap(({ index, r }) => (r.ok ? [] : [`plan ${index + 1} : ${r.error}`])) };
 }
 
 /** Writes the code of every free plan of a video that has none yet; the others keep theirs. A plan without code is drawn by its template. */
@@ -138,7 +202,8 @@ export async function ensureFreeCode(id: number, now = new Date()): Promise<{ co
   const parsed = storyboardSchema.safeParse(JSON.parse(row.storyboard));
   if (!parsed.success) return { coded: 0, failed: [] };
   const format = (row.format in MOTION_FORMATS ? row.format : "vertical") as MotionFormat;
-  const brand = row.kind === "ia" ? "Bâtisseur IA" : row.kind === "cert" ? "CISSP Bootcamp" : row.title.split(" · ")[0] ?? "la marque";
+  const brand = brandName(row);
+  if (isFilm(parsed.data)) return ensureFilmCode(id, parsed.data, format, brand, attribution, now);
   const scenes = [...parsed.data.scenes];
   let coded = 0;
   const failed: string[] = [];

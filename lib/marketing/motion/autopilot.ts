@@ -8,17 +8,18 @@ import { type Publication, qualityChecks } from "@/lib/studio/publication";
 import { preparePublication } from "@/lib/studio/publication-server";
 import type { Orientation } from "@/lib/topics/topics";
 
+import { isFilm } from "./film";
 import { ensureFreeCode } from "./free-code-server";
 import { type LongPlan, planLongVideo, renderLongVideo, writeLongChapters } from "./long-server";
-import { type AnimationView, addVoiceover, advanceFinalVideo, createFromRequest, failRender, generateShots, getAnimation } from "./server";
+import { type AnimationView, addVoiceover, advanceFinalVideo, createFromRequest, failRender, generateShots, getAnimation, produceFilm } from "./server";
 import { type MotionFormat, storyboardSchema } from "./storyboard";
 
 /**
  * Autonomous production (mission 2, piste 13; Ben, 16/12): « 1 à 3
  * instructions = vidéo impeccable, validation = publication ». From a
  * sentence, a link or a topic of the bank, the studio chains everything
- * without stopping: research, script, free plans' code, filmed plans
- * (within the budget), voice, free checks, render, publication texts; then
+ * without stopping: research, story read by a fresh eye, voice, filmed plans
+ * really used (within the budget), drawings, render, publication texts; then
  * one request, « prête à valider ». Every spend goes through the brand's
  * budget (lib/studio/budget-server.ts); nothing is published without Ben.
  */
@@ -42,10 +43,22 @@ export type ProduceInput = {
 /** A short video, from the request to the render; its publication is prepared when the MP4 arrives. */
 export async function produceVideo(input: ProduceInput, now = new Date()): Promise<Result<{ animation: AnimationView; steps: string[] }>> {
   const steps: string[] = [];
-  const created = await createFromRequest({ request: input.request, link: input.link, topicId: input.topicId, brand: input.brand, cohortId: input.cohortId, format: input.format, seconds: input.seconds, orientation: input.orientation, createdBy: input.by }, now);
+  const created = await createFromRequest({ request: input.request, link: input.link, topicId: input.topicId, brand: input.brand, cohortId: input.cohortId, format: input.format, seconds: input.seconds, orientation: input.orientation, footage: Boolean(input.footage) && minimaxEnabled(), producing: true, createdBy: input.by }, now);
   if (!created.ok) return created;
   const id = created.animation.id;
   steps.push(`Recherche : ${created.research.notes.length} notes sourcées ; scénario écrit.`);
+  if (created.warning) steps.push(created.warning);
+  const brandId = input.brand ?? "cissp";
+  const networks = input.networks ?? networksOf((await activeCharter(brandId).catch(() => null))?.profile);
+  // A film goes on by itself, one step per call, and pays only for what it uses (server.ts advanceFilm).
+  if (created.animation.storyboard && isFilm(created.animation.storyboard)) {
+    const publication: Publication = { state: "producing", by: input.by, networks };
+    await prisma.marketingAnimation.update({ where: { id }, data: { publication: publication as unknown as Prisma.InputJsonValue } });
+    const going = await produceFilm(id);
+    if (!going.ok) return going;
+    steps.push(going.message);
+    return { ok: true, animation: (await getAnimation(id))!, steps };
+  }
   const code = await ensureFreeCode(id, now).catch(() => ({ coded: 0, failed: [] as string[] }));
   if (code.coded || code.failed.length) steps.push(`Scènes libres : ${code.coded} codée(s)${code.failed.length ? `, ${code.failed.length} sur gabarit` : ""}.`);
   if (input.footage && minimaxEnabled()) {
@@ -58,8 +71,6 @@ export async function produceVideo(input: ProduceInput, now = new Date()): Promi
   const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { storyboard: true, format: true } });
   const board = storyboardSchema.parse(JSON.parse(row!.storyboard));
   const checks = qualityChecks(board, (row!.format as MotionFormat) ?? "vertical", { voiceExpected: Boolean(voice?.ok) });
-  const brandId = input.brand ?? "cissp";
-  const networks = input.networks ?? networksOf((await activeCharter(brandId).catch(() => null))?.profile);
   const publication: Publication = { state: "producing", by: input.by, networks, checks: { fixed: checks.fixed, notes: checks.notes } };
   await prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify(checks.storyboard), publication: publication as unknown as Prisma.InputJsonValue, autoRender: voice?.ok ? "voice" : "silent" } });
   if (checks.blocking.length) {
