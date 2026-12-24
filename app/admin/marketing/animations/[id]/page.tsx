@@ -7,10 +7,11 @@ import { SubmitButton } from "@/components/admin/SubmitButton";
 import { AnimationEditor } from "@/components/admin/marketing/AnimationEditor";
 import { prisma } from "@/lib/db";
 import { minimaxEnabled } from "@/lib/minimax";
+import { isFilm } from "@/lib/marketing/motion/film";
 import { CAMERA_MOVES } from "@/lib/marketing/motion/storyboard";
 import { animationImages, animationKit, animationResearch, expireStaleRenders, getAnimation, headlessRenderEnabled } from "@/lib/marketing/motion/server";
 
-import { addSceneImageAction, declareSpgAction, editPublicationAction, removeAnimation, updateResearchAction } from "../actions";
+import { addSceneImageAction, correctFilmAction, declareSpgAction, editPublicationAction, produceFilmAction, removeAnimation, updateResearchAction } from "../actions";
 import { PUBLICATION_STATE_LABEL, type Publication } from "@/lib/studio/publication";
 import { expiryNotes } from "@/lib/studio/media-retention-server";
 import { publicationOf } from "@/lib/studio/publication-server";
@@ -18,6 +19,8 @@ import { noteLines } from "@/lib/research/research";
 import { ORIENTATION_LABEL } from "@/lib/topics/topics";
 
 export const dynamic = "force-dynamic";
+// Claude writes a story again, or draws a plan again, while the page waits.
+export const maxDuration = 300;
 export const metadata: Metadata = { title: "Animation · Marketing", robots: { index: false, follow: false } };
 
 /** One motion-design video (Ben, 28/11): preview, words of each scene, MP4. */
@@ -35,6 +38,9 @@ export default async function AnimationPage({ params, searchParams }: { params: 
   const files = animation.ready ? await prisma.marketingAnimation.findUnique({ where: { id: animation.id }, select: { blobPathname: true } }) : null;
   const expiry = files ? (await expiryNotes())(files.blobPathname) : null;
   const missionVideo = animation.external && animation.brandVersionId === null;
+  const film = isFilm(animation.storyboard);
+  const review = animation.storyboard.review;
+  const busy = animation.auto || animation.status === "rendering";
 
   return (
     <main className="mx-auto w-full max-w-5xl flex-1 px-5 py-8">
@@ -86,6 +92,40 @@ export default async function AnimationPage({ params, searchParams }: { params: 
               <SubmitButton name="rewrite" value="yes" className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Enregistrer et réécrire le scénario</SubmitButton>
             </div>
           </form>
+        </section>
+      )}
+      {film && !missionVideo && (
+        <section className="mt-6 rounded-xl border border-line bg-white p-4">
+          <h2 className="font-semibold">Le récit</h2>
+          {review && (
+            <div className={`mt-2 rounded-lg px-3 py-2 text-sm ${review.clear ? "bg-emerald-50 text-emerald-900" : "bg-amber-50 text-amber-900"}`}>
+              <p className="font-semibold">{review.clear ? "Compris par quelqu’un qui découvre le produit" : "Pas encore clair pour quelqu’un qui découvre le produit"}</p>
+              {review.understood && <p className="mt-1">Ce qu’il a compris : {review.understood}</p>}
+              {review.remarks.length > 0 && <ul className="mt-1 list-disc pl-5">{review.remarks.map((r) => <li key={r}>{r}</li>)}</ul>}
+              {!review.clear && <p className="mt-1">Rien n’est commandé ni dessiné pour l’instant. La production réécrit d’abord le récit.</p>}
+            </div>
+          )}
+          <ol className="mt-3 grid gap-1 text-sm">
+            {animation.storyboard.scenes.map((s, i) => <li key={i}><span className="font-semibold">Plan {i + 1}</span> · {s.audio?.line || ("text" in s ? s.text : "")}{s.shot || s.clip ? " (plan filmé)" : ""}</li>)}
+          </ol>
+          {!busy && (
+            <>
+              {!animation.ready && <form action={produceFilmAction} className="mt-3"><input type="hidden" name="id" value={animation.id} /><SubmitButton className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Produire la vidéo</SubmitButton></form>}
+              <form action={correctFilmAction} className="mt-4 grid gap-2">
+                <input type="hidden" name="id" value={animation.id} />
+                <label className="text-sm">Dites ce qui ne va pas, Claude le refait
+                  <textarea name="wish" rows={2} required maxLength={1000} placeholder="Exemple : on ne comprend pas qui est attaqué" className="mt-1 w-full rounded-lg border border-line px-3 py-2 text-sm" />
+                </label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <select name="plan" defaultValue="0" className="rounded-lg border border-line px-2 py-2 text-sm">
+                    <option value="0">Tout le récit</option>
+                    {animation.storyboard.scenes.map((_, i) => <option key={i} value={i + 1}>Seulement le dessin du plan {i + 1}</option>)}
+                  </select>
+                  <SubmitButton className="rounded-lg border border-line px-4 py-2 text-sm font-semibold">Refaire</SubmitButton>
+                </div>
+              </form>
+            </>
+          )}
         </section>
       )}
       <AnimationEditor initial={animation} kit={kit} headless={headlessRenderEnabled()} footage={!missionVideo && (minimaxEnabled() || animation.clips.length > 0)} />

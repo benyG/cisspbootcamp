@@ -135,6 +135,47 @@ async function encodeMusic(buffer: AudioBuffer, codec: AudioCodec, addChunk: (ch
   encoder.close();
 }
 
+/**
+ * Each plan of a film as the video really shows it near its end, its clip
+ * included, in small: what Claude looks at before the video is mounted.
+ * `broken`: the drawings whose code stops while it runs.
+ */
+export async function filmStills(storyboard: Storyboard, brandKit: MotionKit, format: MotionFormat, clips?: ClipLibrary, longSide = 800): Promise<{ stills: string[]; broken: Array<{ plan: number; why: string }> }> {
+  const kit = await prepareKit(brandKit);
+  if (clips) {
+    await clips.loadImages(imageIds(storyboard), true);
+    await clips.load(clipIds(storyboard), true);
+  }
+  const { width, height } = MOTION_FORMATS[format];
+  const full = document.createElement("canvas");
+  full.width = width;
+  full.height = height;
+  const small = document.createElement("canvas");
+  const scale = longSide / Math.max(width, height);
+  small.width = Math.round(width * scale);
+  small.height = Math.round(height * scale);
+  const ctx = full.getContext("2d", { alpha: false });
+  const out = small.getContext("2d", { alpha: false });
+  if (!ctx || !out) throw new Error("Canvas indisponible.");
+  setFreeFrameBudget(2000);
+  const stills: string[] = [];
+  let start = 0;
+  for (const scene of storyboard.scenes) {
+    const local = scene.seconds * 0.86;
+    if (clips && scene.clip) await clips.seek(scene.clip, local);
+    drawFrame(ctx, storyboard, kit, width, height, start + local, clips ? (index) => clips.sceneFrame(storyboard.scenes[index]) : undefined);
+    out.drawImage(full, 0, 0, small.width, small.height);
+    stills.push(small.toDataURL("image/jpeg", 0.78));
+    start += scene.seconds;
+  }
+  setFreeFrameBudget(FREE_FRAME_BUDGET_MS);
+  const broken = storyboard.scenes.flatMap((s, plan) => {
+    const why = "code" in s && s.code ? freeFailure(s.code) : null;
+    return why ? [{ plan, why }] : [];
+  });
+  return { stills, broken };
+}
+
 /** `clips`: the background clips (« Les deux »); every clip the storyboard plays must load. */
 export async function exportMp4(board: Storyboard, brandKit: MotionKit, format: MotionFormat, onProgress?: (share: number) => void, clips?: ClipLibrary, voiceUrl?: string): Promise<Mp4> {
   // The video lasts until its voice has finished (Ben, 11/12): never a sentence cut at the end.

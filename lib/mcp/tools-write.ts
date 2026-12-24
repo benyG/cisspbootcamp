@@ -21,7 +21,7 @@ import { CAMERA_MOVES, MAX_SCENES, MAX_TOTAL_SECONDS, MOTION_FORMAT_KEYS, MOTION
 import { treatmentPlans } from "@/lib/marketing/motion/staging";
 import { loadVideoArticle } from "@/lib/marketing/motion/article";
 import { minimaxEnabled } from "@/lib/minimax";
-import { type AnimationView, addSceneImage, addVoiceover, animationImages, animationResearch, auditAnimation, createFromRequest, updateResearch, createAnimation, expireStaleRenders, produceFinalVideo, generateShots, getAnimation, headlessRenderEnabled, listAnimations, proposeTreatments, renderJob, requestRender, restyleAnimation, stageTreatment, updateAnimation, animationVersions } from "@/lib/marketing/motion/server";
+import { type AnimationView, addSceneImage, addVoiceover, animationImages, animationResearch, auditAnimation, createFromRequest, updateResearch, createAnimation, expireStaleRenders, produceFinalVideo, generateShots, getAnimation, headlessRenderEnabled, listAnimations, proposeTreatments, renderJob, launchRender, restyleAnimation, stageTreatment, updateAnimation, animationVersions } from "@/lib/marketing/motion/server";
 import { createRequest } from "./requests";
 import { brandMediaOpen } from "@/lib/studio/brand-media";
 import { brandOfAnimation } from "@/lib/studio/budget-server";
@@ -569,7 +569,7 @@ export const animations = defineTool({
       if (!r.ok) throw new ToolError(r.error);
       // The voice-over goes in before the render, which mixes it (lot 6).
       const spoken = voice ? await addVoiceover(r.animation.id) : null;
-      const rendered = render ? await requestRender(r.animation.id, now) : null;
+      const rendered = render ? await launchRender(r.animation.id, now, `mcp:${clientName}`) : null;
       const article = blogPostId ? await loadVideoArticle(blogPostId) : null;
       return { animation: animationLinks(r.animation), ...(article && !("error" in article) ? { lienSuivi: article.link } : {}), ...(r.warning ? { clips: r.warning } : {}), ...(spoken ? { voixOff: spoken.ok ? `${spoken.seconds} s` : spoken.error } : {}), rendu: rendered ? (rendered.ok ? rendered.message : rendered.error) : "Pas encore rendue : action render quand le scénario convient." };
     }
@@ -617,7 +617,7 @@ export const animations = defineTool({
       return { ok: true, voixOff: `${r.seconds} s`, suite: before.status === "ready" ? "La vidéo était déjà rendue : relancez render pour l'entendre." : "Elle sera mixée au rendu (action render)." };
     }
     if (action === "render") {
-      const r = await requestRender(id, now, `mcp:${clientName}`);
+      const r = await launchRender(id, now, `mcp:${clientName}`);
       if (!r.ok) throw new ToolError(r.error);
       return r;
     }

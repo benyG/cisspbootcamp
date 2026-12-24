@@ -198,7 +198,7 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
           })}>
             <GalleryHorizontal className="size-4" aria-hidden />Carrousel LinkedIn (PDF, une page par scène)
           </button>
-          {animation.auto && <p className="rounded bg-accent-soft px-2 py-1.5 text-sm text-accent-ink">Production automatique : dès que les plans filmés sont prêts, l’application ajoute la voix off et lance le montage. Le MP4 arrive ici tout seul ; vous pouvez fermer la page.</p>}
+          {animation.auto && <p className="rounded bg-accent-soft px-2 py-1.5 text-sm text-accent-ink">Production automatique en cours : voix, plans filmés utiles, dessins, puis montage. Le MP4 arrive ici tout seul ; vous pouvez fermer la page.</p>}
           {waitingClips.length > 0 && <p className="text-xs text-muted">Plans MiniMax en préparation (n° {waitingClips.join(", ")}) : l&apos;export s&apos;ouvre quand ils sont prêts, en 2 à 5 minutes. Vous pouvez quitter la page.</p>}
           {exportable === false && <p className="text-xs text-muted">Ce navigateur ne sait pas encoder la vidéo : ouvrez cette page dans Chrome ou Edge{headless ? ", ou lancez le rendu automatique" : ""}.</p>}
           {headless && (

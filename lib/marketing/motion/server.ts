@@ -44,6 +44,7 @@ import { releaseMachine, sandboxRunnerEnabled, startOnSandbox } from "./runner";
 import { distinctSeeds, newSeed, seedOf } from "./style";
 import { fitPlansToLines, fitPlansToVoice, lengthenLastPlan, planLines, secondsFor, voiceDue, voiceEnd, voiceKey } from "./voice";
 import { clipsStillComing, settleClips } from "./final";
+import { PHOTO_TRIES, isFilm, sceneOfShot, unclearStory, undrawn } from "./film";
 import { studioCut, treatmentsOf, type StoredTreatment, withTreatments } from "./staging";
 import { CAMERA_MOVES, type CameraMove, MAX_SHOTS, MAX_TOTAL_SECONDS, MOTION_FORMATS, type MotionFormat, type Storyboard, clipIds, displayUrl, formatForChannel, storyboardSchema, hasProductScene } from "./storyboard";
 
@@ -294,12 +295,18 @@ export async function createAnimation(input: CreateInput): Promise<Result<{ anim
       createdBy: input.createdBy.slice(0, 80),
     },
   });
-  if (input.footage) {
-    const shots = await generateShots(row.id, undefined, input.createdBy);
-    const animation = await getAnimation(row.id);
-    return { ok: true, animation: animation!, ...(shots.ok ? {} : { warning: shots.error }) };
-  }
-  return { ok: true, animation: await withClips(row) };
+  return { ok: true, ...(await orderShots(row, input, written)) };
+}
+
+/**
+ * The filmed plans of a new video. A film's are ordered last, by its
+ * production, once its story is clear and its voice read: nothing is paid
+ * here. The previous writer's are ordered at once, as before.
+ */
+async function orderShots(row: Row, input: { footage?: boolean; createdBy: string }, written: { storyboard: Storyboard; warning?: string }): Promise<{ animation: AnimationView; warning?: string }> {
+  const shots = input.footage && !isFilm(written.storyboard) ? await generateShots(row.id, undefined, input.createdBy) : null;
+  const warning = [written.warning, unclearStory(written.storyboard), shots && !shots.ok ? shots.error : null].filter(Boolean).join(" ");
+  return { animation: shots ? (await getAnimation(row.id))! : await withClips(row), ...(warning ? { warning } : {}) };
 }
 
 /**
@@ -342,12 +349,7 @@ async function createForBrand(input: CreateInput & { brand: string }): Promise<R
       createdBy: input.createdBy.slice(0, 80),
     },
   });
-  if (input.footage) {
-    const shots = await generateShots(row.id, undefined, input.createdBy);
-    const animation = await getAnimation(row.id);
-    return { ok: true, animation: animation!, ...(shots.ok ? {} : { warning: shots.error }) };
-  }
-  return { ok: true, animation: await withClips(row) };
+  return { ok: true, ...(await orderShots(row, input, written)) };
 }
 
 /**
@@ -376,11 +378,7 @@ async function createFromArticle(input: CreateInput & { blogPostId: number }): P
   const row = await prisma.marketingAnimation.create({
     data: { postId: null, blogPostId: article.id, kind: article.kind, format, title: written.title, storyboard: JSON.stringify({ ...written.storyboard, seed: newSeed(), sfx: true, ...(FORMAT_RULES[format].subtitles ? { subtitles: true } : {}) }), createdBy: input.createdBy.slice(0, 80) },
   });
-  if (input.footage) {
-    const shots = await generateShots(row.id, undefined, input.createdBy);
-    return { ok: true, animation: (await getAnimation(row.id))!, ...(shots.ok ? {} : { warning: shots.error }) };
-  }
-  return { ok: true, animation: await withClips(row) };
+  return { ok: true, ...(await orderShots(row, input, written)) };
 }
 
 /** What a post's treatments need: the post, its facts and its destination. */
@@ -462,11 +460,47 @@ async function firstFrameFor(imageId: number | null, animationId: number): Promi
   return bytes ? { bytes, type: img.contentType } : null;
 }
 
+type ShotOwner = { id: number; longVideoId: number | null };
+
+/**
+ * The picture a filmed plan starts from, made before it is paid (Ben,
+ * 24/12: « on ne paye que ce qu'on a vraiment l'intention d'utiliser »):
+ * MiniMax photographs the scene for a fraction of a cent, Claude checks that
+ * it shows what was asked, and only then may the plan be ordered. Refused
+ * twice, or impossible to check: the plan is not ordered, and why is said.
+ */
+async function openingPhoto(row: ShotOwner, plan: number, shot: string, format: MotionFormat, brand: MediaBrand, brandId: string, by: string): Promise<{ ok: true; imageId: number; bytes: Uint8Array; type: string } | { ok: false; error: string }> {
+  const [{ checkScenePhoto }, { attributionOf }] = await Promise.all([import("./film-server"), import("./free-code-server")]);
+  const owner = await prisma.marketingAnimation.findUnique({ where: { id: row.id }, select: { kind: true, brandVersionId: true } });
+  const attribution = owner ? await attributionOf(row.id, owner) : undefined;
+  const scene = sceneOfShot(shot);
+  let asked = scene;
+  let why = "";
+  for (let attempt = 0; attempt < PHOTO_TRIES; attempt++) {
+    const spend = await gateSpend({ brand: brandId, usd: MEDIA_PRICES.image, what: "photo d'essai d'un plan filmé", by, animationId: row.longVideoId ? null : row.id, longVideoId: row.longVideoId });
+    if (!spend.ok) return spend;
+    const photo = await generatePhoto(asked, IMAGE_ASPECT[format], brand);
+    if (!photo.ok) return { ok: false, error: photo.error };
+    const seen = await checkScenePhoto({ photo, scene, ...(attribution ? { attribution } : {}) });
+    if (!seen.ok) return { ok: false, error: `photo d'essai non vérifiée (${seen.error})` };
+    if (seen.value.fits) {
+      const file = await put(`marketing/stills/animation-${row.id}-plan-${plan + 1}.${photo.type === "image/png" ? "png" : "jpg"}`, Buffer.from(photo.bytes), { access: "private", contentType: photo.type, addRandomSuffix: true });
+      const image = await prisma.studioImage.create({ data: { animationId: row.id, brandId, origin: "minimax", title: scene.slice(0, 120), author: "MiniMax", licence: "Générée par IA", licenceUrl: null, sourceUrl: null, prompt: photo.prompt, blobPathname: file.pathname, contentType: photo.type } });
+      return { ok: true, imageId: image.id, bytes: photo.bytes, type: photo.type };
+    }
+    why = seen.value.why;
+    asked = seen.value.better.trim().slice(0, 600) || scene;
+  }
+  return { ok: false, error: `la photo d'essai ne montrait pas la scène demandée (${why.slice(0, 160)})` };
+}
+
 /**
  * « Les deux »: launches a MiniMax clip for each scene that describes a
  * shot and has no clip yet (or for the scenes given), and puts the clip
  * on the scene at once; it shows once MiniMax is done (2 to 5 minutes).
- * Each clip is billed by MiniMax: MAX_SHOTS at most per call.
+ * Each clip is billed by MiniMax: MAX_SHOTS at most per call, and only when
+ * the photograph of its scene shows what was asked (openingPhoto). A plan
+ * that is not ordered is drawn: its shot is taken off.
  */
 export async function generateShots(id: number, sceneIndexes?: number[], by = "admin"): Promise<Result<{ started: number[]; message: string }>> {
   if (!minimaxEnabled()) return { ok: false, error: "MiniMax n'est pas configuré (MINIMAX_API_KEY) : les scènes restent sur le fond de la marque." };
@@ -475,32 +509,60 @@ export async function generateShots(id: number, sceneIndexes?: number[], by = "a
   if (missionBound(row)) return { ok: false, error: EXTERNAL_REFUSED };
   const media = await mediaFor(row);
   const view = toView(row);
+  const unclear = unclearStory(view.storyboard);
+  if (unclear) return { ok: false, error: unclear };
   const scenes = view.storyboard.scenes.map((sc) => ({ ...sc }));
   const wanted = scenes
     .map((sc, i) => ({ sc, i }))
     .filter(({ sc, i }) => (sceneIndexes ? sceneIndexes.includes(i) : !sc.clip) && sc.shot?.trim())
     .slice(0, MAX_SHOTS);
   if (!wanted.length) return { ok: false, error: sceneIndexes ? "Ces scènes n'ont pas de plan décrit (shot) : décrivez-le d'abord." : "Aucune scène sans clip n'a de plan décrit (shot)." };
-  // The budget (piste 13): an agent spends within the brand's ceilings; Ben's own call is recorded.
-  const spend = await gateSpend({ brand: await brandOfAnimation(row), usd: wanted.length * MEDIA_PRICES.clip, what: `${wanted.length} plan(s) MiniMax`, by, animationId: row.longVideoId ? null : row.id, longVideoId: row.longVideoId });
-  if (!spend.ok) return spend;
+  const brandId = await brandOfAnimation(row);
   const started: number[] = [];
   const errors: string[] = [];
-  for (const { sc, i } of wanted) {
-    // A filmed plan in the foreground is a performance (a gesture, a reaction); behind text, a calm shot.
-    // The same person or place from plan to plan (piste 6): the plan's own picture, else the video's character.
-    const first = await firstFrameFor(sc.image ?? (sc.type === "shot" ? view.storyboard.cast : null) ?? null, row.id);
-    const r = await startVideo({ postId: row.postId, animationId: row.id }, sc.shot!, first, media.brand, sc.type === "shot" ? "performance" : "background");
+  // A filmed plan in the foreground is a performance (a gesture, a reaction); behind text, a calm shot.
+  // The same person or place from plan to plan (piste 6): the plan's own picture, else the video's character;
+  // otherwise its scene is photographed and checked first, before the plan is paid.
+  const { claudeReady } = await import("./film-server");
+  const opened = await Promise.all(wanted.map(async ({ sc, i }) => {
+    const own = await firstFrameFor(sc.image ?? (sc.type === "shot" ? view.storyboard.cast : null) ?? null, row.id);
+    if (own || !claudeReady()) return { ok: true as const, first: own, imageId: null };
+    const photo = await openingPhoto(row, i, sc.shot!, view.format, media.brand, brandId, by).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : "photo d'essai interrompue" }));
+    return photo.ok ? { ok: true as const, first: { bytes: photo.bytes, type: photo.type }, imageId: photo.imageId } : photo;
+  }));
+  const keep = () => prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify({ ...view.storyboard, scenes }), status: "draft", error: null, blobPathname: null, renderedAt: null } });
+  let dropped = false;
+  for (const [n, { sc, i }] of wanted.entries()) {
+    const o = opened[n]!;
+    const drawnInstead = (why: string) => {
+      errors.push(`plan ${i + 1} non commandé, ${why}`);
+      if (sc.type === "shot") return;
+      scenes[i] = { ...scenes[i]!, shot: undefined };
+      dropped = true;
+    };
+    if (!o.ok) {
+      drawnInstead(o.error);
+      continue;
+    }
+    // The budget (piste 13): an agent spends within the brand's ceilings; Ben's own call is recorded.
+    const spend = await gateSpend({ brand: brandId, usd: MEDIA_PRICES.clip, what: "1 plan MiniMax", by, animationId: row.longVideoId ? null : row.id, longVideoId: row.longVideoId });
+    if (!spend.ok) {
+      drawnInstead(spend.error);
+      continue;
+    }
+    const r = await startVideo({ postId: row.postId, animationId: row.id }, sc.shot!, o.first, media.brand, sc.type === "shot" ? "performance" : "background");
     if (r.ok) {
-      scenes[i]!.clip = r.id;
+      // A film's drawing is made around its clip: it is drawn again with it.
+      const redraw = scenes[i]!.type === "free" && (scenes[i] as { full?: boolean }).full ? { code: "" } : {};
+      scenes[i] = { ...scenes[i]!, ...redraw, clip: r.id, ...(o.imageId ? { image: o.imageId } : {}) } as (typeof scenes)[number];
       started.push(r.id);
+      // Kept at once: a plan that is paid is never lost, nor ordered twice.
+      await keep();
     } else errors.push(`scène ${i + 1} : ${r.error}`);
   }
-  if (started.length) {
-    await prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify({ ...view.storyboard, scenes }), status: "draft", error: null, blobPathname: null, renderedAt: null } });
-  }
-  if (!started.length) return { ok: false, error: errors.join(" · ") };
-  return { ok: true, started, message: `${started.length} plan${started.length > 1 ? "s" : ""} MiniMax lancé${started.length > 1 ? "s" : ""} (2 à 5 minutes)${errors.length ? ` ; échec : ${errors.join(" · ")}` : ""}.` };
+  if (dropped) await keep();
+  if (!started.length) return { ok: false, error: `${errors.join(" · ")}${dropped ? " : ces passages seront dessinés." : ""}` };
+  return { ok: true, started, message: `${started.length} plan${started.length > 1 ? "s" : ""} MiniMax lancé${started.length > 1 ? "s" : ""} (2 à 5 minutes)${errors.length ? ` ; ${errors.join(" · ")}` : ""}.` };
 }
 
 /** « Changer de style » (Ben, 05/12): same words, a new seed, so a new look. A rendered MP4 goes stale. */
@@ -561,6 +623,14 @@ export async function saveSceneVisual(id: number, sceneIndex: number, png: Uint8
   return { ok: true, imageId: image.id };
 }
 
+const toldBy = (sc: Storyboard["scenes"][number]) => JSON.stringify([sc.type, "text" in sc ? sc.text : "", "keyword" in sc ? sc.keyword : "", sc.type === "cta" ? [sc.button, sc.url] : "", sc.audio?.line ?? "", sc.beat?.see ?? "", sc.clip ?? null]);
+
+/** Whether a plan kept its drawing while what it tells changed. */
+function redrawnFor(before: Storyboard["scenes"][number] | undefined, now: Storyboard["scenes"][number]): boolean {
+  if (!before || !("code" in now) || !now.code || !("code" in before) || before.code !== now.code) return false;
+  return toldBy(before) !== toldBy(now);
+}
+
 /** Replaces the storyboard (and optionally the title or format). A rendered MP4 goes stale: back to draft. */
 export async function updateAnimation(id: number, patch: { storyboard?: unknown; title?: string; format?: MotionFormat }, by = "admin"): Promise<Result<{ animation: AnimationView }>> {
   const row = await prisma.marketingAnimation.findUnique({ where: { id } });
@@ -585,7 +655,10 @@ export async function updateAnimation(id: number, patch: { storyboard?: unknown;
       if (refused) return { ok: false, error: `Scénario refusé : ${refused}` };
     }
     // An edit keeps the video's look unless it brings its own seed.
-    const seed = parsed.data.seed ?? toView(row).storyboard.seed;
+    const before = toView(row).storyboard;
+    const seed = parsed.data.seed ?? before.seed;
+    // A film's drawing says the words of its plan: words changed under the same drawing, it is drawn again.
+    if (isFilm(parsed.data)) parsed.data.scenes = parsed.data.scenes.map((sc, i) => (redrawnFor(before.scenes[i], sc) ? { ...sc, code: "" } : sc));
     // « Sans voix off »: the old reading is dropped, so neither the preview nor the MP4 plays it.
     storyboard = JSON.stringify({ ...parsed.data, ...(seed !== undefined ? { seed } : {}), ...(parsed.data.noVoice ? { voice: undefined } : {}) });
   }
@@ -664,10 +737,16 @@ export const RENDER_GIVE_UP_MINUTES = 30;
 async function prepareRender(id: number, now: Date, by = "admin"): Promise<string | null> {
   const clipsNotReady = await pendingClips(id);
   if (clipsNotReady) return clipsNotReady;
-  // The free plans' drawing code (piste 12), written by Claude before the render; a plan without code keeps its template.
-  await (await import("./free-code-server")).ensureFreeCode(id, now).catch(() => null);
-  // The voice-over is never forgotten: read now if missing or out of date.
+  const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { storyboard: true } });
+  const board = row?.storyboard ? storyboardSchema.safeParse(JSON.parse(row.storyboard)) : null;
+  const unclear = board?.success ? unclearStory(board.data) : null;
+  if (unclear) return unclear;
+  // The voice-over is never forgotten: read now if missing or out of date, and first: the drawings follow its real length.
   await ensureVoice(id, by);
+  // The free plans' drawing code (piste 12), written by Claude before the render.
+  const code = await (await import("./free-code-server")).ensureFreeCode(id, now).catch(() => null);
+  // A film has no template to hide behind: a plan that is not drawn is said, never replaced in silence.
+  if (board?.success && isFilm(board.data) && (!code || code.failed.length)) return `Dessin à refaire : ${code?.failed.join(" ; ") || "Claude n'a pas répondu"}. Relancez le rendu.`;
   return null;
 }
 
@@ -808,6 +887,8 @@ export async function addVoiceover(id: number, by = "admin"): Promise<Result<{ s
   const { voice } = await mediaFor(row);
   const parsed = storyboardSchema.safeParse(JSON.parse(row.storyboard));
   if (!parsed.success) return { ok: false, error: "Storyboard illisible." };
+  const unclear = unclearStory(parsed.data);
+  if (unclear) return { ok: false, error: unclear };
   // The safety net first: plans too short for their estimated lines are lengthened (Ben, 11/12).
   const estimated = fitPlansToVoice(parsed.data);
   const lines = planLines(estimated);
@@ -845,7 +926,7 @@ export async function ensureVoice(id: number, by = "admin"): Promise<{ state: "f
   const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { storyboard: true } });
   const parsed = row ? storyboardSchema.safeParse(JSON.parse(row.storyboard)) : null;
   if (!parsed?.success) return { state: "failed", error: "Storyboard illisible." };
-  if (parsed.data.noVoice) return { state: "off" };
+  if (parsed.data.noVoice || unclearStory(parsed.data)) return { state: "off" };
   if (!voiceDue(parsed.data)) return { state: "fresh" };
   const r = await addVoiceover(id, by).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : "voix off interrompue" }));
   return r.ok ? { state: "made" } : { state: "failed", error: r.error };
@@ -868,16 +949,244 @@ export async function produceFinalVideo(
   const made = await createAnimation({ postId: input.postId, blogPostId: input.blogPostId, cohortId: input.cohortId, format: input.format, brief: input.brief, footage: input.footage ?? minimaxEnabled(), createdBy: input.createdBy });
   if (!made.ok) return made;
   await prisma.marketingAnimation.update({ where: { id: made.animation.id }, data: { autoRender: input.voice === false ? "silent" : "voice" } });
+  // A film goes on by itself, one step per call: its story alone has already taken its time here.
+  if (isFilm(made.animation.storyboard)) {
+    await continueFilm(made.animation.id);
+    return { ok: true, animation: (await getAnimation(made.animation.id))!, state: "writing", message: `Récit écrit. ${FILM_NEXT}` };
+  }
   const step = await advanceFinalVideo(made.animation.id, now);
   return { ok: true, animation: (await getAnimation(made.animation.id))!, state: step.state, message: step.message };
 }
 
-export type FinalState = "filming" | "rendering" | "failed" | "idle";
+export type FinalState = "writing" | "filming" | "drawing" | "rendering" | "failed" | "idle";
+
+/** A step of a film gives its place back after this long without a sign of life (every server call ends within 5 minutes). */
+const FILM_STEP_MINUTES = 6;
+const FILM_WAITING = ["voice", "silent", "voice:busy", "silent:busy"];
+
+/** What Claude is told about a video's brand when it takes its story again. */
+async function filmContext(row: Row, storyboard: Storyboard): Promise<import("./film-server").FilmContext | null> {
+  const { attributionOf } = await import("./free-code-server");
+  const attribution = await attributionOf(row.id, row);
+  const charter = row.kind === EXTERNAL_KIND ? await externalCharter(row.id) : null;
+  if (row.kind === EXTERNAL_KIND && !charter) return null;
+  const cta = storyboard.scenes.at(-1);
+  return {
+    format: (row.format in MOTION_FORMATS ? row.format : "vertical") as MotionFormat,
+    seconds: Math.min(MAX_TOTAL_SECONDS, (row.research as ResearchRecord | null)?.seconds ?? 30),
+    footage: storyboard.scenes.some((s) => Boolean(s.shot)),
+    silent: Boolean(storyboard.noVoice),
+    url: cta?.type === "cta" ? cta.url : "",
+    kind: row.kind === "ia" ? "ia" : "cert",
+    ...(charter ? { brand: { kit: charter.kit, profile: charter.profile, language: charter.kit.voice.languages[0], missionId: attribution?.mission ?? `brand-${charter.kit.brand_id}` } } : {}),
+    ...(attribution ? { attribution } : {}),
+  };
+}
+
+/**
+ * The story of a film taken again by Claude, then read again by a fresh eye:
+ * with its remarks, or with what the direction asks to change (`wish`).
+ */
+export async function rewriteFilm(id: number, wish = "", now = new Date()): Promise<Result<{ animation: AnimationView }>> {
+  const row = await prisma.marketingAnimation.findUnique({ where: { id } });
+  if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
+  if (missionBound(row)) return { ok: false, error: EXTERNAL_REFUSED };
+  const { storyboard } = toView(row);
+  if (!isFilm(storyboard)) return { ok: false, error: "Cette vidéo suit les anciens gabarits : modifiez ses plans dans l'éditeur, ou refaites-la à partir d'une demande." };
+  const context = await filmContext(row, storyboard);
+  if (!context) return { ok: false, error: "Charte de la marque introuvable." };
+  const { improveFilm } = await import("./film-server");
+  const r = await improveFilm(storyboard, context, wish.trim().slice(0, 1000), now);
+  if (!r.ok) return r;
+  const updated = await prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify(r.storyboard), status: "draft", error: null, blobPathname: null, renderedAt: null } });
+  return { ok: true, animation: await withClips(updated) };
+}
+
+/** One plan of a film drawn again by Claude, from what the direction says is wrong. Its words, its voice and its clip do not change. */
+export async function redrawPlan(id: number, index: number, fault: string, now = new Date()): Promise<Result<{ animation: AnimationView }>> {
+  const row = await prisma.marketingAnimation.findUnique({ where: { id } });
+  if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
+  if (missionBound(row)) return { ok: false, error: EXTERNAL_REFUSED };
+  const { storyboard, format } = toView(row);
+  const scene = storyboard.scenes[index];
+  if (!scene) return { ok: false, error: `Pas de plan ${index + 1}.` };
+  if (!isFilm(storyboard) || (scene.type !== "free" && scene.type !== "cta")) return { ok: false, error: "Ce plan suit un ancien gabarit : modifiez-le dans l'éditeur." };
+  if (!fault.trim()) return { ok: false, error: "Dites ce qui ne va pas dans ce plan." };
+  const { attributionOf, brandName, codeFilmPlan } = await import("./free-code-server");
+  const attribution = await attributionOf(id, row);
+  const r = await codeFilmPlan({ storyboard, index, format, brand: brandName(row), previous: scene.code ?? "", fault: fault.trim().slice(0, 1000), ...(attribution ? { attribution } : {}) }, now);
+  if (!r.ok) return { ok: false, error: `Plan ${index + 1} non refait : ${r.error}` };
+  const scenes = storyboard.scenes.map((s, i) => (i === index ? { ...s, code: r.code } : s));
+  const updated = await prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify({ ...storyboard, scenes }), status: "draft", error: null, blobPathname: null, renderedAt: null } });
+  return { ok: true, animation: await withClips(updated) };
+}
+
+/**
+ * The real pictures of a film, looked at before it is mounted: the render's
+ * page sends one still per plan, Claude says what is wrong, and only the
+ * faulty plans are drawn again, once. The render goes on with the drawings
+ * returned; a look that fails changes nothing.
+ */
+export async function lookAtFilm(id: number, rawStills: unknown, broken: Array<{ plan: number; why: string }> = [], now = new Date()): Promise<{ codes: Array<{ index: number; code: string }>; faults: string[] }> {
+  const none = { codes: [], faults: [] };
+  const row = await prisma.marketingAnimation.findUnique({ where: { id } });
+  if (!row) return none;
+  const { storyboard, format } = toView(row);
+  const stills = validStills(rawStills, storyboard.scenes.length);
+  if (!isFilm(storyboard) || stills.length !== storyboard.scenes.length) return none;
+  const [{ claudeReady, lookAtStills }, { attributionOf, brandName, codeFilmPlan }] = await Promise.all([import("./film-server"), import("./free-code-server")]);
+  if (!claudeReady()) return none;
+  const attribution = await attributionOf(id, row);
+  const seen = await lookAtStills({ storyboard, stills, ...(attribution ? { attribution } : {}) }, now);
+  // A drawing that stops while it runs would stop the whole render: it is always made again.
+  const stopped = broken.filter((b) => Number.isInteger(b.plan) && b.plan >= 0 && b.plan < storyboard.scenes.length).map((b) => ({ index: b.plan, what: `Le code s'arrête en cours de dessin : ${b.why.slice(0, 200)}` }));
+  const faults = [...stopped, ...(seen.ok ? seen.value.filter((f) => !stopped.some((b) => b.index === f.index)) : [])];
+  if (!faults.length) return none;
+  const redone = await Promise.all(faults.map(async ({ index, what }) => {
+    const scene = storyboard.scenes[index]!;
+    const r = await codeFilmPlan({ storyboard, index, format, brand: brandName(row), previous: "code" in scene ? scene.code ?? "" : "", fault: what, ...(attribution ? { attribution } : {}) }, now);
+    return r.ok ? { index, code: r.code } : null;
+  }));
+  const codes = redone.filter((c): c is { index: number; code: string } => c !== null);
+  if (codes.length) {
+    const byIndex = new Map(codes.map((c) => [c.index, c.code]));
+    await prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify({ ...storyboard, scenes: storyboard.scenes.map((s, i) => (byIndex.has(i) ? { ...s, code: byIndex.get(i)! } : s)) }) } });
+  }
+  return { codes, faults: faults.map((f) => `plan ${f.index + 1} : ${f.what}`) };
+}
+
+/** Starts the next step of a film in a call of its own (each one may last minutes); the 15-minute tick takes over when it does not start. */
+async function continueFilm(id: number, now = new Date()): Promise<void> {
+  const url = `${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/api/marketing/animations/${id}/suite`;
+  await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ t: renderToken(id, now) }), signal: AbortSignal.timeout(8_000) }).catch((e: unknown) => console.warn("[film] étape suivante", id, e));
+}
+
+/**
+ * One step of a film's production, in the order that never pays for
+ * nothing: the story clear to a newcomer, then its voice, then the filmed
+ * plans still wanted (each one photographed and checked first), then the
+ * drawings, then the render. Each step runs in its own call.
+ */
+async function advanceFilm(row: Row, now: Date): Promise<{ state: FinalState; message: string }> {
+  const id = row.id;
+  const mode = row.autoRender!.startsWith("silent") ? "silent" : "voice";
+  const claimed = await prisma.marketingAnimation.updateMany({
+    where: { id, status: "draft", OR: [{ autoRender: mode }, { autoRender: `${mode}:busy`, updatedAt: { lt: new Date(now.getTime() - FILM_STEP_MINUTES * 60_000) } }] },
+    data: { autoRender: `${mode}:busy` },
+  });
+  if (!claimed.count) return { state: "drawing", message: "Production en cours : la vidéo arrive ici toute seule." };
+  const by = row.createdBy;
+  const next = async (state: FinalState, message: string) => {
+    await prisma.marketingAnimation.update({ where: { id }, data: { autoRender: mode } });
+    await continueFilm(id);
+    return { state, message };
+  };
+  const stop = async (message: string) => {
+    await prisma.marketingAnimation.update({ where: { id }, data: { autoRender: null } });
+    await failRender(id, message);
+    return { state: "failed" as const, message };
+  };
+  try {
+    const view = await withClips((await prisma.marketingAnimation.findUnique({ where: { id } }))!, true);
+    let board = view.storyboard;
+    if (unclearStory(board)) {
+      const { FILM_ROUNDS } = await import("./film-server");
+      if ((board.review?.rounds ?? 0) >= FILM_ROUNDS + 2) return stop(unclearStory(board)!);
+      const again = await rewriteFilm(id, "", now);
+      return again.ok ? next("writing", "Récit repris avec les remarques d'un regard neuf.") : stop(`Récit : ${again.error}`);
+    }
+    if (mode === "silent" && !board.noVoice) {
+      board = { ...board, noVoice: true, voice: undefined };
+      await prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify(board) } });
+    }
+    if (!board.noVoice && minimaxEnabled() && voiceDue(board)) {
+      const voice = await addVoiceover(id, by);
+      return voice.ok ? next("filming", `Voix lue : ${voice.seconds} s.`) : stop(`Voix off : ${voice.error}`);
+    }
+    const wanted = board.scenes.some((s) => s.shot && !s.clip);
+    if (wanted) {
+      const shots = await generateShots(id, undefined, by);
+      // Asked once only: a plan that was not ordered, whatever the reason, is drawn.
+      const current = toView((await prisma.marketingAnimation.findUnique({ where: { id } }))!).storyboard;
+      if (current.scenes.some((s) => s.shot && !s.clip)) {
+        await prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify({ ...current, scenes: current.scenes.map((s) => (s.shot && !s.clip ? { ...s, shot: undefined } : s)) }) } });
+      }
+      return next("filming", shots.ok ? shots.message : `Aucun plan filmé commandé : ${shots.error}`);
+    }
+    const coming = clipsStillComing(board, view.clips);
+    if (coming.length) {
+      await prisma.marketingAnimation.update({ where: { id }, data: { autoRender: mode } });
+      return { state: "filming", message: `Plans filmés en préparation chez MiniMax (n° ${coming.join(", ")}) : la suite part toute seule dès qu'ils sont prêts.` };
+    }
+    const lost = board.scenes.some((s) => s.clip && !view.clips.some((c) => c.id === s.clip && c.ready));
+    if (lost) {
+      const settled = settleClips(board, new Set(view.clips.filter((c) => c.ready).map((c) => c.id)));
+      if (!settled) return stop("Les plans filmés ont échoué et la vidéo ne tient plus sans eux : relancez la production.");
+      board = settled;
+      await prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify(board) } });
+    }
+    if (undrawn(board).length) {
+      const code = await (await import("./free-code-server")).ensureFreeCode(id, now);
+      // Nothing drawn in a whole pass: another one would not do better.
+      if (code.failed.length && !code.coded) return stop(`Dessin non fait : ${code.failed.join(" ; ")}`);
+      return next("drawing", `${code.coded} plan${code.coded > 1 ? "s" : ""} dessiné${code.coded > 1 ? "s" : ""}.`);
+    }
+    const render = await requestRender(id, now, by);
+    if (!render.ok && render.busy) {
+      await prisma.marketingAnimation.update({ where: { id }, data: { autoRender: mode } });
+      return { state: "drawing", message: "Toutes les machines de montage sont prises : le montage part dès qu'une se libère." };
+    }
+    if (!render.ok) return stop(render.error);
+    await prisma.marketingAnimation.update({ where: { id }, data: { autoRender: "mounting" } });
+    return { state: "rendering", message: "Montage final lancé : la vidéo MP4 sera prête dans quelques minutes." };
+  } catch (e) {
+    console.error("[film]", id, e);
+    return stop(`Production interrompue : ${e instanceof Error ? e.message : "erreur inconnue"}`);
+  }
+}
+
+/** What follows the story of a film, said to whoever asked for it. */
+export const FILM_NEXT = "La suite part toute seule : la voix, les plans filmés utiles, le dessin de chaque plan, puis le montage (environ 10 minutes). Vous pouvez fermer la page.";
+
+/** Has a written film made, up to its MP4: every step that is already done is kept. */
+export async function produceFilm(id: number): Promise<Result<{ message: string }>> {
+  const row = await prisma.marketingAnimation.findUnique({ where: { id } });
+  if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
+  if (missionBound(row)) return { ok: false, error: EXTERNAL_REFUSED };
+  if (row.status === "rendering") return { ok: true, message: "Montage déjà en cours." };
+  const { storyboard } = toView(row);
+  if (!isFilm(storyboard)) return { ok: false, error: "Cette vidéo suit les anciens gabarits : lancez son rendu depuis l'éditeur." };
+  if (!headlessRenderEnabled()) return { ok: false, error: "Le montage automatique n'est pas disponible ici." };
+  await prisma.marketingAnimation.update({ where: { id }, data: { status: "draft", error: null, autoRender: storyboard.noVoice ? "silent" : "voice" } });
+  await continueFilm(id);
+  return { ok: true, message: FILM_NEXT };
+}
+
+/** The MP4 asked for: a film that still misses a step goes through its own production, any other video is mounted at once. */
+export async function launchRender(id: number, now = new Date(), by = "admin"): Promise<{ ok: true; message: string } | { ok: false; error: string; busy?: boolean }> {
+  const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { status: true, storyboard: true } });
+  const board = row ? storyboardSchema.safeParse(JSON.parse(row.storyboard)) : null;
+  if (row && row.status !== "rendering" && board?.success && isFilm(board.data)) {
+    const b = board.data;
+    if (unclearStory(b) || voiceDue(b) || undrawn(b).length || b.scenes.some((s) => s.shot && !s.clip)) return produceFilm(id);
+  }
+  return requestRender(id, now, by);
+}
+
+/** The open page asks how a video is doing: a film's next step starts on its own (the page never waits for it), another video advances here. */
+export async function tickVideo(id: number): Promise<void> {
+  const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { status: true, autoRender: true, storyboard: true } });
+  if (!row || row.status !== "draft" || !row.autoRender) return;
+  const board = storyboardSchema.safeParse(JSON.parse(row.storyboard));
+  if (!board.success || !isFilm(board.data)) await advanceFinalVideo(id);
+  else if (row.autoRender === "voice" || row.autoRender === "silent") await continueFilm(id);
+}
 
 /** One step of a final video: waits for its clips, or settles the storyboard, reads the voice and asks the render. */
 export async function advanceFinalVideo(id: number, now = new Date()): Promise<{ state: FinalState; message: string }> {
   const row = await prisma.marketingAnimation.findUnique({ where: { id } });
-  if (!row || (row.autoRender !== "voice" && row.autoRender !== "silent") || row.status !== "draft") return { state: "idle", message: "" };
+  if (!row || !FILM_WAITING.includes(row.autoRender ?? "") || row.status !== "draft") return { state: "idle", message: "" };
+  if (isFilm(toView(row).storyboard)) return advanceFilm(row, now);
   const view = await withClips(row, true);
   const coming = clipsStillComing(view.storyboard, view.clips);
   if (coming.length) return { state: "filming", message: `Plans filmés en préparation chez MiniMax (n° ${coming.join(", ")}) : le montage final partira tout seul dès qu'ils seront prêts.` };
@@ -910,8 +1219,13 @@ export async function advanceFinalVideo(id: number, now = new Date()): Promise<{
 
 /** Every 15 minutes: the final videos still waiting for their clips (the last 6 hours). */
 export async function advancePendingFinalVideos(now = new Date()): Promise<number> {
-  const rows = await prisma.marketingAnimation.findMany({ where: { autoRender: { in: ["voice", "silent"] }, status: "draft", createdAt: { gt: new Date(now.getTime() - 6 * 3_600_000) } }, select: { id: true }, take: 10 });
-  for (const r of rows) await advanceFinalVideo(r.id, now).catch((e: unknown) => console.error("[motion] vidéo finale", r.id, e));
+  const rows = await prisma.marketingAnimation.findMany({ where: { autoRender: { in: FILM_WAITING }, status: "draft", createdAt: { gt: new Date(now.getTime() - 6 * 3_600_000) } }, select: { id: true, storyboard: true }, take: 10 });
+  for (const r of rows) {
+    const board = storyboardSchema.safeParse(JSON.parse(r.storyboard ?? "null"));
+    // A film's step may last minutes, longer than this tick: it runs in its own call.
+    if (board.success && isFilm(board.data)) await continueFilm(r.id, now);
+    else await advanceFinalVideo(r.id, now).catch((e: unknown) => console.error("[motion] vidéo finale", r.id, e));
+  }
   return rows.length;
 }
 
@@ -1080,6 +1394,8 @@ export type RequestInput = {
   seconds?: number;
   orientation?: Orientation;
   footage?: boolean;
+  /** The filmed plans are only written here: the production that follows orders them. */
+  producing?: boolean;
   createdBy: string;
 };
 
@@ -1106,7 +1422,7 @@ export async function writingFor(brandId: string, cohortId: number | null): Prom
 }
 
 /** Writes the script from the notes, kept to the notes' and the offer's figures, at the length asked. */
-export async function scriptFromResearch(w: Writing, record: ResearchRecord, format: MotionFormat, footage: boolean, chapter?: StoryboardInput["chapter"]): Promise<Result<{ title: string; storyboard: Storyboard }>> {
+export async function scriptFromResearch(w: Writing, record: ResearchRecord, format: MotionFormat, footage: boolean, chapter?: StoryboardInput["chapter"]): Promise<Result<{ title: string; storyboard: Storyboard; warning?: string }>> {
   const seconds = chapter?.seconds ?? record.seconds;
   const written = await writeStoryboard({
     ...(chapter ? { chapter } : {}),
@@ -1123,13 +1439,13 @@ export async function scriptFromResearch(w: Writing, record: ResearchRecord, for
   const { sceneTexts, fitDuration } = await import("@/lib/production/server");
   const outside = numbersOutsideFacts(sceneTexts(written.storyboard), [...w.numberFacts, ...notesAsFacts(record.notes)] as unknown as MissionFact[]);
   if (outside.length) return { ok: false, error: `Le scénario affichait des chiffres absents des notes et des faits (${outside.slice(0, 5).join(", ")}) : rien n'est créé. Relancez ou complétez les notes.` };
-  return { ok: true, title: written.title, storyboard: fitDuration(written.storyboard, seconds) };
+  return { ok: true, title: written.title, storyboard: fitDuration(written.storyboard, seconds), ...(written.warning ? { warning: written.warning } : {}) };
 }
 
 /**
  * A video from a simple request (mission 2, piste 9): a sentence, a link or
  * a topic of the bank; the research first (sourced notes kept with the
- * video), then the script written by ChatGPT from the notes only, with the
+ * video), then the story written by Claude from the notes only, with the
  * product orientation asked. Nothing is rendered.
  */
 export async function createFromRequest(input: RequestInput, now = new Date()): Promise<Result<{ animation: AnimationView; research: ResearchRecord; warning?: string }>> {
@@ -1172,12 +1488,10 @@ export async function createFromRequest(input: RequestInput, now = new Date()): 
     },
   });
   if (topic) await recordTopicUse({ topicId: topic.id, brandId: topic.brandId, format: "video", campaign: cohortCampaign(input.cohortId), kind: "video", refId: row.id }, now).catch(() => undefined);
-  if (input.footage) {
-    const shots = await generateShots(row.id, undefined, input.createdBy);
-    const warning = [sourceNote, shots.ok ? null : shots.error].filter(Boolean).join(" ");
-    return { ok: true, animation: (await getAnimation(row.id))!, research: record, ...(warning ? { warning } : {}) };
-  }
-  return { ok: true, animation: await withClips(row), research: record, ...(sourceNote ? { warning: sourceNote } : {}) };
+  // Asked by the whole production (autopilot), the previous writer's plans are ordered by it, in its own order.
+  const made = await orderShots(row, input.producing ? { ...input, footage: false } : input, script);
+  const warning = [sourceNote, made.warning].filter(Boolean).join(" ");
+  return { ok: true, animation: made.animation, research: record, ...(warning ? { warning } : {}) };
 }
 
 export async function animationResearch(id: number): Promise<ResearchRecord | null> {
@@ -1202,7 +1516,7 @@ export async function updateResearch(id: number, notes: ResearchNote[], opts: { 
   const prepared = await writingFor(brandId, research.cohortId);
   if (!prepared.ok) return prepared;
   const view = toView(row);
-  const script = await scriptFromResearch(prepared.w, research, view.format, false);
+  const script = await scriptFromResearch(prepared.w, research, view.format, view.storyboard.scenes.some((sc) => sc.shot));
   if (!script.ok) return script;
   const updated = await prisma.marketingAnimation.update({
     where: { id },

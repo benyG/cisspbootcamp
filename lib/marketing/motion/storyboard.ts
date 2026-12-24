@@ -141,7 +141,7 @@ export const beatSchema = z.object({
   /** What the viewer discovers. */
   reveal: z.string().trim().max(160).default(""),
   /** What the viewer must see at this moment, and why, in the writer's own words (rapport studio vidéo, piste 3). */
-  see: z.string().trim().max(200).optional(),
+  see: z.string().trim().max(600).optional(),
   /** Why we cut at the end of this plan. */
   cut: z.enum(CUT_KEYS).optional(),
 });
@@ -260,6 +260,12 @@ export const storyboardSchema = z
     subtitles: z.boolean().optional(),
     /** The staging idea (Ben, 10/12): the treatment in one sentence and the tone. Absent on older videos. */
     concept: z.object({ treatment: z.string().trim().min(1).max(200), tone: z.enum(TONE_KEYS) }).optional(),
+    /**
+     * What a newcomer understood of the story (film.ts, Ben 24/12). While it
+     * is not clear, nothing is ordered nor drawn. A script corrected by hand
+     * drops it: the person who corrected it answers for it.
+     */
+    review: z.object({ clear: z.boolean(), rounds: z.number().int().min(0).max(20), understood: z.string().max(500).default(""), /** What the story had to make understood. */ promise: z.string().max(300).optional(), remarks: z.array(z.string().max(300)).max(8).default([]) }).optional(),
   })
   .refine((s) => s.scenes.length <= scenesLimit(s), { message: `${MAX_SCENES} scènes au plus (${CHAPTER_MAX_SCENES} pour un chapitre de vidéo longue).` })
   // A chapter of a long video ends on the call to action only when it is the last one.

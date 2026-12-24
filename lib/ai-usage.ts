@@ -76,6 +76,7 @@ export const AI_FEATURES = {
   topics: "Banque de sujets",
   research: "Recherche sourcée des vidéos",
   free_scenes: "Scènes libres (code par Claude)",
+  film: "Vidéos : récit, relecture et regard (Claude)",
   invoice: "Lecture de factures",
   motion: "Scénarios d’animation",
   validator: "Agent validateur (délégation)",

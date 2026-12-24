@@ -8,6 +8,7 @@ import { type BrandKit, brandKitProblems, brandKitSchema } from "@/lib/brand-kit
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { externalSceneTypes, factsForBrand, writeStoryboard } from "@/lib/marketing/motion/ai";
+import { unclearStory } from "@/lib/marketing/motion/film";
 import { EXTERNAL_KIND, requestRender } from "@/lib/marketing/motion/server";
 import { MAX_TOTAL_SECONDS, type MotionFormat, type Scene, type Storyboard, displayUrl, totalSeconds } from "@/lib/marketing/motion/storyboard";
 import { PRODUCT_SCENE_TYPES } from "@/lib/marketing/motion/product-scenes";
@@ -240,9 +241,15 @@ async function writeMission(c: Checked, client: Client, now: Date): Promise<Resu
     brief,
     destination: { forModel: `le site de ${kit.signature}`, url: displayUrl(kit.cta_url) },
     footage: false,
+    // A mission's video has no voice (its cost counts none): the words on screen carry the story.
+    silent: true,
+    maxSeconds,
+    format: formatForMissionChannel(mission.brief.channel),
     brand: { kit, profile, language: mission.brief.language, missionId: mission.mission_id },
   });
   if (!written.ok) return failWriting(mission.mission_id, written.error);
+  const unclear = unclearStory(written.storyboard);
+  if (unclear) return failWriting(mission.mission_id, unclear);
   const outside = numbersOutsideFacts(sceneTexts(written.storyboard), mission.facts);
   if (outside.length) return failWriting(mission.mission_id, `Chiffres absents des faits de la marque : ${outside.slice(0, 6).join(", ")}.`);
   const storyboard = fitDuration({ ...written.storyboard, seed: newSeed(), sfx: true, noVoice: true }, maxSeconds);
