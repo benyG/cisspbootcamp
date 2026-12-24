@@ -10,6 +10,7 @@ import { type Request, MODEL_ORDER, decide } from "@/lib/atlas/decision";
 import { ATLAS_PATH, DEPARTMENTS, JOURNEYS, LABS, STAKEHOLDERS, department, neighbour, notionHome, notions, outline, rooms, searchEntries } from "@/lib/atlas";
 import { OUTLINE } from "@/lib/atlas/outline";
 import { RoomScene } from "@/components/atlas/art";
+import { DetailsView } from "@/components/atlas/details";
 import { STAGE_H, STAGE_W, crowded, stateAt } from "@/lib/atlas/stage-check";
 import { guessTime } from "@/components/atlas/illustration";
 import { LabLink } from "@/components/atlas/lab";
@@ -96,6 +97,10 @@ describe("les notions", () => {
 });
 
 describe("les détails techniques", () => {
+  it("la partie technique est repliée tant qu'on ne l'ouvre pas", () => {
+    const html = renderToStaticMarkup(createElement(DetailsView, all[0]!.n.details));
+    expect(html).toMatch(/^<details class="[^"]*"><summary><h2>Allons dans les détails<\/h2>/);
+  });
   it.each(all.map(({ d, n }) => [path({ d, n }), n.details] as const))("%s : le fonctionnement, un objet réel, deux ou trois lectures", (_, details) => {
     expect(details.points.length).toBeGreaterThanOrEqual(4);
     for (const p of details.points) { expect(p.title.trim()).not.toBe(""); expect(p.text.length, p.title).toBeLessThan(420); }

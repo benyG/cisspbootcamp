@@ -30,7 +30,7 @@ Dans `links`, écrire `"tls"` pour une notion du même domaine, `"reseau/tls"` p
 
 ## Écrire « Allons dans les détails »
 
-Chaque notion a cette partie, juste avant « À vous de décider » :
+Chaque notion a cette partie, juste avant « À vous de décider ». Elle est repliée : le visiteur l'ouvre s'il veut le niveau technique.
 
 1. `points` : au moins quatre explications techniques, une idée chacune.
 2. `specimen` : un objet réel lu ligne par ligne (une commande, un jeton, une ligne de journal). Un `code` s'affiche tel quel. Noms et adresses inventés : `tamarin.example`.

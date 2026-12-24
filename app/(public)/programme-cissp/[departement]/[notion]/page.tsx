@@ -60,7 +60,7 @@ export default async function NotionPage({ params }: { params: Params }) {
         <section className="at-reflex"><h2>Le réflexe d’examen</h2><p><Cover>{n.reflex}</Cover></p></section>
       </div>
 
-      <section className="at-block at-deep"><h2>Allons dans les détails</h2><DetailsView {...n.details} /></section>
+      <DetailsView {...n.details} />
 
       <section className="at-block"><h2>À vous de décider</h2><Quiz {...n.question} /></section>
 
