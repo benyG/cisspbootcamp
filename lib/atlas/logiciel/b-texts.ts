@@ -196,7 +196,7 @@ export const TEXTS: NotionText[] = [
     id: "validation-entrees", room: "regles", name: "Ne croire aucune entrée", en: "Input validation",
     objective: "8.5", alias: ["allowlist", "liste blanche", "liste d’autorisation", "denylist", "canonicalization", "canonisation", "sanitization", "nettoyage", "path traversal", "output encoding", "CWE-20", "CWE-22"],
     short: "On décide d’avance ce qui est acceptable, et le serveur vérifie chaque entrée avant de s’en servir.",
-    scene: "Au quai, l’employé n’a pas la liste de tout ce qui est dangereux. Il a la liste des colis attendus : taille, forme, expéditeur. Le reste attend dehors.",
+    scene: "Un champ attend un numéro de dossier. Le serveur n’a pas la liste de tout ce qui est dangereux. Il connaît la forme attendue : une lettre, quatre chiffres. Le reste n’entre pas.",
     diagram: { kind: "flow", steps: [
       { title: "Recevoir", text: "Tout ce qui vient de l’extérieur est une entrée : formulaire, cookie, en-tête, fichier, API d’un partenaire. Même un champ caché." },
       { title: "Décoder une fois", text: "On ramène la valeur à une seule écriture (canonicalization). « %2e%2e » et « .. » disent la même chose : on vérifie après, pas avant." },

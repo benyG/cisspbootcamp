@@ -26,7 +26,7 @@ async function main() {
   const [what, out = "atlas-sheets"] = process.argv.slice(2);
   if (!what) throw new Error("Usage: atlas-sheet.tsx <department>[/<notion>,<notion>] [folder]");
   const { notions, rooms } = await import("../lib/atlas");
-  const { crowded } = await import("../lib/atlas/stage-check");
+  const { beats, crowded } = await import("../lib/atlas/stage-check");
   const { StagePicture } = await import("../components/atlas/stage");
   const { RoomScene } = await import("../components/atlas/art");
   const [dept, only] = what.split("/");
@@ -41,7 +41,7 @@ async function main() {
       ...(n.illustration?.kind === "stage" ? n.illustration.cases.map((c) => ({ name: `${n.id} · ${c.name}`, items: c.items, frames: c.frames, titles: c.frames.map((f) => f.title) })) : []),
       ...(n.diagram.kind === "flow" && n.diagram.stage ? [{ name: `${n.id} · déroulement`, ...n.diagram.stage, titles: n.diagram.steps.map((s) => s.title) }] : []),
     ];
-    for (const s of scenes) row(s.name, s.frames.map((_, i) => `<figure>${renderToStaticMarkup(<StagePicture items={s.items} frames={s.frames} step={i} />)}<figcaption>${i + 1}. ${s.titles[i]}</figcaption></figure>`), crowded(s.items, s.frames));
+    for (const s of scenes) row(s.name, beats(s.frames).map(({ step }, i, flat) => `<figure>${renderToStaticMarkup(<StagePicture items={s.items} frames={flat} step={i} />)}<figcaption>${step + 1}. ${s.titles[step]}</figcaption></figure>`), crowded(s.items, s.frames));
     if (n.illustration?.kind === "widget") {
       const { default: Widgets } = await import(`../components/atlas/widgets/${n.illustration.floor}.tsx`);
       row(`${n.id} · à manipuler : ${n.illustration.title}`, [`<div class="wide at-main">${renderToStaticMarkup(<Widgets name={n.illustration.name} />)}</div>`]);

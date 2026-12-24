@@ -54,13 +54,13 @@ export default async function NotionPage({ params }: { params: Params }) {
       {n.illustration && <section className="at-block at-how"><h2>{n.illustration.kind === "widget" ? n.illustration.title : SHOW[n.illustration.kind]}</h2><IllustrationView illustration={n.illustration} /></section>}
       <section className="at-block at-how"><h2>{HOW[n.diagram.kind]}</h2><DiagramView diagram={n.diagram} base={departmentPath(d.id)} /></section>
 
+      <DetailsView {...n.details} />
+
       <div className="at-three">
         <section className="at-keep"><h2>À retenir</h2><ul>{n.keep.map((k) => <li key={k}><Cover label="Voir">{k}</Cover></li>)}</ul></section>
         <section className="at-trap"><h2>Le piège</h2><p className="at-belief">«&nbsp;{n.trap.belief}&nbsp;»</p><p><Cover label="Pourquoi est-ce faux&nbsp;?">{n.trap.truth}</Cover></p></section>
         <section className="at-reflex"><h2>Le réflexe d’examen</h2><p><Cover>{n.reflex}</Cover></p></section>
       </div>
-
-      <DetailsView {...n.details} />
 
       <section className="at-block"><h2>À vous de décider</h2><Quiz {...n.question} /></section>
 

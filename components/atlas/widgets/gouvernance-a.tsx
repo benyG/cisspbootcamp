@@ -3,6 +3,7 @@
 import { type ReactNode, useState } from "react";
 
 import { AMBER, BRIGHT, CORAL, GREEN, INK, INK2, PALE, Person, SOFT, STEEL, WHITE } from "../person";
+import { RiskWorld } from "./gouvernance-a-risk-map";
 import { Bars, Box, Check, Choice, Read, Slider, Sorter } from "./kit";
 
 /* The five pillars */
@@ -200,7 +201,7 @@ function Controls() {
   );
 }
 
-const WIDGETS: Record<string, () => ReactNode> = { piliers: Pillars, tresors: Treasures, documents: Documents, matrice: RiskMap, calcul: Loss, controles: Controls };
+const WIDGETS: Record<string, () => ReactNode> = { ecosysteme: RiskWorld, piliers: Pillars, tresors: Treasures, documents: Documents, matrice: RiskMap, calcul: Loss, controles: Controls };
 
 export default function Widgets({ name }: { name: string }) {
   const One = WIDGETS[name];

@@ -255,6 +255,31 @@ export const DETAILS: Record<string, Details> = {
       { name: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks", why: "Des références minimales prêtes, produit par produit." },
     ],
   },
+  "ecosysteme-risque": {
+    points: [
+      { title: "Agent, menace, vecteur : trois mots", text: "L’agent est qui, ou quoi : une personne, un groupe, une panne, un orage. La menace est ce qui pourrait arriver. Le vecteur est le chemin emprunté, comme un courriel. SP 800-30 parle de source de menace et d’événement de menace, et range les sources en quatre familles : hostile, accidentelle, structurelle, environnementale." },
+      { title: "Deux formules, deux questions", text: "« Menace × vulnérabilité » dit pourquoi un risque existe : sans l’une des deux, il disparaît. « Impact × vraisemblance » dit combien il pèse. Le signe × se lit « et », pas comme une opération exacte. L’examen emploie les deux, et ajoute parfois la valeur de l’actif." },
+      { title: "Risque total, écart de contrôle, risque résiduel", text: "Le risque total, ou inhérent, se juge sans protection. Ce que les contrôles enlèvent s’appelle l’écart de contrôle (controls gap). Risque total − écart de contrôle = risque résiduel. C’est ce reste, et lui seul, que la direction compare à sa tolérance." },
+      { title: "Six fonctions, en même temps", text: "Le NIST demande de les mener de front. Gouverner, identifier, protéger et détecter tournent en continu. Répondre et rétablir sont prêts à tout moment, et servent quand l’incident arrive. « Gouverner », ajoutée en 2024, est au centre de la roue : elle dit comment mener les cinq autres." },
+      { title: "Types de contrôles et fonctions : cousins, pas jumeaux", text: "Le rapprochement aide la mémoire, mais le NIST n’en fait pas une règle. Un contrôle dissuasif n’a pas de fonction à lui, on le range près de « Protéger ». Un contrôle compensatoire prend la place de celui qu’il remplace. Et une sauvegarde relève de « Protéger » quand on la fait, de « Rétablir » quand on s’en sert." },
+      { title: "Du registre à la direction générale", text: "GV.RM-03 demande que le risque cyber entre dans la gestion des risques de toute l’entreprise, à côté du risque financier ou juridique. IR 8286 montre comment : un registre par équipe, regroupé par étage, jusqu’à un profil que le conseil peut lire. Le même vocabulaire à tous les étages rend cela possible." },
+    ],
+    specimen: { title: "Un seul risque, suivi à travers le CSF 2.0", lines: [
+      { code: "GV.RM-02  tolérance : 4 h d'arrêt pour le portail", note: "Gouverner. La direction a écrit la limite avant l’incident. Tout le reste s’y compare." },
+      { code: "ID.AM-02  portail v5.2, serveur srv-portail-01", note: "Identifier. Le logiciel et le système figurent dans un inventaire tenu à jour." },
+      { code: "ID.RA-05  rançongiciel x correctif absent = élevé", note: "Identifier. Menace, vulnérabilité, vraisemblance et impact donnent le niveau, et un ordre de priorité." },
+      { code: "ID.RA-06  réponse : réduire, assurer le reste", note: "Le choix est planifié, suivi et communiqué. Attention : il est rangé dans « Identifier », pas dans « Répondre »." },
+      { code: "PR.PS-02  correctif posé le 12/01/2027", note: "Protéger. Le logiciel est entretenu, remplacé ou retiré selon le risque." },
+      { code: "DE.CM-09  alerte : 300 fichiers renommés en 1 min", note: "Détecter. On surveille les machines, les logiciels et leurs données." },
+      { code: "RS.MI-01  srv-portail-01 isolé à 02:14", note: "Répondre. L’incident est contenu : il ne s’étend plus." },
+      { code: "RC.RP-01  reprise lancée à 02:40, service à 05:10", note: "Rétablir. Trois heures d’arrêt environ : sous la tolérance écrite en première ligne." },
+    ] },
+    further: [
+      { ...CSF_FR, why: "Les six fonctions et toutes leurs catégories, dans un document court." },
+      { name: "NIST SP 800-30, révision 1", url: "https://csrc.nist.gov/pubs/sp/800/30/r1/final", why: "Le modèle de risque complet : sources, événements, faiblesses, impact, et leurs liens." },
+      { name: "NIST IR 8286, révision 1", url: "https://csrc.nist.gov/pubs/ir/8286/r1/final", why: "Faire monter le risque cyber dans la gestion des risques de l’entreprise." },
+    ],
+  },
   "analyse-risques": {
     points: [
       { title: "Des chiffres qui n’en sont pas", text: "Dans une matrice 5 × 5, « 4 » n’est pas le double de « 2 » : ce sont des rangs. Multiplier les notes aide à classer, sans donner une mesure. Deux risques notés 5 (rare et catastrophique, fréquent et bénin) appellent des réponses très différentes." },

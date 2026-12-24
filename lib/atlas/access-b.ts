@@ -188,7 +188,7 @@ export const NOTIONS_B: NotionText[] = [
     id: "elevation", room: "mouvements", name: "Les accès à privilèges", en: "Privileged access management, privilege escalation",
     objective: "5.5", alias: ["administrator groups", "groupes d’administrateurs", "Domain Admins", "PAM", "sudo", "administrateur", "escalade", "privileged account", "bastion"],
     short: "Le pouvoir d’administrer se prête pour une tâche, se surveille et se rend.",
-    scene: "La clé générale dort au coffre. Pour la prendre : une raison, un second accord, et la caméra tourne.",
+    scene: "Paul lit ses courriels avec un compte sans pouvoir. Pour relancer la paie : une raison, l’accord de Mariam, une heure de droits, et chaque commande au journal.",
     diagram: { kind: "flow", steps: [
       { title: "Compte ordinaire", text: "L’administrateur lit ses courriels avec un compte sans pouvoir." },
       { title: "Demande", text: "Il demande l’élévation et donne la raison." },

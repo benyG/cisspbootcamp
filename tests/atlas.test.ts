@@ -11,12 +11,12 @@ import { ATLAS_PATH, DEPARTMENTS, JOURNEYS, LABS, STAKEHOLDERS, department, neig
 import { OUTLINE } from "@/lib/atlas/outline";
 import { RoomScene } from "@/components/atlas/art";
 import { DetailsView } from "@/components/atlas/details";
-import { STAGE_H, STAGE_W, crowded, stateAt } from "@/lib/atlas/stage-check";
+import { STAGE_H, STAGE_W, beats, crowded, stateAt } from "@/lib/atlas/stage-check";
 import { guessTime } from "@/components/atlas/illustration";
 import { LabLink } from "@/components/atlas/lab";
 import { labUrl } from "@/lib/atlas/labs";
 import { search } from "@/lib/atlas/search";
-import type { Frame, StageItem } from "@/lib/atlas/types";
+import type { Moves, StageItem } from "@/lib/atlas/types";
 import { pageGroup } from "@/lib/ga4/shared";
 import { isPublicPath } from "@/lib/public-address";
 
@@ -111,6 +111,11 @@ describe("les détails techniques", () => {
     expect(details.further.length).toBeLessThanOrEqual(3);
     for (const f of details.further) { expect(new URL(f.url).protocol, f.name).toBe("https:"); expect(f.why.trim()).not.toBe(""); }
   });
+  it("on lit les détails avant ce qu'il faut retenir", () => {
+    const page = readFileSync("app/(public)/programme-cissp/[departement]/[notion]/page.tsx", "utf8");
+    expect(page.indexOf("<DetailsView")).toBeGreaterThan(0);
+    expect(page.indexOf("<DetailsView")).toBeLessThan(page.indexOf('"at-three"'));
+  });
   it("un code cité garde ses espaces d'origine", () => {
     for (const { n } of all) for (const l of n.details.specimen.lines) expect(l.code).not.toContain("\u00a0");
   });
@@ -134,9 +139,9 @@ describe("les exercices CTF Factory", () => {
 });
 
 describe("ce qui bouge", () => {
-  const stages: [string, StageItem[], Pick<Frame, "set" | "wires">[]][] = all.flatMap(({ d, n }) => [
-    ...(n.illustration?.kind === "stage" ? n.illustration.cases.map((c): [string, StageItem[], Frame[]] => [`${path({ d, n })} / ${c.name}`, c.items, c.frames]) : []),
-    ...(n.diagram.kind === "flow" && n.diagram.stage ? [[path({ d, n }), n.diagram.stage.items, n.diagram.stage.frames] as [string, StageItem[], Pick<Frame, "set" | "wires">[]]] : []),
+  const stages: [string, StageItem[], Moves[]][] = all.flatMap(({ d, n }) => [
+    ...(n.illustration?.kind === "stage" ? n.illustration.cases.map((c): [string, StageItem[], Moves[]] => [`${path({ d, n })} / ${c.name}`, c.items, c.frames]) : []),
+    ...(n.diagram.kind === "flow" && n.diagram.stage ? [[path({ d, n }), n.diagram.stage.items, n.diagram.stage.frames] as [string, StageItem[], Moves[]]] : []),
   ]);
   it.each(all.map(({ d, n }) => [path({ d, n }), n] as const))("%s ne se contente pas d'un tableau", async (_, n) => {
     if (n.diagram.kind === "compare") expect(n.illustration).toBeDefined();
@@ -147,13 +152,17 @@ describe("ce qui bouge", () => {
     }
   });
   it.each(stages)("%s : rien ne se cache", (_, items, frames) => expect(crowded(items, frames)).toEqual([]));
-  it.each(stages)("%s : le navigateur voit la même scène que le serveur", (_, items, frames) => {
+  it.each(stages)("%s : le navigateur voit la même scène que le serveur", (_, items, moves) => {
+    const frames = beats(moves);
     // A key whose value is undefined does not survive the trip.
     const received = JSON.parse(JSON.stringify(frames)) as typeof frames;
     frames.forEach((_f, step) => expect(stateAt(items, received, step)).toEqual(stateAt(items, frames, step)));
     for (const f of frames) for (const look of Object.values(f.set ?? {})) expect(Object.values(look)).not.toContain(undefined);
   });
-  it.each(stages)("%s : tout ce qui bouge existe et reste en scène", (_, items, frames) => {
+  it.each(stages)("%s : tout ce qui bouge existe et reste en scène", (_, items, moves) => {
+    const frames = beats(moves);
+    // The first moment is on the page before it is seen: nothing may play there.
+    expect(moves[0].then).toBeUndefined();
     const ids = items.map((i) => i.id);
     expect(unique(ids)).toBe(true);
     for (const f of frames) {
@@ -164,6 +173,7 @@ describe("ce qui bouge", () => {
       const now = stateAt(items, frames, step);
       for (const i of now) {
         if (i.say) expect(i.say.length, i.say).toBeLessThanOrEqual(24);
+        if (i.prop === "console") for (const l of (i.state ?? "").split("|")) expect(l.replace("!", "").length, l).toBeLessThanOrEqual(15);
         if (i.say) expect(i.hidden, `${i.id} parle sans être là`).toBeFalsy();
         const leaves = i.prop === "person" && (i.x < 0 || i.x > STAGE_W);
         if (!i.hidden && !leaves) { expect(i.x).toBeGreaterThanOrEqual(14); expect(i.x).toBeLessThanOrEqual(STAGE_W - 14); expect(i.y).toBeLessThanOrEqual(STAGE_H); }

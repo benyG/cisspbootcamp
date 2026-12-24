@@ -1,3 +1,4 @@
+import { seat, terminal } from "../seat";
 import type { FlowStage, Illustration, Look, StageItem, Who } from "../types";
 
 /** Domain 4, rooms cloisons and brouillage, on the little theatre: 400 by 230, floor at 203, bubbles under 24 signs. */
@@ -177,14 +178,17 @@ export const STAGES: Record<string, FlowStage> = {
     ],
   },
   "securite-logicielle-definie": {
-    items: [person("k", "koffi", 45), person("l", "lina", 430, { flip: true }), thing("c", "code", 120, FLOOR, { label: "La règle" }), thing("o", "block", 198, 125, { hidden: true, state: "ok", label: "Doit passer" }), thing("n", "block", 284, 125, { hidden: true, state: "bad", label: "Doit s’arrêter" }), thing("m", "machine", 215, FLOOR, { hidden: true, label: "Livraison" }), thing("d", "cloud", 335, 72, { label: "Production" }), thing("f", "folder", 335, FLOOR, { label: "Stockage" }), thing("p", "padlock", 372, FLOOR, { size: 0.7 }), thing("z", "siren", 215, 125, { hidden: true, state: "on" }), thing("q", "parcel", 160, 130, { hidden: true, state: "bad", label: "Changement" })],
+    items: [...seat("k", "koffi", "left"), person("l2", "lina", 32, { state: "sit", hidden: true }), terminal("e", "left", "$ règle"), person("l", "lina", 430, { flip: true }), thing("c", "code", 160, FLOOR, { label: "La règle" }), thing("o", "block", 198, 112, { hidden: true, state: "ok", label: "Doit passer" }), thing("n", "block", 280, 112, { hidden: true, state: "bad", label: "Doit s’arrêter" }), thing("m", "server", 236, FLOOR, { hidden: true, label: "Livraison" }), thing("d", "cloud", 335, 72, { label: "Production" }), thing("f", "folder", 335, FLOOR, { label: "Stockage" }), thing("p", "padlock", 372, FLOOR, { size: 0.7 }), thing("z", "siren", 236, 120, { hidden: true, state: "on" }), thing("q", "parcel", 204, 106, { hidden: true, state: "bad", label: "Changement" })],
     frames: [
-      { set: { k: { say: "Je l’écris" }, c: { state: undefined } } },
-      { set: { l: { x: 185, say: "Et l’exception ?" }, c: { state: undefined } }, wires: [{ from: "l", to: "c" }] },
-      { set: { l: { x: 430 }, o: back, n: back, c: { state: "ok" } } },
-      { set: { o: gone, n: gone, m: back, q: { hidden: false, x: 215, y: 118 }, k: { say: "Il me dit pourquoi" } }, wires: [{ from: "c", to: "m", tone: "bad" }] },
-      { set: { q: gone, m: gone, f: { state: "bad" }, p: { state: "open" }, z: back, k: { say: "Qui a touché à ça ?" } }, wires: [{ from: "c", to: "f", tone: "bad" }] },
-      { set: { z: gone, f: { state: undefined }, p: { state: undefined }, k: { x: -30 }, l: { x: 55, flip: false, say: "On ajoute un cas" } }, wires: [{ from: "c", to: "f", tone: "ok" }] },
+      { set: { e: { state: "$ règle|stockage public|jamais" } }, wires: [{ from: "k-o", to: "c", tone: "ok" }] },
+      { set: { l: { x: 226, say: "Et l’exception ?" }, e: { state: "$ fusion|à relire : Lina" } }, wires: [{ from: "l", to: "c" }], then: [{ set: { l: { say: "Validé" }, e: { state: "$ fusion|Lina : oui" } }, wires: [{ from: "l", to: "c", tone: "ok" }] }] },
+      { set: { l: { x: 430, say: undefined }, o: back, e: { state: "$ essai|privé : passe" } }, then: [{ set: { n: back, c: { state: "ok" }, e: { state: "$ essai|privé : passe|public : arrêté" } } }] },
+      { set: { o: gone, n: gone, m: back, q: back, e: { state: "$ livrer" } }, then: [
+        { set: { q: { x: 236, y: 116 }, e: { state: "$ livrer|vérification" } }, wires: [{ from: "c", to: "m" }] },
+        { set: { m: { state: "bad" }, e: { state: "$ livrer|!stockage public|arrêté" } }, wires: [{ from: "c", to: "m", tone: "bad" }] },
+      ] },
+      { set: { q: gone, m: gone, f: { state: "bad" }, p: { state: "open" }, e: { state: "$ comparer" } }, then: [{ set: { z: back, e: { state: "$ comparer|!écart trouvé|!fait à la main" } }, wires: [{ from: "c", to: "f", tone: "bad" }] }] },
+      { set: { z: gone, f: { state: undefined }, p: { state: undefined }, e: { state: "$ remettre|stockage privé" } }, wires: [{ from: "c", to: "f", tone: "ok" }], then: [{ set: { k: gone, l2: back, e: { state: "$ règle|exception datée|+ 1 essai" } }, wires: [{ from: "k-o", to: "c", tone: "ok" }] }] },
     ],
   },
 };

@@ -8,12 +8,12 @@ const readingTime = (text: string) => 1500 + text.length * 45;
 
 export type Playing = { step: number; count: number; playing: boolean; go: (n: number) => void; play: () => void };
 
-/** Moments that can be played, or walked one by one. */
-export function usePlayer(texts: string[], startsPlaying = false): Playing {
+/** Moments that can be played, or walked one by one. `least`: the time a moment needs, whatever its text. */
+export function usePlayer(texts: string[], startsPlaying = false, least: number[] = [], from = 0): Playing {
   const count = texts.length, last = count - 1;
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(from);
   const [playing, setPlaying] = useState(startsPlaying);
-  const wait = readingTime(texts[step]);
+  const wait = Math.max(readingTime(texts[step]), least[step] ?? 0);
   useEffect(() => {
     if (!playing) return;
     const timer = setTimeout(() => (step >= last ? setPlaying(false) : setStep(step + 1)), wait);

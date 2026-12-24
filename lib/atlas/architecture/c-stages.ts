@@ -100,12 +100,12 @@ export const PICTURES: Record<string, Illustration> = {
 
   "homme-milieu": { kind: "stage", cases: [
     { name: "Le rejeu", lesson: "Un message authentique peut être renvoyé. Il lui faut aussi un numéro ou une heure.",
-      items: [person("a", "awa", 40), thing("e", "envelope", 118, 130, { state: "ok", label: "Virement" }), person("i", "thief", 190), thing("e2", "envelope", 190, 100, { hidden: true, state: "ok", label: "Copie" }), thing("s", "server", 345, FLOOR, { label: "Banque" }), thing("c", "coins", 290, FLOOR, { hidden: true }), thing("g", "gauge", 345, 90, { hidden: true, state: "50", label: "Compteur" })],
+      items: [person("a", "awa", 40), thing("e", "envelope", 146, 130, { state: "ok", label: "Virement" }), person("i", "thief", 190), thing("e2", "envelope", 190, 100, { hidden: true, state: "ok", label: "Copie" }), thing("s", "server", 345, FLOOR, { label: "Banque" }), thing("c", "coins", 290, FLOOR, { hidden: true }), thing("g", "gauge", 345, 90, { hidden: true, state: "50", label: "Compteur" })],
       frames: [
         { title: "Un ordre bien signé", text: "Awa envoie un virement de 100 dollars. Il est chiffré et authentifié.", set: { a: { say: "100 dollars" } }, wires: [{ from: "a", to: "s", tone: "ok" }] },
         { title: "L’intrus en garde une copie", text: "Il ne peut ni le lire ni le modifier. Il n’en a pas besoin.", set: { e: { x: 280 }, e2: { hidden: false }, i: { state: "hold" } }, wires: [{ from: "e", to: "e2", tone: "bad" }] },
         { title: "Il renvoie le même", text: "La banque voit un ordre authentique et paie une deuxième fois.", set: { e: gone, e2: { x: 265 }, c: { hidden: false }, s: { state: "bad" }, a: { say: "Deux fois ?" } }, wires: [{ from: "i", to: "s", tone: "bad" }] },
-        { title: "Chaque ordre a son numéro", text: "Le numéro est couvert par le contrôle d’intégrité. Une copie porte un numéro déjà vu : elle est ignorée.", set: { e2: { state: "off" }, c: gone, g: { hidden: false }, s: { state: "ok" }, i: { say: "Déjà vu ?" } }, wires: [{ from: "s", to: "a", tone: "ok" }] },
+        { title: "Chaque ordre a son numéro", text: "Le numéro est couvert par le contrôle d’intégrité. Une copie porte un numéro déjà vu : elle est ignorée.", set: { e2: { state: "off" }, c: gone, g: { hidden: false, label: "Numéro déjà vu" }, s: { state: "ok" } }, wires: [{ from: "i", to: "s", tone: "bad" }] },
       ] },
     { name: "La rétrogradation", lesson: "On retire les vieilles versions, et l’on signe la négociation.",
       items: [person("a", "awa", 40), person("i", "thief", 195), thing("s", "server", 350, FLOOR, { label: "Site" }), thing("l", "sheet", 105, FLOOR, { state: "4", label: "Versions" }), thing("p", "padlock", 288, 110, { hidden: true, label: "Ancienne" }), thing("z", "seal", 270, 112, { hidden: true, label: "Signature" })],

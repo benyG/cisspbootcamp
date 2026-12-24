@@ -1,3 +1,4 @@
+import { seat, terminal } from "../seat";
 import type { FlowStage, Illustration, Look, StageItem, Who } from "../types";
 
 /**
@@ -136,15 +137,27 @@ export const STAGES: Record<string, FlowStage> = {
   },
 
   dlp: {
-    items: [person("fatou", "fatou", 45), person("idriss", "idriss", -40), person("sena", "sena", -40), thing("dlp", "lens", 180, FLOOR, { label: "DLP" }), thing("scr", "screen", 180, 66, { state: "off", label: "Journal" }), thing("door", "door", 270, FLOOR, { state: "open", label: "Sortie" }), thing("out", "building", 352, FLOOR, { label: "Extérieur" }), thing("ref", "folder", 105, 150, { label: "À garder" }), thing("env", "envelope", 90, 160, gone)],
+    items: [...seat("f", "fatou", "left"), person("i", "idriss", 32, { state: "sit", hidden: true }), person("s", "sena", 32, { state: "sit", hidden: true }), terminal("e", "left", "$ règle DLP", { y: 116 }), thing("gw", "server", 206, FLOOR, { label: "Passerelle" }), terminal("j", "right", "$ DLP", { x: 212, y: 116, label: "Ce que voit la DLP" }), thing("out", "building", 346, FLOOR, { label: "Extérieur" }), thing("env", "envelope", 146, 196, { hidden: true, size: 0.9 })],
     frames: [
-      { set: { fatou: { say: "Ces numéros-là" } }, wires: [{ from: "ref", to: "dlp" }] },
-      { set: { fatou: { x: -40 }, ref: gone, idriss: { x: 45, say: "J’envoie" }, env: { hidden: false, x: 312, y: 78, label: "Facture" }, scr: { state: "bad" } }, wires: [{ from: "dlp", to: "scr", tone: "bad" }] },
-      { set: { fatou: { x: 105, say: "Pas de mot « SSN »" }, idriss: { x: 45 }, env: { state: "ok" }, dlp: { state: "ok", label: "Réglée" }, scr: { state: "ok" } }, wires: [{ from: "dlp", to: "env", tone: "ok" }] },
-      { set: { fatou: { x: -40 }, idriss: { x: -40 }, sena: { x: 45, say: "Oups, mauvais fichier" }, env: { x: 110, y: 150, state: undefined, label: "En attente" }, scr: { state: undefined } }, wires: [{ from: "dlp", to: "env" }] },
-      { set: { sena: { x: 45 }, env: { x: 208, y: 168, state: "bad", label: "300 numéros" }, door: { state: "no" }, scr: { state: "bad", x: 150 }, dlp: { x: 150, label: "DLP" } }, wires: [{ from: "dlp", to: "env", tone: "bad" }] },
+      { set: { e: { state: "$ règle DLP|SSN, 9 chiffres" } }, wires: [{ from: "f-o", to: "gw", tone: "ok" }] },
+      { set: { f: gone, i: { hidden: false }, e: { state: "$ envoyer|facture.pdf" }, env: { hidden: false } }, then: [
+        { set: { env: { x: 252 }, j: { state: "$ DLP|!9 chiffres vus|noté, il passe" } }, wires: [{ from: "gw", to: "j", tone: "bad" }] },
+        { set: { env: { x: 294 }, e: { state: "$ envoyer|facture.pdf|parti" } } },
+      ] },
+      { set: { i: gone, env: { hidden: true, x: 146 }, f: { hidden: false }, e: { state: "$ règle DLP|SSN, 9 chiffres|+ mot « SSN »" } }, wires: [{ from: "f-o", to: "gw", tone: "ok" }], then: [
+        { set: { j: { state: "$ DLP, relue|facture : ok" } } },
+      ] },
+      { set: { f: gone, s: { hidden: false }, env: { hidden: false }, e: { state: "$ envoyer|dossiers.xlsx" }, j: { state: "$ DLP" } }, then: [
+        { set: { j: { state: "$ DLP|!SSN : 12" }, e: { state: "!SSN détectés|Envoyer|quand même ?" } }, wires: [{ from: "gw", to: "f-o", tone: "bad" }] },
+        { set: { env: { hidden: true }, e: { state: "$ annuler|envoi arrêté|par Sena" } } },
+      ] },
+      { set: { e: { state: "$ envoyer|300 lignes" }, env: { hidden: false, state: "bad" }, j: { state: "$ DLP" } }, then: [
+        { set: { gw: { state: "bad" }, j: { state: "$ DLP|!SSN : 300|envoi bloqué" } }, wires: [{ from: "gw", to: "env", tone: "bad" }] },
+        { set: { s: gone, f: { hidden: false }, env: gone, gw: { state: undefined }, e: { state: "$ revue du mois|3 alertes lues|règle ajustée" } } },
+      ] },
     ],
   },
+
 
   cnapp: {
     items: [person("lina", "lina", 35), person("oumar", "oumar", -40), thing("code", "code", 95, FLOOR, { label: "Code" }), thing("img", "parcel", 165, FLOOR, { ...gone, label: "Image" }), thing("srv", "server", 250, FLOOR, { ...gone, label: "Application" }), thing("v", "vault", 345, FLOOR, { ...gone, label: "Stockage" }), thing("lens", "lens", 95, 152), thing("k", "key", 250, 108, { ...gone, label: "Tous les droits" }), thing("sir", "siren", 190, 82, gone)],

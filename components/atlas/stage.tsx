@@ -1,9 +1,9 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 
-import { STAGE_H, STAGE_W, bubble, stateAt } from "@/lib/atlas/stage-check";
-import type { Frame, StageCase, StageItem } from "@/lib/atlas/types";
+import { BEAT, STAGE_H, STAGE_W, beats, bubble, stateAt } from "@/lib/atlas/stage-check";
+import type { Moves, StageCase, StageItem } from "@/lib/atlas/types";
 
 import { Cover } from "./controls";
 import { AMBER, BRIGHT, CORAL, GREEN, INK, INK2, PALE, PEOPLE, Person, SOFT, STEEL, WHITE, WOOD, WOOD2 } from "./person";
@@ -22,7 +22,7 @@ const line = { fill: "none", stroke: INK, strokeWidth: 2.5, strokeLinecap: "roun
 /** Every prop stands on (0, 0), its bottom centre. States are plain words, read here and nowhere else. */
 const PROPS: Record<StageItem["prop"], Draw> = {
   ...MORE_PROPS,
-  person: (state, { who = "awa", flip }) => <Person x={0} y={0} {...PEOPLE[who]} pose={state === "walk" || state === "hold" || state === "point" ? state : "stand"} flip={flip} />,
+  person: (state, { who = "awa", flip }) => <>{state === "sit" && <path d="M-13 -13 h22 M-2 -12 v12 M-11 0 h18" {...line} strokeWidth="4" />}<Person x={0} y={0} {...PEOPLE[who]} pose={state === "walk" || state === "hold" || state === "point" || state === "sit" ? state : "stand"} flip={flip} /></>,
   door: (state) => (
     <>
       <rect x="-24" y="-96" width="48" height="96" fill={INK} /><rect x="-19" y="-91" width="38" height="91" fill="#cfe8f2" />
@@ -93,14 +93,30 @@ const PROPS: Record<StageItem["prop"], Draw> = {
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
+/** Plays the gestures of a step one after the other. Less motion asked for: straight to the last one. */
+function useBeat(step: number, count: number) {
+  const [at, setAt] = useState({ step, beat: 0 });
+  if (at.step !== step) setAt({ step, beat: 0 });
+  const beat = at.step === step ? at.beat : 0;
+  useEffect(() => {
+    if (beat >= count - 1) return;
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const timer = setTimeout(() => setAt({ step, beat: calm ? count - 1 : beat + 1 }), calm ? 0 : BEAT);
+    return () => clearTimeout(timer);
+  }, [step, beat, count]);
+  return beat;
+}
+
 /** The picture alone. Its meaning is written next to it, so it stays silent for screen readers. */
-export function StagePicture({ items, frames, step }: { items: StageItem[]; frames: Pick<Frame, "set" | "wires">[]; step: number }) {
-  const now = stateAt(items, frames, step);
+export function StagePicture({ items, frames, step }: { items: StageItem[]; frames: Moves[]; step: number }) {
+  const flat = beats(frames), first = flat.findIndex((b) => b.step === step);
+  const shown = first + useBeat(step, 1 + (frames[step].then?.length ?? 0));
+  const now = stateAt(items, flat, shown);
   const at = (id: string) => { const i = now.find((n) => n.id === id)!; return { x: i.x, y: i.y - (i.prop === "person" ? 44 : i.prop === "door" ? 50 : 20) }; };
   return (
     <svg viewBox={`0 0 ${STAGE_W} ${STAGE_H}`} className="at-stage" aria-hidden focusable="false">
       <rect width={STAGE_W} height={STAGE_H} fill="#eef4f2" /><rect y="203" width={STAGE_W} height="27" fill="#dfe5e3" /><rect y="201" width={STAGE_W} height="3" fill="#cbd5d2" />
-      {frames[step].wires?.map((w) => { const a = at(w.from), b = at(w.to); return <path key={`${step}-${w.from}-${w.to}`} className="at-wire" data-tone={w.tone} d={`M${a.x} ${a.y} L${b.x} ${b.y}`} />; })}
+      {flat[shown].wires?.map((w) => { const a = at(w.from), b = at(w.to); return <path key={`${shown}-${w.from}-${w.to}`} className="at-wire" data-tone={w.tone} d={`M${a.x} ${a.y} L${b.x} ${b.y}`} />; })}
       {now.map((i) => (
         <g key={i.id} className="at-item" style={{ transform: `translate(${i.x}px, ${i.y}px)`, opacity: i.hidden ? 0 : 1 }}>
           <g transform={i.size ? `scale(${i.size})` : undefined}>{PROPS[i.prop](i.state, i)}</g>
@@ -109,15 +125,18 @@ export function StagePicture({ items, frames, step }: { items: StageItem[]; fram
       ))}
       {now.filter((i) => i.say && !i.hidden).map((i) => {
         const { w, x, y } = bubble(i);
-        return <g key={`${step}-${i.id}`} className="at-say" style={{ transformOrigin: `${i.x}px ${y + 6}px` }}><path d={`M${clamp(i.x, x - w / 2 + 12, x + w / 2 - 12) - 6} ${y - 2} l6 9 l6 -9z`} fill={INK} /><rect x={x - w / 2} y={y - 24} width={w} height="24" rx="8" fill={INK} /><text x={x} y={y - 7} textAnchor="middle" fill={WHITE}>{i.say}</text></g>;
+        return <g key={`${shown}-${i.id}`} className="at-say" style={{ transformOrigin: `${i.x}px ${y + 6}px` }}><path d={`M${clamp(i.x, x - w / 2 + 12, x + w / 2 - 12) - 6} ${y - 2} l6 9 l6 -9z`} fill={INK} /><rect x={x - w / 2} y={y - 24} width={w} height="24" rx="8" fill={INK} /><text x={x} y={y - 7} textAnchor="middle" fill={WHITE}>{i.say}</text></g>;
       })}
     </svg>
   );
 }
 
+/** The time the gestures of a step need, the last one well in view. */
+export const playing = (f: Moves) => (f.then ? (f.then.length + 2) * BEAT : 0);
+
 /** One situation, played frame by frame. All the texts share one place, so nothing jumps. */
 function Situation({ items, frames, lesson, starts }: StageCase & { starts: boolean }) {
-  const player = usePlayer(frames.map((f) => f.text), starts);
+  const player = usePlayer(frames.map((f) => f.text), starts, frames.map(playing));
   const box = useFirstSight<HTMLDivElement>(() => { if (player.step === 0 && !player.playing) player.play(); });
   const { step, count } = player, end = step === count - 1;
   return (

@@ -1,3 +1,4 @@
+import { seat, terminal } from "../seat";
 import type { FlowStage, Illustration, Look, StageItem, Who } from "../types";
 
 /** Workshop of scenarios, staff office and crisis room, on the little theatre (400 by 230, floor at 203). */
@@ -106,15 +107,32 @@ export const STAGES: Record<string, FlowStage> = {
     ],
   },
   "priorite-menaces": {
-    items: [person("n", "nadege", 40), person("s", "samuel", 95), thing("c", "coins", 235, 62, { hidden: true, label: "Enjeu" }), thing("a", "app", 290, FLOOR, { hidden: true, label: "Site" }), thing("v", "server", 215, FLOOR, { hidden: true, label: "Dossiers" }), thing("w", "wall", 252, 203, { hidden: true, size: 0.55 }), person("t", "thief", 440, { flip: true }), thing("l", "lens", 290, 120, { hidden: true }), thing("g", "gauge", 235, 62, { hidden: true, state: "10", label: "Risque" })],
+    items: [...seat("s", "samuel", "left"), terminal("e", "left", "$ étape 1"), person("n", "nadege", 368, { flip: true }), thing("o", "sheet", 334, 172, { state: "1", size: 0.8 }), thing("c", "coins", 250, 172, { hidden: true, label: "Coût d’un arrêt" }),
+      person("t", "thief", 150, { hidden: true }), thing("a", "app", 202, FLOOR, { hidden: true, label: "Site", size: 0.9 }), thing("v", "server", 258, FLOOR, { hidden: true, label: "Service", size: 0.9 }), thing("b", "disk", 318, FLOOR, { hidden: true, label: "Dossiers", size: 0.9 }),
+      thing("f1", "border", 230, FLOOR, { hidden: true }), thing("f2", "border", 288, FLOOR, { hidden: true }), thing("b1", "bug", 202, 158, { hidden: true, size: 0.7 }), thing("b2", "bug", 258, 140, { hidden: true, size: 0.7 }), thing("g", "gauge", 206, 66, { hidden: true, state: "10", label: "Risque" })],
     frames: [
-      { set: { c: here, n: { say: "Que perdrait-on ?" } } },
-      { set: { a: here, v: here, s: { say: "Voilà ce qui compte" } } },
-      { set: { w: here }, wires: [{ from: "a", to: "v" }] },
-      { set: { t: { x: 365, say: "Par où passer ?" } }, wires: [{ from: "t", to: "a" }] },
-      { set: { l: here, a: { state: "bad" }, s: { state: "point", say: "Ici, une faiblesse" } } },
-      { set: { l: gone, v: { state: "bad" }, w: { state: "bad" }, t: { say: "Deux étapes suffisent" } }, wires: [{ from: "t", to: "a", tone: "bad" }, { from: "a", to: "v", tone: "bad" }] },
-      { set: { c: gone, g: { hidden: false, state: "85" }, s: { state: "stand" }, n: { say: "On commence par là" } } },
+      { set: { c: here, n: { state: "hold", say: "Un arrêt : 40 000 $" }, e: { state: "$ étape 1|objectifs" } } },
+      { set: { c: gone, o: gone, n: { state: undefined }, a: here, e: { state: "$ étape 2|site" } }, then: [
+        { set: { v: here, e: { state: "$ étape 2|site|service" } } },
+        { set: { b: here, e: { state: "$ étape 2|site, service|base" } } },
+      ] },
+      { set: { e: { state: "$ étape 3|flux du dossier" } }, wires: [{ from: "a", to: "v" }, { from: "v", to: "b" }], then: [
+        { set: { f1: here, f2: here, e: { state: "$ étape 3|flux du dossier|2 frontières" } }, wires: [{ from: "a", to: "v" }, { from: "v", to: "b" }] },
+      ] },
+      { set: { e: { state: "$ étape 4|lire le journal" } }, then: [
+        { set: { t: here, e: { state: "$ étape 4|!sondes du site|!vol de dossiers" } }, wires: [{ from: "t", to: "a", tone: "bad" }] },
+      ] },
+      { set: { t: gone, e: { state: "$ étape 5|scan du site" } }, wires: [{ from: "s-o", to: "a" }], then: [
+        { set: { b1: here, a: { state: "bad" }, e: { state: "$ étape 5|!champ ouvert" } } },
+        { set: { b2: here, v: { state: "bad" }, e: { state: "$ étape 5|!champ ouvert|!droits larges" } } },
+      ] },
+      { set: { t: here, e: { state: "$ étape 6|chemin A" } }, wires: [{ from: "t", to: "a", tone: "bad" }], then: [
+        { set: {}, wires: [{ from: "t", to: "a", tone: "bad" }, { from: "a", to: "v", tone: "bad" }] },
+        { set: { b: { state: "bad" }, e: { state: "$ étape 6|!chemin A : oui|chemin B : non" } }, wires: [{ from: "t", to: "a", tone: "bad" }, { from: "a", to: "v", tone: "bad" }, { from: "v", to: "b", tone: "bad" }] },
+      ] },
+      { set: { t: gone, g: { hidden: false, state: "85" }, e: { state: "$ étape 7|!chemin A : fort" } }, then: [
+        { set: { b1: gone, a: { state: "open" }, v: { state: "ok" }, b2: gone, b: { state: undefined }, g: { state: "30" }, e: { state: "$ étape 7|parade : 2000 $|reste : faible" }, n: { state: "point", say: "On commence là" } } },
+      ] },
     ],
   },
   "risque-fournisseur": {

@@ -1,3 +1,4 @@
+import { seat, terminal } from "../seat";
 import type { FlowStage, Illustration, Look, StageItem, Who } from "../types";
 
 /** Domain 6, rooms programme, essais and relecture, on the little theatre (400 by 230, floor at 203). */
@@ -17,18 +18,20 @@ export const PICTURES: Record<string, Illustration> = {
 
   "strategie-evaluation": { kind: "stage", cases: [
     { name: "Le test", lesson: "Une question étroite, une réponse nette.",
-      items: [person("samuel", "samuel", 105), thing("p", "door", 300, FLOOR, { label: "Salle des serveurs" }), thing("c", "card", 133, 166, { state: "bad" }), thing("s", "sheet", 40, FLOOR, { label: "Résultat", state: "0" })],
+      items: [...seat("samuel", "samuel", "left"), terminal("e", "left", "$ test n° 3"), thing("c", "account", 170, FLOOR, { state: "off", label: "Compte fermé" }), thing("p", "app", 256, FLOOR, { label: "Dossiers" }), thing("s", "sheet", 345, FLOOR, { label: "Résultat", state: "0" })],
       frames: [
-        { title: "Un résultat attendu, écrit d’abord", text: "« Un badge périmé n’ouvre pas cette porte. » Sans cette phrase, on ne saurait pas dire si le test est réussi.", set: { samuel: { say: "Badge périmé" } } },
-        { title: "On essaie", text: "Samuel présente le badge périmé, prêté pour l’occasion. L’essai prend dix secondes.", set: { samuel: { x: 238 }, c: { x: 266, y: 166 }, p: { state: "no" } } },
-        { title: "Réussi, et noté", text: "La porte reste fermée. Date, badge utilisé, résultat : le test pourra être refait à l’identique.", set: { samuel: { x: 90, flip: true, say: "Réussi" }, c: gone, p: { state: undefined }, s: { state: "3" } } },
+        { title: "Un résultat attendu, écrit d’abord", text: "« Un compte fermé n’ouvre pas cette application. » Sans cette phrase, on ne saurait pas dire si le test est réussi.", set: { e: { state: "$ test n° 3|attendu : non" }, s: { state: "1" } } },
+        { title: "On essaie", text: "Samuel se connecte avec un compte fermé, préparé pour l’occasion. L’essai prend dix secondes.", set: { e: { state: "$ connexion|compte fermé" }, c: { state: "try" } }, wires: [{ from: "samuel-o", to: "p" }], then: [
+          { set: { e: { state: "$ connexion|compte fermé|accès : non" }, c: { state: "off" } }, wires: [{ from: "p", to: "samuel-o", tone: "ok" }] },
+        ] },
+        { title: "Réussi, et noté", text: "L’application reste fermée. Date, compte utilisé, résultat : le test pourra être refait à l’identique.", set: { e: { state: "$ test n° 3|attendu : non|obtenu : non" }, s: { state: "4", say: "Réussi" } } },
       ] },
     { name: "L’évaluation", lesson: "On regarde l’ensemble, et l’on juge selon le risque.",
-      items: [person("samuel", "samuel", 35), thing("p", "door", 110, FLOOR, { label: "Porte" }), thing("s", "server", 185, FLOOR, { label: "Serveur" }), thing("a", "account", 268, FLOOR, { label: "Ancien compte" }), thing("g", "gauge", 158, 106, { state: "80", label: "Risque", hidden: true }), person("nadege", "nadege", 430, { flip: true })],
+      items: [person("samuel", "samuel", 35), thing("p", "app", 110, FLOOR, { label: "Connexion" }), thing("s", "server", 185, FLOOR, { label: "Serveur" }), thing("a", "account", 268, FLOOR, { label: "Ancien compte" }), thing("g", "gauge", 158, 106, { state: "80", label: "Risque", hidden: true }), person("nadege", "nadege", 430, { flip: true })],
       frames: [
-        { title: "La porte est bonne. Et le reste ?", text: "Quelqu’un qui veut les dossiers ne passera pas forcément par la porte. Samuel élargit la question.", set: { samuel: { say: "Et derrière ?" } } },
-        { title: "Il rapproche plusieurs faits", text: "Porte : bien. Serveur : à jour. Mais un compte d’un ancien salarié ouvre encore les dossiers depuis Internet.", set: { a: { state: "bad" } }, wires: [{ from: "a", to: "s", tone: "bad" }] },
-        { title: "Il juge selon le risque", text: "Ce compte pèse plus lourd que toutes les portes. Une évaluation classe, elle ne fait pas que compter.", set: { g: { hidden: false } }, wires: [{ from: "a", to: "g", tone: "bad" }] },
+        { title: "Ce test est bon. Et le reste ?", text: "Quelqu’un qui veut les dossiers ne passera pas forcément par cette page. Samuel élargit la question.", set: { samuel: { say: "Et derrière ?" }, p: { state: "open" } } },
+        { title: "Il rapproche plusieurs faits", text: "Connexion : bien. Serveur : à jour. Mais un compte d’un ancien salarié ouvre encore les dossiers depuis Internet.", set: { a: { state: "bad" }, s: { state: "ok" } }, wires: [{ from: "a", to: "s", tone: "bad" }] },
+        { title: "Il juge selon le risque", text: "Ce compte pèse plus lourd que tout le reste. Une évaluation classe, elle ne fait pas que compter.", set: { g: { hidden: false } }, wires: [{ from: "a", to: "g", tone: "bad" }] },
         { title: "Il conseille celle qui décide", text: "Fermer ce compte aujourd’hui, revoir la procédure de départ ce mois-ci. Nadège choisit et donne les moyens.", set: { nadege: { x: 345, say: "On commence par là" }, g: { state: "25" }, a: { state: "off" } } },
       ] },
     { name: "L’audit", lesson: "Une règle, des preuves, un regard extérieur, un rapport.",
@@ -43,20 +46,22 @@ export const PICTURES: Record<string, Illustration> = {
 
   "equipes-couleurs": { kind: "stage", cases: [
     { name: "Chacun de son côté", lesson: "Un rapport tardif ne règle pas une alerte.",
-      items: [person("r", "thief", 40, { label: "Rouge" }), thing("s", "server", 185, FLOOR, { label: "Dossier fictif" }), thing("e", "screen", 262, FLOOR, { label: "Alertes" }), person("b", "oumar", 345, { flip: true, label: "Bleu" }), thing("d", "sheet", 95, FLOOR, { hidden: true, state: "4", label: "Rapport" })],
+      items: [...seat("r", "thief", "left", { label: "Rouge" }), terminal("e", "left", "$ mission"), thing("m1", "laptop", 156, FLOOR, { size: 0.8, label: "Poste" }), thing("m2", "server", 212, FLOOR, { label: "Dossier" }), thing("b1", "bug", 156, 168, { hidden: true, size: 0.7 }), thing("b2", "bug", 212, 134, { hidden: true, size: 0.7 }), thing("d", "sheet", 254, FLOOR, { hidden: true, state: "4", size: 0.8 }), ...seat("b", "oumar", "right", { label: "Bleu" }), terminal("j", "right", "$ alertes")],
       frames: [
-        { title: "L’équipe rouge atteint son but", text: "Trois jours de patience, puis le dossier fictif s’ouvre. Elle a l’accord écrit et n’a rien abîmé.", set: { r: { x: 118 } }, wires: [{ from: "r", to: "s", tone: "bad" }] },
-        { title: "La veille n’a rien vu", text: "Aucune ligne rouge sur l’écran. Pour Oumar, la semaine a été calme.", set: { e: { state: "ok" }, b: { say: "Semaine calme" } } },
-        { title: "Le rapport arrive un mois plus tard", text: "Quarante pages, sans l’heure des gestes. Les journaux de ces jours-là ne sont déjà plus en ligne.", set: { r: { x: 40 }, d: { hidden: false }, b: { say: "C’était quand ?" } } },
-        { title: "L’an prochain, le même passage", text: "Personne n’a pu régler la bonne alerte. L’exercice a coûté cher, et la défense est au même point.", set: { d: gone, r: { x: 118 } }, wires: [{ from: "r", to: "s", tone: "bad" }] },
+        { title: "L’équipe rouge atteint son but", text: "Trois jours de patience, puis le dossier fictif s’ouvre. Elle a l’accord écrit et n’a rien abîmé.", set: { b1: { hidden: false }, b2: { hidden: false }, m2: { state: "bad" }, e: { state: "$ jour 3|!dossier : lu|but atteint" } }, wires: [{ from: "r-o", to: "m1", tone: "bad" }, { from: "m1", to: "m2", tone: "bad" }] },
+        { title: "La veille n’a rien vu", text: "Aucune ligne rouge sur l’écran. Pour Oumar, la semaine a été calme.", set: { j: { state: "$ alertes|0 cette semaine" } } },
+        { title: "Le rapport arrive un mois plus tard", text: "Quarante pages, sans l’heure des gestes. Les journaux de ces jours-là ne sont déjà plus en ligne.", set: { b1: gone, b2: gone, m2: { state: undefined }, e: { state: "$ rapport|40 pages" }, d: { hidden: false } }, wires: [{ from: "d", to: "b-o" }], then: [
+          { set: { j: { state: "$ journaux|il y a 1 mois|!plus en ligne" } } },
+        ] },
+        { title: "L’an prochain, le même passage", text: "Personne n’a pu régler la bonne alerte. L’exercice a coûté cher, et la défense est au même point.", set: { d: gone, e: { state: "$ an 2, jour 3|!dossier : lu" }, j: { state: "$ alertes|0 cette semaine" }, b1: { hidden: false }, b2: { hidden: false }, m2: { state: "bad" } }, wires: [{ from: "r-o", to: "m1", tone: "bad" }, { from: "m1", to: "m2", tone: "bad" }] },
       ] },
     { name: "Ensemble, en violet", lesson: "Rejouer, chercher, régler, rejouer.",
-      items: [person("r", "thief", 40, { label: "Rouge" }), thing("s", "server", 118, FLOOR, { label: "Cible" }), thing("e", "screen", 205, FLOOR, { label: "Alertes" }), person("b", "oumar", 285, { flip: true, label: "Bleu" }), person("w", "samuel", 355, { flip: true, label: "Blanc" }), thing("a", "siren", 200, 118)],
+      items: [...seat("r", "thief", "left", { label: "Rouge" }), terminal("e", "left", "$ étape 1"), thing("s", "server", 160, FLOOR, { label: "Cible" }), person("w", "samuel", 214, { label: "Blanc" }), thing("a", "siren", 160, 128, { size: 0.8 }), ...seat("b", "oumar", "right", { label: "Bleu" }), terminal("j", "right", "$ alertes")],
       frames: [
-        { title: "Un geste, une heure", text: "L’équipe rouge refait une seule étape, devant tout le monde. Samuel note l’heure exacte.", set: { r: { x: 78 }, w: { say: "14 h 05" } }, wires: [{ from: "r", to: "s", tone: "bad" }] },
-        { title: "La trace existait", text: "Avec l’heure, Oumar la retrouve en deux minutes. Le journal l’avait notée, aucune règle ne la regardait.", set: { e: { state: "bad" }, b: { say: "La voilà" } }, wires: [{ from: "s", to: "e" }] },
-        { title: "La règle est écrite sur place", text: "Trop large, elle sonnerait toute la journée. L’équipe rouge aide à trouver ce qui distingue le geste du travail normal.", set: { e: { state: undefined }, r: { x: 40 }, b: { say: "Comme ceci" } } },
-        { title: "On rejoue : elle sonne", text: "Même geste, même outil. Cette fois, l’alerte part en une minute. Samuel garde la preuve et la liste de ce qui reste.", set: { r: { x: 78 }, e: { state: "bad" }, a: { state: "on" }, b: { say: "Elle sonne" } }, wires: [{ from: "r", to: "s", tone: "bad" }, { from: "e", to: "a", tone: "ok" }] },
+        { title: "Un geste, une heure", text: "L’équipe rouge refait une seule étape, devant tout le monde. Samuel note l’heure exacte.", set: { e: { state: "$ étape 1|lancée" }, w: { state: "hold", say: "14 h 05" }, j: { state: "$ alertes|aucune" } }, wires: [{ from: "r-o", to: "s", tone: "bad" }] },
+        { title: "La trace existait", text: "Avec l’heure, Oumar la retrouve en deux minutes. Le journal l’avait notée, aucune règle ne la regardait.", set: { w: { say: undefined }, j: { state: "$ cherche 14:05" } }, wires: [{ from: "b-o", to: "s" }], then: [{ set: { j: { state: "$ cherche 14:05|!1 ligne trouvée" } }, wires: [{ from: "s", to: "b-o", tone: "ok" }] }] },
+        { title: "La règle est écrite sur place", text: "Trop large, elle sonnerait toute la journée. L’équipe rouge aide à trouver ce qui distingue le geste du travail normal.", set: { j: { state: "$ règle|!900 par jour" } }, then: [{ set: { e: { state: "$ indice|ce programme-là" }, j: { state: "$ règle affinée|0 par jour" } }, wires: [{ from: "r-o", to: "b-o", tone: "ok" }] }] },
+        { title: "On rejoue : elle sonne", text: "Même geste, même outil. Cette fois, l’alerte part en une minute. Samuel garde la preuve et la liste de ce qui reste.", set: { e: { state: "$ étape 1|relancée" } }, wires: [{ from: "r-o", to: "s", tone: "bad" }], then: [{ set: { a: { state: "on" }, j: { state: "$ alertes|!14:32 étape 1" }, w: { say: "Noté" } }, wires: [{ from: "s", to: "b-o", tone: "ok" }] }] },
       ] },
   ] },
 
@@ -82,34 +87,75 @@ export const PICTURES: Record<string, Illustration> = {
 
 export const STAGES: Record<string, FlowStage> = {
   "analyse-vulnerabilites": {
-    items: [person("samuel", "samuel", 32), thing("r", "robot", 85, FLOOR), thing("s1", "server", 170, FLOOR), thing("s2", "server", 232, FLOOR), thing("o", "laptop", 300, FLOOR, { size: 0.8, label: "Oublié" }), thing("inv", "sheet", 201, 68, { state: "2", label: "Inventaire" }), thing("k", "key", 116, 160, { hidden: true, state: "glow" }), thing("b1", "bug", 170, 134, { hidden: true }), thing("b2", "bug", 232, 134, { hidden: true }), person("paul", "admin", 430, { flip: true })],
+    items: [...seat("samuel", "samuel", "left"), terminal("e", "left", "$ inventaire"), thing("s1", "server", 168, FLOOR, { label: "Serveur 1" }), thing("s2", "server", 238, FLOOR, { label: "Serveur 2" }), thing("o", "laptop", 300, FLOOR, { size: 0.8, label: "Oublié" }), thing("b1", "bug", 168, 134, { hidden: true, size: 0.8 }), thing("b2", "bug", 238, 134, { hidden: true, size: 0.8 }), person("paul", "admin", 430, { flip: true })],
     frames: [
-      { set: { samuel: { say: "Ces deux-là" }, s1: { label: "Cible" }, s2: { label: "Cible" } } },
-      { set: { r: { x: 105 }, k: { hidden: false, x: 122, y: 150 }, b1: { hidden: false }, b2: { hidden: false } }, wires: [{ from: "r", to: "s1", tone: "ok" }, { from: "r", to: "s2", tone: "ok" }] },
-      { set: { r: { x: 80 }, k: gone, b2: { state: "off" }, samuel: { say: "Un faux, ici" } } },
-      { set: { b2: gone, paul: { x: 118, flip: false }, r: { x: 74 } }, wires: [{ from: "paul", to: "s1", tone: "ok" }] },
-      { set: { paul: { x: -40 }, r: { x: 105 }, samuel: { say: "Plus rien ici" }, b1: gone }, wires: [{ from: "r", to: "s1", tone: "ok" }] },
+      { set: { e: { state: "$ inventaire|serveur 1|serveur 2" } } },
+      { set: { e: { state: "$ scan|sans compte" } }, wires: [{ from: "samuel-o", to: "s1" }, { from: "samuel-o", to: "s2" }], then: [
+        { set: { e: { state: "$ scan|avec compte" } }, wires: [{ from: "samuel-o", to: "s1", tone: "ok" }, { from: "samuel-o", to: "s2", tone: "ok" }] },
+        { set: { e: { state: "$ scan|avec compte|!2 constats" }, b1: { hidden: false }, b2: { hidden: false } } },
+      ] },
+      { set: { e: { state: "$ trier|!n° 1 : réel" }, s1: { state: "bad" } }, then: [{ set: { e: { state: "$ trier|!n° 1 : réel|n° 2 : faux" }, b2: { state: "off" } } }] },
+      { set: { b2: gone, e: { state: "$ suivi|Paul, 15 déc." }, paul: { x: 360, say: "Je corrige" } }, wires: [{ from: "paul", to: "s1", tone: "ok" }] },
+      { set: { paul: { x: 430 }, e: { state: "$ même scan" } }, wires: [{ from: "samuel-o", to: "s1", tone: "ok" }], then: [{ set: { b1: gone, s1: { state: "ok" }, e: { state: "$ même scan|0 constat" } } }] },
     ],
   },
+  /** A tester at work: scan, one machine, then two, then three, evidence, report. */
   "test-intrusion": {
-    items: [person("t", "visitor", 45, { label: "Testeur" }), thing("a", "sheet", 88, 168, { state: "4" }), person("n", "nadege", 132, { flip: true }), thing("p", "door", 205), thing("s", "server", 285), person("c", "samuel", 365, { flip: true, label: "Contact" }), thing("l", "lens", 160, 150, { hidden: true }), thing("f", "folder", 285, 80, { hidden: true, state: "open" }), thing("rap", "sheet", 311, FLOOR, { hidden: true, state: "3", label: "Rapport" })],
+    items: [person("t", "visitor", 32, { label: "Testeur", state: "sit" }), thing("d", "desk", 84, FLOOR, { size: 0.76 }), thing("o", "laptop", 84, 172, { size: 0.8 }), thing("e", "console", 78, 122, { state: "$ mission|accord ?" }),
+      thing("a", "sheet", 176, 172, { state: "3", size: 0.8 }), person("n", "nadege", 212, { flip: true, state: "hold" }), person("c", "samuel", 430, { flip: true, label: "Contact" }),
+      thing("m1", "laptop", 186, FLOOR, { hidden: true, label: "Poste" }), thing("m2", "server", 250, FLOOR, { hidden: true, label: "Fichiers" }), thing("m3", "server", 310, FLOOR, { hidden: true, label: "Base" }),
+      ...[186, 250, 310].map((x, i) => thing(`b${i + 1}`, "bug", x, i ? 134 : 164, { hidden: true, size: 0.8 })), ...[186, 250, 310].map((x, i) => thing(`p${i + 1}`, "screen", x, i ? 130 : 160, { hidden: true, state: "ok", size: 0.45 })),
+      ...[186, 250, 310].map((x, i) => thing(`g${i + 1}`, "shield", x, i ? 128 : 158, { hidden: true, size: 0.7 })), thing("f", "folder", 132, FLOOR, { hidden: true, state: "open", size: 0.75, label: "Preuves" }), thing("r", "sheet", 132, FLOOR, { hidden: true, state: "4", size: 0.75, label: "Rapport" })],
     frames: [
-      { set: { n: { say: "Accord signé" } }, wires: [{ from: "n", to: "a", tone: "ok" }, { from: "a", to: "t", tone: "ok" }] },
-      { set: { n: { x: -40 }, a: { x: 35, y: FLOOR, label: "Accord" }, t: { x: 118 }, l: { hidden: false, x: 150, y: 150 } } },
-      { set: { t: { x: 122 }, l: { x: 163, y: 150, state: "bad" } }, wires: [{ from: "l", to: "p", tone: "bad" }] },
-      { set: { t: { x: 242, say: "Je m’arrête ici" }, l: gone, p: { state: "open" }, f: { hidden: false } }, wires: [{ from: "t", to: "s", tone: "bad" }] },
-      { set: { t: { x: 118 }, f: gone, rap: { hidden: false }, s: { x: 262 }, c: { say: "Tout est retiré ?" } } },
-      { set: { t: { x: 155, say: "Plus d’accès" }, p: { state: "no" }, rap: { state: "4" } } },
+      { set: { n: { say: "Accord signé" }, a: { state: "4" } }, wires: [{ from: "a", to: "t", tone: "ok" }] },
+      { set: { n: { x: -40 }, a: gone, e: { state: "$ découverte" } }, then: [
+        { set: { m1: { hidden: false }, e: { state: "$ découverte|1 poste" } }, wires: [{ from: "o", to: "m1" }] },
+        { set: { m2: { hidden: false }, m3: { hidden: false }, e: { state: "$ découverte|1 poste|2 serveurs" } }, wires: [{ from: "o", to: "m2" }, { from: "o", to: "m3" }] },
+      ] },
+      { set: { e: { state: "$ scan" } }, wires: [{ from: "o", to: "m1" }], then: [
+        { set: { e: { state: "$ scan|poste : lu" } }, wires: [{ from: "o", to: "m2" }] },
+        { set: { e: { state: "$ scan|fichiers : lu" } }, wires: [{ from: "o", to: "m3" }] },
+        { set: { e: { state: "$ scan|3 machines|!4 failles" }, m1: { state: "bad" } } },
+      ] },
+      { set: { e: { state: "$ essai" } }, wires: [{ from: "o", to: "m1", tone: "bad" }], then: [
+        { set: { e: { state: "$ essai|!poste : pris" }, b1: { hidden: false } }, wires: [{ from: "o", to: "m1", tone: "bad" }] },
+        { set: { e: { state: "$ rebond|!fichiers : pris" }, b2: { hidden: false }, m2: { state: "bad" } }, wires: [{ from: "o", to: "m1", tone: "bad" }, { from: "m1", to: "m2", tone: "bad" }] },
+        { set: { e: { state: "$ rebond|!base : prise" }, b3: { hidden: false }, m3: { state: "bad" } }, wires: [{ from: "o", to: "m1", tone: "bad" }, { from: "m1", to: "m2", tone: "bad" }, { from: "m2", to: "m3", tone: "bad" }] },
+        { set: { e: { state: "$ stop|limite écrite|3 machines" } } },
+      ] },
+      { set: { f: { hidden: false }, e: { state: "$ capture" }, p1: { hidden: false, y: 126 }, p2: { hidden: false, y: 96 }, p3: { hidden: false, y: 96 } }, then: [
+        { set: { p1: { x: 132, y: 172, hidden: true }, e: { state: "$ capture|1 sur 3" } } },
+        { set: { p2: { x: 132, y: 172, hidden: true }, e: { state: "$ capture|2 sur 3" } } },
+        { set: { p3: { x: 132, y: 172, hidden: true }, e: { state: "$ capture|3 sur 3|0 donnée lue" } } },
+      ] },
+      { set: { e: { state: "$ nettoyage" }, b3: gone, m3: { state: undefined } }, then: [
+        { set: { b2: gone, m2: { state: undefined } } },
+        { set: { b1: gone, m1: { state: undefined }, e: { state: "$ nettoyage|0 trace" } } },
+        { set: { f: gone, r: { hidden: false }, c: { x: 370, state: "hold" }, e: { state: "$ rapport|4 constats" } } },
+        { set: { r: { x: 346, y: 162, label: undefined }, e: { state: "$ rapport|remis" }, c: { say: "Merci, je corrige" } } },
+      ] },
+      { set: { r: gone, g1: { hidden: false }, g2: { hidden: false }, g3: { hidden: false }, m1: { state: "open" }, m2: { state: "ok" }, m3: { state: "ok" }, e: { state: "$ nouvel essai" } }, then: [
+        { set: { e: { state: "$ nouvel essai|poste : fermé" }, c: { state: undefined } }, wires: [{ from: "o", to: "m1", tone: "ok" }] },
+        { set: { e: { state: "$ nouvel essai|0 accès|constat clos" } } },
+      ] },
     ],
   },
   "simulation-attaque": {
-    items: [thing("r", "robot", 40), thing("g1", "envelope", 115, FLOOR, { label: "Fichier" }), thing("g2", "account", 186, FLOOR, { label: "Compte" }), thing("g3", "folder", 283, FLOOR, { label: "Envoi dehors" }), person("oumar", "oumar", 360, { flip: true }), thing("v1", "shield", 115, 140, { hidden: true }), thing("v2", "siren", 186, 140, { hidden: true, state: "on" }), thing("v3", "lens", 283, 140, { hidden: true, state: "bad" }), thing("v4", "siren", 283, 140, { hidden: true, state: "on" })],
+    items: [...seat("o", "oumar", "left"), terminal("e", "left", "$ simulation"), thing("m1", "laptop", 176, FLOOR, { label: "Poste" }), thing("m2", "server", 250, FLOOR, { label: "Fichiers" }), thing("m3", "server", 324, FLOOR, { label: "Annuaire" }),
+      ...[176, 250, 324].map((x, i) => thing(`r${i + 1}`, "robot", x, i ? 138 : 164, { hidden: true, size: 0.5 })), thing("v1", "shield", 176, 122, { hidden: true, size: 0.75 }), thing("v2", "siren", 250, 98, { hidden: true, state: "on", size: 0.8 }), thing("v3", "lens", 324, 98, { hidden: true, state: "bad", size: 0.7 }), thing("v4", "siren", 324, 98, { hidden: true, state: "on", size: 0.8 })],
     frames: [
-      { set: { oumar: { say: "Ces trois gestes" } } },
-      { set: { r: { x: 64 } }, wires: [{ from: "r", to: "g1", tone: "bad" }, { from: "r", to: "g2", tone: "bad" }, { from: "r", to: "g3", tone: "bad" }] },
-      { set: { r: { x: 40 }, g1: { label: "Bloqué" }, g2: { label: "Alerté" }, g3: { label: "Invisible" }, v1: { hidden: false }, v2: { hidden: false }, v3: { hidden: false } } },
-      { set: { v3: gone, oumar: { say: "Journal ajouté" } } },
-      { set: { r: { x: 233 }, g3: { label: "Alerté" }, v4: { hidden: false } } },
+      { set: { e: { state: "$ ATT&CK|3 gestes" } } },
+      { set: { r1: { hidden: false }, r2: { hidden: false }, r3: { hidden: false }, e: { state: "$ agents|3 machines" } }, then: [
+        { set: { e: { state: "$ rejouer|geste 1 sur 3" } }, wires: [{ from: "o-o", to: "m1", tone: "bad" }] },
+        { set: { e: { state: "$ rejouer|geste 2 sur 3" } }, wires: [{ from: "o-o", to: "m2", tone: "bad" }] },
+        { set: { e: { state: "$ rejouer|geste 3 sur 3" } }, wires: [{ from: "o-o", to: "m3", tone: "bad" }] },
+      ] },
+      { set: { e: { state: "$ réaction|bloqué" }, v1: { hidden: false } }, then: [
+        { set: { e: { state: "$ réaction|bloqué|alerté" }, v2: { hidden: false } } },
+        { set: { e: { state: "$ réaction|1 bloqué, 1 vu|!1 invisible" }, v3: { hidden: false } } },
+      ] },
+      { set: { v3: gone, e: { state: "$ annuaire|journal : actif" } }, wires: [{ from: "o-o", to: "m3", tone: "ok" }] },
+      { set: { e: { state: "$ rejouer|geste 3 sur 3" } }, wires: [{ from: "o-o", to: "m3", tone: "bad" }], then: [{ set: { v4: { hidden: false }, e: { state: "$ réaction|3 vus sur 3" } } }] },
     ],
   },
   "revue-code": {

@@ -9,7 +9,7 @@ import type { Actor, DecisionModel, Diagram, FlowStage } from "@/lib/atlas/types
 
 import { Cover } from "./controls";
 import { Player, useFirstSight, usePlayer } from "./player";
-import { StagePicture } from "./stage";
+import { StagePicture, playing } from "./stage";
 import { useAtlas } from "./store";
 import { DoorPicture } from "./illustration";
 
@@ -51,7 +51,7 @@ function Exchange({ actors, steps }: { actors: Actor[]; steps: { from: string; t
 
 /** A sequence to read, then to put back in order from memory. */
 function Flow({ steps, loop, stage }: { steps: { title: string; text: string }[]; loop?: boolean; stage?: FlowStage }) {
-  const player = usePlayer(steps.map((s) => s.text));
+  const player = usePlayer(steps.map((s) => s.text), false, stage?.frames.map(playing));
   const box = useFirstSight<HTMLDivElement>(() => { if (stage && player.step === 0 && !player.playing) player.play(); });
   const [order, setOrder] = useState<number[] | null>(null);
   const [found, setFound] = useState(0);

@@ -118,7 +118,7 @@ export const TEXTS: NotionText[] = [
     id: "dlp", room: "salle-forte", name: "Empêcher la fuite", en: "Data loss prevention (DLP)",
     objective: "2.6", alias: ["DLP", "data leak prevention", "prévention des fuites", "exfiltration", "fingerprinting", "empreinte", "expression régulière", "faux positif", "content inspection"],
     short: "La DLP reconnaît une donnée sensible et réagit quand elle part : elle note, prévient ou bloque.",
-    scene: "Avant la sortie, un poste de contrôle ouvre les colis. Au début, il se contente de noter. Il n’arrête personne tant qu’il confond un numéro de facture et un numéro de sécurité sociale (SSN).",
+    scene: "Un message part de la mutuelle. La passerelle le lit avant la sortie. Au début, elle se contente de noter : elle confond encore un numéro de facture et un numéro de sécurité sociale (SSN).",
     diagram: { kind: "flow", loop: true, steps: [
       { title: "Dire ce que l’on cherche", text: "Le propriétaire désigne la donnée qui ne doit pas sortir. Ici, les numéros de sécurité sociale (SSN)." },
       { title: "Observer sans bloquer", text: "La règle tourne en silence. Elle note ce qu’elle aurait arrêté, et tout le monde continue à travailler." },

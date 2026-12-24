@@ -121,7 +121,7 @@ export const TEXTS: NotionText[] = [
     id: "cycle-donnee", room: "garants", name: "La vie d’une donnée", en: "Data lifecycle",
     objective: "2.4", alias: ["data lifecycle", "création", "archivage", "destruction", "maintenance", "archive", "active records", "inactive records"],
     short: "De la collecte à la destruction, la donnée change de lieu et de mains. La protection doit la suivre à chaque étape.",
-    scene: "Un formulaire arrive à l’accueil. Il dort au coffre, passe par le bureau d’Awa, part à la clinique, monte aux archives, finit au broyeur.",
+    scene: "Un formulaire est rempli en ligne. Il dort chiffré dans une base, s’ouvre sur l’écran d’Awa, part à la clinique, rejoint l’archive, puis s’efface partout, copies comprises.",
     diagram: { kind: "flow", steps: [
       { title: "Collecter", text: "Un but, le minimum de champs, un niveau posé tout de suite." },
       { title: "Stocker", text: "Au bon endroit, chiffrée si le niveau le demande, sauvegardée." },

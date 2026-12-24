@@ -1,3 +1,4 @@
+import { seat, terminal } from "../seat";
 import type { FlowStage, Illustration, Look, StageItem, Who } from "../types";
 
 /** Domain 4, rooms "lignes" and "ondes", on the little theatre. Stage of 400 by 230, floor at 203. */
@@ -34,11 +35,14 @@ export const PICTURES: Record<string, Illustration> = {
         { title: "La conversation continue", text: "L’adhérent entend à peine le trou. Renvoyer ce paquet l’aurait fait arriver trop tard.", set: { b1: gone, b3: { x: 300, state: "ok" }, b4: { hidden: false, x: 160 }, m: { say: "Je vous entends" } }, wires: [{ from: "m", to: "sena", tone: "ok" }] },
       ] },
     { name: "Fermée ou muette ?", lesson: "RST : la machine est là. Silence : quelque chose arrête le message en route, ou il n’y a personne.",
-      items: [person("theo", "theo", 40), thing("l", "laptop", 98), thing("e", "envelope", 185, 140, { label: "SYN" }), thing("w", "wall", 230, FLOOR, later), thing("d", "door", 340, FLOOR, { label: "Port 8080" })],
+      items: [...seat("theo", "theo", "left"), terminal("c", "left", "$ port 8080 ?"), thing("e", "envelope", 220, 176, { label: "SYN" }), thing("w", "wall", 232, FLOOR, later), thing("s", "server", 340, FLOOR, { label: "Serveur" })],
       frames: [
-        { title: "Théo frappe à un port", text: "Il envoie un SYN vers le port 8080 d’un serveur dont il a la charge.", set: { theo: { say: "Il y a quelqu’un ?" } }, wires: [{ from: "l", to: "d" }] },
-        { title: "Réponse immédiate : RST", text: "La machine existe et répond. Mais aucun programme n’écoute à ce port.", set: { e: { x: 215, state: "bad", label: "RST" }, d: { state: "no" } }, wires: [{ from: "d", to: "l", tone: "bad" }] },
-        { title: "Même essai, derrière un filtre", text: "Le pare-feu jette le SYN sans prévenir. Théo attend, puis son poste abandonne.", set: { w: { hidden: false }, e: { x: 175, y: 150, state: undefined, label: "SYN" }, d: { state: undefined }, theo: { say: "Rien ne revient" } }, wires: [{ from: "l", to: "w", tone: "bad" }] },
+        { title: "Théo frappe à un port", text: "Il envoie un SYN vers le port 8080 d’un serveur dont il a la charge.", set: { c: { state: "$ port 8080 ?|SYN envoyé" } }, wires: [{ from: "theo-o", to: "s" }] },
+        { title: "Réponse immédiate : RST", text: "La machine existe et répond. Mais aucun programme n’écoute à ce port.", set: { e: { x: 290, state: "bad", label: "RST" } }, wires: [{ from: "s", to: "theo-o", tone: "bad" }], then: [{ set: { e: { x: 158 }, c: { state: "$ port 8080 ?|RST reçu|fermé" } }, wires: [{ from: "s", to: "theo-o", tone: "bad" }] }] },
+        { title: "Même essai, derrière un filtre", text: "Le pare-feu jette le SYN sans prévenir. Théo attend, puis son poste abandonne.", set: { w: { hidden: false }, e: { state: undefined, label: "SYN" }, c: { state: "$ port 8080 ?|SYN envoyé" } }, wires: [{ from: "theo-o", to: "w", tone: "bad" }], then: [
+          { set: { e: { x: 190, state: "bad" } }, wires: [{ from: "theo-o", to: "w", tone: "bad" }] },
+          { set: { e: { x: 190, hidden: true }, c: { state: "$ port 8080 ?|aucune réponse|filtré" } } },
+        ] },
       ] },
   ] },
 
