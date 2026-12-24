@@ -70,12 +70,13 @@ export type Diagram =
 export type Who = "awa" | "idriss" | "sena" | "mariam" | "guard" | "admin" | "visitor" | "courier" | "thief" | "nadege" | "samuel" | "lina" | "koffi" | "oumar" | "fatou" | "theo" | "auditor" | "member" | "police";
 
 /** What can change from one frame to the next. */
-export type Look = { x?: number; y?: number; state?: string; label?: string; say?: string; hidden?: boolean };
+export type Look = { x?: number; y?: number; flip?: boolean; state?: string; label?: string; say?: string; hidden?: boolean };
 
 export type StageItem = {
   id: string;
   prop: "person" | "door" | "mantrap" | "server" | "router" | "app" | "laptop" | "phone" | "key" | "card" | "ticket" | "folder" | "sheet" | "vault" | "camera" | "clock" | "cloud" | "account" | "desk" | "robot" | "coins" | "flame"
-    | "wall" | "envelope" | "disk" | "shield" | "book" | "bug" | "building" | "truck" | "parcel" | "scales" | "gauge" | "padlock" | "tape" | "shredder" | "antenna" | "lens" | "battery" | "generator" | "extinguisher" | "chip" | "seal" | "siren" | "chart" | "screen" | "machine" | "block" | "code";
+    | "wall" | "envelope" | "disk" | "shield" | "book" | "bug" | "building" | "truck" | "parcel" | "scales" | "gauge" | "padlock" | "tape" | "shredder" | "antenna" | "lens" | "battery" | "generator" | "extinguisher" | "chip" | "seal" | "siren" | "chart" | "screen" | "machine" | "block" | "code"
+    | "fence" | "lamp" | "aircon" | "usb" | "quantum" | "switch" | "satellite";
   who?: Who;
   flip?: boolean;
   size?: number;

@@ -15,7 +15,7 @@ export const NOTIONS_B: NotionText[] = [
     trap: { belief: "Une habilitation élevée donne accès à tout ce niveau.", truth: "Il faut aussi avoir besoin de l’information pour son travail." },
     reflex: "Deux réponses vous semblent bonnes ? Celle qui donne le moins de droits est souvent la meilleure.",
     question: { text: "Une même employée crée les fournisseurs et valide leurs paiements. Que faites-vous d’abord ?", options: ["Exiger une clé physique à chacune de ses connexions", "Relire ses paiements une fois par an", "Lui faire signer la charte de sécurité", "Confier chaque tâche à une personne différente"], answer: 3, why: "Seule, elle peut inventer un fournisseur et le payer. Séparer les tâches ferme cette voie." },
-    links: [{ to: "revue-acces", why: "Le contrôle qui vérifie que ce principe tient dans le temps." }, { to: "elevation", why: "Comment donner plus, mais pas longtemps." }],
+    links: [{ to: "revue-acces", why: "Le contrôle qui vérifie que ce principe tient dans le temps." }, { to: "elevation", why: "Comment donner plus, mais pas longtemps." }, { to: "operations/separation-taches", why: "Le principe voisin : personne ne fait tout, tout seul." }],
     front: "Moindre privilège et besoin d’en connaître : quelle différence ?",
   },
   {
@@ -28,7 +28,7 @@ export const NOTIONS_B: NotionText[] = [
     trap: { belief: "Le sujet est toujours une personne.", truth: "Un programme qui lit un fichier est un sujet. S’il est lu à son tour, il devient objet." },
     reflex: "« Attaché au fichier » : ACL. « Attaché à l’utilisateur » : capability.",
     question: { text: "Un dossier porte la liste des personnes qui peuvent l’ouvrir. De quoi s’agit-il ?", options: ["Une table de capacités", "Une étiquette de sensibilité", "Une liste de contrôle d’accès", "Une matrice de séparation des tâches"], answer: 2, why: "La liste est attachée à l’objet : c’est une colonne de la matrice." },
-    links: [{ to: "dac", why: "Le modèle qui s’appuie le plus sur les listes d’accès." }],
+    links: [{ to: "dac", why: "Le modèle qui s’appuie le plus sur les listes d’accès." }, { to: "rbac", why: "Des rôles, pour ne pas remplir la grille case par case." }, { to: "logiciel/acces-objet", why: "Ce qui arrive quand une application oublie de consulter la grille." }],
     front: "ACL et capability : laquelle suit l’objet ?",
   },
   {
@@ -41,7 +41,7 @@ export const NOTIONS_B: NotionText[] = [
     trap: { belief: "« Discrétionnaire » veut dire discret ou secret.", truth: "Cela veut dire : à la discrétion du propriétaire." },
     reflex: "Le mot « propriétaire » dans la question annonce le DAC.",
     question: { text: "Dans quel modèle un utilisateur peut-il partager lui-même son fichier ?", options: ["DAC", "MAC", "RBAC", "RuBAC"], answer: 0, why: "Le propriétaire a la main sur la liste d’accès." },
-    links: [{ to: "mac", why: "L’inverse : personne ne décide à la place du système." }, { to: "matrice", why: "La liste d’accès vue de près." }],
+    links: [{ to: "mac", why: "L’inverse : personne ne décide à la place du système." }, { to: "matrice", why: "La liste d’accès vue de près." }, { to: "actifs/roles-donnees", why: "Qui est vraiment le propriétaire, et de quoi il répond." }],
     front: "Qui décide dans le modèle DAC ?",
   },
   {
@@ -54,7 +54,7 @@ export const NOTIONS_B: NotionText[] = [
     trap: { belief: "Le propriétaire peut faire une exception.", truth: "Non. Sinon, c’est du DAC." },
     reflex: "Les mots « étiquette », « habilitation », « classification » annoncent le MAC.",
     question: { text: "Une analyste habilitée « Secret » n’arrive pas à ouvrir un document « Secret ». Quelle est la cause la plus probable ?", options: ["Son habilitation est inférieure au niveau du document", "Le propriétaire ne l’a pas ajoutée à sa liste", "Son rôle n’a pas été mis à jour", "Il lui manque le besoin d’en connaître"], answer: 3, why: "Son niveau suffit, puisqu’il égale celui du document. En MAC, il faut aussi la bonne catégorie. Une liste tenue par le propriétaire, c’est du DAC." },
-    links: [{ to: "dac", why: "Le modèle opposé." }, { to: "moindre-privilege", why: "Le besoin d’en connaître, expliqué." }],
+    links: [{ to: "dac", why: "Le modèle opposé." }, { to: "moindre-privilege", why: "Le besoin d’en connaître, expliqué." }, { to: "architecture/bell-lapadula", why: "Les règles de lecture et d’écriture derrière ces niveaux." }],
     front: "Que compare le modèle MAC ?",
   },
   {
@@ -67,7 +67,7 @@ export const NOTIONS_B: NotionText[] = [
     trap: { belief: "Ajouter le nouveau rôle suffit lors d’une mutation.", truth: "Il faut aussi retirer l’ancien. Sinon les droits s’accumulent." },
     reflex: "Beaucoup de mouvements de personnel ? Le RBAC est la réponse la plus économique.",
     question: { text: "Une entreprise embauche cinquante agents aux mêmes fonctions chaque mois. Quel modèle simplifie le plus ?", options: ["DAC", "RBAC", "MAC", "ABAC"], answer: 1, why: "On règle le rôle une fois. Chaque arrivant le reçoit." },
-    links: [{ to: "roles-transition", why: "Définir un bon rôle, et en changer." }, { to: "abac", why: "Quand le rôle ne suffit plus." }],
+    links: [{ to: "roles-transition", why: "Définir un bon rôle, et en changer." }, { to: "abac", why: "Quand le rôle ne suffit plus." }, { to: "operations/separation-taches", why: "Deux rôles qu’une même personne ne doit pas cumuler." }],
     front: "Dans le RBAC, à quoi attache-t-on les droits ?",
   },
   {
@@ -80,7 +80,7 @@ export const NOTIONS_B: NotionText[] = [
     trap: { belief: "RBAC et RuBAC désignent la même chose.", truth: "RBAC : un rôle. RuBAC : une règle pour tous. L’examen aime cette confusion." },
     reflex: "« Tous, sans exception » : c’est une règle, pas un rôle.",
     question: { text: "Un pare-feu bloque tout trafic entrant sur un port, d’où qu’il vienne. Quel modèle illustre-t-il ?", options: ["Par règles", "Par rôles", "Discrétionnaire", "Par attributs"], answer: 0, why: "La même règle vaut pour tous, sans regarder l’identité." },
-    links: [{ to: "rbac", why: "Le faux jumeau." }, { to: "abac", why: "Des règles, mais qui regardent les attributs." }],
+    links: [{ to: "rbac", why: "Le faux jumeau." }, { to: "abac", why: "Des règles, mais qui regardent les attributs." }, { to: "reseau/pare-feu", why: "L’exemple type : une liste de règles, la même pour tous." }],
     front: "Quel modèle applique la même règle à tout le monde ?",
   },
   {
@@ -93,7 +93,7 @@ export const NOTIONS_B: NotionText[] = [
     trap: { belief: "ABAC est toujours meilleur que RBAC.", truth: "Il est plus souple et plus difficile à maîtriser. Le bon choix dépend du besoin." },
     reflex: "Une phrase avec plusieurs « si » et « et » décrit de l’ABAC.",
     question: { text: "« Les médecins lisent les dossiers de leur région, depuis un poste géré, aux heures d’ouverture. » Quel modèle ?", options: ["DAC", "MAC", "ABAC", "RBAC seul"], answer: 2, why: "Quatre attributs sont combinés : fonction, région, appareil, heure." },
-    links: [{ to: "pdp-pep", why: "Qui calcule la décision, qui l’applique." }, { to: "radac", why: "Le pas suivant : le risque du moment." }],
+    links: [{ to: "pdp-pep", why: "Qui calcule la décision, qui l’applique." }, { to: "radac", why: "Le pas suivant : le risque du moment." }, { to: "architecture/muraille-chine", why: "Un droit qui dépend de ce que l’on a déjà lu." }],
     front: "Quels attributs l’ABAC peut-il combiner ?",
   },
   {
@@ -106,7 +106,7 @@ export const NOTIONS_B: NotionText[] = [
     trap: { belief: "C’est un ABAC avec un autre nom.", truth: "L’ABAC applique une politique fixe sur des attributs. Ici, un niveau de risque est calculé à chaque demande." },
     reflex: "« Selon le comportement ou le contexte du moment » : pensez adaptatif.",
     question: { text: "Un employé se connecte depuis un nouveau pays. Le système exige une clé physique au lieu du seul mot de passe. Qu’est-ce ?", options: ["Un contrôle fondé sur les rôles", "Un contrôle adaptatif au risque", "Un contrôle d’accès obligatoire", "Une fédération d’identités entre pays"], answer: 1, why: "L’exigence monte avec le risque estimé." },
-    links: [{ to: "abac", why: "Il en reprend les attributs." }, { to: "facteurs", why: "La preuve supplémentaire." }],
+    links: [{ to: "abac", why: "Il en reprend les attributs." }, { to: "facteurs", why: "La preuve supplémentaire." }, { to: "operations/comportement-ueba", why: "L’une des sources du signal de risque." }],
     front: "Quelles sont les trois réponses possibles d’un contrôle adaptatif ?",
   },
   {
@@ -124,7 +124,7 @@ export const NOTIONS_B: NotionText[] = [
     trap: { belief: "Zéro confiance veut dire bloquer tout le monde.", truth: "Cela veut dire : ne rien accorder à cause du seul emplacement sur le réseau." },
     reflex: "Séparer la décision de l’application permet de changer une règle une fois, partout.",
     question: { text: "Dans une architecture de confiance zéro, quel composant coupe réellement la connexion ?", options: ["Le point de décision (PDP)", "L’annuaire des identités", "L’outil de corrélation (SIEM)", "Le point d’application (PEP)"], answer: 3, why: "Le PDP décide. Le PEP, placé sur le chemin, ouvre ou ferme." },
-    links: [{ to: "abac", why: "La politique que le PDP évalue." }, { to: "radac", why: "Le risque peut entrer dans la décision." }],
+    links: [{ to: "abac", why: "La politique que le PDP évalue." }, { to: "radac", why: "Le risque peut entrer dans la décision." }, { to: "architecture/confiance-zero", why: "L’architecture qui place ce duo devant chaque ressource." }],
     front: "PDP et PEP : lequel décide, lequel applique ?",
   },
   {
@@ -143,7 +143,7 @@ export const NOTIONS_B: NotionText[] = [
     trap: { belief: "Au départ d’un employé, on supprime son compte aussitôt.", truth: "On le désactive d’abord. Le supprimer peut rendre illisibles des fichiers ou effacer des traces utiles." },
     reflex: "Départ conflictuel : l’accès s’arrête avant que la personne n’ait quitté la pièce.",
     question: { text: "Un administrateur est licencié ce matin. Quand couper ses accès ?", options: ["À la fin de son préavis", "Après la remise du matériel", "Au moment où on le lui annonce", "À la prochaine revue des comptes"], answer: 2, why: "Entre l’annonce et la coupure, il garde le pouvoir de nuire." },
-    links: [{ to: "revue-acces", why: "Rattrape ce que le processus a laissé passer." }, { to: "roles-transition", why: "Le moment le plus oublié : la mutation." }],
+    links: [{ to: "revue-acces", why: "Rattrape ce que le processus a laissé passer." }, { to: "roles-transition", why: "Le moment le plus oublié : la mutation." }, { to: "gouvernance/fin-contrat", why: "Le départ, vu par les ressources humaines." }],
     front: "Que faire du compte au départ d’un employé, et quand ?",
   },
   {
@@ -162,7 +162,7 @@ export const NOTIONS_B: NotionText[] = [
     trap: { belief: "C’est à l’informatique de valider les droits.", truth: "Elle fournit la liste. Le métier sait si l’accès est encore utile." },
     reflex: "Quand des droits se sont accumulés, la cause est une mutation sans retrait. Le remède est la revue.",
     question: { text: "Après dix ans et quatre postes, une employée voit presque tout. Comment nomme-t-on ce problème ?", options: ["Accumulation de privilèges", "Élévation de privilèges", "Usurpation d’identité", "Violation de la séparation des tâches"], answer: 0, why: "Les droits se sont ajoutés sans jamais être retirés. L’élévation, elle, est un acte." },
-    links: [{ to: "cycle-de-vie", why: "La source des droits à revoir." }, { to: "moindre-privilege", why: "Le principe que la revue fait respecter." }],
+    links: [{ to: "cycle-de-vie", why: "La source des droits à revoir." }, { to: "moindre-privilege", why: "Le principe que la revue fait respecter." }, { to: "evaluation/revue-comptes", why: "La même revue, du côté de celui qui contrôle." }],
     front: "Quel problème la revue des accès corrige-t-elle ?",
   },
   {
@@ -181,7 +181,7 @@ export const NOTIONS_B: NotionText[] = [
     trap: { belief: "« Donnez-lui les mêmes droits que Paul », c’est rapide et sûr.", truth: "Paul a peut-être dix ans de droits accumulés." },
     reflex: "Partir du poste, jamais d’un collègue.",
     question: { text: "Un employé passe des achats à la comptabilité. Quelle est la première précaution ?", options: ["Ajouter ses droits de comptabilité", "Lui créer un second compte", "Attendre la prochaine revue des accès", "Retirer ses droits d’achat"], answer: 3, why: "Garder les deux permettrait de commander et de payer : un conflit de tâches." },
-    links: [{ to: "rbac", why: "Le modèle qui porte ces rôles." }, { to: "moindre-privilege", why: "La séparation des tâches." }],
+    links: [{ to: "rbac", why: "Le modèle qui porte ces rôles." }, { to: "moindre-privilege", why: "La séparation des tâches." }, { to: "actifs/roles-donnees", why: "Le propriétaire de la donnée approuve les nouveaux droits." }],
     front: "Que fait-on en premier lors d’une mutation ?",
   },
   {
@@ -200,7 +200,7 @@ export const NOTIONS_B: NotionText[] = [
     trap: { belief: "Un administrateur de confiance n’a pas besoin d’être tracé.", truth: "La trace le protège aussi : elle prouve ce qu’il n’a pas fait." },
     reflex: "Plus le pouvoir est grand, plus il est bref et observé.",
     question: { text: "Comment réduire au mieux le risque lié aux comptes d’administration ?", options: ["Un compte partagé, dont le mot de passe change chaque mois", "Une élévation temporaire, approuvée et tracée", "Des droits permanents, encadrés par une charte signée", "Un compte nominatif, administrateur en permanence"], answer: 1, why: "Elle réduit la durée d’exposition et garde l’imputabilité." },
-    links: [{ to: "juste-a-temps", why: "Le même principe, automatisé." }, { to: "gestion-secrets", why: "Où dort la clé générale." }],
+    links: [{ to: "juste-a-temps", why: "Le même principe, automatisé." }, { to: "gestion-secrets", why: "Où dort la clé générale." }, { to: "architecture/double-controle", why: "Pour les gestes les plus graves, il faut être deux." }],
     front: "Comment donne-t-on un droit d’administration ?",
   },
   {
@@ -218,7 +218,7 @@ export const NOTIONS_B: NotionText[] = [
     trap: { belief: "Juste à temps veut dire sans contrôle, pour aller vite.", truth: "L’accord et la trace restent. C’est la durée qui change." },
     reflex: "Pour des droits puissants et rares, préférez temporaire à permanent.",
     question: { text: "Quel est le premier bénéfice d’un accès juste à temps ?", options: ["Une fenêtre d’attaque plus courte", "Une authentification plus forte", "Moins de demandes à approuver", "La fin des revues d’accès"], answer: 0, why: "Un droit qui n’existe pas ne peut pas être volé." },
-    links: [{ to: "elevation", why: "Son usage le plus courant." }, { to: "saml", why: "La création de compte à la volée, chez un partenaire." }],
+    links: [{ to: "elevation", why: "Son usage le plus courant." }, { to: "saml", why: "La création de compte à la volée, chez un partenaire." }, { to: "gouvernance/prestataires", why: "Un accès qui s’ouvre et se ferme avec la mission." }],
     front: "Qu’apporte l’accès juste à temps ?",
   },
   {
@@ -237,7 +237,7 @@ export const NOTIONS_B: NotionText[] = [
     trap: { belief: "Un compte de service est sans risque car personne ne s’en sert.", truth: "C’est justement pour cela qu’un pirate s’y installe sans être vu." },
     reflex: "Aucun compte sans responsable humain.",
     question: { text: "Le mot de passe d’un compte de service est écrit dans le code source. Quelle est la meilleure correction ?", options: ["Le chiffrer dans le code source", "Le déplacer dans un fichier de configuration", "Le placer dans un coffre et le renouveler", "L’allonger et limiter l’accès au dépôt"], answer: 2, why: "Il faut le sortir du code, et le changer : l’ancien est considéré comme connu. Le chiffrer sur place déplace le problème vers la clé." },
-    links: [{ to: "gestion-secrets", why: "Le coffre qui change le secret." }, { to: "attaques-identite", why: "Le Kerberoasting vise ces comptes." }],
+    links: [{ to: "gestion-secrets", why: "Le coffre qui change le secret." }, { to: "attaques-identite", why: "Le Kerberoasting vise ces comptes." }, { to: "architecture/microservices", why: "Beaucoup de petits programmes, chacun avec son identité." }],
     front: "Quelles règles pour un compte de service ?",
   },
   {
@@ -255,7 +255,7 @@ export const NOTIONS_B: NotionText[] = [
     trap: { belief: "La sécurité physique ne concerne pas l’IAM.", truth: "Les locaux et les appareils sont des ressources : on y gère l’accès comme pour une application." },
     reflex: "La sécurité des personnes passe avant tout : en cas d’incendie, les portes s’ouvrent.",
     question: { text: "Un intrus entre juste derrière une employée qui ne l’a pas vu. Quelle mesure l’évite le mieux ?", options: ["Une caméra à l’entrée", "Un sas à une personne", "Un lecteur de badge plus récent", "Un registre des visiteurs"], answer: 1, why: "La caméra constate. Le sas empêche." },
-    links: [{ to: "biometrie", why: "Le réglage du lecteur à la porte." }, { to: "cycle-de-vie", why: "Un départ rend aussi le badge." }],
+    links: [{ to: "biometrie", why: "Le réglage du lecteur à la porte." }, { to: "cycle-de-vie", why: "Un départ rend aussi le badge." }, { to: "operations/perimetre-physique", why: "Ce qui protège avant la porte." }, { to: "reseau/ondes-courtes", why: "Les ondes d’un badge sans contact." }],
     front: "Tailgating et piggybacking : quelle nuance ?",
   },
   {
@@ -273,7 +273,7 @@ export const NOTIONS_B: NotionText[] = [
     trap: { belief: "Mettre tous les secrets au même endroit est une erreur.", truth: "Éparpillés, ils sont dans des fichiers et des courriels. Réunis, on peut vraiment les défendre." },
     reflex: "Prêter l’usage d’un secret vaut mieux que donner le secret.",
     question: { text: "Quel est l’avantage d’un coffre qui ouvre la session à la place de l’administrateur ?", options: ["La session devient plus rapide à ouvrir", "Le mot de passe n’a plus besoin de changer", "Les journaux du serveur deviennent inutiles", "Le secret n’est jamais dévoilé"], answer: 3, why: "Ce que l’on n’a pas vu ne se note pas, ne se répète pas et ne se vole pas." },
-    links: [{ to: "elevation", why: "Le coffre sert d’abord aux comptes puissants." }, { to: "comptes-service", why: "Et aux programmes." }],
+    links: [{ to: "elevation", why: "Le coffre sert d’abord aux comptes puissants." }, { to: "comptes-service", why: "Et aux programmes." }, { to: "logiciel/environnement-developpement", why: "Un endroit où les secrets s’égarent facilement." }],
     front: "Que fait un coffre à secrets après chaque usage ?",
   },
   {
@@ -295,7 +295,7 @@ export const NOTIONS_B: NotionText[] = [
     trap: { belief: "Le verrouillage après 5 essais arrête la pulvérisation.", truth: "Un seul essai par compte ne déclenche rien. Il faut regarder l’ensemble." },
     reflex: "Nommez l’attaque avant de choisir la parade : chacune a la sienne.",
     question: { text: "L’enquête montre qu’un même mot de passe courant a été essayé une fois sur chacun des 900 comptes. Quelle attaque ?", options: ["Force brute sur un compte", "Bourrage d’identifiants volés (credential stuffing)", "Pulvérisation de mots de passe", "Rejeu d’un hachage (pass-the-hash)"], answer: 2, why: "Un mot de passe, beaucoup de comptes : c’est fait pour éviter le verrouillage. Le bourrage, lui, essaie des paires volées ailleurs." },
-    links: [{ to: "cles-acces", why: "La parade la plus large." }, { to: "kerberos", why: "Pour comprendre les attaques sur les tickets." }, { to: "comptes-service", why: "Des cibles fréquentes." }],
+    links: [{ to: "cles-acces", why: "La parade la plus large." }, { to: "kerberos", why: "Pour comprendre les attaques sur les tickets." }, { to: "comptes-service", why: "Des cibles fréquentes." }, { to: "operations/pots-de-miel", why: "Un faux compte, qui donne l’alerte dès qu’on l’essaie." }],
     front: "Comment reconnaître une pulvérisation de mots de passe ?",
   },
 ];

@@ -39,7 +39,7 @@ const PROPS: Record<StageItem["prop"], Draw> = {
   server: (state) => (
     <>
       <rect x="-22" y="-66" width="44" height="66" rx="4" fill={state === "off" ? "#8b9aa5" : INK2} stroke={INK} strokeWidth="2.5" />
-      {[-56, -38, -20].map((y, i) => <g key={y}><rect x="-16" y={y} width="32" height="12" rx="2" fill={state === "off" ? "#a9b6bf" : INK} /><circle cx="-10" cy={y + 6} r="2.6" fill={state === "off" ? STEEL : state === "bad" ? CORAL : i === 1 ? AMBER : BRIGHT} className={state === "off" ? undefined : "at-pulse"} /><path d={`M-3 ${y + 6} h14`} stroke="#5d86ab" strokeWidth="2" /></g>)}
+      {[-56, -38, -20].map((y, i) => <g key={y}><rect x="-16" y={y} width="32" height="12" rx="2" fill={state === "off" ? "#a9b6bf" : INK} /><circle cx="-10" cy={y + 6} r="2.6" fill={state === "off" ? STEEL : state === "bad" ? CORAL : i === 1 && state !== "ok" ? AMBER : BRIGHT} className={state === "off" ? undefined : "at-pulse"} /><path d={`M-3 ${y + 6} h14`} stroke={state === "ok" ? BRIGHT : "#5d86ab"} strokeWidth="2" /></g>)}
       {state === "off" && <path d="M-14 -50 L14 -16 M14 -50 L-14 -16" stroke={CORAL} strokeWidth="5" strokeLinecap="round" />}
     </>
   ),
@@ -104,7 +104,7 @@ export function StagePicture({ items, frames, step }: { items: StageItem[]; fram
       {now.map((i) => (
         <g key={i.id} className="at-item" style={{ transform: `translate(${i.x}px, ${i.y}px)`, opacity: i.hidden ? 0 : 1 }}>
           <g transform={i.size ? `scale(${i.size})` : undefined}>{PROPS[i.prop](i.state, i)}</g>
-          {i.label && <text className="at-tag" textAnchor="middle" y={i.y > 190 ? 18 : 15}>{i.label}</text>}
+          {i.label && <text className="at-tag" data-floor={i.y > 190 || undefined} textAnchor="middle" y={i.y > 190 ? 18 : 15}>{i.label}</text>}
         </g>
       ))}
       {now.filter((i) => i.say && !i.hidden).map((i) => {

@@ -37,7 +37,7 @@ export const PEOPLE: Record<Who, Omit<PersonProps, "x" | "y">> = {
   samuel: { skin: 4, top: INK2, hair: "short", badge: true },
   lina: { skin: 3, top: INK2, hair: "long", hairColor: "#b5652b", badge: true },
   koffi: { skin: 1, top: GREEN, hair: "short", hairColor: INK },
-  oumar: { skin: 0, top: PALE, bottom: "#46688c", hair: "bald", badge: true },
+  oumar: { skin: 0, top: "#8fb3cc", bottom: "#46688c", hair: "bald", badge: true },
   fatou: { skin: 0, top: CORAL, hair: "scarf", hairColor: GREEN, badge: true },
   theo: { skin: 4, top: GREEN, hair: "short", badge: true },
   auditor: { skin: 2, top: "#51657a", hair: "long", hairColor: "#3a2116" },
