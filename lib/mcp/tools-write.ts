@@ -23,6 +23,8 @@ import { loadVideoArticle } from "@/lib/marketing/motion/article";
 import { minimaxEnabled } from "@/lib/minimax";
 import { type AnimationView, addSceneImage, addVoiceover, animationImages, animationResearch, auditAnimation, createFromRequest, updateResearch, createAnimation, expireStaleRenders, produceFinalVideo, generateShots, getAnimation, headlessRenderEnabled, listAnimations, proposeTreatments, renderJob, requestRender, restyleAnimation, stageTreatment, updateAnimation, animationVersions } from "@/lib/marketing/motion/server";
 import { createRequest } from "./requests";
+import { brandMediaOpen } from "@/lib/studio/brand-media";
+import { brandOfAnimation } from "@/lib/studio/budget-server";
 import { PUBLICATION_STATE_LABEL, type Publication } from "@/lib/studio/publication";
 import { publicationOf } from "@/lib/studio/publication-server";
 import { planPost, scheduleDay } from "@/lib/marketing/schedule";
@@ -445,7 +447,7 @@ export const animations = defineTool({
     `Formats : ${MOTION_FORMAT_KEYS.map((f) => `${f} (${MOTION_FORMATS[f].label})`).join(", ")}.`,
     "create : le réalisateur (IA de rédaction) écrit la mise en scène à partir d'un post (postId), d'un article de blog publié ou programmé (blogPostId : le short raconte l'article et son appel à l'action mène à lui ; cohortId facultatif pour les faits de l'offre) ou d'une consigne (brief + cohortId, destination facultative) ; footage: true = plans filmés MiniMax décrits et lancés aussitôt (chacun facturé par MiniMax), sinon des scènes animées seulement ; render: true avec un postId ou un blogPostId = « Produire la vidéo finale » : l'application enchaîne seule les plans MiniMax (footage, par défaut si MiniMax est configuré), la voix off (voice, par défaut), puis le montage MP4 dès que les plans sont prêts (5 à 10 minutes, un plan raté est laissé de côté) ; suivre avec get jusqu'au statut ready. Sans postId ni blogPostId, render lance le rendu (refusé tant que les clips ne sont pas prêts). Les sous-titres incrustés sont mis par défaut là où la plateforme le demande.",
     "treatments (postId, count 1 à 3, brief facultatif) : comme le Studio, propose 1 à 3 mises en scène réellement différentes d'un post, gardées sur le post, rien n'est créé ; stage (postId, index à partir de 0, format facultatif) : monte la mise en scène choisie telle quelle en brouillon.",
-    "Scène libre (type free : text, keyword ; see = ce que l'animation montre élément par élément) : Claude écrit le code qui la dessine sur mesure, chaque élément apparaissant quand la voix le nomme ; le code est vérifié (aucun accès hors du dessin) et répété à blanc avant usage, sinon le plan garde un gabarit. code (id) : écrit maintenant le code des plans libres qui n'en ont pas (fait aussi seul avant chaque rendu).",
+    "Scène libre (type free : text, keyword ; full: true = le plan dessine tout le cadre, sans gabarit ni voile, avec seulement le logo et l'adresse en bas ; code = le dessin déjà écrit, api.footage(x, y, w, h, {radius, zoom, alpha}) y pose le plan filmé et api.logo(x, y, h) le logo ; la scène cta accepte aussi code ; see = ce que l'animation montre élément par élément) : Claude écrit le code qui la dessine sur mesure, chaque élément apparaissant quand la voix le nomme ; le code est vérifié (aucun accès hors du dessin) et répété à blanc avant usage, sinon le plan garde un gabarit. code (id) : écrit maintenant le code des plans libres qui n'en ont pas (fait aussi seul avant chaque rendu).",
     "request (request : une phrase libre, ou link : une page https, ou topicId : un sujet de la banque ; brand facultatif : cissp, ia ou une marque enregistrée ; cohortId facultatif pour les faits de l'offre ; format, seconds 15 à 40, orientation none, light ou strong, footage) : une vidéo à partir d'une simple demande ; la recherche d'abord (Claude cherche sur le web et rend des notes sourcées : faits, dates, chiffres, citations, chacun avec son adresse réellement lue, gardées avec la vidéo), puis le scénario écrit par ChatGPT à partir des seules notes (aucun chiffre hors des notes et des faits), avec l'orientation produit demandée. Rien n'est rendu. research (id) : les notes ; avec notes (corrigées) elles sont enregistrées, et rewrite: true réécrit le scénario à partir d'elles.",
     "image (id, sceneIndex, imageText, imageSource free ou minimax, move, cast, veil) : une image fixe sur un plan, animée par un mouvement de caméra ; free = banque libre (Openverse puis Wikimedia Commons, seulement CC0, domaine public ou CC BY, auteur et licence gardés et crédités), minimax = générée par MiniMax selon la charte de la marque (facturée) ; cast: true = le personnage ou le lieu de la vidéo, première image de ses plans filmés (même personne d'un plan à l'autre). images (id) : les images de la vidéo avec leur source, leur licence et la ligne de crédit. Les plans MiniMax (shots), les images et la voix suivent la charte enregistrée de la marque (outil brands), voix comprise.",
     "audit (id) : le directeur de création juge les mots de la vidéo (quatre groupes notés de 0 à 10, avant et après correction) et propose une version corrigée ; apply: true l'enregistre (un rendu existant redevient brouillon), sinon rien n'est changé.",
@@ -615,7 +617,7 @@ export const animations = defineTool({
       return { ok: true, voixOff: `${r.seconds} s`, suite: before.status === "ready" ? "La vidéo était déjà rendue : relancez render pour l'entendre." : "Elle sera mixée au rendu (action render)." };
     }
     if (action === "render") {
-      const r = await requestRender(id, now);
+      const r = await requestRender(id, now, `mcp:${clientName}`);
       if (!r.ok) throw new ToolError(r.error);
       return r;
     }
@@ -653,7 +655,7 @@ export const animations = defineTool({
       if (!r.ok) throw new ToolError(r.error);
       const { storyboard, ...audit } = r.audit;
       if (!apply || !audit.changed) return { audit, enregistre: false, ...(audit.changed ? { suite: "apply: true pour enregistrer la version corrigée." } : {}) };
-      const saved = await updateAnimation(id, { storyboard });
+      const saved = await updateAnimation(id, { storyboard }, `mcp:${clientName}`);
       if (!saved.ok) throw new ToolError(saved.error);
       return { audit, enregistre: true, animation: animationLinks(saved.animation) };
     }
@@ -671,12 +673,13 @@ export const animations = defineTool({
     const nextSfx = sfx ?? Boolean(current.storyboard.sfx);
     // The rest of the storyboard (concept, voice, noVoice, seed) is kept: an edit changes only what it names.
     const kept = { ...current.storyboard, music: undefined, sfx: undefined };
-    // A video for another brand stays without voice (#193), whatever the edit asks.
-    const flags = { ...(concept ? { concept } : {}), ...(noVoice !== undefined ? { noVoice: noVoice || undefined } : {}), ...(subtitles !== undefined ? { subtitles: subtitles || undefined } : {}), ...(current.external ? { noVoice: true } : {}) };
+    // A video for another brand stays without voice (#193), whatever the edit asks, unless Ben opened it for the brand (Admin › Marques) and no mission holds the video.
+    const silent = current.external && !(current.brandVersionId !== null && (await brandMediaOpen(await brandOfAnimation({ id, kind: "ext", brandVersionId: current.brandVersionId }))));
+    const flags = { ...(concept ? { concept } : {}), ...(noVoice !== undefined ? { noVoice: noVoice || undefined } : {}), ...(subtitles !== undefined ? { subtitles: subtitles || undefined } : {}), ...(silent ? { noVoice: true } : {}) };
     const changes = nextScenes || music || sfx !== undefined || concept || noVoice !== undefined || subtitles !== undefined;
     const next = changes ? { ...kept, ...flags, scenes: nextScenes ?? current.storyboard.scenes, ...(nextMusic !== "none" ? { music: nextMusic } : {}), ...(nextSfx ? { sfx: true } : {}) } : undefined;
     if (next === undefined && !title && !format) throw new ToolError("Rien à changer : scenes, sceneIndex + sceneFields, music, sfx, concept, noVoice, subtitles, title ou format.");
-    const r = await updateAnimation(id, { storyboard: next, title, format });
+    const r = await updateAnimation(id, { storyboard: next, title, format }, `mcp:${clientName}`);
     if (!r.ok) throw new ToolError(r.error);
     return { ok: true, animation: animationLinks(r.animation) };
   },

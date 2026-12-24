@@ -4,6 +4,7 @@ import { budgetOf } from "@/lib/brands/charter";
 import { activeCharter } from "@/lib/brands/server";
 import { prisma } from "@/lib/db";
 
+import { brandMediaOpen } from "./brand-media";
 import { type SpendKind, isAgent, spendVerdict } from "./budget";
 
 /**
@@ -80,10 +81,11 @@ export async function gateSpend(input: { brand: string; usd: number; what: strin
     return { ok: true };
   }
   const kind: SpendKind = input.kind ?? (input.longVideoId ? "long" : "short");
-  // A client brand of EBOS missions: its paid calls go through its missions, the cost announced and accepted by Ben (recette 16/12).
+  // A client brand of EBOS missions: its paid calls go through its missions, the cost announced and accepted by Ben (recette 16/12),
+  // unless Ben opened voice and filmed plans for it (Admin › Marques, 24/12): then its ceilings apply as for any brand.
   try {
-    if (await prisma.productionMission.findFirst({ where: { targetBrand: input.brand }, select: { id: true } }))
-      return { ok: false, error: `« ${input.brand} » est une marque cliente de missions EBOS : ses dépenses passent par une mission (coût annoncé, accepté par Ben), pas par un agent.` };
+    if ((await prisma.productionMission.findFirst({ where: { targetBrand: input.brand }, select: { id: true } })) && !(await brandMediaOpen(input.brand)))
+      return { ok: false, error: `« ${input.brand} » est une marque cliente de missions EBOS : ses dépenses passent par une mission (coût annoncé, accepté par Ben), sauf si la voix et les plans filmés sont ouverts pour elle dans Admin › Marques.` };
   } catch {
     return { ok: false, error: "Budget illisible pour le moment : dépense non lancée, réessayez." };
   }

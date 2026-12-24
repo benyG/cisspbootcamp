@@ -28,6 +28,7 @@ import { type BrandKit, brandKitSchema } from "@/lib/brand-kit/schema";
 import { type MotionProfile, motionProfileSchema } from "@/lib/production/motion-profile";
 
 import { PROGRESS_DOTS } from "../brand";
+import { freeCodeProblems } from "./free-scene";
 import { motionKitFromBrand } from "./kit";
 import { type StoryboardInput, auditStoryboard, factsForBrand, writeStoryboard, writeTreatments } from "./ai";
 import { NOTES_MAX, type Research, type ResearchNote, notesAsFacts, notesForWriter, numberTokens } from "@/lib/research/research";
@@ -561,7 +562,7 @@ export async function saveSceneVisual(id: number, sceneIndex: number, png: Uint8
 }
 
 /** Replaces the storyboard (and optionally the title or format). A rendered MP4 goes stale: back to draft. */
-export async function updateAnimation(id: number, patch: { storyboard?: unknown; title?: string; format?: MotionFormat }): Promise<Result<{ animation: AnimationView }>> {
+export async function updateAnimation(id: number, patch: { storyboard?: unknown; title?: string; format?: MotionFormat }, by = "admin"): Promise<Result<{ animation: AnimationView }>> {
   const row = await prisma.marketingAnimation.findUnique({ where: { id } });
   if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
   let storyboard: string | undefined;
@@ -570,6 +571,11 @@ export async function updateAnimation(id: number, patch: { storyboard?: unknown;
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
       return { ok: false, error: `Scénario refusé : ${issue?.path.length ? `${issue.path.join(".")} : ` : ""}${issue?.message ?? "invalide"}` };
+    }
+    // A drawing that cannot run is said at once, never replaced in silence by a template.
+    for (const [i, sc] of parsed.data.scenes.entries()) {
+      const problems = (sc.type === "free" || sc.type === "cta") && sc.code ? freeCodeProblems(sc.code) : [];
+      if (problems.length) return { ok: false, error: `Dessin du plan ${i + 1} : ${problems.join(" ")}` };
     }
     // The product scenes belong to the brands whose kit lists them (product-scenes.ts), never to this platform's videos.
     if (row.kind !== EXTERNAL_KIND && hasProductScene(parsed.data)) return { ok: false, error: "Scénario refusé : les scènes produit sont réservées aux vidéos d'une autre marque." };
@@ -596,7 +602,7 @@ export async function updateAnimation(id: number, patch: { storyboard?: unknown;
     },
   });
   // Saved words are read aloud at once (Ben, 11/12): the preview plays the voice that the MP4 will carry.
-  if (storyboard && (await ensureVoice(id)).state === "made") {
+  if (storyboard && (await ensureVoice(id, by)).state === "made") {
     const voiced = await prisma.marketingAnimation.findUnique({ where: { id } });
     if (voiced) return { ok: true, animation: await withClips(voiced) };
   }
@@ -655,13 +661,13 @@ export const RENDER_GIVE_UP_MINUTES = 30;
  * busy: every machine is taken, the same render may be asked again later.
  */
 /** What a render needs before the browser opens: clips ready, the free plans' code, the voice. An error, or null. */
-async function prepareRender(id: number, now: Date): Promise<string | null> {
+async function prepareRender(id: number, now: Date, by = "admin"): Promise<string | null> {
   const clipsNotReady = await pendingClips(id);
   if (clipsNotReady) return clipsNotReady;
   // The free plans' drawing code (piste 12), written by Claude before the render; a plan without code keeps its template.
   await (await import("./free-code-server")).ensureFreeCode(id, now).catch(() => null);
   // The voice-over is never forgotten: read now if missing or out of date.
-  await ensureVoice(id);
+  await ensureVoice(id, by);
   return null;
 }
 
@@ -685,13 +691,13 @@ export async function renderJob(id: number, now = new Date()): Promise<Result<Re
   return { ok: true, ...renderJobInputs(id, now) };
 }
 
-export async function requestRender(id: number, now = new Date()): Promise<{ ok: true; message: string } | { ok: false; error: string; busy?: boolean }> {
+export async function requestRender(id: number, now = new Date(), by = "admin"): Promise<{ ok: true; message: string } | { ok: false; error: string; busy?: boolean }> {
   const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { id: true, status: true, renderRequestedAt: true } });
   if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
   if (row.status === "rendering" && row.renderRequestedAt && now.getTime() - row.renderRequestedAt.getTime() < RENDER_GIVE_UP_MINUTES * 60_000) {
     return { ok: true, message: "Rendu déjà en cours : la vidéo sera prête dans quelques minutes." };
   }
-  const notReady = await prepareRender(id, now);
+  const notReady = await prepareRender(id, now, by);
   if (notReady) return { ok: false, error: notReady };
   const launched = async () => {
     await prisma.marketingAnimation.update({ where: { id }, data: { status: "rendering", error: null, renderRequestedAt: now } });

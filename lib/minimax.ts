@@ -237,22 +237,31 @@ export type VoiceChoice = { voiceId?: string; speed?: number; language?: string 
 
 export async function generateSpeech(text: string, choice: VoiceChoice = {}): Promise<{ ok: true; bytes: Uint8Array; seconds: number | null; fellBack?: string } | { ok: false; error: string }> {
   if (!minimaxEnabled()) return { ok: false, error: "La clé MINIMAX_API_KEY n'est pas configurée sur Vercel." };
-  const configured = choice.voiceId?.trim() || process.env.MINIMAX_VOICE_ID?.trim() || DEFAULT_VOICE_ID;
+  // A brand that speaks another language never gets the platform's French voice by default.
+  const own = VOICE_BY_LANGUAGE[choice.language ?? "fr"];
+  const fallback = own ?? DEFAULT_VOICE_ID;
+  const configured = choice.voiceId?.trim() || own || process.env.MINIMAX_VOICE_ID?.trim() || DEFAULT_VOICE_ID;
   const opts = { speed: choice.speed ?? 1, boost: LANGUAGE_BOOST[choice.language ?? "fr"] ?? "auto" };
   const first = await speak(text, configured, opts);
   // Ben's rule (11/12): a voice that does not exist on the account falls back to the default one, never to no voice.
-  if (!first.ok && configured !== DEFAULT_VOICE_ID && /voice id/i.test(first.error)) {
-    const again = await speak(text, DEFAULT_VOICE_ID, opts);
+  if (!first.ok && configured !== fallback && /voice id/i.test(first.error)) {
+    const again = await speak(text, fallback, opts);
     return again.ok ? { ...again, fellBack: configured } : again;
   }
   return first;
 }
 
+/** The voice of a language other than French when the brand's charter names none (MiniMax's own system voices). */
+const VOICE_BY_LANGUAGE: Record<string, string> = { en: "English_expressive_narrator" };
+
+/** What the voice reads: an acronym stuck to a word is said apart (« CTFFactory » is read « CTF Factory »). Pure. */
+export const spoken = (text: string) => text.replace(/(\p{Lu}{2,})(\p{Lu}\p{Ll}+)/gu, "$1 $2");
+
 /** MiniMax's language boost for a brand's language (ISO 639-1). */
 const LANGUAGE_BOOST: Record<string, string> = { fr: "French", en: "English", es: "Spanish", pt: "Portuguese", de: "German", it: "Italian", ar: "Arabic" };
 
 async function speak(text: string, voiceId: string, opts: { speed: number; boost: string } = { speed: 1, boost: "French" }): Promise<{ ok: true; bytes: Uint8Array; seconds: number | null } | { ok: false; error: string }> {
-  const body = text.trim().slice(0, 3000);
+  const body = spoken(text).trim().slice(0, 3000);
   if (!body) return { ok: false, error: "Rien à lire." };
   try {
     const result = await call<{ data?: { audio?: string }; extra_info?: { audio_length?: number }; base_resp?: BaseResp }>(
