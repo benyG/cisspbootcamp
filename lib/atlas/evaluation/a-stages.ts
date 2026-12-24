@@ -91,15 +91,45 @@ export const STAGES: Record<string, FlowStage> = {
       { set: { paul: { x: -40 }, r: { x: 105 }, samuel: { say: "Plus rien ici" }, b1: gone }, wires: [{ from: "r", to: "s1", tone: "ok" }] },
     ],
   },
+  /** A tester at work: scan, one machine, then two, then three, evidence, report. */
   "test-intrusion": {
-    items: [person("t", "visitor", 45, { label: "Testeur" }), thing("a", "sheet", 88, 168, { state: "4" }), person("n", "nadege", 132, { flip: true }), thing("p", "door", 205), thing("s", "server", 285), person("c", "samuel", 365, { flip: true, label: "Contact" }), thing("l", "lens", 160, 150, { hidden: true }), thing("f", "folder", 285, 80, { hidden: true, state: "open" }), thing("rap", "sheet", 311, FLOOR, { hidden: true, state: "3", label: "Rapport" })],
+    items: [person("t", "visitor", 32, { label: "Testeur", state: "sit" }), thing("d", "desk", 84, FLOOR, { size: 0.76 }), thing("o", "laptop", 84, 172, { size: 0.8 }), thing("e", "console", 78, 122, { state: "$ mission|accord ?" }),
+      thing("a", "sheet", 176, 172, { state: "3", size: 0.8 }), person("n", "nadege", 212, { flip: true, state: "hold" }), person("c", "samuel", 430, { flip: true, label: "Contact" }),
+      thing("m1", "laptop", 186, FLOOR, { hidden: true, label: "Poste" }), thing("m2", "server", 250, FLOOR, { hidden: true, label: "Fichiers" }), thing("m3", "server", 310, FLOOR, { hidden: true, label: "Base" }),
+      ...[186, 250, 310].map((x, i) => thing(`b${i + 1}`, "bug", x, i ? 134 : 164, { hidden: true, size: 0.8 })), ...[186, 250, 310].map((x, i) => thing(`p${i + 1}`, "screen", x, i ? 130 : 160, { hidden: true, state: "ok", size: 0.45 })),
+      ...[186, 250, 310].map((x, i) => thing(`g${i + 1}`, "shield", x, i ? 128 : 158, { hidden: true, size: 0.7 })), thing("f", "folder", 132, FLOOR, { hidden: true, state: "open", size: 0.75, label: "Preuves" }), thing("r", "sheet", 132, FLOOR, { hidden: true, state: "4", size: 0.75, label: "Rapport" })],
     frames: [
-      { set: { n: { say: "Accord signé" } }, wires: [{ from: "n", to: "a", tone: "ok" }, { from: "a", to: "t", tone: "ok" }] },
-      { set: { n: { x: -40 }, a: { x: 35, y: FLOOR, label: "Accord" }, t: { x: 118 }, l: { hidden: false, x: 150, y: 150 } } },
-      { set: { t: { x: 122 }, l: { x: 163, y: 150, state: "bad" } }, wires: [{ from: "l", to: "p", tone: "bad" }] },
-      { set: { t: { x: 242, say: "Je m’arrête ici" }, l: gone, p: { state: "open" }, f: { hidden: false } }, wires: [{ from: "t", to: "s", tone: "bad" }] },
-      { set: { t: { x: 118 }, f: gone, rap: { hidden: false }, s: { x: 262 }, c: { say: "Tout est retiré ?" } } },
-      { set: { t: { x: 155, say: "Plus d’accès" }, p: { state: "no" }, rap: { state: "4" } } },
+      { set: { n: { say: "Accord signé" }, a: { state: "4" } }, wires: [{ from: "a", to: "t", tone: "ok" }] },
+      { set: { n: { x: -40 }, a: gone, e: { state: "$ découverte" } }, then: [
+        { set: { m1: { hidden: false }, e: { state: "$ découverte|1 poste" } }, wires: [{ from: "o", to: "m1" }] },
+        { set: { m2: { hidden: false }, m3: { hidden: false }, e: { state: "$ découverte|1 poste|2 serveurs" } }, wires: [{ from: "o", to: "m2" }, { from: "o", to: "m3" }] },
+      ] },
+      { set: { e: { state: "$ scan" } }, wires: [{ from: "o", to: "m1" }], then: [
+        { set: { e: { state: "$ scan|poste : lu" } }, wires: [{ from: "o", to: "m2" }] },
+        { set: { e: { state: "$ scan|fichiers : lu" } }, wires: [{ from: "o", to: "m3" }] },
+        { set: { e: { state: "$ scan|3 machines|!4 failles" }, m1: { state: "bad" } } },
+      ] },
+      { set: { e: { state: "$ essai" } }, wires: [{ from: "o", to: "m1", tone: "bad" }], then: [
+        { set: { e: { state: "$ essai|!poste : pris" }, b1: { hidden: false } }, wires: [{ from: "o", to: "m1", tone: "bad" }] },
+        { set: { e: { state: "$ rebond|!fichiers : pris" }, b2: { hidden: false }, m2: { state: "bad" } }, wires: [{ from: "o", to: "m1", tone: "bad" }, { from: "m1", to: "m2", tone: "bad" }] },
+        { set: { e: { state: "$ rebond|!base : prise" }, b3: { hidden: false }, m3: { state: "bad" } }, wires: [{ from: "o", to: "m1", tone: "bad" }, { from: "m1", to: "m2", tone: "bad" }, { from: "m2", to: "m3", tone: "bad" }] },
+        { set: { e: { state: "$ stop|limite écrite|3 machines" } } },
+      ] },
+      { set: { f: { hidden: false }, e: { state: "$ capture" }, p1: { hidden: false, y: 126 }, p2: { hidden: false, y: 96 }, p3: { hidden: false, y: 96 } }, then: [
+        { set: { p1: { x: 132, y: 172, hidden: true }, e: { state: "$ capture|1 sur 3" } } },
+        { set: { p2: { x: 132, y: 172, hidden: true }, e: { state: "$ capture|2 sur 3" } } },
+        { set: { p3: { x: 132, y: 172, hidden: true }, e: { state: "$ capture|3 sur 3|0 donnée lue" } } },
+      ] },
+      { set: { e: { state: "$ nettoyage" }, b3: gone, m3: { state: undefined } }, then: [
+        { set: { b2: gone, m2: { state: undefined } } },
+        { set: { b1: gone, m1: { state: undefined }, e: { state: "$ nettoyage|0 trace" } } },
+        { set: { f: gone, r: { hidden: false }, c: { x: 370, state: "hold" }, e: { state: "$ rapport|4 constats" } } },
+        { set: { r: { x: 346, y: 162, label: undefined }, e: { state: "$ rapport|remis" }, c: { say: "Merci, je corrige" } } },
+      ] },
+      { set: { r: gone, g1: { hidden: false }, g2: { hidden: false }, g3: { hidden: false }, m1: { state: "open" }, m2: { state: "ok" }, m3: { state: "ok" }, e: { state: "$ nouvel essai" } }, then: [
+        { set: { e: { state: "$ nouvel essai|poste : fermé" }, c: { state: undefined } }, wires: [{ from: "o", to: "m1", tone: "ok" }] },
+        { set: { e: { state: "$ nouvel essai|0 accès|constat clos" } } },
+      ] },
     ],
   },
   "simulation-attaque": {

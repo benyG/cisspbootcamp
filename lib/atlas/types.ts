@@ -72,7 +72,7 @@ export type StageItem = {
   id: string;
   prop: "person" | "door" | "mantrap" | "server" | "router" | "app" | "laptop" | "phone" | "key" | "card" | "ticket" | "folder" | "sheet" | "vault" | "camera" | "clock" | "cloud" | "account" | "desk" | "robot" | "coins" | "flame"
     | "wall" | "envelope" | "disk" | "shield" | "book" | "bug" | "building" | "truck" | "parcel" | "scales" | "gauge" | "padlock" | "tape" | "shredder" | "antenna" | "lens" | "battery" | "generator" | "extinguisher" | "chip" | "seal" | "siren" | "chart" | "screen" | "machine" | "block" | "code"
-    | "fence" | "lamp" | "aircon" | "usb" | "quantum" | "switch" | "satellite";
+    | "fence" | "lamp" | "aircon" | "usb" | "quantum" | "switch" | "satellite" | "console";
   who?: Who;
   flip?: boolean;
   size?: number;
@@ -83,13 +83,17 @@ export type StageItem = {
 
 export type Wire = { from: string; to: string; tone?: "ok" | "bad" };
 
-/** One moment: only what changes since the previous one. A bubble lasts one frame. */
-export type Frame = { title: string; text: string; set?: Record<string, Look>; wires?: Wire[] };
+/** One gesture: only what changes since the previous one. A bubble lasts one gesture. */
+export type Beat = { set?: Record<string, Look>; wires?: Wire[] };
+
+/** One moment, with its words. `then`: gestures that follow by themselves while the same words stay. */
+export type Moves = Beat & { then?: Beat[] };
+export type Frame = Moves & { title: string; text: string };
 
 export type StageCase = { name: string; items: StageItem[]; frames: Frame[]; lesson?: string };
 
 /** The picture above a sequence: one frame per step, the words are the steps'. */
-export type FlowStage = { items: StageItem[]; frames: Pick<Frame, "set" | "wires">[] };
+export type FlowStage = { items: StageItem[]; frames: Moves[] };
 
 /** What moves on a sheet whose diagram is only a table. */
 export type Illustration = { kind: "stage"; cases: StageCase[] } | { kind: "factors" } | { kind: "strength" }

@@ -159,6 +159,7 @@ export const PICTURES: Record<string, Illustration> = {
   ] },
 
   "hierarchie-documents": { kind: "widget", floor, name: "documents", title: "Reconnaissez le document à sa première phrase" },
+  "ecosysteme-risque": { kind: "widget", floor, name: "ecosysteme", title: "Suivez les flèches, de la menace jusqu’au contrôle" },
   "analyse-risques": { kind: "widget", floor, name: "matrice", title: "Placez le risque, puis ajoutez une mesure" },
   "calcul-pertes": { kind: "widget", floor, name: "calcul", title: "Réglez les chiffres, la parade vaut-elle son prix ?" },
 

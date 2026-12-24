@@ -30,7 +30,7 @@ Dans `links`, écrire `"tls"` pour une notion du même domaine, `"reseau/tls"` p
 
 ## Écrire « Allons dans les détails »
 
-Chaque notion a cette partie, juste avant « À vous de décider ». Elle est repliée : le visiteur l'ouvre s'il veut le niveau technique.
+Chaque notion a cette partie, juste avant « À retenir » : on voit les détails, puis on clôture avec ce qu'il faut retenir. Elle est repliée : le visiteur l'ouvre s'il veut le niveau technique.
 
 1. `points` : au moins quatre explications techniques, une idée chacune.
 2. `specimen` : un objet réel lu ligne par ligne (une commande, un jeton, une ligne de journal). Un `code` s'affiche tel quel. Noms et adresses inventés : `tamarin.example`.
@@ -56,6 +56,11 @@ Chaque notion a une illustration qui bouge, même quand elle a un tableau de com
 2. Notion avec un tableau : une entrée dans `PICTURES`, une situation par onglet.
 3. Placer les objets sur la scène (400 sur 230, le sol à 203), puis écrire les images. Une image dit seulement ce qui change depuis la précédente.
 4. Garder les bulles sous 24 signes.
+5. Montrer le métier tel qu'il se fait, pas une image détournée. Un test d'intrusion, c'est une personne à son ordinateur, un scan, trois machines compromises, des preuves et un rapport. Ce n'est pas une porte que l'on ouvre.
+
+Pour enchaîner plusieurs gestes pendant une même étape, les mettre dans `then: [...]` : ils se jouent l'un après l'autre, toutes les 1,5 seconde. Pas de `then` dans la première image.
+
+Pour montrer ce qu'une personne voit à l'écran, l'objet `console` affiche trois lignes de 15 signes, séparées par `|`. Une ligne qui commence par `$` est une commande, par `!` une alerte.
 
 Les personnages, les objets et leurs états sont dans `components/atlas/stage.tsx` et `props.tsx`.
 
