@@ -108,7 +108,7 @@ export async function measureMissionCost(missionId: string): Promise<ReturnType<
   return missionCost([
     { what: "Rédaction du scénario (IA, jetons facturés)", usd: calls.length ? ai : null },
     { what: "Plans et voix MiniMax (aucun pour une autre marque)", usd: 0 },
-    { what: "Rendu MP4 (GitHub Actions) et stockage (Vercel Blob), non mesurés", usd: null },
+    { what: "Rendu MP4 (machine Vercel) et stockage (Vercel Blob), non mesurés", usd: null },
   ]);
 }
 
@@ -125,7 +125,7 @@ export function renderCostEstimate(storyboard?: string | null): ReturnType<typeo
   return missionCost([
     { what: "Plans et voix MiniMax : aucun (ni clip ni voix off pour une autre marque)", usd: 0 },
     ...(freeToCode ? [{ what: `Code de ${freeToCode} scène${freeToCode > 1 ? "s" : ""} libre${freeToCode > 1 ? "s" : ""} écrit par Claude au rendu : facturé à la mission, mesuré à l'appel`, usd: null }] : []),
-    { what: "Minutes du rendu (GitHub Actions, 2 à 5 minutes de navigateur), non mesurées", usd: null },
+    { what: "Minutes du rendu (machine Vercel, 1 à 5 minutes, prises sur le quota du compte), non mesurées", usd: null },
     { what: "Stockage du MP4 et du PDF (Vercel Blob), non mesuré", usd: null },
   ]);
 }
@@ -360,7 +360,7 @@ export async function renderMission(input: { missionId: string; acceptCost: bool
   const estimate = renderCostEstimate(animation.storyboard);
   const view = await missionView(row, now);
   if (!input.acceptCost) {
-    return { ok: true, rendered: false, estimate, mission: view, message: "Rien n'est lancé. Coût du rendu : inconnu (minutes GitHub Actions et stockage non mesurés), aucun appel MiniMax. Pour lancer le rendu, rappelez mission_render avec accept_cost: true." };
+    return { ok: true, rendered: false, estimate, mission: view, message: "Rien n'est lancé. Coût du rendu : inconnu (minutes de la machine Vercel et stockage non mesurés), aucun appel MiniMax. Pour lancer le rendu, rappelez mission_render avec accept_cost: true." };
   }
   // The checks again, on what is stored now: the kit's files and the figures on screen.
   const kit = brandKitSchema.safeParse(row.brandKit);

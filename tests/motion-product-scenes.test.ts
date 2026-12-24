@@ -203,6 +203,23 @@ describe("drawing a brand world", () => {
     for (const op of r.log) if (Array.isArray(op) && op[0] === "scale") expect((op as number[])[1]).toBeGreaterThan(0);
   });
 
+  it("keeps a real mission's texts whole, and shows the address when a long signature takes the footer", () => {
+    const base = worldKit();
+    const kit = { ...base, domain: "ctffactory.example.test/ctf/new", signature: "CTFFactory — Services ExamBoot inc. ".repeat(3).trim(), world: { ...base.world!, signature: true } };
+    const b = normalizeStoryboard([
+      HOOK,
+      raw({ type: "fan", seconds: 5, title: "Choose your exercise format", items: ["Web challenge", "Crypto challenge", "Forensics challenge"], rows: ["Training", "Competition", "Assessment"], caption: "Standalone or connected, multi-step scenarios" }),
+      raw({ type: "story", seconds: 6, title: "Scenario Builder (AI)", text: "A coherent fictional world with connected systems, characters and clues.", items: ["Incident responder", "Threat hunter"], rows: ["Read the suspicious message", "Follow the clue to a connected system", "Explain how the intrusion happened"] }),
+      { ...CTA, url: "ctffactory.example.test/ctf/new" },
+    ], "ctffactory.example.test/ctf/new", { text: CTA.text, button: CTA.button })!;
+    for (const format of ["vertical", "square", "portrait", "landscape"] as const) {
+      const texts = record(kit, { ...b, seed: 7 }, format).log.filter((op) => Array.isArray(op) && op[0] === "fillText").map((op) => String((op as unknown[])[1]));
+      expect(texts.filter((t) => t.endsWith("…")), format).toEqual([]);
+      expect(texts, format).toContain("ctffactory.example.test/ctf/new");
+      expect(texts, format).toContain("Follow the clue to a connected system");
+    }
+  });
+
   it("draws without a mascot or logos loaded (the files are optional)", () => {
     const kit = motionKitFromBrand(world, { external: true, profile });
     for (const b of boards()) expect(() => record(kit, b, "vertical")).not.toThrow();
