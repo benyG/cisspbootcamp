@@ -118,7 +118,7 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
         <form action={saveRetentionAction} className="mt-3 flex flex-wrap items-end gap-3 text-sm">
           <label>Utilisé nulle part<br /><input name="unusedDays" type="number" required min={1} max={RETENTION_DAYS_MAX} defaultValue={retention.unusedDays} className="w-20 rounded border border-line px-2 py-1" /> jours</label>
           <label>Après la publication sur les réseaux<br /><input name="postedDays" type="number" required min={1} max={RETENTION_DAYS_MAX} defaultValue={retention.postedDays} className="w-20 rounded border border-line px-2 py-1" /> jours</label>
-          <button className="rounded-lg border border-line px-4 py-2 font-semibold">Enregistrer</button>
+          <SubmitButton className="rounded-lg border border-line px-4 py-2 font-semibold">Enregistrer</SubmitButton>
         </form>
       </section>
     </main>
