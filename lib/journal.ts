@@ -5,6 +5,7 @@
  */
 
 export const JOURNAL_LABELS: Record<string, string> = {
+  studio_media_expired: "Fichier du studio supprimé (durée de conservation)",
   scanner_submitted: "Analyse de profil remplie",
   sales_message_drafted: "Message de relance rédigé",
   diagnosis_sent: "Message de relance envoyé",

@@ -15,6 +15,7 @@ import { VideoPanel } from "@/components/admin/marketing/VideoPanel";
 import { WriterPicker } from "@/components/admin/marketing/WriterPicker";
 import { loadWriterSettings } from "@/lib/ai/writer";
 import { examBootEnabled } from "@/lib/examboot/client";
+import { expiryNotes } from "@/lib/studio/media-retention-server";
 import { cockpit, cohortFacts, followupSegments, libraryWithResults, marketingCohorts, postResults, recentPosts } from "@/lib/marketing/data";
 import { MEDIA, type Media } from "@/lib/marketing/attribution";
 import { WhatWorks } from "@/components/admin/marketing/WhatWorks";
@@ -81,6 +82,7 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
     onPublications ? linkedinStatus() : null,
     onPublications ? postResults(kind) : null,
   ]);
+  const expiry = library ? await expiryNotes() : () => null;
   const balance = recent ? editorialBalance(recent, kind, line.pillars) : null;
   const tabHref = (t: MarketingTab) => `/admin/marketing?cohorte=${selected.id}${t === "cohorte" ? "" : `&onglet=${t}`}`;
   const fmt = (d: Date) => d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
@@ -212,9 +214,9 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
                   {(p.publishedAt || p.linkedinUrn) && <MediaPicker postId={p.id} initial={(p.media as Media | null) ?? null} />}
                   <form action={deletePost}><input type="hidden" name="postId" value={p.id} /><SubmitButton className={ghost} aria-label="Supprimer"><Trash2 className="size-4" aria-hidden />Supprimer</SubmitButton></form>
                 </div>
-                {imageGeneratorReady() && <ImagePanel postId={p.id} kind={kind} size={canvasLabel(p.channel)} defaults={imageDefaults(p.visualBrief)} initial={p.images.map((i) => ({ id: i.id, headline: i.headline, createdAt: i.createdAt.toISOString() }))} />}
+                {imageGeneratorReady() && <ImagePanel postId={p.id} kind={kind} size={canvasLabel(p.channel)} defaults={imageDefaults(p.visualBrief)} initial={p.images.map((i) => ({ id: i.id, headline: i.headline, createdAt: i.createdAt.toISOString(), expiry: expiry(i.imagePathname) }))} />}
                 <AnimationPanel postId={p.id} treatments={treatmentsOf(p.video)} footageAvailable={minimaxEnabled()} finalAvailable={headlessRenderEnabled()} defaultFormat={formatForChannel(p.channel)} initial={p.animations.map((a) => ({ id: a.id, title: a.title, status: a.status, ready: Boolean(a.blobPathname), auto: Boolean(a.autoRender) && a.status === "draft" }))} />
-                {p.channel === "tiktok" && minimaxEnabled() && <VideoPanel postId={p.id} defaultPrompt={openingPrompt(p.video)} images={p.images.map((i) => ({ id: i.id, headline: i.headline }))} initial={p.videos.map((v) => ({ id: v.id, status: v.status, error: v.error, prompt: v.prompt, ready: Boolean(v.blobPathname), createdAt: v.createdAt.toISOString() }))} />}
+                {p.channel === "tiktok" && minimaxEnabled() && <VideoPanel postId={p.id} defaultPrompt={openingPrompt(p.video)} images={p.images.map((i) => ({ id: i.id, headline: i.headline }))} initial={p.videos.map((v) => ({ id: v.id, status: v.status, error: v.error, prompt: v.prompt, ready: Boolean(v.blobPathname), createdAt: v.createdAt.toISOString(), expiry: expiry(v.blobPathname) }))} />}
                   </aside>
                 </div> };
             })} />

@@ -35,6 +35,8 @@ export const maxDuration = 60;
 
 /** An hourly job runs on the first tick after its lease ends: a little under an hour, so a late tick does not push it out. */
 const HOURLY_MS = 55 * 60_000;
+/** Same idea for a daily job. */
+const DAILY_MS = 23.5 * 3_600_000;
 export const dynamic = "force-dynamic";
 
 /**
@@ -98,6 +100,8 @@ export async function GET(request: NextRequest) {
   // The integration watch: the Santé checks once an hour, an e-mail to Ben on any failure. Never stopped: it writes only to Ben.
   // Vercel's daily pass always runs it: when the GitHub tick is missing, it is the only one left to e-mail Ben (lot 7a).
   if (source === "vercel" || (await hourly("health"))) after(() => kickCron(`${base}/api/cron/health`, env.CRON_SECRET));
+  // Once a day, the studio's files whose time has come (direction, 23/12/2026). Never stopped: it is what bounds the storage.
+  if ((await acquireLease("daily:media", "tick", DAILY_MS).catch(() => ({ ok: false as const }))).ok) after(() => kickCron(`${base}/api/cron/media`, env.CRON_SECRET));
   // The week's cycle (AI, lot 4): written on Monday when missing, then measured; once an hour is enough.
   if (automationRuns(g, "cycle") && (await hourly("cycle"))) after(() => kickCron(`${base}/api/cron/cycle`, env.CRON_SECRET));
   return NextResponse.json({ source, stopped: g.stopped, bookingReminders: reminders, holds, tests, resultReminders, sessionReminders, videos, cohorts, personalReminders, replays, evaluations, iaInvites, iaReminders, balanceReminders, mondayReport, playbooks, scheduledPosts, receipts, adminReminders, conversations, morningDigest });

@@ -66,8 +66,9 @@ export async function setTestThreshold(value: unknown): Promise<OpResult> {
 
 // --- Generated media (MiniMax, billed) ------------------------------------------
 
-export type ImageRow = { id: number; headline: string; createdAt: string };
-export type VideoRow = { id: number; status: string; error: string | null; prompt: string; ready: boolean; createdAt: string };
+/** expiry: when the file goes, or why it stays (lib/studio/media-retention-server.ts). */
+export type ImageRow = { id: number; headline: string; createdAt: string; expiry?: string | null };
+export type VideoRow = { id: number; status: string; error: string | null; prompt: string; ready: boolean; createdAt: string; expiry?: string | null };
 
 export async function postImages(postId: number): Promise<ImageRow[]> {
   const rows = await prisma.marketingImage.findMany({ where: { postId }, orderBy: { createdAt: "desc" }, take: 12 });
