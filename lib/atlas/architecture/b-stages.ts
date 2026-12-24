@@ -1,3 +1,4 @@
+import { seat, terminal } from "../seat";
 import type { FlowStage, Illustration, Look, StageItem, Who } from "../types";
 
 /** Domain 3, rooms "machines" and "chantier", on the little theatre (400 by 230, floor at 203). */
@@ -30,12 +31,12 @@ export const PICTURES: Record<string, Illustration> = {
         { title: "Le site tombe, seul", text: "L’intrus reprend le site. Le filtre ne laisse passer que les demandes prévues, et la base alerte.", set: { p: { x: 38 }, a: { state: "bad" }, w: { state: "ok" } }, wires: [{ from: "a", to: "w", tone: "bad" }] },
       ] },
     { name: "La grappe partagée", lesson: "On garde la vitesse au cœur, et le contrôle à l’entrée et au stockage.",
-      items: [person("i", "idriss", 38), thing("e", "door", 110, FLOOR, { label: "Accès" }), thing("n1", "server", 190, FLOOR, { size: 0.8 }), thing("n2", "server", 232, FLOOR, { size: 0.8, label: "Calcul" }), thing("n3", "server", 274, FLOOR, { size: 0.8 }), thing("d", "vault", 350, FLOOR, { label: "Projets" }), thing("k", "clock", 232, 105, { hidden: true, state: "2", label: "2 h au plus" }), thing("z", "siren", 232, 105, { hidden: true, state: "on" })],
+      items: [...seat("i", "idriss", "left"), terminal("c", "left", "$ connexion"), thing("e", "server", 160, FLOOR, { label: "Nœud d’accès" }), ...[222, 256, 290].map((x, k) => thing(`n${k + 1}`, "server", x, FLOOR, { size: 0.75, ...(k === 1 && { label: "Calcul" }) })), thing("d", "disk", 356, FLOOR, { label: "Projets" }), thing("k", "clock", 256, 105, { hidden: true, state: "2", label: "2 h au plus" }), thing("z", "siren", 256, 105, { hidden: true, state: "on" })],
       frames: [
-        { title: "Une seule entrée", text: "Idriss se connecte à la zone d’accès. Il ne joint jamais un nœud de calcul directement.", set: { e: { state: "open" }, i: { say: "Mon calcul de nuit" } }, wires: [{ from: "i", to: "e", tone: "ok" }] },
-        { title: "Le travail part, avec une limite", text: "La grappe lui donne trois machines pour deux heures. Aucun agent ne ralentit le calcul.", set: { n1: { state: "ok" }, n2: { state: "ok" }, n3: { state: "ok" }, k: { hidden: false } }, wires: [{ from: "e", to: "n1", tone: "ok" }] },
-        { title: "Il ne lit que son projet", text: "Le stockage applique les droits de chacun. Le dossier de la recherche lui reste fermé.", set: { d: { state: undefined } }, wires: [{ from: "n3", to: "d", tone: "ok" }] },
-        { title: "Un compte volé se remarque", text: "Un travail inconnu veut tourner toute la semaine. La limite l’arrête, et la consommation déclenche l’alerte.", set: { k: gone, z: { hidden: false }, n1: { state: "bad" }, n2: { state: "off" }, n3: { state: "off" }, i: { say: "Ce n’est pas moi" } }, wires: [{ from: "z", to: "n1", tone: "bad" }] },
+        { title: "Une seule entrée", text: "Idriss se connecte à la zone d’accès. Il ne joint jamais un nœud de calcul directement.", set: { c: { state: "$ connexion|Idriss : entré" }, e: { state: "ok" } }, wires: [{ from: "i-o", to: "e", tone: "ok" }] },
+        { title: "Le travail part, avec une limite", text: "La grappe lui donne trois machines pour deux heures. Aucun agent ne ralentit le calcul.", set: { c: { state: "$ lancer calcul|3 nœuds, 2 h" } }, wires: [{ from: "i-o", to: "e", tone: "ok" }], then: [{ set: { n1: { state: "ok" }, n2: { state: "ok" }, n3: { state: "ok" }, k: { hidden: false }, c: { state: "$ lancer calcul|3 nœuds, 2 h|en cours" } }, wires: [{ from: "e", to: "n1", tone: "ok" }] }] },
+        { title: "Il ne lit que son projet", text: "Le stockage applique les droits de chacun. Le dossier de la recherche lui reste fermé.", set: { c: { state: "$ lire|projet : oui" } }, wires: [{ from: "n3", to: "d", tone: "ok" }], then: [{ set: { c: { state: "$ lire|projet : oui|!recherche : non" } } }] },
+        { title: "Un compte volé se remarque", text: "Un travail inconnu veut tourner toute la semaine. La limite l’arrête, et la consommation déclenche l’alerte.", set: { k: gone, n1: { state: "bad" }, n2: { state: "bad" }, n3: { state: "bad" }, c: { state: "$ travaux|!inconnu : 7 j" } }, then: [{ set: { z: { hidden: false }, n1: { state: "off" }, n2: { state: "off" }, n3: { state: "off" }, c: { state: "$ travaux|!inconnu : 7 j|arrêté" } } }] },
       ] },
   ] },
   "modeles-cloud": widget("cloud", "Choisissez la formule, voyez ce qui vous reste"),

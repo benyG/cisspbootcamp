@@ -150,8 +150,8 @@ export const PICTURES: Record<string, Illustration> = {
       frames: [
         { title: "La même alerte", text: "Même heure, même intrus. Mais le contrat dit qui appeler, et ce qui peut être fait sans demander.", set: { s: { state: "bad" }, p: { say: "Alerte critique" } }, wires: [{ from: "d", to: "s", tone: "bad" }] },
         { title: "Oumar décroche", text: "Un numéro d’astreinte, une réponse en quelques minutes. Les faits, la gravité, une proposition.", set: { oumar: { x: 215, say: "Isolez-le" }, k: { state: "3", label: "2 h 52" } }, wires: [{ from: "p", to: "oumar", tone: "ok" }] },
-        { title: "Le serveur est isolé", text: "Le prestataire agit avec un compte à son nom, par la porte que la maison a ouverte. Tout est noté chez nous.", set: { b: gone, w: { hidden: false }, p: { say: "C’est fait" } }, wires: [{ from: "s", to: "w", tone: "ok" }] },
-        { title: "Nadège décide de la suite", text: "Prévenir l’autorité, informer les adhérents, rouvrir : aucune ligne du contrat ne confie cela à un tiers.", set: { nadege: { x: 380 }, d: { x: 325 }, w: { x: 270 }, oumar: { x: 200, say: "À vous de décider" }, k: { state: "4", label: "3 h 30" } } },
+        { title: "Le serveur est isolé", text: "Le prestataire agit avec un compte à son nom, par la porte que la maison a ouverte. Tout est noté chez nous.", set: { b: { x: 335, y: 134 }, w: { hidden: false }, p: { say: "C’est fait" } }, wires: [{ from: "s", to: "w", tone: "ok" }] },
+        { title: "Nadège décide de la suite", text: "Prévenir l’autorité, informer les adhérents, rouvrir : aucune ligne du contrat ne confie cela à un tiers.", set: { nadege: { x: 380 }, d: { x: 325 }, b: { x: 325 }, w: { x: 270 }, oumar: { x: 200, say: "À vous de décider" }, k: { state: "4", label: "3 h 30" } } },
       ] },
   ] },
 };
@@ -177,7 +177,7 @@ export const STAGES: Record<string, FlowStage> = {
       { set: { a: gone, r: { x: 225 }, i: { hidden: false }, l: { hidden: false } }, wires: [{ from: "r", to: "i" }, { from: "r", to: "l" }, { from: "r", to: "pc" }] },
       { set: { i: gone, l: gone, e1: { x: 135, y: 140 }, e2: { x: 160, y: 118 }, e3: { x: 135, y: 96 }, r: { x: 215, say: "Un seul cas" } } },
       { set: { e1: gone, e2: gone, e3: gone, oumar: { x: 60 }, r: { x: 235, say: "Je coupe ce poste ?" } } },
-      { set: { oumar: { say: "Oui" }, w: { hidden: false }, pc: { state: undefined } }, wires: [{ from: "r", to: "w", tone: "ok" }] },
+      { set: { oumar: { say: "Oui" }, w: { hidden: false }, pc: { label: "Poste isolé" } }, wires: [{ from: "r", to: "w", tone: "ok" }] },
       { set: { j: { hidden: false }, f: { state: "open" }, r: { x: 215 } }, wires: [{ from: "r", to: "f", tone: "ok" }] },
     ],
   },

@@ -72,7 +72,7 @@ export type StageItem = {
   id: string;
   prop: "person" | "door" | "mantrap" | "server" | "router" | "app" | "laptop" | "phone" | "key" | "card" | "ticket" | "folder" | "sheet" | "vault" | "camera" | "clock" | "cloud" | "account" | "desk" | "robot" | "coins" | "flame"
     | "wall" | "envelope" | "disk" | "shield" | "book" | "bug" | "building" | "truck" | "parcel" | "scales" | "gauge" | "padlock" | "tape" | "shredder" | "antenna" | "lens" | "battery" | "generator" | "extinguisher" | "chip" | "seal" | "siren" | "chart" | "screen" | "machine" | "block" | "code"
-    | "fence" | "lamp" | "aircon" | "usb" | "quantum" | "switch" | "satellite" | "console";
+    | "fence" | "lamp" | "aircon" | "usb" | "quantum" | "switch" | "satellite" | "console" | "border";
   who?: Who;
   flip?: boolean;
   size?: number;

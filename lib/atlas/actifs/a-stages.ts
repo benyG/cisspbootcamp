@@ -1,3 +1,4 @@
+import { seat, terminal } from "../seat";
 import type { FlowStage, Illustration, Look, StageItem, Who } from "../types";
 
 /** Domain 2, first half, on the little theatre: 400 by 230, the floor at 203. */
@@ -59,14 +60,28 @@ export const STAGES: Record<string, FlowStage> = {
   },
 
   "cycle-donnee": {
-    items: [person("m", "member", 32), thing("v", "vault", 118, FLOOR, { label: "Coffre" }), person("a", "awa", 188), thing("c", "building", 292, FLOOR, { label: "Clinique" }), thing("ar", "vault", 360, 100, { size: 0.75, label: "Archives" }), thing("b", "shredder", 360, FLOOR, { label: "Broyeur" }), person("f", "fatou", 440), thing("d", "folder", 72, 150, { state: undefined }), thing("e", "envelope", 232, 130, { hidden: true, state: "lock" })],
+    items: [...seat("m", "member", "left"), person("a", "awa", 32, { state: "sit", hidden: true }), person("f", "fatou", 32, { state: "sit", hidden: true }), terminal("e", "left", "$ formulaire"),
+      thing("b", "disk", 178, FLOOR, { hidden: true, label: "Base" }), thing("p", "padlock", 178, 146, { hidden: true, size: 0.7 }), thing("t", "tape", 238, FLOOR, { hidden: true, label: "Sauvegarde" }), thing("ar", "disk", 298, FLOOR, { hidden: true, state: "off", label: "Archive" }), thing("q", "padlock", 298, 146, { hidden: true, size: 0.7 }),
+      thing("c", "building", 362, FLOOR, { hidden: true, size: 0.8, label: "Clinique" }), thing("v", "envelope", 210, 110, { hidden: true, state: "lock" }), thing("d", "sheet", 178, 96, { hidden: true, size: 0.6, state: "3" }), thing("pr", "seal", 238, 120, { hidden: true, label: "Preuve gardée" })],
     frames: [
-      { set: { m: { state: "hold", say: "Voici ma demande" } } },
-      { set: { m: { x: -40 }, v: { state: "open" }, d: { x: 118, y: 190 } } },
-      { set: { v: { state: "shut" }, d: { x: 228, y: 172, state: "open" }, a: { state: "hold", say: "Je mets à jour" } } },
-      { set: { e: { hidden: false, x: 292, y: 108 } }, wires: [{ from: "a", to: "c", tone: "ok" }] },
-      { set: { a: { x: 440 }, ar: { state: "open" }, d: { x: 360, y: 92, state: undefined } } },
-      { set: { ar: { state: "shut" }, d: gone, e: gone, b: { state: "on" }, f: { x: 195, say: "Copies comprises" } }, wires: [{ from: "c", to: "b", tone: "bad" }, { from: "ar", to: "b", tone: "bad" }] },
+      { set: { e: { state: "$ formulaire|nom, soin, date|Confidentiel" } } },
+      { set: { b: { hidden: false }, d: { hidden: false, y: 150 }, e: { state: "$ enregistrer" } }, wires: [{ from: "m-o", to: "b", tone: "ok" }], then: [
+        { set: { d: gone, p: { hidden: false }, e: { state: "$ enregistrer|chiffrée" } } },
+        { set: { t: { hidden: false }, e: { state: "$ enregistrer|chiffrée|copie faite" } }, wires: [{ from: "b", to: "t", tone: "ok" }] },
+      ] },
+      { set: { m: gone, a: { hidden: false }, e: { state: "$ dossier 114|adresse : ?" } }, wires: [{ from: "b", to: "m-o", tone: "ok" }], then: [
+        { set: { e: { state: "$ dossier 114|adresse : juste" } }, wires: [{ from: "m-o", to: "b", tone: "ok" }] },
+      ] },
+      { set: { c: { hidden: false }, v: { hidden: false }, e: { state: "$ envoi chiffré|à la clinique" } }, then: [
+        { set: { v: { x: 356, y: 118 }, e: { state: "$ envoi chiffré|à la clinique|reçu" } } },
+      ] },
+      { set: { v: gone, c: gone, ar: { hidden: false, state: undefined }, e: { state: "$ archiver|dossier clos" } }, wires: [{ from: "b", to: "ar", tone: "ok" }], then: [
+        { set: { q: { hidden: false }, e: { state: "$ archiver|accès : 2 noms|fin : 2036" } } },
+      ] },
+      { set: { a: gone, f: { hidden: false }, p: gone, b: { state: "off" }, e: { state: "$ détruire|base : fait" } }, then: [
+        { set: { t: gone, e: { state: "$ détruire|base : fait|copie : fait" } } },
+        { set: { q: gone, ar: { state: "off" }, pr: { hidden: false }, e: { state: "$ détruire|archive : fait|3 sur 3" } } },
+      ] },
     ],
   },
 

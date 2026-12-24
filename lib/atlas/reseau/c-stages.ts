@@ -1,3 +1,4 @@
+import { seat, terminal } from "../seat";
 import type { FlowStage, Illustration, Look, StageItem, Who } from "../types";
 
 /** Domain 4, rooms equipements and liaisons, on the little theatre (400 by 230, floor at 203). */
@@ -60,20 +61,25 @@ export const PICTURES: Record<string, Illustration> = {
         { title: "Le compromis courant", text: "Tout passe par le tunnel, sauf une courte liste de services connus. Et le poste porte ses propres protections.", set: { pc: { state: undefined }, g: { state: "50" }, awa: { say: "Liste courte" } }, wires: [{ from: "pc", to: "s", tone: "ok" }, { from: "pc", to: "net", tone: "ok" }] },
       ] },
     { name: "VPN, puis ZTNA", lesson: "Le VPN ouvre un réseau, le ZTNA ouvre une application.",
-      items: [person("awa", "awa", 40), thing("pc", "laptop", 105, FLOOR, { label: "Son poste" }), thing("g", "door", 205, FLOOR, { label: "VPN", state: "open" }), thing("a", "server", 340, 64, { size: 0.7, label: "Dossiers" }), thing("b", "server", 340, 134, { size: 0.7, label: "Paie" }), thing("c", "server", 340, FLOOR, { size: 0.7, label: "Sauvegardes" }), thing("bug", "bug", 105, 150, { hidden: true, size: 0.8 })],
+      items: [...seat("awa", "awa", "left"), terminal("e", "left", "$ VPN"), thing("g", "server", 196, FLOOR, { label: "Passerelle VPN" }), thing("z", "app", 196, FLOOR, { hidden: true, label: "Service ZTNA" }), thing("a", "server", 340, 64, { size: 0.7, label: "Dossiers" }), thing("b", "server", 340, 134, { size: 0.7, label: "Paie" }), thing("c", "server", 340, FLOOR, { size: 0.7, label: "Sauvegardes" }), thing("bug", "bug", 112, 148, { hidden: true, size: 0.7 })],
       frames: [
-        { title: "Awa veut un dossier", text: "Le VPN l’authentifie et la pose dans le réseau interne. Elle utilise une application, trois serveurs sont à portée.", set: { awa: { say: "Un seul dossier" } }, wires: [{ from: "pc", to: "g", tone: "ok" }, { from: "g", to: "a", tone: "ok" }, { from: "g", to: "b" }, { from: "g", to: "c" }] },
-        { title: "Son poste est infecté", text: "Le programme malveillant emprunte le même chemin. Il essaie tout ce que le réseau lui montre.", set: { bug: { hidden: false }, pc: { state: "bad" } }, wires: [{ from: "pc", to: "g", tone: "bad" }, { from: "g", to: "a", tone: "bad" }, { from: "g", to: "b", tone: "bad" }, { from: "g", to: "c", tone: "bad" }] },
-        { title: "La même scène avec le ZTNA", text: "Un service vérifie Awa et l’état du poste, puis la relie à l’application des dossiers. Le reste ne lui répond pas.", set: { bug: gone, pc: { state: undefined }, g: { label: "ZTNA" } }, wires: [{ from: "pc", to: "g", tone: "ok" }, { from: "g", to: "a", tone: "ok" }] },
-        { title: "Le poste cesse d’être conforme", text: "L’accès se ferme en cours de session. Le dégât possible se limitait à une application.", set: { bug: { hidden: false }, pc: { state: "bad" }, g: { state: undefined }, awa: { say: "J’appelle Oumar" } }, wires: [{ from: "pc", to: "g", tone: "bad" }] },
+        { title: "Awa veut un dossier", text: "Le VPN l’authentifie et la pose dans le réseau interne. Elle utilise une application, trois serveurs sont à portée.", set: { e: { state: "$ VPN|Awa : oui|3 serveurs vus" } }, wires: [{ from: "awa-o", to: "g", tone: "ok" }, { from: "g", to: "a", tone: "ok" }, { from: "g", to: "b" }, { from: "g", to: "c" }] },
+        { title: "Son poste est infecté", text: "Le programme malveillant emprunte le même chemin. Il essaie tout ce que le réseau lui montre.", set: { bug: { hidden: false }, "awa-o": { state: "bad" }, e: { state: "$ balayage|!3 serveurs vus" } }, wires: [{ from: "awa-o", to: "g", tone: "bad" }, { from: "g", to: "a", tone: "bad" }, { from: "g", to: "b", tone: "bad" }, { from: "g", to: "c", tone: "bad" }] },
+        { title: "La même scène avec le ZTNA", text: "Un service vérifie Awa et l’état du poste, puis la relie à l’application des dossiers. Le reste ne lui répond pas.", set: { bug: gone, "awa-o": { state: undefined }, g: gone, z: { hidden: false }, e: { state: "$ ZTNA|Awa : oui|poste : sain" } }, wires: [{ from: "awa-o", to: "z", tone: "ok" }], then: [{ set: { z: { state: "open" }, e: { state: "$ ZTNA|dossiers : oui|le reste : rien" } }, wires: [{ from: "awa-o", to: "z", tone: "ok" }, { from: "z", to: "a", tone: "ok" }] }] },
+        { title: "Le poste cesse d’être conforme", text: "L’accès se ferme en cours de session. Le dégât possible se limitait à une application.", set: { bug: { hidden: false }, "awa-o": { state: "bad" }, z: { state: undefined }, e: { state: "$ ZTNA|!poste : infecté|accès fermé" } }, wires: [{ from: "awa-o", to: "z", tone: "bad" }] },
       ] },
     { name: "Le bastion", lesson: "Un seul passage, un compte par personne, une trace.",
-      items: [person("p", "courier", 40), thing("m", "phone", 95, FLOOR, { hidden: true, state: "ring", size: 0.8 }), thing("b", "door", 184, FLOOR, { label: "Bastion" }), thing("c", "camera", 240, 90), thing("s", "server", 300, FLOOR, { label: "Serveur 12" }), thing("l", "sheet", 365, FLOOR, { state: "0", label: "Journal" })],
+      items: [...seat("p", "courier", "left"), terminal("e", "left", "$ demande", { y: 116 }), thing("m", "phone", 144, FLOOR, { hidden: true, state: "ring", size: 0.7 }), thing("b", "server", 190, FLOOR, { label: "Bastion" }), thing("s", "server", 270, FLOOR, { label: "Serveur 12" }), thing("n", "server", 346, FLOOR, { label: "Serveur 13" }), terminal("j", "right", "$ journal", { x: 216, y: 116, label: "Enregistré par le bastion" })],
       frames: [
-        { title: "Le prestataire arrive à l’heure dite", text: "Son accès est ouvert pour deux heures, à la suite d’une demande approuvée.", set: { p: { say: "J’ai rendez-vous" } } },
-        { title: "Il prouve deux choses", text: "Son compte personnel, puis un second facteur. Le mot de passe de l’équipe ne sort jamais.", set: { m: { hidden: false } }, wires: [{ from: "p", to: "b" }] },
-        { title: "Il travaille, et cela s’écrit", text: "Le bastion ouvre la session vers le serveur 12, et vers lui seul. Les commandes sont enregistrées.", set: { m: gone, p: { x: 115 }, b: { state: "open" }, c: { state: "on" }, l: { state: "3" } }, wires: [{ from: "b", to: "s", tone: "ok" }, { from: "s", to: "l" }] },
-        { title: "Deux heures plus tard", text: "La porte se referme toute seule. En cas de doute, on relit qui a fait quoi.", set: { p: { x: 40, say: "Terminé" }, b: { state: undefined }, c: { state: undefined }, l: { state: "4" } } },
+        { title: "Le prestataire arrive à l’heure dite", text: "Son accès est ouvert pour deux heures, à la suite d’une demande approuvée.", set: { e: { state: "$ demande|14 h à 16 h|approuvée" } } },
+        { title: "Il prouve deux choses", text: "Son compte personnel, puis un second facteur. Le mot de passe de l’équipe ne sort jamais.", set: { e: { state: "$ ssh bastion|son compte : ok" } }, wires: [{ from: "p-o", to: "b" }], then: [
+          { set: { m: { hidden: false }, e: { state: "$ ssh bastion|son compte : ok|2e facteur ?" } }, wires: [{ from: "p-o", to: "b" }] },
+          { set: { m: gone, e: { state: "$ ssh bastion|entré" }, j: { state: "$ journal|14:02 entrée" } }, wires: [{ from: "p-o", to: "b", tone: "ok" }] },
+        ] },
+        { title: "Il travaille, et cela s’écrit", text: "Le bastion ouvre la session vers le serveur 12, et vers lui seul. Les commandes sont enregistrées.", set: { e: { state: "$ serveur 12|relance l’appli" }, j: { state: "$ journal|14:02 entrée|14:05 relancer" } }, wires: [{ from: "p-o", to: "b", tone: "ok" }, { from: "b", to: "s", tone: "ok" }], then: [
+          { set: { e: { state: "$ serveur 13|!hors demande" }, j: { state: "$ journal|14:05 relancer|!14:09 srv 13" } }, wires: [{ from: "p-o", to: "b", tone: "bad" }] },
+        ] },
+        { title: "Deux heures plus tard", text: "La session se ferme toute seule. En cas de doute, on relit qui a fait quoi.", set: { e: { state: "$ ssh bastion|session fermée" }, j: { state: "$ journal|!14:09 srv 13|16:00 fermé" } } },
       ] },
     { name: "Le bureau virtuel", lesson: "La donnée ne voyage pas, tant que le presse-papiers reste fermé.",
       items: [person("idriss", "idriss", 40), thing("pc", "laptop", 110, FLOOR, { label: "Chez Idriss" }), thing("v", "screen", 260, 130, { label: "Bureau, au siège" }), thing("f", "folder", 350, FLOOR, { state: "open", label: "Paie" }), person("x", "thief", 440, { flip: true })],
@@ -162,14 +168,23 @@ export const STAGES: Record<string, FlowStage> = {
     ],
   },
   "connexion-tiers": {
-    items: [person("theo", "theo", 45), person("p", "visitor", 430, { flip: true }), thing("b", "building", 335, FLOOR, { label: "Laboratoire" }), thing("n", "sheet", 130, FLOOR, { state: "1", label: "Besoin" }), thing("lens", "lens", 262, FLOOR, { hidden: true, state: "ok" }), thing("isa", "sheet", 215, FLOOR, { hidden: true, state: "4", label: "ISA" }), thing("d", "door", 220, FLOOR, { hidden: true, size: 0.8, label: "Extranet" }), thing("a", "server", 125, FLOOR, { hidden: true, label: "Résultats" }), thing("c", "camera", 220, 90, { hidden: true, state: "on" }), thing("k", "clock", 330, 92, { hidden: true, state: "12", label: "Chaque année" })],
+    items: [...seat("theo", "theo", "left"), terminal("e", "left", "$ besoin"), person("p", "visitor", 430, { flip: true }), thing("b", "building", 335, FLOOR, { label: "Laboratoire" }), thing("n", "sheet", 162, FLOOR, { state: "1", label: "Besoin" }), thing("lens", "lens", 262, FLOOR, { hidden: true, state: "ok" }), thing("isa", "sheet", 220, FLOOR, { hidden: true, state: "4", label: "ISA" }), thing("d", "wall", 240, FLOOR, { hidden: true, size: 0.8, label: "Filtre" }), thing("a", "server", 172, FLOOR, { hidden: true, label: "Extranet" }), thing("k", "clock", 330, 92, { hidden: true, state: "12", label: "Chaque année" })],
     frames: [
-      { set: { theo: { say: "Pour quoi faire ?" } } },
-      { set: { lens: { hidden: false }, theo: { say: "Comment font-ils ?" } }, wires: [{ from: "lens", to: "b" }] },
-      { set: { lens: gone, n: { state: "4", label: "MOU" }, isa: { hidden: false }, b: { x: 355 }, p: { x: 280, say: "Je signe" } } },
-      { set: { n: gone, isa: gone, p: { x: 430 }, b: { x: 335 }, a: { hidden: false }, d: { hidden: false, state: "open" } }, wires: [{ from: "b", to: "d", tone: "ok" }, { from: "d", to: "a", tone: "ok" }] },
-      { set: { c: { hidden: false }, k: { hidden: false }, theo: { say: "Encore utile ?" } }, wires: [{ from: "b", to: "d", tone: "ok" }, { from: "d", to: "a", tone: "ok" }] },
-      { set: { c: gone, k: gone, d: { state: undefined, label: "Fermé" }, theo: { say: "Tout part ce soir" } } },
+      { set: { e: { state: "$ besoin|résultats|jusqu’en 2028" }, n: { state: "3" } } },
+      { set: { lens: { hidden: false }, e: { state: "$ questionnaire|sauvegardes ?" } }, wires: [{ from: "lens", to: "b" }], then: [{ set: { e: { state: "$ questionnaire|sauvegardes ?|sous-traitant ?" } }, wires: [{ from: "lens", to: "b" }] }] },
+      { set: { lens: gone, n: { state: "4", label: "MOU" }, isa: { hidden: false }, b: { x: 355 }, p: { x: 280, say: "Je signe" }, e: { state: "$ accords|MOU, ISA" } } },
+      { set: { n: gone, isa: gone, p: { x: 430 }, b: { x: 335 }, a: { hidden: false }, e: { state: "$ extranet|1 application" } }, then: [
+        { set: { d: { hidden: false }, e: { state: "$ filtre|labo, port 443|reste : fermé" } } },
+        { set: { e: { state: "$ lien chiffré|4 comptes|à leur nom" }, d: { state: "ok" } }, wires: [{ from: "b", to: "d", tone: "ok" }, { from: "d", to: "a", tone: "ok" }] },
+      ] },
+      { set: { e: { state: "$ accès du mois|212 lus" } }, wires: [{ from: "b", to: "d", tone: "ok" }, { from: "d", to: "a", tone: "ok" }], then: [
+        { set: { e: { state: "$ accès du mois|212 lus|!1 à minuit" } }, wires: [{ from: "b", to: "d", tone: "ok" }, { from: "d", to: "a", tone: "ok" }] },
+        { set: { k: { hidden: false }, e: { state: "$ revue|encore utile ?" } }, wires: [{ from: "b", to: "d", tone: "ok" }, { from: "d", to: "a", tone: "ok" }] },
+      ] },
+      { set: { k: gone, d: { state: undefined }, e: { state: "$ couper|lien : fermé" } }, then: [
+        { set: { d: gone, e: { state: "$ couper|règles : ôtées|comptes : clos" } } },
+        { set: { a: { state: "off" }, e: { state: "$ couper|matériel rendu|tout est parti" } } },
+      ] },
     ],
   },
 };

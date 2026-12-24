@@ -1,3 +1,4 @@
+import { seat, seated, terminal } from "./seat";
 import type { FlowStage, Illustration, Look, StageItem, Who } from "./types";
 
 /**
@@ -98,7 +99,7 @@ export const ACCESS_ILLUSTRATIONS: Record<string, Illustration> = {
         { title: "Connectée, et notée", text: "La borne ouvre le passage, puis envoie le début et la fin de la session sur un autre port, le 1813.", set: { ap: { state: "on" }, l: { state: "open" }, j: { hidden: false, state: "3" } }, wires: [{ from: "l", to: "ap", tone: "ok" }, { from: "ap", to: "j", tone: "ok" }] },
       ] },
     { name: "TACACS+ : le routeur", lesson: "Une question par commande : c’est ce qui permet de dire oui à l’une et non à l’autre.",
-      items: [person("adm", "admin", 46), thing("r", "router", 190, FLOOR, { label: "Routeur" }), thing("s", "server", 340, FLOOR, { label: "TACACS+" }), thing("j", "sheet", 268, 112, { size: 0.8, state: "0" })],
+      items: [person("adm", "admin", 46), thing("r", "switch", 190, FLOOR, { label: "Routeur" }), thing("s", "server", 340, FLOOR, { label: "TACACS+" }), thing("j", "sheet", 268, 112, { size: 0.8, state: "0" })],
       frames: [
         { title: "D’abord, qui êtes-vous ?", text: "L’authentification est un échange à part. Le corps du message est brouillé en entier, pas seulement le mot de passe.", set: { adm: { say: "Je suis Paul" } }, wires: [{ from: "adm", to: "r" }, { from: "r", to: "s" }] },
         { title: "« show interfaces »", text: "Le routeur demande : Paul a-t-il droit à cette commande ? Oui.", set: { adm: { say: "show interfaces" }, r: { state: "on" }, j: { state: "1" } }, wires: [{ from: "r", to: "s" }, { from: "s", to: "r", tone: "ok" }] },
@@ -174,35 +175,43 @@ export const ACCESS_ILLUSTRATIONS: Record<string, Illustration> = {
         { title: "Deuxième porte", text: "Un second contrôle, souvent biométrique, puis elle passe. Le suiveur est resté dehors.", set: { m: { state: "out" }, s: { x: 330, state: "walk" }, c: { x: 110, say: "Et moi ?" } } },
       ] },
     { name: "L’incendie", lesson: "La vie des personnes passe avant les biens, toujours.",
-      items: [thing("f", "flame", 60), person("awa", "awa", 130), person("i", "idriss", 170), thing("d", "door", 228), thing("s", "vault", 362, FLOOR, { label: "Serveurs" })],
+      items: [thing("f", "flame", 60), person("awa", "awa", 130), person("i", "idriss", 170), thing("d", "door", 228), thing("s", "vault", 150, FLOOR, { label: "Serveurs", hidden: true })],
       frames: [
         { title: "L’alarme sonne", text: "Le courant peut être coupé. Que font les serrures électriques ?", set: { awa: { say: "On sort !" } } },
         { title: "Fail-safe : la porte se libère", text: "Sur une voie d’évacuation, la serrure s’ouvre quand le courant manque. Tout le monde sort.", set: { d: { state: "open" }, awa: { x: 276, state: "walk" }, i: { x: 308, state: "walk" } } },
-        { title: "Fail-secure : le coffre reste fermé", text: "Une serrure qui reste verrouillée sans courant convient à un local où personne n’est enfermé. Et la sortie de l’intérieur doit toujours rester possible.", set: { awa: { x: 430 }, i: { x: 440 }, s: { say: "Fermé" } } },
+        { title: "Fail-secure : le coffre reste fermé", text: "Une serrure qui reste verrouillée sans courant convient à un local où personne n’est enfermé. Et la sortie de l’intérieur doit toujours rester possible.", set: { awa: { x: 430 }, i: { x: 440 }, d: { state: undefined }, s: { hidden: false, say: "Fermé" } } },
       ] },
   ] },
 
   "attaques-identite": { kind: "stage", cases: [
     { name: "Force brute", lesson: "Un compte, mille essais : très visible.",
-      items: [person("t", "thief", 60), thing("c", "account", 300, 140, { label: "Awa", size: 1.6 })],
+      items: [...seat("t", "thief", "left"), terminal("e", "left", "$ liste, awa"), thing("s", "app", 200, FLOOR, { label: "Connexion" }), thing("c", "account", 280, FLOOR, { label: "Awa", size: 1.3 }), thing("p", "phone", 340, FLOOR, { hidden: true, label: "Second facteur" }), terminal("j", "right", "$ journal", { label: "Vu par la défense" })],
       frames: [
-        { title: "Un seul compte, tous les essais", text: "L’outil déroule une liste de mots de passe sur le compte d’Awa.", set: { t: { say: "123456 ?" }, c: { state: "try" } }, wires: [{ from: "t", to: "c", tone: "bad" }] },
-        { title: "Il insiste", text: "Des centaines d’échecs sur le même nom, en quelques minutes : le journal se remplit.", set: { t: { say: "azerty ? tamarin ?" } }, wires: [{ from: "t", to: "c", tone: "bad" }] },
-        { title: "Ce qui l’arrête", text: "Un délai qui s’allonge à chaque échec, et un second facteur. Le verrouillage marche aussi, mais il permet à l’intrus de bloquer Awa.", set: { c: { state: "ok", say: "Attendez 10 min" } } },
+        { title: "Un seul compte, tous les essais", text: "L’outil déroule une liste de mots de passe sur le compte d’Awa.", set: { e: { state: "$ liste, awa|123456 : non" }, c: { state: "try" }, j: { state: "$ journal|awa : 1 échec" } }, wires: [{ from: "t-o", to: "s", tone: "bad" }, { from: "s", to: "c", tone: "bad" }] },
+        { title: "Il insiste", text: "Des centaines d’échecs sur le même nom, en quelques minutes : le journal se remplit.", set: { e: { state: "$ liste, awa|123456 : non|azerty : non" }, j: { state: "$ journal|awa : 2 échecs" } }, wires: [{ from: "t-o", to: "s", tone: "bad" }, { from: "s", to: "c", tone: "bad" }], then: [
+          { set: { e: { state: "$ liste, awa|azerty : non|tamarin : non" }, j: { state: "$ journal|!awa : 90 fois" } }, wires: [{ from: "t-o", to: "s", tone: "bad" }, { from: "s", to: "c", tone: "bad" }] },
+          { set: { e: { state: "$ liste, awa|tamarin : non|soleil : non" }, j: { state: "$ journal|!awa : 90 fois|!awa : 412 fois" } }, wires: [{ from: "t-o", to: "s", tone: "bad" }, { from: "s", to: "c", tone: "bad" }] },
+        ] },
+        { title: "Ce qui l’arrête", text: "Un délai qui s’allonge à chaque échec, et un second facteur. Le verrouillage marche aussi, mais il permet à l’intrus de bloquer Awa.", set: { e: { state: "$ liste, awa|attendre 10 min" }, j: { state: "$ journal|délai : actif" }, c: { state: "ok" } }, then: [
+          { set: { p: { hidden: false, state: "ring" }, e: { state: "$ liste, awa|attendre 10 min|!2e preuve ?" }, j: { state: "$ journal|délai : actif|alerte envoyée" } }, wires: [{ from: "c", to: "p", tone: "ok" }] },
+        ] },
       ] },
     { name: "Pulvérisation", lesson: "Mille comptes, un essai chacun : invisible si l’on regarde compte par compte.",
-      items: [person("t", "thief", 60), ...TILES],
+      items: [...seat("t", "thief", "left"), terminal("e", "left", "$ 1 mot, 8 noms"), ...TILES.map((c) => ({ ...c, y: c.y + 46 }))],
       frames: [
-        { title: "Un mot de passe, choisi avec soin", text: "« Tamarin2026! » respecte toutes les règles. Quelqu’un l’a sûrement choisi.", set: { t: { say: "Tamarin2026!" } } },
-        { title: "Un essai par personne", text: "Il l’essaie une fois sur chaque compte. Aucun n’atteint la limite de cinq échecs.", set: tiles(["try", "try", "try", "try", "try", "try", "try", "try"]), wires: [{ from: "t", to: "c0", tone: "bad" }, { from: "t", to: "c4", tone: "bad" }] },
-        { title: "Un compte cède", text: "Sept échecs, une réussite. Compte par compte, il n’y a rien à signaler.", set: { ...tiles(["", "", "", "", "", "bad", "", ""]), t: { say: "Un seul suffit" } } },
-        { title: "Ce qui l’arrête", text: "Une liste de mots de passe interdits, un second facteur, et une alerte sur le total des échecs, tous comptes confondus.", set: tiles(Array(8).fill("ok")) },
+        { title: "Un mot de passe, choisi avec soin", text: "« Tamarin2026! » respecte toutes les règles. Quelqu’un l’a sûrement choisi.", set: { e: { state: "$ 1 mot, 8 noms|Tamarin2026!" } } },
+        { title: "Un essai par personne", text: "Il l’essaie une fois sur chaque compte. Aucun n’atteint la limite de cinq échecs.", set: { ...tiles(["try", "try"]), e: { state: "$ 1 mot, 8 noms|awa : non|idriss : non" } }, wires: [{ from: "t-o", to: "c0", tone: "bad" }, { from: "t-o", to: "c1", tone: "bad" }], then: [
+          { set: { ...tiles(["try", "try", "try", "try", "try"]), e: { state: "$ 1 mot, 8 noms|mariam : non|lina : non" } }, wires: [{ from: "t-o", to: "c2", tone: "bad" }, { from: "t-o", to: "c3", tone: "bad" }, { from: "t-o", to: "c4", tone: "bad" }] },
+          { set: { ...tiles(["try", "try", "try", "try", "try", "try", "try", "try"]), e: { state: "$ 1 mot, 8 noms|8 essais|1 par compte" } } },
+        ] },
+        { title: "Un compte cède", text: "Sept échecs, une réussite. Compte par compte, il n’y a rien à signaler.", set: { ...tiles(["", "", "", "", "", "bad", "", ""]), e: { state: "$ résultat|7 échecs|!paul : entré" } }, wires: [{ from: "t-o", to: "c5", tone: "bad" }] },
+        { title: "Ce qui l’arrête", text: "Une liste de mots de passe interdits, un second facteur, et une alerte sur le total des échecs, tous comptes confondus.", set: { ...tiles(Array(8).fill("ok")), e: { state: "$ 1 mot, 8 noms|!2e preuve ?|!alerte : total" } } },
       ] },
     { name: "Réutilisation", lesson: "Credential stuffing : la fuite d’un autre devient la vôtre.",
-      items: [person("t", "thief", 60), thing("s", "server", 160, FLOOR, { label: "Boutique" }), thing("p", "sheet", 160, 125, { hidden: true, size: 0.8, state: "4" }), thing("a", "app", 330, 140, { label: "Mutuelle" })],
+      items: [...seat("t", "thief", "left"), thing("s", "server", 160, FLOOR, { label: "Boutique" }), thing("p", "sheet", 160, 125, { hidden: true, size: 0.8, state: "4" }), thing("a", "app", 330, 140, { label: "Mutuelle" })],
       frames: [
         { title: "Une boutique en ligne est piratée", text: "Rien à voir avec la mutuelle. Des couples adresse et mot de passe circulent.", set: { s: { state: "bad" }, p: { hidden: false } } },
-        { title: "Il rejoue chaque couple ailleurs", text: "Awa utilisait le même mot de passe aux deux endroits. Le premier essai est le bon.", set: { p: { x: 250, y: 100 }, a: { state: "bad" }, t: { say: "Même mot de passe ?" } }, wires: [{ from: "t", to: "a", tone: "bad" }] },
+        { title: "Il rejoue chaque couple ailleurs", text: "Awa utilisait le même mot de passe aux deux endroits. Le premier essai est le bon.", set: { p: { x: 250, y: 100 }, a: { state: "bad" }, t: { say: "Même mot de passe ?" } }, wires: [{ from: "t-o", to: "a", tone: "bad" }] },
         { title: "Ce qui l’arrête", text: "Un mot de passe unique par site, donc un gestionnaire. Et un second facteur, qui ne se trouve pas dans la fuite.", set: { a: { state: "lock", say: "Et la clé ?" } } },
       ] },
     { name: "Hameçonnage", lesson: "Le code est bon, l’heure est bonne, le site est faux.",
@@ -214,36 +223,40 @@ export const ACCESS_ILLUSTRATIONS: Record<string, Illustration> = {
         { title: "Ce qui l’arrête", text: "Une clé d’accès signe pour une adresse précise. Sur le faux site, il n’y a rien à signer.", set: { t: gone, f: { y: 150, say: "Aucune clé ici" }, a: { state: "lock" } }, wires: [{ from: "awa", to: "f", tone: "bad" }] },
       ] },
     { name: "Fatigue MFA", lesson: "Quand la technique tient, on attaque la patience.",
-      items: [person("t", "thief", 50), thing("s", "server", 170, FLOOR, { label: "Connexion" }), thing("p", "phone", 280, 160), person("awa", "awa", 340, { flip: true })],
+      items: [...seat("t", "thief", "left"), thing("s", "server", 170, FLOOR, { label: "Connexion" }), thing("p", "phone", 280, 160), person("awa", "awa", 340, { flip: true })],
       frames: [
-        { title: "Il a déjà le mot de passe", text: "Il ne lui manque que l’accord d’Awa sur son téléphone.", wires: [{ from: "t", to: "s", tone: "bad" }] },
+        { title: "Il a déjà le mot de passe", text: "Il ne lui manque que l’accord d’Awa sur son téléphone.", wires: [{ from: "t-o", to: "s", tone: "bad" }] },
         { title: "Minuit, trente demandes", text: "Le téléphone sonne sans arrêt. Parfois, un faux technicien appelle pour dire d’accepter.", set: { p: { state: "ring" }, awa: { say: "Encore ?!" } }, wires: [{ from: "s", to: "p", tone: "bad" }] },
         { title: "Elle appuie sur « oui »", text: "Pour que cela s’arrête. L’intrus est entré.", set: { p: { state: "bad" }, s: { state: "bad" }, t: { say: "Enfin" } } },
         { title: "Ce qui l’arrête", text: "Recopier un nombre affiché à l’écran de connexion : Awa ne le voit pas, puisqu’elle ne se connecte pas. Mieux encore : une clé d’accès.", set: { p: { state: "ring", say: "Quel nombre ?" }, s: { state: "ok" } } },
       ] },
     { name: "Pass-the-hash", lesson: "L’empreinte du mot de passe vaut le mot de passe.",
-      items: [person("t", "thief", 45), thing("l", "laptop", 120, FLOOR, { label: "Poste" }), thing("k", "key", 120, 145, { hidden: true }), thing("s1", "server", 250, FLOOR, { label: "Fichiers" }), thing("s2", "server", 345, FLOOR, { label: "Domaine" })],
+      items: [...seat("t", "thief", "left"), terminal("e", "left", "$ poste pris"), thing("l", "laptop", 172, FLOOR, { label: "Poste" }), thing("k", "key", 172, 150, { hidden: true }), thing("s1", "server", 254, FLOOR, { label: "Fichiers" }), thing("s2", "server", 345, FLOOR, { label: "Domaine" })],
       frames: [
-        { title: "Un poste ordinaire est compromis", text: "Un administrateur s’y est connecté ce matin pour dépanner. Son empreinte est restée en mémoire.", set: { l: { state: "bad" } } },
-        { title: "Il ne cherche pas le mot de passe", text: "Le protocole NTLM demande seulement de prouver qu’on a l’empreinte. Il l’a.", set: { k: { hidden: false, state: "bad" }, t: { say: "Pas besoin de casser" } } },
-        { title: "De machine en machine", text: "La même empreinte ouvre le serveur suivant, puis celui d’après. C’est le déplacement latéral.", set: { k: { x: 300, y: 110 }, s1: { state: "bad" }, s2: { state: "bad" } }, wires: [{ from: "l", to: "s1", tone: "bad" }, { from: "s1", to: "s2", tone: "bad" }] },
-        { title: "Ce qui l’arrête", text: "Un compte d’administration du domaine ne se connecte jamais sur un poste ordinaire. On isole aussi les secrets en mémoire et on réduit NTLM.", set: { k: gone, s1: { state: "ok" }, s2: { state: "ok" }, l: { state: "bad" } } },
+        { title: "Un poste ordinaire est compromis", text: "Un administrateur s’y est connecté ce matin pour dépanner. Son empreinte est restée en mémoire.", set: { l: { state: "bad" } }, wires: [{ from: "t-o", to: "l", tone: "bad" }] },
+        { title: "Il ne cherche pas le mot de passe", text: "Le protocole NTLM demande seulement de prouver qu’on a l’empreinte. Il l’a.", set: { k: { hidden: false, state: "bad" }, e: { state: "$ lire mémoire|!empreinte admin" } }, wires: [{ from: "t-o", to: "l", tone: "bad" }] },
+        { title: "De machine en machine", text: "La même empreinte ouvre le serveur suivant, puis celui d’après. C’est le déplacement latéral.", set: { k: { x: 254, y: 125 }, s1: { state: "bad" }, e: { state: "$ rejouer|!fichiers : ok" } }, wires: [{ from: "l", to: "s1", tone: "bad" }], then: [
+          { set: { k: { x: 345 }, s2: { state: "bad" }, e: { state: "$ rejouer|!fichiers : ok|!domaine : ok" } }, wires: [{ from: "l", to: "s1", tone: "bad" }, { from: "s1", to: "s2", tone: "bad" }] },
+        ] },
+        { title: "Ce qui l’arrête", text: "Un compte d’administration du domaine ne se connecte jamais sur un poste ordinaire. On isole aussi les secrets en mémoire et on réduit NTLM.", set: { k: gone, s1: { state: "ok" }, s2: { state: "ok" }, l: { state: "bad" }, e: { state: "$ lire mémoire|rien d’utile" } } },
       ] },
     { name: "Kerberoasting", lesson: "Le ticket est légitime. C’est ce qu’on en fait, hors ligne, qui ne l’est pas.",
-      items: [person("t", "thief", 45), thing("kdc", "server", 180, FLOOR, { label: "KDC" }), thing("tk", "ticket", 180, 118, { hidden: true }), thing("r", "robot", 330, FLOOR, { label: "svc-sauvegarde" }), thing("l", "laptop", 105, FLOOR, { hidden: true })],
+      items: [...seat("t", "thief", "left"), terminal("e", "left", "$ ticket"), thing("kdc", "server", 200, FLOOR, { label: "KDC" }), thing("tk", "ticket", 200, 118, { hidden: true }), thing("r", "robot", 330, FLOOR, { label: "svc-sauvegarde" })],
       frames: [
-        { title: "Une demande tout à fait normale", text: "Avec un compte banal, il demande un ticket pour le service de sauvegarde. Le KDC n’a pas de raison de dire non.", set: { t: { say: "Un ticket, svp" } }, wires: [{ from: "t", to: "kdc" }] },
-        { title: "Il l’emporte chez lui", text: "Une partie du ticket est chiffrée avec la clé du compte de service, tirée de son mot de passe.", set: { tk: { hidden: false, x: 105, y: 140 }, l: { hidden: false } } },
-        { title: "Il devine sans bruit", text: "Des milliards d’essais sur sa propre machine. Aucun échec dans vos journaux.", set: { tk: { state: "bad" }, r: { state: "bad" }, t: { say: "Backup2019 !" } } },
-        { title: "Ce qui l’arrête", text: "Un secret long, aléatoire et renouvelé par le système (compte de service géré), un chiffrement AES, et une alerte sur les demandes de tickets en série.", set: { r: { state: "ok" }, tk: gone, l: gone } },
+        { title: "Une demande tout à fait normale", text: "Avec un compte banal, il demande un ticket pour le service de sauvegarde. Le KDC n’a pas de raison de dire non.", set: { e: { state: "$ ticket|svc-sauvegarde" }, tk: { hidden: false } }, wires: [{ from: "t-o", to: "kdc" }] },
+        { title: "Il l’emporte chez lui", text: "Une partie du ticket est chiffrée avec la clé du compte de service, tirée de son mot de passe.", set: { tk: { x: 146, y: 196 }, e: { state: "$ ticket|enregistré" } } },
+        { title: "Il devine sans bruit", text: "Des milliards d’essais sur sa propre machine. Aucun échec dans vos journaux.", set: { e: { state: "$ casser|Backup18 : non" } }, then: [
+          { set: { tk: { state: "bad" }, r: { state: "bad" }, e: { state: "$ casser|Backup18 : non|!Backup19 : ok" } } },
+        ] },
+        { title: "Ce qui l’arrête", text: "Un secret long, aléatoire et renouvelé par le système (compte de service géré), un chiffrement AES, et une alerte sur les demandes de tickets en série.", set: { r: { state: "ok" }, tk: gone, e: { state: "$ casser|clé aléatoire|aucun résultat" } } },
       ] },
     { name: "Golden ticket", lesson: "Celui qui tient la clé du guichet imprime ses propres billets.",
-      items: [person("t", "thief", 50), thing("kdc", "server", 160, FLOOR, { label: "KDC" }), thing("k", "key", 160, 118, { hidden: true }), thing("tk", "ticket", 60, 78, { hidden: true }), ...APPS],
+      items: [...seat("t", "thief", "left"), terminal("e", "left", "$ KDC"), thing("kdc", "server", 190, FLOOR, { label: "KDC" }), thing("k", "key", 190, 118, { hidden: true }), thing("tk", "ticket", 200, 78, { hidden: true }), ...APPS],
       frames: [
-        { title: "Le contrôleur est tombé", text: "L’intrus en extrait la clé du compte krbtgt : celle qui protège tous les TGT.", set: { kdc: { state: "bad" }, k: { hidden: false, state: "bad" } }, wires: [{ from: "t", to: "kdc", tone: "bad" }] },
-        { title: "Il fabrique son carnet", text: "Un TGT au nom de n’importe qui, avec n’importe quels groupes, valable dix ans s’il le souhaite.", set: { k: { x: 100, y: 130 }, tk: { hidden: false }, t: { say: "Directeur, 10 ans" } } },
+        { title: "Le contrôleur est tombé", text: "L’intrus en extrait la clé du compte krbtgt : celle qui protège tous les TGT.", set: { kdc: { state: "bad" }, k: { hidden: false, state: "bad" }, e: { state: "$ KDC|!clé krbtgt" } }, wires: [{ from: "t-o", to: "kdc", tone: "bad" }] },
+        { title: "Il fabrique son carnet", text: "Un TGT au nom de n’importe qui, avec n’importe quels groupes, valable dix ans s’il le souhaite.", set: { tk: { hidden: false }, e: { state: "$ créer un TGT|directeur|10 ans" } } },
         { title: "Toutes les portes le croient", text: "Le ticket est chiffré avec la bonne clé. Changer le mot de passe des victimes ne sert à rien.", set: every("bad"), wires: [{ from: "tk", to: "a1", tone: "bad" }, { from: "tk", to: "a2", tone: "bad" }, { from: "tk", to: "a3", tone: "bad" }] },
-        { title: "Ce qui l’arrête", text: "Renouveler la clé krbtgt deux fois, à plus de dix heures d’écart : l’ancienne reste valable jusqu’au second changement. Et surtout, protéger les contrôleurs comme le coffre de la maison.", set: { ...every("lock"), kdc: { state: "ok" }, tk: { state: "bad" }, k: gone } },
+        { title: "Ce qui l’arrête", text: "Renouveler la clé krbtgt deux fois, à plus de dix heures d’écart : l’ancienne reste valable jusqu’au second changement. Et surtout, protéger les contrôleurs comme le coffre de la maison.", set: { ...every("lock"), kdc: { state: "ok" }, tk: { state: "bad" }, k: gone, e: { state: "$ rejouer|!clé inconnue" } } },
       ] },
   ] },
 };
@@ -251,17 +264,28 @@ export const ACCESS_ILLUSTRATIONS: Record<string, Illustration> = {
 /** The picture above a sequence of steps: as many frames as steps. */
 export const ACCESS_FLOW_STAGES: Record<string, FlowStage> = {
   iaaa: {
-    items: [person("awa", "awa", 45), thing("dk", "desk", 130), person("g", "guard", 130, { y: 168, flip: true }), thing("b", "card", 82, 150, { hidden: true }), thing("d", "door", 235), thing("f", "folder", 330, FLOOR), thing("j", "sheet", 368, 118, { state: "0", label: "Registre" })],
+    items: [...seat("awa", "awa", "left"), terminal("e", "left", "$ connexion"), thing("s", "server", 180, FLOOR, { label: "Connexion" }), thing("p", "phone", 140, FLOOR, { hidden: true, size: 0.8 }), thing("f", "app", 248, FLOOR, { label: "Dossiers" }),
+      ...seat("sam", "samuel", "right", { hidden: true }), terminal("j", "right", "$ journal", { hidden: true, label: "Journal" })],
     frames: [
-      { set: { awa: { say: "Je suis Awa" } } },
-      { set: { b: { hidden: false }, g: { say: "Badge et code : exact" } } },
-      { set: { b: gone, d: { state: "open", say: "Lire : oui" }, awa: { x: 275, state: "walk" }, f: { state: "open" } } },
-      { set: { awa: { state: "stand" }, j: { state: "3" } }, wires: [{ from: "f", to: "j", tone: "ok" }] },
-      { set: { awa: { x: 275 }, j: { state: "4", say: "Awa, 9 h 12, lecture" } } },
+      { set: { e: { state: "$ connexion|nom : awa" } }, wires: [{ from: "awa-o", to: "s" }] },
+      { set: { e: { state: "$ connexion|code : ******" } }, wires: [{ from: "awa-o", to: "s" }], then: [
+        { set: { p: { hidden: false, state: "ring" }, e: { state: "$ connexion|code : ******|votre téléphone" } }, wires: [{ from: "s", to: "p" }] },
+        { set: { p: { state: undefined }, s: { state: "ok" }, e: { state: "$ connexion|preuve : ok" } }, wires: [{ from: "p", to: "s", tone: "ok" }] },
+      ] },
+      { set: { p: gone, e: { state: "$ mes droits|lire : oui" }, f: { state: "open" } }, wires: [{ from: "s", to: "f", tone: "ok" }], then: [
+        { set: { e: { state: "$ mes droits|lire : oui|!effacer : non" } }, wires: [{ from: "s", to: "f", tone: "ok" }] },
+      ] },
+      { set: { j: { hidden: false }, e: { state: "$ dossier 114|ouvert" } }, then: [
+        { set: { j: { state: "$ journal|9:12 awa lit" } }, wires: [{ from: "f", to: "j", tone: "ok" }] },
+        { set: { j: { state: "$ journal|9:12 awa lit|9:14 awa lit" } }, wires: [{ from: "f", to: "j", tone: "ok" }] },
+      ] },
+      { set: { ...seated("sam", true), j: { state: "$ qui ? 9:12", label: undefined } }, then: [
+        { set: { j: { state: "$ qui ? 9:12|awa, connectée|a lu le 114" } } },
+      ] },
     ],
   },
   "verification-identite": {
-    items: [person("awa", "awa", 50), thing("p", "sheet", 130, 150, { state: "0" }), thing("ci", "card", 86, 185), thing("dk", "desk", 220), person("m", "mariam", 220, { y: 168, flip: true }), thing("so", "server", 338, FLOOR, { label: "Source officielle" }), thing("k", "key", 220, 150, { hidden: true }), thing("cam", "camera", 160, 50, { state: "off" })],
+    items: [person("awa", "awa", 50), thing("p", "sheet", 130, 150, { state: "0" }), thing("ci", "card", 86, 185), thing("dk", "desk", 220), person("m", "mariam", 220, { y: 168, flip: true }), thing("so", "server", 338, FLOOR, { label: "Source officielle" }), thing("k", "key", 220, 150, { hidden: true }), thing("cam", "camera", 84, 62, { state: "off" })],
     frames: [
       { set: { p: { state: "3" }, m: { say: "Quelle Awa ?" } } },
       { set: { ci: { x: 292, y: 170 }, so: { say: "Carte valide" } }, wires: [{ from: "ci", to: "so", tone: "ok" }] },
@@ -310,13 +334,24 @@ export const ACCESS_FLOW_STAGES: Record<string, FlowStage> = {
     ],
   },
   elevation: {
-    items: [person("a", "admin", 50), thing("l", "laptop", 115), person("m", "mariam", 190, { flip: true, hidden: true }), thing("v", "vault", 250), thing("k", "key", 250, 150, { hidden: true }), thing("s", "server", 350, FLOOR, { label: "Production" }), thing("c", "camera", 300, 70, { state: "off" })],
+    items: [...seat("a", "admin", "left"), terminal("e", "left", "$ courriel"), thing("c1", "account", 172, 100, { state: "ok", label: "paul" }), thing("c2", "account", 226, 100, { state: "off", label: "paul-adm" }), thing("k", "clock", 199, 62, { hidden: true, size: 0.8, state: "9" }),
+      thing("s", "server", 178, FLOOR, { label: "Paie" }), thing("log", "server", 240, FLOOR, { hidden: true, label: "Journal" }), ...seat("m", "mariam", "right", { hidden: true }), terminal("j", "right", "$ demandes", { hidden: true })],
     frames: [
-      { set: { l: { state: "open" }, a: { say: "Je lis mes courriels" } } },
-      { set: { a: { say: "Panne en production" }, m: { hidden: false } } },
-      { set: { m: { say: "D’accord, une heure" }, v: { state: "open" }, k: { hidden: false, x: 88, y: 135, state: "glow" } } },
-      { set: { m: gone, c: { state: "on" } }, wires: [{ from: "a", to: "s", tone: "ok" }] },
-      { set: { k: { x: 250, y: 150, hidden: true }, v: { state: "closed" }, c: { state: "off" }, a: { say: "Terminé" } } },
+      { set: { e: { state: "$ courriel|2 nouveaux" } } },
+      { set: { s: { state: "off" }, e: { state: "$ demande|la paie est HS" } }, then: [
+        { set: { e: { state: "$ demande|la paie est HS|droits : 1 h" }, ...seated("m", true), j: { hidden: false } }, wires: [{ from: "a-o", to: "m-o" }] },
+        { set: { j: { state: "$ demandes|paul : la paie|pour 1 h ?" } } },
+      ] },
+      { set: { j: { state: "$ demandes|accord : 1 h" }, e: { state: "$ élévation|clé FIDO2 ?" } }, wires: [{ from: "m-o", to: "a-o", tone: "ok" }], then: [
+        { set: { e: { state: "$ élévation|preuve : ok|paul-adm : 1 h" }, c1: { state: undefined }, c2: { state: "ok" }, k: { hidden: false } } },
+      ] },
+      { set: { ...seated("m", false), log: { hidden: false }, j: { state: "$ journal", label: "Hors de sa portée" }, e: { state: "$ sudo|relancer paie" } }, wires: [{ from: "a-o", to: "s", tone: "ok" }], then: [
+        { set: { s: { state: "ok" }, j: { state: "$ journal|9:31 relancer" } }, wires: [{ from: "s", to: "log", tone: "ok" }, { from: "log", to: "j", tone: "ok" }] },
+        { set: { j: { state: "$ journal|9:31 relancer|9:32 vérifier" }, e: { state: "$ sudo|relancer paie|paie : en route" } }, wires: [{ from: "s", to: "log", tone: "ok" }, { from: "log", to: "j", tone: "ok" }] },
+      ] },
+      { set: { k: { state: "10" }, e: { state: "$ sudo|!durée écoulée" } }, then: [
+        { set: { k: gone, c1: { state: "ok" }, c2: { state: "off" }, j: { state: "$ journal|10:31 droits|retirés" }, e: { state: "$ courriel|1 nouveau" } } },
+      ] },
     ],
   },
   "comptes-service": {

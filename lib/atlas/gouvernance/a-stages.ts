@@ -186,7 +186,7 @@ export const PICTURES: Record<string, Illustration> = {
         { title: "L’assureur rembourse, en partie", text: "Moins la franchise, dans la limite du plafond, et si les conditions étaient tenues. Les excuses restent à notre charge.", set: { c: { hidden: false }, g: { state: "55", label: "Perte partagée" }, n: { say: "Pardon à tous" } }, wires: [{ from: "a", to: "n", tone: "ok" }] },
       ] },
     { name: "Accepter", lesson: "Accepter, c’est signer en connaissance de cause, avec une date de revue.",
-      items: [...CELLAR.map((i) => (i.id === "g" ? { ...i, state: "30" } : i.id === "srv" ? { ...i, label: "Vieil outil" } : i)), thing("s", "sheet", 105, 190, { hidden: true, size: 0.9 }), thing("k", "clock", 205, 190, { hidden: true, label: "Revue" })],
+      items: [...CELLAR.filter((i) => i.id !== "rain").map((i) => (i.id === "g" ? { ...i, state: "30" } : i.id === "srv" ? { ...i, label: "Vieil outil" } : i)), thing("s", "sheet", 105, 190, { hidden: true, size: 0.9 }), thing("k", "clock", 205, 190, { hidden: true, label: "Revue" })],
       frames: [
         { title: "Un risque sous le seuil", text: "Cette machine ne contient rien de sensible et sera remplacée dans un an. La protéger coûterait plus que la perdre.", set: { n: { say: "Cela vaut-il le coût ?" } } },
         { title: "La décision est signée", text: "Pas par le technicien : par le responsable qui en répond, avec l’avis de la sécurité.", set: { s: { hidden: false, state: "4" }, n: { state: "hold" } }, wires: [{ from: "n", to: "s", tone: "ok" }] },
@@ -229,7 +229,7 @@ export const STAGES: Record<string, FlowStage> = {
     ],
   },
   "cadres-risque": {
-    items: [person("n", "nadege", 42), person("k", "koffi", 365, { flip: true }), thing("s", "server", 220, FLOOR, { state: "off", label: "Nouveau système" }), thing("g", "gauge", 58, 60, { hidden: true, state: "40", label: "Tolérance" }), thing("i", "block", 220, 106, { hidden: true, state: "warm", label: "Modéré" }), thing("b", "book", 300, 100, { hidden: true, label: "Catalogue" }), thing("m1", "shield", 150, 92, { hidden: true, state: "off", size: 0.7 }), thing("m2", "padlock", 190, 92, { hidden: true, state: "open", size: 0.8 }), thing("m3", "camera", 238, 88, { hidden: true }), person("a", "samuel", 115, { hidden: true }), thing("l", "lens", 303, 172, { hidden: true }), thing("c", "seal", 122, 62, { hidden: true }), thing("e", "screen", 310, 66, { hidden: true })],
+    items: [person("n", "nadege", 42), person("k", "koffi", 365, { flip: true }), thing("s", "server", 220, FLOOR, { label: "Nouveau système" }), thing("g", "gauge", 58, 60, { hidden: true, state: "40", label: "Tolérance" }), thing("i", "block", 220, 106, { hidden: true, state: "warm", label: "Modéré" }), thing("b", "book", 300, 100, { hidden: true, label: "Catalogue" }), thing("m1", "shield", 150, 92, { hidden: true, state: "off", size: 0.7 }), thing("m2", "padlock", 190, 92, { hidden: true, state: "open", size: 0.8 }), thing("m3", "camera", 238, 88, { hidden: true }), person("a", "samuel", 115, { hidden: true }), thing("l", "lens", 303, 172, { hidden: true }), thing("c", "seal", 122, 62, { hidden: true }), thing("e", "screen", 310, 66, { hidden: true })],
     frames: [
       { set: { g: { hidden: false }, n: { say: "Voici notre limite", state: "point" } }, wires: [{ from: "n", to: "g", tone: "ok" }] },
       { set: { n: { state: "stand" }, i: { hidden: false }, k: { say: "Impact modéré" } }, wires: [{ from: "k", to: "s" }] },

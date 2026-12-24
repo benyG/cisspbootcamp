@@ -43,7 +43,7 @@ export const TEXTS: NotionText[] = [
     id: "analyse-vulnerabilites", room: "essais", name: "Le scan de vulnérabilités", en: "Vulnerability assessment, CVE, CVSS, SCAP",
     objective: "6.2", alias: ["vulnerability scan", "scanner", "faux positif", "faux négatif", "false positive", "false negative", "CVE", "CVSS 4.0", "SCAP", "EPSS", "KEV", "authenticated scan", "scan authentifié", "OpenVAS", "OVAL"],
     short: "Un outil compare vos systèmes à des faiblesses connues. Il signale ce qui est possible, il ne prouve pas l’intrusion.",
-    scene: "Le robot de Samuel fait le tour des serveurs avec une liste de défauts connus. Il frappe à chaque porte. Avec une clé, il pourrait aussi regarder à l’intérieur.",
+    scene: "L’outil de Samuel interroge chaque serveur avec une liste de défauts connus. Sans compte, il voit la façade. Avec un compte, il lit aussi les versions et les réglages.",
     diagram: { kind: "flow", loop: true, steps: [
       { title: "Choisir les cibles", text: "On part de l’inventaire, avec l’accord des responsables. Une machine absente de la liste reste invisible, sauf si l’on balaie aussi les plages d’adresses." },
       { title: "Scanner", text: "Sans compte, l’outil voit ce que voit un inconnu. Avec un compte, il lit les versions et les réglages." },
@@ -103,7 +103,7 @@ export const TEXTS: NotionText[] = [
     id: "simulation-attaque", room: "essais", name: "Rejouer l’attaque en continu", en: "Breach and attack simulation (BAS)",
     objective: "6.2", alias: ["BAS", "breach attack simulation", "simulation d’attaque", "Caldera", "Atomic Red Team", "couverture de détection", "detection coverage", "automated adversary emulation"],
     short: "Un outil rejoue souvent des gestes d’attaque connus, rendus inoffensifs, pour voir ce qui bloque, alerte ou se tait.",
-    scene: "Chaque nuit, un robot refait dans l’immeuble les gestes d’un cambrioleur, les mains vides. Au matin, Oumar lit quelles alarmes ont sonné.",
+    scene: "Chaque nuit, trois machines rejouent les gestes d’un intrus, avec des fichiers inoffensifs. Au matin, Oumar lit ce qui a été bloqué, ce qui a sonné, et ce que personne n’a vu.",
     diagram: { kind: "flow", loop: true, steps: [
       { title: "Choisir les gestes", text: "On part des attaques plausibles pour la maison, rangées selon ATT&CK. Pas de tout, au hasard." },
       { title: "Rejouer sans dégât", text: "Un agent installé sur quelques machines imite le geste avec des fichiers inoffensifs." },

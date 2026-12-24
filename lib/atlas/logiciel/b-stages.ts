@@ -1,3 +1,4 @@
+import { seat, seated, terminal } from "../seat";
 import type { FlowStage, Illustration, Look, StageItem, Who } from "../types";
 
 /** Domain 8, rooms quai, failles and regles, on the little theatre (400 by 230, floor at 203). */
@@ -101,20 +102,20 @@ export const PICTURES: Record<string, Illustration> = {
         { title: "Le vrai virement passe", text: "Idriss remplit le formulaire de la banque. Le jeton part avec lui, et le virement est accepté.", set: { e: gone, s: { state: "ok" }, t: { x: 285, y: 108 }, i: { say: "Celui-ci" } }, wires: [{ from: "b", to: "s", tone: "ok" }] },
       ] },
     { name: "SSRF", lesson: "Votre serveur a des accès que l’inconnu n’a pas.",
-      items: [person("x", "visitor", 40), thing("p", "server", 130, FLOOR, { label: "Portail" }), thing("w", "wall", 232, FLOOR, { size: 0.9 }), thing("k", "vault", 335, FLOOR, { label: "Service interne" }), thing("e", "envelope", 62, 105, { hidden: true }), thing("y", "key", 280, 120, { hidden: true, state: "bad", label: "Identifiants" })],
+      items: [...seat("x", "visitor", "left"), terminal("e", "left", "$ afficher"), thing("p", "server", 162, FLOOR, { label: "Portail" }), thing("w", "wall", 224, FLOOR, { size: 0.9, label: "Pare-feu" }), thing("k", "server", 310, FLOOR, { label: "Service interne" }), terminal("j", "right", "$ service", { x: 310, label: "Vu du service interne" , y: 112 })],
       frames: [
-        { title: "Le portail rend service", text: "On lui donne l’adresse d’une image, il va la chercher et l’affiche. Le visiteur, lui, n’a pas accès à ce qu’il y a derrière le mur.", set: { x: { say: "Voici une adresse" } } },
-        { title: "L’adresse désigne l’intérieur", text: "Ce n’est pas une image, mais une page interne. Le visiteur ne pourrait pas l’atteindre lui-même.", set: { e: { hidden: false, x: 130, y: 104, state: "bad", label: "Une adresse interne" } }, wires: [{ from: "x", to: "p" }] },
-        { title: "Le portail y va", text: "Vu de l’intérieur, la demande vient d’un serveur de la maison. Le service interne répond.", set: { e: { x: 275, y: 185, label: undefined }, k: { state: "open" }, p: { state: "bad" } }, wires: [{ from: "p", to: "k", tone: "bad" }] },
-        { title: "Il rapporte la réponse", text: "Des identifiants cloud, par exemple. Le visiteur les reçoit à la place de l’image.", set: { e: gone, y: { hidden: false, x: 48, y: 95 }, x: { say: undefined } }, wires: [{ from: "p", to: "x", tone: "bad" }] },
+        { title: "Le portail rend service", text: "On lui donne l’adresse d’une image, il va la chercher et l’affiche. Le visiteur, lui, n’a pas accès à ce qu’il y a derrière le mur.", set: { e: { state: "$ afficher|une photo|affichée" } }, wires: [{ from: "p", to: "x-o", tone: "ok" }] },
+        { title: "L’adresse désigne l’intérieur", text: "Ce n’est pas une image, mais une page interne. Le visiteur ne pourrait pas l’atteindre lui-même.", set: { e: { state: "$ afficher|!adresse interne" } }, wires: [{ from: "x-o", to: "p", tone: "bad" }] },
+        { title: "Le portail y va", text: "Vu de l’intérieur, la demande vient d’un serveur de la maison. Le service interne répond.", set: { p: { state: "bad" }, j: { state: "$ service|qui ? portail" } }, wires: [{ from: "p", to: "k", tone: "bad" }], then: [{ set: { j: { state: "$ service|qui ? portail|je réponds" } }, wires: [{ from: "p", to: "k", tone: "bad" }] }] },
+        { title: "Il rapporte la réponse", text: "Des identifiants cloud, par exemple. Le visiteur les reçoit à la place de l’image.", set: { e: { state: "$ afficher|!identifiants|!du cloud" } }, wires: [{ from: "p", to: "x-o", tone: "bad" }] },
       ] },
     { name: "Des destinations permises", lesson: "Une liste courte, vérifiée par le serveur, puis par le réseau.",
-      items: [person("x", "visitor", 40), thing("p", "server", 140, FLOOR, { label: "Portail" }), thing("l", "sheet", 140, 110, { state: "3", size: 0.8, label: "Destinations permises" }), thing("f", "wall", 235, FLOOR, { hidden: true, size: 0.9, label: "Filtrage sortant" }), thing("k", "vault", 341, FLOOR, { label: "Service interne" }), thing("e", "envelope", 80, 160, { hidden: true, state: "bad" })],
+      items: [...seat("x", "visitor", "left"), terminal("e", "left", "$ afficher", { y: 104 }), thing("p", "server", 162, FLOOR, { label: "Portail" }), thing("f", "wall", 224, FLOOR, { hidden: true, size: 0.9, label: "Filtre" }), thing("k", "server", 310, FLOOR, { label: "Service interne" }), terminal("j", "right", "$ destination", { x: 212, y: 104, label: "Dans le portail" })],
       frames: [
-        { title: "La même adresse arrive", text: "Le portail ne part pas tout de suite. Il cherche d’abord la destination dans sa liste.", set: { e: back }, wires: [{ from: "x", to: "p" }] },
-        { title: "Elle n’y est pas", text: "Le portail s’arrête là. Il vérifie aussi que le nom ne mène pas à une adresse interne, et ne suit pas les redirections.", set: { l: { say: "Elle n’y est pas" } } },
-        { title: "Et si le code se trompait ?", text: "Le réseau tient sa propre règle : ce serveur n’a rien à demander au service interne.", set: { f: back, e: { x: 190, y: 185 } }, wires: [{ from: "p", to: "f", tone: "bad" }] },
-        { title: "Le service interne se protège aussi", text: "Il demande une authentification, même aux machines de la maison. Trois couches, et une seule erreur ne suffit plus.", set: { e: gone, k: { say: "Votre jeton ?" }, x: { x: -30 } } },
+        { title: "La même adresse arrive", text: "Le portail ne part pas tout de suite. Il cherche d’abord la destination dans sa liste.", set: { e: { state: "$ afficher|!adresse interne" }, j: { state: "$ destination|dans la liste ?" } }, wires: [{ from: "x-o", to: "p", tone: "bad" }] },
+        { title: "Elle n’y est pas", text: "Le portail s’arrête là. Il vérifie aussi que le nom ne mène pas à une adresse interne, et ne suit pas les redirections.", set: { j: { state: "$ destination|!hors liste|rien ne part" } } },
+        { title: "Et si le code se trompait ?", text: "Le réseau tient sa propre règle : ce serveur n’a rien à demander au service interne.", set: { f: back, j: { state: "$ règle réseau|sortie fermée", label: "Dans le réseau" } }, wires: [{ from: "p", to: "f", tone: "bad" }] },
+        { title: "Le service interne se protège aussi", text: "Il demande une authentification, même aux machines de la maison. Trois couches, et une seule erreur ne suffit plus.", set: { j: { state: "$ service|jeton demandé|!jeton absent", label: "Dans le service", x: 310 }, k: { state: "ok" } } },
       ] },
   ] },
 
@@ -128,12 +129,16 @@ export const PICTURES: Record<string, Illustration> = {
         { title: "Dans l’autre ordre", text: "Le programme ouvre d’abord, sans suivre les liens, puis contrôle le fichier qu’il tient. Changer le nom n’a plus d’effet.", set: { v: { state: undefined }, d: { label: "releve.pdf" }, f: { state: "open", x: 172 }, k: back, r: { x: 60, say: "Je le tiens" } }, wires: [{ from: "r", to: "f", tone: "ok" }] },
       ] },
     { name: "Le droit retiré", lesson: "Un droit vérifié à la connexion peut être périmé à l’usage.",
-      items: [person("t", "theo", 60), thing("a", "account", 215, 55, { state: "ok", label: "Droits de Théo" }), thing("d", "door", 215, FLOOR, { state: "open" }), thing("s", "server", 335, FLOOR, { label: "Dossiers" }), thing("h", "clock", 335, 110, { state: "9" }), person("m", "mariam", -30)],
+      items: [...seat("t", "theo", "left"), terminal("e", "left", "$ connexion"), thing("k", "card", 168, 112, { hidden: true, label: "Session" }), thing("s", "server", 178, FLOOR, { label: "Dossiers" }), thing("h", "clock", 230, 84, { state: "9" }), thing("a", "account", 240, FLOOR, { state: "ok", label: "Compte" }), ...seat("m", "mariam", "right", { hidden: true }), terminal("j", "right", "$ droits", { hidden: true })],
       frames: [
-        { title: "Théo se connecte à 9 heures", text: "Ses droits sont lus une fois, au début de la session. Il peut ouvrir les dossiers.", set: { t: { say: "Bonjour" } }, wires: [{ from: "t", to: "s", tone: "ok" }] },
-        { title: "Il change de service à 10 heures", text: "Mariam retire son accès. Le compte est à jour, la session ouverte ne le sait pas.", set: { a: { state: "off" }, h: { state: "10" }, m: { x: 95, say: "Retiré" } } },
-        { title: "À 15 heures, il lit encore", text: "La session garde les droits du matin. Entre le contrôle et l’usage, il s’est passé six heures.", set: { t: { x: 278 }, m: { x: 60 }, h: { state: "15" } }, wires: [{ from: "t", to: "s", tone: "bad" }] },
-        { title: "Contrôler plus près de l’usage", text: "Sessions plus courtes, droits relus avant une action sensible, ou session coupée dès le retrait.", set: { t: { x: 170 }, d: { state: undefined }, m: { x: 50, say: "Session fermée" } } },
+        { title: "Théo se connecte à 9 heures", text: "Ses droits sont lus une fois, au début de la session. Il peut ouvrir les dossiers.", set: { e: { state: "$ connexion 9 h|droits : oui" }, k: back }, wires: [{ from: "s", to: "a" }, { from: "t-o", to: "s", tone: "ok" }] },
+        { title: "Il change de service à 10 heures", text: "Mariam retire son accès. Le compte est à jour, la session ouverte ne le sait pas.", set: { h: { state: "10" }, ...seated("m", true), j: { hidden: false, state: "$ droits, Théo|dossiers : oui" } }, then: [
+          { set: { a: { state: "off" }, j: { state: "$ droits, Théo|dossiers : non" } }, wires: [{ from: "m-o", to: "a", tone: "ok" }] },
+        ] },
+        { title: "À 15 heures, il lit encore", text: "La session garde les droits du matin. Entre le contrôle et l’usage, il s’est passé six heures.", set: { h: { state: "15" }, e: { state: "$ dossier 114|session de 9 h|!ouvert" } }, wires: [{ from: "t-o", to: "s", tone: "bad" }] },
+        { title: "Contrôler plus près de l’usage", text: "Sessions plus courtes, droits relus avant une action sensible, ou session coupée dès le retrait.", set: { e: { state: "$ dossier 114|droits relus" } }, wires: [{ from: "s", to: "a", tone: "ok" }], then: [
+          { set: { k: gone, e: { state: "$ dossier 114|droits relus|session fermée" } } },
+        ] },
       ] },
   ] },
 
@@ -154,13 +159,17 @@ export const PICTURES: Record<string, Illustration> = {
         { title: "L’effacer ne suffit pas", text: "Elle reste dans l’historique et chez ceux qui l’ont copiée. On la révoque d’abord, puis on cherche si elle a servi.", set: { y: { say: "Révoquée" }, k: { say: undefined }, r: gone } },
         { title: "Le code ne connaît plus que le nom", text: "Le programme demande la clé au coffre quand il démarre. Et un contrôle arrête tout secret avant l’envoi au dépôt.", set: { y: gone, v: back, d: { x: 335 }, c: { state: "ok" }, k: { say: "C’est mieux rangé" } }, wires: [{ from: "c", to: "v", tone: "ok" }] },
       ] },
-    { name: "Le contrôle en panne", lesson: "Dans le doute, une porte logique reste fermée.",
-      items: [person("x", "visitor", 45), thing("d", "door", 185, FLOOR), thing("r", "book", 185, 70, { state: "ok", label: "Service des droits" }), thing("f", "folder", 310, FLOOR, { label: "Dossiers" }), person("l", "lina", 430, { flip: true })],
+    { name: "Le contrôle en panne", lesson: "Dans le doute, le programme garde fermé.",
+      items: [...seat("x", "visitor", "left"), terminal("e", "left", "$ dossier 114"), thing("s", "server", 172, FLOOR, { label: "Portail" }), thing("r", "server", 238, FLOOR, { state: "ok", label: "Droits" }), thing("f", "app", 205, 108, { label: "Dossier 114" }), ...seat("l", "lina", "right", { hidden: true }), terminal("c", "right", "$ si erreur", { label: "Code du portail" })],
       frames: [
-        { title: "D’habitude", text: "La porte interroge le service des droits. Pas d’autorisation, pas de passage.", set: { x: { say: "Bonjour" } }, wires: [{ from: "d", to: "r", tone: "ok" }] },
-        { title: "Le service ne répond plus", text: "Le programme reçoit une erreur. Quelqu’un avait écrit : « en cas d’erreur, continuer ».", set: { r: { state: "bad" }, d: { state: "open" }, x: { x: 120, say: undefined } }, wires: [{ from: "d", to: "r", tone: "bad" }] },
-        { title: "Tout le monde entre", text: "C’est l’échec ouvert (fail open). Il suffit alors de provoquer la panne pour passer.", set: { x: { x: 270, say: "Personne ?" }, f: { state: "bad" } } },
-        { title: "La même panne, bien écrite", text: "Sans réponse claire, la porte reste fermée et une alerte part. Exception à prévoir : une issue de secours, elle, doit s’ouvrir.", set: { x: { x: 90 }, d: { state: undefined }, f: { state: undefined }, l: { x: 365, say: "Je répare" } } },
+        { title: "D’habitude", text: "Le portail interroge le service des droits. Pas d’autorisation, pas de dossier.", set: { c: { state: "$ droits ?|oui : ouvrir|non : arrêter" }, e: { state: "$ dossier 114|droits : non" } }, wires: [{ from: "x-o", to: "s" }, { from: "r", to: "s", tone: "ok" }] },
+        { title: "Le service ne répond plus", text: "Le programme reçoit une erreur. Quelqu’un avait écrit : « en cas d’erreur, continuer ».", set: { r: { state: "off" }, e: { state: "$ dossier 114|droits : ..." } }, wires: [{ from: "s", to: "r", tone: "bad" }], then: [
+          { set: { c: { state: "$ si erreur|!continuer" } }, wires: [{ from: "s", to: "r", tone: "bad" }] },
+        ] },
+        { title: "Tout le monde entre", text: "C’est l’échec ouvert (fail open). Il suffit alors de provoquer la panne pour passer.", set: { f: { state: "bad" }, e: { state: "$ dossier 114|!ouvert" } }, wires: [{ from: "s", to: "x-o", tone: "bad" }] },
+        { title: "La même panne, bien écrite", text: "Sans réponse claire, le dossier reste fermé et une alerte part. Exception à prévoir : une issue de secours, elle, doit s’ouvrir.", set: { f: { state: undefined }, c: { state: "$ si erreur|arrêter" }, e: { state: "$ dossier 114|réessayez" } }, then: [
+          { set: { ...seated("l", true), c: { state: "$ si erreur|arrêter|alerter Lina", label: undefined } }, wires: [{ from: "s", to: "l-o", tone: "ok" }] },
+        ] },
       ] },
   ] },
 };
@@ -198,24 +207,37 @@ export const STAGES: Record<string, FlowStage> = {
     ],
   },
   concurrence: {
-    items: [person("a", "awa", 45, { state: "hold" }), person("b", "samuel", 355, { flip: true }), thing("v", "vault", 200, FLOOR, { state: "open", label: "Cagnotte : 100 $" }), thing("c", "coins", 188, 125), thing("e", "coins", 212, 125, { hidden: true }), thing("p", "padlock", 200, 110, { hidden: true })],
+    items: [...seat("a", "awa", "left"), terminal("e", "left", "$ demande A"), thing("d", "disk", 200, FLOOR, { label: "Solde : 100 $" }), thing("p", "padlock", 200, 146, { hidden: true, size: 0.7 }), thing("c1", "coins", 170, 96, { hidden: true }), thing("c2", "coins", 230, 96, { hidden: true }), ...seat("b", "samuel", "right"), terminal("j", "right", "$ demande B")],
     frames: [
-      { set: { a: { x: 60, say: "100 $ ?" }, b: { x: 340, say: "100 $ ?" } } },
-      { set: { a: { x: 118, say: "Il y a 100" }, b: { x: 282, say: "Il y a 100" } }, wires: [{ from: "a", to: "v" }, { from: "b", to: "v" }] },
-      { set: { a: { x: 60 }, c: { x: 90, y: 165 }, b: { x: 340 }, e: { hidden: false, x: 310, y: 165 }, v: { label: "Sortis : 200 $" } }, wires: [{ from: "v", to: "c", tone: "bad" }, { from: "v", to: "e", tone: "bad" }] },
-      { set: { v: { state: undefined, label: "Cagnotte : 100 $" }, c: { x: 162, y: 150 }, e: gone, p: back, a: { x: 115, say: "À moi" }, b: { x: 330, say: "J’attends" } }, wires: [{ from: "a", to: "v", tone: "ok" }] },
-      { set: { a: { x: 45 }, c: { x: 78, y: 165 }, b: { x: 295, say: "Il reste 0 $" }, v: { label: "Cagnotte : 0 $" } }, wires: [{ from: "b", to: "v", tone: "ok" }] },
+      { set: { e: { state: "$ demande A|retirer 100 $" }, j: { state: "$ demande B|retirer 100 $" } }, wires: [{ from: "a-o", to: "d" }, { from: "b-o", to: "d" }] },
+      { set: { e: { state: "$ demande A|lit : 100 $" }, j: { state: "$ demande B|lit : 100 $" } }, wires: [{ from: "d", to: "a-o" }, { from: "d", to: "b-o" }] },
+      { set: { e: { state: "$ demande A|lit : 100 $|retire 100 $" }, c1: back, d: { label: "Solde : 0 $" } }, wires: [{ from: "a-o", to: "d", tone: "ok" }], then: [
+        { set: { j: { state: "$ demande B|lit : 100 $|!retire 100 $" }, c2: { hidden: false, state: "bad" }, d: { state: "bad", label: "Sortis : 200 $" } }, wires: [{ from: "b-o", to: "d", tone: "bad" }] },
+      ] },
+      { set: { c1: gone, c2: gone, p: back, d: { state: undefined, label: "Solde : 100 $" }, e: { state: "$ demande A|prend le verrou" }, j: { state: "$ demande B|attend" } }, wires: [{ from: "a-o", to: "d", tone: "ok" }], then: [
+        { set: { e: { state: "$ demande A|lit : 100 $|retire 100 $" }, c1: back, d: { label: "Solde : 0 $" } }, wires: [{ from: "a-o", to: "d", tone: "ok" }] },
+      ] },
+      { set: { e: { state: "$ demande A|terminé" }, j: { state: "$ demande B|prend le verrou" } }, wires: [{ from: "b-o", to: "d", tone: "ok" }], then: [
+        { set: { j: { state: "$ demande B|lit : 0 $|aucun retrait" }, p: gone }, wires: [{ from: "b-o", to: "d", tone: "ok" }] },
+      ] },
     ],
   },
   "validation-entrees": {
-    items: [person("x", "visitor", 40), thing("e", "envelope", 85, 150, { hidden: true, state: "lock" }), thing("o", "lens", 130, 105, { hidden: true, label: "Une seule écriture" }), person("g", "guard", 185, { flip: true }), thing("f", "sheet", 235, FLOOR, { state: "3", size: 0.8, label: "Attendu" }), thing("b", "server", 295, FLOOR, { label: "Base" }), thing("s", "screen", 358, FLOOR, { size: 0.8, label: "Page" }), thing("h", "clock", 246, 110, { hidden: true, label: "Né en 2090 ?" }), thing("t", "chip", 300, 112, { hidden: true, state: "ok", label: "Encodage" })],
+    items: [...seat("x", "visitor", "left"), terminal("e", "left", "$ demande", { y: 116, label: "Ce qui arrive" }), thing("s", "server", 196, FLOOR, { label: "Serveur" }), terminal("j", "right", "$ reçu", { x: 214, y: 116, label: "Ce que fait le serveur" }), thing("b", "disk", 276, FLOOR, { label: "Base" }), thing("p", "app", 350, FLOOR, { label: "Page" })],
     frames: [
-      { set: { e: back, x: { say: "Voici ma réponse" } } },
-      { set: { o: back, e: { x: 130, y: 160, state: undefined } } },
-      { set: { o: gone, g: { x: 170, say: "Cinq signes ? Bien." }, e: { x: 205, y: 160 } }, wires: [{ from: "e", to: "f", tone: "ok" }] },
-      { set: { h: back, g: { say: "Possible ?" } } },
-      { set: { h: gone, e: { x: 295, y: 125, state: "ok" }, b: { state: "ok" } }, wires: [{ from: "e", to: "b", tone: "ok" }] },
-      { set: { e: gone, t: back, s: { state: "ok" } }, wires: [{ from: "b", to: "s", tone: "ok" }] },
+      { set: { e: { state: "$ demande|%2e%2e/config" }, j: { state: "$ reçu|%2e%2e/config" } }, wires: [{ from: "x-o", to: "s" }] },
+      { set: { j: { state: "$ décoder|../config" } } },
+      { set: { j: { state: "$ forme|A + 4 chiffres|!../config : non" } }, then: [
+        { set: { e: { state: "$ demande|A1042" }, j: { state: "$ forme|A + 4 chiffres" } }, wires: [{ from: "x-o", to: "s" }] },
+        { set: { j: { state: "$ forme|A + 4 chiffres|A1042 : oui" } } },
+      ] },
+      { set: { e: { state: "$ demande|né en 2090" }, j: { state: "$ sens|!2090 : à venir" } }, wires: [{ from: "x-o", to: "s" }], then: [
+        { set: { e: { state: "$ demande|né en 1990" }, j: { state: "$ sens|1990 : possible" } }, wires: [{ from: "x-o", to: "s" }] },
+      ] },
+      { set: { e: { state: "$ demande|nom : D’Almeida" }, j: { state: "$ requête|nom = ?" } }, wires: [{ from: "x-o", to: "s" }], then: [
+        { set: { j: { state: "$ requête|nom = ?|? : D’Almeida" } }, wires: [{ from: "s", to: "b", tone: "ok" }] },
+      ] },
+      { set: { j: { state: "$ afficher|< devient &lt;" } }, wires: [{ from: "b", to: "s", tone: "ok" }], then: [{ set: { p: { state: "open" } }, wires: [{ from: "s", to: "p", tone: "ok" }] }] },
     ],
   },
 };

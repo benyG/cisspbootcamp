@@ -15,7 +15,7 @@ export const NOTIONS_A: NotionText[] = [
     id: "iaaa", room: "guichet", name: "Les quatre temps de l’accès", en: "Identification, Authentication, Authorization, Accounting",
     objective: "5.2", alias: ["AAA", "IAAA", "imputabilité", "accountability", "traçabilité"],
     short: "Se nommer, le prouver, recevoir des droits, laisser une trace : toujours dans cet ordre.",
-    scene: "Awa donne son nom à l’accueil, montre son badge, passe la porte autorisée. Le registre note l’heure.",
+    scene: "Awa ouvre sa session : son nom, son code, puis son téléphone. Le serveur lui ouvre les dossiers permis, et le journal note l’heure.",
     diagram: { kind: "flow", steps: [
       { title: "Identification", text: "« Je suis Awa. » Une simple affirmation, sans valeur seule." },
       { title: "Authentification", text: "Une preuve appuie l’affirmation : code, badge, empreinte." },

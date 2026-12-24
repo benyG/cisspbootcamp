@@ -6,7 +6,7 @@ const SIZE: Record<StageItem["prop"], [number, number]> = {
   folder: [44, 34], sheet: [38, 52], vault: [64, 70], camera: [32, 28], clock: [38, 40], cloud: [90, 42], account: [28, 30], desk: [92, 40], robot: [38, 44], coins: [32, 26], flame: [28, 48],
   wall: [40, 84], envelope: [38, 26], disk: [44, 53], shield: [44, 48], book: [40, 50], bug: [40, 34], building: [64, 88], truck: [76, 42], parcel: [42, 34], scales: [84, 60], gauge: [60, 38], padlock: [32, 42], tape: [44, 30],
   shredder: [44, 55], antenna: [36, 64], lens: [38, 42], battery: [54, 32], generator: [68, 46], extinguisher: [28, 47], chip: [44, 46], seal: [48, 40], siren: [40, 34], chart: [56, 46], screen: [72, 58], machine: [80, 57], block: [34, 26], code: [42, 46],
-  fence: [64, 66], lamp: [40, 94], aircon: [60, 30], usb: [40, 16], quantum: [54, 80], switch: [68, 24], satellite: [68, 30], console: [128, 76],
+  fence: [64, 66], lamp: [40, 94], aircon: [60, 30], usb: [40, 16], quantum: [54, 80], switch: [68, 24], satellite: [68, 30], console: [128, 76], border: [4, 116],
 };
 
 export const STAGE_W = 400;

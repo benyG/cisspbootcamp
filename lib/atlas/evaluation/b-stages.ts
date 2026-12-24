@@ -1,3 +1,4 @@
+import { seat, seated, terminal } from "../seat";
 import type { FlowStage, Illustration, Look, StageItem, Who } from "../types";
 
 /** Domain 6, moving pictures. Rooms: mesures, rapport, visite. */
@@ -114,14 +115,14 @@ export const STAGES: Record<string, FlowStage> = {
     ],
   },
   "remediation": {
-    items: [person("samuel", "samuel", 45), person("paul", "admin", 430, { flip: true }), thing("s", "server", 240, FLOOR, { state: "bad", label: "Serveur" }), thing("l", "lens", 170, 172, { state: "bad" }), thing("t", "ticket", 160, 110, { hidden: true, label: "Paul, 15 déc." }), thing("c", "code", 130, FLOOR, { hidden: true, state: "bad", label: "Modèle" }), thing("sh", "sheet", 160, FLOOR, { hidden: true, state: "4", label: "Preuve jointe" })],
+    items: [...seat("samuel", "samuel", "left"), terminal("e", "left", "$ scan"), thing("s", "server", 176, FLOOR, { label: "Serveur" }), thing("b", "bug", 176, 134, { hidden: true, size: 0.8 }), thing("t", "ticket", 176, 100, { hidden: true }), thing("c", "code", 238, FLOOR, { hidden: true, state: "bad", label: "Modèle" }), thing("sh", "sheet", 238, FLOOR, { hidden: true, state: "4", label: "Preuve jointe" }), ...seat("paul", "admin", "right", { hidden: true }), terminal("j", "right", "$ tâches", { hidden: true })],
     frames: [
-      { set: { samuel: { x: 100, state: "point", say: "C’est bien réel" } }, wires: [{ from: "l", to: "s", tone: "bad" }] },
-      { set: { l: gone, samuel: { x: 45, state: undefined }, t: { hidden: false }, paul: { x: 330, say: "Je m’en occupe" } } },
-      { set: { t: gone, c: { hidden: false }, paul: { say: "Il est né comme ça" } }, wires: [{ from: "c", to: "s", tone: "bad" }] },
-      { set: { c: { state: "ok" }, s: { state: "ok" }, paul: { x: 300, state: "point", say: "Les deux, corrigés" } }, wires: [{ from: "c", to: "s", tone: "ok" }] },
-      { set: { c: gone, l: { hidden: false, state: "ok" }, paul: { x: 340, state: undefined }, samuel: { x: 100, state: "point", say: "Le même test" } }, wires: [{ from: "l", to: "s", tone: "ok" }] },
-      { set: { l: gone, sh: { hidden: false }, samuel: { x: 80, state: undefined, say: "Je peux clore" } } },
+      { set: { e: { state: "$ scan|1 constat|!reproduit" }, b: { hidden: false }, s: { state: "bad" } }, wires: [{ from: "samuel-o", to: "s", tone: "bad" }] },
+      { set: { t: { hidden: false }, e: { state: "$ attribuer|Paul, 15 déc." } }, then: [{ set: { ...seated("paul", true), t: { x: 226 }, j: { hidden: false, state: "$ tâches|1 nouvelle" } } }] },
+      { set: { t: gone, j: { state: "$ origine ?" }, c: { hidden: false } }, then: [{ set: { j: { state: "$ origine ?|!modèle ancien" } }, wires: [{ from: "c", to: "s", tone: "bad" }] }] },
+      { set: { b: gone, s: { state: "ok" }, j: { state: "$ corriger|serveur : fait" } }, wires: [{ from: "paul-o", to: "s", tone: "ok" }], then: [{ set: { c: { state: "ok" }, j: { state: "$ corriger|serveur : fait|modèle : fait" } }, wires: [{ from: "paul-o", to: "c", tone: "ok" }] }] },
+      { set: { e: { state: "$ même scan" } }, wires: [{ from: "samuel-o", to: "s" }], then: [{ set: { e: { state: "$ même scan|0 constat" } }, wires: [{ from: "s", to: "samuel-o", tone: "ok" }] }] },
+      { set: { c: gone, sh: { hidden: false }, e: { state: "$ dossier|preuve jointe|clos" }, j: { state: "$ tâches|0 en cours" } } },
     ],
   },
   "certification-iso": {

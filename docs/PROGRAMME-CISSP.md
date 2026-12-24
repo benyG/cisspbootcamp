@@ -60,7 +60,7 @@ Chaque notion a une illustration qui bouge, même quand elle a un tableau de com
 
 Pour enchaîner plusieurs gestes pendant une même étape, les mettre dans `then: [...]` : ils se jouent l'un après l'autre, toutes les 1,5 seconde. Pas de `then` dans la première image.
 
-Pour montrer ce qu'une personne voit à l'écran, l'objet `console` affiche trois lignes de 15 signes, séparées par `|`. Une ligne qui commence par `$` est une commande, par `!` une alerte.
+Pour montrer ce qu'une personne voit à l'écran, l'objet `console` affiche trois lignes de 15 signes, séparées par `|`. Une ligne qui commence par `$` est une commande, par `!` une alerte. `lib/atlas/seat.ts` pose une personne assise devant son poste (`seat`) et son écran (`terminal`) ; les fils partent de son ordinateur, `<id>-o`.
 
 Les personnages, les objets et leurs états sont dans `components/atlas/stage.tsx` et `props.tsx`.
 
