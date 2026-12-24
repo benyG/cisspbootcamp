@@ -78,9 +78,22 @@ Le CISSP s'appuie sur le droit américain. Dans une fiche :
 
 1. Citer d'abord la règle des États-Unis. La Mutuelle Tamarin est un assureur santé américain : HIPAA s'applique à elle.
 2. Ajouter l'équivalent canadien ou québécois quand il aide : LPRPDE, Loi 25, Code criminel.
+   Trois fiches font l'inverse, à la demande de Ben : objets connectés, signature numérique et test d'intrusion partent du Canada et du Québec.
 3. Laisser de côté les autres pays. Le GDPR est nommé une fois, dans la fiche sur la vie privée, car le programme d'ISC2 le cite.
 4. Vérifier chaque article et chaque délai sur le texte officiel (law.cornell.edu, legisquebec.gouv.qc.ca), puis le mettre en référence.
 5. Écrire les montants en dollars.
+
+## Garder les choix de l'expert
+
+Quand les manuels divergent, ces réponses font foi. Les garder dans toutes les notions qui en parlent.
+
+| Sujet | Ce que la page dit | Notions |
+| --- | --- | --- |
+| Fail safe, monde physique | La porte s'ouvre, comme fail open : les personnes d'abord | `architecture/echec-sur`, `acces/acces-locaux` |
+| Fail safe, monde numérique | Le système se ferme, comme fail secure et fail closed | `architecture/echec-sur`, `logiciel/regles-codage` |
+| Application en PaaS | Au client : son code, ses accès, ses données. Au fournisseur : système, middleware, runtimes, réseau jusqu'à la plateforme | `architecture/responsabilite-partagee`, `architecture/modeles-cloud`, `logiciel/services-heberges` |
+| Audit externe | L'organisation engage un cabinet indépendant | `evaluation/types-audits`, `evaluation/strategie-evaluation` |
+| Audit de tiers | Une autre organisation lance l'audit, par contrat ou par la loi, et en fixe le périmètre | `evaluation/types-audits`, `evaluation/strategie-evaluation` |
 
 ## Ajouter une histoire
 

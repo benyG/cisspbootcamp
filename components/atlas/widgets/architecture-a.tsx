@@ -31,14 +31,14 @@ const NA: [number, string] = [100, "pas en jeu"];
 const FAILS: Record<string, Partial<Record<Mode, Fail>>> = {
   exit: {
     shut: { name: "Tout se verrouille", tone: "bad", title: "Des personnes sont enfermées.", text: "Aucune donnée ne vaut cela. Une issue de secours ne se verrouille pas du côté de la sortie.", people: [5, "en danger"], data: [95, "protégées"], service: NA },
-    open: { name: "Elle s’ouvre", title: "Fail safe : tout le monde sort.", text: "Quelqu’un pourrait en profiter pour entrer. On compense avec une alarme et un agent, pas avec un verrou.", people: [100, "en sécurité"], data: [60, "à surveiller"], service: NA },
+    open: { name: "Elle s’ouvre", title: "Fail safe, ou fail open : tout le monde sort.", text: "Quelqu’un pourrait en profiter pour entrer. On compense avec une alarme et un agent, pas avec un verrou.", people: [100, "en sécurité"], data: [60, "à surveiller"], service: NA },
   },
   room: {
     shut: { name: "Fermée dehors, poignée dedans", title: "Fail secure à l’entrée, sortie libre.", text: "Personne n’entre sans clé, et le technicien sort par une simple poignée, sans courant. Les deux buts sont tenus.", people: [100, "sortent"], data: [95, "protégées"], service: NA },
     open: { name: "Grande ouverte", tone: "warn", title: "Les personnes sortent, les serveurs sont à portée de main.", text: "Une coupure provoquée suffirait pour entrer. Rien n’oblige à ouvrir aussi du côté de l’entrée.", people: [100, "sortent"], data: [15, "exposées"], service: NA },
   },
   wall: {
-    shut: { name: "Il bloque tout", title: "Fail secure, ou fail closed.", text: "Plus rien ne passe : le service s’arrête, l’information reste protégée. On prévoit un second pare-feu pour ne pas en arriver là.", people: NA, data: [95, "protégées"], service: [5, "arrêté"] },
+    shut: { name: "Il bloque tout", title: "Fail safe, fail secure ou fail closed.", text: "Trois mots pour la même chose, dans le monde numérique. Plus rien ne passe : le service s’arrête, l’information reste protégée. On prévoit un second pare-feu pour ne pas en arriver là.", people: NA, data: [95, "protégées"], service: [5, "arrêté"] },
     open: { name: "Il laisse tout passer", tone: "bad", title: "Fail open : le service continue, sans protection.", text: "Provoquer la panne devient une attaque. Ce choix ne se justifie que si l’arrêt est plus grave que l’intrusion, et il se décide par écrit.", people: NA, data: [10, "exposées"], service: [95, "maintenu"] },
   },
   site: {
@@ -47,10 +47,14 @@ const FAILS: Record<string, Partial<Record<Mode, Fail>>> = {
     soft: { name: "Il garde l’essentiel", title: "Fail soft : le mode dégradé.", text: "La recherche et les statistiques s’éteignent. La connexion et ses contrôles restent en place.", people: NA, data: [95, "protégées"], service: [60, "réduit"] },
   },
 };
+/* "Fail safe" is the word that changes sides: open for a door, closed for a system. */
+const WORDS = ["Fail open", "Fail safe", "Fail secure", "Fail closed", "Fail soft"];
+const isDoor = (thing: string) => thing === "exit" || thing === "room";
+const words = (thing: string, mode: Mode) => (mode === "soft" ? ["Fail soft"] : mode === "open" ? (isDoor(thing) ? ["Fail open", "Fail safe"] : ["Fail open"]) : isDoor(thing) ? ["Fail secure", "Fail closed"] : ["Fail safe", "Fail secure", "Fail closed"]);
 const THINGS = [{ id: "exit", name: "Issue de secours" }, { id: "room", name: "Salle des serveurs" }, { id: "wall", name: "Pare-feu" }, { id: "site", name: "Site web" }];
 
 function FailPicture({ thing, mode }: { thing: string; mode: Mode }) {
-  const door = thing === "exit" || thing === "room";
+  const door = isDoor(thing);
   const open = mode === "open";
   const trapped = thing === "exit" && mode === "shut";
   const left = { exit: "Dedans", room: "Couloir", wall: "Internet", site: "Adhérents" }[thing];
@@ -77,6 +81,7 @@ function FailPicture({ thing, mode }: { thing: string; mode: Mode }) {
       {thing !== "exit" && <g transform="translate(252 66)"><rect width="42" height="58" rx="3" fill={INK2} />{[8, 24, 40].map((y) => <g key={y}><rect x="5" y={y} width="32" height="10" rx="2" fill={INK} /><circle cx="11" cy={y + 5} r="2.4" fill={open ? CORAL : BRIGHT} /></g>)}</g>}
       {!door && <g fill="none" stroke={open ? CORAL : mode === "soft" ? GREEN : INK2} strokeWidth="4" strokeLinecap="round"><path d={open || mode === "soft" ? "M98 84 h138 m-10 -8 l10 8 l-10 8" : "M98 84 h34 m0 -11 v22"} strokeDasharray={mode === "soft" ? "9 8" : undefined} /></g>}
       <text x="66" y="141" textAnchor="middle" {...TEXT}>{left}</text><text x="262" y="141" textAnchor="middle" {...TEXT}>{right}</text>
+      <text x="312" y="18" textAnchor="end" {...TEXT}>{door ? "Monde physique" : "Monde numérique"}</text>
       {trapped && <Mark x={160} y={64} ok={false} />}
     </Picture>
   );
@@ -95,6 +100,9 @@ function Panne() {
       <Choice label="Ce qui tombe en panne" options={THINGS} value={thing} onChange={(v) => { setThing(v); setMode("shut"); }} />
       <Choice label="En panne" options={(Object.keys(modes) as Mode[]).map((id) => ({ id, name: modes[id]?.name ?? id }))} value={at} onChange={setMode} />
       <FailPicture thing={thing} mode={at} />
+      <p style={{ display: "flex", flexWrap: "wrap", gap: 6, margin: 0 }} aria-label={`Les mots justes ici : ${words(thing, at).join(", ")}.`}>
+        {WORDS.map((w) => { const on = words(thing, at).includes(w); return <span key={w} aria-hidden style={{ padding: "3px 9px", borderRadius: 999, fontSize: 14, fontWeight: 700, background: on ? INK : "transparent", color: on ? WHITE : INK2, border: `1.5px solid ${on ? INK : STEEL}` }}>{w}</span>; })}
+      </p>
       <Bars items={[["Personnes", now.people], ["Données", now.data], ["Service", now.service]].filter(([, v]) => v !== NA).map(([n, v]) => bar(n as string, v as [number, string]))} />
       <Read title={`${now.title} `} tone={now.tone}>{now.text}</Read>
     </Box>
@@ -161,7 +169,7 @@ function Couches() {
   const who = LAYERS.find((l) => l.id === now.layer)?.who[model] ?? "you";
   const mine = LAYERS.filter((l) => l.who[model] === "you").length;
   return (
-    <Box note="Répartition habituelle. Le contrat fait foi : certains fournisseurs dessinent la limite un peu autrement, surtout en PaaS.">
+    <Box note="Répartition habituelle. Le contrat fait foi : il dit la limite exacte, couche par couche.">
       <Choice label="Le service" options={MODELS} value={model} onChange={setModel} />
       <Choice label="L’incident" options={INCIDENTS} value={incident} onChange={setIncident} />
       <Picture h={210} label={`${MODELS[model].name} : vous gérez ${mine} couches sur ${LAYERS.length}. Couche touchée : ${LAYERS.find((l) => l.id === now.layer)?.name}, gérée par : ${OWNER[who].name}.`}>

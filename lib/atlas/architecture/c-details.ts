@@ -123,7 +123,7 @@ export const DETAILS: Record<string, Details> = {
       { title: "« Chiffrer avec la clé privée » : une image", text: "On lit souvent que signer, c’est chiffrer l’empreinte avec la clé privée. L’image vaut à peu près pour RSA, et l’examen peut l’employer. Avec ECDSA ou Ed25519, rien n’est chiffré : un calcul produit la signature, un autre répond vrai ou faux." },
       { title: "Le nombre qui peut tout perdre", text: "ECDSA utilise un nombre secret à chaque signature. S’il ressert, ou s’il se devine, la clé privée se calcule. RFC 6979 le tire du message et de la clé au lieu du hasard. Ed25519 fait de même par construction." },
       { title: "La non-répudiation demande plus qu’un calcul", text: "Il faut un certificat qui rattache la clé à la personne, une clé qu’elle est seule à contrôler, et une date. Un horodatage signé (RFC 3161) montre que la signature existait avant la révocation du certificat. Sans cela, l’auteur dira que sa clé avait été volée." },
-      { title: "La valeur devant un juge", text: "Aux États-Unis, l’ESIGN Act (fédéral) et l’UETA (presque tous les États) posent la même règle : une signature ne perd pas sa valeur du seul fait d’être électronique. Un simple clic peut donc engager. Sa force de preuve est une autre question : c’est là que la signature numérique aide. Au Québec, la loi demande un lien maintenu entre la personne et un document intègre (LCCJTI, art. 39)." },
+      { title: "La valeur devant un juge", text: "Au Québec, une signature électronique engage son auteur si le document est intègre et si le lien entre les deux est maintenu (LCCJTI, art. 39). Au fédéral, la « signature électronique sécurisée » de la LPRPDE est une signature numérique : empreinte, clé privée, certificat. Aux États-Unis, l’ESIGN Act dit qu’une signature ne perd pas sa valeur du seul fait d’être électronique." },
       { title: "Signer du code", text: "Une signature dit qui a publié un programme et qu’il n’a pas été retouché depuis. Elle ne dit pas qu’il est sain. Si la chaîne de fabrication est compromise avant l’étape de signature, le programme piégé est signé, lui aussi." },
     ],
     specimen: { title: "Signer, publier, vérifier", lines: [
@@ -137,7 +137,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "NIST FIPS 186-5", url: "https://csrc.nist.gov/pubs/fips/186-5/final", why: "La norme américaine : RSA, ECDSA, EdDSA, et DSA qui n’y est plus admis pour signer." },
       { name: "RFC 6979", url: "https://www.rfc-editor.org/rfc/rfc6979", why: "Comment éviter le nombre aléatoire dangereux d’ECDSA." },
-      { name: "ESIGN Act, 15 USC 7001", url: "https://www.law.cornell.edu/uscode/text/15/7001", why: "La règle fédérale : ni la signature ni le contrat ne sont écartés parce qu’ils sont électroniques." },
+      { name: "Québec, LCCJTI (chapitre C-1.1)", url: "https://www.legisquebec.gouv.qc.ca/fr/document/lc/c-1.1", why: "L’article 6 dit ce qu’est un document intègre. L’article 39 dit quand une signature engage." },
     ],
   },
   pki: {

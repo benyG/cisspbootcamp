@@ -232,7 +232,9 @@ export const DETAILS: Record<string, Details> = {
   },
   "types-audits": {
     points: [
-      { title: "Deux vocabulaires", text: "L’examen dit interne, externe et tiers. ISO 19011 (édition 2026) dit première partie : soi-même, ou un cabinet pour son compte ; seconde partie : un client ; tierce partie : un certificateur ou une autorité. Un client qui vient auditer est donc un « tiers » à l’examen, et une seconde partie pour l’ISO. Dans le doute, regardez qui commande et pour qui." },
+      { title: "Externe ou tiers : qui a lancé l’audit ?", text: "Les deux viennent du dehors, d’où la confusion. Externe : la mutuelle engage elle-même un cabinet. Tiers : une autre organisation décide de l’audit, comme un régulateur en vertu de la loi, ou un client en vertu du contrat. Elle choisit en général les auditeurs et fixe le périmètre. ISO 19011 emploie d’autres mots (première, seconde, tierce partie) : ne les mélangez pas." },
+      { title: "Pourquoi payer un cabinet ?", text: "Pour être cru. Un cabinet n’a, en principe, aucun intérêt dans le résultat : investisseurs, clients et conseil d’administration s’y fient davantage. Les grandes organisations se tournent souvent vers l’un des Big Four : Deloitte, EY, KPMG ou PwC. Un grand nom ne suffit pas : vérifiez aussi qu’il ne vous vend pas du conseil sur ce qu’il contrôle." },
+      { title: "Un audit au lieu de vingt", text: "Si vingt clients envoient chacun leur auditeur, l’hébergeur passe l’année à les recevoir. Aux États-Unis, la norme SSAE 18 de l’AICPA donne aux auditeurs une méthode commune pour évaluer un prestataire. Il commande un seul audit externe, puis remet le rapport à ses clients et partenaires. C’est le rapport SOC." },
       { title: "L’indépendance, concrètement", text: "L’auditeur interne rend compte de ses travaux au conseil ou au comité d’audit, pas au directeur informatique qu’il contrôle. Il ne contrôle pas ce qu’il a construit ou dirigé récemment. Dans une petite maison, on peut croiser les services, ou faire appel à quelqu’un d’extérieur." },
       { title: "Trois lignes", text: "La première fait et maîtrise ses risques : l’équipe de Paul. La deuxième aide et surveille : la sécurité, la conformité. La troisième vérifie avec indépendance : l’audit interne. Le modèle de l’IIA, revu en juillet 2026, insiste sur leur coopération : indépendant ne veut pas dire isolé." },
       { title: "Sur site, dans le cloud, entre les deux", text: "Sur site, l’auditeur peut tout voir, de la porte au serveur. Dans le cloud, le client contrôle ce qu’il règle (comptes, droits, journaux), et le fournisseur montre des rapports pour le reste. En hybride, les écarts se logent souvent à la jointure : qui surveille le lien entre les deux ?" },
@@ -241,11 +243,11 @@ export const DETAILS: Record<string, Details> = {
     ],
     specimen: { title: "Le programme d’audit de l’année", lines: [
       { code: "mars  INTERNE   accès au portail        auditeur : Samuel", note: "Commandé par la direction, mené par la maison." },
-      { code: "mai   INTERNE   outil de contrôle       auditrice : cabinet A", note: "Samuel a choisi cet outil : quelqu’un d’autre l’audite. L’audit reste interne, même confié à un cabinet." },
-      { code: "juin  EXTERNE   revue de la sécurité    cabinet B", note: "Un regard neuf, commandé et payé par la mutuelle. Externe pour l’examen." },
-      { code: "sept. SECONDE PARTIE   hébergeur        droit : contrat art. 14", note: "Le mot d’ISO 19011 : cette fois, la mutuelle est la cliente qui contrôle son fournisseur." },
-      { code: "oct.  TIERS     visite d'un grand client préavis : 30 jours", note: "Les rôles s’inversent : la mutuelle est auditée par son client. Tiers pour l’examen, seconde partie pour l’ISO." },
-      { code: "nov.  TIERCE PARTIE   ISO 27001, surveillance", note: "L’organisme de certification, indépendant des deux côtés." },
+      { code: "mai   INTERNE   outil de contrôle       auditeur : équipe risques", note: "Samuel a choisi cet outil : une autre équipe l’audite. On ne juge pas son propre choix." },
+      { code: "juin  EXTERNE   revue de la sécurité    cabinet indépendant", note: "Un regard neuf. La mutuelle l’a engagé et le paie." },
+      { code: "sept. TIERS     chez l'hébergeur        droit : contrat art. 14", note: "Cette fois, c’est la mutuelle qui lance l’audit d’un autre. Vu de l’hébergeur, c’est un audit de tiers." },
+      { code: "oct.  TIERS     visite d'un client      préavis : 30 jours", note: "Les rôles s’inversent : un client audite la mutuelle. Il pose les questions, et choisit l’auditrice." },
+      { code: "nov.  EXTERNE   ISO 27001, suivi        certificateur", note: "La mutuelle l’a choisi et le paie, mais il ne dépend pas d’elle." },
       { code: "suivi constats ouverts : revue mensuelle", note: "Un programme sans suivi des constats ne sert qu’à remplir un calendrier." },
     ] },
     further: [

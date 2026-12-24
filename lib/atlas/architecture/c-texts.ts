@@ -97,7 +97,7 @@ export const TEXTS: NotionText[] = [
   },
   {
     id: "signature-numerique", room: "coffre", name: "La signature numérique", en: "Digital signature",
-    objective: "3.6", alias: ["non-répudiation", "non-repudiation", "signature électronique", "ECDSA", "RSA-PSS", "Ed25519", "DSA", "ESIGN Act", "UETA", "cachet"],
+    objective: "3.6", alias: ["non-répudiation", "non-repudiation", "signature électronique", "ECDSA", "RSA-PSS", "Ed25519", "DSA", "LCCJTI", "LPRPDE", "ESIGN Act", "cachet"],
     short: "L’empreinte du document, signée avec la clé privée : rien n’a changé, et l’on sait qui l’a signé.",
     scene: "Koffi scelle son plan avec un cachet qu’il est seul à posséder. Tout l’immeuble connaît la marque et peut la vérifier.",
     diagram: { kind: "flow", steps: [

@@ -61,7 +61,7 @@ export const RULES: Record<string, Details> = {
     ],
     specimen: { title: "Six habitudes, en Python", lines: [
       { code: "except Exception: autorise = True", note: "À proscrire. Le service des droits tombe, et tout le monde entre (fail open)." },
-      { code: "except ServiceDroitsIndisponible: autorise = False", note: "Le doute ferme la porte (fail closed). L’erreur attendue est nommée : les autres remontent." },
+      { code: "except ServiceDroitsIndisponible: autorise = False", note: "Le doute ferme la porte : fail closed, que l’on appelle aussi fail safe dans le monde numérique. L’erreur attendue est nommée : les autres remontent." },
       { code: "log.error(\"export en échec\", extra={\"ref\": ref}, exc_info=True)", note: "Tout le détail technique, dans le journal seulement." },
       { code: "return {\"message\": \"Une erreur est survenue.\", \"ref\": ref}, 500", note: "Ce que voit l’utilisateur. Le numéro permet au support de retrouver la ligne du journal." },
       { code: "cle = coffre.lire(\"paie/api\")", note: "Le code ne contient que le nom du secret. La valeur reste dans le coffre, qui note qui l’a lue." },

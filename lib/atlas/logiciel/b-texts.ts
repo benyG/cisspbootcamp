@@ -65,8 +65,8 @@ export const TEXTS: NotionText[] = [
     short: "Vous louez le service, pas la responsabilité : vos données, vos comptes et vos réglages restent à votre charge.",
     scene: "La messagerie, la paie et le planning tournent chez d’autres. Lina tient une page par service : ce qu’il contient, qui y entre, et comment on en sort.",
     diagram: { kind: "compare", columns: ["IaaS", "PaaS", "SaaS"], rows: [
-      { label: "On vous fournit", cells: ["Machines virtuelles, stockage, réseau", "En plus : le système, la base de données", "L’application prête à l’emploi"] },
-      { label: "Vous gérez encore", cells: ["Système, correctifs, application, données, comptes", "Application, données, comptes", "Données, comptes, réglages, partages"] },
+      { label: "On vous fournit", cells: ["Machines virtuelles, stockage, réseau", "En plus : le système, le middleware, les runtimes", "L’application prête à l’emploi"] },
+      { label: "Vous gérez encore", cells: ["Système, correctifs, application, données, comptes", "Code de l’application, données, comptes", "Données, comptes, réglages, partages"] },
       { label: "L’erreur classique", cells: ["Un port d’administration ouvert à Internet", "Une base joignable de partout, avec un mot de passe faible", "Un partage public, le compte d’un ancien employé"] },
       { label: "À demander", cells: ["Où sont les centres, qui les administre", "Qui corrige la plateforme, et en combien de temps", "Connexion SSO, journaux, export des données"] },
     ] },

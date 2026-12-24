@@ -79,12 +79,12 @@ export const DETAILS: Record<string, Details> = {
 
   "objets-connectes": {
     points: [
-      { title: "Un mot de passe par objet", text: "La Californie (loi SB-327) demande au fabricant une sécurité raisonnable. Pour un objet joignable de loin, elle cite deux solutions : un mot de passe propre à chaque appareil, ou un secret à créer avant le premier usage. S’il se déduit du numéro de série, il reste devinable. En 2016, Mirai a enrôlé des centaines de milliers d’objets avec une soixantaine de couples d’usine." },
+      { title: "Un mot de passe par objet", text: "Le Centre canadien pour la cybersécurité recommande de changer les mots de passe par défaut, et de préférer une phrase de passe. À l’achat, demandez un secret propre à chaque appareil. S’il se déduit du numéro de série, il reste devinable. En 2016, Mirai a enrôlé des centaines de milliers d’objets avec une soixantaine de couples d’usine." },
       { title: "Une mise à jour qui se vérifie", text: "Le fabricant signe le micrologiciel. L’objet contrôle la signature avec une clé publique qu’on ne peut pas remplacer, puis vérifie que la version n’est pas plus ancienne : sinon, on pourrait lui rendre une faille corrigée. Deux emplacements en mémoire permettent de revenir en arrière si l’installation échoue." },
       { title: "L’attaquant peut acheter le même", text: "Il démonte l’objet, trouve le port de mise au point (UART, JTAG) et lit la mémoire. Si une clé est commune à toute la série, tous les objets tombent avec le sien. D’où une clé différente par objet, gardée dans un composant protégé, et les ports de mise au point fermés avant la vente." },
       { title: "Peu de paroles, donc peu de règles", text: "Un thermostat parle à deux ou trois adresses. Il est donc facile d’écrire ce qui est permis et de laisser tomber le reste. La RFC 8520 (MUD) va plus loin : le fabricant publie la liste des échanges utiles, et le réseau en tire ses règles." },
       { title: "Temps réel et mémoire commune", text: "Un système temps réel (RTOS) garantit un délai de réponse. Sur un petit processeur, tous les programmes partagent souvent la même mémoire, sans cloison : une erreur dans l’un touche les autres. Un chien de garde (watchdog) relance l’objet s’il se fige, sans corriger la cause." },
-      { title: "Le droit rattrape les fabricants", text: "Aux États-Unis, la section 524B de la loi FD&C vise les dispositifs médicaux connectés : plan de traitement des vulnérabilités, correctifs après la vente, nomenclature logicielle (SBOM). Pour les autres objets, on s’appuie surtout sur des lois d’État comme SB-327, et sur le contrat. À l’achat, faites écrire la durée du support et le délai des correctifs." },
+      { title: "L’objet est au fabricant, les données sont sous votre garde", text: "Au Québec, la Loi 25 demande à l’entreprise des mesures de sécurité raisonnables pour les renseignements personnels (art. 10). Les images d’une caméra en font partie. Au fédéral, la LPRPDE va dans le même sens. Aux États-Unis, la section 524B de la loi FD&C encadre les dispositifs médicaux connectés. Au contrat, faites écrire la durée du support et le délai des correctifs." },
     ],
     specimen: { title: "Ce qu’un fabricant déclare de son objet (MUD, extrait)", lines: [
       { code: "\"mud-version\": 1,", note: "La version du format décrit par la RFC 8520." },
@@ -97,7 +97,7 @@ export const DETAILS: Record<string, Details> = {
     ] },
     further: [
       { name: "NIST IR 8425", url: "https://csrc.nist.gov/pubs/ir/8425/final", why: "Ce qu’un objet grand public devrait savoir faire : identité, réglages, protection des données, mises à jour." },
-      { name: "FD&C Act, section 524B (21 USC 360n-2)", url: "https://www.law.cornell.edu/uscode/text/21/360n-2", why: "Le texte court qui oblige un dispositif médical connecté à être suivi et corrigé." },
+      { name: "Centre canadien pour la cybersécurité, ITSAP.00.012", url: "https://www.cyber.gc.ca/fr/orientation/securite-de-linternet-des-objets-ido-itsap00012", why: "En français : les risques des objets connectés, et les gestes à faire avant de les brancher." },
       { name: "RFC 8520, Manufacturer Usage Description", url: "https://www.rfc-editor.org/rfc/rfc8520", why: "Le format du spécimen, avec un exemple complet." },
     ],
   },

@@ -80,7 +80,7 @@ export const PICTURES: Record<string, Illustration> = {
       frames: [
         { title: "Un client veut vérifier", text: "Il confie des données à la mutuelle. Le contrat lui donne le droit de venir voir, avec trente jours de préavis.", set: { s: { hidden: false }, au: { say: "J’ai mes questions" } } },
         { title: "Son auditrice vient", text: "Elle regarde ce qui compte pour lui, pas ce que la mutuelle aurait aimé montrer.", set: { s: gone, au: { x: 220, state: "point" }, samuel: { say: "Voici les journaux" } }, wires: [{ from: "au", to: "b" }] },
-        { title: "Le rapport part chez le client", text: "La mutuelle répond aux constats. Une autorité, elle, vient en vertu de la loi. ISO 19011 dit « seconde partie » pour le client, « tierce partie » pour l’autorité.", set: { au: { x: 430, state: undefined }, s: { hidden: false, x: 240, label: "Rapport" } }, wires: [{ from: "s", to: "c", tone: "ok" }] },
+        { title: "Le rapport part chez le client", text: "La mutuelle répond aux constats. Un régulateur ferait de même, en vertu de la loi : il choisit l’auditeur, et il fixe le périmètre.", set: { au: { x: 430, state: undefined }, s: { hidden: false, x: 240, label: "Rapport" } }, wires: [{ from: "s", to: "c", tone: "ok" }] },
       ] },
     { name: "Dans le cloud", lesson: "On vérifie sa part, on lit la preuve du reste.",
       items: [person("samuel", "samuel", 50), thing("a", "account", 135, FLOOR, { state: "ok", label: "Nos comptes" }), thing("cl", "cloud", 320, 90, { label: "Fournisseur" }), thing("m", "server", 320, FLOOR, { label: "Ses machines" }), thing("s", "sheet", 226, FLOOR, { hidden: true, state: "4", label: "Rapport SOC" })],

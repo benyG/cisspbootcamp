@@ -27,8 +27,8 @@ export const TEXTS: NotionText[] = [
     short: "IaaS, PaaS, SaaS disent ce que l’on loue. Public, privé, communautaire, hybride disent avec qui on le partage.",
     scene: "La mutuelle loue sa messagerie toute faite, une plateforme pour l’application de remboursement et des machines nues pour les archives. Dans les trois cas, les dossiers restent les siens.",
     diagram: { kind: "compare", columns: ["IaaS", "PaaS", "SaaS"], rows: [
-      { label: "Ce que l’on loue", cells: ["Machines, réseau, stockage virtuels", "De quoi faire tourner son code", "Une application prête à l’emploi"] },
-      { label: "Ce que l’on gère encore", cells: ["Système, logiciels, données, accès", "Application, données, accès", "Réglages, données, accès"] },
+      { label: "Ce que l’on loue", cells: ["Machines, réseau, stockage virtuels", "Une plateforme prête à accueillir son application", "Une application prête à l’emploi"] },
+      { label: "Ce que l’on gère encore", cells: ["Système, logiciels, données, accès", "Code de l’application, données, accès", "Réglages, données, accès"] },
       { label: "Qui corrige le système", cells: ["Le client", "Le fournisseur", "Le fournisseur"] },
       { label: "Dans la maison", cells: ["Les serveurs d’archives", "L’application de remboursement", "La messagerie"] },
     ] },
@@ -60,7 +60,7 @@ export const TEXTS: NotionText[] = [
   },
   {
     id: "objets-connectes", room: "machines", name: "Objets connectés et systèmes embarqués", en: "IoT, embedded systems",
-    objective: "3.5", alias: ["IoT", "embedded", "embarqué", "firmware", "micrologiciel", "caméra IP", "badgeuse", "mot de passe par défaut", "SB-327", "524B", "NIST IR 8425", "RTOS"],
+    objective: "3.5", alias: ["IoT", "embedded", "embarqué", "firmware", "micrologiciel", "caméra IP", "badgeuse", "mot de passe par défaut", "Loi 25", "LPRPDE", "524B", "NIST IR 8425", "RTOS"],
     short: "Un objet connecté est un petit ordinateur que l’on oublie : mot de passe d’usine, peu de mises à jour, longue vie.",
     scene: "Samuel compte les objets du siège : caméras, badgeuses, thermostats, écran de la salle du conseil. Il en trouve trente et un, dont neuf que personne n’avait déclarés.",
     diagram: { kind: "flow", loop: true, steps: [

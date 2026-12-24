@@ -318,7 +318,7 @@ export const ACCESS_DETAILS_B: Record<string, Details> = {
   },
   "acces-locaux": {
     points: [
-      { title: "Libérer ou bloquer quand le courant manque", text: "Fail-safe : la serrure s’ouvre sans courant. Fail-secure : elle reste verrouillée. On choisit porte par porte, et la sortie doit toujours rester possible de l’intérieur. Le code de sécurité incendie passe avant votre politique." },
+      { title: "Libérer ou bloquer quand le courant manque", text: "Fail-safe : la serrure s’ouvre sans courant. Fail-secure : elle reste verrouillée. On choisit porte par porte, et la sortie doit toujours rester possible de l’intérieur. Le code de sécurité incendie passe avant votre politique. Ce sens vaut pour une porte : pour un système numérique, fail-safe veut dire fermé." },
       { title: "Tous les badges ne se valent pas", text: "Un badge ancien à 125 kHz envoie un numéro fixe, que l’on copie en quelques secondes. Un badge récent répond à un défi avec une clé AES. Entre le lecteur et le contrôleur, le câble compte aussi : OSDP peut être chiffré, Wiegand ne l’est pas." },
       { title: "L’anti-retour (anti-passback)", text: "Le système refuse une deuxième entrée sans sortie entre les deux : un badge prêté se voit tout de suite. Rapproché des connexions, il révèle une incohérence : une session ouverte sur place par quelqu’un qui n’est pas entré." },
       { title: "Des couches, avec un temps", text: "Une barrière vaut le temps qu’elle fait perdre. La règle : le délai de résistance doit dépasser le délai de détection plus celui d’intervention. Sans détection, la meilleure porte finit par céder." },

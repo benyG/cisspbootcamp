@@ -53,7 +53,7 @@ export const LAYERS: { id: string; name: string; who: [Owner, Owner, Owner, Owne
   { id: "accounts", name: "Comptes et droits", who: ["you", "you", "you", "you"] },
   { id: "app", name: "Application", who: ["you", "you", "you", "both"] },
   { id: "net", name: "Règles réseau", who: ["you", "you", "both", "them"] },
-  { id: "os", name: "Système, exécution", who: ["you", "you", "them", "them"] },
+  { id: "os", name: "Système, runtime", who: ["you", "you", "them", "them"] },
   { id: "host", name: "Hyperviseur, serveurs", who: ["you", "them", "them", "them"] },
   { id: "site", name: "Bâtiment, courant", who: ["you", "them", "them", "them"] },
 ];

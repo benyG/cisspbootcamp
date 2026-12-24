@@ -90,7 +90,7 @@ export const DETAILS: Record<string, Details> = {
       { title: "Qui sait quoi ?", text: "Essai annoncé (overt) : l’informatique est prévenue. Discret (covert) : seule la direction l’est. Aveugle (blind) : le testeur ne reçoit presque rien. Double aveugle (double blind) : la défense, elle, n’est pas prévenue non plus. Ce dernier mesure la réaction autant que les failles, et demande un contact capable d’arrêter le malentendu." },
       { title: "La preuve la plus petite possible", text: "Pour montrer qu’une base s’ouvre, un nombre de lignes ou un dossier fictif suffit. Copier de vraies données créerait la fuite que l’on veut éviter. Si le testeur tombe sur des données personnelles, ou sur les traces d’un vrai intrus, il s’arrête et prévient : ce n’est plus un test, c’est peut-être un incident." },
       { title: "Un rapport qui vaut cher", text: "Il décrit comment entrer. On le chiffre, on le donne à peu de gens, on fixe la date de destruction des captures chez le prestataire. Il contient une page pour la direction, puis chaque constat avec sa preuve, sa cause et sa correction. La liste des scans, sans analyse, n’est pas un rapport de test d’intrusion." },
-      { title: "Choisir les testeurs", text: "Références, méthode écrite, assurance, clause de confidentialité, noms des personnes. S’ils risquent de voir des données de santé, le contrat prévu par HIPAA (business associate agreement) se signe avant. Changer d’équipe de temps en temps apporte un regard neuf. Garder la même aide à comparer deux années." },
+      { title: "Choisir les testeurs", text: "Références, méthode écrite, assurance, clause de confidentialité, noms des personnes. S’ils risquent de voir des renseignements personnels, la Loi 25 du Québec donne le modèle (art. 18.3) : un contrat écrit, des mesures de protection, un usage limité au mandat, rien de gardé après, et une violation signalée sans délai. Changer d’équipe parfois apporte un regard neuf. Garder la même aide à comparer deux années." },
     ],
     specimen: { title: "Un constat dans le rapport", lines: [
       { code: "C-03  Gravité : élevée   Confirmé le 14/01/2027 à 22:41", note: "Un numéro et un horodatage. « Confirmé » : un humain l’a reproduit, ce n’est pas une ligne d’outil." },
@@ -104,7 +104,7 @@ export const DETAILS: Record<string, Details> = {
     ] },
     further: [
       { ...NIST_115, why: "Les phases, la logistique, et un modèle de règles d’engagement en annexe B." },
-      { name: "NCSC, test d’intrusion", url: "https://www.ncsc.gov.uk/guidance/penetration-testing", why: "Le guide britannique du commanditaire : quand tester, et comment bien se servir du résultat." },
+      { name: "Québec, Loi sur le secteur privé (P-39.1)", url: "https://www.legisquebec.gouv.qc.ca/fr/document/lc/p-39.1", why: "L’article 18.3 : ce que doit contenir le contrat d’un prestataire qui voit des renseignements personnels." },
       { name: "CFAA, 18 USC 1030 (en anglais)", url: "https://www.law.cornell.edu/uscode/text/18/1030", why: "Le texte fédéral : « sans autorisation » et « au-delà de l’autorisation ». Tout l’intérêt de l’accord écrit est là." },
     ],
   },
