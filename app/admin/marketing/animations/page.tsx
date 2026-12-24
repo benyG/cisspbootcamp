@@ -35,7 +35,7 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
     <main className="mx-auto w-full max-w-4xl flex-1 px-5 py-8">
       <Link href="/admin/marketing" className="text-sm text-muted">← Marketing</Link>
       <h1 className="mt-3 flex items-center gap-2 text-2xl font-bold"><Clapperboard className="size-6 shrink-0 text-accent" aria-hidden />Studio vidéo</h1>
-      <SeeAlso links={[{ href: "/admin/sujets", label: "Banque de sujets" }, { href: "/admin/marques", label: "Marques" }]} className="mt-2" />
+      <SeeAlso links={[{ href: "/admin/sujets", label: "Banque de sujets" }]} className="mt-2" />
       {ok && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{ok}</p>}
       {erreur && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-900">{erreur}</p>}
 

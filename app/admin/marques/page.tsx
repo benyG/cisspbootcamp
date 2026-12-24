@@ -34,7 +34,7 @@ export default async function BrandsPage({ searchParams }: { searchParams: Promi
     <main className="mx-auto w-full max-w-4xl flex-1 px-5 py-8">
       <Link href="/admin" className="text-sm text-muted">← Administration</Link>
       <h1 className="mt-3 flex items-center gap-2 text-2xl font-bold"><Palette className="size-6 shrink-0 text-accent" aria-hidden />Marques</h1>
-      <SeeAlso links={[{ href: "/admin/marketing/animations", label: "Studio vidéo" }, { href: "/admin/equipe", label: "Équipe IA" }]} className="mt-2" />
+      <SeeAlso links={[{ href: "/admin/equipe", label: "Équipe IA" }]} className="mt-2" />
       <p className="mt-2 text-sm text-muted">La charte de chaque marque : couleurs, polices, logos, style des images et des vidéos, ton, interdits, et son profil studio (voix, budget, réseaux). Le studio la lit à chaque vidéo. Téléchargez-la, modifiez-la, importez-la de nouveau.</p>
       {ok && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{ok}</p>}
       {erreur && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-900">{erreur}</p>}

@@ -151,7 +151,7 @@ Prérequis côté SPG pour le test :
 
 ## 8. Retrait des fichiers publiés
 
-La SPG garde sa copie d'un fichier 72 h. Quand elle l'a supprimée et que toutes les publications qui le citent sont finies, elle envoie `DELETE /api/spg/media?ref=<référence>`, avec le même jeton que la lecture.
+La SPG garde sa copie d'un fichier 72 h. Quand elle l'a supprimée et que toutes les publications qui le citent sont finies, elle envoie `DELETE /api/spg/media?ref=<référence>`, avec le même jeton que la lecture. Une vidéo déclarée pour une autre marque et restée 14 jours sans publication reçoit le même ordre, et ne peut plus être citée.
 
 | Fichier | Ce qui est supprimé | Ce qui reste |
 |---|---|---|
@@ -220,7 +220,7 @@ Ouvrir Admin › Journal : chaque suppression y a sa ligne, « Fichier du studio
 
 - un fichier attendu par un post programmé, une demande en attente de validation ou une demande en cours à la SPG ;
 - un fichier dont un envoi a échoué à la SPG depuis moins de 7 jours : la direction peut encore le relancer dans EBOS. Son délai commence ensuite ;
-- une vidéo déclarée à la SPG pour une autre marque : c'est la SPG qui ordonne son retrait (section 8). Si aucun produit ne la cite, la supprimer depuis sa page : son fichier part ensuite avec le délai « utilisé nulle part » ;
+- une vidéo déclarée à la SPG pour une autre marque : c'est EBOS qui ordonne son retrait (section 8), après sa publication, ou après 14 jours sans publication. Il n'y a rien à faire ici ;
 - un chapitre d'une vidéo longue pas encore assemblée, un rendu ou une mission de production en cours ;
 - les documents, les replays, les portraits et les couvertures d'articles.
 

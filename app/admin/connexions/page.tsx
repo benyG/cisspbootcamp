@@ -73,7 +73,7 @@ export default async function ConnectionsPage() {
           {spg?.state === "connected" && <form action={spgDraftsAction}><button className="rounded-lg border border-line px-3 py-1.5 font-semibold">Déposer un brouillon de test par marque</button></form>}
         </div>
       </section>
-      <SeeAlso links={[{ href: "/admin/sante", label: "Santé de toutes les intégrations" }, { href: "/admin/marketing", label: "Marketing" }]} className="mt-6" />
+      <SeeAlso links={[{ href: "/admin/marketing", label: "Marketing" }]} className="mt-6" />
     </main>
   );
 }

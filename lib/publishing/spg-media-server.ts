@@ -8,7 +8,8 @@ import { parseMediaRef } from "./spg-post";
 /**
  * The life of a file handed to the SPG. The SPG keeps its own copy 72 hours,
  * then, once every publication naming the file is over, orders its producer
- * to remove it (DELETE on app/api/spg/media, the reading token).
+ * to remove it (DELETE on app/api/spg/media, the reading token). A video
+ * declared for another brand and never published gets the same order.
  *
  * A reference outlives its file: formations:animation/42 stays the same when
  * the video is rendered again. Each handover therefore notes the exact file
@@ -74,7 +75,7 @@ export async function removeHandedMedia(assetRef: string, now = new Date()): Pro
   await del([...handed]);
   if (!live) return "absent";
   if (ref.kind === "image") await prisma.marketingImage.deleteMany({ where: { id: ref.id } });
-  else if (ref.kind === "long") await prisma.longVideo.updateMany({ where: { id: ref.id, blobPathname: current }, data: { blobPathname: null, error: `MP4 supprimé le ${now.toISOString().slice(0, 10)}, à la demande d'EBOS : publication terminée.` } });
+  else if (ref.kind === "long") await prisma.longVideo.updateMany({ where: { id: ref.id, blobPathname: current }, data: { blobPathname: null, error: `MP4 supprimé le ${now.toISOString().slice(0, 10)}, à la demande d'EBOS.` } });
   else if (ref.kind === "carousel") await prisma.marketingAnimation.updateMany({ where: { id: ref.id, carouselPathname: current }, data: { carouselPathname: null } });
   // As an edited video: no longer rendered, its storyboard kept; it can be rendered again.
   else await prisma.marketingAnimation.updateMany({ where: { id: ref.id, blobPathname: current }, data: { status: "draft", error: null, blobPathname: null, renderedAt: null, autoRender: null } });
