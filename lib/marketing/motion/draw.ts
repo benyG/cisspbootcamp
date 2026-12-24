@@ -1423,7 +1423,7 @@ function sceneCompare(ctx: Ctx, scene: Extract<Scene, { type: "compare" }>, f: F
     }
     font(ctx, 800, 0.034 * w * k, F.text);
     ctx.fillStyle = side ? C.green : `${PAPER_SOFT}0.7)`;
-    ctx.fillText((side ? scene.heading : scene.label).toUpperCase(), x + (table ? 0 : 30 * u), y0 + headH * 0.62);
+    ctx.fillText((side ? scene.heading : scene.label).toUpperCase(), x + (table ? (side && W ? 30 * u : 0) : 30 * u), y0 + headH * 0.62);
     ctx.restore();
   });
   let y = y0 + headH + (table ? 10 * u : 0);
@@ -2558,11 +2558,12 @@ function sceneCtaWorld(ctx: Ctx, scene: Extract<Scene, { type: "cta" }>, f: Fram
   ctx.fillText(clip1(ctx, label, pw - 60 * u), -pw / 2 + 45 * u, 2 * u);
   ctx.restore();
   const url = scene.url.replace(/^https?:\/\//, "").replace(/^www\./, "");
-  if (url && url !== K?.domain) {
+  // A long signature leaves no room for the address in the footer: it is written here.
+  if (url && (url !== K?.domain || W?.signature)) {
     ctx.save();
     ctx.globalAlpha = A * stagger(local, 1.3, 0.5);
-    font(ctx, 700, 26 * u, MONO());
-    ctx.fillStyle = muted();
+    font(ctx, 700, 32 * u, MONO());
+    ctx.fillStyle = C.paper;
     ctx.fillText(clip1(ctx, url, box.w * 0.6), box.x, py + ph + 50 * u);
     ctx.restore();
   }
@@ -2570,16 +2571,21 @@ function sceneCtaWorld(ctx: Ctx, scene: Extract<Scene, { type: "cta" }>, f: Fram
 
 /** T02: a fan of exercise cards, each rising and tilting into place. */
 function sceneFan(ctx: Ctx, scene: Extract<Scene, { type: "fan" }>, f: Frame) {
-  const { box, u, local, w, k, st } = f;
+  const { box, u, local, w, st } = f;
   const A = ctx.globalAlpha;
-  const t = fitTitle(ctx, scene.title, 0.074 * w * k, box.w, box.h * 0.26);
+  const t = fitTitle(ctx, scene.title, 0.074 * w * f.k, box.w, box.h * 0.26);
   drawWTitle(ctx, f, t, box.y);
   const n = scene.items.length;
   const areaTop = box.y + t.h + 70 * u;
+  const areaH = box.h - (areaTop - box.y);
+  // The cards grow with the room below the title (Ben, 24/12: too small on a phone), never below their base size.
+  const k = f.k * Math.max(1, Math.min(1.45, (areaH * 0.94) / (480 * u * f.k)));
+  const grown = k > f.k;
   const backW = box.w * (n === 3 ? 0.47 : 0.56);
   const backH = 200 * u * k;
   const frontW = box.w * 0.72;
-  const frontH = 200 * u * k + (scene.caption ? 44 * u * k : 0);
+  const captionLines = scene.caption ? cardLines(ctx, scene.caption, 26 * u * k, frontW - 60 * u, 2, 600) : [];
+  const frontH = 200 * u * k + (captionLines.length ? (10 + 34 * captionLines.length) * u * k : 0);
   const mirror = st.variant === 1 ? -1 : 1;
   const colours = n === 3 ? [W!.roles.info, W!.roles.danger, deepGreen()] : [W!.roles.danger, deepGreen()];
   const slots = n === 3
@@ -2592,7 +2598,9 @@ function sceneFan(ctx: Ctx, scene: Extract<Scene, { type: "fan" }>, f: Frame) {
     const s = slots[i]!;
     const x0 = box.x + box.w * s.x;
     const cx = mirror === 1 ? x0 + cw / 2 : box.x + box.w - (x0 - box.x) - cw / 2;
-    const cy = areaTop + (box.h - (areaTop - box.y)) * s.y + ch / 2;
+    // Grown, the front card starts below the ones behind it.
+    const top = front && grown ? Math.max(areaH * s.y, areaH * 0.06 + backH - 20 * u) : areaH * s.y;
+    const cy = areaTop + top + ch / 2;
     const p = stagger(local, 0.4 + i * 0.32, 0.6);
     if (p <= 0) return;
     ctx.save();
@@ -2618,10 +2626,10 @@ function sceneFan(ctx: Ctx, scene: Extract<Scene, { type: "fan" }>, f: Frame) {
     font(ctx, 800, tsize, F.display);
     ctx.fillStyle = ink();
     fillLines(ctx, lines, -cw / 2 + pad, -ch / 2 + 96 * u * k, tsize, 1.1);
-    if (front && scene.caption) {
+    if (front && captionLines.length) {
       font(ctx, 600, 26 * u * k, F.text);
       ctx.fillStyle = mixHex(ink(), "#FFFFFF", 0.4);
-      ctx.fillText(clip1(ctx, scene.caption, cw - 2 * pad), -cw / 2 + pad, -ch / 2 + 110 * u * k + lines.length * tsize * 1.1 + 22 * u);
+      captionLines.forEach((l, j) => ctx.fillText(l, -cw / 2 + pad, -ch / 2 + 110 * u * k + lines.length * tsize * 1.1 + 22 * u + j * 34 * u * k));
     }
     ctx.restore();
   });
@@ -3043,19 +3051,30 @@ const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2)
 
 /** T07: the story layer: the narrative, the cast, the attack path. */
 function sceneStory(ctx: Ctx, scene: Extract<Scene, { type: "story" }>, f: Frame) {
-  const { box, u, local, w, k } = f;
+  const { box, u, local, w } = f;
   const A = ctx.globalAlpha;
-  const tt = fitTitle(ctx, scene.title, 0.074 * w * k, box.w, box.h * 0.22);
+  const tt = fitTitle(ctx, scene.title, 0.074 * w * f.k, box.w, box.h * 0.22);
   drawWTitle(ctx, f, tt, box.y);
   const R = W!.roles;
   const x = box.x;
   const y = box.y + tt.h + 70 * u;
-  const size = 28 * u * k;
   const pad = 34 * u;
+  // The card grows with the room below the title (Ben, 24/12: too small on a phone), as long as every line stays whole.
+  const height = (scale: number) => {
+    const s = 28 * u * scale;
+    return 2 * pad + cardLines(ctx, scene.text, s, box.w - 2 * pad - 30 * u, 4, 600).length * s * 1.35 + 150 * u + scene.items.length * (78 * u * scale + 12 * u) + scene.rows.length * 54 * u * scale;
+  };
+  const whole = (scale: number) => {
+    font(ctx, 600, 24 * u * scale, F.text);
+    return scene.rows.every((r) => ctx.measureText(r).width <= box.w - 2 * pad - 60 * u);
+  };
+  let k = f.k;
+  while (k < f.k * 1.45 && height(k + 0.05 * f.k) <= box.y + box.h - y && whole(k + 0.05 * f.k)) k += 0.05 * f.k;
+  const size = 28 * u * k;
   const narrative = cardLines(ctx, scene.text, size, box.w - 2 * pad - 30 * u, 4, 600);
   const roleH = 78 * u * k;
   const stepH = 54 * u * k;
-  const ch = pad + narrative.length * size * 1.35 + 60 * u + 40 * u + scene.items.length * (roleH + 12 * u) + 50 * u + scene.rows.length * stepH + pad;
+  const ch = height(k);
   const p0 = stagger(local, 0.3, 0.5);
   ctx.save();
   ctx.globalAlpha = A * p0;
