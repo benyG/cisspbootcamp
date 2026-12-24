@@ -1,4 +1,4 @@
-import { seat, seated, terminal } from "../seat";
+import { seat, terminal } from "../seat";
 import type { FlowStage, Illustration, Look, StageItem, Who } from "../types";
 
 /** Domain 6, rooms programme, essais and relecture, on the little theatre (400 by 230, floor at 203). */
@@ -46,7 +46,7 @@ export const PICTURES: Record<string, Illustration> = {
 
   "equipes-couleurs": { kind: "stage", cases: [
     { name: "Chacun de son côté", lesson: "Un rapport tardif ne règle pas une alerte.",
-      items: [...seat("r", "thief", "left", { label: "Rouge" }), terminal("e", "left", "$ mission"), thing("m1", "laptop", 156, FLOOR, { size: 0.8, label: "Poste" }), thing("m2", "server", 212, FLOOR, { label: "Dossier" }), thing("b1", "bug", 156, 168, { hidden: true, size: 0.7 }), thing("b2", "bug", 212, 134, { hidden: true, size: 0.7 }), thing("d", "sheet", 254, FLOOR, { hidden: true, state: "4", size: 0.8, label: "Rapport" }), ...seat("b", "oumar", "right", { label: "Bleu" }), terminal("j", "right", "$ alertes")],
+      items: [...seat("r", "thief", "left", { label: "Rouge" }), terminal("e", "left", "$ mission"), thing("m1", "laptop", 156, FLOOR, { size: 0.8, label: "Poste" }), thing("m2", "server", 212, FLOOR, { label: "Dossier" }), thing("b1", "bug", 156, 168, { hidden: true, size: 0.7 }), thing("b2", "bug", 212, 134, { hidden: true, size: 0.7 }), thing("d", "sheet", 254, FLOOR, { hidden: true, state: "4", size: 0.8 }), ...seat("b", "oumar", "right", { label: "Bleu" }), terminal("j", "right", "$ alertes")],
       frames: [
         { title: "L’équipe rouge atteint son but", text: "Trois jours de patience, puis le dossier fictif s’ouvre. Elle a l’accord écrit et n’a rien abîmé.", set: { b1: { hidden: false }, b2: { hidden: false }, m2: { state: "bad" }, e: { state: "$ jour 3|!dossier : lu|but atteint" } }, wires: [{ from: "r-o", to: "m1", tone: "bad" }, { from: "m1", to: "m2", tone: "bad" }] },
         { title: "La veille n’a rien vu", text: "Aucune ligne rouge sur l’écran. Pour Oumar, la semaine a été calme.", set: { j: { state: "$ alertes|0 cette semaine" } } },
@@ -87,7 +87,7 @@ export const PICTURES: Record<string, Illustration> = {
 
 export const STAGES: Record<string, FlowStage> = {
   "analyse-vulnerabilites": {
-    items: [...seat("samuel", "samuel", "left"), terminal("e", "left", "$ inventaire"), thing("s1", "server", 172, FLOOR, { label: "Serveur 1" }), thing("s2", "server", 234, FLOOR, { label: "Serveur 2" }), thing("o", "laptop", 300, FLOOR, { size: 0.8, label: "Oublié" }), thing("b1", "bug", 172, 134, { hidden: true, size: 0.8 }), thing("b2", "bug", 234, 134, { hidden: true, size: 0.8 }), person("paul", "admin", 430, { flip: true })],
+    items: [...seat("samuel", "samuel", "left"), terminal("e", "left", "$ inventaire"), thing("s1", "server", 168, FLOOR, { label: "Serveur 1" }), thing("s2", "server", 238, FLOOR, { label: "Serveur 2" }), thing("o", "laptop", 300, FLOOR, { size: 0.8, label: "Oublié" }), thing("b1", "bug", 168, 134, { hidden: true, size: 0.8 }), thing("b2", "bug", 238, 134, { hidden: true, size: 0.8 }), person("paul", "admin", 430, { flip: true })],
     frames: [
       { set: { e: { state: "$ inventaire|serveur 1|serveur 2" } } },
       { set: { e: { state: "$ scan|sans compte" } }, wires: [{ from: "samuel-o", to: "s1" }, { from: "samuel-o", to: "s2" }], then: [

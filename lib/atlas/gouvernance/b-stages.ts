@@ -108,8 +108,8 @@ export const STAGES: Record<string, FlowStage> = {
   },
   "priorite-menaces": {
     items: [...seat("s", "samuel", "left"), terminal("e", "left", "$ étape 1"), person("n", "nadege", 368, { flip: true }), thing("o", "sheet", 334, 172, { state: "1", size: 0.8 }), thing("c", "coins", 250, 172, { hidden: true, label: "Coût d’un arrêt" }),
-      person("t", "thief", 150, { hidden: true }), thing("a", "app", 206, FLOOR, { hidden: true, label: "Site", size: 0.9 }), thing("v", "server", 262, FLOOR, { hidden: true, label: "Service", size: 0.9 }), thing("b", "disk", 316, FLOOR, { hidden: true, label: "Dossiers", size: 0.9 }),
-      thing("f1", "border", 234, FLOOR, { hidden: true }), thing("f2", "border", 290, FLOOR, { hidden: true }), thing("b1", "bug", 206, 158, { hidden: true, size: 0.7 }), thing("b2", "bug", 262, 140, { hidden: true, size: 0.7 }), thing("g", "gauge", 206, 66, { hidden: true, state: "10", label: "Risque" })],
+      person("t", "thief", 150, { hidden: true }), thing("a", "app", 202, FLOOR, { hidden: true, label: "Site", size: 0.9 }), thing("v", "server", 258, FLOOR, { hidden: true, label: "Service", size: 0.9 }), thing("b", "disk", 318, FLOOR, { hidden: true, label: "Dossiers", size: 0.9 }),
+      thing("f1", "border", 230, FLOOR, { hidden: true }), thing("f2", "border", 288, FLOOR, { hidden: true }), thing("b1", "bug", 202, 158, { hidden: true, size: 0.7 }), thing("b2", "bug", 258, 140, { hidden: true, size: 0.7 }), thing("g", "gauge", 206, 66, { hidden: true, state: "10", label: "Risque" })],
     frames: [
       { set: { c: here, n: { state: "hold", say: "Un arrêt : 40 000 $" }, e: { state: "$ étape 1|objectifs" } } },
       { set: { c: gone, o: gone, n: { state: undefined }, a: here, e: { state: "$ étape 2|site" } }, then: [

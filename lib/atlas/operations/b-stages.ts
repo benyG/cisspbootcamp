@@ -88,7 +88,7 @@ export const STAGES: Record<string, FlowStage> = {
     ],
   },
   "collecte-preuves": {
-    items: [person("oumar", "oumar", 45), thing("v", "vault", 210, FLOOR, { hidden: true, state: "open" }), thing("r", "sheet", 115, FLOOR, { hidden: true, state: "1", label: "Registre" }), thing("d", "disk", 115, FLOOR, { label: "Pièce P02" }), thing("w", "block", 200, FLOOR, { hidden: true, state: "ok", label: "Bloqueur d’écriture" }), thing("l", "lens", 200, 130, { hidden: true, state: "ok" }), thing("c", "disk", 285, FLOOR, { hidden: true, label: "Copie" }), person("paul", "admin", 430, { flip: true }), person("fatou", "fatou", -40), person("juge", "auditor", 430, { flip: true }), thing("cam", "camera", 200, 100, { state: "on" })],
+    items: [person("oumar", "oumar", 45), thing("v", "vault", 210, FLOOR, { hidden: true, state: "open" }), thing("r", "sheet", 115, FLOOR, { hidden: true, state: "1", label: "Registre" }), thing("d", "disk", 115, FLOOR, { label: "Pièce P02" }), thing("w", "block", 200, FLOOR, { hidden: true, state: "ok", label: "Bloqueur" }), thing("l", "lens", 200, 130, { hidden: true, state: "ok" }), thing("c", "disk", 285, FLOOR, { hidden: true, label: "Copie" }), person("paul", "admin", 430, { flip: true }), person("fatou", "fatou", -40), person("juge", "auditor", 430, { flip: true }), thing("cam", "camera", 200, 100, { state: "on" })],
     frames: [
       { set: { oumar: { say: "Numéro, date, lieu" } }, wires: [{ from: "cam", to: "d" }] },
       { set: { cam: gone, c: { hidden: false }, w: { hidden: false }, l: { hidden: false, say: "Même empreinte" }, paul: { x: 350 } }, wires: [{ from: "d", to: "l", tone: "ok" }, { from: "c", to: "l", tone: "ok" }] },

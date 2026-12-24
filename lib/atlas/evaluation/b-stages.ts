@@ -115,7 +115,7 @@ export const STAGES: Record<string, FlowStage> = {
     ],
   },
   "remediation": {
-    items: [...seat("samuel", "samuel", "left"), terminal("e", "left", "$ scan"), thing("s", "server", 176, FLOOR, { label: "Serveur" }), thing("b", "bug", 176, 134, { hidden: true, size: 0.8 }), thing("t", "ticket", 176, 100, { hidden: true }), thing("c", "code", 238, FLOOR, { hidden: true, state: "bad", label: "Modèle" }), thing("sh", "sheet", 238, FLOOR, { hidden: true, state: "4", label: "Preuve jointe" }), ...seat("paul", "admin", "right", { hidden: true }), terminal("j", "right", "$ tâches", { hidden: true })],
+    items: [...seat("samuel", "samuel", "left"), terminal("e", "left", "$ scan"), thing("s", "server", 176, FLOOR, { label: "Serveur" }), thing("b", "bug", 176, 134, { hidden: true, size: 0.8 }), thing("t", "ticket", 176, 100, { hidden: true }), thing("c", "code", 238, FLOOR, { hidden: true, state: "bad", label: "Modèle" }), thing("sh", "sheet", 238, FLOOR, { hidden: true, state: "4", label: "Preuve" }), ...seat("paul", "admin", "right", { hidden: true }), terminal("j", "right", "$ tâches", { hidden: true })],
     frames: [
       { set: { e: { state: "$ scan|1 constat|!reproduit" }, b: { hidden: false }, s: { state: "bad" } }, wires: [{ from: "samuel-o", to: "s", tone: "bad" }] },
       { set: { t: { hidden: false }, e: { state: "$ attribuer|Paul, 15 déc." } }, then: [{ set: { ...seated("paul", true), t: { x: 226 }, j: { hidden: false, state: "$ tâches|1 nouvelle" } } }] },

@@ -61,7 +61,7 @@ export const STAGES: Record<string, FlowStage> = {
 
   "cycle-donnee": {
     items: [...seat("m", "member", "left"), person("a", "awa", 32, { state: "sit", hidden: true }), person("f", "fatou", 32, { state: "sit", hidden: true }), terminal("e", "left", "$ formulaire"),
-      thing("b", "disk", 178, FLOOR, { hidden: true, label: "Base" }), thing("p", "padlock", 178, 146, { hidden: true, size: 0.7 }), thing("t", "tape", 238, FLOOR, { hidden: true, label: "Sauvegarde" }), thing("ar", "disk", 298, FLOOR, { hidden: true, state: "off", label: "Archive" }), thing("q", "padlock", 298, 146, { hidden: true, size: 0.7 }),
+      thing("b", "disk", 178, FLOOR, { hidden: true, label: "Base" }), thing("p", "padlock", 178, 146, { hidden: true, size: 0.7 }), thing("t", "tape", 238, FLOOR, { hidden: true, label: "Sauvegarde" }), thing("ar", "disk", 310, FLOOR, { hidden: true, state: "off", label: "Archive" }), thing("q", "padlock", 310, 146, { hidden: true, size: 0.7 }),
       thing("c", "building", 362, FLOOR, { hidden: true, size: 0.8, label: "Clinique" }), thing("v", "envelope", 210, 110, { hidden: true, state: "lock" }), thing("d", "sheet", 178, 96, { hidden: true, size: 0.6, state: "3" }), thing("pr", "seal", 238, 120, { hidden: true, label: "Preuve gardée" })],
     frames: [
       { set: { e: { state: "$ formulaire|nom, soin, date|Confidentiel" } } },
