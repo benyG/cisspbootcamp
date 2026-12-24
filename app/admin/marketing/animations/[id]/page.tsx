@@ -4,12 +4,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { AnimationEditor } from "@/components/admin/marketing/AnimationEditor";
+import { prisma } from "@/lib/db";
 import { minimaxEnabled } from "@/lib/minimax";
 import { CAMERA_MOVES } from "@/lib/marketing/motion/storyboard";
 import { animationImages, animationKit, animationResearch, expireStaleRenders, getAnimation, headlessRenderEnabled } from "@/lib/marketing/motion/server";
 
 import { addSceneImageAction, declareSpgAction, editPublicationAction, removeAnimation, updateResearchAction } from "../actions";
 import { PUBLICATION_STATE_LABEL, type Publication } from "@/lib/studio/publication";
+import { expiryNotes } from "@/lib/studio/media-retention-server";
 import { publicationOf } from "@/lib/studio/publication-server";
 import { noteLines } from "@/lib/research/research";
 import { ORIENTATION_LABEL } from "@/lib/topics/topics";
@@ -29,6 +31,8 @@ export default async function AnimationPage({ params, searchParams }: { params: 
   if (!animation) notFound();
   const kit = await animationKit(animation);
   const [images, research, publication] = await Promise.all([animationImages(animation.id), animationResearch(animation.id), publicationOf({ animationId: animation.id }) as Promise<Publication | null>]);
+  const files = animation.ready ? await prisma.marketingAnimation.findUnique({ where: { id: animation.id }, select: { blobPathname: true } }) : null;
+  const expiry = files ? (await expiryNotes())(files.blobPathname) : null;
   const missionVideo = animation.external && animation.brandVersionId === null;
 
   return (
@@ -40,6 +44,7 @@ export default async function AnimationPage({ params, searchParams }: { params: 
         {animation.postId ? ` · post n° ${animation.postId}` : ""}
         {animation.createdBy !== "admin" ? ` · commandée par ${animation.createdBy.replace(/^mcp:/, "l'agent ")}` : ""}
       </p>
+      {expiry && <p className="mt-1 text-sm">{expiry}</p>}
       {ok && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{ok}</p>}
       {erreur && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-900">{erreur}</p>}
       {publication && (

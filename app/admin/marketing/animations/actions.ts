@@ -11,6 +11,7 @@ import type { StoredTreatment } from "@/lib/marketing/motion/staging";
 import { parseNoteLines } from "@/lib/research/research";
 import { planLongVideo, renderLongVideo, updateLongPlan, writeLongChapters } from "@/lib/marketing/motion/long-server";
 import { produceVideo } from "@/lib/marketing/motion/autopilot";
+import { saveRetention } from "@/lib/studio/media-retention-server";
 import { editPublication } from "@/lib/studio/publication-server";
 
 async function requireAdmin() {
@@ -20,6 +21,13 @@ async function requireAdmin() {
 
 const id = z.coerce.number().int().positive();
 const format = z.enum(MOTION_FORMAT_KEYS);
+
+/** How long the studio's files stay once unused, and once published (applied by the daily pass). */
+export async function saveRetentionAction(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const r = await saveRetention({ unusedDays: formData.get("unusedDays"), postedDays: formData.get("postedDays") });
+  redirect(`/admin/marketing/animations?${r.ok ? `ok=${encodeURIComponent("Durées de conservation enregistrées.")}` : `erreur=${encodeURIComponent(r.error)}`}#conservation`);
+}
 
 /** Claude writes the storyboard of a post's animation; it opens as a draft. */
 export async function createPostAnimation(input: { postId: number; format?: string; brief?: string; footage?: boolean }): Promise<{ ok: true; id: number } | { ok: false; error: string }> {

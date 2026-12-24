@@ -3,9 +3,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { prisma } from "@/lib/db";
 import { LONG_STATE_LABEL, minutes } from "@/lib/marketing/motion/long";
 import { advanceLongVideo, getLongVideo } from "@/lib/marketing/motion/long-server";
 import { PUBLICATION_STATE_LABEL } from "@/lib/studio/publication";
+import { expiryNotes } from "@/lib/studio/media-retention-server";
 import { publicationOf } from "@/lib/studio/publication-server";
 import { ORIENTATION_LABEL } from "@/lib/topics/topics";
 
@@ -27,12 +29,15 @@ export default async function LongVideoPage({ params, searchParams }: { params: 
   const v = await getLongVideo(id);
   if (!v) notFound();
   const publication = await publicationOf({ longVideoId: id }).catch(() => null);
+  const file = v.ready ? await prisma.longVideo.findUnique({ where: { id }, select: { blobPathname: true } }) : null;
+  const expiry = file ? (await expiryNotes())(file.blobPathname) : null;
 
   return (
     <main className="mx-auto w-full max-w-4xl flex-1 px-5 py-8">
       <Link href="/admin/marketing/animations" className="text-sm text-muted">← Studio vidéo</Link>
       <h1 className="mt-3 flex items-center gap-2 text-2xl font-bold"><Film className="size-6 shrink-0 text-accent" aria-hidden />{v.title}</h1>
       <p className="mt-1 text-sm text-muted">{v.brandId} · {minutes(v.plan.seconds)} · produit : {ORIENTATION_LABEL[v.plan.orientation]} · {LONG_STATE_LABEL[v.status]}{v.error ? ` : ${v.error}` : ""}</p>
+      {expiry && <p className="mt-1 text-sm">{expiry}</p>}
       {ok && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{ok}</p>}
       {erreur && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-900">{erreur}</p>}
       {!isBuiltinBrand(v.brandId) && v.status === "ready" && (

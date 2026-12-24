@@ -55,6 +55,7 @@ export function ImagePanel({ postId, size, defaults, initial, kind = "cert" }: {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={`/admin/marketing/images/${i.id}`} alt={i.headline || "Visuel généré"} loading="lazy" className="w-full rounded bg-ink" />
               <p className="mt-1 text-xs font-semibold">Visuel n° {i.id}</p>
+              {i.expiry && <p className="text-xs text-muted">{i.expiry}</p>}
               <p className="flex flex-wrap gap-x-3 text-xs">
                 <a href={`/admin/marketing/images/${i.id}?telecharger`} className="inline-flex items-center gap-1 underline"><Download className="size-3.5" aria-hidden />Visuel</a>
                 <a href={`/admin/marketing/images/${i.id}?photo&telecharger`} className="inline-flex items-center gap-1 underline"><Download className="size-3.5" aria-hidden />Photo seule</a>

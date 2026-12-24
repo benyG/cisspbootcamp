@@ -17,6 +17,10 @@ vi.mock("@vercel/blob", () => ({
   get: vi.fn(),
   put: vi.fn(),
 }));
+// Another brand's video, declared to a SPG that answers.
+vi.mock("@/lib/minimax", async (original) => ({ ...(await original<object>()), readBytes: vi.fn(async () => Buffer.from("mp4")) }));
+vi.mock("@/lib/studio/publication-server", async (original) => ({ ...(await original<object>()), brandIdOf: vi.fn(async () => "examboot") }));
+vi.mock("@/lib/publishing/spg", async (original) => ({ ...(await original<object>()), spgClient: () => ({ declareProduction: async (p: object) => p }) }));
 vi.mock("@/lib/db", () => {
   const matches = (row: Row, where: Record<string, unknown>) => Object.entries(where).every(([k, v]) => (v && typeof v === "object" && "not" in v ? row[k] !== null && row[k] !== undefined : (row[k] ?? null) === v));
   const table = (rows: () => Row[]) => ({
@@ -31,6 +35,7 @@ vi.mock("@/lib/db", () => {
       longVideo: table(() => db.longs),
       marketingImage: table(() => db.images),
       marketingPost: table(() => db.posts),
+      productionMission: table(() => []),
       actionLog: {
         create: vi.fn(async ({ data }: { data: { type: string; payload: Record<string, unknown> } }) => void db.notes.push({ ...data, createdAt: new Date() })),
         findMany: vi.fn(async ({ where }: { where: { type: string; payload: { equals: string } } }) => db.notes.filter((n) => n.type === where.type && n.payload.assetRef === where.payload.equals)),
@@ -41,6 +46,7 @@ vi.mock("@/lib/db", () => {
 
 const { DELETE, GET } = await import("@/app/api/spg/media/route");
 const { noteHandover, stillToSend } = await import("@/lib/publishing/spg-media-server");
+const { declareVideoToSpg } = await import("@/lib/studio/publish-server");
 
 const TOKEN = "jeton-de-lecture-pour-les-essais";
 const call = (method: typeof DELETE, ref: string, token: string | null = TOKEN) =>
@@ -86,6 +92,23 @@ describe("the SPG's order to remove a published file", () => {
     await order("formations:long/7");
     expect(db.animations[0]).toMatchObject({ status: "draft", blobPathname: null, carouselPathname: "a42.pdf" });
     expect(db.longs[0]).toMatchObject({ status: "ready", blobPathname: null, error: expect.stringContaining("à la demande d'EBOS") });
+  });
+
+  it.each([
+    ["short", { animationId: 43 }, "formations:animation/43", "a43.mp4"],
+    ["long", { longVideoId: 7 }, "formations:long/7", "l7.mp4"],
+  ])("a %s video declared for another brand and never published goes on the SPG's order", async (_kind, target, ref, file) => {
+    const row = "animationId" in target ? db.animations[1]! : db.longs[0]!;
+    row.title = "Vidéo d'ExamBoot";
+    expect(await declareVideoToSpg(target)).toMatchObject({ ok: true });
+    expect(db.notes.map((n) => n.type)).toEqual(["spg_media_handed", "spg_production_declared"]);
+    for (const n of db.notes) n.createdAt = new Date(Date.now() - 14 * 86_400_000);
+    const before = [...db.blobs];
+    expect(await order(ref)).toBe(204);
+    expect([...db.blobs]).toEqual(before.filter((b) => b !== file));
+    expect(row).toMatchObject({ title: "Vidéo d'ExamBoot", blobPathname: null });
+    expect(String(row.error ?? "")).not.toContain("publication terminée");
+    expect(await order(ref)).toBe(404);
   });
 
   it("needs the SPG's token", async () => {
