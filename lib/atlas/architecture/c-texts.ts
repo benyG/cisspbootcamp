@@ -97,7 +97,7 @@ export const TEXTS: NotionText[] = [
   },
   {
     id: "signature-numerique", room: "coffre", name: "La signature numérique", en: "Digital signature",
-    objective: "3.6", alias: ["non-répudiation", "non-repudiation", "signature électronique", "ECDSA", "RSA-PSS", "Ed25519", "DSA", "eIDAS", "cachet"],
+    objective: "3.6", alias: ["non-répudiation", "non-repudiation", "signature électronique", "ECDSA", "RSA-PSS", "Ed25519", "DSA", "ESIGN Act", "UETA", "cachet"],
     short: "L’empreinte du document, signée avec la clé privée : rien n’a changé, et l’on sait qui l’a signé.",
     scene: "Koffi scelle son plan avec un cachet qu’il est seul à posséder. Tout l’immeuble connaît la marque et peut la vérifier.",
     diagram: { kind: "flow", steps: [
@@ -119,7 +119,7 @@ export const TEXTS: NotionText[] = [
     id: "pki", room: "coffre", name: "Les certificats", en: "Public key infrastructure (PKI)",
     objective: "3.6", alias: ["certificat", "X.509", "autorité de certification", "CA", "AC", "RA", "CSR", "CRL", "OCSP", "IGC", "ACME", "Certificate Transparency", "Let’s Encrypt", "47 jours"],
     short: "Un certificat lie un nom à une clé publique, et une autorité de confiance signe ce lien.",
-    scene: "Koffi présente à l’accueil une carte signée par la préfecture. Sena ne connaît pas Koffi, mais elle connaît la préfecture.",
+    scene: "Koffi présente à l’accueil un permis de conduire. Sena ne connaît pas Koffi, mais elle connaît l’État qui a délivré le permis.",
     diagram: { kind: "exchange", actors: [{ id: "k", name: "Koffi, pour le site", icon: "person" }, { id: "ra", name: "Autorité d’enregistrement", icon: "badge" }, { id: "ca", name: "Autorité de certification", icon: "key" }, { id: "n", name: "Navigateur d’Awa", icon: "browser" }], steps: [
       { from: "k", to: "ra", label: "Demande signée (CSR)", detail: "Koffi crée la paire de clés chez lui. Il envoie la clé publique et le nom du site. La clé privée ne bouge pas." },
       { from: "ra", to: "k", label: "Montrez que ce nom est à vous", detail: "L’autorité d’enregistrement (RA) vérifie. Pour un site, il faut au moins montrer que l’on contrôle le nom de domaine." },
@@ -245,7 +245,7 @@ export const TEXTS: NotionText[] = [
       { title: "Réclamer", text: "Payer pour la clé, et payer pour le silence : c’est la double extorsion." },
       { title: "Reconstruire", text: "Isoler, garder les preuves, fermer l’entrée, puis restaurer depuis la copie hors d’atteinte." },
     ] },
-    keep: ["Double extorsion : données illisibles, et menace de les publier.", "Une sauvegarde hors ligne ou immuable, déjà restaurée en exercice, change toute la suite.", "L’ANSSI recommande de ne jamais payer : rien ne garantit ni la clé, ni le silence.", "Isoler du réseau sans effacer la mémoire : elle contient des preuves."],
+    keep: ["Double extorsion : données illisibles, et menace de les publier.", "Une sauvegarde hors ligne ou immuable, déjà restaurée en exercice, change toute la suite.", "Les autorités américaines déconseillent fortement de payer : rien ne garantit ni la clé, ni le silence.", "Isoler du réseau sans effacer la mémoire : elle contient des preuves."],
     trap: { belief: "Nous avons des sauvegardes, donc nous sommes à l’abri.", truth: "Si le réseau peut les atteindre, l’attaquant aussi. Et aucune sauvegarde n’empêche la publication de données déjà volées." },
     reflex: "La vie d’abord, puis contenir, puis restaurer. Payer ou non se décide à la direction, avec le juriste, pas dans l’équipe technique.",
     question: { text: "Des serveurs commencent à se chiffrer un samedi soir. Quelle est la première action de l’équipe d’astreinte ?", options: ["Restaurer aussitôt la dernière sauvegarde sur les serveurs", "Répondre aux attaquants pour gagner un peu de temps", "Isoler du réseau les machines et les sauvegardes", "Publier un communiqué complet pour les adhérents"], answer: 2, why: "Tant que l’attaque court, restaurer donne de nouvelles cibles. On contient d’abord, on répare ensuite." },

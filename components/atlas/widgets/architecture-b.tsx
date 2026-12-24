@@ -84,19 +84,19 @@ function Inference() {
     <Box note="Équipe inventée. Le bruit est figé ici ; dans un vrai système, il est tiré au sort à chaque réponse.">
       <Choice label="La protection" value={guard} onChange={(g) => { setGuard(g); setAsked(["all"]); }} options={[{ id: "none", name: "Aucune" }, { id: "size", name: "Groupe de 5 au moins" }, { id: "noise", name: "Un peu de bruit" }]} />
       <Choice label="Demandez un total de salaires" value={last} onChange={(g) => setAsked([...asked.filter((a) => a !== g), g])} options={(Object.keys(GROUPS) as Group[]).map((id) => ({ id, name: `${GROUPS[id].name} (${GROUPS[id].size})` }))} />
-      <svg viewBox="0 0 330 116" role="img" aria-label={`Demande : ${GROUPS[last].name}, ${GROUPS[last].size} personnes. Réponse : ${answer(last) === null ? "aucune, groupe trop petit" : `${nf(answer(last)!)} euros`}.`}>
+      <svg viewBox="0 0 330 116" role="img" aria-label={`Demande : ${GROUPS[last].name}, ${GROUPS[last].size} personnes. Réponse : ${answer(last) === null ? "aucune, groupe trop petit" : `${nf(answer(last)!)} dollars`}.`}>
         <rect x="0" y="102" width="330" height="4" fill={STEEL} />
         {TEAM.map((p, i) => <g key={i} opacity={inside(i) ? 1 : 0.18}><Person x={30 + i * 34} y={102} s={0.95} {...p} /></g>)}
         <text x={200} y={16} textAnchor="middle" fontSize="12.5" fontWeight="700" fill={INK}>Lina</text>
         <rect x="232" y="32" width="96" height="44" rx="8" fill={WHITE} stroke={INK} strokeWidth="2.5" />
         <text x="280" y="50" textAnchor="middle" fontSize="12.5" fill={INK2}>Réponse</text>
-        <text x="280" y="67" textAnchor="middle" fontSize="14" fontWeight="700" fill={answer(last) === null ? "#a83f29" : INK}>{answer(last) === null ? "aucune" : `${nf(answer(last)!)} €`}</text>
+        <text x="280" y="67" textAnchor="middle" fontSize="14" fontWeight="700" fill={answer(last) === null ? "#a83f29" : INK}>{answer(last) === null ? "aucune" : `${nf(answer(last)!)} $`}</text>
       </svg>
-      <Bars items={(Object.keys(GROUPS) as Group[]).map((id) => { const v = asked.includes(id) ? answer(id) : null; return { name: GROUPS[id].name, value: v === null ? 0 : v / 200, show: !asked.includes(id) ? "pas encore demandé" : v === null ? "groupe trop petit" : `${nf(v)} €` }; })} />
-      {direct !== null && guard === "none" ? <Read title="Lina gagne 3 400 €." tone="bad">Un « groupe » d’une personne, c’est cette personne. Sans taille minimale, un outil de totaux donne chaque salaire.</Read>
-        : both && guard !== "noise" ? <Read title={`${nf(total)} - ${nf(rest)} = ${nf(total - rest)} €.`} tone="bad">Deux réponses permises, une soustraction, et le salaire de Lina est connu. {guard === "size" ? "Les deux groupes comptaient cinq personnes ou plus : la taille minimale n’a pas suffi." : "Aucune des deux ne le contenait : c’est l’inférence."}</Read>
-        : both ? <Read title={`${nf(total)} - ${nf(rest)} = ${nf(total - rest)} €, et c’est faux.`}>Le vrai salaire est 3 400 €. Le total de l’équipe reste juste à 5 % près, donc utile, mais la soustraction ne dit plus rien de sûr sur une personne.</Read>
-        : direct !== null ? <Read title={`${nf(direct)} €, avec une grosse erreur.`} tone="warn">Sur une seule personne, le bruit pèse lourd : le vrai chiffre est 3 400 €. On ajoute en général une taille minimale au bruit.</Read>
+      <Bars items={(Object.keys(GROUPS) as Group[]).map((id) => { const v = asked.includes(id) ? answer(id) : null; return { name: GROUPS[id].name, value: v === null ? 0 : v / 200, show: !asked.includes(id) ? "pas encore demandé" : v === null ? "groupe trop petit" : `${nf(v)} $` }; })} />
+      {direct !== null && guard === "none" ? <Read title="Lina gagne 3 400 $." tone="bad">Un « groupe » d’une personne, c’est cette personne. Sans taille minimale, un outil de totaux donne chaque salaire.</Read>
+        : both && guard !== "noise" ? <Read title={`${nf(total)} - ${nf(rest)} = ${nf(total - rest)} $.`} tone="bad">Deux réponses permises, une soustraction, et le salaire de Lina est connu. {guard === "size" ? "Les deux groupes comptaient cinq personnes ou plus : la taille minimale n’a pas suffi." : "Aucune des deux ne le contenait : c’est l’inférence."}</Read>
+        : both ? <Read title={`${nf(total)} - ${nf(rest)} = ${nf(total - rest)} $, et c’est faux.`}>Le vrai salaire est 3 400 $. Le total de l’équipe reste juste à 5 % près, donc utile, mais la soustraction ne dit plus rien de sûr sur une personne.</Read>
+        : direct !== null ? <Read title={`${nf(direct)} $, avec une grosse erreur.`} tone="warn">Sur une seule personne, le bruit pèse lourd : le vrai chiffre est 3 400 $. On ajoute en général une taille minimale au bruit.</Read>
         : last === "alone" ? <Read title="Pas de réponse.">Une personne seule n’est pas un groupe. Essayez maintenant deux groupes permis, et comparez.</Read>
         : <Read title="Un total ne dit rien de personne.">Pas encore. Demandez aussi l’équipe sans Lina, et regardez ce que les deux réponses disent ensemble.</Read>}
     </Box>

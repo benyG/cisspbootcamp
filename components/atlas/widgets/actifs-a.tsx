@@ -67,10 +67,10 @@ function Papers() {
     <Box>
       <Sorter ask="Quel niveau donneriez-vous ?" bins={[{ id: "p", name: "Public" }, { id: "i", name: "Interne" }, { id: "c", name: "Confidentiel" }]} cards={[
         { text: "La plaquette des garanties, posée à l’accueil", bin: "p", why: "Elle est faite pour être lue par tous. Son exactitude compte quand même : une fausse plaquette ferait du tort." },
-        { text: "Le compte rendu médical d’un adhérent", bin: "c", why: "Sa divulgation peut nuire gravement à une personne. La loi classe aussi la santé parmi les données sensibles." },
+        { text: "Le compte rendu médical d’un adhérent", bin: "c", why: "Sa divulgation peut nuire gravement à une personne. HIPAA demande aussi de protéger ces données de santé." },
         { text: "Le planning de l’accueil pour janvier", bin: "i", why: "Sa fuite gênerait un peu. Il aide aussi un intrus à choisir son heure : il reste dans la maison." },
         { text: "Les comptes annuels, la veille de leur publication", bin: "c", why: "Aujourd’hui, leur fuite coûterait cher. Demain, ils seront publics. Le niveau dépend du moment, et l’on note la date." },
-        { text: "Une liste sans nom : commune, âge, maladie rare", bin: "c", why: "Dans un village, ces trois informations peuvent suffire à reconnaître quelqu’un. Retirer le nom ne suffit pas." },
+        { text: "Une liste sans nom : ville, âge, maladie rare", bin: "c", why: "Dans une petite ville, ces trois informations peuvent suffire à reconnaître quelqu’un. Retirer le nom ne suffit pas." },
         { text: "Le plan du parking du personnel, tamponné « Secret » par prudence", bin: "i", why: "Un tampon ne crée pas le dommage. Surclasser coûte du temps et habitue les gens à ignorer les étiquettes." },
       ]} />
     </Box>
@@ -139,19 +139,19 @@ const ROLES: Role[] = [
   { id: "custodian", name: "Dépositaire", en: "custodian", what: "Le dépositaire applique ce qui a été décidé : droits, sauvegardes, chiffrement.", look: { skin: 4, top: "#46688c", hair: "bald", badge: true } },
   { id: "steward", name: "Intendant", en: "steward", what: "L’intendant veille au sens et à la qualité de la donnée.", look: { skin: 0, top: CORAL, hair: "scarf", hairColor: GREEN, badge: true } },
   { id: "user", name: "Utilisateur", en: "user", what: "L’utilisateur se sert de la donnée pour son travail, en suivant les règles.", look: { skin: 0, top: AMBER, hair: "afro", badge: true } },
-  { id: "controller", name: "Responsable de traitement", en: "controller", what: "Le responsable de traitement est l’organisation qui fixe le but et les moyens. Il répond devant la loi." },
-  { id: "processor", name: "Sous-traitant", en: "processor", what: "Le sous-traitant traite pour le compte d’un autre, sur instruction.", look: { skin: 3, top: WOOD2, hair: "cap", hairColor: AMBER } },
+  { id: "controller", name: "Organisation", en: "controller", what: "L’organisation fixe le but et les moyens. Elle répond devant la loi. HIPAA l’appelle entité couverte." },
+  { id: "processor", name: "Prestataire", en: "processor", what: "Le prestataire traite pour le compte d’un autre, sur instruction. HIPAA l’appelle associé d’affaires.", look: { skin: 3, top: WOOD2, hair: "cap", hairColor: AMBER } },
   { id: "subject", name: "Personne concernée", en: "data subject", what: "La personne concernée est celle dont parlent les données. Elle a des droits sur elles.", look: { skin: 1, top: BRIGHT, hair: "short", hairColor: "#8b8b8b" } },
 ];
 const CASES = [
   { text: "De nouveaux bilans arrivent. Interne ou Confidentiel ?", who: "owner", why: "Fixer le niveau est sa décision. Le responsable de la sécurité peut conseiller, pas trancher à sa place." },
   { text: "La sauvegarde de cette nuit a échoué.", who: "custodian", why: "C’est un geste technique du quotidien. Le propriétaire a fixé l’exigence, le dépositaire la tient." },
   { text: "Un stagiaire demande à lire les dossiers. Qui accorde ?", who: "owner", why: "Accorder est une décision. Le dépositaire ouvrira le droit ensuite, dans l’outil." },
-  { text: "La direction veut utiliser le fichier pour un nouveau but. Qui en répond devant la loi ?", who: "controller", why: "Fixer la finalité, c’est exactement ce qui définit le responsable de traitement. Ici, la mutuelle." },
-  { text: "Une intrusion a lieu chez l’hébergeur. Qui prévient la mutuelle ?", who: "processor", why: "Le sous-traitant avertit le responsable de traitement dans les meilleurs délais." },
-  { text: "La fuite est confirmée et risquée. Qui notifie l’autorité, si possible sous 72 heures ?", who: "controller", why: "C’est le responsable de traitement, même si la fuite vient de son hébergeur." },
-  { text: "« Saint-Paul », « St Paul », « St-Paul » : trois écritures pour une commune.", who: "steward", why: "Le sens et la qualité de la donnée sont son métier. Il propose la règle d’écriture et la fait suivre." },
-  { text: "L’adresse enregistrée est fausse. Qui a le droit d’exiger sa correction ?", who: "subject", why: "Le droit de rectification appartient à la personne dont parlent les données." },
+  { text: "La direction veut utiliser le fichier pour un nouveau but. Qui en répond devant la loi ?", who: "controller", why: "Fixer le but, c’est exactement ce qui définit le controller. Ici, la mutuelle elle-même." },
+  { text: "Une intrusion a lieu chez l’hébergeur. Qui prévient la mutuelle ?", who: "processor", why: "Le prestataire est un associé d’affaires : il avertit l’entité couverte. HIPAA laisse 60 jours au plus, le contrat souvent bien moins." },
+  { text: "La fuite touche 800 adhérents. Qui les prévient, ainsi que le ministère de la Santé (HHS) ?", who: "controller", why: "C’est la mutuelle, même si la fuite vient de son hébergeur. Au plus tard 60 jours après la découverte." },
+  { text: "« Saint-Paul », « St Paul », « St-Paul » : trois écritures pour une même ville.", who: "steward", why: "Le sens et la qualité de la donnée sont son métier. Il propose la règle d’écriture et la fait suivre." },
+  { text: "L’adresse enregistrée est fausse. Qui a le droit de demander sa correction ?", who: "subject", why: "Ce droit appartient à la personne dont parlent les données. HIPAA le prévoit pour les dossiers de santé." },
   { text: "Un dossier Confidentiel va partir par courriel. Qui choisit le canal autorisé, sur le moment ?", who: "user", why: "Personne n’est derrière son épaule. La règle existe, c’est à celui qui envoie de la suivre." },
 ];
 
@@ -188,12 +188,12 @@ function WhoActs() {
 
 type Goal = "contrat" | "lettre" | "rappel";
 const GOALS: { id: Goal; name: string }[] = [{ id: "contrat", name: "Calculer la cotisation et gérer le contrat" }, { id: "lettre", name: "Envoyer la lettre d’information" }, { id: "rappel", name: "Rappeler la personne" }];
-const NEEDS: Record<Goal, string[]> = { contrat: ["nom", "annee", "adresse", "courriel", "iban"], lettre: ["courriel"], rappel: ["nom", "tel"] };
+const NEEDS: Record<Goal, string[]> = { contrat: ["nom", "annee", "adresse", "courriel", "compte"], lettre: ["courriel"], rappel: ["nom", "tel"] };
 /** Ordered from the most harmful when it leaks. */
 const FIELDS: { id: string; name: string; why: string }[] = [
-  { id: "sante", name: "Antécédents médicaux", why: "Une donnée de santé ne se traite que dans des cas limités par la loi (article 9 du RGPD). Rien ici ne la justifie." },
-  { id: "piece", name: "Copie de la carte d’identité", why: "Une copie volée sert à usurper une identité. Si un contrôle est nécessaire, on regarde la pièce, on ne la garde pas." },
-  { id: "iban", name: "IBAN", why: "Aucun paiement n’est prévu dans ce but." },
+  { id: "sante", name: "Antécédents médicaux", why: "C’est la donnée qui fait le plus de mal quand elle fuit. Rien, dans ce but, ne la justifie." },
+  { id: "piece", name: "Copie du permis de conduire", why: "Une copie volée sert à usurper une identité. Si un contrôle est nécessaire, on regarde la pièce, on ne la garde pas." },
+  { id: "compte", name: "Numéro de compte bancaire", why: "Aucun paiement n’est prévu dans ce but." },
   { id: "jour", name: "Jour et mois de naissance", why: "L’année suffit pour un tarif. Le jour et le mois ne feraient qu’identifier la personne." },
   { id: "adresse", name: "Adresse postale", why: "Rien ne part par la poste." },
   { id: "metier", name: "Profession", why: "Aucune décision n’en dépend. Personne ne sait pourquoi elle était demandée." },
@@ -202,7 +202,7 @@ const FIELDS: { id: string; name: string; why: string }[] = [
   { id: "tel", name: "Téléphone", why: "Personne n’appellera pour ce but." },
   { id: "courriel", name: "Courriel", why: "On va l’appeler, pas lui écrire." },
 ];
-const SHOWN = ["nom", "annee", "jour", "adresse", "courriel", "tel", "iban", "metier", "sante", "piece"].map((id) => FIELDS.find((f) => f.id === id)!);
+const SHOWN = ["nom", "annee", "jour", "adresse", "courriel", "tel", "compte", "metier", "sante", "piece"].map((id) => FIELDS.find((f) => f.id === id)!);
 
 function LightForm() {
   const [goal, setGoal] = useState<Goal>("contrat");
@@ -222,7 +222,7 @@ function LightForm() {
         { name: "Nécessaires au but, et demandés", value: ((needs.length - missing.length) / needs.length) * 100, show: `${needs.length - missing.length} sur ${needs.length}`, tone: missing.length ? "warn" : undefined },
         { name: "Demandés pour rien, exposés à la première fuite", value: (extra.length / FIELDS.length) * 100, show: plural(extra.length, "champ"), tone: extra.length ? "bad" : undefined },
       ]} />
-      <Read title={extra.length ? `À retirer : ${extra[0].name.toLowerCase().replace("iban", "IBAN")}` : missing.length ? `Il manque : ${missing[0].name.toLowerCase().replace("iban", "IBAN")}` : "Le formulaire dit ce qu’il faut, et rien d’autre"} tone={extra.length ? "bad" : missing.length ? "warn" : undefined}>
+      <Read title={extra.length ? `À retirer : ${extra[0].name.toLowerCase()}` : missing.length ? `Il manque : ${missing[0].name.toLowerCase()}` : "Le formulaire dit ce qu’il faut, et rien d’autre"} tone={extra.length ? "bad" : missing.length ? "warn" : undefined}>
         {extra.length ? extra[0].why
           : missing.length ? "Minimiser ne veut pas dire tout enlever. Sans cette donnée, le but ne peut pas être atteint."
             : asked.some(optional) ? "Le téléphone aide sans être nécessaire : proposez-le en champ facultatif, en disant à quoi il sert."
@@ -234,31 +234,36 @@ function LightForm() {
 
 /* ---------- Where the copies sleep ---------- */
 
-type Zone = "fr" | "ue" | "hors";
-const ZONES: { id: Zone; name: string }[] = [{ id: "fr", name: "France" }, { id: "ue", name: "Autre pays de l’Union" }, { id: "hors", name: "Hors de l’Union" }];
-const mid = (z: Zone) => ({ fr: 58, ue: 170, hors: 282 })[z];
+type Zone = "us" | "ca" | "autre";
+const ZONES: { id: Zone; name: string }[] = [{ id: "us", name: "États-Unis" }, { id: "ca", name: "Canada" }, { id: "autre", name: "Autre pays" }];
+const mid = (z: Zone) => ({ us: 58, ca: 170, autre: 282 })[z];
+const line = (z: Zone) => (z === "us" ? GREEN : z === "ca" ? "#3f6f9c" : CORAL);
+const zoneName = (z: Zone) => ZONES.find((o) => o.id === z)!.name;
 
 function Copies() {
-  const [backup, setBackup] = useState<Zone>("ue");
-  const [help, setHelp] = useState<Zone>("hors");
-  const [owner, setOwner] = useState<Zone>("fr");
+  const [backup, setBackup] = useState<Zone>("ca");
+  const [help, setHelp] = useState<Zone>("autre");
+  const [owner, setOwner] = useState<Zone>("us");
+  const [quebec, setQuebec] = useState(false);
   const [keys, setKeys] = useState(false);
-  const paths = [backup === "hors" && "la sauvegarde", help === "hors" && "l’assistance à distance"], moves = list(paths);
-  const reach = moves || owner === "hors";
-  const together = backup === "fr", base = { x: together ? 28 : mid("fr"), y: 74 }, copy = together ? 79 : mid(backup), aid = help === "fr" ? 79 : mid(help);
+  const moves = list([backup !== "us" && "la sauvegarde", help !== "us" && "l’assistance à distance"]);
+  const by = (z: Zone) => list([backup === z && "la sauvegarde", help === z && "l’assistance", owner === z && "la maison mère"]);
+  const others = [by("ca") && `celui du Canada, par ${by("ca")}`, by("autre") && `celui d’un autre pays, par ${by("autre")}`].filter(Boolean).join(", et ");
+  const abroad = moves || owner !== "us";
+  const together = backup === "us", base = { x: together ? 28 : mid("us"), y: 74 }, copy = together ? 79 : mid(backup), aid = help === "us" ? 79 : mid(help);
   const answers = [
-    { q: "Résidence : où la donnée est-elle rangée ?", a: backup === "fr" ? "En France seulement, sauvegarde comprise." : `En France, et ${backup === "ue" ? "dans un autre pays de l’Union" : "hors de l’Union"} pour la sauvegarde. C’est une copie à part entière.` },
-    { q: "Transfert au sens du RGPD ?", a: moves ? `Oui, par ${moves}. Il faut une décision d’adéquation, ou des garanties et une analyse.` : "Pas dans cette configuration." },
-    { q: "Souveraineté : quelles lois peuvent l’atteindre ?", a: reach ? `Le droit français et européen, et sans doute celui d’un pays tiers, par ${list([...paths, owner === "hors" && "la maison mère"])}.` : backup === "ue" || help === "ue" || owner === "ue" ? "Le droit européen, avec les règles propres à chaque pays concerné." : "Le droit français et européen." },
+    { q: "Résidence : où la donnée est-elle rangée ?", a: together ? "Aux États-Unis seulement, sauvegarde comprise." : `Aux États-Unis, et ${backup === "ca" ? "au Canada" : "dans un autre pays"} pour la sauvegarde. C’est une copie à part entière.` },
+    { q: "Souveraineté : quelles lois peuvent l’atteindre ?", a: `Le droit américain, pour la base.${others ? ` Et sans doute ${others}.` : ""}${!together && owner === "us" ? " Le CLOUD Act permet aussi à la justice américaine de réclamer la copie rangée ailleurs." : ""}` },
+    { q: "Quels écrits prévoir ?", a: `Un contrat d’associé d’affaires (BAA) avec l’hébergeur. Son assistance accepte les mêmes règles par écrit${help === "us" ? "" : ", même à l’étranger"}.${quebec ? " Pour les adhérents du Québec : une évaluation (ÉFVP) avant que leurs données sortent du Québec, puis une entente écrite." : ""}` },
   ];
   return (
-    <Box note="Schéma pédagogique. L’Islande, le Liechtenstein et la Norvège appliquent aussi le RGPD : on les compte ici avec l’Union. La réponse juridique dépend du contrat, des pays et des lois en vigueur : le juridique et le délégué à la protection des données la donnent.">
-      <svg viewBox="0 0 340 214" role="img" aria-label={`Base en France. Sauvegarde : ${ZONES.find((z) => z.id === backup)!.name}. Assistance : ${ZONES.find((z) => z.id === help)!.name}. Maison mère de l’hébergeur : ${ZONES.find((z) => z.id === owner)!.name}.`}>
-        {ZONES.map((z, i) => <g key={z.id}><rect x={2 + i * 112} y="2" width="112" height="210" fill={i === 2 ? "#fdf1ec" : i === 1 ? "#eef4fb" : "#e9f6f1"} stroke={STEEL} strokeWidth="1.5" /><text x={mid(z.id)} y="19" fontSize="12.5" fontWeight="700" textAnchor="middle" fill={INK}>{z.id === "ue" ? "Reste de l’Union" : z.name}</text></g>)}
+    <Box note="Schéma pédagogique. La réponse juridique dépend du contrat, des pays et des lois en vigueur : c’est au service juridique et au responsable de la vie privée de la donner.">
+      <svg viewBox="0 0 340 214" role="img" aria-label={`Base aux États-Unis. Sauvegarde : ${zoneName(backup)}. Assistance : ${zoneName(help)}. Maison mère de l’hébergeur : ${zoneName(owner)}.`}>
+        {ZONES.map((z, i) => <g key={z.id}><rect x={2 + i * 112} y="2" width="112" height="210" fill={i === 2 ? "#fdf1ec" : i === 1 ? "#eef4fb" : "#e9f6f1"} stroke={STEEL} strokeWidth="1.5" /><text x={mid(z.id)} y="19" fontSize="12.5" fontWeight="700" textAnchor="middle" fill={INK}>{z.name}</text></g>)}
         {/* links first, objects over them */}
-        <path d={`M${base.x} ${base.y - 18} H${copy}`} stroke={backup === "hors" ? CORAL : GREEN} strokeWidth="3" strokeDasharray="6 5" />
-        <path d={`M${base.x} ${base.y + 19} L${aid - 10} 124`} stroke={help === "hors" ? CORAL : GREEN} strokeWidth="3" strokeDasharray="6 5" />
-        <path d={`M${base.x - 15} ${base.y - 14} H12 V186 H${mid(owner)}`} fill="none" stroke={owner === "hors" ? CORAL : GREEN} strokeWidth="2.5" strokeDasharray="2 5" />
+        <path d={`M${base.x} ${base.y - 18} H${copy}`} stroke={line(backup)} strokeWidth="3" strokeDasharray="6 5" />
+        <path d={`M${base.x} ${base.y + 19} L${aid - 10} 124`} stroke={line(help)} strokeWidth="3" strokeDasharray="6 5" />
+        <path d={`M${base.x - 15} ${base.y - 14} H12 V186 H${mid(owner)}`} fill="none" stroke={line(owner)} strokeWidth="2.5" strokeDasharray="2 5" />
         {[{ x: base.x, t: "Base", c: INK2 }, { x: copy, t: "Sauvegarde", c: "#5d86ab" }].map((d) => <g key={d.t} transform={`translate(${d.x} ${base.y})`}><path d="M-15 -30 v24 q0 7 15 7 q15 0 15 -7 v-24" fill={d.c} stroke={INK} strokeWidth="2" /><ellipse cx="0" cy="-30" rx="15" ry="6" fill={PALE} stroke={INK} strokeWidth="2" />{keys && <g><rect x="-6" y="-15" width="12" height="9" rx="1.5" fill={AMBER} /><path d="M-3.5 -15 v-3 a3.5 3.5 0 0 1 7 0 v3" fill="none" stroke={AMBER} strokeWidth="2" /></g>}<text y="14" fontSize="12.5" fontWeight="600" textAnchor="middle" fill={INK}>{d.t}</text></g>)}
         <g transform={`translate(${aid} 144)`}><Person x={0} y={0} s={0.62} skin={2} top={CORAL} hair="short" headset /><text y="12" fontSize="12.5" fontWeight="600" textAnchor="middle" fill={INK}>Assistance</text></g>
         <g transform={`translate(${mid(owner)} 195)`}><rect x="-14" y="-30" width="28" height="30" fill={PALE} stroke={INK} strokeWidth="2" />{[-8, 2].map((x) => [-25, -15].map((yy) => <rect key={`${x}${yy}`} x={x} y={yy} width="6" height="6" fill="#8fc3d8" />))}<text y="12" fontSize="12.5" fontWeight="600" textAnchor="middle" fill={INK}>Maison mère</text></g>
@@ -266,13 +271,15 @@ function Copies() {
       <Choice label="La sauvegarde" options={ZONES} value={backup} onChange={setBackup} />
       <Choice label="Le prestataire d’assistance de l’hébergeur, qui lit la base à distance" options={ZONES} value={help} onChange={setHelp} />
       <Choice label="La maison mère de l’hébergeur" options={ZONES} value={owner} onChange={setOwner} />
+      <Check label="La base contient des adhérents du Québec" checked={quebec} onChange={setQuebec} />
       <Check label="La mutuelle chiffre et garde seule les clés" checked={keys} onChange={setKeys} />
       <dl style={{ display: "grid", gap: 10 }} aria-live="polite">{answers.map((r) => <div key={r.q}><dt style={{ fontWeight: 700 }}>{r.q}</dt><dd style={{ margin: 0 }}>{r.a}</dd></div>)}</dl>
-      <Read title={!reach ? "Situation simple" : keys ? "Risque réduit, pas supprimé" : "À encadrer avant de signer"} tone={!reach ? undefined : keys ? "warn" : "bad"}>
-        {!reach ? "Tout reste dans l’Union. Vérifiez quand même les autres sous-traitants, les journaux et le cache de diffusion."
-          : keys ? `Sans la clé, une copie saisie reste illisible.${help === "hors" ? " L’assistance ne voit que ce que vous ouvrez pour elle." : ""} Si le service doit calculer sur la donnée, il la verra pourtant en clair.`
-            : moves ? "Le centre de données est en France, et pourtant une copie ou un accès se trouve dans un pays tiers. C’est la question à poser au fournisseur."
-              : "Aucun transfert en temps normal. Mais une loi étrangère peut viser la maison mère, et par elle la donnée."}
+      <Read title={!abroad && !quebec ? "Situation simple" : keys ? "Risque réduit, pas supprimé" : "À encadrer avant de signer"} tone={!abroad && !quebec ? undefined : keys ? "warn" : "bad"}>
+        {!abroad && !quebec ? "Tout reste aux États-Unis. Vérifiez quand même les autres prestataires, les journaux et le cache de diffusion."
+          : keys ? `Sans la clé, une copie saisie reste illisible.${help !== "us" ? " L’assistance ne voit que ce que vous ouvrez pour elle." : ""}${quebec ? " Au Québec, l’évaluation reste à faire : le chiffrement y compte comme une protection." : ""} Si le service doit calculer sur la donnée, il la verra pourtant en clair.`
+            : moves ? "Le centre de données est aux États-Unis, et pourtant une copie ou un accès se trouve dans un autre pays. C’est la question à poser au fournisseur."
+              : abroad ? "Rien ne sort en temps normal. Mais une loi étrangère peut viser la maison mère, et par elle la donnée."
+                : "Rien ne quitte les États-Unis. Mais pour les adhérents du Québec, la donnée est déjà sortie de chez eux : l’évaluation se fait avant, pas après."}
       </Read>
     </Box>
   );

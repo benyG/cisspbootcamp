@@ -1,3 +1,6 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -129,6 +132,22 @@ describe("ce qui bouge", () => {
   it("le temps pour deviner suit la longueur", () => {
     expect(guessTime(26 ** 4, 1e11)).toBe("moins d’une seconde");
     expect(guessTime(26 ** 15, 1e11)).toBe("266 ans");
+  });
+});
+
+/* The exam speaks US law first. Canada and Quebec may illustrate; France and the EU do not. */
+describe("le contexte juridique", () => {
+  const ABROAD = /\b(CNIL|ANSSI|ENISA|CEPD|EDPB|eIDAS|Cofrac|Arcep|NIS ?2|TIBER-EU|SecNumCloud)\b|gouv\.fr|legifrance|europa\.eu|€|\beuros?\b/i;
+  const files = ["lib/atlas", "components/atlas"].flatMap((dir) => readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((f) => /\.tsx?$/.test(f)).map((f) => join(dir, f)));
+  const lines = files.flatMap((f) => readFileSync(f, "utf8").split("\n").map((text, i) => ({ at: `${f.replaceAll("\\", "/")}:${i + 1}`, text })));
+  it("aucun texte ni organisme français ou européen, aucun montant en euros", () => {
+    expect(files.length).toBeGreaterThan(50);
+    expect(lines.filter((l) => ABROAD.test(l.text) && !l.at.startsWith("lib/atlas/typography.ts")).map((l) => l.at)).toEqual([]);
+  });
+  it("le GDPR n'est nommé que là où le programme officiel le cite", () => {
+    const found = lines.filter((l) => /\b(GDPR|RGPD)\b/.test(l.text)).map((l) => l.at.split(":")[0]);
+    expect(found.filter((f) => !f.startsWith("lib/atlas/gouvernance/a-"))).toEqual([]);
+    expect(found.length).toBeLessThanOrEqual(2);
   });
 });
 

@@ -72,6 +72,16 @@ Les personnages, les objets et leurs états sont dans `components/atlas/stage.ts
 
 Règles d'écriture : textes originaux, jamais de phrase tirée d'un livre ni de question d'examen. Une source publique qui s'ouvre. Quatre options plausibles, la bonne à une place variable. Les mêmes personnages partout, avec le même métier.
 
+## Parler de droit
+
+Le CISSP s'appuie sur le droit américain. Dans une fiche :
+
+1. Citer d'abord la règle des États-Unis. La Mutuelle Tamarin est un assureur santé américain : HIPAA s'applique à elle.
+2. Ajouter l'équivalent canadien ou québécois quand il aide : LPRPDE, Loi 25, Code criminel.
+3. Laisser de côté les autres pays. Le GDPR est nommé une fois, dans la fiche sur la vie privée, car le programme d'ISC2 le cite.
+4. Vérifier chaque article et chaque délai sur le texte officiel (law.cornell.edu, legisquebec.gouv.qc.ca), puis le mettre en référence.
+5. Écrire les montants en dollars.
+
 ## Ajouter une histoire
 
 Ajouter une entrée dans `lib/atlas/journeys.ts`. Chaque étape nomme un bureau, une décision et un réflexe. Les notions citées doivent exister.
@@ -81,8 +91,8 @@ Ajouter une entrée dans `lib/atlas/journeys.ts`. Chaque étape nomme un bureau,
 Tous les six mois, et avant chaque ouverture au public :
 
 1. Ouvrir toutes les références.
-2. Revoir les textes de loi et les délais de déclaration (RGPD, NIS 2, règlement européen sur la cyberrésilience, Data Act, hébergement de santé).
-3. Revoir les versions citées (ATT&CK, OWASP, CVSS, ASVS, CSF, guides du NIST et de l'ANSSI) et les règles d'essai des hébergeurs cloud.
+2. Revoir les textes de loi et les délais de déclaration : HIPAA, SEC, New York (NYDFS), CIRCIA aux États-Unis ; LPRPDE et Loi 25 au Canada.
+3. Revoir les versions citées (ATT&CK, OWASP, CVSS, ASVS, CSF, guides du NIST) et les règles d'essai des hébergeurs cloud.
 
 ## Mettre la page en ligne pour le public
 

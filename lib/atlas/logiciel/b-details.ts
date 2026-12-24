@@ -3,16 +3,14 @@ import { RULES } from "./b-details-rules";
 
 /** Domain 8, "Allons dans les détails". Rooms quai and failles here, regles next door. */
 
-const EXTERNAL = { name: "ANSSI, externalisation et sécurité des systèmes d’information", url: "https://messervices.cyber.gouv.fr/guides/externalisation-et-securite-des-systemes-dinformation-un-guide-pour-maitriser-les" };
-const ANSSI_WEB = { name: "ANSSI, sécuriser un site web", url: "https://messervices.cyber.gouv.fr/guides/securiser-un-site-web" };
 
 export const DETAILS: Record<string, Details> = {
   "logiciel-commerce": {
     points: [
-      { title: "Des preuves de force inégale", text: "Un questionnaire rempli par l’éditeur est une déclaration. Un rapport de test indépendant, un rapport SOC 2 de type 2 ou un certificat selon les Critères communs en disent davantage. Regardez chaque fois la date, la version et le périmètre : une évaluation de la version 6 ne porte pas sur la version 8." },
+      { title: "Des preuves de force inégale", text: "Un questionnaire rempli par l’éditeur est une déclaration. Un test indépendant, un rapport SOC 2 de type 2, un certificat selon les Critères communs (NIAP aux États-Unis) ou une validation FIPS 140-3 du module cryptographique en disent davantage. Regardez la date, la version et le périmètre : une évaluation de la version 6 ne porte pas sur la version 8." },
       { title: "Un séquestre qui sert vraiment", text: "Le dépôt contient le code de la version installée, les outils pour le compiler, les dépendances et la documentation. Quelqu’un a déjà reconstruit le produit à partir de lui. Le contrat liste les cas de remise (release conditions) : faillite, arrêt du support, manquement grave. Il donne aussi le droit de modifier le code." },
       { title: "EOL et EOS", text: "À l’examen : fin de vie (end of life), l’éditeur ne vend plus le produit ; fin de support (end of support), il ne le corrige plus. Les éditeurs emploient ces sigles chacun à leur façon. Faites donc écrire une seule chose : la date du dernier correctif de sécurité." },
-      { title: "Le règlement européen", text: "Cyber Resilience Act, (UE) 2024/2847 : le fabricant traite les failles pendant une période d’assistance d’au moins cinq ans, sauf usage attendu plus court. La date de fin est indiquée à l’achat. Signalement des failles exploitées depuis le 11 septembre 2026, application complète le 11 décembre 2027. Exceptions, dont dispositifs médicaux, véhicules, aviation, libre non commercial, certains services en ligne." },
+      { title: "L’exemple des agences fédérales", text: "Aux États-Unis, l’acheteur public pèse lourd. Depuis janvier 2026, chaque agence choisit selon le risque les preuves qu’elle demande : attestation de développement sûr, SBOM, ou autre (note OMB M-26-05, qui remplace M-22-18). Un service en nuage passe par FedRAMP. Une entreprise privée n’y est pas tenue, mais peut demander les mêmes preuves au contrat." },
       { title: "Diligence, puis soin", text: "Se renseigner sur l’éditeur avant de signer relève de la due diligence. Appliquer ses correctifs, suivre ses alertes et tenir le contrat relèvent du due care. L’évaluation d’avant la signature ne dispense donc pas d’une revue chaque année, plus tôt si l’éditeur est racheté ou attaqué." },
       { title: "Adapter, c’est s’engager", text: "Un paramétrage survit en général aux mises à jour. Un code modifié pour vous, beaucoup moins : il faut le reprendre à chaque version, et le support peut cesser de s’appliquer. Face à un développement sur mesure, comparez le coût sur toute la vie du produit, pas le prix d’achat." },
     ],
@@ -27,8 +25,8 @@ export const DETAILS: Record<string, Details> = {
     ] },
     further: [
       { name: "NIST SP 800-161 Rev. 1", url: "https://csrc.nist.gov/pubs/sp/800/161/r1/upd1/final", why: "Gérer le risque de la chaîne d’approvisionnement : questions, rôles, clauses." },
-      { name: "ANSSI, solutions certifiées et qualifiées", url: "https://cyber.gouv.fr/offre-de-service/solutions-certifiees-et-qualifiees/", why: "Ce que vaut un visa de sécurité, et la liste des produits qui en ont un." },
-      { name: "Règlement (UE) 2024/2847, dit Cyber Resilience Act", url: "https://eur-lex.europa.eu/eli/reg/2024/2847/oj/fra", why: "En français. Article 2 : les exceptions. Article 13 : la période d’assistance. Article 69 : les produits déjà vendus." },
+      { name: "NIAP, produits évalués", url: "https://www.niap-ccevs.org/", why: "Le programme américain des Critères communs : profils de protection et produits évalués." },
+      { name: "OMB, note M-26-05 (janvier 2026)", url: "https://www.whitehouse.gov/wp-content/uploads/2026/01/M-26-05-Adopting-a-Risk-based-Approach-to-Software-and-Hardware-Security.pdf", why: "Deux pages : pas de méthode unique, une décision selon le risque, et des preuves possibles, dont la SBOM." },
     ],
   },
   "logiciel-libre": {
@@ -49,19 +47,19 @@ export const DETAILS: Record<string, Details> = {
       { code: "pip install --index-url https://pypi.tamarin.example/simple/ -r exigences.txt", note: "Remplace le registre public. Avec --extra-index-url, il s’ajouterait : pip prendrait alors la version la plus haute des deux, et c’est ainsi que la confusion arrive." },
     ] },
     further: [
-      { name: "ANSSI, sélection d’un logiciel libre", url: "https://messervices.cyber.gouv.fr/guides/selection-dun-logiciel-libre", why: "Deux pages de critères : activité, traitement des failles, dépendances, soutien." },
+      { name: "Centre canadien, utiliser des logiciels libres (ITSAP.10.059)", url: "https://www.cyber.gc.ca/fr/orientation/considerations-liees-la-securite-dans-le-cadre-de-lutilisation-de-logiciels-libres", why: "En français : risques, essais avant installation, suivi des mises à jour." },
       { name: "OpenSSF, évaluer un logiciel libre", url: "https://best.openssf.org/Concise-Guide-for-Evaluating-Open-Source-Software", why: "Une liste de questions à se poser avant d’ajouter une dépendance." },
       { name: "SPDX, liste des licences", url: "https://spdx.org/licenses/", why: "Le nom court et le texte exact de chaque licence, tels qu’on les écrit dans une SBOM." },
     ],
   },
   "nomenclature-logicielle": {
     points: [
-      { title: "Dix-sept champs depuis 2026", text: "En juillet 2026, la CISA, l’ANSSI et d’autres agences ont publié un nouveau socle, qui remplace les sept champs de la NTIA (2021). Neuf champs décrivent la liste : auteur, signature, outil, date, contexte de production… Huit décrivent chaque composant, dont l’empreinte et la licence, qui sont nouvelles." },
+      { title: "Dix-sept champs depuis 2026", text: "En juillet 2026, la CISA, la NSA, le FBI et des agences partenaires ont publié un nouveau socle, qui remplace les sept champs de la NTIA (2021). Neuf champs décrivent la liste : auteur, signature, outil, date, contexte de production… Huit décrivent chaque composant, dont l’empreinte et la licence, qui sont nouvelles." },
       { title: "Tirée du code, de la construction ou du binaire", text: "Avant la construction, la liste montre ce que l’on a demandé. Pendant, ce qui a été assemblé. Après, ce qu’un outil a su reconnaître dans le programme. Les trois diffèrent souvent. Le champ « generation context » dit laquelle vous lisez." },
       { title: "Tout tient à l’identifiant", text: "« log4j » ne suffit pas à une machine. Un purl (package URL) ou un CPE relie le composant aux bases de failles. Un nom mal choisi donne de fausses alertes, ou pire, un silence : le composant est bien là, et personne ne fait le rapprochement." },
       { title: "VEX : quatre réponses", text: "Not affected, affected, fixed, under investigation. « Not affected » doit être justifié : le code en cause est absent, ou jamais appelé. C’est l’affirmation de celui qui l’écrit. On vérifie donc qui l’a signée, et l’on garde un œil sur les « under investigation »." },
       { title: "Ce que la liste ne voit pas", text: "Une faille encore inconnue, un mauvais réglage, un service appelé à distance, un bout de code recopié sans être déclaré. Quand une information manque, le socle de 2026 demande de l’écrire : « inconnu », ou « non communiqué ». Un trou signalé vaut mieux qu’une liste qui a l’air complète." },
-      { title: "Obligatoire ?", text: "Le socle de 2026 ne crée pas d’obligation. Le règlement (UE) 2024/2847, oui : à partir du 11 décembre 2027, le fabricant tient une SBOM lisible par une machine, avec au moins les dépendances de premier niveau, dans sa documentation technique. Il n’est pas tenu de la publier. À vous de la demander au contrat." },
+      { title: "Obligatoire ?", text: "Le socle de 2026 ne crée pas d’obligation. La loi américaine en crée une pour les dispositifs médicaux connectés : le fabricant fournit une SBOM à la FDA (FD&C Act, section 524B). Pour les achats fédéraux, chaque agence décide si elle la demande (OMB M-26-05). Partout ailleurs, c’est à vous de l’écrire au contrat : format, contenu, mise à jour à chaque version." },
     ],
     specimen: { title: "Une SBOM CycloneDX, en extraits", lines: [
       { code: "\"bomFormat\": \"CycloneDX\", \"specVersion\": \"1.7\", \"version\": 3", note: "Le format, sa version, puis la version de cette liste : la troisième pour le même produit." },
@@ -73,33 +71,33 @@ export const DETAILS: Record<string, Details> = {
       { code: "  \"justification\": \"code_not_reachable\" }", note: "La raison : le code en cause n’est jamais appelé. À confirmer avec l’éditeur, et à revoir à chaque version." },
     ] },
     further: [
-      { name: "CISA, ANSSI et partenaires, éléments minimaux d’une SBOM (2026)", url: "https://www.cisa.gov/resources-tools/resources/2026-minimum-elements-software-bill-materials-sbom", why: "Les dix-sept champs, leur définition, et ce qui a changé depuis 2021." },
+      { name: "CISA et partenaires, éléments minimaux d’une SBOM (2026)", url: "https://www.cisa.gov/resources-tools/resources/2026-minimum-elements-software-bill-materials-sbom", why: "Les dix-sept champs, leur définition, et ce qui a changé depuis 2021." },
       { name: "CycloneDX, la spécification", url: "https://cyclonedx.org/specification/overview/", why: "Le modèle complet : composants, services, dépendances, failles." },
       { name: "OpenVEX", url: "https://github.com/openvex/spec", why: "Les quatre états et les justifications admises, en quelques pages." },
     ],
   },
   "services-heberges": {
     points: [
-      { title: "Ce que le contrat nomme", text: "Les pays où dorment les données, les sous-traitants du prestataire, le délai d’alerte en cas d’incident, les journaux que vous pourrez lire, le droit d’audit ou le rapport qui le remplace, la réversibilité, l’effacement. Le niveau de service (SLA) parle surtout de disponibilité. La sécurité s’écrit à côté." },
+      { title: "Ce que le contrat nomme", text: "Les pays où dorment les données, les fournisseurs du prestataire, le délai d’alerte en cas d’incident, les journaux que vous pourrez lire, le droit d’audit ou le rapport qui le remplace, la réversibilité, l’effacement. Le niveau de service (SLA) parle surtout de disponibilité. La sécurité s’écrit à côté." },
       { title: "SOC 2, type 1 ou type 2", text: "Type 1 : les contrôles sont bien conçus, à une date. Type 2 : ils ont fonctionné pendant une période, souvent de six à douze mois. Lisez l’avis, les exceptions, puis la liste des contrôles que le rapport suppose faits par le client (complementary user entity controls) : ceux-là sont à vous." },
-      { title: "Partir, selon le Data Act", text: "Dans l’Union, le règlement (UE) 2023/2854 s’applique depuis le 12 septembre 2025. Changer de fournisseur cloud : préavis de deux mois au plus, transition de 30 jours au plus (sept mois si la technique l’impose), puis 30 jours au moins pour récupérer ses données. Plus de frais de changement à partir du 12 janvier 2027. Il existe des exceptions, et une réforme, encore en discussion, pourrait en ajouter." },
+      { title: "Partir se prévoit au contrat", text: "Aucune loi générale ne vous garantit une sortie facile. Le contrat fixe donc le préavis, la durée de transition, le format d’export, les frais et la preuve d’effacement. Si le service touche des données de santé, HIPAA exige un contrat d’associé d’affaires (BAA). À la fin, le prestataire rend ou détruit ces données, si c’est faisable, sinon il continue de les protéger." },
       { title: "L’intégration oubliée", text: "Un employé relie un outil à la messagerie et clique sur « autoriser ». L’outil reçoit un jeton OAuth, qui peut survivre à un changement de mot de passe, selon le service. Limitez qui peut donner cet accord, relisez la liste des applications autorisées, révoquez ce qui ne sert plus." },
       { title: "Un développement confié à d’autres", text: "Au contrat : un référentiel précis (ASVS, niveau 2), l’accès au dépôt, des tests par un tiers, une règle sur les composants libres, les droits sur le code. Le code reçu passe les mêmes contrôles que celui de la maison. Les données de test sont fictives." },
       { title: "Le risque de concentration", text: "Dix services de dix marques peuvent dormir chez le même hébergeur, dans la même région. Notez l’hébergeur derrière chaque service. Une seule panne pourrait en arrêter plusieurs, y compris celui qui devait servir de secours." },
     ],
     specimen: { title: "La fiche d’un service, dans le registre de Lina", lines: [
       { code: "service: planning.example | type: SaaS | propriétaire: Sena", note: "Un propriétaire du métier, qui répond des accès et du renouvellement." },
-      { code: "données: noms, horaires | santé: non | pays: FR, DE", note: "Ce qui s’y trouve décide des exigences. Si une donnée de santé y entre un jour, la fiche doit changer." },
+      { code: "données: noms, horaires | santé: non | pays: US, CA", note: "Ce qui s’y trouve décide des exigences. Si une donnée de santé y entre un jour, la fiche doit changer." },
       { code: "connexion: SSO obligatoire | comptes locaux: 1 (secours, au coffre)", note: "Un départ se traite à un seul endroit. Le compte de secours sert si le SSO tombe, et son usage déclenche une alerte." },
       { code: "intégration: messagerie, calendar.readonly, revue le 14/11/2026", note: "Le droit accordé au service : lire l’agenda, pas écrire de courriels. La date dit quand on l’a relu." },
       { code: "preuve: SOC 2 type 2, du 01/07/2025 au 30/06/2026, 1 exception", note: "Une période complète, et une exception à suivre : on demande au fournisseur ce qu’il a corrigé." },
-      { code: "incident: alerte sous 24 h | contact: securite@planning.example", note: "Vous restez responsable du traitement : ce délai vous laisse le temps de tenir les 72 heures du RGPD." },
+      { code: "incident: alerte sous 24 h | contact: securite@planning.example", note: "Vous restez responsable de vos données. Ce délai vous laisse le temps d’enquêter et de prévenir. Pour des données de santé, HIPAA tolère 60 jours au plus : le contrat demande bien moins." },
       { code: "sortie: export CSV essayé le 03/10/2026 | effacement sous 30 jours", note: "Un export essayé vaut mieux qu’un export promis." },
     ] },
     further: [
-      { ...EXTERNAL, why: "Les risques de l’infogérance et des clauses types. Le guide date de 2010, la démarche reste bonne." },
-      { name: "CNIL, gérer la sous-traitance", url: "https://www.cnil.fr/fr/securite-gerer-la-sous-traitance", why: "Ce que le contrat doit prévoir quand des données personnelles partent chez un prestataire." },
-      { name: "Règlement (UE) 2023/2854, dit Data Act", url: "https://eur-lex.europa.eu/legal-content/FR/TXT/?uri=OJ:L_202302854", why: "Les articles 23 à 31 : changer de fournisseur, délais, frais, exceptions." },
+      { name: "HIPAA, 45 CFR 164.504", url: "https://www.law.cornell.edu/cfr/text/45/164.504", why: "Le paragraphe (e) : ce que doit contenir le contrat avec un associé d’affaires, fin de contrat comprise." },
+      { name: "Centre canadien, clauses pour services infonuagiques (ITSM.50.104)", url: "https://www.cyber.gc.ca/fr/orientation/clauses-contractuelles-recommandees-matiere-cybersecurite-pour-services-infonuagiques-itsm50104", why: "En français : des clauses de sécurité prêtes à adapter." },
+      { name: "NIST SP 800-161 Rev. 1", url: "https://csrc.nist.gov/pubs/sp/800/161/r1/upd1/final", why: "Le risque venu des fournisseurs, et de leurs propres fournisseurs." },
     ],
   },
   "injection-sql": {
@@ -122,7 +120,7 @@ export const DETAILS: Record<string, Details> = {
     ] },
     further: [
       { name: "OWASP, prévenir l’injection SQL", url: "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html", why: "Les parades classées, avec un exemple par langage." },
-      { name: "ANSSI, bases de données relationnelles", url: "https://messervices.cyber.gouv.fr/guides/bases-de-donnees-relationnelles", why: "L’essentiel en français : comptes, cloisonnement, journaux." },
+      { name: "OWASP, sécurité des bases de données", url: "https://cheatsheetseries.owasp.org/cheatsheets/Database_Security_Cheat_Sheet.html", why: "Ce qui limite les dégâts si une injection passe : comptes, droits, réseau, réglages." },
       { name: "PostgreSQL, la commande PREPARE", url: "https://docs.postgresql.fr/current/sql-prepare.html", why: "Ce que fait la base d’une requête préparée, dans la documentation traduite." },
     ],
   },
@@ -146,7 +144,7 @@ export const DETAILS: Record<string, Details> = {
     ] },
     further: [
       { name: "OWASP, prévenir la XSS", url: "https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html", why: "La règle d’encodage de chaque endroit, et les endroits où ne jamais rien écrire." },
-      { ...ANSSI_WEB, why: "Un guide complet en français : CSP, cookies, textContent, isolation." },
+      { name: "MITRE CWE-79", url: "https://cwe.mitre.org/data/definitions/79.html", why: "La faiblesse décrite en détail : ses trois formes, des exemples de code et les parades." },
       { name: "MDN, Content Security Policy", url: "https://developer.mozilla.org/fr/docs/Web/HTTP/Guides/CSP", why: "Chaque directive, avec des exemples et la façon de la mettre en service." },
     ],
   },
@@ -170,7 +168,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "OWASP, prévenir le CSRF", url: "https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html", why: "Jeton, Sec-Fetch-Site, SameSite et ses limites, avec du code." },
       { name: "OWASP, prévenir la SSRF", url: "https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html", why: "Deux cas bien distincts : destinations connues, ou n’importe quelle adresse." },
-      { ...ANSSI_WEB, why: "Les cookies, SameSite et la règle de même origine, en français." },
+      { name: "MDN, les cookies HTTP", url: "https://developer.mozilla.org/fr/docs/Web/HTTP/Guides/Cookies", why: "En français : Secure, HttpOnly, SameSite, et ce que chacun change." },
     ],
   },
   "debordement-tampon": {
@@ -192,7 +190,7 @@ export const DETAILS: Record<string, Details> = {
       { code: "readelf -lW nom | grep GNU_STACK  ->  GNU_STACK ... RW  0x10", note: "RW, sans E : la pile se lit et s’écrit, elle ne s’exécute pas. C’est DEP vu dans le fichier." },
     ] },
     further: [
-      { name: "ANSSI, développement sécurisé en langage C", url: "https://messervices.cyber.gouv.fr/guides/regles-de-programmation-pour-le-developpement-securise-de-logiciels-en-langage-c", why: "Des règles précises, chacune avec un bon et un mauvais exemple." },
+      { name: "SEI CERT, règles de codage en C", url: "https://www.sei.cmu.edu/library/sei-cert-c-coding-standard-rules-for-developing-safe-reliable-and-secure-systems-2016-edition/", why: "Des règles précises, chacune avec un exemple fautif et un exemple corrigé." },
       { name: "OpenSSF, options de durcissement du compilateur", url: "https://best.openssf.org/Compiler-Hardening-Guides/Compiler-Options-Hardening-Guide-for-C-and-C++.html", why: "Ce que fait chaque option, depuis quelle version, et son coût." },
       { name: "MITRE, CWE-121", url: "https://cwe.mitre.org/data/definitions/121.html", why: "La fiche du débordement sur la pile : exemples, conséquences, mesures." },
     ],
@@ -202,7 +200,7 @@ export const DETAILS: Record<string, Details> = {
       { title: "Trois niveaux, trois sigles", text: "BOLA : l’objet d’un autre (API1 du Top 10 des API de 2023). BOPLA : un champ de trop, lu ou modifié (API3). BFLA : une fonction réservée, par exemple un écran d’administration (API5). Le premier est une élévation horizontale : même niveau, autre personne. Le dernier est une élévation verticale." },
       { title: "Le propriétaire dans la requête", text: "Chercher le contrat, puis comparer son propriétaire : cela marche tant que personne n’oublie la seconde étape. Mettre la condition dans la requête rend l’oubli plus difficile. PostgreSQL sait même l’imposer à toute la table (row-level security) : le filtre s’applique aussi à une requête écrite trop vite." },
       { title: "Un seul endroit décide", text: "Une fonction commune, appelée par chaque route : qui, quelle action, quel objet. Sans règle, la réponse est non. Un test automatique parcourt toutes les routes et échoue si l’une d’elles ne l’appelle pas. Des contrôles recopiés dans quarante fichiers finissent par diverger." },
-      { title: "Tester à deux comptes", text: "A crée un objet. B essaie de le lire, de le modifier, de le supprimer, sur chaque point d’entrée. L’ANSSI recommande ces cas « non passants » en plus des essais ordinaires. Un scanner classique voit une réponse 200 et passe : il ne sait pas à qui est l’objet." },
+      { title: "Tester à deux comptes", text: "A crée un objet. B essaie de le lire, de le modifier, de le supprimer, sur chaque point d’entrée. Ces cas qui doivent échouer s’ajoutent aux essais ordinaires. Un scanner classique voit une réponse 200 et passe : il ne sait pas à qui est l’objet." },
       { title: "403 ou 404 ?", text: "403 dit : cela existe, mais pas pour vous. 404 ne confirme rien, et la RFC 9110 admet cet usage. Choisissez une règle et tenez-la partout. Une réponse qui tarde un peu plus quand l’objet existe raconte la même chose qu’un code différent." },
       { title: "Les objets auxquels on ne pense pas", text: "Pièces jointes, exports, factures en PDF, fichiers dans un stockage cloud, numéros glissés dans le corps d’une demande. Un lien signé, valable quelques minutes, ouvre un seul fichier sans exposer les autres. Le contrôle d’accès défaillant est au 1er rang du Top 10 de l’OWASP de 2025." },
     ],
@@ -217,7 +215,7 @@ export const DETAILS: Record<string, Details> = {
       { code: "WARN authz sub=318 GET /api/contrats/* 404 x41 en 60 s", note: "Quarante et un numéros en une minute depuis un même compte. Quelqu’un essaie la série." },
     ] },
     further: [
-      { name: "ANSSI, se protéger des failles de type IDOR", url: "https://messervices.cyber.gouv.fr/guides/essentiels-idor", why: "Deux pages d’octobre 2026 : concevoir, tester, surveiller." },
+      { name: "OWASP, prévenir les accès directs (IDOR)", url: "https://cheatsheetseries.owasp.org/cheatsheets/Insecure_Direct_Object_Reference_Prevention_Cheat_Sheet.html", why: "Une page courte : contrôler l’accès à chaque objet, et ne pas compter sur un identifiant caché." },
       { name: "OWASP API Top 10, BOLA", url: "https://api-security.owasp.org/editions/2023/en/0xa1-broken-object-level-authorization/", why: "Des scénarios concrets, et les parades." },
       { name: "OWASP, autorisation", url: "https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html", why: "Moindre privilège, fermé par défaut, contrôle à chaque requête : comment l’écrire." },
     ],
@@ -233,7 +231,7 @@ export const DETAILS: Record<string, Details> = {
     ],
     specimen: { title: "Le même retrait, écrit de plusieurs façons", lines: [
       { code: "SELECT solde FROM cagnotte WHERE id = 7;   -- 100", note: "Le contrôle, seul. La réponse était vraie au moment de la lecture." },
-      { code: "UPDATE cagnotte SET solde = 0 WHERE id = 7;", note: "L’usage, plus tard, avec un résultat calculé dans l’application. Deux demandes simultanées écrivent toutes les deux 0, et 200 € sont sortis." },
+      { code: "UPDATE cagnotte SET solde = 0 WHERE id = 7;", note: "L’usage, plus tard, avec un résultat calculé dans l’application. Deux demandes simultanées écrivent toutes les deux 0, et 200 $ sont sortis." },
       { code: "UPDATE cagnotte SET solde = solde - 100 WHERE id = 7 AND solde >= 100;", note: "Contrôle et usage dans une seule instruction. La première demande obtient « UPDATE 1 », la seconde « UPDATE 0 »." },
       { code: "BEGIN; SELECT solde FROM cagnotte WHERE id = 7 FOR UPDATE;", note: "L’autre façon : la ligne reste verrouillée jusqu’à la fin de la transaction. Une seconde demande identique attend ici." },
       { code: "ALTER TABLE cagnotte ADD CHECK (solde >= 0);", note: "Un filet de plus : la base n’enregistre pas un solde négatif. Il n’arrête pas la deuxième ligne, qui écrit 0 : l’opération atomique reste nécessaire." },

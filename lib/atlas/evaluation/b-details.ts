@@ -2,14 +2,7 @@ import type { Details } from "../types";
 
 /** Domain 6, "Allons dans les détails". Rooms: mesures, rapport, visite. */
 
-const ANSSI_TDB = { name: "ANSSI, guide des tableaux de bord de sécurité", url: "https://messervices.cyber.gouv.fr/guides/tdbssi-guide-delaboration-de-tableaux-de-bord-de-securite-des-systemes-dinformation" };
-const ANSSI_RISQUE = { name: "ANSSI, maîtrise du risque numérique", url: "https://messervices.cyber.gouv.fr/guides/maitrise-du-risque-numerique-latout-confiance" };
-const ANSSI_HYGIENE = { name: "ANSSI, guide d’hygiène informatique", url: "https://messervices.cyber.gouv.fr/guides/guide-dhygiene-informatique" };
-const ANSSI_SAUV = { name: "ANSSI, sauvegarde des systèmes d’information", url: "https://messervices.cyber.gouv.fr/guides/sauvegarde-des-systemes-dinformation" };
-const ANSSI_EXO = { name: "ANSSI, organiser un exercice de gestion de crise cyber", url: "https://messervices.cyber.gouv.fr/guides/organiser-un-exercice-de-gestion-de-crise-cyber" };
-const ANSSI_HOMOLOG = { name: "ANSSI, l’homologation de sécurité", url: "https://messervices.cyber.gouv.fr/guides/lhomologation-de-securite-des-systemes-dinformation" };
-const CNIL_HAB = { name: "CNIL, gérer les habilitations", url: "https://www.cnil.fr/fr/securite-gerer-les-habilitations" };
-const CNIL_SAUV = { name: "CNIL, sauvegarder", url: "https://www.cnil.fr/fr/securite-sauvegarder" };
+const HIPAA_308 = { name: "HIPAA, 45 CFR 164.308 (en anglais)", url: "https://www.law.cornell.edu/cfr/text/45/164.308" };
 const NIST_55 = { name: "NIST SP 800-55 Vol. 1, choisir ses mesures", url: "https://csrc.nist.gov/pubs/sp/800/55/v1/final" };
 const NIST_53A = { name: "NIST SP 800-53A Rev. 5", url: "https://csrc.nist.gov/pubs/sp/800/53/a/r5/final" };
 const NIST_53 = { name: "NIST SP 800-53 Rev. 5", url: "https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final" };
@@ -36,8 +29,8 @@ export const DETAILS: Record<string, Details> = {
       { code: "décision   : budget de 8 serveurs, revue du 10/12", note: "La raison d’être de la fiche. Si cette ligne reste vide un an, l’indicateur ne sert à rien." },
     ] },
     further: [
-      { ...NIST_55, why: "Choisir et classer ses mesures. Le volume 2, paru en même temps (décembre 2024), décrit le programme qui les fait vivre." },
-      { ...ANSSI_TDB, why: "La méthode française, de 2009 mais toujours utile : partir des objectifs, puis choisir peu d’indicateurs." },
+      { ...NIST_55, why: "Choisir et classer ses mesures, puis dire ce qu’elles valent. Version de décembre 2024." },
+      { name: "NIST SP 800-55 Vol. 2, bâtir le programme de mesure", url: "https://csrc.nist.gov/pubs/sp/800/55/v2/final", why: "La suite : les étapes et les rôles qui font vivre les mesures dans la durée." },
       { name: "NIST IR 8286C Rev. 1", url: "https://csrc.nist.gov/pubs/ir/8286/c/r1/final", why: "Version de décembre 2025 : KPI et KRI face à l’appétence et à la tolérance au risque, avec des exemples." },
     ],
   },
@@ -48,7 +41,7 @@ export const DETAILS: Record<string, Details> = {
       { title: "Dormant, mais selon quelle date ?", text: "La dernière connexion n’est pas toujours exacte. Dans un annuaire Active Directory, l’attribut lastLogonTimestamp n’est pas mis à jour à chaque connexion : avec le réglage d’origine, il peut avoir jusqu’à deux semaines de retard. Il convient pour repérer 90 jours d’absence, pas pour dire qui était là hier." },
       { title: "Tout vérifier, ou un échantillon ?", text: "Rapprocher deux listes se fait par programme : on compare tous les comptes, sans tirer au sort. L’échantillon sert pour ce qu’une machine lit mal : l’accord signé, la raison d’un droit. Vingt-cinq dossiers bien choisis apprennent plus que mille lignes survolées." },
       { title: "La donnée qui juge le processus", text: "Le délai entre le départ et la désactivation du compte dit si le processus marche. Regardez la médiane et le pire cas. Un seul compte resté ouvert soixante jours peut peser plus que cinquante comptes fermés en une heure, surtout s’il ouvre un accès de l’extérieur." },
-      { title: "Qui fait quoi", text: "Samuel mesure et décrit. Le responsable métier dit si le droit est justifié. L’équipe des accès retire. S’il retirait lui-même les droits, Samuel devrait ensuite contrôler son propre travail. La CNIL recommande une revue au moins annuelle des habilitations." },
+      { title: "Qui fait quoi", text: "Samuel mesure et décrit. Le responsable métier dit si le droit est justifié. L’équipe des accès retire. S’il retirait lui-même les droits, Samuel devrait ensuite contrôler son propre travail. HIPAA demande de revoir les droits et de les retirer au départ, sans fixer de rythme : c’est la politique qui le fixe." },
     ],
     specimen: { title: "Un rapprochement, compte par compte", lines: [
       { code: "awa        RH: présente   accord: oui   dernière: 22/12", note: "Tout concorde : une personne, un accord, un usage. Rien à dire." },
@@ -60,7 +53,7 @@ export const DETAILS: Record<string, Details> = {
       { code: "total      412 comptes extraits, 412 à l'écran d'admin", note: "La preuve que la liste est complète. Sans cette ligne, le reste vaut moins." },
     ] },
     further: [
-      { ...CNIL_HAB, why: "Ce que l’autorité française attend : comptes individuels, retrait au départ, revue régulière." },
+      { ...HIPAA_308, why: "Les points (a)(3) et (a)(4) : accorder l’accès, le revoir, le modifier, le retirer au départ." },
       { name: "CIS Controls, gestion des comptes", url: "https://www.cisecurity.org/controls/account-management", why: "Le contrôle 5 : inventaire des comptes, comptes dormants, comptes de service." },
       { ...NIST_53, why: "La mesure AC-2, pour voir tout ce que recouvre la gestion d’un compte." },
     ],
@@ -68,7 +61,7 @@ export const DETAILS: Record<string, Details> = {
   "revue-direction": {
     points: [
       { title: "Ce que la norme demande d’examiner", text: "ISO/IEC 27001:2022, article 9.3 : les actions décidées la fois précédente, les changements du contexte, ceux des attentes des parties intéressées, les résultats (non-conformités, mesures, audits, objectifs), les retours reçus, l’état des risques et de leur traitement, les pistes d’amélioration." },
-      { title: "Ce qui doit en sortir", text: "Des décisions sur l’amélioration et sur les changements du système, conservées comme preuves. « Le comité a pris connaissance » n’est pas une décision. « Le comité retient l’option B, 40 000 euros, Paul, avant le 30 juin » en est une." },
+      { title: "Ce qui doit en sortir", text: "Des décisions sur l’amélioration et sur les changements du système, conservées comme preuves. « Le comité a pris connaissance » n’est pas une décision. « Le comité retient l’option B, 40 000 dollars, Paul, avant le 30 juin » en est une." },
       { title: "À quel rythme ?", text: "La norme dit « à intervalles planifiés », sans chiffre. Une revue annuelle est courante, avec un point plus court chaque trimestre. Un incident grave, une fusion ou une loi nouvelle justifient une revue de plus. L’important est de fixer le rythme, puis de le tenir." },
       { title: "Parler à une direction", text: "Une page par sujet : la situation, la conséquence pour l’activité, deux ou trois options avec leur coût, une recommandation. Les détails techniques vont en annexe. Un tableau de quarante indicateurs donne surtout envie de passer au point suivant." },
       { title: "Approuver, c’est endosser", text: "La signature engage celui qui a le pouvoir et le budget. Le responsable de la sécurité peut préparer et conseiller. S’il accepte lui-même un risque qui appartient à un métier, la décision ne tient pas : il n’en portera pas les conséquences." },
@@ -85,7 +78,7 @@ export const DETAILS: Record<string, Details> = {
       { code: "Prochaine revue : 2027-06-10", note: "L’intervalle est planifié, comme le demande la norme." },
     ] },
     further: [
-      { ...ANSSI_RISQUE, why: "Écrit pour les dirigeants : la place de la direction, le pilotage, l’amélioration continue." },
+      { name: "NIST, Cybersecurity Framework 2.0 (en anglais)", url: "https://www.nist.gov/cyberframework", why: "La fonction Gouverner (Govern) : la place de la direction dans la stratégie, les rôles et la surveillance du risque." },
       { name: "NIST IR 8286 Rev. 1", url: "https://csrc.nist.gov/pubs/ir/8286/r1/final", why: "Faire remonter le risque numérique jusqu’à la direction, dans son propre registre." },
       { name: "NIST SP 800-39", url: "https://csrc.nist.gov/pubs/sp/800/39/final", why: "Le risque géré à trois étages : l’organisation, les processus, les systèmes." },
     ],
@@ -97,7 +90,7 @@ export const DETAILS: Record<string, Details> = {
       { title: "Ce qui manque le jour venu", text: "La clé de chiffrement rangée sur le serveur détruit. Le catalogue qui dit où est chaque copie. Le compte d’administration de l’outil. La licence. Le mode d’emploi, resté sur l’intranet en panne. Un essai qui part d’une salle vide fait apparaître ces absences." },
       { title: "Choisir quoi essayer", text: "Tout essayer chaque mois est rarement possible. Les systèmes vitaux ont leur date fixe. Pour les autres, on tire au sort : personne ne peut préparer la bonne copie. On varie aussi l’âge : la copie d’hier, celle d’il y a six mois." },
       { title: "Restaurer sans se blesser", text: "Une copie peut contenir le logiciel malveillant qui a causé la panne. On restaure dans un réseau isolé, on analyse, puis on ouvre. Les données restaurées sont de vraies données personnelles : l’environnement d’essai se protège comme la production, puis il est effacé." },
-      { title: "Quelle fréquence ?", text: "Un essai mensuel sur échantillon et un essai complet par an sur le vital : c’est une pratique courante, pas une règle. La CNIL recommande de tester régulièrement, et le NIST (CP-9) laisse chaque organisation fixer sa fréquence. Elle dépend de l’importance du service et du rythme de ses changements." },
+      { title: "Quelle fréquence ?", text: "Un essai mensuel sur échantillon et un essai complet par an sur le vital : c’est une pratique courante, pas une règle. HIPAA demande des essais périodiques du plan de secours, et le NIST (CP-9) laisse chaque organisation fixer sa fréquence. Elle dépend de l’importance du service et du rythme de ses changements." },
     ],
     specimen: { title: "Le procès-verbal d’un essai", lines: [
       { code: "essai      : R-2026-11, tirage au sort par Samuel", note: "Celui qui choisit n’est pas celui qui fabrique la copie." },
@@ -110,8 +103,8 @@ export const DETAILS: Record<string, Details> = {
       { code: "action     : copie locale rapide, Paul, 31/01", note: "Un écart sans action n’est qu’une mauvaise nouvelle." },
     ] },
     further: [
-      { ...CNIL_SAUV, why: "Une page : ce qu’il faut faire, dont tester l’intégrité et la restauration." },
-      { ...ANSSI_SAUV, why: "Construire une sauvegarde qui résiste à une attaque, et la vérifier." },
+      { name: "Centre canadien pour la cybersécurité, sauvegarder et récupérer (ITSAP.40.002)", url: "https://www.cyber.gc.ca/fr/orientation/sauvegarder-et-recuperer-vos-donnees-itsap40002", why: "En français : types de sauvegarde, copie hors ligne, et les questions à se poser avant de choisir." },
+      { ...HIPAA_308, why: "Le point (a)(7) : des copies exactes et récupérables, un plan de reprise, et des essais périodiques." },
       { ...NIST_34, why: "Le guide de continuité du NIST : stratégie, essais, entretien du plan." },
     ],
   },
@@ -136,7 +129,7 @@ export const DETAILS: Record<string, Details> = {
     ] },
     further: [
       { name: "NIST SP 800-50 Rev. 1", url: "https://csrc.nist.gov/pubs/sp/800/50/r1/final", why: "Construire un programme de formation et l’évaluer, avec les quatre niveaux de Kirkpatrick. Version de septembre 2024." },
-      { ...ANSSI_EXO, why: "Préparer, jouer et dépouiller un exercice de crise, avec des fiches prêtes à remplir." },
+      { name: "CISA, kits d’exercice sur table (en anglais)", url: "https://www.cisa.gov/resources-tools/services/cisa-tabletop-exercise-packages", why: "Préparer, jouer et dépouiller un exercice, avec des modèles prêts à remplir." },
       { name: "NIST, Phish Scale User Guide", url: "https://www.nist.gov/publications/nist-phish-scale-user-guide", why: "Noter la difficulté d’un message piégé avant de comparer deux taux de clic." },
     ],
   },
@@ -161,7 +154,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "FIRST, CVSS v4.0", url: "https://www.first.org/cvss/v4.0/specification-document", why: "La spécification : ce que mesure chaque lettre du vecteur." },
       { name: "CISA, catalogue KEV", url: "https://www.cisa.gov/known-exploited-vulnerabilities-catalog", why: "Les failles dont l’exploitation est avérée, avec l’action attendue." },
-      { name: "CERT-FR, alertes de sécurité", url: "https://cert.cyber.gouv.fr/alerte/", why: "En français : les failles graves qui demandent d’agir sans attendre." },
+      { name: "Centre canadien pour la cybersécurité, alertes et avis", url: "https://www.cyber.gc.ca/fr/alertes-avis", why: "En français : les failles qui demandent d’agir sans attendre." },
     ],
   },
   "remediation": {
@@ -185,7 +178,7 @@ export const DETAILS: Record<string, Details> = {
     ] },
     further: [
       { ...NIST_53, why: "Les mesures CA-5 et PM-4 (plan d’action), CA-7 (surveillance), SI-2 (correction des failles)." },
-      { ...ANSSI_HYGIENE, why: "La mesure 38 : des audits réguliers, suivis d’actions correctives." },
+      { ...NIST_53A, why: "Comment refaire l’essai d’un contrôle : examiner, interroger, tester, puis conclure « satisfait » ou non." },
       { name: "NIST SP 800-40 Rev. 4", url: "https://csrc.nist.gov/pubs/sp/800/40/r4/final", why: "Organiser les correctifs comme un entretien prévu, avec toutes les réponses possibles." },
     ],
   },
@@ -209,7 +202,6 @@ export const DETAILS: Record<string, Details> = {
       { code: "à revoir  : si la faille entre au catalogue KEV", note: "Une condition qui rouvre la question avant le terme." },
     ] },
     further: [
-      { ...ANSSI_HOMOLOG, why: "La forme française la plus aboutie : une autorité accepte les risques restants, par écrit et pour une durée." },
       { name: "NIST SP 800-37 Rev. 2", url: "https://csrc.nist.gov/pubs/sp/800/37/r2/final", why: "L’autorisation d’un système : qui accepte le risque, et comment on la revoit." },
       { name: "NIST SP 800-39", url: "https://csrc.nist.gov/pubs/sp/800/39/final", why: "Accepter, éviter, réduire, partager ou transférer : répondre au risque à l’échelle de l’organisation." },
     ],
@@ -220,8 +212,8 @@ export const DETAILS: Record<string, Details> = {
       { title: "Combien de temps attendre ?", text: "Pas de délai légal universel. Le CERT/CC publie en principe 45 jours après le premier signalement, correctif ou non. Project Zero (Google) publie à 90 jours, corrigé ou non, et à 7 si la faille est déjà exploitée. En décembre 2026, l’équipe annonce 60 jours dès le 2 février 2027. Retenez l’idée plus que les chiffres : un délai annoncé dès le premier message." },
       { title: "Le fichier security.txt", text: "Le RFC 9116 (avril 2022) fixe l’adresse : /.well-known/security.txt, en https. Deux champs sont obligatoires, Contact et Expires. La politique, la clé de chiffrement et la langue sont facultatives. Le fichier ne vaut que pour le domaine qui le porte, pas pour ses sous-domaines." },
       { title: "Une prime n’est pas une permission générale", text: "Un programme de primes (bug bounty) fixe un périmètre, des méthodes interdites et un barème. Une politique de divulgation (VDP) fait la même chose sans argent. Hors de ce cadre, tester le système d’autrui peut être une infraction, même avec de bonnes intentions." },
-      { title: "En France et en Europe", text: "L’article L. 2321-4 du code de la défense vise la personne de bonne foi qui transmet une faille à l’ANSSI seule. L’agence garde son identité confidentielle et n’est pas tenue de prévenir la justice. Ce n’est pas une immunité générale. NIS 2 prévoit dans chaque pays un CSIRT coordinateur, qui peut faire l’intermédiaire." },
-      { title: "Et si c’est notre produit ?", text: "ISO/IEC 30111 décrit le traitement interne : recevoir, vérifier, corriger, publier. Depuis le 11 septembre 2026, le règlement européen CRA oblige les fabricants à signaler une vulnérabilité activement exploitée : alerte sous 24 heures, notification sous 72 heures, puis rapport final." },
+      { title: "Aux États-Unis et au Canada", text: "La directive BOD 20-01 demande aux agences civiles fédérales de publier une politique de divulgation, et de s’engager à ne pas poursuivre qui la suit de bonne foi. Depuis mai 2022, le ministère de la Justice (DOJ) n’applique pas le CFAA à la recherche de bonne foi. C’est sa politique interne, pas une loi. Au Canada, l’article 342.1 du Code criminel vise l’accès non autorisé." },
+      { title: "Et si c’est notre produit ?", text: "ISO/IEC 30111 décrit le traitement interne : recevoir, vérifier, corriger, publier. Aux États-Unis, la loi l’exige déjà pour certains produits. Le fabricant d’un appareil médical connecté remet à la FDA un plan pour traiter les vulnérabilités, divulgation coordonnée comprise, et la liste de ses composants logiciels (SBOM)." },
     ],
     specimen: { title: "Un fichier security.txt", lines: [
       { code: "Contact: https://tamarin.example/signaler", note: "Obligatoire. Une adresse complète : https, mailto ou tel. S’il y en a plusieurs, la première est préférée." },
@@ -235,7 +227,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "RFC 9116", url: "https://www.rfc-editor.org/rfc/rfc9116", why: "Le format de security.txt, court et lisible, avec ses limites." },
       { name: "CERT/CC, guide de la divulgation coordonnée", url: "https://certcc.github.io/CERT-Guide-to-CVD/", why: "Les rôles, les étapes, et ce qu’on fait quand l’éditeur se tait." },
-      { name: "ENISA, politiques de divulgation dans l’Union", url: "https://www.enisa.europa.eu/publications/coordinated-vulnerability-disclosure-policies-in-the-eu", why: "Pays par pays, ce que les États européens ont mis en place." },
+      { name: "CISA, directive BOD 20-01 (en anglais)", url: "https://www.cisa.gov/news-events/directives/bod-20-01-develop-and-publish-vulnerability-disclosure-policy", why: "Ce que doit dire une politique de divulgation : périmètre, essais permis, contact, délais, engagement de ne pas poursuivre." },
     ],
   },
   "types-audits": {
@@ -268,7 +260,7 @@ export const DETAILS: Record<string, Details> = {
       { title: "Les cinq critères de SOC 2", text: "Les Trust Services Criteria couvrent la sécurité, la disponibilité, l’intégrité du traitement, la confidentialité et la vie privée. Seule la sécurité est toujours présente. Un SOC 2 peut donc ne rien dire de la disponibilité. En décembre 2026, l’édition 2017 (précisions revues en 2022) sert toujours de base ; un projet de nouvelle édition est en consultation." },
       { title: "La lettre de transition", text: "Le rapport s’arrête au 30 septembre, et vous lisez en décembre. La lettre de transition (bridge ou gap letter) dit ce qui a changé depuis. La direction du fournisseur la signe : l’auditeur ne s’engage pas dessus. Environ trois mois au plus, c’est un usage, pas une règle de l’AICPA. Au-delà, demandez le rapport suivant." },
       { title: "Vos contrôles à vous", text: "Les CUEC (complementary user entity controls) sont les contrôles que le fournisseur suppose en place chez vous : retirer les comptes de vos partants, protéger vos clés. Copiez-les dans votre propre liste, avec un responsable. C’est la partie du rapport que l’on saute le plus." },
-      { title: "Les sous-traitants du fournisseur", text: "Méthode inclusive : leurs contrôles sont dans le rapport. Méthode d’exclusion (carve-out) : ils sont laissés dehors, et il faut lire leur propre rapport. Un service hébergé chez un grand fournisseur de cloud exclut presque toujours ce dernier." },
+      { title: "Les prestataires du fournisseur", text: "Méthode inclusive : leurs contrôles sont dans le rapport. Méthode d’exclusion (carve-out) : ils sont laissés dehors, et il faut lire leur propre rapport. Un service hébergé chez un grand fournisseur de cloud exclut presque toujours ce dernier." },
       { title: "D’où vient le nom", text: "SOC veut dire ici System and Organization Controls, pas le centre qui surveille les alertes. L’AICPA, l’institut américain des comptables, en fixe les règles : la norme d’attestation SSAE 18, que l’on cite encore, modifiée depuis par d’autres (SSAE 21, SSAE 23). Hors des États-Unis, ISAE 3402 correspond à SOC 1, pas à SOC 2." },
     ],
     specimen: { title: "Ce que Samuel note en lisant", lines: [
@@ -293,7 +285,7 @@ export const DETAILS: Record<string, Details> = {
       { title: "Majeure ou mineure", text: "Une non-conformité majeure met en doute la capacité du système à atteindre ses résultats. Une mineure, non. Plusieurs mineures sur la même exigence peuvent former une majeure. Avant la décision, une majeure doit être corrigée et la correction vérifiée ; pour une mineure, un plan accepté suffit. Si la majeure n’est pas levée six mois après l’étape 2, on refait l’étape 2." },
       { title: "La déclaration d’applicabilité", text: "La SoA relie l’analyse de risques aux mesures. Pour chaque mesure de l’Annexe A (93 dans l’édition 2022), elle dit si elle est retenue, pourquoi, et si elle est en place. Exclure est permis, avec une raison. « Pas de budget » n’en est pas une ; « aucun développement chez nous » peut l’être." },
       { title: "Trois ans, comptés comment ?", text: "Le premier cycle de trois ans part de la décision de certification. Les visites de surveillance ont lieu au moins une fois par année civile, sauf l’année du renouvellement. Elles regardent une partie du système, plus les points sensibles. Le renouvellement se termine avant l’expiration." },
-      { title: "Qui contrôle le certificateur ?", text: "L’organisme de certification suit ISO/IEC 17021-1, complétée par ISO/IEC 27006-1 pour la sécurité de l’information. Un accréditeur national vérifie sa compétence et son impartialité : en France, le Cofrac. Un certificat sans accréditation existe, mais il vaut surtout ce que vaut la réputation de celui qui l’a signé." },
+      { title: "Qui contrôle le certificateur ?", text: "L’organisme de certification suit ISO/IEC 17021-1, complétée par ISO/IEC 27006-1 pour la sécurité de l’information. Un accréditeur national vérifie sa compétence et son impartialité : aux États-Unis, l’ANAB par exemple. Un certificat sans accréditation existe, mais il vaut surtout ce que vaut la réputation de celui qui l’a signé." },
       { title: "Ni conseil, ni correction", text: "L’organisme qui certifie ne peut pas conseiller le même client sur son système de management. S’il a mené ses audits internes, il doit attendre au moins deux ans avant de le certifier. Il constate les écarts, l’organisation trouve et met en œuvre ses corrections." },
     ],
     specimen: { title: "Quatre lignes d’une SoA, puis le certificat", lines: [
@@ -306,9 +298,9 @@ export const DETAILS: Record<string, Details> = {
       { code: "Organisme accrédité, n° d'accréditation indiqué", note: "Le numéro se vérifie chez l’accréditeur. Une base mondiale, IAF CertSearch, recense aussi des certificats accrédités." },
     ] },
     further: [
-      { name: "Cofrac, qu’est-ce que l’accréditation ?", url: "https://www.cofrac.fr/laccreditation/tout-savoir-sur-laccreditation/accreditation-cofrac-cest-quoi", why: "En français : la différence entre certifier et accréditer." },
+      { name: "IAF CertSearch (en anglais)", url: "https://www.iafcertsearch.org/", why: "La base mondiale où vérifier qu’un certificat existe et que son certificateur est accrédité." },
       { name: "Global Accreditation Cooperation", url: "https://global-aci.org/", why: "L’organisation mondiale des accréditeurs, qui succède à l’IAF et à l’ILAC depuis janvier 2026. On y trouve l’accès à CertSearch." },
-      { name: "AFNOR Certification, ISO/IEC 27001", url: "https://certification.afnor.org/numerique/certification-iso-27001", why: "Le parcours vu par un organisme qui certifie." },
+      { name: "AICPA, les rapports SOC (en anglais)", url: "https://www.aicpa-cima.com/resources/landing/system-and-organization-controls-soc-suite-of-services", why: "L’autre preuve que demandent les clients américains : un rapport d’auditeur, pas un certificat." },
     ],
   },
   "preuves-audit": {

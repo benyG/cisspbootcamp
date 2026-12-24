@@ -2,9 +2,7 @@ import type { Details } from "../types";
 
 /** Domain 7, "Allons dans les détails". Rooms: ecrans, pieges. */
 
-const ANSSI = "https://messervices.cyber.gouv.fr/guides";
-const ANSSI_CLES = { name: "ANSSI, la supervision de sécurité : les clés de décision", url: `${ANSSI}/la-supervision-de-securite-les-cles-de-decision` };
-const ANSSI_PROJET = { name: "ANSSI, piloter un projet de supervision", url: `${ANSSI}/la-supervision-de-securite-piloter-un-projet-de-supervision` };
+const CCCS_SOC = { name: "Centre canadien pour la cybersécurité, mettre en place un COS (ITSAP.00.500)", url: "https://www.cyber.gc.ca/fr/orientation/pratiques-exemplaires-mise-place-dun-centre-operations-securite-cos-itsap00500" };
 const CISA_SIEM = { name: "CISA et ses partenaires, SIEM et SOAR", url: "https://www.cisa.gov/resources-tools/resources/guidance-siem-and-soar-implementation" };
 
 export const DETAILS: Record<string, Details> = {
@@ -15,7 +13,7 @@ export const DETAILS: Record<string, Details> = {
       { title: "Deux heures valent mieux qu’une", text: "On garde l’heure écrite par la machine et l’heure de réception. Leur écart révèle une horloge qui dérive, et permet de corriger après coup s’il est stable. NTS (RFC 8915) authentifie la source de temps. Un intrus qui dérègle une horloge brouille l’enquête sans effacer une seule ligne." },
       { title: "Normaliser sans perdre l’original", text: "Les champs communs servent à chercher et à corréler. La ligne brute, gardée à côté, sert de preuve. Le danger discret : après une mise à jour, le format change, le champ « utilisateur » arrive vide, et la règle qui l’attend ne se déclenche plus. Comptez les lignes mal lues." },
       { title: "Le silence est un signal", text: "Une source muette depuis une heure mérite une alerte autant qu’une source bavarde. Panne, réseau coupé, ou agent arrêté par quelqu’un ? Vider le journal laisse souvent sa propre trace : sous Windows, l’événement 1102 dit que le journal de sécurité a été effacé, et par quel compte." },
-      { title: "Combien de temps ?", text: "La CNIL retient six mois à un an en règle générale, et jusqu’à trois ans dans les cas courants de contrôle interne, si on le justifie. Une loi ou un secteur peut fixer autre chose. En pratique : quelques semaines en accès rapide, le reste en archive. Une procédure en cours suspend l’effacement (legal hold)." },
+      { title: "Combien de temps ?", text: "La politique fixe la durée, à partir de la loi du secteur, des contrats et du temps qu’il vous faut pour découvrir une intrusion. Les six ans de HIPAA visent la documentation de sécurité, pas les journaux eux-mêmes. En pratique : quelques semaines ou mois en accès rapide, le reste en archive. Un litige prévisible suspend l’effacement (legal hold)." },
     ],
     specimen: { title: "Un message syslog (RFC 5424), morceau par morceau", lines: [
       { code: "<86>", note: "10 × 8 + 6. Canal 10 (sécurité, authentification), gravité 6 (information)." },
@@ -27,8 +25,8 @@ export const DETAILS: Record<string, Details> = {
       { code: "Accepted publickey for paul from 10.0.8.21 port 50122 ssh2: ED25519 SHA256:…", note: "Le texte libre, propre à OpenSSH : qui, d’où, avec quel type de clé. C’est ici que la normalisation travaille." },
     ] },
     further: [
-      { name: "ANSSI, architecture d’un système de journalisation", url: `${ANSSI}/recommandations-de-securite-pour-larchitecture-dun-systeme-de-journalisation`, why: "Collecte, transport, horloge, stockage : le guide français de 2022, qui remplace celui de 2015." },
-      { name: "CNIL, recommandation sur la journalisation", url: "https://www.cnil.fr/fr/la-cnil-publie-une-recommandation-relative-aux-mesures-de-journalisation", why: "Les durées, les exceptions, et ce qu’un journal ne doit pas contenir." },
+      { name: "NIST SP 800-92", url: "https://csrc.nist.gov/pubs/sp/800/92/final", why: "Le guide de référence : collecte, transport, stockage, analyse, et le rôle de chacun." },
+      { name: "Centre canadien pour la cybersécurité, journalisation (ITSAP.80.085)", url: "https://www.cyber.gc.ca/fr/orientation/journalisation-surveillance-securite-reseau-itsap80085", why: "En français et en quelques pages : pourquoi journaliser, quoi surveiller, et comment s’en servir pour détecter." },
       { name: "RFC 5424, The Syslog Protocol", url: "https://www.rfc-editor.org/rfc/rfc5424", why: "Le format exact d’un message, les canaux et les niveaux de gravité." },
     ],
   },
@@ -53,7 +51,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { ...CISA_SIEM, why: "Trois documents : pour la direction, pour l’équipe, et la liste des journaux à envoyer d’abord." },
       { name: "Sigma, règles de corrélation", url: "https://sigmahq.io/docs/meta/correlations.html", why: "Toutes les formes de corrélation, avec des exemples à lire." },
-      { ...ANSSI_CLES, why: "En français : à quoi sert une supervision, et ce que la direction doit trancher." },
+      { ...CCCS_SOC, why: "En français : à quoi sert un centre de surveillance, et ce qu’il faut décider avant de le bâtir." },
     ],
   },
   soar: {
@@ -77,7 +75,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { ...CISA_SIEM, why: "Ce que chaque outil apporte à la réponse, avec un document pour la direction et un autre pour l’équipe." },
       { name: "OASIS, CACAO Security Playbooks 2.0", url: "https://docs.oasis-open.org/cacao/security-playbooks/v2.0/security-playbooks-v2.0.html", why: "Un format commun pour écrire et échanger des scénarios de réponse." },
-      { ...ANSSI_PROJET, why: "Ce que l’on attend d’une supervision, réaction comprise, et comment l’éprouver." },
+      { name: "NIST SP 800-61 Rev. 3", url: "https://csrc.nist.gov/pubs/sp/800/61/r3/final", why: "La réponse aux incidents dans son ensemble : la place de l’automatisme, et celle des personnes." },
     ],
   },
   "filtrage-sortant": {
@@ -86,7 +84,7 @@ export const DETAILS: Record<string, Details> = {
       { title: "Combien tient dans un nom ?", text: "Une étiquette DNS fait 63 octets au plus, un nom entier 255 (RFC 1035). En base32, un caractère porte 5 bits : un nom transporte au mieux 150 octets environ. Un fichier d’un million d’octets demande donc près de 7 000 requêtes. C’est lent, et c’est ce nombre qui se remarque." },
       { title: "Le rythme d’une balise", text: "Un programme appelle son serveur toutes les 60 secondes. Pour brouiller, il ajoute un hasard (jitter) : 60 s, plus ou moins 20 %. Sur une journée, la régularité reste visible. Mais un antivirus, une horloge et une sonde de supervision sont réguliers aussi : on retire d’abord ce que l’on connaît." },
       { title: "Chiffré ne veut pas dire invisible", text: "Avec TLS, il reste l’adresse, le volume, les heures, et souvent le nom du site demandé (SNI). Encrypted Client Hello (RFC 9849, mars 2026) peut cacher ce nom à son tour. L’observation se déplace alors vers le résolveur, le poste et le proxy." },
-      { title: "Ouvrir le trafic chiffré", text: "Un proxy peut déchiffrer pour inspecter. Il devient alors un point très sensible, et il casse certaines applications. La CNIL (janvier 2026) recommande de prévoir des exceptions, par exemple les banques et la santé, et rappelle qu’il faut informer les personnes. Déchiffrer se justifie, usage par usage." },
+      { title: "Ouvrir le trafic chiffré", text: "Un proxy peut déchiffrer pour inspecter. Il devient alors un point très sensible, et il casse certaines applications. On prévoit des exceptions, par exemple les banques et la santé. Aux États-Unis, intercepter une communication demande en général un consentement (18 USC 2511) : on informe donc les personnes, et l’on garde leur accord écrit. Certains États exigent celui de toutes les parties." },
       { title: "Le DNS qui passe à côté", text: "Un navigateur peut poser ses questions en HTTPS à un résolveur public (DoH, port 443). Le journal DNS de la maison devient muet. On fixe le résolveur par la politique des postes, on bloque les résolveurs publics connus, et le port 53 sortant n’est ouvert qu’au résolveur interne." },
     ],
     specimen: { title: "Une heure de DNS, résumée pour un seul poste", lines: [
@@ -99,8 +97,8 @@ export const DETAILS: Record<string, Details> = {
       { code: "volume estimé : 3412 x 105 = 358 260 octets", note: "Environ 105 octets utiles par nom : près de 360 ko sortis en une heure, sans une seule connexion directe." },
     ] },
     further: [
-      { name: "ANSSI, architectures des services DNS", url: `${ANSSI}/recommandations-relatives-aux-architectures-des-services-dns`, why: "Séparer le résolveur interne de ce qui parle à l’extérieur, et surveiller les deux." },
-      { name: "CNIL, serveur mandataire web filtrant", url: "https://www.cnil.fr/sites/default/files/2026-03/recommandation_serveur_mandataire_web_filtrant.pdf", why: "La recommandation de 2026 : filtrer, déchiffrer, journaliser, sans surveiller les personnes plus que nécessaire." },
+      { name: "NIST SP 800-81 Rev. 3", url: "https://csrc.nist.gov/pubs/sp/800/81/r3/final", why: "Le DNS comme point de contrôle : filtrer les noms, journaliser les demandes, protéger le résolveur." },
+      { name: "Interception, 18 USC 2511 (en anglais)", url: "https://www.law.cornell.edu/uscode/text/18/2511", why: "L’interdiction fédérale d’intercepter, et ses exceptions, dont le consentement d’une partie." },
       { name: "MITRE ATT&CK, Exfiltration", url: "https://attack.mitre.org/tactics/TA0010/", why: "Les techniques de sortie observées, chacune avec ses moyens de détection." },
     ],
   },
@@ -123,7 +121,7 @@ export const DETAILS: Record<string, Details> = {
       { code: "\"object_marking_refs\": [\"marking-definition--f88d31f6-486f-44da-b317-01333bde0b82\"]", note: "Le marquage de partage. Cet identifiant, fixé par la norme STIX 2.1, veut dire TLP:AMBER au sens de TLP 1.0. Une extension donne d’autres identifiants pour TLP 2.0." },
     ] },
     further: [
-      { name: "CERT-FR, rapports sur la menace", url: "https://cert.cyber.gouv.fr/cti/", why: "En français : les façons de faire observées en France, groupe par groupe et secteur par secteur." },
+      { name: "Centre canadien pour la cybersécurité, évaluation des cybermenaces 2027-2028", url: "https://www.cyber.gc.ca/fr/orientation/evaluation-cybermenaces-nationales-2027-2028", why: "En français : qui vise les organisations canadiennes, pourquoi, et ce qui devrait changer." },
       { name: "RFC 9424, Indicators of Compromise", url: "https://www.rfc-editor.org/rfc/rfc9424", why: "La pyramide de la douleur, la vie d’un indicateur et ses limites, sans parti pris commercial." },
       { name: "NIST SP 800-150", url: "https://csrc.nist.gov/pubs/sp/800/150/final", why: "Le guide de 2016 sur le partage du renseignement : choisir ses sources, fixer ses règles, entrer dans une communauté." },
     ],
@@ -134,7 +132,7 @@ export const DETAILS: Record<string, Details> = {
       { title: "Se comparer à qui ?", text: "À soi-même : on voit le changement. À ses collègues : on voit celui qui n’a jamais ressemblé aux autres. Un nouvel arrivant n’a pas de passé (cold start) : on part du groupe. Si les groupes viennent d’un fichier du personnel périmé, tout le calcul est faux avec assurance." },
       { title: "Ce que « intelligence artificielle » recouvre", text: "Supervisé : on apprend sur des exemples étiquetés, bon ou mauvais. Il en faut beaucoup, et ils vieillissent. Non supervisé : on cherche ce qui sort du lot, sans étiquette. Un modèle de langage peut résumer une alerte. Il peut aussi inventer un détail : gardez le lien vers les lignes d’origine, et quelqu’un pour conclure." },
       { title: "Dérive, et empoisonnement", text: "La vie change : nouveau logiciel, nouvelle équipe. Le modèle vieillit (drift) et doit réapprendre. L’adversaire peut en profiter et l’habituer doucement : c’est un empoisonnement. Parades : une référence figée gardée à côté, un plafond absolu, une revue avant d’accepter la nouvelle normale." },
-      { title: "Surveiller sans épier", text: "Pour la CNIL, un traitement qui surveille de manière constante l’activité des employés demande une analyse d’impact (AIPD). On informe les salariés et leurs représentants, on limite les données et les lecteurs. Un score ne sanctionne pas seul : le RGPD encadre les décisions entièrement automatisées (article 22)." },
+      { title: "Surveiller sans épier", text: "Aux États-Unis, l’employeur s’appuie sur une politique écrite, annoncée, et sur l’accord des employés. Au Québec, la Loi 25 demande d’informer la personne quand une décision est entièrement automatisée, et de lui permettre de présenter ses observations. Partout, la même prudence : limiter les données et les lecteurs, et faire examiner chaque score par quelqu’un avant toute sanction." },
       { title: "Un score se décompose", text: "« 87 sur 100 » n’aide personne. L’analyste a besoin des écarts, de leur poids et du contexte. Sans raisons lisibles, il classe tout sans suite, ou croit tout. Mesurez ce que deviennent les alertes : si une sur cent mène à une vraie enquête, c’est le réglage qu’il faut revoir." },
     ],
     specimen: { title: "Un score, ligne par ligne", lines: [
@@ -147,9 +145,9 @@ export const DETAILS: Record<string, Details> = {
       { code: "score 70 (seuil 60) -> analyste, rappel par téléphone", note: "35 + 20 + 15 + 10 − 10 = 70. Le résultat appelle une personne, pas une sanction. On téléphone, car sa messagerie est peut-être lue." },
     ] },
     further: [
-      { name: "CNIL, traitements soumis à une analyse d’impact", url: "https://www.cnil.fr/fr/analyse-dimpact-relative-la-protection-des-donnees-publication-dune-liste-des-traitements-pour", why: "La liste officielle, où figure la surveillance constante des employés." },
+      { name: "Commissariat à la protection de la vie privée du Canada, employeurs et employés", url: "https://www.priv.gc.ca/fr/sujets-lies-a-la-protection-de-la-vie-privee/employeurs-et-employes/", why: "En français : ce qu’un employeur peut recueillir et surveiller, et comment l’annoncer." },
       { name: "NIST AI 100-2 (2025)", url: "https://csrc.nist.gov/pubs/ai/100/2/e2025/final", why: "Le vocabulaire des attaques contre l’apprentissage automatique : empoisonnement, évasion, et ce que l’on sait y faire." },
-      { ...ANSSI_PROJET, why: "Où placer ce genre d’outil dans une supervision, et comment en juger les résultats." },
+      { name: "Interception, 18 USC 2511 (en anglais)", url: "https://www.law.cornell.edu/uscode/text/18/2511", why: "Le texte fédéral sur les communications : la règle, et l’exception du consentement." },
     ],
   },
   "ids-ips": {
@@ -170,7 +168,7 @@ export const DETAILS: Record<string, Details> = {
       { code: "classtype:bad-unknown; sid:1000001; rev:2;)", note: "La famille, un numéro dans la plage réservée aux règles locales, et la version : on saura laquelle a sonné." },
     ] },
     further: [
-      { name: "ANSSI, doctrine de détection pour les systèmes industriels", url: `${ANSSI}/doctrine-de-detection-pour-les-systemes-industriels`, why: "Détecter sans gêner ce qui tourne : le cas où l’IDS en dérivation s’impose souvent." },
+      { name: "NIST SP 800-82 Rev. 3", url: "https://csrc.nist.gov/pubs/sp/800/82/r3/final", why: "La sécurité des systèmes industriels : détecter sans gêner ce qui tourne, le cas où l’IDS en dérivation s’impose souvent." },
       { name: "NIST SP 800-94", url: "https://csrc.nist.gov/pubs/sp/800/94/final", why: "Le guide de référence sur les IDS et les IPS. Il date de 2007, ses principes servent encore." },
       { name: "Suricata, écrire une règle", url: "https://docs.suricata.io/en/latest/rules/intro.html", why: "La grammaire exacte, action par action et champ par champ." },
     ],
@@ -205,18 +203,18 @@ export const DETAILS: Record<string, Details> = {
       { title: "Le jeton piégé", text: "Une ligne inventée dans une base, un compte jamais utilisé, une clé d’accès cloud, un document qui appelle quand on l’ouvre. Pas de machine à entretenir. Chaque jeton est unique : celui qui sonne dit aussi où l’intrus a fouillé. Notez-les, sinon un collègue les prendra un jour pour de vrais comptes." },
       { title: "Les fausses alertes existent", text: "Le scanner de vulnérabilités, la sauvegarde, l’inventaire et l’indexation touchent à tout, leurres compris. On les connaît d’avance et on les écarte, chacun par son adresse et son horaire. Exclure « tout le réseau d’administration » serait offrir un couloir à l’intrus." },
       { title: "Un leurre pris ne doit pas nuire", text: "Réseau à part, sorties limitées, aucune vraie donnée, aucun mot de passe réutilisé, une surveillance placée hors du leurre. S’il sert à attaquer un tiers, on pourra vous demander des comptes. La cellule capitonnée (padded cell) va plus loin : l’IDS y détourne l’intrus déjà détecté." },
-      { title: "Le droit derrière les mots", text: "Entrapment est un moyen de défense du droit américain : il vise surtout l’État, quand un agent a créé l’envie du délit. L’examen l’étend à l’entreprise. En France, les juges font une distinction voisine pour les agents publics : provoquer l’infraction n’est pas admis, une ruse pour la constater peut l’être. Le parallèle s’arrête là : consultez un juriste. Les adresses captées peuvent être des données personnelles." },
+      { title: "Le droit derrière les mots", text: "Entrapment est un moyen de défense du droit américain : il vise l’État, quand un agent a fait naître l’envie du délit. L’examen l’étend à l’entreprise. Attention : une société qui agit à la demande de la police devient son agent. Enticement, laisser une occasion à qui cherche déjà, est admis. On ne pousse personne, on n’envoie pas le lien du leurre. Un juriste relit le projet avant la pose." },
     ],
     specimen: { title: "Un leurre Cowrie a parlé (extrait du journal JSON)", lines: [
       { code: "\"eventid\": \"cowrie.login.success\"", note: "Une connexion réussie, dans le décor. Le leurre a accepté exprès." },
-      { code: "\"timestamp\": \"2026-12-23T02:41:07.512803Z\"", note: "Deux heures quarante du matin, en UTC : trois heures quarante à Paris." },
+      { code: "\"timestamp\": \"2026-12-23T02:41:07.512803Z\"", note: "L’heure est en UTC. À New York, il est 21 h 41, la veille : les bureaux sont vides." },
       { code: "\"src_ip\": \"10.0.4.17\"", note: "Le détail qui réveille : une adresse interne. L’intrus est déjà dans la maison." },
       { code: "\"username\": \"svc-archives\"", note: "Ce compte est inventé. Son nom n’existe que dans un fichier piégé du serveur de partage." },
       { code: "\"password\": \"(jeton J-07)\"", note: "Le mot de passe déposé dans ce fichier, masqué ici. On sait donc quel dossier l’intrus a lu avant de venir." },
       { code: "\"sensor\": \"leurre-compta-02\", \"session\": \"a3f91c0b72de\"", note: "Quel leurre, et quelle session : de quoi retrouver tout ce qu’il a tapé ensuite." },
     ] },
     further: [
-      { name: "NCSC (Royaume-Uni), la tromperie en cyberdéfense", url: "https://www.ncsc.gov.uk/blog-post/building-a-nation-scale-evidence-base-for-cyber-deception", why: "Jetons piégés pour alerter, leurres pour apprendre : ce que l’agence britannique attend de chacun, et de qui." },
+      { name: "Cornell, entrapment (en anglais)", url: "https://www.law.cornell.edu/wex/entrapment", why: "La définition américaine en une page : qui peut l’invoquer, et ce qu’il faut montrer." },
       { name: "Cowrie, documentation", url: "https://docs.cowrie.org/en/latest/OUTPUT.html", why: "Un leurre libre pour SSH et Telnet, et la liste de tout ce qu’il enregistre." },
       { name: "Canarytokens, documentation", url: "https://docs.canarytokens.org/", why: "Des jetons piégés prêts à poser, pour comprendre l’idée en quelques minutes." },
     ],
@@ -240,7 +238,6 @@ export const DETAILS: Record<string, Details> = {
       { code: "verdict   malveillant   à chercher : empreinte, domaine", note: "Le résultat le plus utile n’est pas le mot « malveillant » : ce sont les traces à chercher dans toute la maison." },
     ] },
     further: [
-      { name: "ANSSI, sas et station blanche", url: `${ANSSI}/profil-de-fonctionnalites-et-de-securite-sas-et-station-blanche-reseaux-non-classifies`, why: "Contrôler un fichier avant qu’il n’entre : les fonctions attendues d’un point de passage." },
       { name: "MITRE ATT&CK, Virtualization/Sandbox Evasion", url: "https://attack.mitre.org/techniques/T1497/", why: "Les façons connues de reconnaître un laboratoire, avec des exemples réels et datés." },
       { name: "CAPE, documentation", url: "https://capev2.readthedocs.io/en/latest/", why: "Un bac à sable libre : comment il est construit, isolé et remis à neuf." },
     ],
@@ -264,7 +261,7 @@ export const DETAILS: Record<string, Details> = {
       { code: "$ yara -r facture.yar /mnt/logiciels-sains", note: "Premier essai, sur des logiciels sains : la bonne réponse est le silence. Ensuite seulement, on cherche dans la maison. L’option -r parcourt les sous-dossiers." },
     ] },
     further: [
-      { name: "ANSSI, restrictions logicielles sous Windows", url: `${ANSSI}/mettre-en-oeuvre-une-politique-de-restrictions-logicielles-sous-windows`, why: "Construire une liste d’autorisation, étape par étape. Le guide date de 2017 : la méthode reste, les outils ont changé." },
+      { name: "NIST SP 800-167", url: "https://csrc.nist.gov/pubs/sp/800/167/final", why: "Construire une liste d’autorisation, étape par étape. Le guide date de 2015 : la méthode reste, les outils ont changé." },
       { name: "NIST SP 800-83 Rev. 1", url: "https://csrc.nist.gov/pubs/sp/800/83/r1/final", why: "Les familles de programmes malveillants, la prévention et la conduite à tenir sur un poste." },
       { name: "YARA, écrire des règles", url: "https://yara.readthedocs.io/en/stable/writingrules.html", why: "Chaque mot de la règle ci-dessus, avec ses variantes." },
     ],
@@ -274,23 +271,23 @@ export const DETAILS: Record<string, Details> = {
       { title: "Des offres à ne pas mélanger", text: "MSSP : il administre des équipements et transmet des alertes. MDR : il enquête et réagit, souvent avec ses propres outils. Centre partagé : lui la nuit, vous le jour. Contrat de réponse (retainer) : des enquêteurs réservés d’avance pour le jour de la crise. Filtrage des attaques par saturation (DDoS scrubbing) : le trafic passe chez lui et revient trié. Lisez ce qui est promis, pas le sigle de la brochure." },
       { title: "Un délai de quoi ?", text: "« Réponse en 15 minutes » peut vouloir dire une lecture automatique, un analyste qui regarde, ou quelqu’un qui vous appelle. Le contrat nomme le début, la fin et la gravité visée. Aucun prestataire sérieux ne garantit de tout détecter. Il peut garantir des délais, une couverture, et des tests réguliers." },
       { title: "Qui a le droit de couper ?", text: "Une matrice RACI, écrite avant : ce qu’il fait seul (isoler un poste), ce qui demande un accord (un serveur vital), ce qu’il ne touche pas. Avec deux numéros à appeler la nuit, et ce qui se passe si aucun ne répond. Sans cela, il regarde l’attaque avancer en cherchant qui réveiller." },
-      { title: "Vos journaux partent chez lui", text: "Ils contiennent des noms, des adresses, parfois plus. Il est donc sous-traitant au sens du RGPD : contrat de l’article 28, pays d’hébergement, sous-traitants suivants, durée, cloisonnement entre clients, restitution puis effacement. On filtre avant l’envoi ce dont il n’a pas besoin." },
-      { title: "Une porte de plus", text: "Il a des accès étendus chez des dizaines de clients : une cible de choix. Comptes nominatifs, second facteur, passage par votre bastion, droits ouverts pour la durée d’une tâche. Et vos propres journaux de ses actions, qu’il ne peut pas effacer. La directive NIS 2 vise d’ailleurs ces prestataires." },
-      { title: "Choisir et vérifier", text: "En France, l’ANSSI qualifie des prestataires de détection (PDIS) et de réponse (PRIS). Un rapport SOC 2 de type 2 dit si ses contrôles ont fonctionné sur une période. Ensuite, éprouvez-le : un exercice surprise, et vous mesurez le temps réel entre l’action simulée et l’appel. Le papier ne sonne pas la nuit." },
+      { title: "Vos journaux partent chez lui", text: "S’ils contiennent des données de santé, il devient associé d’affaires (business associate) au sens de HIPAA : un contrat écrit, le BAA, est obligatoire. On y ajoute le lieu de stockage, ses propres prestataires, le cloisonnement entre clients, la restitution puis l’effacement. Au Québec, la Loi 25 demande une évaluation avant tout envoi hors de la province. On filtre avant l’envoi ce dont il n’a pas besoin." },
+      { title: "Une porte de plus", text: "Il a des accès étendus chez des dizaines de clients : une cible de choix. Comptes nominatifs, second facteur, passage par votre bastion, droits ouverts pour la durée d’une tâche. Et vos propres journaux de ses actions, qu’il ne peut pas effacer. Prévoyez aussi comment couper ses accès en quelques minutes." },
+      { title: "Choisir et vérifier", text: "Un rapport SOC 2 de type 2 dit si ses contrôles ont fonctionné sur une période. Lisez le périmètre et les exceptions, et demandez des références de votre secteur. Ensuite, éprouvez-le : un exercice surprise, et vous mesurez le temps réel entre l’action simulée et l’appel. Le papier ne sonne pas la nuit." },
     ],
     specimen: { title: "Des clauses qui comptent", lines: [
       { code: "4.1  Alerte critique : appel téléphonique sous 15 minutes, 24 h/24, 7 j/7.", note: "Un canal, un délai, une gravité. « Dans les meilleurs délais » ne se mesure pas." },
       { code: "4.2  Le délai court dès la création de l'alerte par l'outil.", note: "Sans cette phrase, le compteur pourrait partir quand un analyste ouvre enfin l’alerte." },
       { code: "5.3  Le Prestataire isole seul un poste. Pour un serveur de l'annexe B : accord du Client.", note: "Le droit d’agir, réglé d’avance, avec la liste des exceptions." },
-      { code: "7.1  Violation de données chez le Prestataire : information sous 24 heures.", note: "Il vous faut ce temps : votre propre délai vers la CNIL, 72 heures, part en principe quand il vous informe (CEPD, lignes directrices 9/2022)." },
+      { code: "7.1  Violation de données chez le Prestataire : information sous 24 heures.", note: "HIPAA laisse jusqu’à 60 jours à un associé d’affaires : c’est trop long. Vos propres délais, comme les 72 heures du NYDFS à New York, visent aussi un incident survenu chez un prestataire." },
       { code: "8.2  Accès par comptes nominatifs, second facteur et bastion du Client.", note: "On saura quelle personne a agi. Le journal reste chez vous." },
       { code: "9.4  Fin de contrat : journaux et règles rendus en format ouvert sous 30 jours, puis effacés.", note: "La sortie se négocie à l’entrée. Sans vos règles de détection, vous repartiriez de zéro." },
       { code: "11.  Un test non annoncé par an, choisi par le Client.", note: "La seule clause qui vérifie toutes les autres d’un coup." },
     ] },
     further: [
-      { name: "ANSSI, maîtriser les risques de l’infogérance", url: `${ANSSI}/externalisation-et-securite-des-systemes-dinformation-un-guide-pour-maitriser-les`, why: "Le guide de 2010 : perte de maîtrise, accès à distance, clauses à prévoir. Il reste une bonne liste de départ." },
-      { name: "CNIL, gérer la sous-traitance", url: "https://www.cnil.fr/fr/securite-gerer-la-sous-traitance", why: "Ce que le contrat doit dire quand un tiers voit des données personnelles." },
-      { ...ANSSI_CLES, why: "Faire soi-même, confier ou partager : les questions à trancher par la direction." },
+      { name: "HIPAA, 45 CFR 164.504 (en anglais)", url: "https://www.law.cornell.edu/cfr/text/45/164.504", why: "Le point (e) : ce que doit contenir le contrat avec un associé d’affaires." },
+      { name: "Centre canadien pour la cybersécurité, clauses pour l’infonuagique (ITSM.50.104)", url: "https://www.cyber.gc.ca/fr/orientation/clauses-contractuelles-recommandees-matiere-cybersecurite-pour-services-infonuagiques-itsm50104", why: "En français : des clauses de sécurité à reprendre et à adapter." },
+      { ...CCCS_SOC, why: "Faire soi-même, confier ou partager : les questions à trancher par la direction." },
     ],
   },
 };

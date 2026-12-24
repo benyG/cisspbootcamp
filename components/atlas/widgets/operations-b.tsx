@@ -10,34 +10,46 @@ const YES_NO = [{ id: "oui", name: "Oui" }, { id: "non", name: "Non" }];
 type YesNo = "oui" | "non";
 const minutes = (v: number) => v.toLocaleString("fr-FR", { maximumFractionDigits: v < 1 ? 4 : v < 100 ? 2 : 1 });
 
-/* Who to warn: the answer changes with the data, the sector and the role. */
+/* Who to warn: the answer changes with the data, the head count, the role and the place. */
 
-type Sector = "aucun" | "nis2" | "dora";
+type Size = "peu" | "beaucoup" | "etat";
 type Duty = { when: 0 | 1 | 2 | 3; who: string; note: string };
-const WHEN = ["Tout de suite", "Sous 24 heures", "Sous 72 heures", "Ensuite"];
+const WHEN = ["Tout de suite", "En quelques jours", "60 jours au plus", "Une fois par an"];
 
 function QuiPrevenir() {
   const [data, setData] = useState(true);
-  const [risk, setRisk] = useState<0 | 1 | 2>(1);
-  const [processor, setProcessor] = useState(false);
+  const [sealed, setSealed] = useState(false);
+  const [size, setSize] = useState<Size>("beaucoup");
+  const [associate, setAssociate] = useState(false);
+  const [quebec, setQuebec] = useState(false);
+  const [newYork, setNewYork] = useState(true);
+  const [listed, setListed] = useState(false);
   const [insured, setInsured] = useState(true);
-  const [sector, setSector] = useState<Sector>("aucun");
+  const open = data && !sealed;
+  const mine = open && !associate;
   const duties: Duty[] = [{ when: 0, who: "Direction et cellule de crise", note: "par téléphone, hors du réseau atteint" }];
-  if (data) duties.push({ when: 0, who: "Délégué à la protection des données", note: "il conseille, et la violation entre au registre" });
-  if (data && processor) duties.push({ when: 0, who: "Votre client, responsable du traitement", note: "dans les meilleurs délais, ou dans celui du contrat" });
-  if (data && !processor && risk === 2) duties.push({ when: 0, who: "Les personnes concernées", note: "dans les meilleurs délais, en mots simples" });
-  if (data && !processor && risk > 0) duties.push({ when: 2, who: "La CNIL", note: "après la prise de connaissance ; on peut compléter plus tard" });
-  if (sector === "nis2") duties.push({ when: 1, who: "L’autorité NIS 2 : alerte précoce", note: "l’acte est-il malveillant ? peut-il toucher d’autres pays ?" }, { when: 2, who: "L’autorité NIS 2 : notification", note: "gravité, effets, premiers indices" }, { when: 3, who: "L’autorité NIS 2 : rapport final", note: "un mois au plus après la notification" });
-  if (sector === "dora") duties.push({ when: 1, who: "L’autorité financière : première notification", note: "4 heures après le classement en incident majeur" }, { when: 3, who: "L’autorité financière : rapport intermédiaire", note: "72 heures au plus après la première notification" }, { when: 3, who: "L’autorité financière : rapport final", note: "un mois au plus après le rapport intermédiaire" });
-  if (insured) duties.push({ when: 0, who: "L’assureur", note: "le contrat fixe le délai" }, { when: 2, who: "Police ou gendarmerie : plainte", note: "en France, condition d’indemnisation pour un professionnel" });
-  const alone = duties.length === 1;
-  const quiet = data && !processor && risk === 0;
+  if (data) duties.push({ when: 0, who: "Responsable de la vie privée", note: "il analyse le risque, et tout s’écrit" });
+  if (data && associate) duties.push({ when: 0, who: "Votre client, l’entité couverte", note: sealed ? "selon ce que dit le contrat" : "HIPAA : 60 jours au plus ; le contrat dit souvent bien moins" });
+  if (insured) duties.push({ when: 0, who: "L’assureur cyber", note: "le contrat fixe le délai" });
+  duties.push({ when: 0, who: "Le FBI (IC3) et la CISA", note: "signalement conseillé, pour l’enquête et l’aide" });
+  if (mine && quebec) duties.push({ when: 0, who: "La CAI et les adhérents du Québec", note: "avec diligence, si le risque de préjudice est sérieux" });
+  if (newYork) duties.push({ when: 1, who: "Le NYDFS, à New York", note: "72 heures après avoir établi l’incident ; 24 heures après une rançon payée" });
+  if (listed) duties.push({ when: 1, who: "La SEC, formulaire 8-K", note: "4 jours ouvrables après avoir jugé l’incident significatif" });
+  if (mine) duties.push({ when: 2, who: "Les personnes concernées", note: "sans délai déraisonnable après la découverte" });
+  if (mine && size !== "peu") duties.push({ when: 2, who: "Le ministère de la Santé (HHS)", note: "en même temps que les personnes" });
+  if (mine && size === "etat") duties.push({ when: 2, who: "Les grands médias de cet État", note: "plus de 500 résidents du même État" });
+  if (mine) duties.push({ when: 2, who: "Les autorités de chaque État", note: "chaque État a sa loi et son délai : à vérifier" });
+  if (mine && size === "peu") duties.push({ when: 3, who: "Le ministère de la Santé (HHS)", note: "le registre, 60 jours au plus après la fin de l’année" });
+  const outside = duties.some((d) => d.when > 0);
   return (
-    <Box note="Repères pour la France et l’Union européenne. NIS 2 : fin décembre 2026, la loi française est votée, mais attend encore sa promulgation et ses décrets. Le juriste vérifie les textes et les contrats qui vous concernent.">
-      <Check label="Des données personnelles sont touchées" checked={data} onChange={setData} />
-      {data && <Check label="Vous êtes sous-traitant : ces données sont celles d’un client" checked={processor} onChange={setProcessor} />}
-      {data && !processor && <Choice<0 | 1 | 2> label="Risque pour les personnes" options={[{ id: 0, name: "Improbable" }, { id: 1, name: "Réel" }, { id: 2, name: "Élevé" }]} value={risk} onChange={setRisk} />}
-      <Choice<Sector> label="Votre secteur" options={[{ id: "aucun", name: "Sans règle spéciale" }, { id: "nis2", name: "NIS 2, incident important" }, { id: "dora", name: "DORA, incident majeur" }]} value={sector} onChange={setSector} />
+    <Box note="Repères pour les États-Unis et le Québec, fin 2026. La loi CIRCIA prévoit d’autres avis à la CISA, mais son règlement final n’est pas encore en vigueur. Le juriste vérifie les textes et les contrats qui vous concernent.">
+      <Check label="Des données de santé d’adhérents sont touchées" checked={data} onChange={setData} />
+      {data && <Check label="Elles étaient chiffrées, et la clé est en sûreté" checked={sealed} onChange={setSealed} />}
+      {data && <Check label="Vous êtes associé d’affaires : ces données sont celles d’un client" checked={associate} onChange={setAssociate} />}
+      {mine && <Choice<Size> label="Personnes touchées" options={[{ id: "peu", name: "Moins de 500" }, { id: "beaucoup", name: "500 ou plus, dans plusieurs États" }, { id: "etat", name: "Plus de 500 dans un même État" }]} value={size} onChange={setSize} />}
+      {mine && <Check label="Certaines vivent au Québec" checked={quebec} onChange={setQuebec} />}
+      <Check label="Vous êtes assureur sous licence à New York" checked={newYork} onChange={setNewYork} />
+      <Check label="Votre société est cotée en bourse" checked={listed} onChange={setListed} />
       <Check label="Une assurance couvre les cyberattaques" checked={insured} onChange={setInsured} />
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 8 }} aria-live="polite">
         {WHEN.map((title, when) => ({ title, list: duties.filter((d) => d.when === when), when })).filter((c) => c.list.length > 0).map((c) => (
@@ -47,8 +59,8 @@ function QuiPrevenir() {
           </div>
         ))}
       </div>
-      <Read title={quiet ? "La CNIL n’est pas prévenue, mais la décision s’écrit." : processor && data ? "Votre rôle change tout." : alone ? "En interne d’abord, toujours." : "Une seule histoire, plusieurs destinataires."}>
-        {quiet ? "Un exemple : un ordinateur perdu, bien chiffré, dont la clé est en sécurité. Le registre interne garde le fait et la raison du choix." : processor && data ? "Vous prévenez votre client. C’est lui qui décide de la notification à l’autorité et aux personnes." : alone ? "Aucune notification extérieure n’apparaît avec ces réponses. La cellule vérifie tout de même les contrats, et porter plainte reste possible." : "Les délais ne partent pas tous du même moment. Une même chronologie, tenue par une seule personne, évite de se contredire."}
+      <Read title={data && sealed ? "Pas d’avis HIPAA, mais la décision s’écrit." : data && associate ? "Votre rôle change tout." : outside ? "Une seule histoire, plusieurs destinataires." : "En interne d’abord, toujours."}>
+        {data && sealed ? "Un exemple : un ordinateur perdu, bien chiffré, dont la clé est ailleurs. Gardez la preuve du chiffrement et la raison du choix." : data && associate ? "Vous prévenez votre client. C’est lui qui répond des avis aux personnes et au HHS, même s’il vous en confie l’envoi." : outside ? "Les délais ne partent pas tous du même moment : découverte, incident établi, incident jugé significatif. Une même chronologie, tenue par une seule personne, évite de se contredire." : "Aucun avis obligatoire n’apparaît avec ces réponses. La cellule vérifie tout de même les contrats et les lois des États."}
       </Read>
     </Box>
   );

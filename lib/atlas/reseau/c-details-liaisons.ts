@@ -2,7 +2,6 @@ import type { Details } from "../types";
 
 /** Domain 4, "Allons dans les détails". Room: liaisons. Merged by c-details.ts. */
 
-export const guide = (name: string, slug: string) => ({ name: `ANSSI, ${name}`, url: `https://messervices.cyber.gouv.fr/guides/${slug}` });
 export const nist = (n: string, path: string) => ({ name: `NIST SP ${n}`, url: `https://csrc.nist.gov/pubs/sp/${path}/final` });
 export const rfc = (n: number, name: string) => ({ name: `RFC ${n}, ${name}`, url: `https://www.rfc-editor.org/rfc/rfc${n}` });
 
@@ -26,7 +25,7 @@ export const DETAILS_LIAISONS: Record<string, Details> = {
       { code: "add_header Strict-Transport-Security \"max-age=31536000\" always;", note: "HSTS : pendant un an, le navigateur n’essaie plus la version non chiffrée du site." },
     ] },
     further: [
-      { ...guide("recommandations relatives à TLS", "recommandations-de-securite-relatives-tls"), why: "Versions, suites et extensions, avec un avis clair sur chacune. Le guide date de 2020." },
+      { ...nist("800-52 Rev. 2", "800/52/r2"), why: "Versions, suites et extensions, avec un avis clair sur chacune. Le guide date de 2019." },
       { ...rfc(9846, "TLS 1.3"), why: "Le texte en vigueur depuis juillet 2026. Il remplace la RFC 8446, pour la même version 1.3 du protocole." },
       { ...rfc(8996, "fin de TLS 1.0 et 1.1"), why: "Quelques pages, avec les raisons du retrait." },
     ],
@@ -37,7 +36,7 @@ export const DETAILS_LIAISONS: Record<string, Details> = {
       { title: "Pourquoi AH et le NAT se contrarient", text: "AH calcule son contrôle sur les adresses IP, que le NAT réécrit. À l’arrivée, le calcul ne tombe plus juste et le paquet est écarté. ESP ne couvre pas l’en-tête extérieur. Mais il n’a pas de ports, dont le NAT a besoin pour partager une adresse : on l’enveloppe alors dans UDP 4500 (NAT-T)." },
       { title: "IKE, de la version 1 à la version 2", text: "IKEv2 établit la première association en quatre messages : IKE_SA_INIT convient des clés, IKE_AUTH prouve les identités. IKEv1 est déprécié depuis 2023 (RFC 9395). L’examen peut encore citer ses deux phases et son mode agressif, qui avec une clé partagée laisse de quoi chercher cette clé hors ligne." },
       { title: "Le rejeu et les paquets trop gros", text: "Chaque paquet porte un numéro de séquence. Une fenêtre glissante, de 64 paquets par défaut selon la norme, écarte ceux déjà vus. Le tunnel ajoute aussi des dizaines d’octets à chaque paquet. Si la taille maximale n’est pas ajustée, les petits messages passent et les gros disparaissent : une panne classique." },
-      { title: "Quels algorithmes en 2026", text: "AES-GCM chiffre et contrôle à la fois : c’est le premier choix. 3DES est déconseillé, HMAC-MD5 interdit. Pour l’intégrité seule, la norme préfère ESP sans chiffrement à AH. La liaison peut ajouter un échange de clé résistant au quantique (RFC 9370), et l’ANSSI publie un guide sur ce sujet." },
+      { title: "Quels algorithmes en 2026", text: "AES-GCM chiffre et contrôle à la fois : c’est le premier choix. 3DES est déconseillé, HMAC-MD5 interdit. Pour l’intégrité seule, la norme préfère ESP sans chiffrement à AH. La liaison peut ajouter un échange de clé résistant au quantique (RFC 9370), par exemple avec ML-KEM, la norme FIPS 203 du NIST." },
       { title: "Avec d’autres protocoles", text: "L2TP crée un tunnel mais ne chiffre rien : on le trouve donc dans IPsec (L2TP/IPsec). GRE transporte le multicast et le routage, là encore sans chiffrement. TLS protège une connexion d’application, IPsec tout le trafic IP choisi, sans que l’application le sache. MACsec agit plus bas, sur un seul lien Ethernet." },
     ],
     specimen: { title: "Relier deux sites avec strongSwan (swanctl.conf)", lines: [
@@ -51,7 +50,7 @@ export const DETAILS_LIAISONS: Record<string, Details> = {
       { code: "start_action = trap", note: "Le premier paquet concerné déclenche le tunnel. Rien ne part en clair en attendant." },
     ] },
     further: [
-      { ...guide("recommandations relatives à IPsec", "recommandations-de-securite-relatives-ipsec"), why: "Les choix à faire entre AH et ESP, transport et tunnel, avec des schémas. Le guide date de 2015." },
+      { name: "NIST FIPS 203, ML-KEM", url: "https://csrc.nist.gov/pubs/fips/203/final", why: "L’échange de clé prévu pour résister à un ordinateur quantique." },
       { ...nist("800-77 Rev. 1", "800/77/r1"), why: "Le guide des VPN IPsec, avec des cas complets et les erreurs fréquentes." },
       { ...rfc(4301, "architecture d’IPsec"), why: "La référence pour les associations, la politique et le traitement d’un paquet." },
     ],
@@ -76,8 +75,7 @@ export const DETAILS_LIAISONS: Record<string, Details> = {
       { code: "    StrictHostKeyChecking yes", note: "Serveur inconnu ou clé d’hôte changée : la connexion s’arrête, sans poser de question." },
     ] },
     further: [
-      { ...guide("nomadisme numérique", "recommandations-sur-le-nomadisme-numerique"), why: "Poste, canal, passerelle : toute la chaîne du travail à distance, mise à jour en 2023." },
-      { ...guide("usage sécurisé d’OpenSSH", "usage-securise-dopenssh"), why: "Clés, hôtes, restrictions. Le guide est ancien, ses principes tiennent toujours." },
+      { name: "NIST IR 7966", url: "https://csrc.nist.gov/pubs/ir/7966/final", why: "Les clés SSH, des personnes et des programmes : les recenser, les limiter, les renouveler." },
       { ...nist("800-46 Rev. 2", "800/46/r2"), why: "Les quatre façons de donner un accès distant, et la politique de télétravail." },
     ],
   },
@@ -88,7 +86,7 @@ export const DETAILS_LIAISONS: Record<string, Details> = {
       { title: "La fraude de nuit", text: "Un accès trouvé, souvent une boîte vocale au code d’usine ou un compte SIP faible, puis des milliers de minutes vers des numéros surtaxés. La facture arrive avant l’alerte. Parades : destinations internationales fermées par défaut, plafond quotidien, transfert vers l’extérieur interdit depuis la messagerie, alerte hors des heures." },
       { title: "Disponibilité et appels de secours", text: "Un téléphone IP dépend du réseau et du courant, souvent fourni par le commutateur (PoE). Panne d’électricité : plus d’appel, sauf onduleur et ligne de secours. Il faut aussi que les secours reçoivent la bonne adresse, y compris pour un télétravailleur. Un flot d’appels peut enfin bloquer un standard (TDoS)." },
       { title: "Ce que chiffre une réunion", text: "Par défaut, la plupart des services chiffrent jusqu’à leurs serveurs, qui mélangent ou relaient les flux. Le chiffrement de bout en bout existe souvent en option, au prix de l’enregistrement ou de l’accès par téléphone. Un robot de transcription est un participant de plus : qui l’a invité, où va le texte ?" },
-      { title: "Authentifier l’appelant", text: "Aux États-Unis, STIR/SHAKEN signe l’appel chez l’opérateur. En France, la loi du 24 juillet 2020 a conduit au MAN, bâti sur la même norme : un appel sans signature valide doit en principe être coupé. Depuis le 1er janvier 2026, un numéro mobile français non authentifié qui arrive de l’étranger est masqué. Cela atteste un numéro, jamais l’intention de celui qui parle." },
+      { title: "Authentifier l’appelant", text: "Avec STIR/SHAKEN, l’opérateur de départ signe le numéro affiché, et celui d’arrivée vérifie la signature. La loi américaine TRACED (2019) a conduit la FCC à l’imposer aux opérateurs, sur leurs réseaux IP. Un appel qui passe par un vieux réseau téléphonique peut perdre sa signature. Et cela atteste un numéro, jamais l’intention de celui qui parle." },
     ],
     specimen: { title: "Un appel qui se prépare : SIP et sa description SDP", lines: [
       { code: "INVITE sips:310@voix.tamarin.example SIP/2.0", note: "La demande d’appel. « sips: » exige TLS à chaque étape de la signalisation." },
@@ -100,8 +98,8 @@ export const DETAILS_LIAISONS: Record<string, Details> = {
       { code: "a=setup:actpass", note: "L’appelant accepte de commencer la négociation DTLS ou d’attendre : l’autre choisit." },
     ] },
     further: [
-      { ...guide("sécuriser une téléphonie sur IP", "securiser-une-architecture-de-telephonie-sur-ip"), why: "Cloisonnement, terminaux et serveur d’appel, avec une architecture type." },
-      { name: "CNIL, outils de visioconférence", url: "https://www.cnil.fr/fr/les-conseils-de-la-cnil-pour-utiliser-les-outils-de-visioconference", why: "Choisir un outil et régler une réunion, en quelques conseils." },
+      { ...nist("800-58", "800/58"), why: "Cloisonnement, terminaux et serveur d’appel. Le guide date de 2005, ses principes tiennent." },
+      { name: "STIR/SHAKEN, 47 CFR 64.6301", url: "https://www.law.cornell.edu/cfr/text/47/64.6301", why: "Ce que chaque opérateur doit signer et vérifier, depuis le 30 juin 2021." },
       { ...rfc(3711, "SRTP"), why: "Ce que SRTP chiffre, ce qu’il authentifie, et ce qu’il laisse lisible : l’en-tête RTP." },
     ],
   },
@@ -148,7 +146,7 @@ export const DETAILS_LIAISONS: Record<string, Details> = {
     further: [
       { name: "CISA, approches modernes de l’accès au réseau", url: "https://www.cisa.gov/resources-tools/resources/modern-approaches-network-access-security", why: "Du VPN vers la confiance zéro, la SSE et le SASE, avec les étapes et les risques." },
       { ...nist("800-215", "800/215"), why: "Le paysage des réseaux d’entreprise : CASB, SD-WAN, ZTNA et SASE, situés les uns par rapport aux autres." },
-      { ...guide("modèle Zero Trust", "modele-zero-trust"), why: "Les principes en bref, et l’avis de l’ANSSI : une adoption maîtrisée et progressive." },
+      { name: "CISA, Zero Trust Maturity Model", url: "https://www.cisa.gov/zero-trust-maturity-model", why: "Avancer par étapes, pilier par pilier, au lieu de tout changer d’un coup." },
     ],
   },
   "connexion-tiers": {
@@ -157,7 +155,7 @@ export const DETAILS_LIAISONS: Record<string, Details> = {
       { title: "Un partenaire n’est pas un passage", text: "Deux partenaires reliés à la même zone ne doivent pas se voir à travers vous. On n’accepte que les adresses convenues, on n’annonce que les routes utiles, et chaque partenaire a son propre segment. L’initiative de la connexion va dans un seul sens quand c’est possible." },
       { title: "L’opérateur s’arrête à une limite", text: "Le point de démarcation sépare ce qu’il entretient de ce qui est à vous. Notez-le, avec les numéros de lien et d’astreinte. Un MPLS sépare les clients par des étiquettes, mais l’opérateur pourrait lire le trafic : on chiffre par-dessus. Un satellite géostationnaire ajoute environ une demi-seconde à chaque aller-retour, souvent un peu plus." },
       { title: "Le mainteneur et son matériel", text: "La télémaintenance d’un appareil passe par le même bastion que les autres, ouverte à la demande. Sur place, le technicien est accompagné. Un disque en panne contient encore des données : prévoyez au contrat le droit de le garder (disk retention). Le stock de rechange et le délai d’intervention s’écrivent aussi." },
-      { title: "Ce que le contrat doit prévoir", text: "Délai pour prévenir d’un incident, droit d’audit, sous-traitants connus d’avance, personnes à appeler la nuit. Si des données personnelles circulent en sous-traitance, le RGPD impose un contrat écrit (article 28). Chacun doit pouvoir couper la liaison seul, sans attendre l’accord de l’autre." },
+      { title: "Ce que le contrat doit prévoir", text: "Délai pour prévenir d’un incident, droit d’audit, prestataires connus d’avance, personnes à appeler la nuit. Si le partenaire manipule des données de santé pour votre compte, HIPAA impose en plus un contrat d’associé d’affaires (BAA). Chacun doit pouvoir couper la liaison seul, sans attendre l’accord de l’autre." },
       { title: "Fermer aussi bien qu’ouvrir", text: "Une liaison oubliée est un classique : le projet est fini, la règle de pare-feu reste. Une date de fin inscrite dans la règle force la question. Le jour venu : couper le lien, retirer règles, routes, comptes et certificats, récupérer ou détruire les données, et le noter." },
     ],
     specimen: { title: "Extrait d’un accord d’interconnexion (ISA)", lines: [
@@ -171,9 +169,9 @@ export const DETAILS_LIAISONS: Record<string, Details> = {
       { code: "Fin : 31 décembre 2027, sauf reconduction écrite", note: "Sans décision, la liaison se ferme. L’oubli joue dans le bon sens." },
     ] },
     further: [
-      { ...guide("externalisation et sécurité", "externalisation-et-securite-des-systemes-dinformation-un-guide-pour-maitriser-les"), why: "Les risques de la télémaintenance et des clauses prêtes à adapter. Le guide date de 2010." },
+      { name: "HIPAA, 45 CFR 164.504", url: "https://www.law.cornell.edu/cfr/text/45/164.504", why: "Le paragraphe (e) : les clauses obligatoires du contrat d’associé d’affaires." },
       { ...nist("800-47 Rev. 1", "800/47/r1"), why: "ISA, MOU et les quatre phases d’une liaison, de la préparation à la fermeture." },
-      { ...guide("interconnexion à Internet", "recommandations-relatives-linterconnexion-dun-si-internet"), why: "Dessiner la zone où arrivent les tiers et le public, avec les bons points de filtrage." },
+      { ...nist("800-161 Rev. 1", "800/161/r1/upd1"), why: "Le risque qui vient des fournisseurs, de l’évaluation à la fin du contrat." },
     ],
   },
 };

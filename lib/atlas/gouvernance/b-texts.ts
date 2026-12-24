@@ -62,7 +62,7 @@ export const TEXTS: NotionText[] = [
   },
   {
     id: "risque-fournisseur", room: "scenarios", name: "Le risque des fournisseurs", en: "Third-party risk management",
-    objective: "1.11", alias: ["TPRM", "SCRM", "C-SCRM", "SLA", "right to audit", "droit d’audit", "sous-traitant", "fourth party", "DORA", "NIS 2"],
+    objective: "1.11", alias: ["TPRM", "SCRM", "C-SCRM", "SLA", "right to audit", "droit d’audit", "prestataire", "fourth party", "BAA", "business associate", "associé d’affaires", "GLBA"],
     short: "On confie le travail, pas la responsabilité : un fournisseur se choisit, se suit et se quitte avec méthode.",
     scene: "Le traiteur et l’hébergeur frappent à la même porte. Nadège ne leur pose pas les mêmes questions : un seul des deux garde les dossiers médicaux.",
     diagram: { kind: "flow", steps: [
@@ -102,25 +102,25 @@ export const TEXTS: NotionText[] = [
 
   {
     id: "recrutement", room: "personnel", name: "Avant l’embauche", en: "Candidate screening",
-    objective: "1.8", alias: ["background check", "screening", "vérification des antécédents", "NDA", "non-compete", "AUP", "charte informatique", "position risk"],
+    objective: "1.8", alias: ["background check", "screening", "vérification des antécédents", "NDA", "non-compete", "FCRA", "EEOC", "casier judiciaire", "AUP", "charte informatique", "position risk"],
     short: "Vérifier ce que le poste exige, dans le cadre de la loi, et faire signer avant de donner un accès.",
     scene: "Idriss est encore candidat. Nadège vérifie son diplôme et deux références, avec son accord. Ses photos de vacances ne la regardent pas.",
     diagram: { kind: "compare", columns: ["Confidentialité (NDA)", "Non-concurrence", "Charte informatique (AUP)"], rows: [
       { label: "Protège", cells: ["Les informations de la maison", "La maison face à un concurrent", "Les systèmes et ceux qui s’en servent"] },
       { label: "S’applique", cells: ["Pendant le contrat et après", "Après le départ, pour un temps limité", "Tant que l’on utilise les outils"] },
-      { label: "Se signe", cells: ["Avant le premier accès", "Avec le contrat de travail", "Avant le premier accès, puis à chaque version"] },
-      { label: "Limite", cells: ["N’empêche pas une alerte protégée par la loi", "Souvent sans valeur si elle est excessive", "Doit être connue de tous pour être opposée"] },
+      { label: "Se signe", cells: ["Avant le premier accès", "À l’embauche, là où elle est permise", "Avant le premier accès, puis à chaque version"] },
+      { label: "Limite", cells: ["N’empêche pas une alerte protégée par la loi", "Interdite ou limitée selon l’État", "Doit être connue de tous pour être opposée"] },
     ] },
-    keep: ["Le niveau de vérification suit la sensibilité du poste, et la loi du pays.", "Le candidat sait ce que l’on vérifie, et auprès de qui.", "La même règle pour tous les candidats à un même poste.", "Signatures d’abord, accès ensuite."],
+    keep: ["Le niveau de vérification suit la sensibilité du poste, et la loi du lieu.", "Le candidat sait ce que l’on vérifie, et auprès de qui.", "La même règle pour tous les candidats à un même poste.", "Signatures d’abord, accès ensuite."],
     trap: { belief: "Plus on fouille le passé d’un candidat, plus la maison est sûre.", truth: "Une recherche sans lien avec le poste peut être illégale, et elle vous laisse des données sensibles à protéger." },
     reflex: "On part du poste, pas de la personne : sa sensibilité dit quoi vérifier. Les ressources humaines et le juridique fixent la règle, la sécurité donne son avis.",
     question: { text: "La mutuelle recrute son administrateur des sauvegardes. Que faut-il établir avant de lancer les vérifications ?", options: ["La liste des comptes à créer pour son premier jour", "La sensibilité du poste et ce que la loi permet", "La durée exacte de sa clause de non-concurrence", "Le détail de ses profils sur les réseaux sociaux"], answer: 1, why: "La sensibilité du poste justifie les contrôles, et la loi en fixe les bornes. Sans ces deux points, on vérifie trop, ou pas assez." },
-    links: [{ to: "fin-contrat", why: "Ce qui est signé ici se rappelle le jour du départ." }, { to: "vie-privee", why: "Un candidat est aussi une personne protégée par le RGPD." }, { to: "acces/verification-identite", why: "S’assurer que la personne est bien celle du dossier." }],
+    links: [{ to: "fin-contrat", why: "Ce qui est signé ici se rappelle le jour du départ." }, { to: "vie-privee", why: "Un candidat aussi confie des données personnelles." }, { to: "acces/verification-identite", why: "S’assurer que la personne est bien celle du dossier." }],
     front: "Que peut-on vérifier avant une embauche, et que fait-on signer ?",
   },
   {
     id: "fin-contrat", room: "personnel", name: "Le jour du départ", en: "Termination and transfer",
-    objective: "1.8", alias: ["offboarding", "termination", "exit interview", "entretien de départ", "licenciement", "démission", "mutation", "transfer"],
+    objective: "1.8", alias: ["offboarding", "termination", "exit interview", "entretien de départ", "licenciement", "démission", "mutation", "transfer", "at-will"],
     short: "Un départ se prépare à plusieurs : du respect pour la personne, des accès coupés à l’heure, des objets rendus.",
     scene: "Dix heures. Dans la petite salle, on annonce son départ à un collègue. Au même moment, deux étages plus bas, Mariam ferme son compte.",
     diagram: { kind: "exchange", actors: [{ id: "rh", name: "Ressources humaines", icon: "book" }, { id: "acc", name: "Mariam, les accès", icon: "key" }, { id: "p", name: "La personne", icon: "person" }, { id: "resp", name: "Son responsable", icon: "badge" }], steps: [

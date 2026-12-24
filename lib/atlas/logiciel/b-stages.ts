@@ -198,13 +198,13 @@ export const STAGES: Record<string, FlowStage> = {
     ],
   },
   concurrence: {
-    items: [person("a", "awa", 45, { state: "hold" }), person("b", "samuel", 355, { flip: true }), thing("v", "vault", 200, FLOOR, { state: "open", label: "Cagnotte : 100 €" }), thing("c", "coins", 188, 125), thing("e", "coins", 212, 125, { hidden: true }), thing("p", "padlock", 200, 110, { hidden: true })],
+    items: [person("a", "awa", 45, { state: "hold" }), person("b", "samuel", 355, { flip: true }), thing("v", "vault", 200, FLOOR, { state: "open", label: "Cagnotte : 100 $" }), thing("c", "coins", 188, 125), thing("e", "coins", 212, 125, { hidden: true }), thing("p", "padlock", 200, 110, { hidden: true })],
     frames: [
-      { set: { a: { x: 60, say: "100 € ?" }, b: { x: 340, say: "100 € ?" } } },
+      { set: { a: { x: 60, say: "100 $ ?" }, b: { x: 340, say: "100 $ ?" } } },
       { set: { a: { x: 118, say: "Il y a 100" }, b: { x: 282, say: "Il y a 100" } }, wires: [{ from: "a", to: "v" }, { from: "b", to: "v" }] },
-      { set: { a: { x: 60 }, c: { x: 90, y: 165 }, b: { x: 340 }, e: { hidden: false, x: 310, y: 165 }, v: { label: "Sortis : 200 €" } }, wires: [{ from: "v", to: "c", tone: "bad" }, { from: "v", to: "e", tone: "bad" }] },
-      { set: { v: { state: undefined, label: "Cagnotte : 100 €" }, c: { x: 162, y: 150 }, e: gone, p: back, a: { x: 115, say: "À moi" }, b: { x: 330, say: "J’attends" } }, wires: [{ from: "a", to: "v", tone: "ok" }] },
-      { set: { a: { x: 45 }, c: { x: 78, y: 165 }, b: { x: 295, say: "Il reste 0 €" }, v: { label: "Cagnotte : 0 €" } }, wires: [{ from: "b", to: "v", tone: "ok" }] },
+      { set: { a: { x: 60 }, c: { x: 90, y: 165 }, b: { x: 340 }, e: { hidden: false, x: 310, y: 165 }, v: { label: "Sortis : 200 $" } }, wires: [{ from: "v", to: "c", tone: "bad" }, { from: "v", to: "e", tone: "bad" }] },
+      { set: { v: { state: undefined, label: "Cagnotte : 100 $" }, c: { x: 162, y: 150 }, e: gone, p: back, a: { x: 115, say: "À moi" }, b: { x: 330, say: "J’attends" } }, wires: [{ from: "a", to: "v", tone: "ok" }] },
+      { set: { a: { x: 45 }, c: { x: 78, y: 165 }, b: { x: 295, say: "Il reste 0 $" }, v: { label: "Cagnotte : 0 $" } }, wires: [{ from: "b", to: "v", tone: "ok" }] },
     ],
   },
   "validation-entrees": {

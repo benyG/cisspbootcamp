@@ -7,7 +7,7 @@ export const DETAILS: Record<string, Details> = {
     points: [
       { title: "Le bit d’archive", text: "C’est un attribut du fichier : Windows le met à 1 à chaque modification. La complète et l’incrémentale le remettent à 0, la différentielle le laisse à 1. C’est pourquoi la différentielle reprend chaque soir les mêmes fichiers. Beaucoup d’outils récents suivent plutôt un journal des blocs modifiés, mais la logique de restauration reste la même." },
       { title: "Sauver vite ou restaurer vite", text: "L’incrémentale réduit la fenêtre de sauvegarde (backup window), au prix d’une restauration plus longue et plus fragile. La différentielle fait l’inverse. Mélanger les deux dans la même semaine sur le même bit fausse la chaîne : une incrémentale remet à 0 des fichiers que la différentielle suivante ne verra plus." },
-      { title: "3-2-1, deux lectures", text: "La formule anglaise d’origine demande une copie hors du site (offsite). Celle que recommandent l’ANSSI et la CNIL demande une copie hors ligne, à cause des rançongiciels. Une bande rangée dans un autre bâtiment répond aux deux. L’ANSSI compte les données de production parmi les trois exemplaires : il reste donc deux sauvegardes à faire." },
+      { title: "3-2-1, deux lectures", text: "La formule d’origine demande une copie hors du site (offsite). Depuis les rançongiciels, on demande aussi une copie hors ligne (offline) : c’est le conseil de la CISA et du Centre canadien pour la cybersécurité. Une bande rangée dans un autre bâtiment répond aux deux. On compte en général les données de production parmi les trois exemplaires : il reste donc deux sauvegardes à faire." },
       { title: "Quand 24 heures sont de trop", text: "Pour perdre moins d’une journée, on envoie les changements au fil de l’eau : journaux de transactions envoyés à distance (remote journaling), copies envoyées par lots (electronic vaulting), ou base tenue en double (remote mirroring). On garde les sauvegardes à côté, pour pouvoir revenir en arrière." },
       { title: "Faire tourner les supports", text: "Avec grand-père, père, fils (GFS), on garde par exemple les jeux de la semaine, une complète par semaine pendant un mois, et une par mois pendant un an. La durée vient de la politique de conservation et de la loi, pas de la place qui reste sur les bandes." },
     ],
@@ -19,7 +19,7 @@ export const DETAILS: Record<string, Details> = {
       { code: "robocopy D:\\dossiers E:\\mardi-incr /E /M", note: "Incrémentale : les fichiers marqués, puis la marque est effacée. Demain, seuls les nouveaux changements y seront." },
     ] },
     further: [
-      { name: "ANSSI, Les fondamentaux de la sauvegarde", url: "https://messervices.cyber.gouv.fr/guides/fondamentaux-sauvegarde-systemes-dinformation", why: "Règle 3-2-1, isolement, essais : le guide en français." },
+      { name: "Centre canadien pour la cybersécurité, sauvegarder et récupérer (ITSAP.40.002)", url: "https://www.cyber.gc.ca/fr/orientation/sauvegarder-et-recuperer-vos-donnees-itsap40002", why: "En français : les types de sauvegarde, et pourquoi garder une copie hors ligne." },
       { name: "NIST SP 800-34 rév. 1", url: "https://csrc.nist.gov/pubs/sp/800/34/r1/upd1/final", why: "Les trois types de sauvegarde et leurs restaurations, dans le guide des plans de secours." },
       { name: "Microsoft, robocopy", url: "https://learn.microsoft.com/fr-fr/windows-server/administration/windows-commands/robocopy", why: "Les options /A et /M, qui montrent bien le rôle du bit d’archive." },
     ],
@@ -28,7 +28,7 @@ export const DETAILS: Record<string, Details> = {
     points: [
       { title: "Deux modes de verrou", text: "Sur un stockage d’objets comme Amazon S3, le mode Governance laisse certains comptes lever le verrou. Le mode Compliance ne le permet à personne, pas même au compte principal (root), et la durée ne peut plus être raccourcie. Il tombe seulement si l’on ferme le compte entier : ce droit-là se protège donc aussi." },
       { title: "Conservation et gel juridique", text: "La durée de conservation (retention period) a une date de fin. Le gel juridique (legal hold) n’en a pas : il tient jusqu’à ce qu’une personne autorisée le lève, par exemple à la fin d’un procès. Les deux peuvent porter sur le même objet." },
-      { title: "Hors ligne d’abord, si l’on peut", text: "L’ANSSI juge une copie hors ligne plus robuste qu’un stockage en ligne à écriture unique. Le compromis courant : une copie verrouillée chaque jour, et une copie débranchée moins souvent. Un disque qui reste branché en permanence n’est pas hors ligne." },
+      { title: "Hors ligne d’abord, si l’on peut", text: "Une copie débranchée ne reçoit aucun ordre du réseau. La CISA conseille des sauvegardes hors ligne, chiffrées, et testées régulièrement. Le compromis courant : une copie verrouillée chaque jour, et une copie débranchée moins souvent. Un disque qui reste branché en permanence n’est pas hors ligne." },
       { title: "Séparer les pouvoirs", text: "Le serveur de sauvegarde vit hors de l’annuaire de production, avec des comptes nominatifs réservés à cet usage. C’est lui qui va chercher les données : les serveurs de production n’ont aucun droit sur les copies. Ainsi, un poste compromis ne donne pas la clé du coffre." },
       { title: "La clé de chiffrement compte autant", text: "Une copie chiffrée dont la clé a brûlé avec le site est perdue. On garde la clé ailleurs que la copie, et on essaie de la retrouver pendant les tests. Il faut aussi garder les supports et les logiciels capables de relire l’ancien format." },
     ],
@@ -43,7 +43,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "Amazon S3, Object Lock", url: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html", why: "Les deux modes, le gel juridique et leurs limites exactes." },
       { name: "NCSC, principes pour des sauvegardes cloud résistantes", url: "https://www.ncsc.gov.uk/collection/ransomware-resistant-backups/principles-for-ransomware-resistant-cloud-backups", why: "Cinq principes courts, utiles pour questionner un fournisseur." },
-      { name: "ANSSI, Les fondamentaux de la sauvegarde", url: "https://messervices.cyber.gouv.fr/guides/fondamentaux-sauvegarde-systemes-dinformation", why: "L’isolement des comptes, des flux et des copies." },
+      { name: "CISA, guide contre les rançongiciels (en anglais)", url: "https://www.cisa.gov/stopransomware/ransomware-guide", why: "Des sauvegardes hors ligne, chiffrées et testées : la première partie du guide." },
     ],
   },
   "sites-secours": {
@@ -65,7 +65,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "NIST SP 800-34 rév. 1", url: "https://csrc.nist.gov/pubs/sp/800/34/r1/upd1/final", why: "Le tableau qui compare les sites selon le coût, le matériel et le délai." },
       { name: "AWS, options de reprise dans le cloud (en anglais)", url: "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html", why: "Les quatre stratégies, avec un schéma pour chacune." },
-      { name: "SGDSN, guide du plan de continuité d’activité", url: "https://armement.defense.gouv.fr/sites/default/files/2022-04/20130612_NP_SGDSN_guide_pca.pdf", why: "Site de repli, ressources, paliers de retour : la méthode en français." },
+      { name: "Ready.gov, préparer son entreprise (en anglais)", url: "https://www.ready.gov/business", why: "Le site public américain : risques, continuité, reprise informatique, avec des modèles à remplir." },
     ],
   },
   "haute-disponibilite": {
@@ -131,8 +131,8 @@ export const DETAILS: Record<string, Details> = {
     ] },
     further: [
       { name: "NIST SP 800-34 rév. 1", url: "https://csrc.nist.gov/pubs/sp/800/34/r1/upd1/final", why: "Les phases, les rôles et des modèles de plan à remplir." },
-      { name: "SGDSN, guide du plan de continuité d’activité", url: "https://armement.defense.gouv.fr/sites/default/files/2022-04/20130612_NP_SGDSN_guide_pca.pdf", why: "Le retour à la normale par paliers, expliqué en français." },
-      { name: "CNIL, continuité et reprise d’activité", url: "https://www.cnil.fr/fr/securite-prevoir-la-continuite-et-la-reprise-dactivite", why: "Ce que l’on attend quand il s’agit de données personnelles." },
+      { name: "HIPAA, 45 CFR 164.308 (en anglais)", url: "https://www.law.cornell.edu/cfr/text/45/164.308", why: "Le point (a)(7) : sauvegarde, plan de reprise et mode d’urgence, exigés d’un assureur santé." },
+      { name: "Ready.gov, préparer son entreprise (en anglais)", url: "https://www.ready.gov/business", why: "Le plan de reprise informatique, à côté du plan d’urgence et du plan de continuité." },
     ],
   },
   "tests-reprise": {
@@ -154,12 +154,12 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "NIST SP 800-84", url: "https://csrc.nist.gov/pubs/sp/800/84/final", why: "Concevoir, mener et évaluer essais, exercices et formations." },
       { name: "CISA, kits d’exercice sur table (en anglais)", url: "https://www.cisa.gov/resources-tools/services/cisa-tabletop-exercise-packages", why: "Des scénarios gratuits, prêts à adapter." },
-      { name: "CNIL, continuité et reprise d’activité", url: "https://www.cnil.fr/fr/securite-prevoir-la-continuite-et-la-reprise-dactivite", why: "Tester régulièrement la continuité, dit par le régulateur." },
+      { name: "HIPAA, 45 CFR 164.308 (en anglais)", url: "https://www.law.cornell.edu/cfr/text/45/164.308", why: "Le point (a)(7)(ii)(D) : essayer et réviser périodiquement les plans de secours." },
     ],
   },
   "exercices-continuite": {
     points: [
-      { title: "Les rôles", text: "Le guide de l’ANSSI distingue les planificateurs, les experts, les animateurs, les joueurs et les observateurs. L’animateur envoie les événements et règle le rythme. L’observateur note sans aider. Un joueur ne connaît pas le scénario : celui qui l’a écrit ne joue pas." },
+      { title: "Les rôles", text: "Celui qui prépare écrit le scénario. L’animateur (facilitator) envoie les événements et règle le rythme. Les joueurs décident, comme le jour venu. L’observateur note sans aider : le NIST l’appelle data collector. Un joueur ne connaît pas le scénario : celui qui l’a écrit ne joue pas." },
       { title: "Le chronogramme", text: "Chaque ligne donne une heure, un émetteur, un message et la réaction attendue. C’est cette dernière colonne qui permet d’évaluer. Si les joueurs vont trop vite, on ajoute un événement. S’ils se perdent, on leur donne une information." },
       { title: "Protéger le vrai travail", text: "Le mot EXERCICE ouvre et ferme chaque message, même à l’oral. On prévient le standard, la surveillance et les partenaires. On convient d’un mot qui arrête tout, pour le cas où un vrai incident survient au même moment." },
       { title: "Ce que joue le métier", text: "Travailler sans écran, choisir qui l’on sert d’abord, parler aux adhérents et à la presse, remplacer une personne absente. Le test du plan de reprise dit si les machines repartent. L’exercice de continuité dit si la maison sait tenir en attendant." },
@@ -175,16 +175,16 @@ export const DETAILS: Record<string, Details> = {
       { code: "Constat 1 · numéro d’astreinte faux · Nadège · 15 du mois", note: "Un responsable, une date. Sans cette ligne, l’erreur reviendra l’an prochain." },
     ] },
     further: [
-      { name: "ANSSI, organiser un exercice de gestion de crise cyber", url: "https://messervices.cyber.gouv.fr/guides/organiser-un-exercice-de-gestion-de-crise-cyber", why: "Quatre étapes, des fiches et un exemple complet, en français." },
+      { name: "CISA, kits d’exercice sur table (en anglais)", url: "https://www.cisa.gov/resources-tools/services/cisa-tabletop-exercise-packages", why: "Des scénarios gratuits, avec guide d’animation, questions et modèle de bilan." },
       { name: "NIST SP 800-84", url: "https://csrc.nist.gov/pubs/sp/800/84/final", why: "La différence entre exercice sur table (tabletop) et exercice fonctionnel (functional), où l’on fait les gestes." },
-      { name: "SGDSN, guide du plan de continuité d’activité", url: "https://armement.defense.gouv.fr/sites/default/files/2022-04/20130612_NP_SGDSN_guide_pca.pdf", why: "Construire le plan que l’exercice viendra éprouver." },
+      { name: "Ready.gov, préparer son entreprise (en anglais)", url: "https://www.ready.gov/business", why: "Construire le plan que l’exercice viendra éprouver, puis former et tester." },
     ],
   },
   "perimetre-physique": {
     points: [
       { title: "Hauteurs de clôture", text: "Dans les manuels d’examen : environ 1 m (3 à 4 pieds) contre le passant, 2 m (6 à 7 pieds) contre l’escalade facile, 2,4 m (8 pieds) et trois rangs de barbelé pour ralentir un intrus décidé. Ce sont des repères, pas une norme. La police canadienne fixe à 2,4 m le minimum d’une clôture de sécurité, et conseille d’envisager 3,6 m pour la haute sécurité." },
       { title: "Un éclairage régulier", text: "Le repère des manuels d’examen : 2 pieds-bougies (foot-candles), soit environ 20 lux. Le guide canadien donne aussi 20 lux en moyenne pour une zone filmée. L’uniformité compte autant : pas de trous noirs. Une lampe tournée vers l’extérieur gêne celui qui approche et laisse le garde dans l’ombre. Prévoyez un courant de secours." },
-      { title: "Ce que voit une caméra", text: "La norme IEC 62676-4 compte en pixels par mètre. Dans son édition de 2025 : 20 pour une vue d’ensemble (overview), 1 500 pour établir l’identité de quelqu’un avec une grande certitude (scrutinize). Choisissez donc le besoin d’abord, l’objectif ensuite. En France, les images de travail se gardent en principe un mois au plus." },
+      { title: "Ce que voit une caméra", text: "La norme IEC 62676-4 compte en pixels par mètre. Dans son édition de 2025 : 20 pour une vue d’ensemble (overview), 1 500 pour établir l’identité de quelqu’un avec une grande certitude (scrutinize). Choisissez donc le besoin d’abord, l’objectif ensuite. Un panneau annonce les caméras, et la politique dit combien de temps on garde les images." },
       { title: "Capteurs du dehors", text: "Vibration sur le grillage, câble enterré, faisceau infrarouge entre deux poteaux, hyperfréquences, analyse d’image. Vent, animaux et feuillage causent des alarmes inutiles. Une clôture double, avec capteurs et levée de doute (souvent appelée PIDAS), les réduit : l’animal passe rarement la première." },
       { title: "Véhicules et abords", text: "Des bornes (bollards), des bacs lourds ou un fossé arrêtent une voiture, pas un piéton. On dégage aussi le terrain des deux côtés : un arbre, une benne ou un camion garé contre la clôture sert d’échelle. C’est l’aménagement des lieux au service de la sécurité (CPTED)." },
       { title: "Humains et animaux", text: "Le garde décide, accueille, rassure, mais se fatigue et peut être trompé. Il lui faut des consignes écrites, des rondes contrôlées et un moyen d’appeler. Le chien entend et sent très bien, mais coûte cher, demande un maître et pose des questions d’assurance." },
@@ -200,7 +200,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "GRC, guide sur les clôtures de sécurité", url: `${GRC}/gsmgc-009-2022-guide-sur-considerations-liees-clotures-securite`, why: "Hauteurs, zones dégagées, détection : un guide public en français." },
       { name: "GRC, guide sur l’éclairage de sécurité", url: `${GRC}/gsmgc-004-2020-guide-sur-considerations-liees-leclairage`, why: "Niveaux en lux, uniformité, éblouissement." },
-      { name: "CNIL, la vidéosurveillance au travail", url: "https://www.cnil.fr/fr/la-videosurveillance-videoprotection-au-travail", why: "Ce que l’on peut filmer, combien de temps, et qui prévenir." },
+      { name: "Commissariat à la protection de la vie privée du Canada, vidéosurveillance", url: "https://www.priv.gc.ca/fr/sujets-lies-a-la-protection-de-la-vie-privee/surveillance/videosurveillance-par-les-entreprises/", why: "En français : où placer une caméra, comment l’annoncer, et quand elle devient de trop." },
     ],
   },
   "controles-interieurs": {
@@ -221,15 +221,15 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "GRC, guide sur les zones de sécurité matérielle", url: `${GRC}/gsmgc-015-2024-guide-pour-letablissement-zones-securite-materielle`, why: "Définition, limites et surveillance de chaque zone." },
       { name: "GRC, systèmes de détection", url: `${GRC}/gsmgc-021-2025-principes-fondamentaux-systemes-detection-en-securite-physique`, why: "Comment choisir et placer les détecteurs." },
-      { name: "CNIL, protéger les locaux", url: "https://www.cnil.fr/fr/securite-proteger-les-locaux", why: "Visiteurs, zones, clés : la liste de contrôle à suivre." },
+      { name: "HIPAA, 45 CFR 164.310 (en anglais)", url: "https://www.law.cornell.edu/cfr/text/45/164.310", why: "Le point (a) : plan de sécurité des locaux, contrôle des visiteurs, trace des travaux sur portes et serrures." },
     ],
   },
   "securite-personnes": {
     points: [
-      { title: "Évacuer, ou s’abriter", text: "Le plan d’urgence (emergency management) prévoit les deux, avec deux signaux différents. Incendie : on sort. Nuage toxique, tempête, agresseur dehors : on peut devoir rester à l’abri (shelter in place). En cas d’attaque armée, la consigne publique française est de s’échapper, sinon se cacher, puis alerter dès que l’on est à l’abri." },
-      { title: "Compter les gens", text: "Le guide-file ouvre la marche, le serre-file vérifie qu’il ne reste personne, sans se mettre en danger. Une personne en fauteuil peut attendre les secours dans un espace d’attente sécurisé : on le leur signale. Dehors, on fait l’appel, visiteurs compris. En France, le code du travail (R4227-39) prévoit un exercice au moins tous les six mois dans les établissements visés, dont ceux de plus de 50 personnes." },
+      { title: "Évacuer, ou s’abriter", text: "Le plan d’urgence (emergency management) prévoit les deux, avec deux signaux différents. Incendie : on sort. Nuage toxique, tempête, agresseur dehors : on peut devoir rester à l’abri (shelter in place). En cas d’attaque armée, la consigne publique américaine est « Run, Hide, Fight » : fuir, sinon se cacher, se défendre en dernier recours. On appelle le 911 une fois à l’abri." },
+      { title: "Compter les gens", text: "Le guide-file ouvre la marche, le serre-file vérifie qu’il ne reste personne, sans se mettre en danger. Une personne en fauteuil peut attendre les secours dans une zone protégée : on le leur signale. Dehors, on fait l’appel, visiteurs compris. La règle OSHA 1910.38 demande que le plan prévoie ce décompte. Et une issue s’ouvre toujours de l’intérieur, sans clé ni outil (1910.36)." },
       { title: "La contrainte (duress)", text: "Un mot convenu, un bouton sous le comptoir, ou un code d’alarme spécial : l’alarme semble coupée, mais le centre de surveillance reçoit un appel silencieux. Le mot doit pouvoir se dire sans surprendre, se change de temps en temps, et chacun doit savoir y répondre." },
-      { title: "Voyager", text: "Avant : conseils du ministère, assurance, matériel prêté et chiffré, données réduites au nécessaire. Pendant : appareil gardé sur soi, partage de connexion plutôt que Wi-Fi inconnu, heure d’appel convenue. Au retour : on fait contrôler l’appareil et on change les mots de passe utilisés." },
+      { title: "Voyager", text: "Avant : avis officiels sur le pays, assurance, matériel prêté et chiffré, données réduites au nécessaire. Pendant : appareil gardé sur soi, partage de connexion plutôt que Wi-Fi inconnu, heure d’appel convenue. Au retour : on fait contrôler l’appareil et on change les mots de passe utilisés." },
       { title: "Les gens que l’on oublie", text: "Personne seule la nuit en salle des machines, agent en télétravail, salarié menacé par un proche. Un dispositif d’alarme pour travailleur isolé aide, mais ne suffit pas : il faut quelqu’un qui réponde, et d’abord éviter les tâches dangereuses faites seul." },
       { title: "Former, sans soupçonner", text: "Le programme cite les menaces internes, l’effet des réseaux sociaux et la fatigue MFA. Annoncer son voyage en ligne aide un voleur. Une demande de connexion que l’on n’a pas faite se signale. Et un collègue en difficulté se soutient tôt : c’est aussi ce qui prévient beaucoup d’incidents internes." },
     ],
@@ -243,9 +243,9 @@ export const DETAILS: Record<string, Details> = {
       { code: "10:20 · fin, retour autorisé par le responsable", note: "On ne rentre pas parce que la sonnerie s’arrête, mais parce qu’on y est autorisé." },
     ] },
     further: [
-      { name: "INRS, évacuation et consignes de sécurité", url: "https://www.inrs.fr/risques/incendie-lieu-travail/evacuation-intervention-consignes-securite.html", why: "Rôles, consignes et exercices, en français." },
-      { name: "INRS, le travail isolé", url: "https://www.inrs.fr/risques/travail-isole/ce-qu-il-faut-retenir.html", why: "Protéger ceux qui travaillent hors de vue et de voix." },
-      { name: "ANSSI, bonnes pratiques en déplacement", url: "https://messervices.cyber.gouv.fr/guides/bonnes-pratiques-lusage-des-professionnels-en-deplacement", why: "Avant, pendant et après un voyage professionnel." },
+      { name: "OSHA, 29 CFR 1910.38 (en anglais)", url: "https://www.law.cornell.edu/cfr/text/29/1910.38", why: "Ce que doit contenir un plan d’urgence : alerte, évacuation, décompte des personnes, rôles." },
+      { name: "CCHST, le travail en isolement", url: "https://www.cchst.ca/oshanswers/hsprograms/alone/workingalone.html", why: "En français, du Canada : protéger ceux qui travaillent hors de vue et de voix." },
+      { name: "Centre canadien pour la cybersécurité, dispositifs mobiles et voyages d’affaires (ITSAP.00.087)", url: "https://www.cyber.gc.ca/fr/orientation/dispositifs-mobiles-et-voyages-daffaires-itsap00087", why: "En français : avant, pendant et après un voyage professionnel." },
     ],
   },
 };

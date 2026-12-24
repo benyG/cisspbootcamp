@@ -2,18 +2,16 @@ import type { Details } from "../types";
 
 /** Domain 4, rooms cloisons and brouillage. */
 
-const ANSSI = "https://messervices.cyber.gouv.fr/guides/";
 const RFC = "https://www.rfc-editor.org/rfc/rfc";
-const SWITCH_GUIDE = { name: "ANSSI, sécuriser un commutateur de desserte", url: `${ANSSI}recommandations-pour-la-securisation-dun-commutateur-de-desserte` };
-const DDOS_GUIDE = { name: "ANSSI, les essentiels : dénis de service distribués", url: `${ANSSI}denis-de-service-distribues-ddos` };
-const ADMIN_GUIDE = { name: "ANSSI, administration sécurisée des SI", url: `${ANSSI}recommandations-relatives-ladministration-securisee-des-si` };
+const DDOS_GUIDE = { name: "CISA, comprendre les attaques DDoS et y répondre", url: "https://www.cisa.gov/resources-tools/resources/understanding-and-responding-distributed-denial-service-attacks" };
+const ADMIN_GUIDE = { name: "CISA, durcir une infrastructure de communication", url: "https://www.cisa.gov/resources-tools/resources/enhanced-visibility-and-hardening-guidance-communications-infrastructure" };
 
 export const DETAILS: Record<string, Details> = {
   segmentation: {
     points: [
       { title: "4 094 VLAN, pas un de plus", text: "La norme 802.1Q ajoute 4 octets à la trame, dont 12 bits pour le numéro. Deux valeurs sont réservées : il reste 4 094 VLAN. VXLAN utilise 24 bits, soit environ 16 millions de segments, transportés dans UDP (port 4789). Il n’authentifie et ne chiffre rien par lui-même." },
       { title: "Séparé ne veut pas dire chiffré", text: "Un VRF donne à chaque client sa table de routage, même si deux clients utilisent les mêmes adresses privées. Les VPN MPLS des opérateurs reposent sur ce principe. Le trafic y est séparé, pas chiffré : l’opérateur peut le lire. Un pare-feu peut aussi se découper en plusieurs pare-feu logiques : ce sont les domaines virtuels (virtual domains)." },
-      { title: "Hors bande, du plus solide au plus simple", text: "Pour l’administration, l’ANSSI place en tête un réseau physiquement dédié. À défaut, elle recommande un réseau VPN IPsec dédié. Administrer par le réseau de production, même dans un VLAN à part, c’est rester dans la bande (in-band) : on partage ses équipements, et ses pannes." },
+      { title: "Hors bande, du plus solide au plus simple", text: "Pour l’administration, la CISA recommande un réseau hors bande, physiquement séparé de celui qui porte les données. À défaut, un VPN IPsec réservé à cet usage limite le risque. Administrer par le réseau de production, même dans un VLAN à part, c’est rester dans la bande (in-band) : on partage ses équipements, et ses pannes." },
       { title: "Isoler deux voisins du même VLAN", text: "Un VLAN privé (private VLAN) a des ports isolés, qui ne parlent qu’au port dit « promiscuous », en général la passerelle. Utile pour un hôtel, des caméras ou des serveurs de clients différents. Le filtrage de la passerelle doit empêcher le retour par le haut." },
       { title: "L’air gap a ses propres portes", text: "Les données entrent par une clé, un disque ou un portable de maintenance. On prévoit un poste de contrôle des supports. Quand il faut seulement faire sortir des mesures, une diode réseau laisse passer dans un seul sens, par construction matérielle." },
       { title: "Un pare-feu ne voit que ce qui le traverse", text: "Le trafic est-ouest reste souvent à l’intérieur d’un commutateur ou d’un hyperviseur. La sonde placée à la sortie d’Internet n’en sait rien. Découper oblige ce trafic à passer par un point où l’on peut le filtrer et le noter." },
@@ -36,7 +34,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "zone-demilitarisee": {
     points: [
-      { title: "Trois pattes ou deux pare-feu", text: "Un pare-feu à trois interfaces (Internet, DMZ, interne) coûte moins cher, mais une seule faille ou une seule erreur ouvre tout. L’ANSSI recommande deux équipements physiquement distincts. Deux marques différentes réduisent le risque d’une faille commune, et demandent deux compétences." },
+      { title: "Trois pattes ou deux pare-feu", text: "Un pare-feu à trois interfaces (Internet, DMZ, interne) coûte moins cher, mais une seule faille ou une seule erreur ouvre tout. Deux équipements physiquement distincts demandent deux erreurs au lieu d’une. Deux marques différentes réduisent le risque d’une faille commune, et demandent deux compétences." },
       { title: "Rediriger un port n’est pas une rupture", text: "Avec une simple redirection (NAT), le paquet du visiteur arrive tel quel jusqu’au serveur. Un proxy inverse termine la connexion, comprend la demande et en ouvre une autre. Il peut vérifier, limiter et noter. C’est la rupture protocolaire." },
       { title: "Surveiller aussi ce qui sort", text: "Un serveur web exposé répond, il appelle rarement. On ferme ses connexions sortantes, sauf les mises à jour vers un dépôt connu. Un intrus aura alors du mal à télécharger ses outils ou à joindre son serveur de commande." },
       { title: "Bastion : deux sens", text: "Dans le vocabulaire de l’examen, le bastion host est une machine exposée et durcie. En entreprise, « bastion » désigne souvent le serveur de rebond (jump server) par lequel passent les administrateurs. Lisez le contexte." },
@@ -52,8 +50,7 @@ export const DETAILS: Record<string, Details> = {
       { code: "iifname \"dmz\" oifname \"internet\" ip daddr 198.51.100.25 tcp dport 443 accept", note: "La DMZ ne sort que vers le dépôt de mises à jour." },
     ] },
     further: [
-      { name: "ANSSI, interconnexion d’un SI à Internet", url: `${ANSSI}recommandations-relatives-linterconnexion-dun-si-internet`, why: "Le plan complet d’une passerelle : deux pare-feu, zones de relais, ruptures protocolaires." },
-      { name: "ANSSI, politique de filtrage d’un pare-feu", url: `${ANSSI}definition-dune-politique-de-pare-feu`, why: "Dans quel ordre ranger les règles, et pourquoi." },
+      { name: "NIST SP 800-44 Version 2", url: "https://csrc.nist.gov/pubs/sp/800/44/ver2/final", why: "Protéger un serveur web public, dont sa place dans le réseau." },
       { name: "NIST SP 800-41 Rev. 1", url: "https://csrc.nist.gov/pubs/sp/800/41/r1/final", why: "Les architectures de pare-feu, DMZ comprise." },
     ],
   },
@@ -125,7 +122,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "AWS, ACL réseau", url: "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-network-acls.html", why: "L’ordre des règles, l’absence d’état, et ce que l’ACL ne filtre pas." },
       { name: "Microsoft, groupes de sécurité réseau", url: "https://learn.microsoft.com/fr-fr/azure/virtual-network/network-security-groups-overview", why: "En français : la version d’Azure, à état." },
-      { name: "ANSSI, héberger un SI sensible dans le cloud", url: `${ANSSI}recommandations-pour-lhebergement-des-si-sensibles-dans-le-cloud`, why: "Quel type d’offre choisir, selon la sensibilité." },
+      { name: "NIST SP 800-125B", url: "https://csrc.nist.gov/pubs/sp/800/125/b/final", why: "Segmenter et filtrer un réseau de machines virtuelles : les options comparées." },
     ],
   },
   "diffusion-contenu": {
@@ -158,7 +155,7 @@ export const DETAILS: Record<string, Details> = {
       { title: "En amont : jeter ou laver", text: "Le trou noir (blackhole) jette tout ce qui va vers l’adresse visée. Il sauve le reste du réseau, et achève le service visé. Le centre de nettoyage (scrubbing) détourne le trafic, retire l’attaque et rend le reste. Avec anycast, la même adresse vit en plusieurs lieux et partage la charge." },
       { title: "La lenteur aussi épuise", text: "Slowloris ouvre des connexions et envoie ses en-têtes au compte-gouttes. Presque aucun débit, mais toutes les places du serveur sont prises. On y répond par un délai maximal pour les en-têtes et une limite de connexions par client." },
       { title: "Les noms anciens de l’examen", text: "Smurf : ICMP vers une adresse de diffusion, avec la source de la victime. Fraggle : la même chose en UDP. Teardrop : des fragments qui se chevauchent. Land : source et destination identiques. Ping of death : un paquet trop grand. Corrigés depuis longtemps, mais au vocabulaire." },
-      { title: "Tenir n’est pas gratuit", text: "Une application qui grandit toute seule dans le cloud tient bon, et la facture suit : c’est un déni économique. On fixe un plafond et une alerte de dépense. L’ANSSI rappelle aussi de relire après coup les autres alertes : une attaque bruyante peut en couvrir une discrète." },
+      { title: "Tenir n’est pas gratuit", text: "Une application qui grandit toute seule dans le cloud tient bon, et la facture suit : c’est un déni économique. On fixe un plafond et une alerte de dépense. Après coup, on relit aussi les autres alertes : une attaque bruyante peut en couvrir une discrète." },
     ],
     specimen: { title: "Une inondation SYN, vue du serveur Linux", lines: [
       { code: "$ ss -Htan state syn-recv | wc -l", note: "Compter les connexions à moitié ouvertes : le serveur a répondu, le visiteur n’a jamais confirmé." },
@@ -193,7 +190,7 @@ export const DETAILS: Record<string, Details> = {
       { code: "([0200.5e10.0007/10.20.0.1/0200.5e10.0031/10.20.0.41/09:12:04 UTC Wed Dec 23 2026])", note: "Qui annonce quoi à qui. La machine finissant par 0007 dit être 10.20.0.1, la passerelle. Son adresse MAC peut être inventée. Le port, noté par le commutateur, mène à la bonne prise." },
     ] },
     further: [
-      { ...SWITCH_GUIDE, why: "DTP, VLAN natif, DHCP snooping, inspection ARP : les réglages, commentés." },
+      { name: "CISA, sécuriser les équipements de réseau", url: "https://www.cisa.gov/news-events/news/securing-network-infrastructure-devices", why: "Séparer, durcir, limiter les échanges entre voisins : ce qui réduit la portée d’un empoisonnement ARP." },
       { name: "MITRE ATT&CK T1557.002", url: "https://attack.mitre.org/techniques/T1557/002/", why: "L’empoisonnement du cache ARP observé dans de vraies attaques." },
       { name: "RFC 826, ARP", url: `${RFC}826`, why: "Dix pages de 1982. On y voit que la confiance est là dès le départ." },
     ],
@@ -216,7 +213,6 @@ export const DETAILS: Record<string, Details> = {
       { code: "; EDE: 6 (DNSSEC Bogus)", note: "La raison, sur les résolveurs récents : la vérification a échoué. Une signature périmée peut porter son propre code, le 7." },
     ] },
     further: [
-      { name: "ANSSI, architectures des services DNS", url: `${ANSSI}recommandations-relatives-aux-architectures-des-services-dns`, why: "Le guide de 2024 : résolution interne, résolution Internet, zones publiques, DNSSEC." },
       { name: "NIST SP 800-81 Rev. 3", url: "https://csrc.nist.gov/pubs/sp/800/81/r3/final", why: "La version de mars 2026 : DNS filtrant, DNS chiffré, noms trompeurs." },
       { name: "RFC 5452", url: `${RFC}5452`, why: "Les calculs : combien de fausses réponses pour réussir ?" },
     ],
@@ -228,7 +224,7 @@ export const DETAILS: Record<string, Details> = {
       { title: "Copier aujourd’hui, lire demain", text: "Un trafic chiffré se garde. Avec la confidentialité persistante (forward secrecy), voler plus tard la clé du serveur n’ouvre pas les anciens échanges. Contre un futur ordinateur quantique, il faut en plus un échange de clés résistant." },
       { title: "La fibre s’écoute aussi", text: "Courber une fibre en laisse sortir un peu de lumière. Il faut y accéder, et la perte se mesure. La fibre rayonne beaucoup moins qu’un câble de cuivre et ne craint pas les interférences. L’examen la donne plus difficile à écouter, pas impossible." },
       { title: "Chercher l’écoute", text: "Une carte qui écoute sans parler ne se voit presque pas du réseau. On vérifie plutôt ce qui la permet : sessions de port miroir configurées, prises ouvertes, boîtiers inconnus dans les baies. Un miroir distant (ERSPAN) envoie la copie à travers le réseau, en général sans chiffrement." },
-      { title: "Une capture est une donnée sensible", text: "Le fichier contient des noms, des cookies, parfois des mots de passe. Il faut une autorisation, une durée, un lieu protégé. On limite dès le départ : une machine, un port, les seuls en-têtes si cela suffit." },
+      { title: "Une capture est une donnée sensible", text: "Le fichier contient des noms, des cookies, parfois des mots de passe. Et capter les échanges d’autrui sans droit est une infraction fédérale (Wiretap Act, 18 USC 2511), sauf exception, comme l’accord d’une des parties. Il faut donc une autorisation, une durée, un lieu protégé. On limite dès le départ : une machine, un port, les seuls en-têtes si cela suffit." },
     ],
     specimen: { title: "Trois paquets lus par tcpdump, puis un quatrième", lines: [
       { code: "$ sudo tcpdump -i eth0 -nn 'host 10.50.0.10 and tcp'", note: "Écouter une carte et une seule machine. -nn garde les adresses et les ports en chiffres. La capture demande des droits élevés." },
@@ -238,7 +234,7 @@ export const DETAILS: Record<string, Details> = {
       { code: "09:13:10.007115 IP 10.20.0.41.41190 > 10.50.0.10.80: Flags [P.], seq 1:143, ack 1, win 502, options […], length 142: HTTP: GET /planning HTTP/1.1", note: "Port 80, sans TLS : la demande se lit en entier. Voilà ce qu’un audit interne cherche à faire disparaître." },
     ] },
     further: [
-      { name: "CNIL, protéger le réseau informatique", url: "https://www.cnil.fr/fr/securite-proteger-le-reseau-informatique", why: "Les précautions de base, chiffrement et cloisonnement compris." },
+      { name: "Wiretap Act, 18 USC 2511", url: "https://www.law.cornell.edu/uscode/text/18/2511", why: "Ce qu’il est interdit d’intercepter, et les exceptions, dont le consentement." },
       { name: "Wireshark, capturer sur Ethernet", url: "https://wiki.wireshark.org/CaptureSetup/Ethernet", why: "Pourquoi l’on ne voit que son propre trafic, et comment capturer proprement." },
       { name: "MITRE ATT&CK T1040", url: "https://attack.mitre.org/techniques/T1040/", why: "L’écoute vue des attaquants, avec les mesures qui la réduisent." },
     ],
@@ -264,7 +260,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "RFC 2827, BCP 38", url: `${RFC}2827`, why: "Dix pages : pourquoi chaque réseau doit filtrer ses propres sorties." },
       { name: "RFC 5961", url: `${RFC}5961`, why: "Comment TCP résiste aux messages envoyés à l’aveugle." },
-      { name: "ANSSI, comprendre et anticiper les attaques DDoS", url: `${ANSSI}comprendre-et-anticiper-les-attaques-ddos`, why: "En français : l’usurpation d’adresse au service des dénis de service, et le filtrage des sources." },
+      { name: "NIST SP 800-189", url: "https://csrc.nist.gov/pubs/sp/800/189/final", why: "Filtrer les adresses usurpées à la source, et protéger les routes." },
     ],
   },
 };

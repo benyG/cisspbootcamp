@@ -1,6 +1,5 @@
 import type { Details } from "../types";
 
-const ANSSI_WIFI = { name: "ANSSI, Sécurisation des réseaux Wi-Fi", url: "https://messervices.cyber.gouv.fr/guides/essentiels-wifi" };
 
 /** Domain 4, rooms "lignes" and "ondes". A specimen's `code` is shown as it is. */
 export const DETAILS: Record<string, Details> = {
@@ -47,7 +46,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "RFC 4632, CIDR", url: "https://www.rfc-editor.org/rfc/rfc4632", why: "Pourquoi les classes A, B et C ont disparu, et comment les préfixes se regroupent." },
       { name: "RFC 4291, architecture d’adressage IPv6", url: "https://www.rfc-editor.org/rfc/rfc4291", why: "Les types d’adresses et leur écriture." },
-      { name: "Arcep, dossier IPv6", url: "https://www.arcep.fr/la-regulation/grands-dossiers-internet-et-numerique/lipv6.html", why: "Où en est la transition en France, et comment la conduire dans une entreprise." },
+      { name: "NIST SP 800-119", url: "https://csrc.nist.gov/pubs/sp/800/119/final", why: "Déployer IPv6 sans ouvrir de porte : les risques de la transition, et comment les réduire." },
     ],
   },
   "poignee-tcp": {
@@ -69,7 +68,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "RFC 9293, TCP", url: "https://www.rfc-editor.org/rfc/rfc9293", why: "La norme en vigueur depuis 2022. Elle remplace la RFC 793." },
       { name: "RFC 9000, QUIC", url: "https://www.rfc-editor.org/rfc/rfc9000", why: "Comment refaire la fiabilité au-dessus d’UDP." },
-      { name: "ANSSI, politique de filtrage d’un pare-feu", url: "https://messervices.cyber.gouv.fr/guides/definition-dune-politique-de-pare-feu", why: "Du port ouvert à la règle justifiée : comment organiser et tenir ses règles." },
+      { name: "NIST SP 800-41 Rev. 1", url: "https://csrc.nist.gov/pubs/sp/800/41/r1/final", why: "Ce qu’un pare-feu fait de ces drapeaux et de ces ports, et comment écrire sa politique." },
     ],
   },
   dns: {
@@ -89,7 +88,7 @@ export const DETAILS: Record<string, Details> = {
       { code: ";; ->>HEADER<<- opcode: QUERY, status: SERVFAIL, id: 20417", note: "Ce que l’on verrait si la signature était fausse ou périmée. Aucune adresse n’est rendue." },
     ] },
     further: [
-      { name: "ANSSI, architectures des services DNS", url: "https://messervices.cyber.gouv.fr/guides/recommandations-relatives-aux-architectures-des-services-dns", why: "Noms internes, sortie Internet, hébergement de zone : trois rôles, trois architectures." },
+      { name: "RFC 9499, vocabulaire du DNS", url: "https://www.rfc-editor.org/rfc/rfc9499", why: "Résolveur, serveur faisant autorité, zone, délégation : chaque mot défini." },
       { name: "NIST SP 800-81 Rev. 3", url: "https://csrc.nist.gov/pubs/sp/800/81/r3/final", why: "L’édition de mars 2026 : DNS chiffré, DNSSEC, et le DNS comme point de contrôle." },
       { name: "RFC 4033, DNSSEC", url: "https://www.rfc-editor.org/rfc/rfc4033", why: "Ce que DNSSEC apporte, et la liste de ce qu’il ne fait pas." },
     ],
@@ -111,7 +110,7 @@ export const DETAILS: Record<string, Details> = {
       { code: "203.0.113.0/24    AS path 64511 64500    valid", note: "Le piège : 64511 a placé le bon numéro au bout. L’origine est juste, le chemin ment. RPKI ne le voit pas." },
     ] },
     further: [
-      { name: "ANSSI, bonnes pratiques de configuration de BGP", url: "https://messervices.cyber.gouv.fr/guides/le-guide-des-bonnes-pratiques-de-configuration-de-bgp", why: "Des exemples de filtres et de sessions protégées. Guide de 2013, à compléter pour RPKI." },
+      { name: "RFC 7454, BGP en sécurité", url: "https://www.rfc-editor.org/rfc/rfc7454", why: "Filtrer les annonces et protéger les sessions, point par point." },
       { name: "RFC 6811, validation de l’origine", url: "https://www.rfc-editor.org/rfc/rfc6811", why: "Comment un routeur décide entre valide, invalide et inconnu." },
       { name: "NIST SP 800-189", url: "https://csrc.nist.gov/pubs/sp/800/189/final", why: "RPKI, filtrage et adresses usurpées. Une révision est en projet depuis janvier 2025." },
     ],
@@ -135,7 +134,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "RFC 7143, iSCSI", url: "https://www.rfc-editor.org/rfc/rfc7143", why: "Le protocole complet, avec un chapitre de sécurité sur CHAP et IPsec." },
       { name: "NIST SP 800-209", url: "https://csrc.nist.gov/pubs/sp/800/209/final", why: "La sécurité du stockage : séparation, accès, chiffrement, effacement." },
-      { name: "ANSSI, téléphonie sur IP", url: "https://messervices.cyber.gouv.fr/guides/securiser-une-architecture-de-telephonie-sur-ip", why: "Ce qui change quand le téléphone rejoint le réseau de données." },
+      { name: "NIST SP 800-58", url: "https://csrc.nist.gov/pubs/sp/800/58/final", why: "Ce qui change quand le téléphone rejoint le réseau de données. Le guide date de 2005, ses principes tiennent." },
     ],
   },
   "qualite-service": {
@@ -179,7 +178,7 @@ export const DETAILS: Record<string, Details> = {
       { code: "transition_disable=0x01", note: "Dit aux appareils connectés : pour ce réseau, ne revenez plus à WPA2 personnel." },
     ] },
     further: [
-      { ...ANSSI_WIFI, why: "La fiche d’août 2026 : WPA3 d’abord, WPA2 d’entreprise sous condition, WPS coupé, un VLAN par réseau." },
+      { name: "NIST SP 800-153", url: "https://csrc.nist.gov/pubs/sp/800/153/final", why: "Régler, séparer et surveiller un réseau Wi-Fi d’entreprise. Le guide précède WPA3." },
       { name: "Dragonblood", url: "https://wpa3.mathyvanhoef.com/", why: "L’analyse de WPA3 par ceux qui ont trouvé ses faiblesses, et l’état des correctifs." },
       { name: "RFC 8110, OWE", url: "https://www.rfc-editor.org/rfc/rfc8110", why: "Chiffrer un réseau ouvert : ce que cela protège, et ce que cela ne protège pas." },
     ],
@@ -190,7 +189,7 @@ export const DETAILS: Record<string, Details> = {
       { title: "La phrase commune, preuve partagée", text: "Sans la phrase, un jumeau ne peut pas terminer l’ouverture WPA2 ou WPA3. Mais si elle est affichée au comptoir, il la connaît aussi : la connexion réussit, avec un cadenas. Une option de WPA3, SAE-PK, ajoute une clé que seule la vraie borne détient, si les appareils savent s’en servir. Dans un lieu public, comptez sur HTTPS et le VPN." },
       { title: "La fausse déconnexion, et ses limites", text: "Sans PMF, l’ordre de déconnexion n’est pas signé : n’importe qui peut l’imiter. PMF (802.11w) ajoute un code d’authenticité aux trames de déconnexion d’un poste déjà associé. Les annonces et les premières demandes restent hors de sa portée, et le brouillage radio aussi." },
       { title: "Croiser l’air et le câble", text: "Une borne inconnue peut appartenir au café voisin. Elle devient « sauvage » si son trafic apparaît aussi sur vos commutateurs. Une sonde (WIDS) compare les deux et situe l’appareil. La bonne défense vient avant : une prise sous 802.1X n’ouvre rien à une borne inconnue." },
-      { title: "Répondre sans dépasser son droit", text: "Un système de prévention (WIPS) sait déconnecter les clients d’une borne. L’utiliser contre un réseau qui n’est pas à vous peut être illégal. Aux États-Unis, un hôtelier a payé 600 000 dollars en 2014 pour clore une enquête de la FCC. En France, l’article L. 33-3-1 du CPCE interdit d’utiliser, et même de détenir, un dispositif fait pour rendre une radio inopérante, hors ordre public, défense et justice." },
+      { title: "Répondre sans dépasser son droit", text: "Un système de prévention (WIPS) sait déconnecter les clients d’une borne. L’utiliser contre un réseau qui n’est pas à vous peut être illégal : un hôtelier a payé 600 000 dollars en 2014 pour clore une enquête de la FCC. La loi fédérale (47 USC 333) interdit de gêner exprès une radio autorisée. Au Canada, il est interdit de fabriquer, d’importer, de vendre ou d’installer un brouilleur." },
     ],
     specimen: { title: "Le relevé d’une sonde radio", lines: [
       { code: "Tamarin-Employes  02:00:5e:20:01:01  canal 36  WPA3-Enterprise  -48 dBm  autorisee", note: "La borne de la maison, présente dans l’inventaire. Le signal est fort : elle est proche." },
@@ -200,7 +199,7 @@ export const DETAILS: Record<string, Details> = {
       { code: "  vu sur le cable : sw-2e-04, prise 17, VLAN 40", note: "Son trafic passe aussi par un commutateur de la mutuelle : elle est branchée chez nous. On ferme la prise 17." },
     ] },
     further: [
-      { name: "ANSSI, déploiement du protocole 802.1X", url: "https://messervices.cyber.gouv.fr/guides/recommandations-de-deploiement-du-protocole-8021x", why: "Fermer les prises aux inconnus, et vérifier le certificat du serveur." },
+      { name: "Brouillage des radios, 47 USC 333", url: "https://www.law.cornell.edu/uscode/text/47/333", why: "L’interdiction, en une seule phrase." },
       { name: "NIST SP 800-153", url: "https://csrc.nist.gov/pubs/sp/800/153/final", why: "Le cycle de vie d’un réseau sans fil, et la surveillance qui repère les bornes étrangères." },
       { name: "MITRE ATT&CK T1557.004", url: "https://attack.mitre.org/techniques/T1557/004/", why: "Le jumeau maléfique, vu par les cas observés et les moyens de le détecter." },
     ],
@@ -224,7 +223,7 @@ export const DETAILS: Record<string, Details> = {
     ] },
     further: [
       { name: "NIST SP 800-121 Rev. 2", url: "https://csrc.nist.gov/pubs/sp/800/121/r2/upd1/final", why: "Les modes de sécurité, les attaques connues et une liste de contrôle." },
-      { name: "ANSSI, hygiène numérique des téléphones mobiles", url: "https://messervices.cyber.gouv.fr/guides/hygiene-numerique-des-telephones-mobiles", why: "Dix règles simples, dont couper Wi-Fi, Bluetooth et NFC quand ils ne servent pas." },
+      { name: "NIST SP 800-98", url: "https://csrc.nist.gov/pubs/sp/800/98/final", why: "Les étiquettes et badges RFID, proches parents du NFC : ce que l’on peut lire, copier ou bloquer." },
       { name: "BLUFFS", url: "https://francozappa.github.io/post/2023/bluffs-ccs23/", why: "La recherche de 2023, avec les parades proposées à la norme." },
     ],
   },
@@ -232,7 +231,7 @@ export const DETAILS: Record<string, Details> = {
     points: [
       { title: "Ce que SUCI chiffre, et ce qu’il laisse", text: "Le téléphone chiffre la partie personnelle de son identité avec la clé publique de l’opérateur, rangée dans la SIM. Une clé neuve à chaque fois : deux demandes ne se ressemblent pas. Il existe aussi un mode « nul », qui ne masque rien. Le NIST conseille aux opérateurs d’activer SUCI avec un vrai chiffrement." },
       { title: "5G, mais laquelle ?", text: "En 5G non autonome (NSA), l’antenne est nouvelle, mais le cœur reste celui de la 4G : pas de SUCI. Il faut la 5G autonome (SA). En 4G, la SIM et le réseau s’authentifient bien l’un l’autre, mais une fausse antenne peut demander l’IMSI avant cette étape." },
-      { title: "Fermer la 2G sur le téléphone aussi", text: "En France métropolitaine, la 2G s’est arrêtée en 2026 : le 20 octobre chez Orange, dont Free se servait, et au plus tard le 15 décembre chez SFR et Bouygues Telecom. Elle vit encore dans d’autres pays, et une fausse antenne peut toujours l’imiter. Couper la 2G dans les réglages du téléphone, ou par la gestion du parc, garde donc son sens." },
+      { title: "Fermer la 2G sur le téléphone aussi", text: "Aux États-Unis, la 2G disparaît : T-Mobile, dernier grand réseau GSM du pays, avait annoncé son arrêt pour le 3 août 2026. Elle vit encore dans d’autres pays, et une fausse antenne peut toujours l’imiter. Couper la 2G dans les réglages du téléphone, ou par la gestion du parc, garde donc son sens." },
       { title: "Des tranches, un seul matériel", text: "Une tranche de réseau (slice) est un réseau logique avec ses propres garanties : débit, faible latence, objets. La séparation est logicielle, comme entre machines virtuelles. Demandez à l’opérateur ce qui est partagé, qui administre, et comment une tranche saturée n’affame pas les autres." },
       { title: "Où s’arrête le chiffrement radio", text: "Il protège le trajet dans l’air, puis l’opérateur voit le trafic. Le SMS et la signalisation entre opérateurs (SS7, Diameter) reposent sur une confiance ancienne. Pour l’entreprise : VPN ou TLS par-dessus, et pas de SMS pour les accès sensibles." },
       { title: "Satellite : la physique, puis les terminaux", text: "À 35 786 km, quatre traversées prennent déjà 477 ms à la vitesse de la lumière. Un faisceau peut couvrir un pays entier : beaucoup de monde peut l’écouter. En février 2022, l’attaque contre le réseau KA-SAT a mis hors service des dizaines de milliers de modems : l’intrus était entré par un VPN mal réglé, jusqu’au réseau de gestion au sol." },
@@ -246,7 +245,7 @@ export const DETAILS: Record<string, Details> = {
       { code: "type0.rid0.schid0.userid0000004821", note: "Le même abonné avec le schéma 0, dit « nul ». Le format est celui d’un SUCI, mais l’identité se lit. C’est ce qu’il faut éviter." },
     ] },
     further: [
-      { name: "CERT-FR, téléphones mobiles : état de la menace", url: "https://cert.cyber.gouv.fr/cti/CERTFR-2025-CTI-012/", why: "Le panorama français de novembre 2025 : réseaux, applications, logiciels espions." },
+      { name: "NIST SP 800-187", url: "https://csrc.nist.gov/pubs/sp/800/187/final", why: "La sécurité de la 4G (LTE) : ce qu’elle protège, ce qu’elle laisse en option." },
       { name: "NIST CSWP 36A, SUCI", url: "https://csrc.nist.gov/pubs/cswp/36/a/protecting-subscriber-identifiers-with-suci-applyi/final", why: "Le livre blanc de mars 2026 : à quoi sert SUCI et comment vérifier qu’il est actif." },
       { name: "CISA, réseaux par satellite", url: "https://www.cisa.gov/news-events/cybersecurity-advisories/aa22-076a", why: "Les recommandations publiées après l’attaque de 2022, pour les opérateurs et leurs clients. Page archivée, en anglais." },
     ],

@@ -111,10 +111,10 @@ export const PICTURES: Record<string, Illustration> = {
     { name: "L’exemple adverse", lesson: "Le modèle ne voit pas comme nous. Un second contrôle, d’une autre nature, rattrape l’erreur.",
       items: [person("member", "member", 45), thing("bill", "sheet", 112, FLOOR, { state: "3", label: "Reçu" }), thing("bot", "robot", 205, FLOOR, { label: "Lecteur" }), thing("base", "book", 285, FLOOR, { label: "Barème", ...HIDE }), person("idriss", "idriss", 360, { flip: true })],
       frames: [
-        { title: "Un reçu de 40 euros", text: "Un modèle lit les reçus en photo. L’image arrive, il en tire le montant.", set: { bot: { say: "40 €" } }, wires: [{ from: "bill", to: "bot", tone: "ok" }] },
+        { title: "Un reçu de 40 dollars", text: "Un modèle lit les reçus en photo. L’image arrive, il en tire le montant.", set: { bot: { say: "40 $" } }, wires: [{ from: "bill", to: "bot", tone: "ok" }] },
         { title: "Quelques points modifiés", text: "Quelqu’un change des points de l’image. Pour un œil humain, le reçu est le même.", set: { bill: { state: "4" }, member: { say: "Rien ne se voit" } } },
-        { title: "Le modèle lit autre chose", text: "Il annonce 400 euros, avec beaucoup d’assurance. C’est un exemple adverse : l’attaque vise la lecture, pas le serveur.", set: { bot: { state: "bad", say: "400 €, sûr à 99 %" } }, wires: [{ from: "bill", to: "bot", tone: "bad" }] },
-        { title: "Un contrôle qui ne regarde pas l’image", text: "Le barème dit qu’un tel soin ne dépasse pas 60 euros. Le dossier passe à Idriss, qui ouvre le reçu.", set: { bot: { state: undefined }, base: here, idriss: { say: "Je regarde" } }, wires: [{ from: "bot", to: "base" }, { from: "base", to: "idriss", tone: "ok" }] },
+        { title: "Le modèle lit autre chose", text: "Il annonce 400 dollars, avec beaucoup d’assurance. C’est un exemple adverse : l’attaque vise la lecture, pas le serveur.", set: { bot: { state: "bad", say: "400 $, sûr à 99 %" } }, wires: [{ from: "bill", to: "bot", tone: "bad" }] },
+        { title: "Un contrôle qui ne regarde pas l’image", text: "Le barème dit qu’un tel soin ne dépasse pas 60 dollars. Le dossier passe à Idriss, qui ouvre le reçu.", set: { bot: { state: undefined }, base: here, idriss: { say: "Je regarde" } }, wires: [{ from: "bot", to: "base" }, { from: "base", to: "idriss", tone: "ok" }] },
       ] },
   ] },
 

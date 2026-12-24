@@ -1,8 +1,6 @@
 import type { Details } from "../types";
 
 const NIST_34 = { name: "NIST SP 800-34 Rev. 1", url: "https://csrc.nist.gov/pubs/sp/800/34/r1/upd1/final" };
-const SGDSN = { name: "SGDSN, guide pour réaliser un plan de continuité d’activité", url: "https://armement.defense.gouv.fr/sites/default/files/2022-04/20130612_NP_SGDSN_guide_pca.pdf" };
-const EBIOS = { name: "ANSSI, la méthode EBIOS Risk Manager", url: "https://messervices.cyber.gouv.fr/guides/la-methode-ebios-risk-manager-le-guide" };
 const NIST_53 = { name: "NIST SP 800-53 Rev. 5", url: "https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final" };
 
 export const DETAILS: Record<string, Details> = {
@@ -26,7 +24,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "Threat Modeling Manifesto", url: "https://www.threatmodelingmanifesto.org/", why: "Les quatre questions, avec les valeurs et les erreurs à éviter." },
       { name: "OWASP, Threat Modeling Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/Threat_Modeling_Cheat_Sheet.html", why: "Une démarche courte, du dessin à la vérification." },
-      { ...EBIOS, why: "La méthode française : ses scénarios stratégiques puis opérationnels jouent le même rôle, à l’échelle d’une organisation." },
+      { name: "NIST SP 800-154 (projet)", url: "https://csrc.nist.gov/pubs/sp/800/154/ipd", why: "Partir des données à protéger : une méthode courte, restée à l’état de projet, mais toujours utile." },
     ],
   },
   stride: {
@@ -70,30 +68,30 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "Bruce Schneier, Attack Trees", url: "https://www.schneier.com/academic/archives/1999/12/attack_trees.html", why: "L’article de 1999 qui a fait connaître la méthode : nœuds ET, OU, coûts." },
       { name: "VerSprite, PASTA et les autres référentiels", url: "https://versprite.com/resources/blog/understanding-7-stages-pasta-threat-modeling/", why: "Ce qui nourrit chacune des sept étapes (ATT&CK, CVSS, arbres d’attaque), par l’un des auteurs de la méthode." },
-      { ...EBIOS, why: "Les scénarios opérationnels : des chemins d’attaque et leur vraisemblance, dans une méthode publique en français." },
+      { name: "FIRST, EPSS", url: "https://www.first.org/epss/", why: "La probabilité qu’une faille soit exploitée dans les 30 jours, et comment elle est calculée." },
     ],
   },
   "risque-fournisseur": {
     points: [
-      { title: "Lire un rapport SOC 2", text: "Type 1 : la conception des contrôles à une date. Type 2 : leur fonctionnement sur une période. Regardez le périmètre, les écarts relevés, les sous-traitants exclus et les contrôles laissés au client (CUEC). Entre la fin de la période et aujourd’hui, une lettre du fournisseur fait le pont, mais ce n’est pas un avis d’auditeur." },
+      { title: "Lire un rapport SOC 2", text: "Type 1 : la conception des contrôles à une date. Type 2 : leur fonctionnement sur une période. Regardez le périmètre, les écarts relevés, les prestataires de second rang exclus et les contrôles laissés au client (CUEC). Entre la fin de la période et aujourd’hui, une lettre du fournisseur fait le pont, mais ce n’est pas un avis d’auditeur." },
       { title: "Un questionnaire est une déclaration", text: "Il dit ce que le fournisseur veut bien dire. On demande donc des pièces pour les réponses qui comptent. Les notes de sécurité calculées de l’extérieur ne voient que ce qui est exposé sur Internet : utiles pour une alerte, insuffisantes pour décider." },
-      { title: "Le rang n, côté loi", text: "Le RGPD (article 28) demande l’autorisation écrite du client, spécifique ou générale, avant tout sous-traitant de données. Les mêmes obligations doivent le suivre. Et si ce second rang échoue, le premier reste responsable devant le client." },
-      { title: "DORA, pour la finance et l’assurance", text: "Ce règlement européen s’applique depuis le 17 janvier 2025. Il demande un registre des contrats informatiques, des clauses précises (articles 28 et 30) et, pour les fonctions critiques, une stratégie de sortie. Il vise notamment les assureurs. Les plus petits, hors du champ de Solvabilité II, en sont exclus (article 2), et les microentreprises ont des règles allégées." },
+      { title: "Le rang n, côté loi", text: "HIPAA suit la donnée jusqu’au bout de la chaîne. L’associé d’affaires qui confie des données de santé à un autre lui fait accepter les mêmes obligations, par contrat. À la fin, il rend ou détruit ce qu’il détient, quand c’est possible. Au Québec aussi, la Loi 25 demande un contrat écrit avant de confier des renseignements personnels à un prestataire." },
+      { title: "Ce que la loi fait écrire", text: "Santé : un contrat d’associé d’affaires (BAA) avant le premier dossier, même si l’hébergeur ne garde que des données chiffrées dont il n’a pas la clé. Finance : la règle de sauvegarde de la FTC, issue de la loi GLBA, tient en trois gestes. Choisir un prestataire capable, l’engager par contrat, puis le réévaluer régulièrement." },
       { title: "La concentration", text: "Trois fournisseurs différents, un seul cloud en dessous : une panne les arrête ensemble. Le registre doit donc noter sur quoi chacun s’appuie. Certains risques ne se voient que quand on regarde tous les contrats en même temps." },
       { title: "La sortie, avant la dispute", text: "Format des données rendues, durée d’aide au transfert, preuve d’effacement, copies de sauvegarde comprises. Pour un logiciel vital, le code source peut être confié à un tiers (séquestre, escrow), qui le remet si l’éditeur disparaît." },
     ],
     specimen: { title: "Extraits d’un contrat d’hébergement", lines: [
       { code: "7.1  Disponibilité : 99,9 % par mois, hors maintenance annoncée", note: "Sur 30 jours, cela permet environ 43 minutes d’arrêt. La maintenance annoncée n’est pas comptée : demandez combien d’heures." },
       { code: "7.4  Avoir : 10 % de la mensualité par tranche de 0,1 % manquante", note: "L’avoir rembourse une part du prix, pas votre perte d’activité. C’est une incitation, pas une assurance." },
-      { code: "9.2  Alerte : tout incident touchant nos données, sous 24 h", note: "Sous le RGPD, la mutuelle a 72 heures pour notifier l’autorité une fois qu’elle a connaissance de la violation. Un délai écrit évite de l’apprendre trop tard." },
+      { code: "9.2  Alerte : tout incident touchant nos données, sous 24 h", note: "HIPAA laisse à l’associé d’affaires jusqu’à 60 jours pour prévenir la mutuelle. C’est long. Un délai court, écrit ici, évite de l’apprendre trop tard." },
       { code: "11   Audit : une fois par an, préavis 15 jours, et après incident", note: "Le droit d’audit. « Et après incident » compte autant que l’audit annuel." },
       { code: "12.3 Sous-traitance : accord écrit préalable, mêmes obligations", note: "Le rang n. Sans cette ligne, vos données peuvent changer de mains sans que vous le sachiez." },
       { code: "18   Fin : export CSV sous 30 jours, effacement attesté sous 60", note: "La sortie : un format lisible, une date, une preuve. L’effacement vient après la vérification de l’export." },
     ] },
     further: [
       { name: "NIST SP 800-161 Rev. 1", url: "https://csrc.nist.gov/pubs/sp/800/161/r1/upd1/final", why: "La référence sur le risque de la chaîne d’approvisionnement, avec un questionnaire d’évaluation." },
-      { name: "ANSSI, externalisation et sécurité", url: "https://messervices.cyber.gouv.fr/guides/externalisation-et-securite-des-systemes-dinformation-un-guide-pour-maitriser-les", why: "Un guide ancien mais clair : les risques de l’externalisation et les exigences à écrire." },
-      { name: "CNIL, gérer la sous-traitance", url: "https://www.cnil.fr/fr/securite-gerer-la-sous-traitance", why: "Ce que le contrat doit prévoir quand des données personnelles sont confiées." },
+      { name: "HIPAA, 45 CFR 164.504", url: "https://www.law.cornell.edu/cfr/text/45/164.504", why: "Le paragraphe (e) : ce que doit contenir un contrat d’associé d’affaires." },
+      { name: "Centre canadien pour la cybersécurité, clauses pour le nuage", url: "https://www.cyber.gc.ca/fr/orientation/clauses-contractuelles-recommandees-matiere-cybersecurite-pour-services-infonuagiques-itsm50104", why: "Des clauses de sécurité à adapter, en français." },
     ],
   },
   "materiel-piege": {
@@ -116,16 +114,16 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "NIST SP 1800-34", url: "https://csrc.nist.gov/pubs/sp/1800/34/final", why: "Une mise en pratique complète : vérifier que les pièces d’un ordinateur livré sont authentiques." },
       { name: "NIST SP 800-193", url: "https://csrc.nist.gov/pubs/sp/800/193/final", why: "Racines de confiance, protection, détection et rétablissement du micrologiciel." },
-      { name: "ANSSI, exigences de sécurité matérielles", url: "https://messervices.cyber.gouv.fr/guides/exigences-de-securite-materielles", why: "Ce qu’il faut demander dans un appel d’offres pour des postes et serveurs x86." },
+      { name: "CISA, cadre pour la HBOM", url: "https://www.cisa.gov/resources-tools/resources/hardware-bill-materials-hbom-framework-supply-chain-risk-management", why: "Ce qu’une liste de composants matériels doit dire, et comment la demander à un fournisseur." },
     ],
   },
 
   recrutement: {
     points: [
-      { title: "Le casier judiciaire, vu de France", text: "Selon la CNIL, sans texte qui le prévoit pour le poste, un recruteur ne peut en principe pas demander d’extrait. S’il peut justifier un lien direct et nécessaire avec l’emploi, il regarde le document papier, note « oui » ou « non », et ne garde aucune copie. Ailleurs, les règles changent : on demande au juridique." },
-      { title: "Références et réseaux sociaux", text: "Un ancien employeur s’appelle si le candidat en est informé. La CNIL conseille de laisser de côté les réseaux sociaux non professionnels : on y lit la santé, la religion ou la vie de famille, des informations que l’on n’a pas à connaître et qui exposent à une accusation de discrimination." },
-      { title: "Combien de temps garder", text: "Repères de la CNIL pour un candidat non retenu. Trois mois après la décision, pour pouvoir l’expliquer. Deux ans au plus après le dernier contact, pour le rappeler plus tard, s’il l’accepte ou s’il est prévenu et peut s’y opposer simplement. Cinq ans en archive, à accès restreint, pour se défendre en cas de litige." },
-      { title: "La non-concurrence se mérite", text: "En France, elle doit protéger un intérêt légitime, être limitée dans le temps, l’espace et l’activité, et être payée. S’il manque une condition, elle n’est pas valable. La Californie, elle, l’écarte presque toujours. La confidentialité, plus facile à faire respecter, est donc la première protection." },
+      { title: "Le casier : un rapport encadré", text: "Si une société externe fait la recherche, la loi FCRA demande un avis dans un document séparé et un accord écrit. Avant d’écarter quelqu’un à cause du rapport, on lui en remet une copie, pour qu’il puisse s’expliquer. L’EEOC le rappelle : un casier n’exclut pas d’office, il faut un lien avec le poste. La Charte du Québec suit la même idée." },
+      { title: "Références et réseaux sociaux", text: "Un ancien employeur s’appelle si le candidat en est informé. Un profil personnel révèle l’origine, la religion ou un handicap, que la loi fédérale interdit de prendre en compte. Une fois lus, il est difficile de prouver qu’ils n’ont pas pesé. Au Québec, la Commission d’accès à l’information y voit en général une intrusion injustifiée." },
+      { title: "Combien de temps garder", text: "Règle fédérale américaine : un an pour les dossiers d’embauche, candidats non retenus compris, et jusqu’à la fin de l’affaire en cas de plainte pour discrimination. Le rapport d’antécédents se détruit ensuite de façon sûre. Au Québec, l’employeur peut voir la pièce d’identité d’un candidat, sans en garder de copie." },
+      { title: "La non-concurrence dépend de l’État", text: "Elle est nulle en Californie. Beaucoup d’États l’admettent si elle reste raisonnable en durée, en lieu et en activité. Une règle de la FTC devait l’interdire partout ; elle a été annulée, et l’agence a abandonné son appel en 2025. L’Ontario l’interdit depuis 2021, avec des exceptions. L’accord de confidentialité (NDA) tient presque partout : c’est la première protection." },
       { title: "Le candidat qui n’existe pas", text: "Un entretien en visioconférence peut être tenu par une autre personne, ou par un visage imité. Pour un poste à distance avec des droits étendus : pièce d’identité vérifiée sérieusement, une rencontre si possible, et l’ordinateur livré à une adresse contrôlée." },
       { title: "Vérifier n’est pas un acte unique", text: "Une promotion vers un poste sensible demande un nouvel examen, au niveau du nouveau poste. Le NIST SP 800-53 le prévoit : PS-2 classe les postes selon leur risque, PS-3 demande une vérification avant l’accès, puis à nouveau dans les cas définis." },
     ],
@@ -134,13 +132,14 @@ export const DETAILS: Record<string, Details> = {
       { code: "identité : pièce vue en personne le 2026-11-30 ; copie : non", note: "On note que le contrôle a été fait. La copie n’est gardée que si une règle l’exige." },
       { code: "diplôme : confirmé par l'école, à la demande du candidat", note: "On vérifie à la source, pas sur le document fourni." },
       { code: "références : 2 appels, personnes indiquées par le candidat", note: "Il sait qui est appelé et pourquoi. Les questions portent sur le travail." },
-      { code: "casier : non demandé, aucun texte ne le prévoit ici", note: "Ne pas demander est aussi une décision. L’écrire évite qu’un autre recruteur le fasse." },
+      { code: "avis FCRA remis seul, accord signé : 2026-11-24", note: "Un document séparé, qui ne contient rien d’autre. Sans cet accord, la recherche ne commence pas." },
+      { code: "casier : un fait ancien, sans lien avec le poste ; non retenu", note: "La raison est écrite, et la même grille sert pour tous. Écarter quelqu’un d’office l’exposerait à une injustice, et la mutuelle à une plainte." },
       { code: "signés le 2026-12-01 : contrat, confidentialité, charte v4", note: "Avec la version de la charte : on saura quelle règle s’appliquait." },
       { code: "accès ouverts le 2026-12-01, après signature", note: "L’ordre compte. Un accès donné la veille aurait été donné sans engagement." },
     ] },
     further: [
-      { name: "CNIL, le guide du recrutement", url: "https://www.cnil.fr/fr/le-guide-du-recrutement", why: "Dix-neuf fiches : données permises, casier, réseaux sociaux, durées de conservation." },
-      { name: "Service Public, la clause de non-concurrence", url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F1910", why: "Les conditions de validité en France, tenues à jour." },
+      { name: "EEOC et FTC, vérifier les antécédents", url: "https://www.eeoc.gov/laws/guidance/background-checks-what-employers-need-know", why: "Ce qu’un employeur américain doit faire avant, pendant et après." },
+      { name: "CAI, le recrutement au Québec", url: "https://www.cai.gouv.qc.ca/protection-renseignements-personnels/sujets-et-domaines-dinteret/operation-recrutemement-emploi", why: "Ce que l’on peut demander à un candidat, en français." },
       { ...NIST_53, why: "La famille PS (Personnel Security) : classer les postes, vérifier, faire signer." },
     ],
   },
@@ -149,8 +148,8 @@ export const DETAILS: Record<string, Details> = {
       { title: "Fermer le compte ne ferme pas tout", text: "Restent les sessions ouvertes, les jetons d’application, les clés SSH et d’API créées à son nom, le téléphone synchronisé, les comptes partagés dont elle connaît le secret. La liste se prépare avant, sinon on l’écrit de mémoire pendant l’entretien." },
       { title: "Garder avant d’effacer", text: "Boîte de courriel, fichiers, disque de l’ordinateur : on gèle d’abord. Un litige peut imposer de conserver (legal hold). Réinstaller le poste le jour même pour l’arrivant suivant détruit peut-être la seule preuve d’une fuite." },
       { title: "Le départ d’un administrateur", text: "Il connaît les comptes de secours, l’accès au bureau d’enregistrement des noms de domaine, la racine du cloud, la signature du code. On change ces secrets, et l’on cherche ce qui tourne sous son nom : tâches planifiées, scripts, certificats." },
-      { title: "L’examen et le droit du travail", text: "L’examen imagine un départ annoncé et immédiat. En France, un licenciement passe par une convocation, puis un entretien, avec un délai légal entre les deux. La personne reste salariée pendant ce temps. L’accès se règle alors avec le juridique : réduction, dispense d’activité, mise à pied conservatoire." },
-      { title: "Les jours d’avant", text: "Une copie massive de fichiers arrive souvent avant la démission, pas après. Une alerte sur les volumes inhabituels aide, à condition d’être proportionnée et annoncée aux salariés. L’entretien de départ, lui, sert aussi à apprendre pourquoi les gens partent." },
+      { title: "« At-will » : partir du jour au lendemain", text: "Dans presque tous les États américains, l’emploi est dit « at-will » : chacun peut y mettre fin sans motif, sauf raison interdite, comme une discrimination. Le départ immédiat des questions d’examen vient de là. Cette règle n’existe pas au Canada. Au Québec, l’employeur doit un avis écrit ou une indemnité, sauf exception comme la faute grave. Le juridique donne donc le cadre." },
+      { title: "Les jours d’avant", text: "Une copie massive de fichiers arrive souvent avant la démission, pas après. Une alerte sur les volumes inhabituels aide, à condition d’être proportionnée et annoncée au personnel. L’entretien de départ, lui, sert aussi à apprendre pourquoi les gens partent." },
     ],
     specimen: { title: "La feuille de route d’un départ subi", lines: [
       { code: "J-1 17:00  RH -> accès : départ demain 10:00, confidentiel", note: "Une personne prévenue à l’avance, pas toute l’équipe : une rumeur suffit à tout compromettre." },
@@ -164,7 +163,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { ...NIST_53, why: "PS-4 (fin de contrat) et PS-5 (mutation) : les gestes attendus, dont le délai de coupure à fixer soi-même." },
       { name: "CISA, prévention de la menace interne", url: "https://www.cisa.gov/topics/physical-security/insider-threat-mitigation", why: "Repérer et traiter un risque interne sans traiter tout le monde en suspect." },
-      { name: "CNIL, la gestion du personnel", url: "https://www.cnil.fr/fr/les-regles-pour-la-gestion-du-personnel", why: "Ce que l’on garde du dossier d’un salarié parti, et ce que l’on doit lui dire." },
+      { name: "Commissariat à la protection de la vie privée, employeurs et employés", url: "https://www.priv.gc.ca/fr/sujets-lies-a-la-protection-de-la-vie-privee/employeurs-et-employes/", why: "Dossiers du personnel et surveillance : les repères canadiens, en français." },
     ],
   },
   prestataires: {
@@ -173,7 +172,7 @@ export const DETAILS: Record<string, Details> = {
       { title: "Une date de fin a ses limites", text: "L’expiration empêche une nouvelle ouverture de session. Une session déjà ouverte, un ticket Kerberos (dix heures par défaut dans Active Directory) ou un jeton d’application peuvent durer un peu plus. Pour une fin immédiate, il faut aussi révoquer." },
       { title: "Accompagner, vraiment", text: "Un accompagnateur qui ne comprend pas ce que fait le technicien ne contrôle rien. En salle sensible, il connaît la tâche prévue et peut l’arrêter. À distance, l’équivalent est une session ouverte à la demande, enregistrée, par un point de passage unique." },
       { title: "Avec quel ordinateur ?", text: "Le poste du prestataire échappe à vos mises à jour. Trois réponses courantes : lui prêter un poste de la maison, lui donner un bureau virtuel d’où rien ne se copie, ou exiger par contrat un niveau minimal et le vérifier à la connexion." },
-      { title: "Qui donne les ordres ?", text: "Le contrat achète un résultat ou un service. Diriger le consultant comme un salarié (horaires, congés, évaluation) peut faire requalifier la relation. La maison fixe donc les règles de sécurité et le résultat attendu. Son employeur garde l’autorité sur lui." },
+      { title: "Qui donne les ordres ?", text: "Le contrat achète un résultat ou un service. Diriger le consultant comme un employé (horaires, méthode, évaluation) peut faire requalifier la relation : le fisc américain (IRS) regarde notamment qui contrôle le travail. La maison fixe donc les règles de sécurité et le résultat attendu. Son employeur garde l’autorité sur lui." },
       { title: "La confiance attire", text: "MITRE ATT&CK décrit l’entrée par une relation de confiance (T1199) : on pirate le petit prestataire pour entrer chez son gros client. Un accès permanent « pour dépanner plus vite » est exactement ce que l’attaquant espère trouver." },
     ],
     specimen: { title: "Le compte d’une consultante, dans Active Directory", lines: [
@@ -187,17 +186,17 @@ export const DETAILS: Record<string, Details> = {
     ] },
     further: [
       { name: "MITRE ATT&CK, Trusted Relationship (T1199)", url: "https://attack.mitre.org/techniques/T1199/", why: "Comment des attaquants sont entrés par un prestataire, et ce qui l’aurait limité." },
-      { name: "CNIL, exemples de clauses de sous-traitance", url: "https://www.cnil.fr/fr/sous-traitance-exemple-de-clauses", why: "Des clauses à adapter : confidentialité des personnes, sort des données, audit." },
-      { name: "ANSSI, administration sécurisée", url: "https://messervices.cyber.gouv.fr/guides/recommandations-relatives-ladministration-securisee-des-si", why: "Les principes d’un accès d’administration maîtrisé, à appliquer aussi à ceux qui viennent de l’extérieur." },
+      { name: "HIPAA, 45 CFR 164.504", url: "https://www.law.cornell.edu/cfr/text/45/164.504", why: "Si la mission touche des données de santé : les clauses du contrat d’associé d’affaires." },
+      { ...NIST_53, why: "PS-7 (personnel externe) : exigences écrites, départs signalés, suivi des règles." },
     ],
   },
   sensibilisation: {
     points: [
       { title: "Signaler vaut mieux que ne pas cliquer", text: "Faire tomber les clics à zéro est hors d’atteinte. Mais un seul signalement rapide permet de retirer le message de toutes les boîtes. Si les réactions arrivent dans un ordre au hasard, on attend en moyenne C / (S + 1) clics avant la première alerte, pour C personnes qui cliquent et S qui signalent." },
       { title: "Un taux de clic seul ne veut rien dire", text: "Il dépend surtout de la difficulté du message. L’échelle Phish Scale du NIST la mesure avec deux critères : le nombre d’indices visibles, et la ressemblance avec le travail réel de la cible. On compare ensuite des campagnes de même difficulté." },
-      { title: "L’exercice ne doit pas blesser", text: "Pas de fausse prime, pas de faux plan social, pas de liste de noms affichée. On prévient les représentants du personnel et l’on explique le but. Une équipe humiliée cesse de signaler, et l’on perd le seul capteur qui comptait." },
+      { title: "L’exercice ne doit pas blesser", text: "Pas de fausse prime, pas de faux licenciement, pas de liste de noms affichée. On prévient la direction et les ressources humaines, et l’on explique le but. Une équipe humiliée cesse de signaler, et l’on perd le seul capteur qui comptait." },
       { title: "Trois niveaux, et un programme", text: "L’examen attend la distinction entre sensibilisation, formation et éducation. En 2024, le NIST a réécrit son guide (SP 800-50 Rev. 1) : il note que ces mots sont employés de façon variable, et parle d’un programme d’apprentissage unique, du premier jour au rôle le plus sensible." },
-      { title: "Par rôle, et avant l’accès", text: "La formation liée au rôle précède les droits qui vont avec, puis se renouvelle (NIST SP 800-53, AT-3). Le comptable travaille la fraude au virement, le développeur les injections, la direction la communication de crise." },
+      { title: "Par rôle, et avant l’accès", text: "La formation liée au rôle précède les droits qui vont avec, puis se renouvelle (NIST SP 800-53, AT-3). HIPAA demande en plus un programme pour tout le personnel, direction comprise. Le comptable travaille la fraude au virement, le développeur les injections, la direction la communication de crise." },
       { title: "Quatre étages de mesure", text: "Le modèle de Kirkpatrick : ont-ils apprécié, ont-ils appris, ont-ils changé, la maison va-t-elle mieux ? Les deux premiers sont faciles à mesurer et peu parlants. Les deux derniers demandent de comparer avant et après." },
     ],
     specimen: { title: "Le bilan d’une campagne d’essai", lines: [
@@ -211,7 +210,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "NIST SP 800-50 Rev. 1", url: "https://csrc.nist.gov/pubs/sp/800/50/r1/final", why: "Construire, mesurer et améliorer un programme d’apprentissage." },
       { name: "NIST, Phish Scale User Guide", url: "https://www.nist.gov/publications/nist-phish-scale-user-guide", why: "Noter la difficulté d’un message d’essai, pour que les chiffres se comparent." },
-      { name: "Cybermalveillance.gouv.fr, kit de sensibilisation", url: "https://www.cybermalveillance.gouv.fr/tous-nos-contenus/kit-de-sensibilisation", why: "Des fiches, des vidéos et des affiches en français, prêtes à distribuer." },
+      { name: "Gouvernement du Canada, Pensez cybersécurité", url: "https://www.pensezcybersecurite.gc.ca/fr", why: "Des conseils et du matériel de sensibilisation en français, prêts à partager." },
     ],
   },
   "ingenierie-sociale": {
@@ -221,7 +220,7 @@ export const DETAILS: Record<string, Details> = {
       { title: "L’image et la voix ne prouvent plus", text: "En 2024, à Hong Kong, un salarié du groupe Arup a payé environ 25 millions de dollars en quinze virements. Il s’était d’abord méfié d’un courriel. Une visioconférence avec de faux collègues, visages et voix imités, l’a rassuré. La parade est un contrôle hors de l’appel, pas un œil plus exercé." },
       { title: "Le vocabulaire de l’examen", text: "Baiting : un appât, comme une clé USB trouvée. Quid pro quo : un service contre une information. Watering hole : piéger un site que la cible fréquente. Shoulder surfing : lire par-dessus l’épaule. Dumpster diving : fouiller les poubelles. Tailgating : suivre à l’insu. Piggybacking : entrer avec l’accord de quelqu’un." },
       { title: "La fatigue des demandes", text: "L’attaquant a déjà le mot de passe et envoie des demandes de validation en série, parfois avec un appel du « support ». La personne finit par accepter. Une saisie de nombre affiché réduit ce risque. Une clé d’accès liée au site va plus loin : il n’y a plus de demande à accepter." },
-      { title: "Après l’erreur, la vitesse", text: "Un virement signalé dans les heures qui suivent a plus de chances d’être bloqué. Un mot de passe donné se change tout de suite, et les sessions se ferment. Tout cela suppose que la personne ose le dire : la sanction automatique fait perdre ces heures." },
+      { title: "Après l’erreur, la vitesse", text: "Un virement signalé dans les heures qui suivent a plus de chances d’être bloqué. On appelle la banque, puis on déclare la fraude au FBI (ic3.gov). Un mot de passe donné se change tout de suite, et les sessions se ferment. Tout cela suppose que la personne ose le dire : la sanction automatique fait perdre ces heures." },
     ],
     specimen: { title: "Les en-têtes d’un courriel frauduleux", lines: [
       { code: "From: \"Nadège, direction\" <nadege@tamarln.example>", note: "Le nom affiché est libre : on y met ce que l’on veut. Dans l’adresse, un « l » a pris la place du « i » de tamarin." },
@@ -232,8 +231,8 @@ export const DETAILS: Record<string, Details> = {
       { code: "X-Tamarin-Externe: oui", note: "Une marque ajoutée par la maison à tout courriel venu de dehors. Un message de la vraie directrice n’en porterait pas." },
     ] },
     further: [
-      { name: "CNIL, la fraude au président", url: "https://www.cnil.fr/fr/le-faux-ordre-de-virement-international-ou-fraude-au-president", why: "Le déroulement de l’attaque et les mesures à prendre, avant et après." },
-      { name: "Cybermalveillance.gouv.fr, l’hameçonnage", url: "https://www.cybermalveillance.gouv.fr/tous-nos-contenus/fiches-reflexes/hameconnage-phishing", why: "Que faire si l’on a cliqué, donné un mot de passe ou un numéro de carte." },
+      { name: "FBI, IC3, la compromission de messagerie (BEC)", url: "https://www.ic3.gov/CrimeInfo/BEC", why: "Comment s’en protéger, et quoi faire dans les premières heures." },
+      { name: "Centre canadien pour la cybersécurité, l’hameçonnage", url: "https://www.cyber.gc.ca/fr/orientation/ne-mordez-pas-lhamecon-reconnaitre-et-prevenir-les-attaques-par-hameconnage", why: "Reconnaître les messages piégés, en français, avec des exemples." },
       { name: "CISA, Phishing Guidance", url: "https://www.cisa.gov/resources-tools/resources/phishing-guidance-stopping-attack-cycle-phase-one", why: "Les mesures techniques qui réduisent ce qui repose sur les personnes." },
     ],
   },
@@ -258,8 +257,8 @@ export const DETAILS: Record<string, Details> = {
     ] },
     further: [
       { ...NIST_34, why: "La BIA pas à pas, avec un modèle à remplir en annexe B." },
-      { ...SGDSN, why: "Le guide français : cartographier les activités et fixer la durée maximale d’interruption (DMIA)." },
-      { name: "ANSSI, cartographie du système d’information", url: "https://messervices.cyber.gouv.fr/guides/cartographie-du-systeme-dinformation", why: "Relier les activités aux applications et aux serveurs, en cinq étapes." },
+      { name: "Ready.gov, Business Impact Analysis", url: "https://www.ready.gov/business/planning/impact-analysis", why: "Le guide public américain : les questions à poser aux métiers, et un questionnaire." },
+      { name: "NIST IR 8286D", url: "https://csrc.nist.gov/pubs/ir/8286/d/upd1/final", why: "Se servir de l’analyse d’impact pour classer les risques de toute l’organisation." },
     ],
   },
   "delais-reprise": {
@@ -268,7 +267,7 @@ export const DETAILS: Record<string, Details> = {
       { title: "La fréquence ne suffit pas pour le RPO", text: "Une copie démarre toutes les 4 heures et met une heure à finir. Si l’incident arrive juste avant la fin, la dernière copie utilisable date du début de la précédente : 5 heures perdues. Le pire cas est l’intervalle plus la durée de la copie." },
       { title: "Objectif et réalité", text: "RTO et RPO sont des cibles. Ce que l’on obtient se note souvent RTA et RPA (A pour actual), et se mesure pendant un exercice. Une cible jamais essayée est un souhait. Si l’essai échoue, on investit ou l’on fait revoir la cible par le métier." },
       { title: "La réplication copie aussi les erreurs", text: "Une réplication synchrone amène le RPO près de zéro, mais chaque écriture attend l’autre site : la distance ralentit tout. Et une suppression, ou un chiffrement par rançongiciel, part aussitôt de l’autre côté. Il faut en plus des copies datées, hors de portée." },
-      { title: "Les mots changent, pas l’idée", text: "MTD, MTPD (ISO 22301), MAO, MTO : la durée d’arrêt au-delà de laquelle le dommage est inacceptable. En français : DMIA, et PDMA pour le RPO. Le WRT n’est pas nommé dans le SP 800-34, qui demande pourtant d’ajouter le temps de retraitement au RTO." },
+      { title: "Les mots changent, pas l’idée", text: "MTD, MTPD (ISO 22301), MAO, MTO : la durée d’arrêt au-delà de laquelle le dommage est inacceptable. En français, on lit aussi DMIA, et PDMA pour le RPO. Le WRT n’est pas nommé dans le SP 800-34, qui demande pourtant d’ajouter le temps de retraitement au RTO." },
       { title: "Le bon délai est un compromis", text: "Plus on attend, plus l’arrêt coûte. Plus on veut aller vite, plus la solution coûte. Le point raisonnable est là où la somme des deux est la plus basse, à condition de rester sous le MTD. C’est un choix de direction, pas un réglage technique." },
     ],
     specimen: { title: "La main courante d’un incident, relue après coup", lines: [
@@ -281,13 +280,13 @@ export const DETAILS: Record<string, Details> = {
     ] },
     further: [
       { ...NIST_34, why: "Les définitions de MTD, RTO et RPO, et leur lien (section 3.2)." },
-      { name: "ANSSI, la sauvegarde des systèmes d’information", url: "https://messervices.cyber.gouv.fr/guides/fondamentaux-sauvegarde-systemes-dinformation", why: "Construire une sauvegarde à partir des délais du métier, et la protéger." },
-      { ...SGDSN, why: "Les équivalents français, avec des exemples de durée maximale d’interruption." },
+      { name: "Centre canadien pour la cybersécurité, sauvegarder et récupérer", url: "https://www.cyber.gc.ca/fr/orientation/sauvegarder-et-recuperer-vos-donnees-itsap40002", why: "Choisir ses sauvegardes et les protéger, en français." },
+      { name: "Ready.gov, IT Disaster Recovery Plan", url: "https://www.ready.gov/business/emergency-plans/recovery-plan", why: "Relier les délais de reprise aux moyens informatiques." },
     ],
   },
   "plan-continuite": {
     points: [
-      { title: "Une famille de plans", text: "BCP : les activités. DRP : les systèmes, sur un autre site si besoin. OEP : évacuer les personnes. Plan de communication de crise : qui parle, à qui. ISCP : un système précis. COOP : la continuité des fonctions essentielles d’une administration américaine. Ils doivent se citer entre eux, sans se contredire." },
+      { title: "Une famille de plans", text: "BCP : les activités. DRP : les systèmes, sur un autre site si besoin. OEP : évacuer les personnes. Plan de communication de crise : qui parle, à qui. ISCP : un système précis. COOP : les fonctions essentielles d’une agence fédérale. HIPAA exige d’un assureur santé trois plans : sauvegarde, reprise, et travail en mode d’urgence. Ils doivent se citer entre eux, sans se contredire." },
       { title: "Qui déclenche, et sur quel signe", text: "Le plan donne des seuils simples (« siège inaccessible plus de 2 heures »), un décideur et deux suppléants. Une activation pour rien coûte une matinée. Une activation trop tardive peut coûter le délai entier." },
       { title: "Un plan que l’on peut encore lire", text: "Rangé sur le serveur qui vient de brûler, il ne sert plus. On garde des copies papier et hors ligne, à deux endroits, avec les numéros de téléphone. Et l’on prévoit de se parler autrement si la messagerie est coupée ou écoutée." },
       { title: "Une stratégie par ressource", text: "Locaux : site de repli, télétravail. Personnes : polyvalence, suppléants, ordre de succession. Fournisseurs : second contrat, stock. Un accord d’entraide avec une autre organisation est peu coûteux, mais difficile à faire respecter quand les deux sont touchées en même temps." },
@@ -304,32 +303,32 @@ export const DETAILS: Record<string, Details> = {
       { code: "fin : quand Nadège le déclare, après contrôle des dossiers", note: "Une crise qui n’a pas de fin déclarée épuise les équipes, et le mode dégradé s’installe." },
     ] },
     further: [
-      { ...SGDSN, why: "La démarche complète en français : cadrage, stratégies, rédaction, exercices." },
-      { name: "ANSSI, crise cyber, les clés d’une gestion", url: "https://messervices.cyber.gouv.fr/guides/crise-cyber-les-cles-dune-gestion-operationnelle-et-strategique", why: "S’organiser et décider quand la crise vient d’une attaque, avec des témoignages." },
+      { name: "Ready.gov, Business Continuity Planning", url: "https://www.ready.gov/business/emergency-plans/continuity-planning", why: "Le guide public américain, avec des vidéos pour chaque étape." },
+      { name: "Centre canadien pour la cybersécurité, plan d’intervention", url: "https://www.cyber.gc.ca/fr/orientation/elaborer-un-plan-dintervention-en-cas-dincident-itsap40003", why: "Préparer sa réponse quand la crise vient d’une attaque, en français." },
       { ...NIST_34, why: "Le chapitre 2 distingue tous les plans et montre comment ils se complètent." },
     ],
   },
   "dependances-externes": {
     points: [
       { title: "Trois services en série", text: "Une demande passe par Internet, l’hébergeur et le service de connexion. Chacun est disponible 99,9 % du temps. Ensemble : 0,999 × 0,999 × 0,999, soit environ 99,7 %. À l’inverse, deux liaisons à 99 % vraiment indépendantes donnent 99,99 %. Tout est dans « vraiment indépendantes »." },
-      { title: "La dépendance que personne n’a écrite", text: "Le service de noms (DNS), la connexion unique, l’autorité de certification, l’envoi de SMS, le serveur de licences. Ils n’apparaissent sur aucun schéma, et leur arrêt ferme tout. On les trouve en suivant une vraie demande, du clic à la réponse." },
-      { title: "28 avril 2025 : l’électricité, puis le réseau", text: "Une panne générale a privé l’Espagne et le Portugal continentaux de courant. Le réseau de transport a été rétabli après environ 12 heures au Portugal et 16 en Espagne. Les antennes mobiles sont passées sur batterie, puis beaucoup se sont tues. Le téléphone portable n’est donc pas un secours durable quand la panne est celle du courant." },
+      { title: "La dépendance que personne n’a écrite", text: "Le service de noms (DNS), la connexion unique, l’autorité de certification, l’envoi de SMS, le serveur de licences. Ils n’apparaissent sur aucun schéma, et leur arrêt ferme tout. Le 20 octobre 2025, un défaut dans la gestion automatique du DNS d’un seul service d’AWS, en Virginie, a gêné bien d’autres applications. On les trouve en suivant une vraie demande, du clic à la réponse." },
+      { title: "14 août 2003 : l’électricité", text: "Une panne a privé de courant environ 50 millions de personnes, du Midwest américain à l’Ontario. Au départ, des lignes touchent des arbres. Dans la salle de contrôle, les alarmes sont en panne, et les opérateurs ne le savent pas. Par endroits, le courant est revenu après quatre jours : une batterie prévue pour quelques heures ne couvre pas ce cas." },
       { title: "19 juillet 2024 : une mise à jour", text: "Un fichier défectueux d’un logiciel de protection, CrowdStrike, a bloqué environ 8,5 millions de machines Windows, selon Microsoft. Ni le courant ni le réseau n’étaient en cause. Une dépendance peut aussi être un même logiciel, présent partout, qui se met à jour partout à la fois." },
       { title: "Le carburant et la file d’attente", text: "Lors d’une panne régionale, tout le monde appelle le même livreur. Un contrat de priorité, une réserve calculée pour la durée visée et un essai en charge valent mieux qu’un groupe neuf avec un réservoir vide." },
       { title: "Accepter une concentration", text: "Deux clouds, c’est deux façons de déployer, de surveiller, de sécuriser, et des équipes à former aux deux. Rester chez un seul peut être raisonnable. Encore faut-il que la direction l’ait décidé, par écrit, avec le mode dégradé qui va avec." },
     ],
     specimen: { title: "Le registre des dépendances", lines: [
-      { code: "Soins -> cloud A, région Paris ; secours : région Francfort", note: "Bien préparé, en apparence. Lisez la ligne suivante." },
-      { code: "Connexion unique -> cloud A, région Paris ; secours : aucun", note: "Le vrai point faible : si Paris s’arrête, Soins redémarre à Francfort et personne ne peut s’y connecter." },
+      { code: "Soins -> cloud A, us-east-1 ; secours : us-west-2", note: "Virginie et Oregon : deux régions éloignées. Bien préparé, en apparence. Lisez la ligne suivante." },
+      { code: "Connexion unique -> cloud A, us-east-1 ; secours : aucun", note: "Le vrai point faible : si us-east-1 s’arrête, Soins redémarre à l’autre bout du pays et personne ne peut s’y connecter." },
       { code: "Internet 1 -> opérateur X ; entrée rue des Palmiers", note: "La colonne qui manque dans la plupart des registres : par où le câble entre dans l’immeuble." },
       { code: "Internet 2 -> opérateur Y ; entrée rue des Palmiers", note: "Deux contrats, une seule rue. Une pelleteuse suffit. À corriger : une entrée de l’autre côté, ou une liaison radio." },
       { code: "groupe électrogène -> carburant 36 h ; 1 livreur, sans priorité", note: "Après 36 heures, on dépend d’un livreur que tout le quartier appelle." },
       { code: "paiements -> banque B ; dégradé : liste signée, remise au guichet", note: "Un fournisseur unique, accepté, avec une façon de faire sans lui. La direction l’a signé." },
     ] },
     further: [
-      { name: "ENTSO-E, la panne du 28 avril 2025", url: "https://www.entsoe.eu/publications/blackout/28-april-2025-iberian-blackout/", why: "Le rapport final des experts : comment des causes multiples se sont enchaînées." },
-      { name: "ANSSI, cartographie du système d’information", url: "https://messervices.cyber.gouv.fr/guides/cartographie-du-systeme-dinformation", why: "Dessiner ses liens avec l’extérieur, pour voir ce dont on dépend." },
-      { ...SGDSN, why: "Raisonner par ressource qui manque : énergie, réseau, fournisseur, personnel." },
+      { name: "États-Unis et Canada, rapport sur la panne de 2003", url: "https://www.energy.gov/oe/articles/blackout-2003-final-report-august-14-2003-blackout-united-states-and-canada-causes-and", why: "Le rapport final commun : comment de petites causes se sont enchaînées." },
+      { name: "AWS, l’incident du 20 octobre 2025 en Virginie", url: "https://aws.amazon.com/message/101925/", why: "Le récit du fournisseur : un service tombe, et tous ceux qui en dépendent." },
+      { ...NIST_34, why: "Raisonner par ressource qui manque : site, courant, liaisons, matériel, personnel." },
     ],
   },
 };

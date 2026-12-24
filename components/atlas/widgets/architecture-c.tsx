@@ -187,10 +187,10 @@ function WhichKey() {
 
 /* The fingerprint, really computed in the browser. The first two are written down. */
 
-const FIRST = "Virement de 100 euros à Awa";
-const FIRST_HASH = "053a14fb65348105118e7d9083df6496bfb835cb4e0dc1ad23c42c77ad5b0350";
-const CHANGED = "Virement de 900 euros à Awa";
-const CHANGED_HASH = "3cb301a42eed6c5a6ea9c559b4ac251798962d32aebcb18ecfec61519924f8ac";
+const FIRST = "Virement de 100 dollars à Awa";
+const FIRST_HASH = "fc54f7ba4aca1a74c4d9ea78363d14e76397cd5e1ac8be44a44364de3038fcac";
+const CHANGED = "Virement de 900 dollars à Awa";
+const CHANGED_HASH = "fc2936d4bb38fce9bf119e313e38a37479dee405f46e03500fca2be1a6f321b9";
 const LONG = Array.from({ length: 400 }, () => FIRST).join(". ");
 const SAMPLES = [{ id: FIRST, name: "Le même texte" }, { id: CHANGED, name: "100 devient 900" }, { id: `${FIRST} `, name: "Une espace à la fin" }, { id: LONG, name: "Le texte, 400 fois" }];
 const bits = (hex: string) => hex.split("").flatMap((c) => { const v = parseInt(c, 16); return [8, 4, 2, 1].map((b) => (v & b ? 1 : 0)); });

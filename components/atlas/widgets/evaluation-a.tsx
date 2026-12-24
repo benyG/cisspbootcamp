@@ -197,11 +197,11 @@ function Robot() {
 const SOURCE = ["def rembourser(montant, hopital, urgence, plafond):", "    taux = 70", "    if hopital or urgence:", "        taux = 100", "    reste = montant * taux / 100", "    if reste > plafond:", "        reste = plafond", "    return reste - 2"];
 type Trial = { id: string; name: string; amount: number; hospital: boolean; urgent: boolean; cap: number; want: number };
 const TRIALS: Trial[] = [
-  { id: "A", name: "A. Hôpital, 50 €, plafond 40 €", amount: 50, hospital: true, urgent: false, cap: 40, want: 38 },
-  { id: "B", name: "B. En ville, 50 €, plafond 500 €", amount: 50, hospital: false, urgent: false, cap: 500, want: 33 },
-  { id: "C", name: "C. En ville et urgent, 50 €, plafond 500 €", amount: 50, hospital: false, urgent: true, cap: 500, want: 48 },
-  { id: "D", name: "D. En ville, 50 €, plafond 20 €", amount: 50, hospital: false, urgent: false, cap: 20, want: 18 },
-  { id: "E", name: "E. En ville, 1 €, plafond 500 €", amount: 1, hospital: false, urgent: false, cap: 500, want: 0 },
+  { id: "A", name: "A. Hôpital, 50 $, plafond 40 $", amount: 50, hospital: true, urgent: false, cap: 40, want: 38 },
+  { id: "B", name: "B. En ville, 50 $, plafond 500 $", amount: 50, hospital: false, urgent: false, cap: 500, want: 33 },
+  { id: "C", name: "C. En ville et urgent, 50 $, plafond 500 $", amount: 50, hospital: false, urgent: true, cap: 500, want: 48 },
+  { id: "D", name: "D. En ville, 50 $, plafond 20 $", amount: 50, hospital: false, urgent: false, cap: 20, want: 18 },
+  { id: "E", name: "E. En ville, 1 $, plafond 500 $", amount: 1, hospital: false, urgent: false, cap: 500, want: 0 },
 ];
 /** Runs the eight lines and says where it went. `or` stops at the first true condition, as Python does. */
 function run(t: Trial) {
@@ -217,7 +217,7 @@ function run(t: Trial) {
   lines.push(8);
   return { lines, conditions, branches: [`3=${full}`, `6=${over}`], path: `${full}/${over}`, result: Math.round((rest - 2) * 100) / 100 };
 }
-const euros = (v: number) => `${v.toLocaleString("fr-FR", { minimumFractionDigits: Number.isInteger(v) ? 0 : 2 }).replace("-", "−")} €`;
+const dollars = (v: number) => `${v.toLocaleString("fr-FR", { minimumFractionDigits: Number.isInteger(v) ? 0 : 2 }).replace("-", "−")} $`;
 
 function Couverture() {
   const [on, setOn] = useState<string[]>(["A"]);
@@ -229,9 +229,9 @@ function Couverture() {
   const full = [s, b, c, p].every((v) => v.done === v.total);
   const failed = runs.find((r) => r.result !== r.want);
   return (
-    <Box note="Le programme rembourse 70 % en ville, 100 % à l’hôpital ou en urgence, plafonne, puis retire un forfait de 2 €. La règle dit aussi : jamais moins de 0 €. « A ou B » s’arrête dès que A est vrai : la condition B n’est alors pas évaluée. La ligne « def » compte comme une instruction.">
+    <Box note="Le programme rembourse 70 % en ville, 100 % à l’hôpital ou en urgence, plafonne, puis retire un forfait de 2 $. La règle dit aussi : jamais moins de 0 $. « A ou B » s’arrête dès que A est vrai : la condition B n’est alors pas évaluée. La ligne « def » compte comme une instruction.">
       <div>{TRIALS.map((t) => { const r = run(t), ok = r.result === t.want, active = on.includes(t.id); return (
-        <div key={t.id}><Check label={t.name} checked={active} onChange={() => setOn(active ? on.filter((x) => x !== t.id) : [...on, t.id])} />{active && <small style={{ display: "block", marginLeft: 30, color: ok ? "#0d6d5b" : RED, fontWeight: 700 }}>{ok ? `✓ attendu ${euros(t.want)}, obtenu ${euros(r.result)}` : `✗ attendu ${euros(t.want)}, obtenu ${euros(r.result)}`}</small>}</div>
+        <div key={t.id}><Check label={t.name} checked={active} onChange={() => setOn(active ? on.filter((x) => x !== t.id) : [...on, t.id])} />{active && <small style={{ display: "block", marginLeft: 30, color: ok ? "#0d6d5b" : RED, fontWeight: 700 }}>{ok ? `✓ attendu ${dollars(t.want)}, obtenu ${dollars(r.result)}` : `✗ attendu ${dollars(t.want)}, obtenu ${dollars(r.result)}`}</small>}</div>
       ); })}</div>
       <ol style={{ fontFamily: MONO, fontSize: ".82rem", display: "grid", gap: 2 }} aria-label="Le programme, ligne par ligne">
         {SOURCE.map((code, i) => { const hit = lines.has(i + 1), n = i + 1; const half = (n === 3 || n === 6) && hit && new Set(runs.map((r) => r.branches[n === 3 ? 0 : 1])).size < 2; return (
@@ -240,7 +240,7 @@ function Couverture() {
       </ol>
       <Bars items={[bar("Instructions", "lignes exécutées", s), bar("Branches", "chaque « si », vrai puis faux", b), bar("Conditions", "hôpital, urgence, plafond : vraie puis fausse", c), bar("Chemins", "routes complètes, du début à la fin", p)]} />
       {runs.length === 0 ? <Read title="Aucun essai, aucune information." tone="bad">Cochez un premier essai.</Read>
-        : failed ? <Read title="Voilà le défaut : un remboursement négatif." tone="bad">{on.includes("B") ? "Cet essai passe par le même chemin que B. Il n’ajoute rien à la couverture, et c’est lui qui trouve l’erreur." : "Pour 1 €, l’adhérente devrait 1,30 €. C’est la valeur choisie qui le montre, pas le pourcentage."}</Read>
+        : failed ? <Read title="Voilà le défaut : un remboursement négatif." tone="bad">{on.includes("B") ? "Cet essai passe par le même chemin que B. Il n’ajoute rien à la couverture, et c’est lui qui trouve l’erreur." : "Pour 1 $, l’adhérente devrait 1,30 $. C’est la valeur choisie qui le montre, pas le pourcentage."}</Read>
         : full ? <Read title="100 % partout, et le défaut est toujours là." tone="warn">Tous les essais réussissent, tous les chemins sont parcourus. Essayez maintenant un tout petit montant.</Read>
         : s.done === 8 && b.done < 4 ? <Read title="Toutes les lignes, mais pas toutes les branches." tone="warn">Chaque ligne a tourné. Au moins une décision n’a pourtant jamais pris son autre issue : personne n’a vu ce qui se passe alors.</Read>
         : b.done === 4 && c.done < 6 ? <Read title="Toutes les branches, mais pas toutes les conditions." tone="warn">Une des conditions n’a pas encore eu ses deux valeurs. Regardez qui, de l’hôpital ou de l’urgence, n’a jamais décidé.</Read>
@@ -260,9 +260,9 @@ const GUARDS: { id: Guard; name: string }[] = [
   { id: "port", name: "Le port USB de la borne est fermé" },
 ];
 const DOORS: { id: string; name: string; act: string; by: Guard[]; pass: string }[] = [
-  { id: "ui", name: "Écran", act: "−50 € tapé dans la page", by: ["ecran", "serveur"], pass: "Le montant négatif est enregistré." },
-  { id: "api", name: "API", act: "−50 € envoyé sans la page", by: ["serveur"], pass: "La demande ne passe pas par l’écran : son contrôle ne sert à rien ici." },
-  { id: "net", name: "Réseau", act: "50 € changé en 80 € en route", by: ["tls"], pass: "80 € est un montant valable : le contrôle du serveur ne voit rien d’anormal." },
+  { id: "ui", name: "Écran", act: "−50 $ tapé dans la page", by: ["ecran", "serveur"], pass: "Le montant négatif est enregistré." },
+  { id: "api", name: "API", act: "−50 $ envoyé sans la page", by: ["serveur"], pass: "La demande ne passe pas par l’écran : son contrôle ne sert à rien ici." },
+  { id: "net", name: "Réseau", act: "50 $ changé en 80 $ en route", by: ["tls"], pass: "80 $ est un montant valable : le contrôle du serveur ne voit rien d’anormal." },
   { id: "usb", name: "Physique", act: "une clé USB sur la borne", by: ["port"], pass: "La borne accepte l’appareil. Aucun contrôle de l’application n’est concerné." },
 ];
 const STOP_AT: Record<Guard, number> = { ecran: 128, port: 128, tls: 194, serveur: 262 };

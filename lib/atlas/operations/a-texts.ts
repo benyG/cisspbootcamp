@@ -15,7 +15,7 @@ export const TEXTS: NotionText[] = [
       { title: "Protéger", text: "En ajout seul, sur un système que les administrateurs surveillés n’administrent pas." },
       { title: "Conserver, puis effacer", text: "Une durée décidée d’avance, selon la loi et le besoin. Ensuite, on supprime." },
     ] },
-    keep: ["Syslog historique : UDP 514, en clair, sans savoir si la ligne est arrivée. Syslog sur TLS : TCP 6514.", "Sans heure commune, on ne peut pas remettre les faits dans l’ordre.", "La CNIL recommande en général de garder les journaux entre six mois et un an. Plus long se justifie et s’écrit.", "Un journal ne contient ni mot de passe, ni jeton de session."],
+    keep: ["Syslog historique : UDP 514, en clair, sans savoir si la ligne est arrivée. Syslog sur TLS : TCP 6514.", "Sans heure commune, on ne peut pas remettre les faits dans l’ordre.", "La durée de conservation s’écrit d’avance : la politique, la loi du secteur, et le temps qu’il faut pour découvrir une intrusion.", "Un journal ne contient ni mot de passe, ni jeton de session."],
     trap: { belief: "Plus on garde de journaux, mieux on est protégé.", truth: "Un journal que personne n’exploite ne détecte rien, et il devient lui-même une donnée à protéger. On choisit d’abord les questions, puis les sources." },
     reflex: "Devant une question sur des journaux, cherchez ce qui manque : l’heure commune, la copie hors d’atteinte, ou la durée décidée.",
     question: { text: "Un administrateur est soupçonné d’avoir effacé des traces sur un serveur qu’il gère. Quelle mesure aurait le mieux protégé l’enquête ?", options: ["Des journaux locaux plus grands, conservés un an sur le serveur", "Une relecture mensuelle des journaux par cet administrateur", "Un envoi immédiat vers un système qu’il n’administre pas", "Un chiffrement du disque où le serveur écrit ses journaux"], answer: 2, why: "Il a tous les droits sur le serveur : ce qui reste dessus peut être modifié, même gardé longtemps, même chiffré. La copie partie ailleurs lui échappe." },
@@ -216,7 +216,7 @@ export const TEXTS: NotionText[] = [
   },
   {
     id: "services-surveillance", room: "pieges", name: "Confier la surveillance", en: "Third-party security services (MSSP, MDR)",
-    objective: "7.7", alias: ["MSSP", "MDR", "SOC externalisé", "managed security service provider", "outsourcing", "infogérance", "SLA", "RACI", "PDIS", "PRIS", "DDoS scrubbing"],
+    objective: "7.7", alias: ["MSSP", "MDR", "SOC externalisé", "managed security service provider", "outsourcing", "infogérance", "SLA", "RACI", "BAA", "business associate", "DDoS scrubbing"],
     short: "On confie l’écran à quelqu’un d’autre. La responsabilité, elle, reste à la maison.",
     scene: "Une société de gardiennage surveille l’immeuble la nuit. Si elle rate un cambriolage, les adhérents ne se tournent pas vers elle : ils se tournent vers Nadège.",
     diagram: { kind: "exchange", actors: [{ id: "p", name: "Prestataire", icon: "server" }, { id: "o", name: "Oumar, veille", icon: "person" }, { id: "d", name: "Nadège, direction", icon: "badge" }], steps: [

@@ -1,7 +1,7 @@
 import type { Details } from "../types";
 
 const NIST_160 = { name: "NIST SP 800-160 vol. 1 rév. 1", url: "https://csrc.nist.gov/pubs/sp/800/160/v1/r1/final" };
-const ANSSI_HOMOLOGATION = { name: "ANSSI, l’homologation de sécurité des systèmes d’information", url: "https://messervices.cyber.gouv.fr/guides/lhomologation-de-securite-des-systemes-dinformation" };
+const NIST_37 = { name: "NIST SP 800-37 rév. 2", url: "https://csrc.nist.gov/pubs/sp/800/37/r2/final" };
 
 /** "Allons dans les détails" for the drawing table and the room of models. */
 export const DETAILS: Record<string, Details> = {
@@ -11,7 +11,7 @@ export const DETAILS: Record<string, Details> = {
       { title: "La cause commune", text: "Même compte administrateur, même annuaire, même éditeur, même salle : autant de façons de perdre plusieurs couches d’un coup. On cherche ce que les barrières partagent, et l’on sort au moins la supervision et les sauvegardes de ce lot." },
       { title: "La diversité a un prix", text: "Deux marques de pare-feu évitent une faille commune. Elles demandent aussi deux savoir-faire, deux consoles et deux politiques à garder cohérentes. Une règle mal écrite est souvent plus probable qu’une faille du produit : la diversité se justifie au cas par cas." },
       { title: "Une couche qui cède doit se voir", text: "Une barrière arrière peut masquer la panne d’une barrière avant : rien ne casse, donc personne ne regarde. Le NIST signale ce danger. Chaque couche doit produire une trace, et quelqu’un doit la lire." },
-      { title: "Avant, pendant, après", text: "L’ANSSI pose quatre piliers : gouvernance, protection, défense, résilience. Les mesures sont techniques, organisationnelles et physiques. Une liste faite seulement de protections est incomplète. À l’examen : préventif, détectif, correctif, et aussi dissuasif, compensatoire, restauration, directif." },
+      { title: "Trois natures, plusieurs moments", text: "Les mesures sont administratives, techniques et physiques. La règle de sécurité de HIPAA les range ainsi : 45 CFR 164.308, 164.310 et 164.312. Elles agissent aussi à des moments différents, et une liste faite seulement de protections est incomplète. À l’examen : préventif, détectif, correctif, et aussi dissuasif, compensatoire, restauration, directif." },
     ],
     specimen: { title: "La même attaque, vue par cinq couches (journaux simplifiés)", lines: [
       { code: "09:02 mail   from=facturation@fournisseur.example att=facture.zip verdict=clean", note: "Première couche : le filtre ne connaît pas ce fichier. Un verdict « clean » veut dire « rien trouvé », pas « sans danger »." },
@@ -21,7 +21,7 @@ export const DETAILS: Record<string, Details> = {
       { code: "09:07 siem   rule=poste-vers-serveurs-smb severity=high host=PC-COMPTA-07", note: "Cinquième couche : deux blocages en une minute deviennent une alerte. C’est elle qui fait agir quelqu’un." },
     ] },
     further: [
-      { name: "ANSSI, les essentiels : défense en profondeur", url: "https://messervices.cyber.gouv.fr/guides/essentiels-defense-profondeur", why: "La méthode de 2026 et un exemple complet contre un rançongiciel." },
+      { name: "Centre canadien, défense en profondeur dans le nuage (ITSP.50.104)", url: "https://www.cyber.gc.ca/fr/orientation/guide-sur-la-defense-en-profondeur-pour-les-services-fondes-sur-linfonuagique-itsp50104", why: "En français : le même principe, couche par couche, pour des services en ligne." },
       { ...NIST_160, why: "L’annexe E : la défense en profondeur parmi les autres principes de conception, et ses limites." },
       { name: "NIST, glossaire", url: "https://csrc.nist.gov/glossary/term/defense_in_depth", why: "Les définitions officielles, avec leurs sources." },
     ],
@@ -29,7 +29,7 @@ export const DETAILS: Record<string, Details> = {
   "echec-sur": {
     points: [
       { title: "Un mot, deux sens opposés", text: "La RFC 4949 donne deux sens à « fail-safe » : garder l’état protégé, ou éviter les dommages, aux personnes aussi. À l’examen, regardez l’objet. Pour une porte, fail safe rejoint fail open : on sort. Pour un logiciel, beaucoup de manuels rangent fail safe avec fail closed : on bloque. Et les « fail-safe defaults » de Saltzer et Schroeder (1975), c’est l’interdiction par défaut." },
-      { title: "Côté serrures", text: "Les deux mots décrivent l’entrée. Sans courant, une gâche électrique « fail secure » reste verrouillée, une « fail safe » se libère. Une ventouse tient par le courant : elle est donc fail safe, et lâche quand l’alimentation, batterie comprise, s’arrête. La sortie se règle à part : poignée mécanique ou, avec une ventouse, commande de déverrouillage. En France, une porte verrouillée s’ouvre de l’intérieur sans clé." },
+      { title: "Côté serrures", text: "Les deux mots décrivent l’entrée. Sans courant, une gâche électrique « fail secure » reste verrouillée, une « fail safe » se libère. Une ventouse tient par le courant : elle est donc fail safe, et lâche quand l’alimentation, batterie comprise, s’arrête. La sortie se règle à part : poignée mécanique ou, avec une ventouse, commande de déverrouillage. L’OSHA veut qu’une issue s’ouvre de l’intérieur, sans clé ni outil." },
       { title: "Côté réseau", text: "Un IPS posé sur le câble peut avoir un contournement matériel : en panne, il laisse passer (fail open). On garde le service et on perd la protection. Un pare-feu fait d’ordinaire l’inverse. Pour un hôpital ou un site de vente, ce choix se décide avec le métier, par écrit." },
       { title: "Côté code", text: "Une exception non prévue est un état de panne. L’OWASP lui a donné une place dans son Top 10 de 2025 (A10). Le bon réflexe : partir de « non », ne passer à « oui » que sur une réponse claire, et annuler toute l’opération si une étape échoue." },
       { title: "Des réglages d’usine sûrs", text: "Sûr par défaut : pas de mot de passe commun à tous les appareils, services inutiles éteints, journal actif, chiffrement en place. Le client peut ouvrir ensuite, en connaissance de cause. L’effort revient au fabricant, pas à chaque acheteur." },
@@ -44,16 +44,16 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "RFC 4949, glossaire de la sécurité d’Internet", url: "https://www.rfc-editor.org/rfc/rfc4949", why: "Les définitions de fail-safe, fail-secure et fail-soft, et l’avertissement sur le premier." },
       { name: "NIH, Fail Safe vs. Fail Secure Electronic Locksets", url: "https://orf.od.nih.gov/technicalresources/documents/technical%20bulletins/20tb/fail%20safe%20vs.%20fail%20secure%20electronic%20locksets%20june%202020%20-%20technical%20bulletin%20updated_508.pdf", why: "Deux pages sur les gâches, les serrures et les ventouses : ce que chacune fait sans courant." },
-      { name: "Code du travail, article R4227-6", url: "https://code.travail.gouv.fr/code-du-travail/r4227-6", why: "La règle française pour les sorties : manœuvre simple, de l’intérieur, sans clé." },
+      { name: "OSHA, 29 CFR 1910.36", url: "https://www.law.cornell.edu/cfr/text/29/1910.36", why: "La règle américaine pour les issues : ouvrables de l’intérieur en tout temps, sans clé, outil ni savoir particulier. Le code NFPA 101 traite le même sujet." },
     ],
   },
   "confiance-zero": {
     points: [
       { title: "Sept principes, en bref", text: "Le NIST (SP 800-207) demande : tout est une ressource, tout échange est protégé même en interne, l’accès vaut pour une session, la règle est dynamique, l’état des appareils est mesuré, authentification et autorisation passent avant tout accès, et l’on collecte de quoi améliorer les règles." },
-      { title: "Un signal faux donne un accès faux", text: "La décision vaut ce que valent ses entrées. Un inventaire incomplet ou un appareil personnel qui se déclare « à jour » suffisent à la fausser. L’ANSSI conseille de ne bâtir la règle que sur des attributs que l’on sait tenir à jour." },
+      { title: "Un signal faux donne un accès faux", text: "La décision vaut ce que valent ses entrées. Un inventaire incomplet ou un appareil personnel qui se déclare « à jour » suffisent à la fausser. Ne bâtissez la règle que sur des attributs que vous savez tenir à jour." },
       { title: "Une nouvelle pièce critique", text: "Le point de décision concentre le pouvoir. S’il tombe, les accès s’arrêtent. S’il est compromis, tout peut s’ouvrir. On le double, on le surveille et on prévoit une procédure de secours. La confiance n’a pas disparu : elle a été déplacée et réduite." },
       { title: "Les vieilles applications", text: "Certaines ne connaissent que le mot de passe local ou l’adresse IP. On place devant elles une passerelle qui vérifie, puis on ferme tout autre chemin. Si un accès direct subsiste, la passerelle ne protège rien." },
-      { title: "Ce qu’elle n’arrête pas", text: "Une personne autorisée, sur un appareil sain, qui abuse d’un droit légitime. La détection et la séparation des tâches restent nécessaires. L’ANSSI présente ce modèle comme un complément de la défense du périmètre, à déployer par étapes." },
+      { title: "Ce qu’elle n’arrête pas", text: "Une personne autorisée, sur un appareil sain, qui abuse d’un droit légitime. La détection et la séparation des tâches restent nécessaires. Le NIST prévoit une migration par étapes, et une longue période où ce modèle vit à côté de la défense du périmètre." },
     ],
     specimen: { title: "Une matinée d’Awa, dans le journal des décisions", lines: [
       { code: "08:58 user=awa app=dossiers net=interne device=? decision=deny reason=device_unknown", note: "Elle est au bureau, sur le réseau interne. Cela ne suffit pas : l’appareil n’est pas dans l’inventaire." },
@@ -65,7 +65,7 @@ export const DETAILS: Record<string, Details> = {
     ] },
     further: [
       { name: "NIST SP 800-207", url: "https://csrc.nist.gov/pubs/sp/800/207/final", why: "La définition, les sept principes et les façons de migrer." },
-      { name: "ANSSI, les essentiels : modèle Zero Trust", url: "https://messervices.cyber.gouv.fr/guides/modele-zero-trust", why: "La position française en deux pages : une transformation progressive, pas un produit." },
+      { name: "Centre canadien, modèle à vérification systématique (ITSAP.10.008)", url: "https://www.cyber.gc.ca/fr/orientation/modele-verification-systematique-ou-architecture-zero-confiance-itsap10008", why: "En français et en peu de pages : le principe et les cinq piliers. Un cadre, pas un produit." },
       { name: "CISA, page Zero Trust", url: "https://www.cisa.gov/topics/cybersecurity-best-practices/zero-trust", why: "Des guides récents, sur la microsegmentation ou les systèmes industriels. On y trouve aussi le modèle de maturité." },
     ],
   },
@@ -93,32 +93,32 @@ export const DETAILS: Record<string, Details> = {
   },
   "vie-privee-conception": {
     points: [
-      { title: "Ce que dit l’article 25 du RGPD", text: "Dès la conception : des mesures comme la pseudonymisation, choisies selon l’état de l’art, le coût et le risque. Par défaut : seules les données nécessaires. Cela vise la quantité collectée, l’étendue du traitement, la durée de conservation et le nombre de personnes qui y accèdent." },
-      { title: "Quand l’AIPD devient obligatoire", text: "Quand le traitement peut créer un risque élevé pour les personnes. La CNIL publie une liste. Hors liste, deux critères sur neuf la rendent en principe nécessaire : données sensibles, grande échelle, personnes vulnérables, croisement, surveillance, usage innovant..." },
-      { title: "Qui fait quoi", text: "Le responsable de traitement mène l’AIPD et en répond. Le délégué à la protection des données (DPO) conseille et vérifie. Le sous-traitant aide. Si le risque reste élevé malgré les mesures, on consulte la CNIL avant de lancer. Elle a huit semaines pour répondre, plus six si le cas est complexe." },
+      { title: "Protégé par défaut, concrètement", text: "Le deuxième principe vise la personne qui ne règle rien. Quatre choses se fixent d’avance : la quantité de données collectées, leur usage, leur durée de garde et le nombre de personnes qui y accèdent. Au Québec, c’est aussi une règle : les paramètres d’un service offert au public doivent assurer, par défaut, le plus haut niveau de confidentialité (Loi 25, art. 9.1)." },
+      { title: "Quand faire l’analyse d’impact", text: "Le plus tôt possible, avant de fixer les plans. Les agences fédérales américaines y sont tenues pour leurs nouveaux systèmes (E-Government Act de 2002, section 208). Ailleurs, c’est souvent une bonne pratique. Au Québec, une ÉFVP est exigée pour tout projet de système qui touche des renseignements personnels (art. 3.3). Elle est proportionnée à leur sensibilité." },
+      { title: "Qui fait quoi", text: "L’équipe du projet mène l’analyse. Le responsable de la vie privée conseille et vérifie : HIPAA demande à la mutuelle d’en nommer un (privacy official, 45 CFR 164.530). Au Québec, il est consulté dès le début du projet. Le prestataire décrit sa partie. La direction décide du risque qui reste." },
       { title: "Un risque vu depuis la personne", text: "Une analyse de risque classique mesure la perte de l’entreprise. Ici, la gravité se mesure pour l’adhérent : honte, discrimination, perte d’un emploi. Une fuite peut être bénigne pour les comptes et grave pour lui." },
       { title: "« Tout le monde gagne »", text: "Le quatrième principe écarte l’idée qu’il faut choisir entre vie privée et sécurité. Exemple : prouver que l’on a plus de 18 ans sans donner sa date de naissance. Le service a sa réponse, et la donnée n’existe pas chez lui. Le programme de 2027 cite ces techniques : privacy-enhancing technologies (PET)." },
     ],
-    specimen: { title: "Cinq lignes de l’AIPD de « Tamarin Marche »", lines: [
+    specimen: { title: "Six lignes de l’analyse d’impact (PIA) de « Tamarin Marche »", lines: [
       { code: "Finalité        : remise annuelle si 6 000 pas par jour en moyenne", note: "Un but précis. « Améliorer nos services » ne permettrait de juger aucune donnée." },
       { code: "Donnée écartée  : position GPS (sans utilité pour la finalité)", note: "La décision de ne pas collecter est écrite elle aussi. Elle servira le jour où quelqu’un voudra la rajouter." },
       { code: "Donnée envoyée  : objectif atteint, oui ou non, une fois par an", note: "Le calcul se fait dans le téléphone. La mutuelle ne reçoit pas le détail des journées." },
       { code: "Risque R3       : un employeur déduit un état de santé ; gravité 3/4", note: "L’événement redouté, vu par l’adhérent. Même une absence de remise peut parler." },
       { code: "Mesure pour R3  : aucun partage avec l’employeur, accès limité à 4 personnes", note: "La mesure répond à ce risque précis. On réévalue ensuite la vraisemblance." },
-      { code: "Révision        : à chaque nouvelle donnée, sinon chaque année", note: "L’AIPD suit la vie du traitement. Un ajout discret dans une mise à jour doit la rouvrir." },
+      { code: "Révision        : à chaque nouvelle donnée, sinon chaque année", note: "L’analyse suit la vie de l’application. Un ajout discret dans une mise à jour doit la rouvrir." },
     ] },
     further: [
-      { name: "CNIL, ce qu’il faut savoir sur l’AIPD", url: "https://www.cnil.fr/fr/ce-quil-faut-savoir-sur-lanalyse-dimpact-relative-la-protection-des-donnees-aipd", why: "Les neuf critères, les acteurs, le contenu minimal et les cas de consultation." },
-      { name: "CEPD, lignes directrices 4/2019", url: "https://www.edpb.europa.eu/documents/guidelines/guidelines-42019-on-article-25-data-protection-by-design-and-by-default_en", why: "L’article 25 expliqué par les autorités européennes. Le texte existe en français." },
+      { name: "NIST Privacy Framework", url: "https://www.nist.gov/privacy-framework", why: "Un cadre volontaire pour relier les choix de conception au risque pour les personnes." },
+      { name: "LégisQuébec, Loi sur le secteur privé (P-39.1)", url: "https://www.legisquebec.gouv.qc.ca/fr/document/lc/p-39.1", why: "En français : les articles 3.3 (évaluation avant un projet) et 9.1 (réglages par défaut)." },
       { name: "IPC Ontario, Privacy by Design", url: "https://www.ipc.on.ca/sites/default/files/legacy/2018/01/pbd-1.pdf", why: "Les sept principes, par l’autorité où ils sont nés." },
     ],
   },
   "responsabilite-partagee": {
     points: [
-      { title: "Déléguer n’est pas transférer", text: "Le fournisseur exécute (responsibility). La direction répond devant les adhérents et le régulateur (accountability). En droit européen, le client reste en général responsable de traitement, et le fournisseur sous-traitant, avec ses propres obligations." },
+      { title: "Déléguer n’est pas transférer", text: "Le fournisseur exécute (responsibility). La direction répond devant les adhérents et le régulateur (accountability). Pour des données de santé, HIPAA fait du fournisseur un associé d’affaires (business associate) : il a ses propres obligations, et un contrat écrit, le BAA, est exigé. La mutuelle reste responsable de ses données." },
       { title: "La zone grise du PaaS", text: "Les tableaux ne disent pas tous la même chose. Microsoft indique « partagé » pour l’application et le réseau en PaaS : vous écrivez le code et ses réglages, il fournit le moteur qui l’exécute. L’examen attend : au client son application et ses données, au fournisseur le système et la plateforme. Lisez le contrat, pas seulement le schéma." },
       { title: "Les contrôles que l’on vous laisse", text: "Un rapport SOC 2 liste souvent des contrôles attendus du client (CUEC) : activer le second facteur, retirer les comptes, relire les journaux. Si vous ne les faites pas, la conclusion du rapport ne vaut pas pour votre cas." },
-      { title: "Des fournisseurs derrière le fournisseur", text: "Un logiciel en ligne repose souvent sur un autre cloud. Demandez la liste des sous-traitants, le préavis de changement, le lieu des données et le délai d’alerte en cas d’incident. Un trou entre deux contrats est un risque pour vous." },
+      { title: "Des fournisseurs derrière le fournisseur", text: "Un logiciel en ligne repose souvent sur un autre cloud. Demandez la liste de ses propres prestataires, le préavis de changement, le lieu des données et le délai d’alerte en cas d’incident. Un trou entre deux contrats est un risque pour vous." },
       { title: "Le crédit ne paie pas la perte", text: "Un engagement de service (SLA) manqué donne le plus souvent un avoir sur facture, sans rapport avec le dommage subi. La reprise d’activité, l’export des données et la sortie du contrat se préparent de votre côté." },
     ],
     specimen: { title: "Un réglage qui revient au client : le partage public d’un espace S3", lines: [
@@ -131,7 +131,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "Microsoft, responsabilité partagée dans le cloud", url: "https://learn.microsoft.com/fr-fr/azure/security/fundamentals/shared-responsibility", why: "Un tableau couche par couche, en français, avec les cases partagées." },
       { name: "NIST SP 800-145", url: "https://csrc.nist.gov/pubs/sp/800/145/final", why: "La définition d’IaaS, PaaS et SaaS, par ce que le client contrôle." },
-      { name: "ANSSI, héberger un système sensible dans le cloud", url: "https://messervices.cyber.gouv.fr/guides/recommandations-pour-lhebergement-des-si-sensibles-dans-le-cloud", why: "Quel type d’offre choisir selon la sensibilité du système." },
+      { name: "Centre canadien, gestion des risques infonuagiques (ITSM.50.062)", url: "https://www.cyber.gc.ca/fr/orientation/gestion-des-risques-lies-la-securite-infonuagique-itsm50062", why: "En français : choisir un modèle de service selon la sensibilité des données, et savoir ce qui reste à votre charge." },
     ],
   },
   "cycle-systeme": {
@@ -139,7 +139,7 @@ export const DETAILS: Record<string, Details> = {
       { title: "Des processus, pas un calendrier", text: "ISO/IEC/IEEE 15288, révisée en 2023, décrit des processus que l’on applique plusieurs fois, en parallèle, et à chaque sous-système. Elle n’impose ni cascade ni agile. L’examen garde un ordre logique : connaissez-le, sans croire qu’on ne revient jamais en arrière." },
       { title: "Une exigence se vérifie", text: "« Le système doit être sûr » ne se teste pas. « Une session s’éteint après 15 minutes sans action » se teste. Chaque exigence a un numéro, une origine, une méthode de preuve : inspection, analyse, démonstration ou essai." },
       { title: "La matrice de traçabilité", text: "Elle relie besoin, exigence, élément de conception, essai et résultat. Une exigence sans essai n’est pas prouvée. Un élément sans exigence est peut-être inutile, donc une surface d’attaque offerte." },
-      { title: "La porte avant la production", text: "Un dirigeant autorise la mise en service en connaissant le risque restant : authorization to operate aux États-Unis, homologation en France. L’accord a une durée ou une condition. Un changement important le remet en question." },
+      { title: "La porte avant la production", text: "Un dirigeant autorise la mise en service en connaissant le risque restant : c’est l’authorization to operate (ATO). Le mot vient des agences fédérales (FISMA, NIST SP 800-37). Une entreprise prend la même décision. L’accord a une durée ou une condition. Un changement important le remet en question." },
       { title: "Bien finir", text: "Le retrait oublie souvent ce qui n’est pas une machine : comptes de service, clés, certificats, noms DNS, flux ouverts dans le pare-feu, contrats, copies de sauvegarde. Un nom DNS qui pointe encore vers un service rendu peut être repris par un autre." },
     ],
     specimen: { title: "Une exigence suivie du besoin au retrait", lines: [
@@ -152,8 +152,8 @@ export const DETAILS: Record<string, Details> = {
     ] },
     further: [
       { ...NIST_160, why: "La sécurité ajoutée à chaque processus d’ingénierie des systèmes, sur la base d’ISO 15288." },
-      { ...ANSSI_HOMOLOGATION, why: "Le guide de l’ANSSI et de la DINUM pour l’accord avant mise en service." },
-      { name: "NIST SP 800-37 rév. 2", url: "https://csrc.nist.gov/pubs/sp/800/37/r2/final", why: "Le cadre RMF : sept étapes, dont l’autorisation et la surveillance continue." },
+      { name: "NIST, glossaire : authorization to operate", url: "https://csrc.nist.gov/glossary/term/authorization_to_operate", why: "La définition officielle : une décision de la direction, qui accepte le risque de façon explicite." },
+      { ...NIST_37, why: "Le cadre RMF : sept étapes, dont l’autorisation et la surveillance continue." },
     ],
   },
   "bell-lapadula": {
@@ -174,7 +174,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "Bell et LaPadula, 1976 (NIST, textes fondateurs)", url: "https://csrc.nist.gov/files/pubs/conference/1998/10/08/proceedings-of-the-21st-nissc-1998/final/docs/early-cs-papers/bell76.pdf", why: "Le rapport d’origine. Le scénario du programme piégé est aux pages 16 et 17 du rapport." },
       { name: "SELinux, politique de référence (mls)", url: "https://github.com/SELinuxProject/refpolicy/blob/main/policy/mls", why: "Les contraintes complètes, telles qu’un système réel les applique." },
-      { name: "ANSSI, interconnexions multiniveaux", url: "https://messervices.cyber.gouv.fr/guides/recommandations-pour-les-architectures-des-interconnexions-multiniveaux", why: "La même question entre deux réseaux : faire monter une donnée, sans que rien ne descende." },
+      { name: "NIST, glossaire : cross domain solution", url: "https://csrc.nist.gov/glossary/term/cross_domain_solution", why: "La même question entre deux réseaux de niveaux différents : ce qui contrôle le passage d’une donnée." },
     ],
   },
   biba: {
@@ -238,7 +238,7 @@ export const DETAILS: Record<string, Details> = {
     ] },
     further: [
       { name: "R. Sandhu, un modèle en treillis de la muraille (1992)", url: "https://www.profsandhu.com/confrnc/ncsc/b92cwall.pdf", why: "Les règles d’origine, leur critique et la distinction entre utilisateur et session." },
-      { name: "Règlement européen sur les abus de marché, article 9", url: "https://eur-lex.europa.eu/legal-content/FR/TXT/?uri=CELEX:32014R0596", why: "En français : les barrières internes reconnues par le droit financier." },
+      { name: "Securities Exchange Act, 15 USC 78o(g)", url: "https://www.law.cornell.edu/uscode/text/15/78o", why: "Le paragraphe (g) : un courtier doit tenir des procédures écrites contre l’usage abusif d’informations non publiques. C’est l’ancrage légal du mur." },
       { name: "Brewer-Nash Scrutinised, arXiv 2405.12187", url: "https://arxiv.org/abs/2405.12187", why: "Étude de 2024 : le droit d’écrire peut se perdre en route, ce que le texte d’origine précisait mal." },
     ],
   },
@@ -247,8 +247,8 @@ export const DETAILS: Record<string, Details> = {
       { title: "Fonctions et assurance", text: "Deux listes distinctes. Les exigences fonctionnelles (SFR) disent ce que le produit fait : authentifier, journaliser, chiffrer. Les exigences d’assurance (SAR) disent comment on l’a vérifié. L’EAL n’est qu’un paquet tout prêt de la seconde liste." },
       { title: "Les sept paliers", text: "1 testé fonctionnellement ; 2 testé structurellement ; 3 testé et vérifié avec méthode ; 4 conçu, testé et revu avec méthode ; 5 semi-formellement conçu et testé ; 6 conception vérifiée semi-formellement ; 7 conception vérifiée formellement. Au-delà d’EAL4, adapter un produit déjà existant devient rarement rentable." },
       { title: "Le « + » et les petites lignes", text: "EAL4+ signifie : EAL4 augmenté de composants précis, à lire un par un. Le certificat suppose aussi un environnement : local fermé, administrateurs formés, configuration du guide. Ailleurs, ou après une mise à jour, il ne dit plus la même chose." },
-      { title: "Qui reconnaît quoi", text: "Au plan mondial, l’accord CCRA reconnaît les certificats jusqu’à EAL2, ou jusqu’à EAL4 s’ils suivent un profil collaboratif (cPP). En Europe, le schéma EUCC s’applique depuis février 2025 et remplace les schémas nationaux. Il a deux niveaux, « substantiel » et « élevé », selon la profondeur de l’analyse de vulnérabilités (AVA_VAN)." },
-      { title: "Certifier, accréditer, homologuer", text: "Certification : évaluation technique. Accréditation : acceptation formelle par la direction. Le NIST dit aujourd’hui « authorization », la France « homologation ». Ne confondez pas avec l’accréditation d’un laboratoire. Les ancêtres : le TCSEC américain (Orange Book), centré sur la confidentialité, et l’ITSEC européen, qui note à part fonctions et assurance." },
+      { title: "Qui reconnaît quoi", text: "L’accord mondial CCRA reconnaît les certificats jusqu’à EAL2, ou jusqu’à EAL4 s’ils suivent un profil collaboratif (cPP). Aux États-Unis, le NIAP pilote les évaluations. Ses profils exigent une conformité exacte, sans palier EAL au choix du vendeur. D’autres programmes ont un autre objet : CMVP (FIPS 140-3) pour les modules cryptographiques, FedRAMP pour le nuage des agences fédérales." },
+      { title: "Certifier, accréditer, autoriser", text: "Certification : évaluation technique. Accréditation : acceptation formelle par la direction. Le NIST dit aujourd’hui « authorization », et l’accord s’appelle ATO. Ne confondez pas avec l’accréditation d’un laboratoire. Avant les critères communs : le TCSEC américain (Orange Book), centré sur la confidentialité, puis l’ITSEC, qui notait à part fonctions et assurance." },
     ],
     specimen: { title: "Lire une cible de sécurité (produit fictif)", lines: [
       { code: "TOE: Tamarin Gate 4.2, build 1187", note: "Le produit évalué, à la version près. La 4.3 n’est pas couverte sans maintien ou nouvelle évaluation." },
@@ -260,8 +260,8 @@ export const DETAILS: Record<string, Details> = {
     ] },
     further: [
       { name: "Portail des Critères communs", url: "https://www.commoncriteriaportal.org/cc/index.cfm", why: "Les textes de CC:2022, dont la partie 5 qui définit les EAL, et les règles de transition." },
-      { name: "ENISA, schéma européen EUCC", url: "https://certification.enisa.europa.eu/certification-library/eucc-certification-scheme_en", why: "Le règlement, ses amendements et les documents d’état de l’art." },
-      { ...ANSSI_HOMOLOGATION, why: "L’autre moitié du sujet : la décision de la direction, en français." },
+      { name: "NIAP", url: "https://www.niap-ccevs.org/", why: "Le programme américain : profils de protection approuvés et liste des produits évalués." },
+      { ...NIST_37, why: "L’autre moitié du sujet : la décision de la direction, avant la mise en service." },
     ],
   },
   "noyau-confiance": {
@@ -284,7 +284,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "NIST, glossaire : reference monitor", url: "https://csrc.nist.gov/glossary/term/reference_monitor", why: "Les trois exigences, dans leur formulation actuelle." },
       { name: "Noyau Linux, Kernel Self-Protection", url: "https://docs.kernel.org/security/self-protection.html", why: "Comment un noyau se protège lui-même : mémoire, adresses, surface d’attaque." },
-      { name: "ANSSI, sécurité d’un système GNU/Linux", url: "https://messervices.cyber.gouv.fr/guides/recommandations-de-securite-relatives-un-systeme-gnulinux", why: "Les réglages à appliquer, classés par niveau d’exigence." },
+      { name: "NIST SP 800-123", url: "https://csrc.nist.gov/pubs/sp/800/123/final", why: "Durcir le système d’un serveur, étape par étape. Le guide date de 2008, sa méthode tient." },
     ],
   },
   "tpm-hsm": {

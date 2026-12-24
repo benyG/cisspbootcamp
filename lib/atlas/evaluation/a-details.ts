@@ -2,19 +2,19 @@ import type { Details } from "../types";
 
 /** Domain 6, "Allons dans les détails". Rooms: programme, essais, relecture. */
 
-const HYGIENE = { name: "ANSSI, guide d’hygiène informatique", url: "https://messervices.cyber.gouv.fr/guides/guide-dhygiene-informatique" };
+const HIPAA_308 = { name: "HIPAA, 45 CFR 164.308 (en anglais)", url: "https://www.law.cornell.edu/cfr/text/45/164.308" };
 const NIST_53A = { name: "NIST SP 800-53A Rev. 5", url: "https://csrc.nist.gov/pubs/sp/800/53/a/r5/final" };
 const NIST_115 = { name: "NIST SP 800-115", url: "https://csrc.nist.gov/pubs/sp/800/115/final" };
 const ATTACK = { name: "MITRE ATT&CK", url: "https://attack.mitre.org/" };
-const ANSSI_LOGS = { name: "ANSSI, architecture d’un système de journalisation", url: "https://messervices.cyber.gouv.fr/guides/recommandations-de-securite-pour-larchitecture-dun-systeme-de-journalisation" };
-const CNIL_TESTS = { name: "CNIL, tester vos applications", url: "https://www.cnil.fr/fr/tester-vos-applications" };
+const CCCS_LOGS = { name: "Centre canadien pour la cybersécurité, journalisation (ITSAP.80.085)", url: "https://www.cyber.gc.ca/fr/orientation/journalisation-surveillance-securite-reseau-itsap80085" };
+const SSDF = { name: "NIST SP 800-218 (SSDF)", url: "https://csrc.nist.gov/pubs/sp/800/218/final" };
 
 export const DETAILS: Record<string, Details> = {
   "strategie-evaluation": {
     points: [
       { title: "Trois méthodes, une même fiche", text: "Le NIST (SP 800-53A) range tout contrôle sous trois verbes. Examiner : lire un document, un réglage, une liste. Interroger : demander à ceux qui font. Tester : faire fonctionner et observer. Chacune se règle en profondeur (jusqu’où l’on creuse) et en couverture (combien d’objets). Plus on monte, plus la confiance augmente, et le coût aussi." },
       { title: "Le mot « test » n’a pas partout le même rang", text: "Pour le NIST, l’évaluation est l’ensemble, et le test une de ses trois méthodes. Le langage courant met souvent les trois mots côte à côte. À l’examen, repérez l’indice : regard indépendant, critères et rapport destiné à d’autres désignent l’audit. Un résultat réussi ou échoué désigne le test." },
-      { title: "Des rythmes imposés", text: "PCI DSS 4.0.1 demande des scans internes et externes au moins tous les trois mois, et un test d’intrusion au moins tous les douze mois. Les deux se refont après un changement important. DORA (article 26) prévoit, pour les entités financières désignées, un test d’intrusion fondé sur la menace au moins tous les trois ans, sauf autre rythme demandé par l’autorité. L’ANSSI conseille un audit au moins annuel." },
+      { title: "Des rythmes imposés", text: "PCI DSS 4.0.1, un contrat, demande des scans internes et externes au moins tous les trois mois, et un test d’intrusion au moins tous les douze mois. Les deux se refont après un changement important. HIPAA demande une évaluation périodique, sans donner de chiffre. À New York, le NYDFS impose aux assureurs sous licence un test d’intrusion au moins une fois par an." },
       { title: "L’indépendance a des degrés", text: "Un collègue d’une autre équipe est déjà plus neutre que l’auteur. L’audit interne gagne à rendre compte au comité d’audit ou au conseil, pas au directeur informatique qu’il contrôle. Un cabinet externe reste payé par son client : on change d’équipe de temps en temps, et l’on déclare les liens d’intérêt." },
       { title: "Un échantillon ne dit pas tout", text: "Si 10 % des dossiers d’une grande population sont en défaut, en tirer 25 au hasard laisse encore environ 7 % de chances de n’en voir aucun (0,9 puissance 25). On tire donc au sort, on note la taille et la méthode. On n’écrit pas « tout est conforme », mais « aucun écart sur 25 »." },
       { title: "Tester une fois, servir plusieurs fois", text: "Une même preuve peut répondre à l’ISO 27001, à un client et à une politique interne. On dresse une table des exigences et des contrôles, puis on collecte une seule fois. Cela évite de demander quatre fois la même capture à Paul, et fait voir les exigences que personne ne vérifie." },
@@ -29,7 +29,7 @@ export const DETAILS: Record<string, Details> = {
       { code: "ÉVALUATEUR  Samuel, sans rôle dans la gestion des comptes", note: "L’indépendance s’écrit. Le lecteur sait pourquoi il peut croire cette fiche." },
     ] },
     further: [
-      { ...HYGIENE, why: "La mesure 38 demande des audits réguliers, au moins une fois par an, suivis d’un plan d’actions." },
+      { ...HIPAA_308, why: "Le point (a)(8) : une évaluation périodique, technique et non technique, refaite quand l’environnement change." },
       { ...NIST_53A, why: "Examiner, interroger, tester : une procédure prête pour chaque contrôle du catalogue 800-53." },
       { ...NIST_115, why: "Bâtir une politique d’évaluation technique, choisir les méthodes, organiser les rôles." },
     ],
@@ -48,7 +48,7 @@ export const DETAILS: Record<string, Details> = {
       { code: "DEHORS       203.0.113.20 : machine du partenaire, pas d'accord écrit", note: "L’adresse est dans la plage, mais la machine n’est pas à nous. L’exception se note avec sa raison." },
       { code: "INTERDIT     saturation, ingénierie sociale, lecture de dossiers réels", note: "Des méthodes, pas des cibles. Une méthode qui n’est pas citée se demande avant de l’utiliser." },
       { code: "COMPTES      adherent-essai-1, adherent-essai-2, agent-essai-1", note: "Trois comptes fictifs. Deux adhérents, pour vérifier que l’un ne voit pas les données de l’autre." },
-      { code: "FENÊTRE      du 11 au 22/01/2027, 20:00-06:00 Europe/Paris", note: "Des dates, des heures et un fuseau. Hors de cette fenêtre, une attaque observée est une vraie attaque." },
+      { code: "FENÊTRE      du 11 au 22/01/2027, 20:00-06:00 America/New_York", note: "Des dates, des heures et un fuseau. Hors de cette fenêtre, une attaque observée est une vraie attaque." },
       { code: "ORIGINE      198.51.100.40, 198.51.100.41", note: "Les adresses des testeurs. La veille peut ainsi distinguer l’essai d’un inconnu qui agirait la même nuit." },
       { code: "FOURNISSEUR  règles d'essai relues le 04/01/2027, captures jointes", note: "La date compte : les règles peuvent changer entre deux tests." },
       { code: "ARRÊT        Samuel, 24 h/24, mot convenu : « rideau »", note: "Un seul contact et un mot clair pour suspendre. Le mot évite qu’un inconnu se fasse passer pour lui." },
@@ -56,7 +56,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "AWS, politique de test d’intrusion", url: "https://aws.amazon.com/security/penetration-testing/", why: "Les services permis, ce qui est interdit, et la demande à faire pour une simulation." },
       { name: "Microsoft, test d’intrusion sur Azure", url: "https://learn.microsoft.com/en-us/azure/security/fundamentals/pen-testing", why: "Qui peut tester, avec quel accord écrit, et le lien vers les règles d’engagement." },
-      { name: "ANSSI, externalisation et sécurité des systèmes d’information", url: "https://messervices.cyber.gouv.fr/guides/externalisation-et-securite-des-systemes-dinformation-un-guide-pour-maitriser-les", why: "De 2010, toujours publié : les risques de l’informatique en nuage, le plan d’assurance sécurité, et le périmètre des audits à fixer au contrat." },
+      { name: "Centre canadien pour la cybersécurité, clauses pour l’infonuagique (ITSM.50.104)", url: "https://www.cyber.gc.ca/fr/orientation/clauses-contractuelles-recommandees-matiere-cybersecurite-pour-services-infonuagiques-itsm50104", why: "En français : ce qu’il faut écrire au contrat avec un fournisseur de cloud, avant de vouloir le tester." },
     ],
   },
   "analyse-vulnerabilites": {
@@ -80,17 +80,17 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "FIRST, spécification CVSS 4.0", url: "https://www.first.org/cvss/v4.0/specification-document", why: "Chaque lettre du vecteur, et ce que la note ne mesure pas." },
       { name: "NIST, SCAP 1.4", url: "https://csrc.nist.gov/projects/security-content-automation-protocol/scap-releases/scap-1-4", why: "La liste des composants de la version en vigueur, avec leurs numéros." },
-      { name: "CERT-FR", url: "https://cert.cyber.gouv.fr/", why: "Les alertes et avis en français, pour savoir ce qui est attaqué en ce moment." },
+      { name: "Centre canadien pour la cybersécurité, alertes et avis", url: "https://www.cyber.gc.ca/fr/alertes-avis", why: "En français, pour savoir ce qui est attaqué ou corrigé en ce moment." },
     ],
   },
   "test-intrusion": {
     points: [
       { title: "Quatre phases, dont deux en boucle", text: "Le NIST (SP 800-115) compte planification, découverte, attaque et rapport. Chaque accès obtenu montre de nouvelles cibles : on revient de l’attaque à la découverte. D’autres méthodes découpent en cinq, six ou sept étapes. L’examen teste l’ordre : autorisation d’abord, collecte avant scan, scan avant exploitation, rapport à la fin." },
-      { title: "Ce que dit la loi française", text: "L’article 323-1 du Code pénal punit le fait d’accéder ou de se maintenir frauduleusement dans un système : jusqu’à trois ans de prison et 100 000 euros d’amende. C’est cinq ans et 150 000 euros si des données sont supprimées ou modifiées, ou si le système fonctionne mal ensuite. L’accord doit venir de quelqu’un qui a pouvoir sur ce système, et couvrir ces gestes, à ces dates." },
+      { title: "Ce que dit la loi", text: "Aux États-Unis, le CFAA (18 USC 1030) vise l’accès à un ordinateur sans autorisation, ou au-delà de l’autorisation reçue. Au Canada, l’article 342.1 du Code criminel punit l’utilisation non autorisée d’un ordinateur. Dans les deux cas, tout repose sur l’accord écrit. Il vient de quelqu’un qui a pouvoir sur ce système, et couvre ces gestes, à ces dates." },
       { title: "Qui sait quoi ?", text: "Essai annoncé (overt) : l’informatique est prévenue. Discret (covert) : seule la direction l’est. Aveugle (blind) : le testeur ne reçoit presque rien. Double aveugle (double blind) : la défense, elle, n’est pas prévenue non plus. Ce dernier mesure la réaction autant que les failles, et demande un contact capable d’arrêter le malentendu." },
       { title: "La preuve la plus petite possible", text: "Pour montrer qu’une base s’ouvre, un nombre de lignes ou un dossier fictif suffit. Copier de vraies données créerait la fuite que l’on veut éviter. Si le testeur tombe sur des données personnelles, ou sur les traces d’un vrai intrus, il s’arrête et prévient : ce n’est plus un test, c’est peut-être un incident." },
       { title: "Un rapport qui vaut cher", text: "Il décrit comment entrer. On le chiffre, on le donne à peu de gens, on fixe la date de destruction des captures chez le prestataire. Il contient une page pour la direction, puis chaque constat avec sa preuve, sa cause et sa correction. La liste des scans, sans analyse, n’est pas un rapport de test d’intrusion." },
-      { title: "Choisir les testeurs", text: "Références, méthode écrite, assurance, clause de confidentialité, noms des personnes. En France, l’ANSSI qualifie des prestataires d’audit (PASSI), dont l’une des activités est le test d’intrusion. Changer d’équipe de temps en temps apporte un regard neuf. Garder la même aide à comparer deux années." },
+      { title: "Choisir les testeurs", text: "Références, méthode écrite, assurance, clause de confidentialité, noms des personnes. S’ils risquent de voir des données de santé, le contrat prévu par HIPAA (business associate agreement) se signe avant. Changer d’équipe de temps en temps apporte un regard neuf. Garder la même aide à comparer deux années." },
     ],
     specimen: { title: "Un constat dans le rapport", lines: [
       { code: "C-03  Gravité : élevée   Confirmé le 14/01/2027 à 22:41", note: "Un numéro et un horodatage. « Confirmé » : un humain l’a reproduit, ce n’est pas une ligne d’outil." },
@@ -105,13 +105,13 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { ...NIST_115, why: "Les phases, la logistique, et un modèle de règles d’engagement en annexe B." },
       { name: "NCSC, test d’intrusion", url: "https://www.ncsc.gov.uk/guidance/penetration-testing", why: "Le guide britannique du commanditaire : quand tester, et comment bien se servir du résultat." },
-      { ...HYGIENE, why: "La mesure 38 situe le test parmi les audits et présente les prestataires qualifiés PASSI." },
+      { name: "CFAA, 18 USC 1030 (en anglais)", url: "https://www.law.cornell.edu/uscode/text/18/1030", why: "Le texte fédéral : « sans autorisation » et « au-delà de l’autorisation ». Tout l’intérêt de l’accord écrit est là." },
     ],
   },
   "equipes-couleurs": {
     points: [
       { title: "ATT&CK, une carte qui bouge", text: "La matrice Enterprise de la version 20 (octobre 2026) compte 15 tactiques et 227 techniques. Une tactique est un but : accéder aux identifiants. Une technique est un moyen. En avril 2026, « Defense Evasion » a été coupée en deux : Stealth (se cacher) et Defense Impairment (abîmer la défense). Notez la version dans vos rapports." },
-      { title: "Un exercice de grande taille : TIBER-EU", text: "Ce cadre européen, aligné sur DORA en 2025, part d’un renseignement sur la menace propre à l’entité. L’attaque active dure au moins douze semaines, sur des systèmes en production. Ensuite les équipes rejouent l’histoire, puis travaillent en violet. Une petite équipe de contrôle et une autorité suivent le tout." },
+      { title: "Un exercice de grande taille, guidé par la menace", text: "On part d’un renseignement sur la menace propre à l’organisation : qui l’attaquerait, et comment. L’équipe rouge reprend ces façons de faire, pendant des semaines, sur des systèmes en production. Ensuite les équipes rejouent l’histoire, puis travaillent en violet. Une petite équipe de contrôle suit le tout. Au Canada, le BSIF a publié un cadre de ce type pour les institutions financières : I-CRT." },
       { title: "Et si c’était une vraie attaque ?", text: "Pendant l’exercice, un vrai intrus peut passer. L’équipe rouge tient un journal précis : heure, machine, compte, empreinte des fichiers. La veille signale un fait, l’équipe blanche répond « c’est nous » ou « ce n’est pas nous ». Cette vérification s’appelle deconfliction. Elle doit répondre en quelques minutes." },
       { title: "Partir de l’intérieur", text: "Dans un essai « assumed breach », on donne d’emblée à l’équipe rouge un poste ou un compte ordinaire. Quelqu’un finira bien par ouvrir une pièce jointe : autant consacrer le budget à la suite. On mesure alors ce que le réseau, les droits et la veille arrêtent." },
       { title: "Compter ce qui sert", text: "Temps entre un geste et sa détection. Temps jusqu’à l’isolement. Part des gestes vus, et part de ceux qui n’ont laissé aucune trace. Au second exercice, on compare. Le nombre de failles trouvées mesure mal un exercice rouge : ce n’est pas son but." },
@@ -128,8 +128,8 @@ export const DETAILS: Record<string, Details> = {
     ] },
     further: [
       { ...ATTACK, why: "Tactiques, techniques et, pour chacune, des pistes de détection. La source commune aux deux équipes." },
-      { name: "BCE, cadre TIBER-EU 2025", url: "https://www.ecb.europa.eu/paym/cyber-resilience/tiber-eu/html/index.en.html", why: "Rôles, étapes et documents d’un exercice rouge encadré par une autorité." },
-      { name: "ANSSI, organiser un exercice de gestion de crise cyber", url: "https://messervices.cyber.gouv.fr/guides/organiser-un-exercice-de-gestion-de-crise-cyber", why: "Le côté décision : préparer un scénario, animer, observer, tirer un bilan." },
+      { ...NIST_115, why: "Essai annoncé ou discret, rôles, règles d’engagement : les bases à fixer avant un exercice rouge." },
+      { name: "CISA, kits d’exercice sur table (en anglais)", url: "https://www.cisa.gov/resources-tools/services/cisa-tabletop-exercise-packages", why: "Le côté décision : des scénarios gratuits, avec de quoi animer, observer et tirer un bilan." },
     ],
   },
   "simulation-attaque": {
@@ -152,30 +152,30 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "Apache Caldera (créé par MITRE)", url: "https://caldera.apache.org/", why: "Une plateforme libre qui enchaîne des techniques d’ATT&CK de façon automatique, à réserver à un laboratoire autorisé." },
       { name: "Atomic Red Team", url: "https://www.atomicredteam.io/", why: "Une bibliothèque libre de petits essais, un par technique, avec leur nettoyage." },
-      { ...ANSSI_LOGS, why: "Un geste invisible commence souvent par un journal absent : quoi activer, et sur quels équipements." },
+      { ...CCCS_LOGS, why: "Un geste invisible commence souvent par un journal absent : quoi enregistrer, et quoi surveiller." },
     ],
   },
   "revue-journaux": {
     points: [
-      { title: "L’heure, avec ses détails", text: "Une bonne date porte le jour, l’heure, la seconde et l’écart au temps universel : 02:14:40+01:00. L’ANSSI recommande des horloges d’accord au moins à la seconde, réglées sur plusieurs sources internes cohérentes. La RFC 8633 conseille au moins quatre sources NTP : avec moins, il est difficile de repérer celle qui ment." },
+      { title: "L’heure, avec ses détails", text: "Une bonne date porte le jour, l’heure, la seconde et l’écart au temps universel : 02:14:40-05:00, l’heure de l’Est en hiver. En été, l’écart passe à −04:00. Gardez des horloges d’accord à la seconde près. La RFC 8633 conseille au moins quatre sources NTP : avec moins, il est difficile de repérer celle qui ment." },
       { title: "L’heure s’attaque aussi", text: "NTP a longtemps circulé sans preuve d’origine. Décaler une horloge brouille l’enquête, fait refuser des certificats valides et gêne Kerberos, qui tolère cinq minutes par défaut. On sert l’heure depuis l’intérieur, on filtre NTP vers le dehors. NTS (RFC 8915) ajoute une authentification fondée sur TLS." },
       { title: "Des journaux que l’on peut croire", text: "Envoi immédiat vers un collecteur séparé. Droits d’ajout sans droit d’effacement, ou support non réinscriptible. Empreintes enchaînées : chaque bloc contient celle du précédent, si bien qu’un retrait casse la suite. Et l’accès en lecture est limité et noté, car un journal contient des données personnelles." },
       { title: "Seuil et échantillon", text: "Le seuil (clipping level) ignore les petites erreurs jusqu’à un certain nombre : trois mots de passe ratés ne valent pas une enquête. Un intrus patient reste dessous. L’échantillon complète : quelques lignes tirées au hasard, même sans alerte. Un tirage choisi par l’administrateur n’en est pas un." },
-      { title: "Combien de temps garder", text: "La CNIL recommande en général de six mois à un an pour les journaux d’accès, davantage si un risque précis le justifie. Une autre loi ou un contrat peut imposer un délai. Avant tout, la durée doit dépasser le temps qu’il vous faut pour découvrir une intrusion, sinon la première page de l’histoire aura disparu." },
+      { title: "Combien de temps garder", text: "Aucune durée ne vaut pour tous : elle vient de la politique, de la loi du secteur et des contrats. Attention à HIPAA : ses six ans visent la documentation de sécurité, pas les journaux eux-mêmes. Avant tout, la durée doit dépasser le temps qu’il vous faut pour découvrir une intrusion, sinon la première page de l’histoire aura disparu." },
       { title: "La revue laisse sa propre trace", text: "Qui a relu, quand, quelle période, quels journaux, quelles questions, quelle suite. Sans ce compte rendu, l’auditeur ne peut pas voir que le contrôle existe. « Rien à signaler » cinquante-deux semaines de suite est aussi un signal : cherche-t-on au bon endroit ?" },
     ],
     specimen: { title: "Une nuit sur srv4 (Linux)", lines: [
-      { code: "2026-12-21T02:11:08+01:00 srv4 sshd[4121]: Failed password for mariam from 203.0.113.77 port 51514 ssh2", note: "Une connexion à distance manquée. Une seule n’a rien d’étrange. L’heure et l’adresse, si." },
-      { code: "2026-12-21T02:12:20+01:00 srv4 sshd[4121]: Accepted password for mariam from 203.0.113.77 port 51514 ssh2", note: "Même processus, même port : la même connexion finit par réussir. À rapprocher des habitudes de Mariam." },
-      { code: "2026-12-21T02:14:40+01:00 srv4 sudo[4188]:   mariam : TTY=pts/0 ; PWD=/home/mariam ; USER=root ; COMMAND=/usr/sbin/useradd svc-sav", note: "sudo note qui a demandé, et la commande exacte lancée au nom de root. C’est ce qui relie le geste à une personne." },
-      { code: "2026-12-21T02:14:40+01:00 srv4 useradd[4190]: new user: name=svc-sav, UID=1007, GID=1007, home=/home/svc-sav, shell=/bin/bash, from=/dev/pts/0", note: "Un compte au nom de service, mais avec un interpréteur de commandes. On cherche le ticket correspondant." },
+      { code: "2026-12-21T02:11:08-05:00 srv4 sshd[4121]: Failed password for mariam from 203.0.113.77 port 51514 ssh2", note: "Une connexion à distance manquée. Une seule n’a rien d’étrange. L’heure et l’adresse, si." },
+      { code: "2026-12-21T02:12:20-05:00 srv4 sshd[4121]: Accepted password for mariam from 203.0.113.77 port 51514 ssh2", note: "Même processus, même port : la même connexion finit par réussir. À rapprocher des habitudes de Mariam." },
+      { code: "2026-12-21T02:14:40-05:00 srv4 sudo[4188]:   mariam : TTY=pts/0 ; PWD=/home/mariam ; USER=root ; COMMAND=/usr/sbin/useradd svc-sav", note: "sudo note qui a demandé, et la commande exacte lancée au nom de root. C’est ce qui relie le geste à une personne." },
+      { code: "2026-12-21T02:14:40-05:00 srv4 useradd[4190]: new user: name=svc-sav, UID=1007, GID=1007, home=/home/svc-sav, shell=/bin/bash, from=/dev/pts/0", note: "Un compte au nom de service, mais avec un interpréteur de commandes. On cherche le ticket correspondant." },
       { code: "collecteur : srv4, dernier message 02:16:02, message suivant 06:30:11", note: "Quatre heures de silence. Panne, ou journal arrêté exprès ? Un collecteur doit alerter quand une machine se tait." },
       { code: "chronyc tracking | grep 'System time'", note: "Avant de conclure sur l’ordre des faits, on vérifie l’horloge de la machine." },
       { code: "System time     : 0.000021304 seconds fast of NTP time", note: "Elle avance d’environ 21 millionièmes de seconde, au moment où l’on regarde. Même contrôle sur les autres serveurs, puis on peut comparer leurs heures." },
     ] },
     further: [
-      { ...ANSSI_LOGS, why: "Horodatage, transfert, protection, conservation : trente et une recommandations, avec des schémas." },
-      { name: "CNIL, sécurité : tracer les opérations", url: "https://www.cnil.fr/fr/securite-tracer-les-operations", why: "Que noter, combien de temps, et ce qu’il ne faut pas faire d’un journal." },
+      { ...CCCS_LOGS, why: "En français et en quelques pages : pourquoi journaliser, quoi surveiller, et comment s’en servir pour détecter." },
+      { ...HIPAA_308, why: "Le point (a)(1)(ii)(D) : relire régulièrement les journaux d’audit, les rapports d’accès et le suivi des incidents." },
       { name: "NIST SP 800-92", url: "https://csrc.nist.gov/pubs/sp/800/92/final", why: "Le guide de référence sur la gestion des journaux : rôles, infrastructure, analyse." },
     ],
   },
@@ -185,21 +185,21 @@ export const DETAILS: Record<string, Details> = {
       { title: "Depuis où regarde le robot ?", text: "Placé dans la salle des serveurs, il ne voit ni une panne de l’opérateur ni une erreur de DNS. On le place dehors, à plusieurs endroits. Une règle courante : alerter quand deux lieux sur trois échouent. Un seul en échec signale plutôt un souci local." },
       { title: "La moyenne ment, le percentile parle", text: "Neuf pages en une seconde et une en vingt et une : moyenne de trois secondes, que personne n’a vécue. On suit la valeur que 75 % ou 95 % des visites respectent. Google juge bonne une page dont, au 75e percentile, l’affichage principal (LCP) prend 2,5 s au plus, la réaction (INP) 200 ms, le décalage (CLS) 0,1." },
       { title: "Le compte du robot est un vrai compte", text: "Droits réduits au parcours, données fictives, mot de passe au coffre, origine limitée. On ne coupe pas la double authentification pour tout le monde parce que le robot ne sait pas la passer : on lui prévoit une clé à lui. Ses visites sont marquées, sinon elles gonflent les statistiques." },
-      { title: "RUM : utile, et à encadrer", text: "Un script dans la page envoie des temps d’affichage, des erreurs, un type d’appareil. Il peut aussi envoyer trop : adresse complète, texte saisi, enregistrement d’écran. On retire ce qui ne sert pas, on informe, et l’on demande le consentement quand les règles sur les traceurs l’exigent." },
+      { title: "RUM : utile, et à encadrer", text: "Un script dans la page envoie des temps d’affichage, des erreurs, un type d’appareil. Il peut aussi envoyer trop : adresse complète, texte saisi, enregistrement d’écran. Sur le portail d’un assureur santé, ces traces peuvent révéler un soin. On retire ce qui ne sert pas, on informe les visiteurs, et le fournisseur de l’outil signe un contrat." },
       { title: "« Benchmark », deux sens", text: "Performance : un point de référence, mesuré dans des conditions fixes, pour comparer deux versions ou deux produits. Configuration : les CIS Benchmarks sont des listes de réglages recommandés, système par système. Le programme de l’examen range les benchmarks à côté des transactions synthétiques : lisez le contexte de la question." },
     ],
-    specimen: { title: "Trois heures du matin, puis dix-huit heures (UTC)", lines: [
-      { code: "02:55:00Z lyon    connexion=ok  recherche=ok        total=1.9s", note: "L’état normal, qui sert de référence. Deux étapes, un résultat attendu à chacune." },
-      { code: "03:00:00Z lyon    connexion=ok  recherche=http_503  total=0.4s", note: "La connexion marche, la recherche non. Une page d’accueil surveillée seule serait restée au vert. La réponse est rapide : c’est une erreur, pas une lenteur." },
-      { code: "03:00:20Z lille   connexion=ok  recherche=http_503  total=0.4s", note: "Un deuxième endroit dit la même chose. Le problème n’est pas local à Lyon." },
-      { code: "03:00:20Z ALERTE  recherche en échec, 2 lieux sur 3 -> Oumar", note: "La règle de confirmation est remplie. L’alerte nomme l’étape, donc l’équipe à réveiller." },
-      { code: "03:00Z-04:00Z RUM pages vues : 0", note: "Au même moment, le suivi des vrais utilisateurs ne dit rien : personne n’était là." },
-      { code: "18:00Z-19:00Z RUM p75 LCP : ordinateur 1.8s, mobile 4.3s", note: "Le soir, c’est l’inverse. Le robot, sur une bonne ligne, voit tout au vert. Les adhérents en mobile attendent : au-delà de 4 s, la valeur est jugée mauvaise." },
+    specimen: { title: "Trois heures du matin, puis dix-huit heures (heure de l’Est)", lines: [
+      { code: "02:55:00-05:00 boston   connexion=ok  recherche=ok        total=1.9s", note: "L’état normal, qui sert de référence. Deux étapes, un résultat attendu à chacune." },
+      { code: "03:00:00-05:00 boston   connexion=ok  recherche=http_503  total=0.4s", note: "La connexion marche, la recherche non. Une page d’accueil surveillée seule serait restée au vert. La réponse est rapide : c’est une erreur, pas une lenteur." },
+      { code: "03:00:20-05:00 chicago  connexion=ok  recherche=http_503  total=0.4s", note: "Un deuxième endroit dit la même chose. Le problème n’est pas local à Boston." },
+      { code: "03:00:20-05:00 ALERTE   recherche en échec, 2 lieux sur 3 -> Oumar", note: "La règle de confirmation est remplie. L’alerte nomme l’étape, donc l’équipe à réveiller." },
+      { code: "de 03:00 à 04:00  RUM pages vues : 0", note: "Au même moment, le suivi des vrais utilisateurs ne dit rien : personne n’était là." },
+      { code: "de 18:00 à 19:00  RUM p75 LCP : ordinateur 1.8s, mobile 4.3s", note: "Le soir, c’est l’inverse. Le robot, sur une bonne ligne, voit tout au vert. Les adhérents en mobile attendent : au-delà de 4 s, la valeur est jugée mauvaise." },
     ] },
     further: [
       { name: "web.dev, données de laboratoire et de terrain", url: "https://web.dev/articles/lab-and-field-data-differences", why: "Pourquoi un essai contrôlé et la mesure des vrais utilisateurs ne donnent pas le même chiffre." },
       { name: "Google SRE, surveiller des systèmes répartis", url: "https://sre.google/sre-book/monitoring-distributed-systems/", why: "Symptômes contre causes, et les quatre signaux à suivre en priorité." },
-      { name: "CNIL, solutions pour la mesure d’audience", url: "https://www.cnil.fr/fr/cookies-solutions-pour-les-outils-de-mesure-daudience", why: "Dans quels cas une mesure sur les visiteurs peut se passer de consentement." },
+      { name: "NIST, Privacy Framework (en anglais)", url: "https://www.nist.gov/privacy-framework", why: "Une méthode pour repérer ce qu’une mesure sur les visiteurs révèle d’eux, et décider quoi garder." },
     ],
   },
   "revue-code": {
@@ -224,7 +224,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "Google, pratiques de revue de code", url: "https://google.github.io/eng-practices/review/", why: "La revue moderne, côté auteur et côté relecteur : quoi regarder, à quelle vitesse, comment le dire." },
       { name: "OWASP, fiche sur la revue de code sécurisée", url: "https://cheatsheetseries.owasp.org/cheatsheets/Secure_Code_Review_Cheat_Sheet.html", why: "La même lecture, avec les yeux de la sécurité : préparer, lire, vérifier point par point." },
-      { name: "CNIL, sécurité : encadrer les développements", url: "https://www.cnil.fr/fr/securite-encadrer-les-developpements-informatiques", why: "Des tests complets, puis une revue de code ou un test de non-régression avant chaque mise en production." },
+      { ...SSDF, why: "La pratique PW.7 : relire ou analyser le code lisible par un humain, pour y trouver les failles avant la mise en service." },
     ],
   },
   "cas-abus": {
@@ -239,7 +239,7 @@ export const DETAILS: Record<string, Details> = {
     specimen: { title: "Une carte d’abus, jusqu’au test automatique", lines: [
       { code: "USAGE    l'adhérente envoie une facture et reçoit son remboursement", note: "Le point de départ. On ne cherche pas l’abus dans le vide, mais derrière une fonction." },
       { code: "ABUS     un adhérent envoie la même facture, en photo puis en PDF", note: "Deux fichiers différents, une seule dépense. Comparer les fichiers entre eux ne suffirait pas." },
-      { code: "EFFET    double paiement, 50 € en moyenne, difficile à récupérer", note: "Ce que l’on perd. C’est ce qui fixe la priorité face aux autres cartes." },
+      { code: "EFFET    double paiement, 50 $ en moyenne, difficile à récupérer", note: "Ce que l’on perd. C’est ce qui fixe la priorité face aux autres cartes." },
       { code: "CONTRÔLE praticien + numéro + date : combinaison unique, vérifiée au serveur", note: "On compare ce que dit la facture, pas son fichier." },
       { code: "TEST     second envoi -> « déjà traitée », aucun paiement, trace créée", note: "Trois résultats attendus. Le test échoue si un seul manque." },
       { code: "TEST     deux envois au même instant -> un seul paiement", note: "La variante la plus sournoise : les deux demandes sont vérifiées avant que l’une soit enregistrée." },
@@ -248,7 +248,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "OWASP WSTG 4.2, logique métier", url: "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/10-Business_Logic_Testing/", why: "Des essais décrits un par un : limites d’utilisation, étapes sautées, demandes forgées." },
       { name: "MITRE, CWE-840", url: "https://cwe.mitre.org/data/definitions/840.html", why: "La famille des erreurs de logique métier, avec les faiblesses qu’elle regroupe." },
-      { name: "ANSSI, la méthode EBIOS Risk Manager", url: "https://messervices.cyber.gouv.fr/guides/la-methode-ebios-risk-manager-le-guide", why: "Partir de qui pourrait vouloir quoi, puis bâtir des scénarios : la même idée, à l’échelle de l’entreprise." },
+      { name: "OWASP, modélisation des menaces (en anglais)", url: "https://community.owasp.org/Threat_Modeling", why: "Qu’est-ce qui pourrait mal tourner, et qu’en fait-on ? La même idée, à l’échelle d’un système entier." },
     ],
   },
   "couverture-tests": {
@@ -263,15 +263,15 @@ export const DETAILS: Record<string, Details> = {
     specimen: { title: "Un petit programme et ses deux rapports (coverage.py)", lines: [
       { code: "def rembourser(montant, hopital, urgence, plafond):", note: "Ligne 1 de tarif.py. Le fichier compte huit instructions." },
       { code: "    taux = 70\n    if hopital or urgence:\n        taux = 100", note: "Lignes 2 à 4. Première décision, avec deux conditions et sans « sinon »." },
-      { code: "    reste = montant * taux / 100\n    if reste > plafond:\n        reste = plafond\n    return reste - 2", note: "Lignes 5 à 8. Seconde décision, puis un forfait de 2 €. Avec un montant de 1 €, le résultat devient négatif." },
+      { code: "    reste = montant * taux / 100\n    if reste > plafond:\n        reste = plafond\n    return reste - 2", note: "Lignes 5 à 8. Seconde décision, puis un forfait de 2 $. Avec un montant de 1 $, le résultat devient négatif." },
       { code: "coverage run --branch -m pytest && coverage report -m", note: "On lance les essais en mesurant aussi les branches, puis on affiche le bilan. Sans --branch, seules les lignes comptent. -m ajoute la colonne de ce qui manque." },
       { code: "tarif.py       8      0      4      2    83%   3->5, 6->8", note: "Un seul essai : hôpital, plafond atteint. Dans l’ordre : 8 instructions, 0 manquée, 4 branches, 2 « si » suivis d’un seul côté. (8 + 2) ÷ (8 + 4) = 83 %. « 3->5 » : le « si » de la ligne 3 n’a jamais été faux." },
-      { code: "tarif.py       8      0      4      0   100%", note: "Avec un second essai, en ville et sous le plafond. 100 %, et pourtant le remboursement de 1 € reste faux." },
+      { code: "tarif.py       8      0      4      0   100%", note: "Avec un second essai, en ville et sous le plafond. 100 %, et pourtant le remboursement de 1 $ reste faux." },
     ] },
     further: [
       { name: "SQLite, comment SQLite est testé", url: "https://sqlite.org/testing.html", why: "Un logiciel couvert à 100 % des branches, qui explique pourquoi cela ne lui suffit pas." },
       { name: "NASA, tutoriel sur MC/DC", url: "https://ntrs.nasa.gov/citations/20010057789", why: "La méthode pas à pas, avec des portes logiques et des exercices. Écrit en 2001, pour la version B de la norme." },
-      { ...CNIL_TESTS, why: "Le taux de couverture parmi les mesures à fixer au départ, et l’interdit des données réelles." },
+      { ...SSDF, why: "La pratique PW.8 : tester le code qui s’exécute, décider de la portée des essais, noter les résultats." },
     ],
   },
   "tests-interfaces": {
@@ -295,7 +295,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "MITRE, CWE-602", url: "https://cwe.mitre.org/data/definitions/602.html", why: "La protection placée du mauvais côté : exemples, conséquences, correction." },
       { name: "OWASP, dix risques des API (2023)", url: "https://api-security.owasp.org/editions/2023/en/0x11-t10/", why: "Quoi essayer en premier sur une API : objet d’un autre, champ en trop, consommation sans limite." },
-      { name: "CNIL, recommandations sur les API", url: "https://www.cnil.fr/fr/api-les-recommandations-de-la-cnil-sur-le-partage-de-donnees", why: "Partager des données personnelles par une API : qui répond de quoi, et avec quelles précautions." },
+      { name: "NIST SP 800-228", url: "https://csrc.nist.gov/pubs/sp/800/228/final", why: "Protéger les API d’un système dans le cloud, de la conception à l’exploitation." },
     ],
   },
   "controles-conformite": {
@@ -308,7 +308,7 @@ export const DETAILS: Record<string, Details> = {
       { title: "Une preuve qui tient", text: "Un résultat brut de l’outil, pas une capture recadrée. La machine, la date, la version de la règle, la personne ou le robot qui a lancé l’examen. Stocké là où l’équipe contrôlée ne peut pas le retoucher. OSCAL, du NIST, propose un format commun pour échanger contrôles, évaluations et plans d’action." },
     ],
     specimen: { title: "Un contrôle avec OpenSCAP sur un serveur RHEL 9 (compte root)", lines: [
-      { code: "oscap xccdf eval --profile xccdf_org.ssgproject.content_profile_anssi_bp28_minimal \\\n  --results-arf arf.xml --report rapport.html \\\n  /usr/share/xml/scap/ssg/content/ssg-rhel9-ds.xml", note: "On compare la machine au niveau minimal du guide Linux de l’ANSSI. L’outil écrit un résultat pour les machines (ARF) et un rapport pour les humains." },
+      { code: "oscap xccdf eval --profile xccdf_org.ssgproject.content_profile_stig \\\n  --results-arf arf.xml --report rapport.html \\\n  /usr/share/xml/scap/ssg/content/ssg-rhel9-ds.xml", note: "On compare la machine au STIG de RHEL 9, le guide de réglages du ministère américain de la Défense. L’outil écrit un résultat pour les machines (ARF) et un rapport pour les humains." },
       { code: "Title   Ensure PAM Enforces Password Requirements - Minimum Length", note: "Le nom de la règle : le système impose une longueur minimale aux mots de passe. Ce profil attend 15 caractères." },
       { code: "Rule    xccdf_org.ssgproject.content_rule_accounts_password_pam_minlen", note: "Son identifiant dans la liste XCCDF. C’est lui que l’on cite dans une demande de changement ou une exception." },
       { code: "Ident   CCE-83579-3", note: "Le numéro CCE du réglage : un autre outil désignera ainsi la même chose." },
@@ -317,7 +317,7 @@ export const DETAILS: Record<string, Details> = {
       { code: "2", note: "Au moins une règle en écart ou inconnue. 0 : tout est réussi. 1 : l’examen lui-même a échoué. Un script qui confond 1 et 2 se trompe de problème." },
     ] },
     further: [
-      { name: "ANSSI, sécurité d’un système GNU/Linux", url: "https://messervices.cyber.gouv.fr/guides/recommandations-de-securite-relatives-un-systeme-gnulinux", why: "La règle écrite, en quatre niveaux, de minimal à élevé. OpenSCAP en propose des profils." },
+      { name: "OpenSCAP, guide STIG pour RHEL 9 (en anglais)", url: "https://static.open-scap.org/ssg-guides/ssg-rhel9-guide-stig.html", why: "La liste complète du profil : chaque règle, sa raison, son numéro CCE et sa correction. Page très longue." },
       { name: "OpenSCAP, manuel de l’utilisateur", url: "https://static.open-scap.org/openscap-1.3/oscap_user_manual.html", why: "Lancer un examen, lire chaque résultat possible, adapter un profil." },
       { name: "NIST SP 800-137", url: "https://csrc.nist.gov/pubs/sp/800/137/final", why: "Bâtir une surveillance continue : quoi mesurer, à quel rythme, pour quelle décision." },
     ],

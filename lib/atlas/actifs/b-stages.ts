@@ -103,7 +103,7 @@ export const PICTURES: Record<string, Illustration> = {
 
 export const STAGES: Record<string, FlowStage> = {
   conservation: {
-    items: [person("idriss", "idriss", 40), thing("srv", "server", 125, FLOOR, { label: "Base active" }), person("fatou", "fatou", 180, gone), thing("v", "vault", 240, FLOOR, { label: "Archive" }), thing("tape", "tape", 305, FLOOR, { ...gone, label: "Copie" }), thing("sh", "shredder", 364, FLOOR, { label: "Broyeur" }), thing("f", "folder", 78, 165, { state: "open" }), thing("cl", "clock", 305, 100, { ...gone, label: "Échéance" }), thing("env", "envelope", 364, 120, { ...gone, state: "bad", label: "Litige" }), thing("lock", "padlock", 240, 152, { ...gone, size: 0.8 }), thing("s", "seal", 305, FLOOR, { ...gone, state: "ok", label: "Preuve" })],
+    items: [person("idriss", "idriss", 40), thing("srv", "server", 125, FLOOR, { label: "Service" }), person("fatou", "fatou", 180, gone), thing("v", "vault", 240, FLOOR, { label: "Archive" }), thing("tape", "tape", 305, FLOOR, { ...gone, label: "Copie" }), thing("sh", "shredder", 364, FLOOR, { label: "Broyeur" }), thing("f", "folder", 78, 165, { state: "open" }), thing("cl", "clock", 305, 100, { ...gone, label: "Échéance" }), thing("env", "envelope", 364, 120, { ...gone, state: "bad", label: "Litige" }), thing("lock", "padlock", 240, 152, { ...gone, size: 0.8 }), thing("s", "seal", 305, FLOOR, { ...gone, state: "ok", label: "Preuve" })],
     frames: [
       { set: { idriss: { say: "J’en ai besoin" } }, wires: [{ from: "idriss", to: "srv", tone: "ok" }] },
       { set: { f: { x: 240, y: 192, state: undefined }, fatou: { hidden: false, say: "Accès sur demande" }, tape: { hidden: false } }, wires: [{ from: "srv", to: "v", tone: "ok" }] },
@@ -140,7 +140,7 @@ export const STAGES: Record<string, FlowStage> = {
     frames: [
       { set: { fatou: { say: "Ces numéros-là" } }, wires: [{ from: "ref", to: "dlp" }] },
       { set: { fatou: { x: -40 }, ref: gone, idriss: { x: 45, say: "J’envoie" }, env: { hidden: false, x: 312, y: 78, label: "Facture" }, scr: { state: "bad" } }, wires: [{ from: "dlp", to: "scr", tone: "bad" }] },
-      { set: { fatou: { x: 105, say: "Fausse alerte" }, idriss: { x: 45 }, env: { state: "ok" }, dlp: { state: "ok", label: "Réglée" }, scr: { state: "ok" } }, wires: [{ from: "dlp", to: "env", tone: "ok" }] },
+      { set: { fatou: { x: 105, say: "Pas de mot « SSN »" }, idriss: { x: 45 }, env: { state: "ok" }, dlp: { state: "ok", label: "Réglée" }, scr: { state: "ok" } }, wires: [{ from: "dlp", to: "env", tone: "ok" }] },
       { set: { fatou: { x: -40 }, idriss: { x: -40 }, sena: { x: 45, say: "Oups, mauvais fichier" }, env: { x: 110, y: 150, state: undefined, label: "En attente" }, scr: { state: undefined } }, wires: [{ from: "dlp", to: "env" }] },
       { set: { sena: { x: 45 }, env: { x: 208, y: 168, state: "bad", label: "300 numéros" }, door: { state: "no" }, scr: { state: "bad", x: 150 }, dlp: { x: 150, label: "DLP" } }, wires: [{ from: "dlp", to: "env", tone: "bad" }] },
     ],

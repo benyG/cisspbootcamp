@@ -22,7 +22,7 @@ export const RULES: Record<string, Details> = {
     ] },
     further: [
       { name: "OWASP, validation des entrées", url: "https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html", why: "Forme et sens, listes, fichiers envoyés, adresses de courriel." },
-      { name: "CNIL, guide RGPD du développeur", url: "https://www.cnil.fr/fr/technologies/guide-rgpd-du-developpeur", why: "En français : les fiches sur la qualité du code, les tests et les données collectées." },
+      { name: "MITRE CWE-20", url: "https://cwe.mitre.org/data/definitions/20.html", why: "La faiblesse « validation incorrecte des entrées » : exemples réels et parades." },
       { name: "Unicode, norme technique 39", url: "https://www.unicode.org/reports/tr39/", why: "Les caractères qui se ressemblent à l’œil et diffèrent pour une machine, et comment les repérer." },
     ],
   },
@@ -38,15 +38,15 @@ export const RULES: Record<string, Details> = {
     specimen: { title: "Une API de contrats, vue de près", lines: [
       { code: "{ \"iss\": \"https://id.tamarin.example\", \"aud\": \"api-contrats\", \"sub\": \"318\", \"scope\": \"contrats:lire\", \"exp\": 1798013700 }", note: "Le contenu du jeton : qui l’a émis, pour quelle API, pour quel adhérent, avec quel droit, jusqu’à quand (le 23 décembre 2026 à 8 h 15, temps universel)." },
       { code: "additionalProperties: false", note: "Dans le schéma OpenAPI. Un champ que le contrat d’interface ne prévoit pas fait échouer la validation, si la passerelle ou l’API l’applique vraiment." },
-      { code: "PATCH /v2/profil  {\"telephone\": \"0102030405\", \"role\": \"admin\"}  ->  400", note: "Le client a ajouté « role ». Grâce au schéma, la demande entière s’arrête." },
+      { code: "PATCH /v2/profil  {\"telephone\": \"5145550123\", \"role\": \"admin\"}  ->  400", note: "Le client a ajouté « role ». Grâce au schéma, la demande entière s’arrête." },
       { code: "GET /v2/contrats?limit=1000000  ->  {\"limit\": 100, \"next\": \"c2Vj...\"}", note: "L’API plafonne la page à cent lignes et donne de quoi demander la suite." },
       { code: "HTTP/1.1 429 Too Many Requests   Retry-After: 30", note: "Quota atteint. Le client honnête sait quand revenir : dans trente secondes." },
-      { code: "{\"id\": 1042, \"offre\": \"Famille\", \"debut\": \"2024-03-01\", \"statut\": \"actif\"}", note: "Quatre champs, choisis un par un. L’IBAN et les notes internes ne sortent pas de l’API." },
+      { code: "{\"id\": 1042, \"offre\": \"Famille\", \"debut\": \"2024-03-01\", \"statut\": \"actif\"}", note: "Quatre champs, choisis un par un. Le compte bancaire et les notes internes ne sortent pas de l’API." },
       { code: "Sunset: Wed, 31 Mar 2027 23:59:59 GMT", note: "Ajouté aux réponses de la version 1 : sa date de retrait prévue, lisible par les programmes (RFC 8594). L’en-tête annonce, il n’éteint rien : ce jour-là, quelqu’un doit vraiment fermer cette version." },
     ] },
     further: [
       { name: "OWASP API Security Top 10, 2023", url: "https://api-security.owasp.org/editions/2023/en/0x11-t10/", why: "Les dix risques, chacun avec des scénarios et des parades." },
-      { name: "CNIL, sécuriser les API", url: "https://www.cnil.fr/fr/securite-api-interfaces-de-programmation-applicative", why: "Une fiche en français : rôles, minimisation, journaux, ce qu’il ne faut pas faire." },
+      { name: "OWASP, REST Security Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/REST_Security_Cheat_Sheet.html", why: "Une liste de contrôle : jetons, méthodes, validation, codes de réponse." },
       { name: "NIST SP 800-228", url: "https://csrc.nist.gov/pubs/sp/800/228/upd1/final", why: "Protéger une API avant et pendant son exécution, dans un système cloud." },
     ],
   },
@@ -71,7 +71,7 @@ export const RULES: Record<string, Details> = {
     further: [
       { name: "OWASP ASVS", url: "https://asvs.owasp.org/", why: "Les 345 exigences de la version 5.0, à reprendre dans un contrat ou un plan de test." },
       { name: "OWASP Top 10, 2025", url: "https://top10.owasp.org/2025/", why: "Les dix familles de risques, et ce qui a changé depuis 2021." },
-      { name: "ANSSI, DevSecOps", url: "https://messervices.cyber.gouv.fr/guides/devsecops", why: "En français : installer ces habitudes dans la chaîne de développement." },
+      { name: "CWE Top 25", url: "https://cwe.mitre.org/top25/", why: "Les faiblesses les plus dangereuses de l’année : utile pour choisir les règles à automatiser d’abord." },
     ],
   },
   "securite-logicielle-definie": {
@@ -95,7 +95,7 @@ export const RULES: Record<string, Details> = {
     further: [
       { name: "Open Policy Agent, documentation", url: "https://www.openpolicyagent.org/docs", why: "Le langage Rego et ses usages, avec un éditeur en ligne pour essayer." },
       { name: "Open Policy Agent, tester ses règles", url: "https://www.openpolicyagent.org/docs/policy-testing", why: "Écrire les cas qui doivent passer et ceux qui doivent s’arrêter." },
-      { name: "ANSSI, DevSecOps", url: "https://messervices.cyber.gouv.fr/guides/devsecops", why: "Protéger la chaîne qui applique les règles, en français." },
+      { name: "NIST SP 800-204C", url: "https://csrc.nist.gov/pubs/sp/800/204/c/final", why: "DevSecOps pour microservices : infrastructure, règles et observation décrites comme du code." },
     ],
   },
 };

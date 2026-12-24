@@ -3,31 +3,30 @@ import { DETAILS_END } from "./b-details-end";
 
 /** Domain 2, "Allons dans les détails". Rooms: reserve, broyeur, and the start of salle-forte. A specimen's `code` is shown as it is. */
 
-const ANSSI_RECOND = { name: "ANSSI, reconditionnement des ordinateurs", url: "https://messervices.cyber.gouv.fr/guides/recommandations-pour-le-reconditionnement-des-ordinateurs-de-bureau-ou-portables" };
-const ANSSI_HYGIENE = { name: "ANSSI, guide d’hygiène informatique", url: "https://messervices.cyber.gouv.fr/guides/guide-dhygiene-informatique" };
+const CANADA_MEDIA = { name: "Centre canadien pour la cybersécurité, nettoyage des supports", url: "https://www.cyber.gc.ca/fr/orientation/nettoyage-des-supports-de-ti-itsp40006" };
 
 export const DETAILS: Record<string, Details> = {
   conservation: {
     points: [
-      { title: "Trois temps, selon la CNIL", text: "Base active : les services s’en servent tous les jours. Archivage intermédiaire : accès ponctuel et motivé, par des personnes habilitées, avec une séparation physique ou logique. Archivage définitif : réservé à ce qui a une valeur durable, comme les archives publiques. Beaucoup de données s’arrêtent avant." },
-      { title: "Des durées qui n’ont pas la même force", text: "En France, le code de commerce impose dix ans pour les pièces comptables. Deux ans pour un candidat non retenu, un mois en principe pour des images de caméra au travail : ce sont des repères de la CNIL. Un calendrier cite sa source à chaque ligne, sinon personne ne saura s’il peut la changer." },
-      { title: "Le point de départ compte autant que la durée", text: "Dix ans à partir de quoi ? De la clôture de l’exercice, pas de la création du fichier. Un outil réglé sur la date de création efface trop tôt. Les suites d’archivage appellent cela une conservation déclenchée par un événement (event-based retention)." },
-      { title: "Un gel commence avant la plainte", text: "Le devoir de préserver naît quand le litige devient prévisible, pas au premier courrier du tribunal. Aux États-Unis, la règle 37(e) de procédure civile fédérale demande des mesures raisonnables. Les sanctions les plus lourdes visent celui qui a voulu priver l’autre partie de la preuve." },
+      { title: "Actif, puis inactif", text: "Un dossier actif sert tous les jours. Un dossier inactif ne sert plus, mais une règle ou un contrat demande de le garder : accès ponctuel et motivé, par des personnes habilitées, avec une séparation physique ou logique. Quelques documents ont une valeur durable et restent pour toujours. La plupart finissent au broyeur." },
+      { title: "Des durées qui n’ont pas la même source", text: "HIPAA fait garder six ans les politiques de sécurité, pas les dossiers médicaux : pour eux, chaque État fixe sa durée. Une règle fédérale demande un an pour les dossiers d’embauche. Les papiers d’audit d’une société cotée se gardent sept ans, depuis la loi SOX. Un calendrier cite sa source à chaque ligne, sinon personne ne saura s’il peut la changer." },
+      { title: "Le point de départ compte autant que la durée", text: "Six ans à partir de quoi ? Pour une politique HIPAA, du jour où elle cesse de s’appliquer, si ce jour vient après sa création. Un outil réglé sur la date de création efface trop tôt. Les suites d’archivage appellent cela une conservation déclenchée par un événement (event-based retention)." },
+      { title: "Un gel commence avant la plainte", text: "Le devoir de préserver naît quand le litige devient prévisible, pas au premier courrier du tribunal. La règle 37(e) de procédure civile fédérale (FRCP) demande des mesures raisonnables. Les sanctions les plus lourdes visent celui qui a voulu priver l’autre partie de la preuve." },
       { title: "Effacer une ligne dans une sauvegarde", text: "Retirer un seul dossier d’une sauvegarde est rarement faisable sans l’abîmer. La pratique courante : laisser les jeux expirer à leur rythme, assez court, et garder la liste des effacements. Si l’on restaure, on rejoue cette liste avant de rouvrir le service." },
       { title: "Un verrou trop long ne se corrige pas", text: "Un stockage à écriture unique (WORM) empêche d’effacer avant l’échéance, ce qui aide contre un rançongiciel. En mode conformité, le verrou d’objet d’Amazon S3 tient même face au compte racine, et sa durée ne peut plus être raccourcie. Une durée saisie trop longue oblige à garder, sauf à fermer tout le compte AWS." },
     ],
     specimen: { title: "Trois lignes d’un calendrier, puis un gel", lines: [
-      { code: "CPT-04 | Pièces comptables | 10 ans | départ : clôture de l'exercice", note: "Une obligation légale : la durée est un minimum. Le départ est un événement, pas la date du fichier." },
-      { code: "RH-02 | Candidature non retenue | 2 ans | départ : dernier contact", note: "Un repère de la CNIL : ici la durée est un maximum. Garder plus demande une vraie raison." },
-      { code: "SEC-07 | Images des caméras | 14 jours | départ : enregistrement", note: "Plus court que le mois généralement admis. Le but est de vérifier un incident, et quelques jours y suffisent souvent." },
+      { code: "SEC-02 | Politiques de sécurité HIPAA | 6 ans | départ : fin d'application", note: "Une obligation légale (45 CFR 164.316) : la durée est un minimum. Le départ est un événement, pas la date du fichier." },
+      { code: "RH-02 | Candidature non retenue | 1 an | départ : décision", note: "Le minimum fédéral (29 CFR 1602.14). La mutuelle ne garde pas plus. Si une plainte pour discrimination est déposée, tout reste jusqu’à la fin de l’affaire." },
+      { code: "SEC-07 | Images des caméras | 14 jours | départ : enregistrement", note: "Un choix de la maison, pas une loi. Le but est de vérifier un incident, et quelques jours y suffisent souvent." },
       { code: "sort final : destruction, certificat exigé, copies comprises", note: "Sans cette mention, la donnée disparaît de la base et survit dans les sauvegardes." },
-      { code: "GEL-2026-03 | litige prestataire | portée : CPT-04, exercice 2016", note: "Le gel nomme son motif et son périmètre. L’exercice 2016 s’est clos le 31 décembre 2016 : ces pièces devaient partir fin 2026, elles restent. Les autres exercices continuent leur vie normale." },
+      { code: "GEL-2026-03 | litige prestataire | portée : SEC-02, version 2020", note: "Le gel nomme son motif et son périmètre. Cette version a cessé de s’appliquer fin 2020 : elle devait partir fin 2026, elle reste. Les autres documents continuent leur vie normale." },
       { code: "destruction automatique : suspendue | levée : avis écrit de la juriste", note: "Le gel ne se périme pas tout seul. Une personne le lève, et cette décision laisse une trace." },
     ] },
     further: [
-      { name: "CNIL, les durées de conservation", url: "https://www.cnil.fr/fr/passer-laction/les-durees-de-conservation-des-donnees", why: "Les trois temps de la conservation, expliqués avec des exemples." },
-      { name: "CNIL, guide pratique des durées", url: "https://www.cnil.fr/sites/cnil/files/atoms/files/guide_durees_de_conservation.pdf", why: "Comment fixer une durée quand aucun texte ne la donne." },
-      { name: "Règle 37 de procédure civile fédérale (États-Unis)", url: "https://www.law.cornell.edu/rules/frcp/rule_37", why: "Ce que risque celui qui laisse disparaître une preuve numérique." },
+      { name: "HIPAA, 45 CFR 164.316", url: "https://www.law.cornell.edu/cfr/text/45/164.316", why: "Six ans pour la documentation de sécurité, et le point de départ exact. En anglais." },
+      { name: "Dossiers d’embauche, 29 CFR 1602.14", url: "https://www.law.cornell.edu/cfr/text/29/1602.14", why: "Un an, et la prolongation quand une plainte est déposée. En anglais." },
+      { name: "Règle 37 de procédure civile fédérale", url: "https://www.law.cornell.edu/rules/frcp/rule_37", why: "Ce que risque celui qui laisse disparaître une preuve numérique." },
     ],
   },
 
@@ -50,7 +49,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "Microsoft, cycle de vie de Windows Server 2016", url: "https://learn.microsoft.com/fr-fr/lifecycle/products/windows-server-2016", why: "Les dates officielles, phase par phase." },
       { name: "CISA, directive BOD 26-02", url: "https://www.cisa.gov/news-events/directives/bod-26-02-mitigating-risk-end-support-edge-devices", why: "Une définition de la fin de support, et un calendrier de retrait en étapes." },
-      { ...ANSSI_HYGIENE, why: "Anticiper la fin de maintenance figure parmi les mesures de base." },
+      { name: "NIST SP 800-40 Rev. 4", url: "https://csrc.nist.gov/pubs/sp/800/40/r4/final", why: "Le correctif comme entretien courant, et que faire d’un système que l’on ne peut plus corriger. En anglais." },
     ],
   },
 
@@ -72,7 +71,7 @@ export const DETAILS: Record<string, Details> = {
       { code: "retrouve.xlsx: Microsoft Excel 2007+", note: "La signature d’un classeur est là. Reste à l’ouvrir : des blocs déjà recouverts se verraient à ce moment." },
     ] },
     further: [
-      { ...ANSSI_RECOND, why: "Pourquoi un ordinateur d’occasion peut parler, et comment l’éviter." },
+      { ...CANADA_MEDIA, why: "Pourquoi un support jeté peut encore parler, et comment l’éviter. En français." },
       { name: "USENIX FAST 2011, effacer les SSD", url: "https://www.usenix.org/conference/fast11/reliably-erasing-data-flash-based-solid-state-drives", why: "L’étude qui est allée lire ce qui reste sur les puces." },
       { name: "The Sleuth Kit, manuel de fls", url: "https://www.sleuthkit.org/sleuthkit/man/fls.html", why: "L’outil libre du spécimen, option par option." },
     ],
@@ -99,7 +98,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "NIST SP 800-88 Rev. 2", url: "https://csrc.nist.gov/pubs/sp/800/88/r2/final", why: "Le texte de référence, avec l’arbre de décision et un modèle de certificat." },
       { name: "NIST, questions fréquentes sur la révision 2", url: "https://csrc.nist.gov/files/pubs/sp/800/88/r2/final/docs/sp800-88r2-faq.pdf", why: "Réécritures multiples, démagnétisation, broyage : des réponses nettes." },
-      { ...ANSSI_RECOND, why: "La même démarche en français, avec les outils pour disques SATA et NVMe." },
+      { ...CANADA_MEDIA, why: "La même démarche en français, support par support, avec la destruction de l’équipement." },
     ],
   },
 
@@ -109,7 +108,7 @@ export const DETAILS: Record<string, Details> = {
       { title: "Lien par lien, ou de bout en bout", text: "Le chiffrement de lien protège chaque tronçon, en-têtes compris, mais chaque relais déchiffre. De bout en bout, les relais ne voient que de quoi acheminer, pas le contenu. TLS qui s’arrête sur un répartiteur de charge peut laisser un dernier tronçon en clair : à vérifier." },
       { title: "La donnée en usage déborde", text: "Mémoire d’échange (swap), veille prolongée, rapport d’erreur, fichier temporaire : ce qui était en mémoire se retrouve sur le disque. Chiffrer tout le disque règle la plupart de ces cas. Chiffrer un seul dossier les laisse dehors." },
       { title: "Le calcul confidentiel", text: "Le processeur isole un environnement de confiance (TEE) et chiffre sa mémoire. Intel SGX protège un morceau de programme, AMD SEV-SNP et Intel TDX une machine virtuelle entière. L’attestation est un rapport signé, qui dit quel code a été chargé. Sans la vérifier, on fait confiance à l’aveugle." },
-      { title: "Ses limites, d’après l’ANSSI", text: "En octobre 2025, l’ANSSI a rappelé que cette technique ne suffit pas face à un administrateur hostile, chez l’hébergeur, qui mènerait des attaques actives et ciblées. Elle réduit ce que l’hôte voit par défaut. Elle complète les protections au repos et en transit, sans les remplacer." },
+      { title: "Ses limites", text: "Le calcul confidentiel réduit ce que l’hôte voit par défaut. Il ne met pas à l’abri de tout : un attaquant bien équipé, qui a la machine en main, garde des moyens d’attaque, comme les canaux auxiliaires. Il complète les protections au repos et en transit, sans les remplacer." },
       { title: "Calculer sans déchiffrer", text: "Le chiffrement homomorphe permet certains calculs directement sur le texte chiffré. Le calcul multipartite répartit la donnée entre plusieurs acteurs, dont aucun ne la voit entière. Les deux existent pour des usages étroits. Leur coût les écarte encore du travail courant." },
     ],
     specimen: { title: "Vérifier les trois états, sur un serveur Linux", lines: [
@@ -123,8 +122,8 @@ export const DETAILS: Record<string, Details> = {
       { code: "Memory Encryption Features active: AMD SEV SEV-ES SEV-SNP", note: "Cette machine virtuelle dit que sa mémoire est chiffrée. Pour s’en assurer vraiment, il faut vérifier l’attestation depuis l’extérieur." },
     ] },
     further: [
-      { name: "ANSSI, position sur le calcul confidentiel (en anglais)", url: "https://messervices.cyber.gouv.fr/guides/en-technical-position-paper-confidential-computing", why: "Ce que cette technique apporte, et contre qui elle ne suffit pas." },
-      { name: "ANSSI, recommandations de sécurité relatives à TLS", url: "https://messervices.cyber.gouv.fr/guides/recommandations-de-securite-relatives-tls", why: "Le réglage détaillé de la protection en transit." },
+      { name: "NIST IR 8320", url: "https://csrc.nist.gov/pubs/ir/8320/final", why: "La sécurité portée par le matériel dans un centre de données, dont l’environnement de confiance. En anglais." },
+      { name: "NIST SP 800-52 Rev. 2", url: "https://csrc.nist.gov/pubs/sp/800/52/r2/final", why: "Choisir et régler TLS, version par version. En anglais." },
       { name: "Noyau Linux, chiffrement mémoire AMD", url: "https://docs.kernel.org/arch/x86/amd-memory-encryption.html", why: "Comment le processeur et le système se partagent le travail." },
     ],
   },
@@ -149,7 +148,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "NIST SP 800-53B", url: "https://csrc.nist.gov/pubs/sp/800/53/b/upd1/final", why: "Les trois bases, et un chapitre entier sur la façon de les adapter." },
       { name: "NIST SP 800-37 Rev. 2", url: "https://csrc.nist.gov/pubs/sp/800/37/r2/final", why: "Où se place cette étape dans la gestion du risque d’un système." },
-      { ...ANSSI_HYGIENE, why: "Une base de départ en français, avec un niveau standard et un niveau renforcé." },
+      { name: "CISA, Cross-Sector Cybersecurity Performance Goals", url: "https://www.cisa.gov/cross-sector-cybersecurity-performance-goals", why: "Une base courte et volontaire, pour les petites équipes qui ne savent pas par où commencer. En anglais." },
     ],
   },
 

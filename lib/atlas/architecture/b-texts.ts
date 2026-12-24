@@ -60,7 +60,7 @@ export const TEXTS: NotionText[] = [
   },
   {
     id: "objets-connectes", room: "machines", name: "Objets connectés et systèmes embarqués", en: "IoT, embedded systems",
-    objective: "3.5", alias: ["IoT", "embedded", "embarqué", "firmware", "micrologiciel", "caméra IP", "badgeuse", "mot de passe par défaut", "ETSI EN 303 645", "RTOS"],
+    objective: "3.5", alias: ["IoT", "embedded", "embarqué", "firmware", "micrologiciel", "caméra IP", "badgeuse", "mot de passe par défaut", "SB-327", "524B", "NIST IR 8425", "RTOS"],
     short: "Un objet connecté est un petit ordinateur que l’on oublie : mot de passe d’usine, peu de mises à jour, longue vie.",
     scene: "Samuel compte les objets du siège : caméras, badgeuses, thermostats, écran de la salle du conseil. Il en trouve trente et un, dont neuf que personne n’avait déclarés.",
     diagram: { kind: "flow", loop: true, steps: [
@@ -238,7 +238,7 @@ export const TEXTS: NotionText[] = [
       { title: "Éteindre", text: "La salle est vide. La ventilation s’arrête, puis le gaz ou l’eau agit." },
       { title: "Rouvrir", text: "Les secours donnent leur accord, on aère. L’installation est rechargée avant de reprendre." },
     ] },
-    keep: ["Classes américaines, celles de l’examen : A solides, B liquides et gaz, C matériel sous tension, D métaux, K huiles de cuisson.", "Classes européennes : A solides, B liquides, C gaz, D métaux, F huiles de cuisson. L’électricité n’a pas de classe.", "Sprinklers : wet (tuyaux pleins d’eau), dry (pleins d’air), pre-action (détection, puis chaleur), deluge (têtes ouvertes).", "Le CO2 qui noie une salle tue ceux qui s’y trouvent."],
+    keep: ["Classes de feu : A solides, B liquides et gaz, C matériel sous tension, D métaux, K huiles de cuisson.", "NFPA 10 traite des extincteurs portatifs, NFPA 75 des salles informatiques, NFPA 2001 des agents propres.", "Sprinklers : wet (tuyaux pleins d’eau), dry (pleins d’air), pre-action (détection, puis chaleur), deluge (têtes ouvertes).", "Le CO2 qui noie une salle tue ceux qui s’y trouvent."],
     trap: { belief: "Quand un sprinkler se déclenche, toute la salle est arrosée.", truth: "Chaque tête s’ouvre séparément, à la chaleur. Le système déluge fait exception : ses têtes sont ouvertes en permanence." },
     reflex: "La réponse qui met les personnes à l’abri passe avant celle qui sauve le matériel. Ensuite seulement, on compare les agents.",
     question: { text: "Des techniciens travaillent dans une salle de serveurs. On veut la protéger par de l’eau, avec le moins de risque d’arrosage accidentel. Quel système choisir ?", options: ["Un système sous eau, tuyaux pleins (wet pipe)", "Un système à têtes ouvertes (deluge)", "Un système à préaction (pre-action)", "Un système sous air comprimé (dry pipe)"], answer: 2, why: "Il faut une détection et, à la tête, assez de chaleur pour l’ouvrir. Une tête cassée par une échelle ne suffit donc pas à arroser les baies. Le système sous air protège surtout du gel." },

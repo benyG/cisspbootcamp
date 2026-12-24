@@ -23,14 +23,14 @@ const list = { display: "grid", gap: 6 } as const;
 /* ---------- How long do we keep it? ---------- */
 
 const PAPERS = [
-  { id: "compta", name: "Pièce comptable", from: "la clôture", active: 2, due: 10, max: 14, unit: ["an", "ans"], why: "Le code de commerce demande dix ans à partir de la clôture de l’exercice." },
-  { id: "cv", name: "Candidature non retenue", from: "le dernier contact", active: 24, due: 24, max: 36, unit: ["mois", "mois"], why: "La CNIL retient deux ans au plus après le dernier contact, moins si la personne demande l’effacement." },
+  { id: "politique", name: "Ancienne politique de sécurité", from: "son remplacement", active: 1, due: 6, max: 9, unit: ["an", "ans"], why: "HIPAA demande six ans à partir du jour où elle cesse de s’appliquer." },
+  { id: "cv", name: "Candidature non retenue", from: "la décision", active: 12, due: 12, max: 18, unit: ["mois", "mois"], why: "La règle fédérale demande un an. La mutuelle ne garde pas plus, sauf si une plainte est déposée." },
   { id: "video", name: "Images de caméra", from: "l’enregistrement", active: 14, due: 14, max: 21, unit: ["jour", "jours"], why: "La mutuelle a choisi quatorze jours : assez pour constater un incident." },
 ];
 
 function Retention() {
-  const [id, setId] = useState("compta");
-  const [age, setAge] = useState(11);
+  const [id, setId] = useState("politique");
+  const [age, setAge] = useState(7);
   const [hold, setHold] = useState(false);
   const [auto, setAuto] = useState(false);
   const p = PAPERS.find((x) => x.id === id) ?? PAPERS[0];
@@ -39,15 +39,15 @@ function Retention() {
   const late = age > p.due;
   const place = !late ? (age <= p.active ? "active" : "archive") : hold ? "hold" : auto ? "gone" : "late";
   const say: Record<string, { title: string; text: string; tone?: "bad" | "warn" }> = {
-    active: { title: "Base active", text: `Le service s’en sert. L’accès est ouvert à ceux qui en ont besoin pour leur travail.${p.active === p.due ? ` ${p.why}` : ""}` },
-    archive: { title: "Archive intermédiaire", text: `Plus personne ne s’en sert au quotidien, mais il faut le garder. À part, avec un accès sur demande. ${p.why}` },
+    active: { title: "Dossier actif", text: `Le service s’en sert encore. L’accès est ouvert à ceux qui en ont besoin pour leur travail.${p.active === p.due ? ` ${p.why}` : ""}` },
+    archive: { title: "Aux archives", text: `Plus personne ne s’en sert au quotidien, mais il faut le garder. À part, avec un accès sur demande. ${p.why}` },
     hold: { title: "Gelé", text: "La date est passée, mais un litige est en cours. Détruire maintenant ferait disparaître une preuve. On garde, dans ce périmètre seulement.", tone: "warn" },
     gone: { title: "Détruit", text: "Échéance atteinte, aucun gel : le dossier est détruit avec ses copies. Le registre garde la preuve de destruction, pas le contenu." },
     late: { title: "Gardé trop longtemps", text: "Personne n’a rien décidé, donc tout reste. En cas de fuite, ce dossier inutile en fera partie. Et un juge pourrait encore le demander.", tone: "bad" },
   };
   const now = say[place], ready = hold && !late;
   return (
-    <Box note="Durées d’exemple pour la France. Chaque durée se vérifie avec un juriste.">
+    <Box note="Durées d’exemple pour les États-Unis. Les dossiers médicaux suivent la loi de chaque État. Chaque durée se vérifie avec un juriste.">
       <Choice label="Le dossier" options={PAPERS.map(({ id: i, name }) => ({ id: i, name }))} value={id} onChange={(v) => { const q = PAPERS.find((x) => x.id === v) ?? PAPERS[0]; setId(v); setAge(q.due + 1); }} />
       <Slider label={`Temps écoulé depuis ${p.from}`} value={age} show={span(age)} min={0} max={p.max} onChange={setAge} />
       <svg viewBox="0 0 330 104" style={{ maxWidth: 520, justifySelf: "center" }} role="img" aria-label={`Frise. Échéance à ${span(p.due)}. Aujourd’hui : ${span(age)}. État : ${now.title}.`}>
@@ -55,7 +55,7 @@ function Retention() {
         <rect x={at(p.due)} y="44" width={318 - at(p.due)} height="24" fill={hold ? CREAM : auto ? WHITE : CORAL} /><rect x="12" y="44" width="306" height="24" rx="3" fill="none" stroke={INK} strokeWidth="2" />
         {hold && <path d={`M${at(p.due) + 6} 62 l12 -12 M${at(p.due) + 24} 62 l12 -12 M${at(p.due) + 42} 62 l12 -12`} {...stroke} />}
         <path d={`M${at(p.due)} 38 v36`} stroke={INK} strokeWidth="4" />
-        <text x="12" y="90" fontSize="13" fontWeight="700" fill={INK}>{p.active === p.due ? "Usage" : "Active"}</text>
+        <text x="12" y="90" fontSize="13" fontWeight="700" fill={INK}>{p.active === p.due ? "Usage" : "Actif"}</text>
         {p.active !== p.due && <text x={(at(p.active) + at(p.due)) / 2} y="90" fontSize="13" fontWeight="700" textAnchor="middle" fill={INK}>Archive</text>}
         <text x={at(p.due)} y="90" fontSize="13" fontWeight="700" textAnchor="middle" fill={INK}>{span(p.due)}</text>
         <g style={{ transform: `translateX(${at(age)}px)`, transition: "transform .3s ease" }}>
@@ -131,10 +131,10 @@ const MAILS = [
   { name: "Un tableau sans titres, vers un partage public", leak: true, count: 90, valid: true, word: false },
   { name: "Un dossier envoyé au mauvais médecin", leak: true, count: 1, valid: true, word: true },
   { name: "La photo d’un écran de dossiers", leak: true, count: 0, valid: false, word: false },
-  { name: "Un bon de commande, dix références", leak: false, count: 10, valid: false, word: false },
-  { name: "Un numéro de colis", leak: false, count: 1, valid: false, word: false },
+  { name: "Un bon de commande, dix références en 900", leak: false, count: 10, valid: false, word: false },
+  { name: "Un numéro de colis, neuf chiffres", leak: false, count: 1, valid: true, word: false },
   { name: "Un adhérent qui cite son propre numéro", leak: false, count: 1, valid: true, word: true },
-  { name: "Une procédure, avec un numéro fictif", leak: false, count: 1, valid: false, word: true },
+  { name: "Une procédure, avec l’exemple 000-12-3456", leak: false, count: 1, valid: false, word: true },
 ];
 
 function Dlp() {
@@ -144,14 +144,13 @@ function Dlp() {
   const [mode, setMode] = useState<"observe" | "warn" | "block">("block");
   const rows = MAILS.map((m) => ({ ...m, hit: m.count >= min && (!key || m.valid) && (!word || m.word) }));
   const seen = rows.filter((r) => r.leak && r.hit).length, noise = rows.filter((r) => !r.leak && r.hit).length;
-  const own = rows.some((r) => !r.leak && r.hit && r.valid);
   const verdict = (r: (typeof rows)[number]): [string, Tone] => r.leak ? (r.hit ? [mode === "block" ? "Fuite arrêtée" : mode === "warn" ? "Fuite signalée" : "Fuite notée", mode === "observe" ? "warn" : "ok"] : ["Fuite manquée", "bad"]) : r.hit ? [mode === "block" ? "Travail arrêté" : mode === "warn" ? "Averti pour rien" : "Fausse alerte notée", mode === "block" ? "bad" : "warn"] : ["Passe", "off"];
   return (
     <Box note="Huit envois inventés. La photo échappe à tous ces réglages : sans reconnaissance de texte (OCR), il n’y a rien à lire.">
       <Slider label="Réagir à partir de" value={min} show={`${min} numéro${min > 1 ? "s" : ""}`} min={1} max={20} onChange={setMin} />
       <div style={{ marginTop: -14 }}>
-        <Check label="Vérifier la clé de contrôle du numéro" checked={key} onChange={setKey} />
-        <Check label="Exiger les mots « sécurité sociale » à côté" checked={word} onChange={setWord} />
+        <Check label="Écarter les numéros jamais attribués (début 000, 666 ou 900 à 999)" checked={key} onChange={setKey} />
+        <Check label="Exiger le mot « SSN » à côté" checked={word} onChange={setWord} />
       </div>
       <Choice label="Quand la règle réagit" options={[{ id: "observe", name: "Noter" }, { id: "warn", name: "Avertir" }, { id: "block", name: "Bloquer" }]} value={mode} onChange={(v) => setMode(v as "observe" | "warn" | "block")} />
       <ul style={list}>{rows.map((r) => { const [v, t] = verdict(r); return <Line key={r.name} name={r.name} verdict={v} tone={t} />; })}</ul>
@@ -160,9 +159,8 @@ function Dlp() {
           : mode === "observe" ? (noise ? "Rien n’est arrêté, et c’est voulu : cette période sert à compter. Changez les réglages et regardez les fausses alertes baisser." : `Rien n’est arrêté, et plus rien ne sonne à tort. Reste à juger les ${4 - seen} fuites manquées : sont-elles acceptables, avant de passer à l’avertissement ?`)
             : noise > 1 ? `${noise} personnes sont averties pour rien. Au bout de quelques jours, plus personne ne lira le message. Ajoutez une condition.`
             : seen < 2 ? "Peu de bruit, mais les fuites passent aussi. Un réglage trop strict donne une fausse tranquillité."
-              : word && key ? "Il ne reste que l’adhérent qui envoie son propre numéro. Mais le mot exigé a un prix : un tableau sans titres passe inaperçu."
-                : noise && !own ? "Les références du bon de commande ont la forme d’un numéro, sans en avoir la clé. Vérifier la clé de contrôle les écarterait."
-                : noise ? "Il reste un cas que la règle ne sait pas juger : la personne a le droit d’envoyer son propre numéro. Avertir convient mieux que bloquer."
+              : word && key ? "Il ne reste que l’adhérent qui envoie son propre numéro : mieux vaut l’avertir que le bloquer. Et le mot exigé a un prix : un tableau sans titres passe inaperçu."
+                : noise ? "Les références du bon de commande ont neuf chiffres, comme un SSN. Mais aucun SSN ne commence par 900 : écarter ces numéros les retirerait."
                   : "Aucun envoi légitime n’est touché. Le dossier isolé passe sous le seuil : c’est le prix, et il se décide avec le métier."}
       </Read>
     </Box>
@@ -173,11 +171,11 @@ function Dlp() {
 
 type Way = "clair" | "masque" | "jeton" | "pseudo" | "general";
 const FOLK = [
-  { name: "Rose K.", mask: "R••• •.", token: "tok_9f27", code: "P-10ed", born: "14/03/1988", age: "35-39 ans", town: "Val-Clair", zone: "Nord", ill: "Dos" },
-  { name: "Marc T.", mask: "M••• •.", token: "tok_c41b", code: "P-7b02", born: "02/07/1987", age: "35-39 ans", town: "Rive-Haute", zone: "Nord", ill: "Asthme" },
-  { name: "Inès L.", mask: "I••• •.", token: "tok_03ae", code: "P-e9f4", born: "21/11/1989", age: "35-39 ans", town: "Val-Clair", zone: "Nord", ill: "Diabète" },
-  { name: "Jean B.", mask: "J••• •.", token: "tok_77d0", code: "P-45c1", born: "09/01/1964", age: "60-64 ans", town: "Le Bourg", zone: "Sud", ill: "Cancer" },
-  { name: "Lise M.", mask: "L••• •.", token: "tok_5e18", code: "P-b83a", born: "30/08/1965", age: "60-64 ans", town: "Le Bourg", zone: "Sud", ill: "Cancer" },
+  { name: "Rose K.", mask: "R••• •.", token: "tok_9f27", code: "P-10ed", born: "1988-03-14", age: "35-39 ans", town: "Val-Clair", zone: "Nord", ill: "Dos" },
+  { name: "Marc T.", mask: "M••• •.", token: "tok_c41b", code: "P-7b02", born: "1987-07-02", age: "35-39 ans", town: "Rive-Haute", zone: "Nord", ill: "Asthme" },
+  { name: "Inès L.", mask: "I••• •.", token: "tok_03ae", code: "P-e9f4", born: "1989-11-21", age: "35-39 ans", town: "Val-Clair", zone: "Nord", ill: "Diabète" },
+  { name: "Jean B.", mask: "J••• •.", token: "tok_77d0", code: "P-45c1", born: "1964-01-09", age: "60-64 ans", town: "Le Bourg", zone: "Sud", ill: "Cancer" },
+  { name: "Lise M.", mask: "L••• •.", token: "tok_5e18", code: "P-b83a", born: "1965-08-30", age: "60-64 ans", town: "Le Bourg", zone: "Sud", ill: "Cancer" },
 ];
 const WAYS: { id: Way; name: string }[] = [{ id: "clair", name: "Original" }, { id: "masque", name: "Masqué" }, { id: "jeton", name: "Jeton" }, { id: "pseudo", name: "Pseudonyme" }, { id: "general", name: "Généralisé" }];
 
@@ -195,22 +193,22 @@ function Masking() {
   const cell = { padding: "9px 4px", textAlign: "left", borderBottom: `1px solid ${STEEL}` } as const;
   const shown = (f: (typeof FOLK)[number]) => ({ clair: f.name, masque: f.mask, jeton: f.token, pseudo: f.code, general: "retiré" })[way];
   return (
-    <Box note="Personnes et communes inventées. En vrai, un groupe de trois serait encore bien petit.">
+    <Box note="Personnes et villes inventées. En vrai, un groupe de trois serait encore bien petit.">
       <Choice label="Le traitement" options={WAYS} value={way} onChange={(v) => setWay(v as Way)} />
-      <Choice label="Un voisin connaît la date de naissance et la commune de" options={[{ id: "Rose K.", name: "Rose" }, { id: "Jean B.", name: "Jean" }]} value={who} onChange={setWho} />
+      <Choice label="Un voisin connaît la date de naissance et la ville de" options={[{ id: "Rose K.", name: "Rose" }, { id: "Jean B.", name: "Jean" }]} value={who} onChange={setWho} />
       {broad && <div style={{ marginTop: -10 }}><Check label="Retirer les groupes de moins de trois personnes" checked={trim} onChange={setTrim} /></div>}
       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: ".84rem", lineHeight: 1.2, display: "table" }}>
-        <thead><tr>{["Qui", broad ? "Âge" : "Naissance", broad ? "Zone" : "Commune", "Motif"].map((h) => <th key={h} scope="col" style={{ ...cell, borderBottom: `2.5px solid ${INK}` }}>{h}</th>)}</tr></thead>
+        <thead><tr>{["Qui", broad ? "Âge" : "Naissance", broad ? "Zone" : "Ville", "Motif"].map((h) => <th key={h} scope="col" style={{ ...cell, borderBottom: `2.5px solid ${INK}` }}>{h}</th>)}</tr></thead>
         <tbody>{rows.map((f) => { const hit = match.includes(f); return (
           <tr key={f.name} style={{ background: hit ? (learned ? PINK : CREAM) : undefined, fontWeight: hit ? 700 : undefined }}>
             <td style={{ ...cell, whiteSpace: "nowrap", boxShadow: hit ? `inset 4px 0 0 ${INK}` : undefined, paddingLeft: 9 }}>{shown(f)}</td><td style={{ ...cell, whiteSpace: "nowrap" }}>{broad ? f.age : f.born}</td><td style={cell}>{broad ? f.zone : f.town}</td><td style={cell}>{f.ill}</td>
           </tr>); })}</tbody>
       </table>
       <Read title={learned ? `Le voisin apprend la maladie de ${first}` : match.length ? `Le voisin hésite entre ${match.length} lignes` : `${first} n’est plus dans le fichier`} tone={learned ? "bad" : undefined}>
-        {!broad ? (way === "clair" ? "Rien n’est protégé : le nom est là." : `${way === "masque" ? "Le nom est caché à l’écran" : way === "jeton" ? "Le nom est au coffre" : "Le nom est remplacé par un code"}, mais la date et la commune désignent une seule ligne. La donnée reste personnelle.`)
+        {!broad ? (way === "clair" ? "Rien n’est protégé : le nom est là." : `${way === "masque" ? "Le nom est caché à l’écran" : way === "jeton" ? "Le nom est au coffre" : "Le nom est remplacé par un code"}, mais la date et la ville désignent une seule ligne. La donnée reste personnelle.`)
           : !match.length ? "Son groupe était trop petit pour s’y fondre. On perd deux lignes, on protège deux personnes : c’est l’échange que demande l’anonymat."
             : learned ? "Deux personnes possibles, mais la même maladie. Être plusieurs ne suffit pas si tout le groupe partage le secret : c’est la limite du k-anonymat."
-              : "Âge en tranche, commune en zone, nom retiré : trois personnes se ressemblent et leurs motifs diffèrent. Le fichier est moins précis, c’est le prix."}
+              : "Âge en tranche, ville en zone, nom retiré : trois personnes se ressemblent et leurs motifs diffèrent. Le fichier est moins précis, c’est le prix."}
       </Read>
     </Box>
   );

@@ -143,7 +143,7 @@ export const STAGES: Record<string, FlowStage> = {
     ],
   },
   "criteres-communs": {
-    items: [person("k", "koffi", 40), thing("pp", "book", 95, FLOOR, { hidden: true, label: "PP" }), person("v", "visitor", 230, { hidden: true, flip: true, label: "Vendeur" }), thing("toe", "router", 165, FLOOR, { hidden: true, label: "TOE" }), thing("st", "sheet", 285, FLOOR, { hidden: true, state: "3", label: "ST" }), person("e", "auditor", 230, { hidden: true, label: "Laboratoire" }), thing("z", "lens", 180, 145, { hidden: true }), thing("g", "gauge", 350, FLOOR, { hidden: true, state: "10", label: "EAL" }), thing("c", "seal", 165, 98, { hidden: true, label: "Certificat" }), thing("q", "building", 350, FLOOR, { hidden: true, label: "Autorité" }), person("n", "nadege", 300, { hidden: true, flip: true, label: "Direction" })],
+    items: [person("k", "koffi", 40), thing("pp", "book", 95, FLOOR, { hidden: true, label: "PP" }), person("v", "visitor", 230, { hidden: true, flip: true, label: "Vendeur" }), thing("toe", "router", 165, FLOOR, { hidden: true, label: "TOE" }), thing("st", "sheet", 285, FLOOR, { hidden: true, state: "3", label: "ST" }), person("e", "auditor", 230, { hidden: true, label: "Laboratoire" }), thing("z", "lens", 180, 145, { hidden: true }), thing("g", "gauge", 350, FLOOR, { hidden: true, state: "10", label: "EAL" }), thing("c", "seal", 165, 98, { hidden: true, label: "Certificat" }), thing("q", "building", 350, FLOOR, { hidden: true, label: "NIAP" }), person("n", "nadege", 300, { hidden: true, flip: true, label: "Direction" })],
     frames: [
       { set: { pp: { hidden: false }, k: { say: "Voilà mon besoin" } } },
       { set: { v: { hidden: false, say: "Il fait tout cela" }, toe: { hidden: false }, st: { hidden: false } } },

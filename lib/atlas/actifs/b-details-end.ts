@@ -2,29 +2,27 @@ import type { Details } from "../types";
 
 /** Domain 2, "Allons dans les détails", the strong room: from the DLP to the cloud. A specimen's `code` is shown as it is. */
 
-const ANSSI_CLOUD = { name: "ANSSI, hébergement des systèmes sensibles dans le cloud", url: "https://messervices.cyber.gouv.fr/guides/recommandations-pour-lhebergement-des-si-sensibles-dans-le-cloud" };
-
 export const DETAILS_END: Record<string, Details> = {
   dlp: {
     points: [
-      { title: "Un motif seul se trompe beaucoup", text: "Une suite de quinze chiffres peut être un numéro de colis. On ajoute un calcul : la clé 97 du numéro de sécurité sociale, la formule de Luhn pour une carte bancaire. Puis un mot proche, comme « sécurité sociale ». Chaque condition retire des fausses alertes, et peut en laisser passer de vraies." },
+      { title: "Un motif seul se trompe beaucoup", text: "Une suite de neuf chiffres peut être un numéro de colis. Une carte bancaire porte une clé de contrôle (formule de Luhn), le numéro d’assurance sociale canadien aussi. Le SSN américain n’en a pas : on écarte les numéros jamais attribués, puis on exige un mot proche, comme « SSN ». Chaque condition retire des fausses alertes, et peut en laisser passer de vraies." },
       { title: "L’empreinte reconnaît un document connu", text: "On calcule des empreintes de morceaux d’un document, ou des lignes d’une base (exact data match). L’outil retrouve un extrait recopié dans un courriel, sans garder l’original. Il ne reconnaît que ce qu’on lui a montré, et l’index se met à jour à chaque nouvelle version." },
       { title: "Trois places, trois angles morts", text: "Sur le réseau, elle doit déchiffrer TLS et perd le poste qui travaille ailleurs. Sur le poste, elle voit la clé USB, l’impression, le presse-papiers, mais seulement là où l’agent est installé. Dans le cloud, elle lit les fichiers partagés, pas ceux d’un service inconnu. Beaucoup fouillent aussi les stockages existants (discovery)." },
       { title: "Compter avant de bloquer", text: "Sur 200 000 courriels par mois, un taux de fausses alertes de 0,5 % donne environ 1 000 messages arrêtés à tort. Deux mesures guident le réglage : la précision, part des alertes qui sont justes, et le rappel, part des vraies fuites qui sont vues. Gagner sur l’une coûte souvent sur l’autre." },
       { title: "Bloquer avec une issue", text: "Entre avertir et bloquer, il existe un étage utile : la personne peut passer outre, en écrivant pourquoi. Les erreurs s’arrêtent, le travail légitime continue, et chaque justification est relue. Une même personne qui passe outre dix fois par semaine est une information." },
-      { title: "Surveiller ses propres salariés", text: "Une DLP lit des messages. En France, on informe les personnes avant la mise en service, et l’on consulte le comité social et économique (CSE) dans les entreprises d’au moins cinquante salariés. La surveillance reste proportionnée au but, et peu de gens lisent le contenu des alertes. Un outil mal annoncé peut fragiliser la preuve qu’il apporte." },
+      { title: "Surveiller ses propres employés", text: "Une DLP lit des messages. On l’annonce donc avant : une politique signée, un rappel à la connexion. L’employé sait alors que ces échanges ne sont pas privés. Au fédéral, l’accord d’une des parties suffit pour intercepter un échange. Certains États exigent celui de toutes. Peu de gens lisent le contenu des alertes, et la surveillance reste limitée au but." },
     ],
     specimen: { title: "Une règle pour les numéros de sécurité sociale", lines: [
-      { code: "motif : \\b[12]\\d{2}(0[1-9]|1[0-2])(\\d{2}|2[AB])\\d{6}\\d{2}\\b", note: "Sexe, année, mois, département (2A et 2B pour la Corse), commune et rang, clé. Version simplifiée : il existe des mois codés autrement, et des espaces à prévoir." },
-      { code: "contrôle : clé = 97 - (13 premiers chiffres modulo 97)", note: "Au hasard, une suite n’a qu’une chance sur cent environ de porter la bonne clé. Pour la Corse, on remplace d’abord 2A par 19 et 2B par 18." },
-      { code: "2880399999999 18 : conforme | 2880399999999 42 : écarté", note: "Un numéro inventé : 2880399999999 = 97 × 29694845360 + 79, et 97 - 79 = 18. Avec 42, la clé est fausse : c’est peut-être une référence de facture." },
-      { code: "proximité : \"sécurité sociale\" ou \"NIR\" à moins de 300 caractères", note: "NIR est le nom officiel de ce numéro. Le contexte augmente la confiance, mais un fichier brut sans titre de colonne peut passer à côté." },
+      { code: "motif : \\b\\d{3}[- ]?\\d{2}[- ]?\\d{4}\\b", note: "Trois chiffres, deux, puis quatre : la forme AAA-GG-SSSS, avec tirets, espaces ou rien. Neuf chiffres à la suite, c’est très courant : ce motif seul sonne tout le temps." },
+      { code: "écarter : début 000, 666 ou 900 à 999 | milieu 00 | fin 0000", note: "Ces numéros ne sont jamais attribués. Le SSN n’a pas de clé de contrôle : ce filtre est le seul calcul possible sur le numéro lui-même." },
+      { code: "666-12-3456, 123-00-4567, 123-45-0000 : écartés tous les trois", note: "Un début, un milieu et une fin impossibles. Mais neuf chiffres pris au hasard ont encore près de neuf chances sur dix de passer. Il faut donc un autre indice." },
+      { code: "proximité : \"SSN\" ou \"Social Security\" à moins de 300 caractères", note: "Le contexte fait ici le gros du travail. Mais un fichier brut sans titre de colonne peut passer à côté. L’empreinte de la vraie base (exact data match) le rattrape." },
       { code: "1 à 9 numéros : avertir | 10 et plus : bloquer, justification possible", note: "La réaction suit la gravité. Un adhérent qui écrit son propre numéro n’est pas une fuite de base." },
-      { code: "exception : dépôt chiffré vers l'assurance maladie", note: "Le métier envoie ces numéros tous les jours par un canal prévu. Une exception vise un canal précis, pas une personne." },
+      { code: "exception : dépôt chiffré vers le prestataire de paie", note: "Le métier envoie ces numéros chaque mois par un canal prévu. Une exception vise un canal précis, pas une personne." },
       { code: "mode : simulation jusqu'au 2027-01-31", note: "Rien n’est arrêté avant cette date. La règle note ce qu’elle aurait fait, et l’on corrige les lignes du dessus." },
     ] },
     further: [
-      { name: "ANSSI, se protéger des fuites de données", url: "https://messervices.cyber.gouv.fr/guides/se-proteger-des-fuites-de-donnees", why: "L’essentiel en peu de pages, avec la place des outils de DLP." },
+      { name: "Microsoft, reconnaître un SSN américain", url: "https://learn.microsoft.com/fr-fr/purview/sit-defn-us-social-security-number", why: "Le motif, les mots proches, et l’absence de somme de contrôle, tels qu’un vrai outil les emploie." },
       { name: "Microsoft, découvrir la prévention des pertes de données", url: "https://learn.microsoft.com/fr-fr/purview/dlp-learn-about-dlp", why: "Un exemple concret : conditions, actions, mode simulation." },
       { name: "MITRE ATT&CK, exfiltration par un service web", url: "https://attack.mitre.org/techniques/T1567/", why: "Comment les données sortent vraiment, et comment on le détecte." },
     ],
@@ -37,7 +35,7 @@ export const DETAILS_END: Record<string, Details> = {
       { title: "Des droits plus fins que lire et écrire", text: "Consulter, modifier, imprimer, copier un extrait, exporter vers un format libre : chaque droit a son nom technique. Interdire l’impression en laissant l’export ouvert ne protège guère. Lire la liste réelle des droits évite ce genre de trou." },
       { title: "La faille de l’écran", text: "Ce que l’œil voit, un téléphone le photographie : c’est l’analog hole. Un logiciel de lecture modifié peut aussi ignorer les règles, puisqu’il tient la clé au moment d’afficher. Un filigrane au nom du lecteur n’empêche rien, mais il aide à retrouver la source." },
       { title: "Et si le serveur disparaît ?", text: "Sans serveur, sans clé ou sans éditeur, les fichiers protégés deviennent illisibles, archives comprises. Il faut un compte de secours habilité à tout ouvrir (super user), surveillé de près, une copie des clés, et une déprotection avant l’archivage long." },
-      { title: "Le droit, côté œuvres", text: "Contourner la protection technique d’une œuvre est interdit dans beaucoup de pays : section 1201 du DMCA aux États-Unis, article 6 de la directive 2001/29 dans l’Union européenne. Des exceptions existent, variables d’un pays à l’autre. L’examen attend surtout le principe." },
+      { title: "Le droit, côté œuvres", text: "Aux États-Unis, la section 1201 du DMCA interdit de contourner la protection technique d’une œuvre. Des exceptions existent, et certaines sont revues tous les trois ans. Le Canada a une interdiction proche dans sa Loi sur le droit d’auteur (article 41.1). L’examen attend surtout le principe." },
     ],
     specimen: { title: "Une règle d’usage écrite en ODRL, la norme ouverte du W3C", lines: [
       { code: "\"@context\": \"http://www.w3.org/ns/odrl.jsonld\", \"@type\": \"Agreement\", \"uid\": \"https://tamarin.example/accords/118\"", note: "Le vocabulaire utilisé, la nature du texte (un accord entre deux parties nommées), et son identifiant, que la norme rend obligatoire." },
@@ -59,23 +57,23 @@ export const DETAILS_END: Record<string, Details> = {
     points: [
       { title: "Jeton ou chiffrement ?", text: "Un texte chiffré se rouvre avec la clé. Un jeton tiré au hasard n’a aucun lien mathématique avec l’original : il faut interroger le coffre. Un système qui ne voit que des jetons peut sortir du périmètre PCI DSS, s’il est isolé du coffre et ne peut pas demander le vrai numéro. Le coffre, lui, y reste. Il existe aussi des jetons calculés, sans coffre, qui dépendent d’une clé." },
       { title: "Hacher un numéro ne l’anonymise pas", text: "Les numéros de téléphone ou de sécurité sociale sont en nombre limité. On peut tous les hacher, puis comparer. Une fonction à clé secrète (HMAC) empêche ce calcul à qui n’a pas la clé. C’est une bonne pseudonymisation, pas un anonymat." },
-      { title: "Trois épreuves pour l’anonymat", text: "Les autorités européennes regardent trois risques : isoler une personne (individualisation), relier deux enregistrements (corrélation), déduire une information (inférence). On y répond en généralisant, par exemple avec une tranche d’âge, ou en ajoutant du bruit. Un seul risque encore ouvert demande une analyse poussée. Un projet européen de lignes directrices (juillet 2026) reprend ces critères." },
+      { title: "HIPAA : deux voies pour désidentifier", text: "Safe Harbor : retirer dix-huit types d’identifiants, dont le nom, le téléphone, le SSN, l’adresse IP et les dates sauf l’année. Expert : une personne qualifiée montre que le risque de retrouver quelqu’un est très faible, et l’écrit. La première voie est simple, mais elle coûte en détail. La seconde garde plus de données utiles, mais elle se justifie." },
       { title: "Du k-anonymat au bruit calculé", text: "k-anonymat : chaque combinaison visible concerne au moins k personnes. Si elles ont toutes la même maladie, on l’apprend quand même : la l-diversité exige des valeurs variées. La confidentialité différentielle ajoute un bruit dosé par un budget, epsilon. Plus il est petit, plus la protection est forte, et moins le total est précis." },
       { title: "Trois colonnes suffisent souvent", text: "Code postal, sexe, date de naissance : Latanya Sweeney estimait en 2000 que ce trio désigne une seule personne pour 87 % des Américains. Une étude de 2006 a refait le calcul et trouve 63 %. Le chiffre se discute, la leçon non : ces colonnes ordinaires sont des quasi-identifiants." },
-      { title: "Personnelle pour qui ?", text: "En septembre 2025, la Cour de justice de l’Union européenne (affaire C-413/23 P) a précisé qu’une donnée pseudonymisée reste personnelle pour celui qui peut revenir au nom. Pour un destinataire qui n’en a pas les moyens, elle peut ne pas l’être. Cela s’apprécie au cas par cas." },
+      { title: "Au Québec, trois questions", text: "Le règlement québécois sur l’anonymisation regarde trois risques. Peut-on isoler une personne (individualisation) ? Relier deux fichiers sur elle (corrélation) ? Déduire une information (inférence) ? On y répond en généralisant, par exemple avec une tranche d’âge, ou en ajoutant du bruit. Ces questions servent partout, même hors du Québec." },
     ],
     specimen: { title: "La même personne, cinq traitements", lines: [
-      { code: "KABORE | Rose | 1988-03-14 | 35042 | 4111 1111 1111 1111", note: "L’original : une personne inventée et un numéro de carte de test. Tout est lisible." },
+      { code: "KABORE | Rose | 1988-03-14 | 05401 | 4111 1111 1111 1111", note: "L’original : une personne inventée et un numéro de carte de test. Tout est lisible." },
       { code: "4111 11** **** 1111", note: "Masquage à l’affichage, dit dynamique : la base contient encore tout. PCI DSS limite l’affichage courant au début de la carte (BIN) et aux quatre derniers chiffres. Le masquage statique, lui, modifie une copie, par exemple pour des tests." },
       { code: "carte = tok_9f27c1e4b0", note: "Jeton. Tiré au hasard, il ne dit rien. Le numéro réel n’existe plus que dans le coffre." },
-      { code: "id = HMAC-SHA256(clé, \"kabore|rose|1988-03-14\") = 10ed46e2639c4755…", note: "Pseudonyme. La même personne donne toujours le même code, ce qui permet un suivi. Qui a la clé peut le recalculer." },
-      { code: "35-39 ans | département 35", note: "Généralisation, calculée en 2026. On perd en détail pour ressembler à beaucoup d’autres." },
-      { code: "SELECT age, dept, COUNT(*) FROM export GROUP BY age, dept HAVING COUNT(*) < 5;", note: "Le contrôle avant publication : il sort les groupes de moins de cinq personnes, trop petits pour s’y fondre." },
+      { code: "id = HMAC-SHA256(clé, \"kabore|rose|1988-03-14\") = 10ed46e2639c4755…", note: "Pseudonyme. La même personne donne toujours le même code, ce qui permet un suivi. Qui a la clé peut le recalculer. Calculé à partir du nom, ce code ne convient pas pour Safe Harbor, qui veut un code sans lien avec la personne." },
+      { code: "35-39 ans | code postal 054", note: "Généralisation, calculée en 2026. On perd en détail pour ressembler à beaucoup d’autres. Safe Harbor admet ces trois premiers chiffres si la zone compte plus de 20 000 habitants." },
+      { code: "SELECT age, zip3, COUNT(*) FROM export GROUP BY age, zip3 HAVING COUNT(*) < 5;", note: "Le contrôle avant publication : il sort les groupes de moins de cinq personnes, trop petits pour s’y fondre." },
     ] },
     further: [
-      { name: "CNIL, l’anonymisation de données personnelles", url: "https://www.cnil.fr/fr/technologies/lanonymisation-de-donnees-personnelles", why: "Les trois critères et les deux familles de techniques, avec des exemples." },
+      { name: "HIPAA, 45 CFR 164.514", url: "https://www.law.cornell.edu/cfr/text/45/164.514", why: "La liste des dix-huit identifiants, et la voie de l’expert. En anglais." },
       { name: "NIST SP 800-188", url: "https://csrc.nist.gov/pubs/sp/800/188/final", why: "Désidentifier des fichiers publics : méthodes, risques et gouvernance." },
-      { name: "Golle, l’unicité des données démographiques", url: "https://crypto.stanford.edu/~pgolle/papers/census.html", why: "Le recalcul de 2006, court et lisible." },
+      { name: "Québec, règlement sur l’anonymisation", url: "https://www.legisquebec.gouv.qc.ca/fr/document/rc/A-2.1,%20r.%200.1", why: "Les trois critères définis en une phrase chacun, et la démarche à suivre. En français." },
     ],
   },
 
@@ -92,12 +90,12 @@ export const DETAILS_END: Record<string, Details> = {
       { code: "\"time\": \"2026-12-23T02:14:09Z\", \"mode\": \"api\"", note: "Trouvé pendant une ronde de nuit. Personne n’ouvrait ce fichier : un proxy n’aurait rien vu passer." },
       { code: "\"app\": \"suite-bureautique\", \"object\": \"Suivi des arrêts.xlsx\"", note: "Le service relié et le fichier concerné. Son titre laisse déjà deviner des données de santé." },
       { code: "\"sharing\": \"anyone_with_link\", \"since\": \"2024-11-06\"", note: "Toute personne qui a le lien peut ouvrir. Le partage est ancien : l’API a trouvé un état, pas une action." },
-      { code: "\"dlp_match\": { \"type\": \"nir\", \"count\": 312 }", note: "Le contenu a été lu : 312 numéros de sécurité sociale. Ce n’est plus un simple défaut de réglage." },
+      { code: "\"dlp_match\": { \"type\": \"ssn\", \"count\": 312 }", note: "Le contenu a été lu : 312 numéros de sécurité sociale (SSN). Ce n’est plus un simple défaut de réglage." },
       { code: "\"action\": \"remove_public_link\", \"result\": \"success\"", note: "La correction passe par la même interface. Le fichier reste en place, seul le lien public disparaît." },
       { code: "\"notify\": \"sena\", \"ticket\": \"INC-2291\"", note: "La propriétaire du fichier est prévenue et un dossier s’ouvre : il faut savoir qui a ouvert ce lien depuis 2024." },
     ] },
     further: [
-      { ...ANSSI_CLOUD, why: "Choisir un hébergement selon la sensibilité, avant de penser à l’outil." },
+      { name: "NIST SP 800-144", url: "https://csrc.nist.gov/pubs/sp/800/144/final", why: "Sécurité et vie privée dans le cloud public : ce que le client décide avant de choisir un outil. En anglais." },
       { name: "Microsoft, les connecteurs par API d’un CASB", url: "https://learn.microsoft.com/fr-fr/defender-cloud-apps/enable-instant-visibility-protection-and-governance-actions-for-your-apps", why: "Ce que l’API permet service par service, et ses délais." },
       { name: "CISA, projet SCuBA", url: "https://www.cisa.gov/resources-tools/services/secure-cloud-business-applications-scuba", why: "Des réglages de référence pour les suites en ligne, et des outils libres pour les vérifier." },
     ],
@@ -121,8 +119,8 @@ export const DETAILS_END: Record<string, Details> = {
       { code: "chemin : exposé + version sans correctif + droits larges -> dossiers", note: "Le croisement, propre au CNAPP. Des constats moyens, pris un par un, deviennent une seule urgence." },
     ] },
     further: [
-      { ...ANSSI_CLOUD, why: "Le cadre en français, avant le choix des outils." },
-      { name: "ANSSI, déploiement de conteneurs Docker", url: "https://messervices.cyber.gouv.fr/guides/recommandations-de-securite-relatives-au-deploiement-de-conteneurs-docker", why: "Droits, isolement et réglages d’un conteneur, point par point." },
+      { name: "NIST SP 800-210", url: "https://csrc.nist.gov/pubs/sp/800/210/final", why: "Le contrôle d’accès dans le cloud, selon le modèle : IaaS, PaaS ou SaaS. En anglais." },
+      { name: "NIST SP 800-190", url: "https://csrc.nist.gov/pubs/sp/800/190/final", why: "Les risques des conteneurs, de l’image à l’exécution, et les parades. En anglais." },
       { name: "CNCF, sécurité des applications cloud natives", url: "https://tag-security.cncf.io/community/resources/security-whitepaper/", why: "Développer, distribuer, déployer, exécuter : le même parcours, sans vendeur." },
     ],
   },

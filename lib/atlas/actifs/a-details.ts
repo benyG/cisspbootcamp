@@ -20,7 +20,7 @@ export const DETAILS: Record<string, Details> = {
       { code: "comm -12 attendus.txt vus.txt | wc -l     # 41", note: "Vu et inscrit. Si les adresses sont distribuées par DHCP, comparez plutôt l’adresse matérielle ou un identifiant d’agent." },
     ] },
     further: [
-      { name: "ANSSI, Cartographie du système d’information", url: "https://messervices.cyber.gouv.fr/guides/cartographie-du-systeme-dinformation", why: "Une méthode en cinq étapes et six vues, du métier jusqu’aux salles." },
+      { name: "CISA, directive BOD 23-01", url: "https://www.cisa.gov/news-events/directives/bod-23-01-improving-asset-visibility-and-vulnerability-detection-federal-networks", why: "Ce que les agences fédérales civiles doivent faire : découvrir leurs équipements tous les 7 jours, automatiquement. En anglais." },
       { name: "CIS Control 1", url: "https://www.cisecurity.org/controls/inventory-and-control-of-enterprise-assets", why: "Pourquoi l’inventaire des équipements est le premier contrôle de la liste." },
       { name: "NIST, Cybersecurity Framework 2.0", url: "https://www.nist.gov/cyberframework", why: "La catégorie ID.AM : matériels, logiciels, services, données, et leur priorité." },
     ],
@@ -30,8 +30,8 @@ export const DETAILS: Record<string, Details> = {
     points: [
       { title: "Ce que le filtrage web ne voit pas", text: "Sans déchiffrer TLS, un filtre voit au mieux le nom du site, pas le compte utilisé. Un compte personnel ouvert sur un service approuvé passe donc inaperçu. Un téléphone en 4G aussi. Et deux services cloud reliés entre eux se parlent sans passer par votre réseau." },
       { title: "Accepter une application, c’est donner une clé", text: "« Autoriser l’accès à votre agenda » crée un consentement OAuth. Changer le mot de passe ne retire pas cet accord : chez Microsoft Entra, par exemple, le jeton d’une application serveur reste valable. Des attaquants publient de fausses applications pour cela (consent phishing). On limite ce que chacun peut accepter seul, on revoit la liste, on révoque." },
-      { title: "L’IA générative : quatre questions", text: "Le fournisseur garde-t-il le texte ? Le réutilise-t-il pour entraîner un modèle ? Où est-il traité ? Quel contrat nous lie ? La version gratuite et la version d’entreprise d’un même outil ont rarement les mêmes réponses. Pour l’ANSSI, l’envoi de données sensibles à des outils grand public sur Internet est à proscrire." },
-      { title: "Une découverte peut être une fuite", text: "Des dossiers copiés dans un service inconnu peuvent constituer une violation de données personnelles. On prévient le délégué à la protection des données, on évalue le risque, on demande l’effacement. Si la notification s’impose, le responsable de traitement dispose de 72 heures après en avoir pris connaissance." },
+      { title: "L’IA générative : quatre questions", text: "Le fournisseur garde-t-il le texte ? Le réutilise-t-il pour entraîner un modèle ? Où est-il traité ? Quel contrat nous lie ? La version gratuite et la version d’entreprise d’un même outil ont rarement les mêmes réponses. La règle simple : aucune donnée sensible dans un outil grand public, sans contrat." },
+      { title: "Une découverte peut être une fuite", text: "Des dossiers de santé copiés dans un service sans contrat : HIPAA présume une violation, sauf si une analyse montre un risque faible de compromission. On prévient le responsable de la vie privée, on demande l’effacement, on garde la preuve. S’il faut prévenir les personnes, c’est au plus tard 60 jours après la découverte." },
       { title: "Trois catégories, pas deux", text: "Approuvé, toléré, interdit (sanctioned, tolerated, unsanctioned). La catégorie du milieu évite de tout bloquer : service accepté pour des données publiques, avec une date de revue. Le choix revient aux métiers et à la gestion des risques. L’informatique l’applique." },
       { title: "La vitesse de la réponse est un contrôle", text: "Si faire approuver un outil prend six mois, chacun s’en passera. Une voie rapide pour les cas à faible risque, un catalogue visible et un délai annoncé réduisent l’informatique fantôme. Le centre britannique NCSC insiste sur un point : si l’on blâme celui qui en parle, les autres se tairont." },
     ],
@@ -39,24 +39,24 @@ export const DETAILS: Record<string, Details> = {
       { code: "1798016412.318  48211 10.4.7.21 TCP_TUNNEL/200 84126 CONNECT notes-ia.example:443 awa HIER_DIRECT/203.0.113.24 -", note: "Journal d’un proxy Squid. Un tunnel TLS de 48 secondes vers un assistant inconnu. 84126 octets ont été rendus au poste : ce format ne dit pas ce qui est parti." },
       { code: "dnsmasq[812]: query[A] notes-ia.example from 10.4.7.38", note: "Journal DNS : un deuxième poste cherche le même service. Rapide à collecter, muet sur ce qui a été fait ensuite." },
       { code: "\"consentType\": \"Principal\", \"scope\": \"Calendars.ReadWrite offline_access\"", note: "Une application autorisée par une seule personne. Elle lit et modifie son agenda, même quand cette personne n’est pas connectée (offline_access)." },
-      { code: "2026-11-30;Carte achats;TABLEAUX-FACILES;9,00 EUR;Idriss", note: "Une note de frais. Neuf euros ne déclenchent aucune alerte, mais révèlent un service payé en dehors du circuit des achats." },
+      { code: "2026-11-30;Carte achats;TABLEAUX-FACILES;9,00 USD;Idriss", note: "Une note de frais. Neuf dollars ne déclenchent aucune alerte, mais révèlent un service payé en dehors du circuit des achats." },
       { code: "dhcpd: DHCPACK on 10.4.9.77 to b8:27:eb:12:34:56 (raspberrypi) via eth0", note: "Une adresse attribuée à un petit ordinateur que personne n’a déclaré. Le début de l’adresse matérielle désigne le fabricant, mais il peut être falsifié." },
     ] },
     further: [
       { name: "NCSC, Shadow IT", url: "https://www.ncsc.gov.uk/guidance/shadow-it", why: "Les causes, les moyens de découverte, et pourquoi éviter le reproche. En anglais." },
-      { name: "CNIL, questions-réponses sur l’IA générative", url: "https://www.cnil.fr/fr/les-questions-reponses-de-la-cnil-sur-lutilisation-dun-systeme-dia-generative", why: "Choisir un outil, encadrer les usages, former les équipes." },
-      { name: "ANSSI, sécurité d’un système d’IA générative", url: "https://messervices.cyber.gouv.fr/guides/recommandations-de-securite-pour-un-systeme-dia-generative", why: "Les recommandations techniques, dont celles sur les outils grand public." },
+      { name: "Centre canadien pour la cybersécurité, l’IA générative", url: "https://www.cyber.gc.ca/fr/orientation/lintelligence-artificielle-generative-itsap00041", why: "Les risques, dont les données sensibles glissées dans une requête, et les mesures à prendre. En français." },
+      { name: "NIST, AI Risk Management Framework", url: "https://www.nist.gov/itl/ai-risk-management-framework", why: "Un cadre volontaire pour gérer le risque de l’IA, avec un profil consacré à l’IA générative. En anglais." },
     ],
   },
 
   "classification-donnees": {
     points: [
       { title: "« Confidential » change de sens selon la maison", text: "Aux États-Unis, l’État classe selon le dommage à la sécurité nationale : Top Secret (exceptionnellement grave), Secret (grave), Confidential (dommage). Confidential y est donc le plus bas des trois. En dessous : Unclassified, dont une partie reste contrôlée (CUI). Dans une entreprise, Confidential est souvent le plus haut. Lisez bien de qui parle la question." },
-      { title: "En France, deux niveaux d’État", text: "Depuis le 1er juillet 2021, le secret de la défense nationale compte deux niveaux : Secret et Très Secret. « Diffusion Restreinte » est une mention de protection, pas un niveau de classification. Une entreprise choisit librement ses propres noms, sauf si un client ou un contrat les impose." },
+      { title: "Non classifié, mais contrôlé", text: "Le CUI (Controlled Unclassified Information) n’est pas classifié. Une loi ou une politique fédérale demande pourtant de le protéger. Une entreprise sous contrat avec l’État peut en détenir. Au Canada, le fédéral emploie Confidentiel, Secret, Très secret, et à part Protégé A, B, C. Une entreprise choisit ses propres noms, sauf si un contrat les impose." },
       { title: "Le tout vaut plus que ses parties", text: "Dix lignes anodines peuvent, réunies, révéler une fusion ou une maladie. La réunion se classe alors plus haut que chaque élément : c’est l’effet de compilation, proche de l’agrégation étudiée avec les bases de données. À l’inverse, retirer un paragraphe suffit parfois à faire redescendre un document." },
       { title: "Classer à la source, ou par héritage", text: "La classification d’origine est une décision, prise par quelqu’un qui en a le pouvoir. La classification dérivée (derivative) reprend le niveau des sources : un extrait garde le niveau de l’original, une synthèse prend le plus haut de ses sources. Résumer un document ne le déclasse pas." },
       { title: "Une fin prévue dès le début", text: "Baisser d’un niveau (downgrade) et déclassifier (declassify) sont deux décisions du propriétaire ou de l’autorité compétente. On inscrit une date ou un événement. Aux États-Unis, à défaut de date plus proche, le décret 13526 fixe dix ans, ou jusqu’à vingt-cinq si la sensibilité l’exige." },
-      { title: "L’outil propose, l’humain confirme", text: "Un moteur repère bien un IBAN ou un numéro de carte, parce que ces formats ont une clé de contrôle. Il comprend mal le sens : un projet de fusion ne suit aucun format. On combine donc une étiquette par défaut, une suggestion automatique et le choix de l’auteur, sous le contrôle du propriétaire." },
+      { title: "L’outil propose, l’humain confirme", text: "Un moteur repère bien un numéro de carte bancaire, parce que ce format a une clé de contrôle. Il comprend mal le sens : un projet de fusion ne suit aucun format. On combine donc une étiquette par défaut, une suggestion automatique et le choix de l’auteur, sous le contrôle du propriétaire." },
     ],
     specimen: { title: "Extrait d’un guide de classification", lines: [
       { code: "Confidentiel : la divulgation causerait un dommage grave à une personne ou à la mutuelle.", note: "Le niveau est défini par une conséquence, pas par une liste de fichiers. Un cas nouveau peut donc être tranché." },
@@ -67,7 +67,7 @@ export const DETAILS: Record<string, Details> = {
       { code: "Revue du guide : chaque année, et à chaque changement de loi.", note: "La sensibilité évolue. Le guide aussi, sous la responsabilité des propriétaires." },
     ] },
     further: [
-      { name: "SGDSN, secret de la défense nationale", url: "https://www.sgdsn.gouv.fr/nos-missions/proteger/proteger-le-secret-de-la-defense-nationale", why: "Les deux niveaux français, leur définition, et le sort des anciens marquages." },
+      { name: "Archives nationales des États-Unis, le CUI", url: "https://www.archives.gov/cui/about", why: "Ce qui est contrôlé sans être classifié, et le décret 13556 qui l’organise. En anglais." },
       { name: "Décret présidentiel 13526", url: "https://www.archives.gov/isoo/policy-documents/cnsi-eo.html", why: "Les trois niveaux américains, la classification dérivée, la compilation, les durées. En anglais." },
       { name: "NIST SP 800-60, volume 1", url: "https://csrc.nist.gov/pubs/sp/800/60/v1/r1/final", why: "Une méthode pour relier chaque type d’information à un niveau d’impact. En anglais." },
     ],
@@ -93,7 +93,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "FIPS 199", url: "https://csrc.nist.gov/pubs/fips/199/final", why: "La définition des trois niveaux d’impact et la formule du calcul. En anglais." },
       { name: "FIPS 200", url: "https://csrc.nist.gov/pubs/fips/200/final", why: "Le passage au niveau global, et ce qu’il déclenche." },
-      { name: "ANSSI, architectures des SI sensibles", url: "https://messervices.cyber.gouv.fr/guides/recommandations-pour-les-architectures-des-si-sensibles-ou-dr", why: "Comment isoler un système dont les données demandent plus." },
+      { name: "NIST SP 800-53B", url: "https://csrc.nist.gov/pubs/sp/800/53/b/upd1/final", why: "Les mesures de départ pour chaque niveau : LOW, MODERATE, HIGH. En anglais." },
     ],
   },
 
@@ -116,31 +116,31 @@ export const DETAILS: Record<string, Details> = {
     ] },
     further: [
       { name: "NIST SP 800-53 Rev. 5", url: "https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final", why: "La famille MP : MP-3 marquage, MP-4 stockage, MP-5 transport, MP-6 effacement et destruction. En anglais." },
-      { name: "CNIL, guide de la sécurité des données personnelles", url: "https://www.cnil.fr/fr/guide-de-la-securite-des-donnees-personnelles", why: "Les gestes attendus, fiche par fiche, dont l’informatique mobile et les échanges avec l’extérieur." },
+      { name: "HIPAA, 45 CFR 164.310", url: "https://www.law.cornell.edu/cfr/text/45/164.310", why: "Les mesures physiques : mise au rebut, réemploi des supports, trace de leurs déplacements. En anglais." },
       { name: "FIRST, Traffic Light Protocol", url: "https://www.first.org/tlp/", why: "La définition exacte de chaque couleur." },
     ],
   },
 
   "roles-donnees": {
     points: [
-      { title: "Le propriétaire est une personne, le responsable une organisation", text: "Le propriétaire de la donnée est un cadre désigné par la direction. Le responsable de traitement est, dans la plupart des cas, l’organisme lui-même : celui qui fixe les finalités et les moyens. Le comité européen le précise : c’est en général l’organisation, pas le directeur ou l’employé qui agit pour elle." },
-      { title: "Le sous-traitant a ses propres devoirs", text: "Il agit sur instruction documentée, sécurise, tient son registre, et demande une autorisation écrite avant de recruter un autre sous-traitant. S’il décide lui-même du but, il devient responsable pour ce traitement (article 28.10 du RGPD). Il peut aussi être sanctionné directement." },
+      { title: "Le propriétaire est une personne, le controller une organisation", text: "Le propriétaire de la donnée est un cadre désigné par la direction. Le controller est en général l’organisation entière : celle qui fixe le but et les moyens. HIPAA emploie un autre mot, entité couverte (covered entity) : un assureur santé, une clinique. Ici, c’est la mutuelle, pas sa directrice." },
+      { title: "Le prestataire a ses propres devoirs", text: "L’hébergeur qui garde des données de santé pour la mutuelle est un associé d’affaires (business associate), même si tout est chiffré et qu’il n’a pas la clé. Il sécurise, il signale les violations, il impose les mêmes règles à ses propres prestataires. HIPAA permet de le sanctionner directement." },
       { title: "Répondre de, ou exécuter", text: "Accountable : une seule personne rend des comptes. Responsible : celles qui font le travail. Le propriétaire est accountable de la donnée, le dépositaire est responsible des sauvegardes. Si la sauvegarde n’a jamais été restaurée pour essai, les deux ont un problème, mais pas le même." },
       { title: "Donnée et système, deux propriétaires possibles", text: "Le propriétaire du système (system owner) répond de la plateforme : plan de sécurité, correctifs, mise en service. Le propriétaire de la donnée fixe les règles que cette plateforme doit respecter. Une même machine peut porter les données de plusieurs propriétaires. Le plus exigeant l’emporte." },
-      { title: "Le délégué conseille, il ne décide pas", text: "Le délégué à la protection des données (DPO) informe, contrôle et sert de contact à l’autorité. Il ne reçoit pas d’ordre sur ses missions et ne doit pas fixer lui-même les finalités ou les moyens : ce serait un conflit d’intérêts. La conformité reste l’affaire du responsable de traitement, et du sous-traitant pour ses propres devoirs." },
-      { title: "Deux responsables pour un même but", text: "Quand la mutuelle et une clinique décident ensemble d’un dossier partagé, elles sont responsables conjoints (article 26). Un accord répartit les tâches. La personne concernée peut toutefois s’adresser à l’une ou à l’autre, quelle que soit cette répartition." },
+      { title: "Deux responsables à nommer", text: "HIPAA demande de désigner une personne pour la vie privée (privacy official) et une pour la sécurité (security official). Elles écrivent les règles et veillent à leur application. Elles ne deviennent pas propriétaires de chaque donnée. Au Québec, ce rôle revient par défaut à la personne la plus haut placée, qui peut le déléguer par écrit." },
+      { title: "Le rôle dépend de la tâche", text: "Pour ses adhérents, la mutuelle est une entité couverte. Si elle gère aussi les remboursements d’un autre assureur, elle devient son associée d’affaires, pour cette tâche seulement. HIPAA prévoit ce double rôle. Demandez donc toujours : pour cette donnée, qui fixe le but, et qui suit l’instruction ?" },
     ],
-    specimen: { title: "Un contrat de sous-traitance, clause par clause", lines: [
-      { code: "Objet : hébergement de la base des adhérents, jusqu’au 31/12/2028.", note: "L’article 28 du RGPD exige l’objet, la durée, la nature et le but du traitement, les types de données et de personnes." },
-      { code: "Le prestataire n’agit que sur instruction écrite de la mutuelle.", note: "C’est le cœur du rôle de sous-traitant. Réutiliser les données pour son propre compte le ferait changer de rôle." },
-      { code: "Aucun autre prestataire n’intervient sans accord écrit préalable.", note: "L’accord peut être donné au cas par cas, ou de façon générale avec un droit d’opposition à chaque ajout." },
-      { code: "Toute violation est signalée à la mutuelle sous 24 heures.", note: "La loi dit « dans les meilleurs délais ». Le contrat met un chiffre, pour laisser à la mutuelle le temps de tenir ses 72 heures." },
-      { code: "En fin de contrat : restitution, puis suppression des copies.", note: "Au choix du responsable de traitement. Sauf si une loi oblige le prestataire à conserver." },
-      { code: "La mutuelle peut faire auditer le service, sur pièces ou sur place.", note: "Sans droit d’audit écrit, la confiance ne se vérifie pas. Un grand fournisseur proposera souvent un rapport SOC 2 à la place." },
+    specimen: { title: "Un contrat d’associé d’affaires (BAA), clause par clause", lines: [
+      { code: "Usages permis : héberger et sauvegarder la base des adhérents.", note: "HIPAA (45 CFR 164.504) exige que le contrat fixe les utilisations et les communications permises. Hors de cette liste, c’est non, sauf si la loi l’impose." },
+      { code: "Le prestataire applique la règle de sécurité HIPAA.", note: "Mesures administratives, physiques et techniques. Il en répond lui aussi devant le HHS." },
+      { code: "Ses propres prestataires acceptent les mêmes restrictions, par écrit.", note: "La chaîne continue : celui qui répare la base à distance est soumis aux mêmes règles que celui qui l’héberge." },
+      { code: "Toute violation est signalée à la mutuelle sous 24 heures.", note: "La loi laisse jusqu’à 60 jours après la découverte. Le contrat met un chiffre bien plus court, pour que la mutuelle ait le temps de prévenir à son tour." },
+      { code: "En fin de contrat : restitution ou destruction, sans copie gardée.", note: "Si c’est faisable. Sinon, les protections du contrat continuent tant que la donnée existe." },
+      { code: "Registres ouverts au HHS. La mutuelle peut demander un audit.", note: "L’accès du HHS est une clause obligatoire. Le droit d’audit du client se négocie. Un grand fournisseur proposera souvent un rapport SOC 2 à la place." },
     ] },
     further: [
-      { name: "CNIL, le RGPD, chapitre IV", url: "https://www.cnil.fr/fr/reglement-europeen-protection-donnees/chapitre4", why: "Les articles 24 à 39 : responsable, sous-traitant, violation, délégué." },
-      { name: "EDPB, lignes directrices 07/2020", url: "https://www.edpb.europa.eu/documents/guideline/guidelines-072020-on-the-concepts-of-controller-and-processor-in-the-gdpr_en", why: "Des exemples concrets pour savoir qui est responsable, conjoint ou sous-traitant." },
+      { name: "HIPAA, 45 CFR 164.504", url: "https://www.law.cornell.edu/cfr/text/45/164.504", why: "Le paragraphe (e) : ce que le contrat d’associé d’affaires doit contenir. En anglais." },
+      { name: "HIPAA, 45 CFR 160.103", url: "https://www.law.cornell.edu/cfr/text/45/160.103", why: "Les définitions exactes : entité couverte, associé d’affaires, données de santé protégées. En anglais." },
       { name: "NIST SP 800-18 Rev. 2", url: "https://csrc.nist.gov/pubs/sp/800/18/r2/final", why: "Le plan de sécurité d’un système : qui l’écrit, qui l’approuve, ce qu’il dit du propriétaire de la donnée. Version de juin 2026, en anglais." },
     ],
   },
@@ -150,8 +150,8 @@ export const DETAILS: Record<string, Details> = {
       { title: "Un modèle, plusieurs découpages", text: "Le plus répandu compte six phases : create, store, use, share, archive, destroy. Le programme de l’examen cite plutôt collecte, localisation, entretien, conservation, rémanence, destruction. Ce ne sont pas des cases obligatoires : une donnée peut être détruite sans avoir été archivée, ou revenir des archives pour un litige." },
       { title: "Entretenir, l’étape oubliée", text: "Une donnée gardée quinze ans doit rester lisible et juste. On vérifie son empreinte, on migre les vieux formats, on rechiffre quand l’algorithme faiblit, on conserve les clés aussi longtemps que les archives. Une archive chiffrée dont la clé est perdue est une destruction involontaire." },
       { title: "Archive et sauvegarde", text: "La sauvegarde est une copie récente, faite pour restaurer, qui tourne et s’efface. L’archive est l’exemplaire que l’on garde pour prouver ou répondre, sorti des outils quotidiens. Se servir des sauvegardes comme archives oblige à tout conserver, et rend une suppression ciblée presque impraticable." },
-      { title: "La vision de la CNIL", text: "Base active : la donnée sert tous les jours. Archivage intermédiaire : elle ne sert plus, mais une obligation ou un litige possible justifie de la garder, à part, avec un accès restreint. Archivage définitif : un intérêt public. Les deux dernières phases ne sont pas automatiques, elles se justifient." },
-      { title: "Détruire toutes les copies", text: "Exports, pièces jointes, caches, jeux de test, sous-traitants : la liste se prépare à la collecte. Pour les sauvegardes, on laisse en général expirer la rotation, et l’on tient une liste des suppressions à rejouer après une restauration. Sinon, la donnée effacée revient." },
+      { title: "Actif, inactif, gelé", text: "Dossier actif : il sert tous les jours. Dossier inactif : il ne sert plus, mais une loi ou un contrat demande encore de le garder, à part, avec un accès restreint. Dossier gelé (legal hold) : un procès est prévisible, toute destruction s’arrête. Passer d’un état à l’autre est une décision que l’on note, pas un automatisme." },
+      { title: "Détruire toutes les copies", text: "Exports, pièces jointes, caches, jeux de test, prestataires : la liste se prépare à la collecte. Pour les sauvegardes, on laisse en général expirer la rotation, et l’on tient une liste des suppressions à rejouer après une restauration. Sinon, la donnée effacée revient." },
       { title: "Détruire la clé", text: "Si chaque dossier est chiffré avec sa propre clé, effacer cette clé rend illisibles toutes les copies à la fois, même celles que l’on ne peut pas atteindre. C’est l’effacement cryptographique (crypto-shredding). Il suppose un chiffrement solide depuis le début, et aucune copie de la clé ailleurs." },
     ],
     specimen: { title: "Une règle de fin de vie dans un stockage cloud (Amazon S3)", lines: [
@@ -162,20 +162,20 @@ export const DETAILS: Record<string, Details> = {
       { code: "\"NoncurrentVersionExpiration\": { \"NoncurrentDays\": 30 }", note: "Avec le versionnage, l’expiration ne fait que masquer l’objet. Cette ligne supprime vraiment l’ancienne version, 30 jours plus tard." },
     ] },
     further: [
-      { name: "CNIL, les durées de conservation", url: "https://www.cnil.fr/fr/passer-laction/les-durees-de-conservation-des-donnees", why: "Les trois phases, et la façon de fixer une durée." },
+      { name: "NIST SP 800-122", url: "https://csrc.nist.gov/pubs/sp/800/122/final", why: "Protéger les données personnelles de la collecte à la destruction, selon le dommage possible. En anglais." },
       { name: "AWS, règles de cycle de vie S3", url: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/intro-lifecycle-rules.html", why: "Chaque élément de la règle, et son effet quand les versions sont conservées. En anglais." },
-      { name: "CNIL, guide de la sécurité des données personnelles", url: "https://www.cnil.fr/fr/guide-de-la-securite-des-donnees-personnelles", why: "Sauvegardes, sous-traitance, fin de vie des matériels : les précautions de base." },
+      { name: "NIST SP 800-88 Rev. 2", url: "https://csrc.nist.gov/pubs/sp/800/88/r2/final", why: "La dernière étape : effacer ou détruire un support, et le prouver. En anglais." },
     ],
   },
 
   "collecte-minimale": {
     points: [
-      { title: "Le but verrouille la suite", text: "L’article 5 du RGPD exige des finalités déterminées, explicites et légitimes. Réutiliser la donnée pour autre chose demande un but compatible, un nouveau consentement ou une loi. Un fichier d’adhérents ne devient donc pas une liste de prospection parce qu’il existe déjà." },
-      { title: "Trois adjectifs à vérifier", text: "Adéquate : la donnée répond-elle vraiment à la question ? Pertinente : a-t-elle un lien avec le but ? Limitée : peut-on faire aussi bien avec moins ? Le test se fait champ par champ, et la réponse s’écrit. C’est aussi ce qu’un contrôle demandera en premier." },
-      { title: "Moins précis suffit souvent", text: "Une année au lieu d’une date, une tranche au lieu d’un revenu, « majeur : oui » au lieu d’une copie de pièce d’identité. Combinées, une date de naissance, une commune et un sexe désignent fréquemment une seule personne. Baisser la précision protège même quand le nom a disparu." },
+      { title: "Le but verrouille la suite", text: "On annonce le but avant de demander la donnée. S’en servir pour autre chose est une nouvelle décision, avec un nouvel accord ou une loi. Un fichier d’adhérents ne devient pas une liste de prospection parce qu’il existe déjà : pour démarcher avec des données de santé, HIPAA demande en principe l’autorisation écrite de la personne." },
+      { title: "Le minimum nécessaire", text: "HIPAA (45 CFR 164.502) demande de limiter au nécessaire ce que l’on utilise, communique ou réclame. Les soins font exception : un médecin doit voir le dossier. Le test se fait champ par champ, et la réponse s’écrit. Au Québec, la Loi 25 va dans le même sens : en cas de doute, un renseignement est réputé non nécessaire." },
+      { title: "Moins précis suffit souvent", text: "Une année au lieu d’une date, une tranche au lieu d’un revenu, « majeur : oui » au lieu d’une copie du permis de conduire. Combinés, une date de naissance, un code postal et un sexe désignent fréquemment une seule personne. Baisser la précision protège même quand le nom a disparu." },
       { title: "Les collectes que personne n’a décidées", text: "Zone de commentaire libre où quelqu’un écrit une maladie, journaux qui gardent l’adresse complète des pages, outil de mesure d’audience, métadonnées d’une photo envoyée. On les cherche comme des champs à part entière. Un journal qui contient des dossiers doit être protégé comme eux." },
-      { title: "L’exactitude est une exigence de sécurité", text: "Une donnée fausse et bien protégée reste dangereuse : un groupe sanguin erroné, un IBAN d’homonyme. On contrôle à la saisie, on note la source et la date, on permet à la personne de corriger, et l’on transmet la correction à ceux qui avaient reçu la donnée." },
-      { title: "Par défaut, le moins possible", text: "L’article 25 demande que, sans aucun réglage de la personne, seules les données nécessaires soient traitées. Une case pré-cochée ne respecte pas cet esprit. Un champ facultatif doit être annoncé comme tel, avec ce qu’il apporte." },
+      { title: "L’exactitude est une exigence de sécurité", text: "Une donnée fausse et bien protégée reste dangereuse : un groupe sanguin erroné, le numéro de compte d’un homonyme. On contrôle à la saisie, on note la source et la date, on permet à la personne de corriger, et l’on transmet la correction à ceux qui avaient reçu la donnée." },
+      { title: "Par défaut, le moins possible", text: "Sans aucun réglage de la personne, le système recueille le moins possible (privacy by default). Une case pré-cochée ne respecte pas cet esprit. Un champ facultatif s’annonce comme tel, avec ce qu’il apporte. Au Québec, la Loi 25 l’impose aux services en ligne : les réglages de départ sont les plus protecteurs." },
     ],
     specimen: { title: "Un formulaire de devis qui n’accepte rien de trop (JSON Schema)", lines: [
       { code: "\"additionalProperties\": false", note: "Un champ qui n’est pas prévu fait échouer la validation. Sans cette ligne, un champ ajouté un jour par erreur entrerait en silence." },
@@ -186,32 +186,32 @@ export const DETAILS: Record<string, Details> = {
       { code: "\"telephone\": { \"type\": \"string\", \"description\": \"facultatif, pour etre rappele\" }", note: "Absent de « required », donc facultatif. L’écran doit le dire avec les mêmes mots." },
     ] },
     further: [
-      { name: "CNIL, minimiser les données collectées", url: "https://www.cnil.fr/fr/minimiser-les-donnees-collectees", why: "Des conseils concrets pour celui qui conçoit le formulaire." },
-      { name: "CNIL, le RGPD, chapitre II", url: "https://www.cnil.fr/fr/reglement-europeen-protection-donnees/chapitre2", why: "Le texte de l’article 5 : finalité, minimisation, exactitude." },
+      { name: "HIPAA, 45 CFR 164.502", url: "https://www.law.cornell.edu/cfr/text/45/164.502", why: "Le paragraphe (b) : la règle du minimum nécessaire, et ses exceptions. En anglais." },
+      { name: "Commissariat à la protection de la vie privée du Canada, les 10 principes", url: "https://www.priv.gc.ca/fr/sujets-lies-a-la-protection-de-la-vie-privee/lois-sur-la-protection-des-renseignements-personnels-au-canada/la-loi-sur-la-protection-des-renseignements-personnels-et-les-documents-electroniques-lprpde/p_principle/", why: "Buts annoncés, collecte limitée, exactitude : les principes de la LPRPDE, en français." },
       { name: "JSON Schema, les objets", url: "https://json-schema.org/understanding-json-schema/reference/object", why: "Comment déclarer les champs permis, et refermer la liste. En anglais." },
     ],
   },
 
   "localisation-donnees": {
     points: [
-      { title: "Trois mots à ne pas mélanger", text: "Résidence (residency) : le lieu de stockage choisi. Souveraineté (sovereignty) : la donnée relève des lois du pays où elle se trouve, et parfois d’autres. Obligation de localisation (localization) : une loi impose le lieu. Exemple : depuis fin septembre 2026, le code de la santé publique français impose aux hébergeurs de données de santé un stockage dans l’Espace économique européen." },
-      { title: "La loi suit aussi l’entreprise", text: "Le CLOUD Act américain (2018) vise les données qu’un fournisseur soumis au droit des États-Unis détient ou contrôle, où que soit le disque. De son côté, l’article 48 du RGPD ne reconnaît une demande étrangère que si elle repose sur un accord international, sans fermer les autres motifs légaux de transfert. L’hébergeur peut se trouver pris entre les deux." },
-      { title: "Transférer sans déplacer", text: "Pour le comité européen, un prestataire situé hors de l’Union qui consulte la base à distance reçoit un transfert. Un employé en voyage qui ouvre les dossiers de sa propre entreprise, non : la donnée reste chez le même responsable. Le risque, lui, existe dans les deux cas, et se traite." },
-      { title: "Encadrer un transfert", text: "D’abord une décision d’adéquation. À défaut, des garanties : clauses contractuelles types ou règles internes de groupe, avec une analyse de la loi du pays d’arrivée (arrêt Schrems II, 2020). Vers les États-Unis, l’adéquation couvre les seules entreprises certifiées. Le Tribunal de l’Union l’a validée en septembre 2025. Un pourvoi est en cours (C-703/25 P)." },
-      { title: "Les copies que l’on oublie de situer", text: "Réplique d’une autre région, sauvegarde, cache de diffusion, journaux, pièces jointes d’un ticket d’assistance, télémétrie. Chaque service a son propre réglage de lieu. On demande la liste par écrit, avec celle des sous-traitants, et l’on surveille leurs changements." },
-      { title: "Qui tient la clé ?", text: "Si la mutuelle chiffre avant l’envoi et garde la clé hors du fournisseur, une copie saisie ou exigée reste illisible. Mais dès que le service doit chercher ou calculer sur la donnée, il la voit en clair. L’ANSSI préconise des offres qualifiées SecNumCloud pour les systèmes sensibles, notamment face aux lois extraterritoriales." },
+      { title: "Trois mots à ne pas mélanger", text: "Résidence (residency) : le lieu de stockage choisi. Souveraineté (sovereignty) : la donnée relève des lois du pays où elle se trouve, et parfois d’autres. Obligation de localisation (localization) : une règle impose le lieu. Exemple : par contrat type, le ministère américain de la Défense garde ses données en nuage sur le territoire des États-Unis, sauf accord écrit." },
+      { title: "La loi suit aussi l’entreprise", text: "Le CLOUD Act américain (2018) vise les données qu’un fournisseur soumis au droit des États-Unis détient ou contrôle, où que soit le disque. Une copie rangée à Montréal chez un fournisseur américain reste donc à portée d’un ordre américain. L’inverse existe aussi : la maison mère étrangère d’un hébergeur local peut recevoir une demande de son propre pays." },
+      { title: "Partager sans déplacer", text: "Un prestataire qui ouvre la base depuis un autre pays n’a rien copié. Il a pourtant reçu la donnée, sous les lois de l’endroit où il se trouve. Pour HIPAA, il lui faut un contrat d’associé d’affaires. On limite aussi ce qu’il voit : session accompagnée, données masquées, accès ouvert le temps de la panne." },
+      { title: "Quand la donnée quitte le Québec", text: "La mutuelle a des adhérents au Québec. Avant d’envoyer leurs renseignements ailleurs, même chez un simple hébergeur, la Loi 25 (article 17) demande une évaluation des facteurs relatifs à la vie privée (ÉFVP). On y pèse la sensibilité, le but, les protections et le droit du lieu d’arrivée. Puis une entente écrite fixe les règles." },
+      { title: "Les copies que l’on oublie de situer", text: "Réplique d’une autre région, sauvegarde, cache de diffusion, journaux, pièces jointes d’un ticket d’assistance, télémétrie. Chaque service a son propre réglage de lieu. On demande la liste par écrit, avec celle des prestataires, et l’on surveille leurs changements." },
+      { title: "Qui tient la clé ?", text: "Si la mutuelle chiffre avant l’envoi et garde la clé hors du fournisseur, une copie saisie ou exigée reste illisible. Mais dès que le service doit chercher ou calculer sur la donnée, il la voit en clair. Demandez donc où la clé est rangée, qui peut s’en servir, et si votre fournisseur peut être obligé de la remettre." },
     ],
-    specimen: { title: "Une règle qui n’ouvre que la région de Paris (politique AWS)", lines: [
-      { code: "\"Effect\": \"Deny\"", note: "Cette politique d’organisation (SCP) ne donne aucun droit. Elle fixe une limite, au-dessus des droits de chaque compte membre. Le compte de gestion, lui, n’y est pas soumis." },
+    specimen: { title: "Une règle qui n’ouvre que la région de Montréal (politique AWS)", lines: [
+      { code: "\"Effect\": \"Deny\"", note: "Les dossiers du Québec ont leur propre compte. Cette politique d’organisation (SCP) ne donne aucun droit. Elle fixe une limite, au-dessus des droits de chaque compte membre. Le compte de gestion, lui, n’y est pas soumis." },
       { code: "\"NotAction\": [\"iam:*\", \"sts:*\", \"organizations:*\", \"support:*\"]", note: "Tout est visé, sauf ces services dits globaux, dont les appels sont souvent traités dans une autre région. La vraie liste est plus longue." },
       { code: "\"Resource\": \"*\"", note: "Sur toutes les ressources." },
-      { code: "\"StringNotEquals\": { \"aws:RequestedRegion\": [\"eu-west-3\"] }", note: "La condition : l’appel vise une autre région que Paris. Créer un serveur à Singapour n’aboutit plus. Mais la clé regarde la région appelée, pas l’effet : une réplication S3, réglée depuis Paris, peut encore copier ailleurs. Elle se limite à part." },
+      { code: "\"StringNotEquals\": { \"aws:RequestedRegion\": [\"ca-central-1\"] }", note: "La condition : l’appel vise une autre région que Montréal. Créer un serveur à Singapour n’aboutit plus. Mais la clé regarde la région appelée, pas l’effet : une réplication S3, réglée depuis Montréal, peut encore copier ailleurs. Elle se limite à part." },
       { code: "\"ArnNotLike\": { \"aws:PrincipalARN\": \"arn:aws:iam::*:role/secours\" }", note: "L’exception, pour le rôle d’urgence. Elle doit être rare, surveillée et connue du propriétaire." },
     ] },
     further: [
-      { name: "CNIL, transférer des données hors de l’UE", url: "https://www.cnil.fr/fr/les-outils-de-la-conformite/transferer-des-donnees-hors-de-lue", why: "Les outils juridiques disponibles, du plus simple au plus exceptionnel." },
-      { name: "EDPB, lignes directrices 05/2021", url: "https://www.edpb.europa.eu/documents/guideline/guidelines-052021-on-the-interplay-between-the-application-of-article-3-and-the_en", why: "Douze exemples pour savoir ce qui est un transfert, dont l’accès à distance et le voyage." },
-      { name: "ANSSI, hébergement des SI sensibles dans le cloud", url: "https://messervices.cyber.gouv.fr/guides/recommandations-pour-lhebergement-des-si-sensibles-dans-le-cloud", why: "Quel type d’offre pour quel niveau de sensibilité, lois étrangères comprises." },
+      { name: "CLOUD Act, 18 USC 2713", url: "https://www.law.cornell.edu/uscode/text/18/2713", why: "Une seule phrase : remettre la donnée, qu’elle soit dans le pays ou non. En anglais." },
+      { name: "Québec, loi sur les renseignements personnels dans le secteur privé", url: "https://www.legisquebec.gouv.qc.ca/fr/document/lc/p-39.1", why: "L’article 17 : l’évaluation et l’entente écrite avant toute sortie du Québec. En français." },
+      { name: "Centre canadien pour la cybersécurité, clauses pour l’infonuagique", url: "https://www.cyber.gc.ca/fr/orientation/clauses-contractuelles-recommandees-matiere-cybersecurite-pour-services-infonuagiques-itsm50104", why: "Des clauses prêtes à adapter pour un contrat de services en nuage. En français." },
     ],
   },
 };

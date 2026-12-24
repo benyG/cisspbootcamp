@@ -79,7 +79,7 @@ export const TEXTS: NotionText[] = [
   },
   {
     id: "maintenance-application", room: "etapes", name: "Après la mise en service", en: "Operation, maintenance and change",
-    objective: "8.1", alias: ["maintenance", "request control", "change control", "release control", "non-régression", "regression testing", "dette technique", "technical debt", "hotfix", "décommissionnement", "end of life", "CRA"],
+    objective: "8.1", alias: ["maintenance", "request control", "change control", "release control", "non-régression", "regression testing", "dette technique", "technical debt", "hotfix", "décommissionnement", "end of life", "end of support", "SSDF"],
     short: "Un logiciel en service se corrige, s’adapte, puis se retire : chaque changement suit le même chemin contrôlé.",
     scene: "L’espace adhérent est ouvert depuis un an. Un calcul tombe faux, une bibliothèque vieillit, Awa voudrait un bouton. Lina range tout dans la même file.",
     diagram: { kind: "flow", steps: [
@@ -213,7 +213,7 @@ export const TEXTS: NotionText[] = [
   },
   {
     id: "efficacite-logicielle", room: "epreuve", name: "La preuve que cela marche", en: "Assessing software security effectiveness",
-    objective: "8.3", alias: ["audit", "logging of changes", "journal des changements", "risk analysis", "mitigation", "certification", "accreditation", "accréditation", "C&A", "ATO", "authorization to operate", "homologation", "risque résiduel", "residual risk"],
+    objective: "8.3", alias: ["audit", "logging of changes", "journal des changements", "risk analysis", "mitigation", "certification", "accreditation", "accréditation", "C&A", "ATO", "authorization to operate", "risque résiduel", "residual risk"],
     short: "On évalue les contrôles, on traite les écarts, puis un responsable accepte le risque restant, par écrit.",
     scene: "Samuel a tout examiné : douze contrôles marchent, trois laissent un doute. Il ne signe pas l’ouverture. Ce geste revient à Nadège.",
     diagram: { kind: "exchange", actors: [{ id: "lina", name: "Lina, produit", icon: "person" }, { id: "sam", name: "Samuel, évaluateur", icon: "badge" }, { id: "nad", name: "Nadège, direction", icon: "key" }, { id: "jou", name: "Journal", icon: "book" }], steps: [
@@ -224,7 +224,7 @@ export const TEXTS: NotionText[] = [
       { from: "lina", to: "jou", label: "Noter chaque changement", detail: "Qui l’a demandé, écrit, approuvé, installé, et quelle version tourne maintenant." },
       { from: "sam", to: "jou", label: "Comparer au réel", detail: "Samuel prend des lignes au hasard et regarde la production. Un écart sérieux rouvre l’évaluation." },
     ] },
-    keep: ["Certification : l’évaluation technique des contrôles. Accréditation : la direction accepte le risque et autorise.", "Vocabulaire actuel du NIST (SP 800-37 Rev. 2) : évaluer (assess), puis autoriser (authorize). En France : homologation.", "L’autorisation a des conditions. Un changement important la remet en question.", "Le journal des changements dit qui, quoi, quand, pourquoi, et avec l’accord de qui."],
+    keep: ["Certification : l’évaluation technique des contrôles. Accréditation : la direction accepte le risque et autorise.", "Vocabulaire actuel du NIST (SP 800-37 Rev. 2) : évaluer (assess), puis autoriser (authorize). Le résultat s’appelle une ATO (authorization to operate).", "L’autorisation a des conditions. Un changement important la remet en question.", "Le journal des changements dit qui, quoi, quand, pourquoi, et avec l’accord de qui."],
     trap: { belief: "L’application est certifiée, donc elle peut ouvrir.", truth: "La certification donne un avis technique. L’ouverture est une décision de direction, prise en connaissant ce qui reste imparfait." },
     reflex: "Celui qui mesure le risque n’est pas celui qui l’accepte. Cherchez la personne qui répond du système et de l’activité.",
     question: { text: "L’évaluation d’une application laisse trois risques moyens. La date d’ouverture approche. Qui décide d’ouvrir malgré eux ?", options: ["L’évaluateur, puisqu’il a mesuré chacun de ces défauts", "Le chef de projet, puisqu’il répond du calendrier prévu", "Le dirigeant désigné, puisqu’il répond de ce risque", "L’équipe de développement, qui saura les corriger ensuite"], answer: 2, why: "Accepter un risque engage l’organisation. L’évaluateur éclaire, le chef de projet organise, l’équipe corrige. Aucun des trois ne peut accepter à la place de la direction." },

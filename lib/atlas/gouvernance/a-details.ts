@@ -2,10 +2,7 @@ import type { Details } from "../types";
 
 /** Management, first half: council, library of rules, risk table. A specimen's `code` is shown as it is. */
 
-const RGPD = { name: "RGPD, texte officiel", url: "https://eur-lex.europa.eu/eli/reg/2016/679/oj?locale=fr" };
 const CSF_FR = { name: "NIST CSF 2.0, en français", url: "https://nvlpubs.nist.gov/nistpubs/CSWP/NIST.CSWP.29.fre.pdf" };
-const EBIOS = { name: "ANSSI, méthode EBIOS Risk Manager", url: "https://messervices.cyber.gouv.fr/guides/la-methode-ebios-risk-manager-le-guide" };
-const ATOUT = { name: "ANSSI, Maîtrise du risque numérique, l’atout confiance", url: "https://messervices.cyber.gouv.fr/guides/maitrise-du-risque-numerique-latout-confiance" };
 const PCI = { name: "PCI SSC, la norme PCI DSS", url: "https://www.pcisecuritystandards.org/standards/pci-dss/" };
 
 export const DETAILS: Record<string, Details> = {
@@ -15,7 +12,7 @@ export const DETAILS: Record<string, Details> = {
       { title: "Qui peut se plaindre, et de quoi", text: "La plainte est écrite, faite sous serment, par quelqu’un qui s’estime lésé. Pour les canons 1 et 2 : toute personne. Pour le 3 : le client ou l’employeur. Pour le 4 : un professionnel certifié ou agréé, lui-même tenu par un code. La sanction peut aller jusqu’au retrait du titre. Et un membre qui voit un manquement est tenu de le signaler." },
       { title: "Trois devoirs à ne pas confondre", text: "La loi fixe un minimum et peut punir. Le code de l’organisation est une règle interne : cadeaux, conflits d’intérêts, usage du matériel. Le code de la profession suit la personne d’un employeur à l’autre. Un acte légal peut rester contraire à l’éthique." },
       { title: "L’IA entre au programme en avril 2027", text: "Le plan d’examen valable au 15 avril 2027 ajoute l’éthique de l’IA. Les questions tournent autour de l’équité des résultats, de l’explication donnée aux personnes, de la responsabilité et d’une supervision humaine réelle, capable d’arrêter le système." },
-      { title: "En Europe, c’est aussi du droit", text: "Le règlement européen sur l’IA classe à haut risque les systèmes qui évaluent le risque ou fixent le prix en assurance santé et vie, pour des particuliers. Les obligations de ces systèmes, d’abord prévues en août 2026, s’appliquent à partir du 2 décembre 2027." },
+      { title: "Volontaire au fédéral, obligatoire par endroits", text: "Aux États-Unis, le cadre du NIST pour l’IA (AI RMF) est volontaire. Des États légifèrent : au Colorado, une loi qui prend effet le 1er janvier 2027 demande de la transparence sur les décisions automatisées. Au Québec, la Loi 25 oblige à informer la personne d’une décision entièrement automatisée, et lui permet de présenter ses observations." },
     ],
     specimen: { title: "La fiche d’un outil d’IA, avant l’accord du comité", lines: [
       { code: "usage: tri des demandes urgentes, aide à la lecture", note: "Le but, en clair. L’outil propose un ordre. Il n’accorde et ne ferme aucun droit." },
@@ -27,7 +24,7 @@ export const DETAILS: Record<string, Details> = {
     ] },
     further: [
       { name: "ISC2, Code of Ethics", url: "https://www.isc2.org/ethics", why: "Le texte d’origine, le préambule et la procédure de plainte." },
-      { name: "Commission européenne, règlement sur l’IA", url: "https://digital-strategy.ec.europa.eu/fr/policies/regulatory-framework-ai", why: "Les niveaux de risque et le calendrier, en français." },
+      { name: "Centre canadien pour la cybersécurité, l’IA générative", url: "https://www.cyber.gc.ca/fr/orientation/lintelligence-artificielle-generative-itsap00041", why: "Les risques et les bonnes habitudes, en français et en peu de pages." },
       { name: "NIST, AI Risk Management Framework", url: "https://www.nist.gov/itl/ai-risk-management-framework", why: "Une méthode pour traiter les risques de l’IA, au-delà de la technique." },
     ],
   },
@@ -49,7 +46,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "NIST FIPS 199", url: "https://csrc.nist.gov/pubs/fips/199/final", why: "Confidentialité, intégrité, disponibilité, et les trois niveaux d’impact." },
       { name: "NIST, définition de la non-répudiation", url: "https://csrc.nist.gov/glossary/term/non_repudiation", why: "Les définitions officielles, avec leur source." },
-      { name: "CNIL, guide de la sécurité des données personnelles", url: "https://www.cnil.fr/fr/guide-de-la-securite-des-donnees-personnelles", why: "Des mesures concrètes pour chaque besoin, en français." },
+      { name: "HIPAA, 45 CFR 164.306", url: "https://www.law.cornell.edu/cfr/text/45/164.306", why: "La règle américaine sur la sécurité des données de santé reprend les trois mots de la triade." },
     ],
   },
   "alignement-metier": {
@@ -63,37 +60,37 @@ export const DETAILS: Record<string, Details> = {
     specimen: { title: "Le dossier présenté au comité, en une page", lines: [
       { code: "Objectif métier : 60 % des demandes en ligne fin 2027", note: "La première ligne parle de l’activité. La sécurité vient en appui." },
       { code: "Option A : ne rien changer | coût 0 | risque : élevé", note: "Toujours présente. Elle sert de point de comparaison." },
-      { code: "Option B : connexion renforcée | 45 000 €/an | risque : modéré", note: "Le coût est annuel et complet : licences, support, temps de l’accueil." },
-      { code: "Option C : B + surveillance 24 h/24 | 140 000 €/an | risque : faible", note: "Plus sûre et trois fois plus chère. C’est au comité de dire si l’écart se justifie." },
+      { code: "Option B : connexion renforcée | 45 000 $/an | risque : modéré", note: "Le coût est annuel et complet : licences, support, temps de l’accueil." },
+      { code: "Option C : B + surveillance 24 h/24 | 140 000 $/an | risque : faible", note: "Plus sûre et trois fois plus chère. C’est au comité de dire si l’écart se justifie." },
       { code: "Recommandation : B, puis C si plus de 50 000 inscrits", note: "Un avis clair, avec la condition qui le ferait changer." },
       { code: "Décision : B. Responsable : Lina. Revue : juin 2027", note: "Un choix, un nom, une date. Sans ces trois mots, la réunion n’a rien décidé." },
     ] },
     further: [
       { ...CSF_FR, why: "La fonction « Gouverner » : contexte, stratégie, rôles, surveillance." },
       { name: "NCSC, Cyber Security Toolkit for Boards", url: "https://www.ncsc.gov.uk/collection/board-toolkit", why: "Les questions qu’une direction doit poser, et les bonnes réponses." },
-      { ...ATOUT, why: "Construire une gouvernance du risque numérique avec les dirigeants." },
+      { name: "NIST SP 800-221", url: "https://csrc.nist.gov/pubs/sp/800/221/final", why: "Relier les risques informatiques aux décisions et au budget de toute l’organisation." },
     ],
   },
   "responsabilite-direction": {
     points: [
-      { title: "Un devoir désormais écrit dans la loi", text: "La directive européenne NIS 2 demande aux organes de direction des entités concernées d’approuver les mesures de cybersécurité, de surveiller leur mise en œuvre et de se former. Elle prévoit qu’ils puissent être tenus responsables. Chaque pays la transpose dans son droit ; en France, la loi a été votée le 15 décembre 2026 et ses décrets restent à venir." },
+      { title: "Un devoir écrit dans plusieurs lois", text: "SOX oblige le directeur général et le directeur financier d’une société cotée à certifier eux-mêmes les comptes, et à répondre des contrôles internes. HIPAA demande de désigner un responsable de la sécurité. Au Canada, la loi fédérale sur les sociétés par actions attend des administrateurs le soin et la diligence d’une personne prudente." },
       { title: "Responsable ou redevable", text: "Responsible : celui qui fait. Accountable : celui qui en répond. Dans un tableau RACI, plusieurs personnes peuvent faire, mais une seule en répond pour chaque tâche. Deux noms dans cette case, et chacun compte sur l’autre." },
       { title: "Qui porte quoi", text: "La direction fixe le cap, donne les moyens et répond du résultat. Le responsable de la sécurité (CISO) bâtit le programme, conseille et rend compte. Le propriétaire d’un actif (owner), côté métier, le classe et décide des accès. Le dépositaire (custodian), souvent l’informatique, applique et sauvegarde. L’utilisateur suit les règles. L’auditeur vérifie sans gérer ce qu’il contrôle." },
       { title: "La diligence ne s’arrête pas à la signature", text: "Vérifier un fournisseur avant de signer, c’est le début. La diligence continue : attestations relues chaque année, incidents suivis, droit d’audit utilisé. Un rapport vieux de trois ans ne prouve plus rien." },
-      { title: "La personne prudente", text: "Le droit américain parle de prudent person rule : agir avec le soin d’une personne raisonnable à la même place. On ne demande pas l’infaillibilité. Un incident peut arriver malgré un comportement prudent, et la trace écrite de vos choix devient votre défense." },
+      { title: "La personne prudente", text: "La règle de la personne prudente (prudent person rule) demande le soin d’une personne raisonnable à la même place, pas l’infaillibilité. Un incident peut arriver malgré tout, et la trace écrite de vos choix devient votre défense. Depuis 1991, les Federal Sentencing Guidelines vont dans ce sens : un vrai programme de conformité peut réduire la peine d’une organisation condamnée." },
       { title: "Une nuance de vocabulaire", text: "Les livres se contredisent sur ces deux mots, et la frontière est floue. La lecture la plus sûre à l’examen : due diligence = enquêter, planifier, vérifier ; due care = appliquer au quotidien. Si une question décrit une inaction devant un risque connu, c’est le due care qui manque." },
     ],
     specimen: { title: "Extrait du compte rendu du comité des risques", lines: [
       { code: "Point 3. Rapport d'audit du 4 mars : portail adhérents", note: "La direction a été informée, à une date précise. La diligence est établie." },
       { code: "Constat : version non maintenue, 1 faille critique", note: "Le risque est désormais connu. À partir d’ici, l’inaction se retournera contre la maison." },
-      { code: "Décision : mise à jour avant le 30 mars. Budget : 18 000 €", note: "Une action, un délai, des moyens. Une décision sans budget n’en est pas une." },
+      { code: "Décision : mise à jour avant le 30 mars. Budget : 18 000 $", note: "Une action, un délai, des moyens. Une décision sans budget n’en est pas une." },
       { code: "D'ici là : dépôt de fichiers coupé, surveillance renforcée", note: "Mesures d’attente : on coupe la fonction visée par la faille. Elles montrent que l’on n’a pas laissé la porte ouverte." },
       { code: "En répond : N. (directrice générale). Réalise : Oumar", note: "Une personne répond, une autre fait. La délégation ne déplace que la tâche." },
       { code: "Preuve attendue : rapport de nouveau test, 2 avril", note: "Le due care se prouve par un résultat vérifié, pas par une promesse." },
     ] },
     further: [
-      { name: "Directive NIS 2, texte officiel", url: "https://eur-lex.europa.eu/eli/dir/2022/2555/oj?locale=fr", why: "L’article 20 fixe les devoirs des organes de direction." },
-      { ...ATOUT, why: "Le rôle des dirigeants, étape par étape." },
+      { name: "Cornell LII, due care", url: "https://www.law.cornell.edu/wex/due_care", why: "La définition juridique américaine, en quelques lignes." },
+      { name: "SOX, 15 USC 7241", url: "https://www.law.cornell.edu/uscode/text/15/7241", why: "Ce que les dirigeants d’une société cotée certifient sous leur signature." },
       { name: "NIST SP 800-100", url: "https://csrc.nist.gov/pubs/sp/800/100/upd1/final", why: "Le manuel de sécurité pour les responsables, ancien mais clair sur les rôles." },
     ],
   },
@@ -122,33 +119,34 @@ export const DETAILS: Record<string, Details> = {
   "familles-droit": {
     points: [
       { title: "L’ordinateur : cible, arme ou témoin", text: "Il peut être la cible (intrusion, déni de service), l’outil (escroquerie, chantage) ou un simple témoin qui garde des traces. La distinction aide à choisir l’enquête et les preuves à saisir." },
-      { title: "Des infractions communes à plusieurs pays", text: "La directive européenne 2013/40 fait punir l’accès illégal, l’atteinte à un système ou à ses données, l’interception et la fourniture d’outils à ces fins. La convention de Budapest (2001) porte la même idée bien au-delà de l’Europe et organise l’entraide. Aux États-Unis, le texte de base est le CFAA. L’attaquant étant souvent à l’étranger, la coopération décide du résultat." },
-      { title: "La preuve, ici et là-bas", text: "« Au-delà du doute raisonnable » et « prépondérance » viennent du droit anglo-saxon, que l’examen suit. En France, le juge pénal statue selon son intime conviction, et le doute profite à l’accusé. L’idée reste la même : on exige plus avant de punir que pour réparer." },
-      { title: "Loi, règlement, contrat, norme", text: "La loi est votée. Le règlement la précise. Le contrat lie ses signataires. Une norme est volontaire, jusqu’au jour où une loi ou un contrat la rend obligatoire : c’est le chemin suivi par PCI DSS." },
+      { title: "Quelle loi pour quel acte", text: "CFAA : entrer sans autorisation, ou au-delà de celle que l’on a. ECPA : intercepter une communication. EEA : voler un secret d’affaires. Au Canada, le Code criminel punit l’utilisation non autorisée d’un ordinateur (article 342.1) et le méfait sur des données (article 430). L’attaquant étant souvent à l’étranger, la coopération entre pays décide du résultat." },
+      { title: "Trois niveaux de preuve", text: "Pénal : au-delà de tout doute raisonnable. Civil, le plus souvent : la prépondérance, donc plus de 50 %. Entre les deux, une preuve claire et convaincante (clear and convincing), demandée dans certaines affaires civiles comme la fraude. Plus la sanction est lourde, plus on exige." },
+      { title: "Deux sens pour « droit civil »", text: "La branche : ce qui oppose des personnes ou des entreprises. Le système : un droit bâti sur un code écrit. En face, la common law se construit avec les décisions des juges. C’est la tradition des États-Unis et de presque tout le Canada. Le Québec suit un code civil pour les affaires privées, et le même Code criminel que le reste du pays." },
+      { title: "Loi, règlement, contrat, norme", text: "La loi est votée : le Congrès a adopté HIPAA. Le règlement la précise : le ministère de la Santé (HHS) l’a détaillée dans le code des règlements fédéraux (CFR). Le contrat lie ses signataires. Une norme est volontaire, jusqu’au jour où une loi ou un contrat la rend obligatoire : c’est le chemin suivi par PCI DSS." },
       { title: "Un prestataire ne prend pas l’amende à votre place", text: "Une clause peut prévoir qu’il vous rembourse une partie des pertes. Elle n’éteint pas vos obligations envers le régulateur ni envers les victimes. Et un plafond de responsabilité bas rend la clause presque symbolique : on le lit avant de signer." },
     ],
     specimen: { title: "Une clause de sécurité dans un contrat de paiement", lines: [
       { code: "12.1 Le Commerçant respecte la norme PCI DSS en vigueur.", note: "« En vigueur » : la version change sans que l’on resigne le contrat. Il faut donc la suivre." },
       { code: "12.2 Il remet chaque année son attestation de conformité.", note: "La preuve attendue : l’AOC (attestation of compliance). La date se note au calendrier." },
-      { code: "12.3 Il prévient la Banque sans délai de toute compromission.", note: "Un délai contractuel, en plus du RGPD. Les deux courent en même temps." },
+      { code: "12.3 Il prévient la Banque sans délai de toute compromission.", note: "Un délai contractuel, en plus de ceux de la loi. Tous courent en même temps." },
       { code: "12.4 La Banque peut imposer une enquête par un tiers agréé.", note: "L’enquêteur PCI (PFI) est indépendant de vous, et souvent à vos frais." },
       { code: "12.5 Les pénalités des réseaux de cartes lui sont refacturées.", note: "Ce n’est pas une amende de l’État : c’est une somme prévue au contrat." },
       { code: "12.6 La Banque peut suspendre le service.", note: "Pour un commerce, la sanction la plus lourde : ne plus encaisser." },
     ] },
     further: [
-      { name: "Ministère de la Justice, cours et tribunaux", url: "https://www.justice.gouv.fr/justice-france/cours-tribunaux", why: "Civil, pénal, administratif : qui juge quoi en France." },
-      { name: "Directive 2013/40 sur les attaques informatiques", url: "https://eur-lex.europa.eu/eli/dir/2013/40/oj?locale=fr", why: "Les infractions communes à l’Union, définies une par une." },
+      { name: "Tribunaux fédéraux américains, types d’affaires", url: "https://www.uscourts.gov/about-federal-courts/types-cases", why: "Pénal, civil : qui agit, et comment se déroule une affaire." },
+      { name: "CFAA, 18 USC 1030", url: "https://www.law.cornell.edu/uscode/text/18/1030", why: "La loi américaine de base contre l’intrusion, infraction par infraction." },
       { ...PCI, why: "L’exemple type d’une obligation née d’un contrat." },
     ],
   },
   "propriete-intellectuelle": {
     points: [
-      { title: "Trois conditions pour un secret d’affaires", text: "Selon la directive européenne 2016/943 : l’information n’est pas connue du milieu, elle a une valeur parce qu’elle est secrète, et son détenteur prend des mesures raisonnables pour la garder. Sans mesures de protection, un juge peut dire qu’il n’y a pas de secret." },
+      { title: "Ce qui fait un secret d’affaires", text: "Deux conditions dans la loi fédérale : le détenteur prend des mesures raisonnables pour garder le secret, et l’information tire sa valeur de ce secret. Le voler est un crime depuis l’Economic Espionage Act (EEA, 1996). Depuis le Defend Trade Secrets Act (DTSA, 2016), l’entreprise peut aussi agir elle-même au civil, au niveau fédéral." },
       { title: "Un secret ne protège pas contre tout", text: "Un concurrent qui trouve la même idée seul, ou qui démonte un produit acheté légalement, n’a en principe rien volé. Un brevet, lui, bloquerait en principe aussi l’inventeur indépendant. C’est le prix de la discrétion." },
-      { title: "À qui appartient le code ?", text: "En France, les droits patrimoniaux sur un logiciel écrit par un salarié dans ses fonctions, ou sur instruction, reviennent à l’employeur, sauf accord contraire. Un prestataire garde les siens tant qu’il ne les cède pas par écrit : la facture payée ne suffit pas. Aux États-Unis, l’œuvre du salarié (work made for hire) est à l’employeur, pour 95 ans après publication ou 120 ans après création, au plus court." },
+      { title: "À qui appartient le code ?", text: "Ce qu’un employé écrit dans le cadre de son travail est à l’employeur (work made for hire) : 95 ans après publication ou 120 ans après création, au plus court. Au Canada aussi, l’employeur en est le premier titulaire, sauf entente contraire. Un prestataire garde en général ses droits tant qu’il ne les cède pas par écrit : la facture payée ne suffit pas." },
       { title: "Quatre façons d’accepter une licence", text: "Un contrat négocié et signé. Une licence sous emballage (shrink-wrap), acceptée en ouvrant la boîte. Une licence cliquée (click-through). Les conditions d’un service cloud, acceptées à l’inscription. Dans tous les cas, on lit le nombre de postes, les usages permis et le droit d’audit de l’éditeur. Une copie installée sans droit peut engager l’entreprise, pas seulement le salarié." },
-      { title: "Licences libres : permissives ou réciproques", text: "MIT, BSD et Apache 2.0 demandent surtout de garder les mentions. La GPL exige que ce que vous distribuez à partir de son code reste sous GPL. L’AGPL étend cette idée à l’usage par le réseau. Le risque n’est pas de les utiliser, c’est de ne pas le savoir." },
-      { title: "Le chiffrement passe la douane", text: "L’arrangement de Wassenaar coordonne le contrôle des biens à double usage, civil et militaire. L’Union l’applique par le règlement 2021/821, les États-Unis par les règles EAR, et par ITAR pour l’armement. Aux États-Unis, montrer une technologie contrôlée à un étranger, même sur place, peut compter comme une exportation." },
+      { title: "DMCA : le verrou et le retrait", text: "Cette loi américaine interdit de contourner une protection technique, comme un verrou anticopie. Des exceptions existent, dont une pour les tests de sécurité faits avec l’accord du propriétaire. Elle organise aussi le retrait sur avis (notice and takedown) : un hébergeur qui retire vite un contenu signalé est en principe protégé." },
+      { title: "Le chiffrement passe la douane", text: "Les règles EAR (ministère du Commerce) couvrent les biens à double usage, civil et militaire, chiffrement compris. ITAR (département d’État) couvre l’armement. Remettre une technologie ou un code source contrôlé à une personne étrangère, même dans un bureau américain, compte comme une exportation (deemed export). L’arrangement de Wassenaar coordonne ces contrôles entre pays." },
     ],
     specimen: { title: "Lire la licence d’un composant", lines: [
       { code: "SPDX-License-Identifier: Apache-2.0", note: "Un identifiant normalisé en tête de fichier. Licence permissive, avec une clause sur les brevets." },
@@ -159,64 +157,64 @@ export const DETAILS: Record<string, Details> = {
       { code: "\"license\": \"SEE LICENSE IN LICENSE.txt\"", note: "Licence sur mesure. L’outil automatique ne saura pas conclure : quelqu’un doit lire." },
     ] },
     further: [
-      { name: "OMPI, la propriété intellectuelle", url: "https://www.wipo.int/fr/web/about-ip", why: "Les grandes familles, expliquées en français par l’organisation mondiale." },
-      { name: "Directive 2016/943 sur les secrets d’affaires", url: "https://eur-lex.europa.eu/eli/dir/2016/943/oj?locale=fr", why: "La définition à trois conditions, et ce qui reste permis." },
-      { name: "Arrangement de Wassenaar", url: "https://www.wassenaar.org/", why: "Les listes de biens contrôlés, chiffrement compris." },
+      { name: "USPTO, les secrets d’affaires", url: "https://www.uspto.gov/ip-policy/trade-secret-policy", why: "Ce que protège la loi américaine, expliqué par l’office des brevets et des marques." },
+      { name: "EAR, 15 CFR 734.13", url: "https://www.law.cornell.edu/cfr/text/15/734.13", why: "Ce qui compte comme une exportation, « deemed export » comprise." },
+      { name: "Office de la propriété intellectuelle du Canada", url: "https://ised-isde.canada.ca/site/office-propriete-intellectuelle-canada/fr", why: "Brevet, marque, droit d’auteur : les grandes familles, en français." },
     ],
   },
   "vie-privee": {
     points: [
-      { title: "Les principes de l’article 5", text: "Licéité, loyauté et transparence. Limitation des finalités. Minimisation. Exactitude. Limitation de la conservation. Intégrité et confidentialité. S’y ajoute la responsabilité (accountability) : il faut pouvoir démontrer que l’on respecte les autres." },
-      { title: "Santé : deux clés, pas une", text: "Les données de santé, l’origine, les opinions ou la biométrie d’identification sont des catégories particulières. Leur traitement est interdit par principe. Il faut une base légale (article 6) et, en plus, une exception de l’article 9, comme le consentement explicite ou l’intérêt public de santé." },
-      { title: "Sortir d’Europe", text: "Trois voies principales : une décision d’adéquation, des clauses contractuelles types, des règles internes de groupe (BCR). Avec les clauses, on évalue aussi la loi du pays d’arrivée. Pour les États-Unis, l’accord de 2023 ne vaut que pour les entreprises qui y ont adhéré. Le Tribunal de l’Union a rejeté un recours en septembre 2025 ; un pourvoi est en cours." },
-      { title: "Ailleurs, d’autres logiques", text: "CCPA (Californie) : savoir, corriger, effacer, et s’opposer à la vente ou au partage. PIPL (Chine) : consentement très présent, sortie de données encadrée. POPIA (Afrique du Sud) : couvre aussi, parfois, une personne morale. HIPAA (États-Unis, cité au plan d’avril 2027) : la santé chez les soignants, les assureurs santé et leurs sous-traitants, pas dans n’importe quelle application." },
-      { title: "Quand faut-il une analyse d’impact ?", text: "Si le traitement risque d’engendrer un risque élevé, on mène une AIPD (DPIA) avant de commencer. Des données de santé à grande échelle en sont un cas typique. Si le risque reste élevé malgré les mesures, on consulte l’autorité avant de lancer." },
+      { title: "Aux États-Unis, une loi par secteur", text: "Santé : HIPAA. Finance : GLBA. Dossiers scolaires : FERPA. Enfants de moins de 13 ans, en ligne : COPPA. Un État peut ajouter la sienne : en Californie, la CCPA permet de savoir, corriger, effacer, et s’opposer à la vente ou au partage de ses données. PCI DSS n’est pas dans la liste : c’est un contrat." },
+      { title: "HIPAA : qui, et quoi", text: "Qui : les assureurs santé, la plupart des soignants, les organismes qui traitent leurs échanges (clearinghouses), et leurs associés d’affaires. Quoi : l’information de santé qui permet de reconnaître la personne (PHI). Trois règles : Privacy pour les usages, Security pour les données électroniques, Breach Notification pour les fuites." },
+      { title: "Le strict nécessaire", text: "HIPAA demande de s’en tenir au minimum nécessaire au but (minimum necessary). Le comptable voit le montant, pas le diagnostic. Deux exceptions à retenir : les soins, où le soignant peut avoir besoin de tout, et la personne elle-même, quand elle demande son dossier." },
+      { title: "Retirer l’identité", text: "Une donnée vraiment désidentifiée sort de HIPAA. Deux méthodes : un expert établit que le risque est très faible, ou l’on retire 18 identifiants (Safe Harbor), dont le nom, le téléphone, les dates sauf l’année et l’adresse IP. Remplacer seulement le nom par un numéro ne suffit pas." },
+      { title: "Au Canada et au Québec", text: "Au fédéral, la LPRPDE repose sur dix principes, dont le consentement et la limitation de la collecte. Au Québec, la Loi 25 demande un responsable désigné, les réglages les plus protecteurs par défaut, et une évaluation (ÉFVP) avant un nouveau système ou un envoi hors du Québec. Sanction administrative : jusqu’à 10 M$ ou 2 % du chiffre d’affaires mondial." },
+      { title: "Ailleurs, la même famille d’idées", text: "Les principes de l’OCDE (1980) ont inspiré beaucoup de lois : collecte limitée, but annoncé, sécurité, accès. Le programme officiel cite en exemple le GDPR (RGPD) européen, le CCPA de Californie, le PIPL chinois et le POPIA sud-africain. Retenez l’idée commune, et une question : où vivent les personnes dont on garde les données ?" },
     ],
-    specimen: { title: "Une fiche du registre des traitements (article 30)", lines: [
-      { code: "Traitement : remboursement des soins", note: "Une fiche par finalité, pas par logiciel. Deux buts font deux fiches." },
-      { code: "Base légale : exécution du contrat (art. 6.1.b)", note: "Le consentement serait un mauvais choix : l’adhérent ne peut pas le retirer et être remboursé." },
-      { code: "Données sensibles : actes médicaux, exception art. 9.2", note: "La seconde clé. Le paragraphe exact se choisit avec le juridique." },
-      { code: "Destinataires : hébergeur (sous-traitant, art. 28)", note: "Un contrat fixe ses instructions, sa sécurité et l’alerte en cas de fuite." },
-      { code: "Transfert hors UE : non", note: "À revérifier à chaque changement : un support technique lointain qui consulte la donnée est aussi un transfert." },
-      { code: "Durée : définie par type de document, puis archivage", note: "« Illimitée » n’est pas une durée. La purge doit exister dans le système, pas seulement sur la fiche." },
-      { code: "Mesures : rôles, chiffrement, journal des consultations", note: "Une description générale suffit ici. Le détail reste dans le dossier de sécurité." },
+    specimen: { title: "Une fiche de l’inventaire des données personnelles", lines: [
+      { code: "Usage : remboursement des soins (paiement)", note: "Une fiche par but, pas par logiciel. HIPAA permet cet usage sans accord écrit de l’adhérent." },
+      { code: "Données : identité, SSN, actes, montants", note: "Le SSN (Social Security number) est-il utile ici ? Un numéro d’adhérent suffit souvent. Ce que l’on retire ne peut pas fuir." },
+      { code: "Vu par : gestionnaires, dossiers de leur région", note: "Le minimum nécessaire, traduit en droits d’accès." },
+      { code: "Hébergeur : associé d'affaires, BAA signé le 2026-02-03", note: "Obligatoire, même si l’hébergeur ne garde que des données chiffrées dont il n’a pas la clé." },
+      { code: "Lieu : us-east-1 ; secours us-west-2", note: "Pour les adhérents du Québec, une évaluation (ÉFVP) et une entente écrite précèdent tout envoi hors du Québec." },
+      { code: "Durée : fixée par la loi de l'État, puis destruction", note: "HIPAA fixe six ans pour les politiques de sécurité, pas pour les dossiers médicaux. « Illimitée » n’est pas une durée." },
+      { code: "Avis de pratiques : version 4, remise à l'adhésion", note: "Le Notice of Privacy Practices dit aux personnes ce que l’on fait de leurs données, et quels sont leurs droits." },
     ] },
     further: [
-      { name: "CNIL, les six grands principes", url: "https://www.cnil.fr/fr/comprendre-le-rgpd/les-six-grands-principes-du-rgpd", why: "L’essentiel en une page, avec des exemples." },
-      { name: "CNIL, transférer des données hors de l’UE", url: "https://www.cnil.fr/fr/les-outils-de-la-conformite/transferer-des-donnees-hors-de-lue", why: "Les outils de transfert et les pays reconnus." },
-      { ...RGPD, why: "Articles 5, 6, 9, 15 à 22, 30, 35 et 44 à 49." },
+      { name: "HIPAA, 45 CFR 164.524", url: "https://www.law.cornell.edu/cfr/text/45/164.524", why: "Le droit d’accès : les trente jours, la copie, les motifs prévus pour dire non." },
+      { name: "NIST Privacy Framework", url: "https://www.nist.gov/privacy-framework", why: "Une méthode volontaire pour organiser la vie privée, sœur du CSF." },
+      { name: "CAI, les principaux changements de la Loi 25", url: "https://www.cai.gouv.qc.ca/protection-renseignements-personnels/sujets-et-domaines-dinteret/principaux-changements-loi-25", why: "Les obligations au Québec, expliquées en français par l’autorité." },
     ],
   },
   "notification-violation": {
     points: [
-      { title: "Une violation n’est pas seulement une fuite", text: "Perte de confidentialité, mais aussi d’intégrité ou de disponibilité. Un rançongiciel qui rend des dossiers illisibles sans les copier est déjà une violation. Une panne programmée ne l’est pas." },
-      { title: "Quand la montre démarre", text: "Le responsable « a connaissance » quand il a un degré de certitude raisonnable. Une courte enquête pour confirmer est admise, l’aveuglement volontaire non. Si la fuite est chez un sous-traitant, le délai part en général quand celui-ci prévient. On compte en heures, week-end compris." },
-      { title: "Trois raisons de ne pas écrire aux personnes", text: "Article 34 : les données étaient illisibles pour un tiers, par exemple bien chiffrées ; des mesures prises après coup écartent le risque élevé ; ou l’effort serait disproportionné, et une annonce publique remplace alors les courriers. L’autorité peut quand même exiger que l’on prévienne." },
-      { title: "D’autres horloges tournent", text: "NIS 2, pour un incident important : alerte précoce sous 24 h, notification sous 72 h, rapport final au plus tard un mois après celle-ci. HIPAA, aux États-Unis : les personnes sans retard, et 60 jours au plus après la découverte ; dès 500 personnes, le ministère dans le même délai. Contrats et assurances ont les leurs. Une même nuit peut en déclencher quatre." },
-      { title: "Un délai en discussion", text: "En novembre 2025, la Commission a proposé 96 h au lieu de 72, et une notification à l’autorité seulement en cas de risque élevé. Le Conseil a pris position en ce sens en octobre 2026. Fin décembre, le Parlement n’a pas voté : la règle reste 72 h. Ne pas notifier expose à une amende allant jusqu’à 10 millions d’euros ou 2 % du chiffre d’affaires mondial, le plus élevé des deux." },
+      { title: "Présumée violation", text: "Un accès ou un usage non permis est présumé être une violation. C’est à la mutuelle de montrer que le risque est faible, avec quatre questions : quelles données, qui les a eues, ont-elles été prises ou vues, qu’a-t-on pu limiter ? Un rançongiciel qui chiffre des dossiers de santé entre en principe dans ce cas." },
+      { title: "Quand la montre démarre", text: "Le jour où un membre du personnel l’apprend, ou l’aurait appris avec une attention raisonnable : fermer les yeux ne retarde rien. Un associé d’affaires a lui aussi 60 jours au plus pour prévenir la mutuelle, et son contrat fixe souvent bien moins. On compte en jours calendaires, week-ends compris." },
+      { title: "Moins de 500, ou 500 et plus", text: "Dès 500 personnes, le HHS est prévenu en même temps qu’elles. En dessous, on tient un registre et l’on déclare le tout au plus tard 60 jours après la fin de l’année. Le seuil ne change rien pour les personnes : même une seule doit être prévenue." },
+      { title: "D’autres horloges tournent", text: "Les 50 États ont chacun leur loi. À New York, le régulateur financier (NYDFS) attend un avis en 72 heures. Une société cotée a quatre jours ouvrables, après avoir jugé l’incident significatif (SEC). La loi CIRCIA prévoit 72 heures pour les infrastructures critiques ; son règlement final n’est pas encore en vigueur. Contrats et assurances ont leurs propres délais." },
+      { title: "Au Québec et au Canada", text: "Le critère est le préjudice : un risque « sérieux » au Québec, un risque réel de préjudice « grave » au fédéral. On prévient alors les personnes et l’autorité, la CAI ou le Commissariat à la protection de la vie privée, sans délai chiffré : « avec diligence », « le plus tôt possible ». Tous les incidents vont au registre : cinq ans au Québec, vingt-quatre mois au fédéral." },
     ],
-    specimen: { title: "La notification initiale, envoyée à la 49e heure", lines: [
-      { code: "Type : notification initiale (à compléter)", note: "L’article 33 permet d’envoyer les informations en plusieurs fois. On n’attend pas la fin de l’enquête." },
-      { code: "Prise de connaissance : lundi 09 h 00", note: "Le point de départ. L’heure se justifie avec le ticket ou le compte rendu." },
-      { code: "Nature : perte d'un portable, disque non chiffré", note: "Ce qui s’est passé, sans jargon. « Non chiffré » change toute la suite." },
-      { code: "Personnes : environ 1 200 adhérents", note: "Un ordre de grandeur suffit. On corrigera." },
-      { code: "Données : identité, numéro d'adhérent, actes médicaux", note: "Les catégories. Le mot « médicaux » fait pencher vers un risque élevé." },
-      { code: "Conséquences probables : chantage, usurpation d'identité", note: "Ce que risquent les personnes, pas ce que risque la mutuelle." },
-      { code: "Mesures : compte fermé, plainte, parc chiffré cette semaine", note: "Ce qui est fait, et ce qui empêchera la répétition." },
-      { code: "Contact : dpo@tamarin.example", note: "Le délégué, ou un autre point de contact capable de répondre." },
+    specimen: { title: "La lettre aux adhérents, envoyée au vingtième jour", lines: [
+      { code: "Objet : un incident a touché vos informations de santé", note: "Des mots simples. La règle demande un langage clair (plain language)." },
+      { code: "Ce qui s'est passé : portable volé le 2 mars, constaté le 3", note: "La date des faits, et celle de la découverte. C’est la seconde qui fait partir les 60 jours." },
+      { code: "Informations touchées : nom, numéro d'adhérent, actes médicaux", note: "Les types de données, pas leur contenu : une lettre peut être ouverte par quelqu’un d’autre." },
+      { code: "Ce que vous pouvez faire : relire vos relevés de soins", note: "Un acte que l’on n’a jamais reçu peut trahir quelqu’un qui se soigne à votre nom." },
+      { code: "Ce que nous faisons : compte fermé, police prévenue, disques chiffrés", note: "Ce qui est fait pour enquêter, limiter les dégâts et éviter la répétition." },
+      { code: "Nous joindre : 1-800-555-0199, vieprivee@tamarin.example", note: "Un moyen de poser ses questions : numéro gratuit, courriel, site ou adresse postale." },
+      { code: "Envoi : 23 mars, 1 200 personnes ; HHS déclaré le même jour", note: "Au-dessus de 500, les deux partent ensemble. On compte aussi par État : au-delà de 500 habitants du même, les médias." },
     ] },
     further: [
-      { name: "CNIL, violations de données : les règles à suivre", url: "https://www.cnil.fr/fr/violations-de-donnees-personnelles-les-regles-suivre", why: "La marche à suivre et le service de notification." },
-      { ...RGPD, why: "Les articles 33 et 34, courts et lisibles." },
-      { name: "CEPD, lignes directrices 9/2022", url: "https://www.edpb.europa.eu/documents/guidelines/guidelines-92022-on-personal-data-breach-notification-under-gdpr_en", why: "Quand la montre démarre, et comment juger le risque." },
+      { name: "HIPAA, 45 CFR 164.404", url: "https://www.law.cornell.edu/cfr/text/45/164.404", why: "Prévenir les personnes : le délai, la forme, le contenu de la lettre." },
+      { name: "HIPAA, 45 CFR 164.402", url: "https://www.law.cornell.edu/cfr/text/45/164.402", why: "La définition d’une violation, et les quatre questions de l’évaluation." },
+      { name: "CAI, incidents de confidentialité", url: "https://www.cai.gouv.qc.ca/protection-renseignements-personnels/information-entreprises-privees/incidents-confidentialite-mesures-securite-entreprises", why: "La marche à suivre au Québec, en français." },
     ],
   },
   "types-enquetes": {
     points: [
       { title: "Une panne aussi s’enquête", text: "L’enquête administrative cherche souvent une cause : pourquoi le serveur est-il tombé ? La preuve n’a pas à convaincre un juge, il faut surtout aller vite et corriger. On passe à un régime plus strict dès qu’une faute ou une infraction apparaît." },
-      { title: "Civil : figer avant de fournir", text: "Dès qu’un procès est prévisible, on suspend les suppressions automatiques sur les données concernées : c’est le legal hold. Vient ensuite la recherche et la remise des documents (eDiscovery, dans les pays de common law). Une purge qui continue de tourner peut passer pour une destruction de preuve." },
-      { title: "Police et entreprise : deux régimes", text: "Aux États-Unis, la police a en général besoin d’un mandat, sauf consentement ou urgence. Un employeur qui agit sur son propre matériel, après avoir prévenu, a plus de latitude. S’il agit à la demande de la police, il peut être tenu aux mêmes règles qu’elle." },
-      { title: "Surveiller un salarié a ses limites", text: "En Europe, il faut une information préalable, un but légitime et une mesure proportionnée. Le matériel professionnel n’autorise pas tout : ce qui est identifié comme privé reste protégé. Une charte signée à l’embauche prouve que l’on a prévenu ; elle ne permet pas tout." },
+      { title: "Civil : figer avant de fournir", text: "Dès qu’un procès est prévisible, on suspend les suppressions automatiques sur les données concernées : c’est le legal hold. Vient ensuite la recherche et la remise des documents (eDiscovery). Une purge qui continue de tourner peut coûter cher : devant un tribunal fédéral, la règle 37(e) permet au juge de prendre des mesures contre la partie qui a perdu ces données." },
+      { title: "Police et entreprise : deux régimes", text: "Aux États-Unis, le quatrième amendement impose en général un mandat à la police, sauf consentement ou urgence. Un employeur qui agit sur son propre matériel, après avoir prévenu, a plus de latitude. S’il fouille à la demande de la police, il devient son agent, et les mêmes règles le lient." },
+      { title: "Surveiller un employé a ses limites", text: "L’ECPA interdit d’intercepter une communication, sauf exception, dont le consentement. Au fédéral, l’accord d’une partie suffit ; certains États exigent celui de toutes. D’où la bannière à la connexion et la politique signée : elles préviennent et réduisent l’attente de vie privée (expectation of privacy). Au Canada, on demande aussi que la mesure soit proportionnée." },
       { title: "La cinquième catégorie", text: "Le plan d’examen de 2024 cite aussi les normes du secteur. Exemple : après une fuite de cartes, les réseaux de paiement peuvent exiger un enquêteur PCI (PFI), que l’entreprise paie sans pouvoir le diriger. Le plan d’avril 2027 ne nomme plus que les quatre autres." },
     ],
     specimen: { title: "L’ordre de mission d’une enquête interne", lines: [
@@ -229,7 +227,7 @@ export const DETAILS: Record<string, Details> = {
       { code: "Arrêt : au premier indice d'infraction, retour au juridique", note: "La limite est fixée d’avance. L’équipe sait quand elle doit poser le stylo." },
     ] },
     further: [
-      { name: "CNIL, comment se passe un contrôle", url: "https://www.cnil.fr/fr/comment-se-passe-un-controle-de-la-cnil", why: "Une enquête réglementaire vue de l’intérieur, droits et devoirs compris." },
+      { name: "Procédure civile fédérale, règle 37", url: "https://www.law.cornell.edu/rules/frcp/rule_37", why: "Le paragraphe (e) : ce qui arrive quand des données à conserver ont disparu." },
       { name: "NIST SP 800-86", url: "https://csrc.nist.gov/pubs/sp/800/86/final", why: "Collecter, examiner, analyser, rendre compte : la méthode technique." },
       { name: "PCI SSC, enquêteurs PFI", url: "https://www.pcisecuritystandards.org/program_training_and_qualification/pci_forensic_investigator/", why: "L’exemple d’une enquête exigée par un secteur." },
     ],
@@ -239,7 +237,7 @@ export const DETAILS: Record<string, Details> = {
       { title: "Trois portées, trois natures", text: "Une politique peut couvrir toute l’organisation, un sujet (messagerie, télétravail) ou un seul système. Les manuels distinguent aussi la politique réglementaire, imposée par une loi, la politique consultative, qui dit les conduites attendues et leurs suites, et la politique informative." },
       { title: "« Doit », « devrait », « peut »", text: "La RFC 2119 fixe ces mots dans les textes techniques. MUST : obligatoire. SHOULD : on s’en écarte avec une bonne raison, pesée. MAY : au choix. Dans une norme interne, choisissez un mot et gardez-le. « Il convient de » laisse place à la dispute." },
       { title: "Une référence s’adapte", text: "Une baseline externe, comme celles du CIS ou du NIST, se règle en deux temps : retirer ce qui ne concerne pas votre système (scoping), puis ajuster le reste (tailoring). Chaque écart est écrit. Sinon, personne ne sait plus si c’était un choix ou un oubli." },
-      { title: "Un document vit", text: "Auteur, version, date de revue, public visé, et ce qu’il remplace. On le revoit à date fixe et après un événement : nouvelle loi, incident, réorganisation. Une politique que personne n’applique peut nuire en justice : elle prouve que l’on savait." },
+      { title: "Un document vit", text: "Auteur, version, date de revue, public visé, et ce qu’il remplace. On le revoit à date fixe et après un événement : nouvelle loi, incident, réorganisation. HIPAA demande de garder ses politiques de sécurité six ans. Une politique que personne n’applique peut nuire en justice : elle prouve que l’on savait." },
       { title: "Lue, comprise, acceptée", text: "Une règle inconnue du salarié s’applique mal. On la diffuse, on forme, et l’on garde la preuve de l’accord : charte d’utilisation (AUP) signée à l’arrivée, puis rappelée. La politique prévoit aussi ce qui arrive en cas d’écart." },
     ],
     specimen: { title: "Le même sujet, de la politique au clavier", lines: [
@@ -252,7 +250,7 @@ export const DETAILS: Record<string, Details> = {
       { code: "DER-2026-014 : serveur des badges, jusqu'au 30/06/2027", note: "Dérogation : un système, une date de fin, une signature. Pas une règle nouvelle." },
     ] },
     further: [
-      { name: "ANSSI, élaborer une charte informatique", url: "https://messervices.cyber.gouv.fr/guides/guide-delaboration-dune-charte-dutilisation-des-moyens-informatiques-et-des-outils", why: "Un document que chaque salarié signe, expliqué article par article." },
+      { name: "NIST SP 800-12, révision 1", url: "https://csrc.nist.gov/pubs/sp/800/12/r1/final", why: "Le chapitre 5 : politique de programme, par sujet, par système, avec des exemples." },
       { name: "SANS, modèles de politiques", url: "https://www.sans.org/information-security-policy", why: "Des trames gratuites à adapter, sujet par sujet." },
       { name: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks", why: "Des références minimales prêtes, produit par produit." },
     ],
@@ -263,7 +261,7 @@ export const DETAILS: Record<string, Details> = {
       { title: "La carte du NIST penche", text: "SP 800-30 croise vraisemblance et impact sans multiplier. Un événement très probable à impact très faible reste « très faible ». Un événement très improbable à impact très élevé reste « faible ». La case est un choix de gouvernance : chaque organisation doit écrire la sienne." },
       { title: "Brut, puis net", text: "Le risque inhérent se juge sans les mesures, le risque résiduel avec elles. L’écart montre ce que valent vos mesures. Le noter permet de repérer une protection dont tout dépend, et qu’il faut surveiller de près." },
       { title: "Faire parler les experts sans les influencer", text: "Méthode Delphi : chacun répond seul et de façon anonyme, on partage les réponses, on recommence jusqu’à un accord. Le chef ou le plus bavard ne fait plus pencher la salle. C’est plus long, et l’examen aime la nommer." },
-      { title: "Partir de l’actif, ou de l’événement", text: "L’approche par les actifs est précise mais longue. L’approche par les événements part d’un scénario, « nos dossiers sont vendus », et parle mieux à la direction. ISO 27005 décrit les deux et permet de les combiner. EBIOS RM pousse la seconde." },
+      { title: "Partir de l’actif, ou de l’événement", text: "L’approche par les actifs est précise mais longue. L’approche par les événements part d’un scénario, « nos dossiers sont vendus », et parle mieux à la direction. ISO 27005 décrit les deux et permet de les combiner. HIPAA impose une analyse des risques, sans imposer la méthode." },
     ],
     specimen: { title: "Un risque écrit pour être compris", lines: [
       { code: "Actif : salle des serveurs, sous-sol", note: "Un objet précis, avec un propriétaire. « L’informatique » serait trop vaste." },
@@ -275,30 +273,29 @@ export const DETAILS: Record<string, Details> = {
     ] },
     further: [
       { name: "NIST SP 800-30, révision 1", url: "https://csrc.nist.gov/pubs/sp/800/30/r1/final", why: "La démarche complète, avec toutes les échelles et la carte de croisement." },
-      { ...EBIOS, why: "La méthode française, par ateliers et par scénarios." },
+      { name: "HIPAA, 45 CFR 164.308", url: "https://www.law.cornell.edu/cfr/text/45/164.308", why: "L’analyse des risques, en tête des mesures administratives exigées d’un assureur santé." },
       { name: "NCSC, Risk management", url: "https://www.ncsc.gov.uk/collection/risk-management", why: "Un regard critique et pratique sur les méthodes et leurs limites." },
     ],
   },
   "calcul-pertes": {
     points: [
-      { title: "Que vaut un actif ?", text: "Pas seulement son prix d’achat. On ajoute le remplacement, les données à refaire, l’activité perdue, les pénalités. Pour un serveur à 5 000 € qui porte la paie, le matériel est la plus petite ligne. C’est le métier qui donne le chiffre." },
+      { title: "Que vaut un actif ?", text: "Pas seulement son prix d’achat. On ajoute le remplacement, les données à refaire, l’activité perdue, les pénalités. Pour un serveur à 5 000 $ qui porte la paie, le matériel est la plus petite ligne. C’est le métier qui donne le chiffre." },
       { title: "EF peut dépasser l’intuition", text: "Le facteur d’exposition est la part de valeur perdue lors d’un incident. Un incendie peut détruire 60 % d’un bâtiment, un vol de portable 100 % de ce portable. Une mesure peut réduire EF (un extincteur), ARO (une serrure), ou les deux." },
-      { title: "Même ALE, deux mondes", text: "1 000 € perdus cent fois par an, ou 10 millions une fois par siècle : l’ALE est de 100 000 € dans les deux cas. Le premier s’absorbe, le second peut fermer la maison. L’ALE est une moyenne ; elle ne dit rien de la pire année." },
-      { title: "Des fourchettes plutôt qu’un point", text: "Les méthodes plus fines, comme FAIR, demandent un minimum, un maximum et une valeur probable, puis simulent des milliers d’années (Monte-Carlo). On obtient : « une chance sur dix de perdre plus de 300 000 € ». C’est plus honnête qu’un chiffre rond." },
+      { title: "Même ALE, deux mondes", text: "1 000 $ perdus cent fois par an, ou 10 millions une fois par siècle : l’ALE est de 100 000 $ dans les deux cas. Le premier s’absorbe, le second peut fermer la maison. L’ALE est une moyenne ; elle ne dit rien de la pire année." },
+      { title: "Des fourchettes plutôt qu’un point", text: "Les méthodes plus fines, comme FAIR, demandent un minimum, un maximum et une valeur probable, puis simulent des milliers d’années (Monte-Carlo). On obtient : « une chance sur dix de perdre plus de 300 000 $ ». C’est plus honnête qu’un chiffre rond." },
       { title: "Le coût caché d’une mesure", text: "Achat réparti sur sa durée de vie, maintenance, formation, temps perdu par les utilisateurs. À l’examen, prenez les chiffres donnés et rien d’autre. Dans la vraie vie, une mesure rentable sur le papier mais contournée chaque jour ne vaut rien." },
     ],
     specimen: { title: "Le calcul d’Idriss pour l’inondation", lines: [
-      { code: "SLE = 200 000 × 0,40 = 80 000 €", note: "Une inondation abîmerait 40 % de la salle. Voilà le prix d’une seule." },
+      { code: "SLE = 200 000 × 0,40 = 80 000 $", note: "Une inondation abîmerait 40 % de la salle. Voilà le prix d’une seule." },
       { code: "ARO = 1 / 2 = 0,5", note: "Une fois tous les deux ans. On convertit toujours en « fois par an »." },
-      { code: "ALE avant = 80 000 × 0,5 = 40 000 €", note: "Le coût moyen par an si l’on ne fait rien. Certaines années 0, d’autres 80 000." },
-      { code: "ALE après = 80 000 × 0,1 = 8 000 €", note: "Avec la pompe, une inondation tous les dix ans. Ici, la mesure agit sur ARO, pas sur EF." },
-      { code: "Coût annuel de la pompe = 12 000 €", note: "Achat réparti, entretien, essai deux fois par an." },
-      { code: "Valeur = 40 000 - 8 000 - 12 000 = 20 000 €", note: "Positive : la pompe se justifie. Au-delà de 32 000 € par an, elle coûterait plus qu’elle ne rapporte." },
+      { code: "ALE avant = 80 000 × 0,5 = 40 000 $", note: "Le coût moyen par an si l’on ne fait rien. Certaines années 0, d’autres 80 000." },
+      { code: "ALE après = 80 000 × 0,1 = 8 000 $", note: "Avec la pompe, une inondation tous les dix ans. Ici, la mesure agit sur ARO, pas sur EF." },
+      { code: "Coût annuel de la pompe = 12 000 $", note: "Achat réparti, entretien, essai deux fois par an." },
+      { code: "Valeur = 40 000 - 8 000 - 12 000 = 20 000 $", note: "Positive : la pompe se justifie. Au-delà de 32 000 $ par an, elle coûterait plus qu’elle ne rapporte." },
     ] },
     further: [
       { name: "NIST IR 8286A, révision 1", url: "https://csrc.nist.gov/pubs/ir/8286/a/r1/final", why: "SLE, ALE, estimation en trois points et simulation, avec des exemples." },
       { name: "The Open Group, Open FAIR", url: "https://www.opengroup.org/open-fair", why: "Le vocabulaire et la méthode pour chiffrer un risque en fourchettes." },
-      { ...ATOUT, why: "En français : relier le risque numérique aux enjeux de l’organisation." },
     ],
   },
   "reponse-risque": {
@@ -320,14 +317,14 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "NIST SP 800-39", url: "https://csrc.nist.gov/pubs/sp/800/39/final", why: "Cadrer, évaluer, répondre, surveiller, à trois niveaux de l’organisation." },
       { name: "NIST, définition de l’appétence", url: "https://csrc.nist.gov/glossary/term/risk_appetite", why: "Les définitions officielles, pour la distinguer de la tolérance." },
-      { name: "ANSSI, l’homologation de sécurité", url: "https://messervices.cyber.gouv.fr/guides/lhomologation-de-securite-des-systemes-dinformation", why: "La façon française de faire signer le risque restant." },
+      { name: "NIST SP 800-37, révision 2", url: "https://csrc.nist.gov/pubs/sp/800/37/r2/final", why: "Comment un haut responsable accepte le risque restant, et ce qu’il lit avant de signer." },
     ],
   },
   "types-controles": {
     points: [
       { title: "Le but, pas l’objet", text: "Un chien de garde dissuade s’il se voit, empêche s’il barre la route, détecte s’il aboie. L’examen donne un indice dans la phrase : « pour décourager », « pour repérer », « pour rétablir ». C’est cet indice qui décide, pas le matériel." },
       { title: "IDS et IPS, à un fil près", text: "L’IDS regarde une copie du trafic et alerte : détectif. L’IPS est sur le passage et bloque : préventif. Un IDS qui fait ajouter une règle au pare-feu devient en partie correctif. Le même logiciel peut jouer les deux rôles selon son branchement." },
-      { title: "Moins de types ailleurs", text: "ISO 27002, édition 2022, ne retient que trois types : préventif, détectif, correctif. Les sept de l’examen sont plus fins. La récupération y rejoint souvent le correctif : corriger arrête le problème, récupérer ramène le service à la normale." },
+      { title: "D’autres découpages", text: "HIPAA range ses mesures en trois natures, comme l’examen : administratives, physiques, techniques. Pour le moment, ISO 27002 (2022) ne retient que préventif, détectif et correctif. Les sept fonctions de l’examen sont plus fines. La récupération y rejoint souvent le correctif : corriger arrête le problème, récupérer ramène le service à la normale." },
       { title: "Compenser n’est pas bricoler", text: "Dans PCI DSS, une mesure compensatoire doit répondre à l’intention de l’exigence, offrir une protection comparable, aller au-delà des autres exigences et couvrir le risque ajouté par l’écart. Elle est documentée et réexaminée chaque année. Elle ne rattrape pas une tâche oubliée hier, et « nous n’avons pas eu le temps » n’est pas une contrainte acceptable." },
       { title: "Un contrôle se vérifie de trois façons", text: "SP 800-53A : examiner (lire la règle, le réglage), interroger (demander aux personnes), tester (essayer pour de bon). Un contrôle peut être bien conçu et ne pas fonctionner. On juge donc la conception, puis l’efficacité dans la durée." },
     ],
@@ -341,7 +338,7 @@ export const DETAILS: Record<string, Details> = {
     ] },
     further: [
       { name: "NIST SP 800-53A, révision 5", url: "https://csrc.nist.gov/pubs/sp/800/53/a/r5/final", why: "Comment examiner, interroger et tester chaque contrôle." },
-      { name: "ANSSI, guide d’hygiène informatique", url: "https://messervices.cyber.gouv.fr/guides/guide-dhygiene-informatique", why: "Des mesures de base, bon terrain pour s’exercer à les classer." },
+      { name: "Centre canadien pour la cybersécurité, 10 mesures", url: "https://www.cyber.gc.ca/fr/orientation/les-10-mesures-de-securite-des-ti-visant-proteger-les-reseaux-internet-et-linformation", why: "Des mesures de base, en français : bon terrain pour s’exercer à les classer." },
       { ...PCI, why: "La norme, dont une annexe encadre les mesures compensatoires." },
     ],
   },
@@ -350,7 +347,7 @@ export const DETAILS: Record<string, Details> = {
       { title: "Ce que l’on signe à la sixième étape", text: "Le responsable (authorizing official) lit le plan de sécurité (SP 800-18 Rev. 2), le rapport d’évaluation et le plan d’action (POA&M). Il peut autoriser l’exploitation (ATO), autoriser l’usage d’un service déjà évalué ailleurs (ATU), autoriser des mesures communes à plusieurs systèmes, ou dire non." },
       { title: "De la photo au film", text: "Une autorisation était jadis revue tous les trois ans. Avec une surveillance continue solide, le NIST décrit une autorisation permanente (ongoing authorization) : la décision est revue au fil des mesures et des événements, pas seulement à une date." },
       { title: "ISO 31000 et ISO 27005", text: "ISO 31000 (édition 2018, révision en cours) donne principes, cadre et processus pour tout risque. On ne s’y certifie pas. ISO 27005 (2022) l’applique à la sécurité de l’information et sert souvent à remplir l’exigence de gestion du risque d’ISO 27001." },
-      { title: "EBIOS RM en cinq ateliers", text: "Cadrage et socle de sécurité, sources de risque, scénarios stratégiques, scénarios opérationnels, traitement du risque. L’idée : les règles de base traitent le courant, et l’on garde l’analyse fine pour les attaques ciblées, partenaires compris." },
+      { title: "D’où vient l’ATO", text: "La loi FISMA rend chaque agence fédérale responsable de la sécurité de ses systèmes, même exploités par un prestataire. Le RMF est la démarche qui l’accompagne, et l’ATO sa signature. FedRAMP applique la même idée au cloud : un service est évalué, puis ce dossier sert à plusieurs agences. Le gouvernement du Canada a sa propre méthode, ITSG-33." },
       { title: "FAIR et OCTAVE", text: "FAIR découpe le risque en fréquence des pertes et ampleur des pertes, puis chiffre. OCTAVE est menée par les équipes de l’organisation, sans dépendre d’un cabinet. Sa version allégée, Allegro, se centre sur l’information et suit huit étapes. Ces méthodes se combinent avec un cadre comme le RMF." },
     ],
     specimen: { title: "Une décision d’autorisation, lue ligne à ligne", lines: [
@@ -364,7 +361,7 @@ export const DETAILS: Record<string, Details> = {
     ] },
     further: [
       { name: "NIST, les étapes du RMF", url: "https://csrc.nist.gov/projects/risk-management/about-rmf", why: "Les sept étapes, avec les documents utiles pour chacune." },
-      { ...EBIOS, why: "Le guide français, complété par des fiches pratiques." },
+      { name: "Centre canadien pour la cybersécurité, ITSG-33", url: "https://www.cyber.gc.ca/fr/orientation/la-gestion-des-risques-lies-la-securite-des-ti-une-methode-axee-sur-le-cycle-de-vie", why: "La méthode canadienne, en français : activités, catalogue de contrôles, profils." },
       { name: "SEI, OCTAVE Allegro", url: "https://www.sei.cmu.edu/library/introducing-octave-allegro-improving-the-information-security-risk-assessment-process/", why: "La méthode allégée, avec ses fiches à remplir." },
     ],
   },
@@ -388,7 +385,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "NIST SP 800-137", url: "https://csrc.nist.gov/pubs/sp/800/137/final", why: "Bâtir une surveillance continue, étape par étape." },
       { name: "NIST IR 8286, révision 1", url: "https://csrc.nist.gov/pubs/ir/8286/r1/final", why: "Relier le registre cyber à celui de toute l’organisation." },
-      { name: "ANSSI, guide relatif à la maturité SSI", url: "https://messervices.cyber.gouv.fr/guides/guide-relatif-la-maturite-ssi", why: "Six niveaux, de 0 à 5, pour situer ses processus. Ancien, toujours pertinent selon l’ANSSI." },
+      { name: "Département de l’Énergie, modèle C2M2", url: "https://www.energy.gov/ceser/cybersecurity-capability-maturity-model-c2m2", why: "Un modèle de maturité américain, gratuit, avec un outil d’autoévaluation." },
     ],
   },
 };

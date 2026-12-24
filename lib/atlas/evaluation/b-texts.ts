@@ -208,7 +208,7 @@ export const TEXTS: NotionText[] = [
       { label: "Type I ou II", cells: ["Les deux existent", "Les deux existent", "Porte en pratique sur une période"] },
     ] },
     keep: ["Type I : la conception des contrôles, à une date. Type II : la conception et le fonctionnement, sur une période.", "La lettre de transition (bridge letter) parle des mois écoulés depuis la fin de la période. Le fournisseur la signe, pas l’auditeur.", "Les contrôles complémentaires (CUEC) sont à votre charge : sans eux, les conclusions du rapport ne tiennent pas chez vous.", "C’est l’avis d’un auditeur, pas un certificat."],
-    trap: { belief: "Le fournisseur a un SOC 2 : tout va bien.", truth: "Il faut l’ouvrir : quel type, quelle période, quels services, quel avis, quelles exceptions, quels sous-traitants laissés de côté." },
+    trap: { belief: "Le fournisseur a un SOC 2 : tout va bien.", truth: "Il faut l’ouvrir : quel type, quelle période, quels services, quel avis, quelles exceptions, quels prestataires laissés de côté." },
     reflex: "« Les contrôles ont-ils fonctionné dans la durée ? » appelle un type II. « Comptes financiers » appelle SOC 1. « À publier sur le site » appelle SOC 3.",
     question: { text: "La mutuelle va confier des données de santé à un hébergeur. Elle veut savoir si ses contrôles de sécurité ont bien fonctionné toute l’année. Que demander ?", options: ["Un rapport SOC 1 de type II", "Un rapport SOC 2 de type I", "Un rapport SOC 2 de type II", "Un rapport SOC 3"], answer: 2, why: "SOC 2 pour la sécurité, type II pour la durée. Un type I ne décrit qu’une date. SOC 1 vise les comptes financiers. SOC 3 ne donne ni les tests ni leurs résultats." },
     links: [{ to: "gouvernance/risque-fournisseur", why: "La décision que ce rapport éclaire." }, { to: "logiciel/services-heberges", why: "Le cas où l’on ne peut pas visiter soi-même." }, { to: "certification-iso", why: "L’autre grande preuve venue de l’extérieur." }],
@@ -216,7 +216,7 @@ export const TEXTS: NotionText[] = [
   },
   {
     id: "certification-iso", room: "visite", name: "La certification ISO 27001", en: "ISO/IEC 27001 certification audit",
-    objective: "6.5", alias: ["ISO 27001", "SMSI", "ISMS", "stage 1", "stage 2", "surveillance", "recertification", "SoA", "déclaration d’applicabilité", "Statement of Applicability", "Cofrac", "accréditation", "ISO 17021", "non-conformité", "Annexe A"],
+    objective: "6.5", alias: ["ISO 27001", "SMSI", "ISMS", "stage 1", "stage 2", "surveillance", "recertification", "SoA", "déclaration d’applicabilité", "Statement of Applicability", "ANAB", "accréditation", "ISO 17021", "non-conformité", "Annexe A"],
     short: "Un organisme indépendant vérifie que la sécurité est gérée comme un système, puis revient chaque année.",
     scene: "L’auditrice lit d’abord les documents. Elle revient des semaines plus tard, et demande à Awa : « Montrez-moi comment vous faites. »",
     diagram: { kind: "flow", loop: true, steps: [
@@ -226,7 +226,7 @@ export const TEXTS: NotionText[] = [
       { title: "Surveillance", text: "Au moins une fois par année civile. La première visite, dans les douze mois après la décision." },
       { title: "Renouvellement", text: "Avant la fin des trois ans, tout le système est réexaminé. Un nouveau cycle commence." },
     ] },
-    keep: ["Le certificat porte sur un périmètre écrit : lisez-le avant de vous y fier.", "La déclaration d’applicabilité (SoA) liste les mesures retenues, pourquoi, si elles sont en place, et justifie les exclusions de l’Annexe A.", "Certifier : attester qu’une organisation suit la norme. Accréditer : attester que le certificateur est compétent et impartial.", "En France, le Cofrac accrédite. L’ISO écrit la norme et ne certifie personne."],
+    keep: ["Le certificat porte sur un périmètre écrit : lisez-le avant de vous y fier.", "La déclaration d’applicabilité (SoA) liste les mesures retenues, pourquoi, si elles sont en place, et justifie les exclusions de l’Annexe A.", "Certifier : attester qu’une organisation suit la norme. Accréditer : attester que le certificateur est compétent et impartial.", "Aux États-Unis, l’ANAB accrédite. L’ISO écrit la norme et ne certifie personne."],
     trap: { belief: "Certifié ISO 27001 veut dire que l’organisation est sûre.", truth: "Le certificat atteste une façon de gérer les risques, dans un périmètre donné. Il ne promet pas l’absence d’incident." },
     reflex: "Distinguez trois rôles : l’ISO écrit, l’organisme accrédité certifie, l’organisation applique. Et cherchez le périmètre avant le logo.",
     question: { text: "Un fournisseur montre un certificat ISO/IEC 27001 valide. Que vérifier d’abord ?", options: ["Que le périmètre couvre le service que vous achetez", "Que les 93 mesures de l’Annexe A sont toutes appliquées", "Que le certificat a été délivré par l’ISO elle-même", "Que le fournisseur n’a connu aucun incident depuis trois ans"], answer: 0, why: "Un certificat peut ne couvrir qu’un site ou qu’un service. Une mesure de l’Annexe A peut être exclue avec une justification. L’ISO ne délivre pas de certificat, et un incident n’empêche pas d’être certifié." },

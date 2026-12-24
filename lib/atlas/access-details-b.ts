@@ -8,7 +8,6 @@ import type { Details } from "./types";
 const NIST_53 = { name: "NIST SP 800-53, révision 5", url: "https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final" };
 const NIST_AC = { name: "NIST IR 7316", url: "https://csrc.nist.gov/pubs/ir/7316/final" };
 const NIST_ZT = { name: "NIST SP 800-207", url: "https://csrc.nist.gov/pubs/sp/800/207/final" };
-const ANSSI_ADMIN = { name: "ANSSI, administration sécurisée", url: "https://messervices.cyber.gouv.fr/guides/recommandations-relatives-ladministration-securisee-des-si" };
 const OWASP_AUTHZ = { name: "OWASP, Authorization", url: "https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html" };
 
 export const ACCESS_DETAILS_B: Record<string, Details> = {
@@ -130,7 +129,6 @@ export const ACCESS_DETAILS_B: Record<string, Details> = {
     ] },
     further: [
       { name: "NIST SP 800-41, révision 1", url: "https://csrc.nist.gov/pubs/sp/800/41/r1/final", why: "Choisir, écrire et tenir une politique de pare-feu." },
-      { name: "ANSSI, politique de filtrage d’un pare-feu", url: "https://messervices.cyber.gouv.fr/guides/definition-dune-politique-de-pare-feu", why: "L’ordre des règles, section par section, en français." },
       { name: "nftables, manuel", url: "https://www.netfilter.org/projects/nftables/manpage.html", why: "Chaque mot de ces règles, expliqué par ses auteurs." },
     ],
   },
@@ -259,7 +257,7 @@ export const ACCESS_DETAILS_B: Record<string, Details> = {
   elevation: {
     points: [
       { title: "Verticale ou horizontale", text: "Verticale : un utilisateur devient administrateur. Horizontale : il accède aux données d’un autre, au même niveau, en changeant un numéro dans une adresse. La seconde ne déclenche aucune alerte de privilège, et elle est très fréquente." },
-      { title: "Un poste réservé à l’administration", text: "Le compte puissant ne sert jamais sur le poste qui lit les courriels. L’ANSSI demande un poste et un réseau dédiés. Dans un domaine Windows, on sépare trois niveaux : contrôleurs, serveurs, postes. Un compte d’un niveau n’ouvre jamais de session sur une machine d’un niveau plus bas." },
+      { title: "Un poste réservé à l’administration", text: "Le compte puissant ne sert jamais sur le poste qui lit les courriels. La CISA recommande un poste d’administration dédié, relié à une zone de gestion dédiée. Dans un domaine Windows, on sépare trois niveaux : contrôleurs, serveurs, postes. Un compte d’un niveau n’ouvre jamais de session sur une machine d’un niveau plus bas." },
       { title: "sudo se règle finement", text: "Autoriser un éditeur de texte en root, c’est autoriser un terminal root : on en sort par une commande. On nomme des commandes précises, sans caractère générique, et l’on journalise vers une autre machine." },
       { title: "Le compte d’urgence", text: "Quand tout tombe, il faut une entrée qui ne dépend de rien. Deux comptes, des secrets longs sous enveloppe, une alerte à chaque usage, un essai au moins tous les trois mois. Un compte d’urgence jamais testé est une hypothèse." },
     ],
@@ -272,7 +270,7 @@ export const ACCESS_DETAILS_B: Record<string, Details> = {
       { code: "paul : COMMAND=/usr/bin/systemctl restart nginx", note: "La trace : Paul, et non « root ». C’est l’imputabilité que perd un compte root partagé." },
     ] },
     further: [
-      { ...ANSSI_ADMIN, why: "Le guide français : poste, réseau et comptes d’administration." },
+      { name: "CISA, durcir une infrastructure de communication", url: "https://www.cisa.gov/resources-tools/resources/enhanced-visibility-and-hardening-guidance-communications-infrastructure", why: "Postes, réseau et comptes d’administration : les réglages conseillés." },
       { name: "Microsoft, accès privilégié", url: "https://learn.microsoft.com/fr-fr/security/privileged-access-workstations/privileged-access-access-model", why: "Le modèle par niveaux, version actuelle." },
       { name: "MITRE ATT&CK, élévation", url: "https://attack.mitre.org/tactics/TA0004/", why: "Les techniques observées. Les parades sont sur la page de chacune." },
     ],
@@ -334,7 +332,7 @@ export const ACCESS_DETAILS_B: Record<string, Details> = {
     ] },
     further: [
       { ...NIST_53, why: "La famille PE : accès physique, visiteurs, évacuation." },
-      { name: "ANSSI, contrôle d’accès physique", url: "https://messervices.cyber.gouv.fr/guides/securisation-des-systemes-de-controle-dacces-physique-et-videoprotection", why: "Badges, lecteurs et câblage, en français." },
+      { name: "NIST SP 800-116 Rev. 1", url: "https://csrc.nist.gov/pubs/sp/800/116/r1/final", why: "Choisir le bon contrôle de badge selon la zone, dans les bâtiments fédéraux." },
       { name: "LibOSDP, le protocole", url: "https://doc.osdp.dev/protocol/introduction", why: "La liaison entre lecteur et contrôleur, expliquée par une mise en œuvre libre." },
     ],
   },

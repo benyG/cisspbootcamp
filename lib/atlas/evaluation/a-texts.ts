@@ -60,7 +60,7 @@ export const TEXTS: NotionText[] = [
   },
   {
     id: "test-intrusion", room: "essais", name: "Le test d’intrusion", en: "Penetration testing, rules of engagement",
-    objective: "6.2", alias: ["pentest", "penetration test", "rules of engagement", "règles d’engagement", "RoE", "black box", "gray box", "white box", "boîte noire", "boîte grise", "boîte blanche", "ethical hacking", "double blind", "PASSI"],
+    objective: "6.2", alias: ["pentest", "penetration test", "rules of engagement", "règles d’engagement", "RoE", "black box", "gray box", "white box", "boîte noire", "boîte grise", "boîte blanche", "ethical hacking", "double blind", "CFAA"],
     short: "Des personnes autorisées par écrit essaient d’entrer, pour montrer ce qu’un attaquant pourrait vraiment atteindre.",
     scene: "Une équipe extérieure se présente avec une lettre signée de Nadège. Samuel relit la lettre avant d’ouvrir la porte : quoi, quand, jusqu’où, et qui appeler.",
     diagram: { kind: "flow", steps: [
@@ -80,7 +80,7 @@ export const TEXTS: NotionText[] = [
   },
   {
     id: "equipes-couleurs", room: "essais", name: "Rouge, bleu, violet", en: "Red, blue, purple and white teams",
-    objective: "6.2", alias: ["red team", "blue team", "purple team", "white team", "équipe rouge", "équipe bleue", "équipe violette", "équipe blanche", "ATT&CK", "TLPT", "TIBER-EU", "control team"],
+    objective: "6.2", alias: ["red team", "blue team", "purple team", "white team", "équipe rouge", "équipe bleue", "équipe violette", "équipe blanche", "ATT&CK", "threat-led", "I-CRT", "control team"],
     short: "Le rouge attaque, le bleu défend, le blanc arbitre. Violet : rouge et bleu travaillent ensemble pour mieux détecter.",
     scene: "Samuel tient les règles du jeu. Dehors, l’équipe rouge cherche un passage. Oumar et la veille ne savent pas quel jour : c’est justement ce que l’on veut mesurer.",
     diagram: { kind: "exchange", actors: [{ id: "w", name: "Blanc : Samuel", icon: "badge" }, { id: "r", name: "Rouge : l’attaque", icon: "person" }, { id: "b", name: "Bleu : la veille", icon: "server" }], steps: [
@@ -189,7 +189,7 @@ export const TEXTS: NotionText[] = [
     keep: ["Pour chaque fonction importante, au moins une question : « comment pourrait-on s’en servir contre nous ? »", "Beaucoup d’abus sont des demandes bien formées : la même facture, un parrainage de soi-même, dix mille essais.", "Un cas d’abus utile finit en test automatique, rejoué à chaque version.", "Il se trouve plus tôt, et coûte moins cher, dès la conception."],
     trap: { belief: "Tester les entrées bizarres suffit à couvrir les abus.", truth: "Une entrée bizarre se filtre. L’abus de logique, lui, a l’air normal : chaque demande est correcte, c’est leur suite ou leur but qui ne l’est pas." },
     reflex: "Écoutez les métiers. Idriss connaît les fraudes aux factures mieux que n’importe quel outil. Le bon contrôle est parfois une règle métier, pas une technique.",
-    question: { text: "L’équipe a testé qu’une adhérente peut envoyer une facture et recevoir son remboursement. Quel essai ajoute un cas d’abus ?", options: ["Envoyer une facture depuis trois modèles de téléphone", "Envoyer une seconde fois une facture déjà remboursée", "Mesurer le délai de remboursement avec mille adhérents", "Vérifier que le montant s’affiche en euros et en centimes"], answer: 1, why: "Les trois autres vérifient que la fonction marche bien, partout et vite. Seul le second se met à la place de quelqu’un qui veut être payé deux fois." },
+    question: { text: "L’équipe a testé qu’une adhérente peut envoyer une facture et recevoir son remboursement. Quel essai ajoute un cas d’abus ?", options: ["Envoyer une facture depuis trois modèles de téléphone", "Envoyer une seconde fois une facture déjà remboursée", "Mesurer le délai de remboursement avec mille adhérents", "Vérifier que le montant s’affiche en dollars et en centimes"], answer: 1, why: "Les trois autres vérifient que la fonction marche bien, partout et vite. Seul le second se met à la place de quelqu’un qui veut être payé deux fois." },
     links: [{ to: "gouvernance/modelisation-menaces", why: "La source des bonnes questions, dès le dessin." }, { to: "logiciel/fuzzing", why: "L’autre façon d’être désagréable : l’entrée absurde." }, { to: "tests-interfaces", why: "Par où passe celui qui n’utilise pas l’écran." }],
     front: "Cas d’usage, cas d’abus : quand chaque test est-il réussi ?",
   },
@@ -218,7 +218,7 @@ export const TEXTS: NotionText[] = [
     short: "On teste chaque endroit où deux choses se parlent : écran, réseau, API, prise physique. Le serveur revérifie tout.",
     scene: "L’écran de Lina n’accepte pas un montant négatif. Samuel ne passe pas par l’écran : il parle directement au serveur, comme le ferait un programme.",
     diagram: { kind: "exchange", actors: [{ id: "u", name: "Samuel, testeur", icon: "person" }, { id: "e", name: "Écran du portail", icon: "browser" }, { id: "a", name: "API", icon: "app" }, { id: "d", name: "Base des contrats", icon: "server" }], steps: [
-      { from: "u", to: "e", label: "Montant : -50 €", detail: "L’écran arrête la saisie et l’explique. C’est confortable pour l’adhérent. Ce n’est pas encore une protection." },
+      { from: "u", to: "e", label: "Montant : -50 $", detail: "L’écran arrête la saisie et l’explique. C’est confortable pour l’adhérent. Ce n’est pas encore une protection." },
       { from: "u", to: "a", label: "La même demande, sans l’écran", detail: "N’importe quel programme peut parler à l’API. Le contrôle de l’écran n’a jamais été appelé." },
       { from: "a", to: "a", label: "Vérifier à nouveau", detail: "L’API contrôle elle-même le format, les bornes, l’identité, et si ce contrat est bien celui du demandeur." },
       { from: "a", to: "u", label: "Une erreur claire et sobre", detail: "Elle dit que le montant est hors limites. Elle ne montre ni requête, ni version, ni trace interne." },
@@ -233,11 +233,11 @@ export const TEXTS: NotionText[] = [
   },
   {
     id: "controles-conformite", room: "relecture", name: "Vérifier la conformité", en: "Compliance checks, security baselines",
-    objective: "6.2", alias: ["compliance check", "conformité", "OpenSCAP", "SCAP", "XCCDF", "OVAL", "CIS Benchmark", "baseline", "écart", "continuous monitoring", "surveillance continue", "SP 800-137", "ANSSI-BP-028"],
+    objective: "6.2", alias: ["compliance check", "conformité", "OpenSCAP", "SCAP", "XCCDF", "OVAL", "CIS Benchmark", "baseline", "écart", "continuous monitoring", "surveillance continue", "SP 800-137", "STIG"],
     short: "Comparer l’état réel d’un système à une règle écrite, souvent et automatiquement, et garder la preuve de chaque écart traité.",
     scene: "Samuel a une liste de réglages attendus. Un robot fait le tour des serveurs, liste en main, et coche. Là où il ne sait pas répondre, il ne coche pas : il le dit.",
     diagram: { kind: "flow", loop: true, steps: [
-      { title: "Choisir la règle", text: "Un guide reconnu (ANSSI, CIS), une norme ou une politique interne. On note la version." },
+      { title: "Choisir la règle", text: "Un guide reconnu (CIS, STIG), une norme ou une politique interne. On note la version." },
       { title: "Adapter", text: "Retirer ce qui ne convient pas à ce système, avec la raison, et l’accord du responsable." },
       { title: "Mesurer", text: "Un outil lit les réglages et répond règle par règle : conforme, écart, non applicable, non vérifié." },
       { title: "Traiter l’écart", text: "Corriger, ou accepter pour un temps, avec un nom et une date de fin." },

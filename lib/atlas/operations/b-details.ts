@@ -3,9 +3,6 @@ import type { Details } from "../types";
 /** Domain 7, "Allons dans les détails". Rooms: cellule, entretien. */
 
 const NIST_61 = { name: "NIST SP 800-61 Rev. 3", url: "https://csrc.nist.gov/pubs/sp/800/61/r3/final" };
-const CERTFR = { name: "CERT-FR, les bons réflexes en cas d’intrusion", url: "https://cert.cyber.gouv.fr/les-bons-reflexes-en-cas-dintrusion-sur-un-systeme-dinformation/" };
-const ANSSI_ADMIN = { name: "ANSSI, administration sécurisée des systèmes d’information", url: "https://messervices.cyber.gouv.fr/guides/recommandations-relatives-ladministration-securisee-des-si" };
-const ANSSI_INV = { name: "ANSSI, investigation et qualification d’incidents", url: "https://messervices.cyber.gouv.fr/guides/investigation-qualification-incidents" };
 const NIST_86 = { name: "NIST SP 800-86", url: "https://csrc.nist.gov/pubs/sp/800/86/final" };
 const NIST_128 = { name: "NIST SP 800-128", url: "https://csrc.nist.gov/pubs/sp/800/128/upd1/final" };
 
@@ -14,7 +11,7 @@ export const DETAILS: Record<string, Details> = {
     points: [
       { title: "Événement, alerte, incident", text: "Un événement est tout fait observable : une connexion, un fichier créé. Une alerte est un événement qu’un outil juge suspect. Un incident menace réellement la confidentialité, l’intégrité ou la disponibilité, ou viole la politique. Le critère de passage s’écrit d’avance : à deux heures du matin, on applique, on ne débat pas." },
       { title: "Deux découpages, une même histoire", text: "La Rev. 2 du NIST comptait quatre phases : préparation ; détection et analyse ; confinement, éradication et reprise ; activité après l’incident. La Rev. 3 suit les six fonctions du CSF 2.0. Govern, Identify et Protect préparent. Detect, Respond et Recover agissent. L’amélioration se nourrit de toutes, en continu." },
-      { title: "Contenir a un prix", text: "Isoler tôt limite les dégâts, mais alerte l’intrus et arrête un service. Attendre pour l’observer peut se défendre, avec un risque pour les données. L’ANSSI décrit l’isolement complet comme un arbitrage de décideurs, souvent favorable face à un rançongiciel, rarement tenable longtemps sur un grand périmètre." },
+      { title: "Contenir a un prix", text: "Isoler tôt limite les dégâts, mais alerte l’intrus et arrête un service. Attendre pour l’observer peut se défendre, avec un risque pour les données. L’isolement complet est un arbitrage de décideurs : souvent favorable face à un rançongiciel, rarement tenable longtemps sur un grand périmètre." },
       { title: "Reprise et remédiation se chevauchent", text: "La liste d’examen place la reprise avant la remédiation. Sur le terrain, rouvrir une machine dont la faille est béante invite l’intrus à revenir. On ferme donc au moins la porte connue avant de rouvrir, puis on traite la cause de fond : architecture, comptes, procédure." },
       { title: "Des durées, avec leur définition", text: "MTTD : temps moyen pour détecter. MTTC : pour contenir. MTTR change de sens selon les auteurs : réparer, répondre, rétablir. Écrivez la définition à côté du chiffre, sinon deux équipes comparent des durées différentes. Regardez aussi la médiane : un seul incident très long fausse une moyenne." },
       { title: "Qui a le droit de couper ?", text: "Le plan donne l’autorité d’avance : qui isole un poste, qui arrête un service vital, qui remplace l’absent. Dans les rôles décrits par le NIST, la direction peut garder les décisions à fort impact, comme arrêter ou reconstruire un service critique. L’analyste ne doit pas chercher un accord pendant que les fichiers se chiffrent." },
@@ -30,41 +27,41 @@ export const DETAILS: Record<string, Details> = {
     ] },
     further: [
       { ...NIST_61, why: "La version en vigueur : la réponse aux incidents rangée dans le CSF 2.0, avec les rôles de chacun." },
-      { ...CERTFR, why: "La première heure en français : qualifier, endiguer, préserver les traces, demander de l’aide, déclarer." },
-      { ...ANSSI_INV, why: "Un guide de septembre 2026 pour les décideurs : isoler, observer ou reconstruire, et ce que coûte chaque choix." },
+      { name: "Centre canadien pour la cybersécurité, plan d’intervention (ITSAP.40.003)", url: "https://www.cyber.gc.ca/fr/orientation/elaborer-un-plan-dintervention-en-cas-dincident-itsap40003", why: "En français : préparer le plan, former l’équipe, et suivre les étapes de l’alerte au bilan." },
+      { name: "CISA, guide contre les rançongiciels (en anglais)", url: "https://www.cisa.gov/stopransomware/ransomware-guide", why: "Une liste de contrôle pour la première heure : isoler, trier, préserver les traces, demander de l’aide." },
     ],
   },
   "signalement-incident": {
     points: [
-      { title: "Quand commence le compte à rebours ?", text: "Le RGPD parle de prise de connaissance. Le comité européen (CEPD) la situe au moment où l’on a un degré raisonnable de certitude que des données ont été compromises. Une courte vérification est admise. Fermer les yeux ne l’est pas. Passé 72 heures, la notification reste due, avec les raisons du retard." },
-      { title: "NIS 2 : trois rendez-vous", text: "Pour un incident important, la directive prévoit une alerte précoce sous 24 heures, une notification sous 72 heures, puis un rapport final un mois au plus tard après cette notification. En France, la loi Résilience, votée le 15 décembre 2026, reprend ces délais, avec l’ANSSI comme autorité. À cette date, elle attend sa promulgation et ses décrets." },
-      { title: "DORA : le secteur financier", text: "Pour les entités financières visées, première notification sous 4 heures après le classement en incident majeur, et au plus tard 24 heures après la prise de connaissance. Rapport intermédiaire au plus tard 72 heures après elle, rapport final au plus tard un mois après l’intermédiaire. Si le classement arrive après ces 24 heures, il reste 4 heures pour notifier." },
-      { title: "Le sous-traitant a sa propre obligation", text: "Il prévient le responsable du traitement dans les meilleurs délais après avoir découvert la violation. Le RGPD ne donne pas de chiffre : c’est le contrat qui doit en donner un, 24 heures par exemple. La décision de notifier reste au responsable du traitement, même s’il délègue l’envoi." },
-      { title: "La plainte et l’assurance", text: "En France, un professionnel n’est indemnisé que s’il dépose plainte au plus tard 72 heures après avoir eu connaissance de l’attaque (article L. 12-10-1 du Code des assurances, créé en 2023). Un changement a été demandé en 2026, mais la loi Résilience n’y touche pas. Le contrat fixe aussi un délai pour prévenir l’assureur : son numéro va dans la fiche d’urgence." },
-      { title: "Ce que dit un bon premier message", text: "Ce que l’on sait, ce que l’on ne sait pas encore, ce que l’on fait, ce que chacun peut faire, et l’heure du prochain point. Pas de supposition sur l’auteur. Une phrase démentie le lendemain coûte plus cher qu’un « nous ne le savons pas encore »." },
+      { title: "Quand commence le compte à rebours ?", text: "HIPAA part de la découverte : le premier jour où la violation est connue dans la maison, ou l’aurait été avec une diligence raisonnable. Fermer les yeux ne retarde donc rien. Un accès non permis à des données de santé est présumé être une violation, sauf si une analyse des risques montre une faible probabilité de compromission. Les 60 jours sont un plafond : attendre sans raison est déjà un retard." },
+      { title: "HIPAA : trois destinataires", text: "Les personnes : au plus tard 60 jours calendaires après la découverte. Le ministère de la Santé (HHS) : en même temps qu’elles, dès 500 personnes. En dessous, on tient un registre, déclaré au plus tard 60 jours après la fin de l’année civile. Les grands médias : si plus de 500 résidents d’un même État sont touchés. Des données bien chiffrées, dont la clé est en sûreté, ne déclenchent pas ces avis." },
+      { title: "New York, SEC, CIRCIA : d’autres horloges", text: "Assureur ou banque sous licence à New York : 72 heures après avoir établi l’incident, et 24 heures après une rançon payée (NYDFS). Société cotée : 4 jours ouvrables après avoir jugé l’incident significatif (material), sur un formulaire 8-K. Infrastructures critiques : la loi CIRCIA prévoit un avis à la CISA, mais son règlement final n’est pas encore en vigueur. Et chacun des 50 États a sa propre loi." },
+      { title: "L’associé d’affaires et le Canada", text: "Un prestataire qui traite des données de santé pour vous (business associate) vous prévient au plus tard 60 jours après sa découverte. Le contrat met souvent bien moins : 24 heures, par exemple. Au Québec, si le risque de préjudice est sérieux, on avise la CAI et les personnes avec diligence. Au fédéral canadien, c’est le Commissariat à la protection de la vie privée, le plus tôt possible." },
+      { title: "La police, la rançon et l’assurance", text: "On signale l’attaque au FBI (IC3) et à la CISA. La police peut demander de retarder un avis HIPAA : on garde la trace de sa demande. Payer une rançon à une personne sous sanctions peut être puni, même sans le savoir (OFAC) : le juriste vérifie avant. Le contrat d’assurance fixe son propre délai pour prévenir l’assureur : son numéro va dans la fiche d’urgence." },
+      { title: "Ce que dit un bon premier message", text: "Ce qui s’est passé et quand, quelles données, ce que chacun peut faire, ce que l’on fait, et qui appeler : HIPAA demande ces cinq éléments. On dit aussi ce que l’on ne sait pas encore. Pas de supposition sur l’auteur. Une phrase démentie le lendemain coûte plus cher qu’un « nous ne le savons pas encore »." },
     ],
-    specimen: { title: "Une première notification, champ par champ", lines: [
-      { code: "connaissance: 2026-12-23T06:40:00+01:00", note: "Le point de départ du délai de 72 heures, avec le fuseau. Il doit concorder avec le journal de bord." },
-      { code: "nature: confidentialité", note: "Une violation peut toucher la confidentialité, l’intégrité ou la disponibilité, parfois plusieurs. Un chiffrement par rançongiciel en est une aussi." },
-      { code: "personnes: environ 4200 adhérents", note: "Un ordre de grandeur suffit au départ. Il sera précisé." },
-      { code: "données: nom, adresse, n° de contrat ; santé : en cours de vérification", note: "On distingue l’établi de l’incertain. Des données de santé feraient monter le niveau de risque." },
-      { code: "conséquences: hameçonnage ciblé, usurpation d'identité", note: "Vu du côté des personnes, pas de l’entreprise. C’est ce qui décide s’il faut les prévenir." },
+    specimen: { title: "La fiche d’une violation HIPAA, champ par champ", lines: [
+      { code: "découverte: 2026-12-23T06:40:00-05:00", note: "Le point de départ du délai HIPAA, avec le fuseau : l’heure de l’Est. Il doit concorder avec le journal de bord." },
+      { code: "échéance: au plus tard le 2027-02-21", note: "60 jours calendaires après la découverte. C’est une limite, pas un objectif : on écrit aux personnes dès que l’on est prêt." },
+      { code: "personnes: environ 4200, dont 3900 à New York et 300 au Québec", note: "500 ou plus : le HHS est prévenu en même temps que les personnes. Plus de 500 dans un même État : les médias aussi. Pour le Québec, on évalue le risque de préjudice, et l’on avise la CAI s’il est sérieux." },
+      { code: "données: nom, adresse, n° de contrat, SSN ; soins : en cours de vérification", note: "On distingue l’établi de l’incertain. Un numéro SSN exposé ouvre la porte au vol d’identité." },
+      { code: "chiffrement: non", note: "La question qui change tout. Chiffrées, avec la clé en sûreté, ces données n’auraient pas déclenché les avis de HIPAA." },
       { code: "mesures: compte suspendu, lien de partage fermé, copie retirée", note: "Ce qui est déjà fait pour arrêter la fuite et en limiter les effets." },
-      { code: "contact: dpo@tamarin.example", note: "Un point de contact, en général le délégué à la protection des données." },
-      { code: "étape: notification initiale, complément prévu le 2026-12-28", note: "La notification par étapes est prévue par le RGPD quand tout n’est pas encore connu." },
+      { code: "contact: vieprivee@tamarin.example", note: "Un point de contact : le responsable de la vie privée (privacy officer)." },
+      { code: "étape: avis initial, complément prévu le 2026-12-28", note: "On déclare ce que l’on sait, puis on complète. Le NYDFS, par exemple, exige que son avis soit tenu à jour." },
     ] },
     further: [
-      { name: "CNIL, les règles à suivre en cas de violation", url: "https://www.cnil.fr/fr/violations-de-donnees-personnelles-les-regles-suivre", why: "Risque, risque élevé, registre, sous-traitant : qui doit faire quoi, et quand." },
-      { name: "CEPD, lignes directrices 9/2022", url: "https://www.edpb.europa.eu/documents/guidelines/guidelines-92022-on-personal-data-breach-notification-under-gdpr_en", why: "La lecture européenne de la « prise de connaissance », avec des exemples." },
-      { name: "ANSSI, communication de crise cyber", url: "https://messervices.cyber.gouv.fr/guides/anticiper-et-gerer-sa-communication-de-crise-cyber", why: "Dix fiches et une liste de contrôle pour préparer ses messages avant la crise." },
+      { name: "HIPAA, 45 CFR 164.404 (en anglais)", url: "https://www.law.cornell.edu/cfr/text/45/164.404", why: "Le délai de 60 jours, le sens de « découverte », et ce que doit contenir l’avis aux personnes." },
+      { name: "NYDFS, 23 NYCRR 500.17 (en anglais)", url: "https://www.law.cornell.edu/regulations/new-york/23-NYCRR-500.17", why: "La règle de New York : 72 heures pour l’incident, 24 heures pour une rançon payée." },
+      { name: "CAI du Québec, incidents de confidentialité", url: "https://www.cai.gouv.qc.ca/protection-renseignements-personnels/information-entreprises-privees/incidents-confidentialite-mesures-securite-entreprises", why: "En français : évaluer le préjudice, aviser, tenir le registre." },
     ],
   },
   "collecte-preuves": {
     points: [
       { title: "Les types de preuve", text: "Réelle : l’objet lui-même, un disque. Documentaire : un journal, un contrat. Testimoniale : ce qu’un témoin a vu. Démonstrative : un schéma qui aide à comprendre. Une preuve directe établit le fait. Une preuve indirecte (circonstancielle) le laisse déduire. Une preuve corroborante en appuie une autre." },
-      { title: "Meilleure preuve et ouï-dire", text: "Deux règles de common law que l’examen aime. Best evidence : on préfère l’original à une copie ou à un résumé. Hearsay : une parole rapportée est en principe écartée. Des journaux tenus dans la marche normale de l’activité entrent dans une exception, à condition que quelqu’un puisse en décrire la tenue." },
+      { title: "Meilleure preuve et ouï-dire", text: "Deux règles de common law que l’examen aime. Best evidence : on préfère l’original à une copie ou à un résumé. Hearsay : une parole rapportée est en principe écartée. Des journaux tenus dans la marche normale de l’activité (business records) entrent dans une exception, la règle fédérale 803(6), à condition que quelqu’un puisse en décrire la tenue." },
       { title: "L’empreinte devant un juge américain", text: "Depuis décembre 2017, les règles fédérales 902(13) et 902(14) admettent un certificat signé par une personne qualifiée à la place de son témoignage. Pour une copie, elle atteste en pratique que les empreintes concordent. Cela règle l’authenticité seulement : l’autre partie peut encore contester la pertinence ou le sens." },
-      { title: "En France, une autre logique", text: "Au pénal, la preuve est libre et le juge l’apprécie, mais l’enquêteur public doit rester loyal. Au civil, depuis un arrêt du 22 décembre 2023, une preuve obtenue de façon déloyale peut être admise si elle est indispensable et l’atteinte proportionnée. Une preuve admise peut encore être jugée faible." },
+      { title: "Avec ou sans mandat ?", text: "Le 4e amendement vise l’État : pour fouiller ou saisir, la police a en principe besoin d’un mandat. L’employeur n’y est pas soumis : il examine ses propres systèmes, selon une politique annoncée. Mais une entreprise qui fouille à la demande de la police devient son agent, et la règle s’applique. Au Canada, la Loi sur la preuve (31.1 et 31.2) demande d’établir l’authenticité et l’intégrité d’un document électronique." },
       { title: "Quelle empreinte choisir ?", text: "On sait fabriquer deux fichiers différents de même empreinte MD5 ou SHA-1. Ces algorithmes figurent encore dans des outils anciens. Prenez SHA-256, éventuellement avec un second calcul. L’empreinte se note dans le registre, hors du support : rangée à côté du fichier, elle se remplace en même temps que lui." },
       { title: "Un scellé, cela se choisit", text: "Sachet antistatique pour un disque, enveloppe qui bloque les ondes pour un téléphone, étiquette à numéro unique qui se déchire à l’ouverture. On ouvre, on note l’ancien numéro, on pose un nouveau. Le local compte aussi : liste des entrées, température, humidité." },
     ],
@@ -77,9 +74,9 @@ export const DETAILS: Record<string, Details> = {
       { code: "24/12 11:20Z | Paul -> coffre C2 | nouveau scellé 004418 | garde", note: "L’original retourne au coffre. L’analyse portera sur une copie de l’image." },
     ] },
     further: [
-      { name: "ENISA, guide des premiers intervenants", url: "https://www.enisa.europa.eu/publications/electronic-evidence-a-basic-guide-for-first-responders", why: "Recueillir une preuve numérique quand on n’est pas policier, étape par étape." },
+      { name: "CISA, la chaîne de possession (en anglais)", url: "https://www.cisa.gov/resources-tools/resources/cisa-insights-chain-custody-and-critical-infrastructure-systems", why: "En quelques pages : pourquoi la tenir, et ce qui arrive quand elle est rompue." },
       { name: "Règles fédérales américaines, article 902", url: "https://www.law.cornell.edu/rules/fre/rule_902", why: "Le texte et les notes sur les données certifiées par une empreinte." },
-      { ...CERTFR, why: "Les traces à mettre en sécurité dès les premières heures, et le dépôt de plainte." },
+      { ...NIST_86, why: "Recueillir sans abîmer : l’ordre, les copies, les empreintes et les notes à prendre." },
     ],
   },
   "ordre-volatilite": {
@@ -103,7 +100,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "RFC 3227", url: "https://www.rfc-editor.org/rfc/rfc3227", why: "Dix pages : l’ordre, ce qu’il faut éviter, et ce que l’on doit noter." },
       { name: "Volatility 3", url: "https://volatility3.readthedocs.io/en/latest/", why: "L’outil libre qui lit une image de mémoire : programmes, connexions, traces." },
-      { ...CERTFR, why: "Préserver les journaux dès les premières heures, avec des mots simples." },
+      { ...NIST_86, why: "Ce que l’on perd en coupant le courant, et comment choisir entre arrêt propre et arrêt brutal." },
     ],
   },
   "analyse-forensique": {
@@ -127,7 +124,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { ...NIST_86, why: "Les quatre temps de l’analyse, source par source : fichiers, système, réseau, applications." },
       { name: "NIST, essais d’outils forensiques (CFTT)", url: "https://www.nist.gov/itl/csd/secure-systems-and-applications/computer-forensics-tool-testing-program-cftt", why: "Les exigences et les rapports d’essai, dont ceux des bloqueurs d’écriture." },
-      { ...ANSSI_INV, why: "Collecte et analyse qui s’enchaînent, stratégies possibles, et limites d’une investigation." },
+      { name: "Règle fédérale 702 sur l’expert (en anglais)", url: "https://www.law.cornell.edu/rules/fre/rule_702", why: "Le texte et ses notes, qui expliquent les critères Daubert." },
     ],
   },
   "retour-experience": {
@@ -150,7 +147,7 @@ export const DETAILS: Record<string, Details> = {
     ] },
     further: [
       { name: "Google SRE, la culture du post-mortem", url: "https://sre.google/sre-book/postmortem-culture/", why: "Pourquoi une revue sans coupable apprend davantage, avec un exemple complet en annexe." },
-      { name: "ANSSI, gérer une crise d’origine cyber", url: "https://messervices.cyber.gouv.fr/guides/crise-cyber-les-cles-dune-gestion-operationnelle-et-strategique", why: "La fiche 18 porte sur les leçons à tirer de la crise." },
+      { name: "CISA, kits d’exercice sur table (en anglais)", url: "https://www.cisa.gov/resources-tools/services/cisa-tabletop-exercise-packages", why: "Rejouer un incident sur la table, avec un modèle de compte rendu et de plan d’action." },
       { ...NIST_61, why: "L’amélioration continue, nourrie par toutes les autres fonctions." },
     ],
   },
@@ -158,7 +155,7 @@ export const DETAILS: Record<string, Details> = {
     points: [
       { title: "Trois mots à ne pas mélanger", text: "Élément de configuration (CI) : ce que l’on suit, un serveur, un logiciel, un document. Référence (baseline) : sa version approuvée à un moment donné. CMDB : la base qui range ces éléments et leurs liens. Sans les liens, on sait qu’un serveur existe, pas ce qui tombe avec lui." },
       { title: "Corriger ou remplacer", text: "Un outil comme Ansible ramène un serveur vers l’état décrit. On peut le relancer sans effet si tout est conforme : c’est l’idempotence. L’autre voie est l’infrastructure immuable : on ne retouche pas un serveur en service, on construit une image neuve et on remplace. La dérive ne survit pas au remplacement." },
-      { title: "Partir d’une base reconnue", text: "Les CIS Benchmarks proposent deux niveaux : le premier gêne peu l’usage, le second durcit davantage. L’ANSSI gradue ses recommandations Linux de minimal à élevé. On adapte à ses besoins (scoping, tailoring), et chaque règle laissée de côté est écrite avec sa raison." },
+      { title: "Partir d’une base reconnue", text: "Les CIS Benchmarks proposent deux niveaux : le premier gêne peu l’usage, le second durcit davantage. Les STIG du ministère américain de la Défense classent chaque règle par gravité. On adapte à ses besoins (scoping, tailoring), et chaque règle laissée de côté est écrite avec sa raison." },
       { title: "La référence devient une cible", text: "Qui modifie le dépôt modifie tous les serveurs à la prochaine exécution. On exige une relecture par une autre personne, on limite les comptes qui déploient, on trace, et l’on garde les secrets hors du dépôt. Le robot mérite la même protection qu’un administrateur." },
       { title: "Comparer à grande échelle", text: "SCAP est la famille de formats qui permet à un scanner de lire une liste de réglages (XCCDF), de les tester (OVAL) et de rendre un résultat comparable. Un contrôle d’intégrité de fichiers signale, lui, qu’un fichier surveillé a changé, sans dire si ce changement était permis." },
       { title: "L’arrivée d’une machine", text: "L’approvisionnement (provisioning) se fait dans cet ordre : entrée à l’inventaire avec un responsable, référence appliquée, mots de passe d’usine changés, correctifs, scan, puis raccordement à la production. Une machine branchée « juste pour voir » avant ces étapes est la dérive de demain." },
@@ -174,7 +171,7 @@ export const DETAILS: Record<string, Details> = {
     ] },
     further: [
       { ...NIST_128, why: "La gestion de configuration tournée vers la sécurité : référence, changements, surveillance." },
-      { name: "ANSSI, configuration d’un système GNU/Linux", url: "https://messervices.cyber.gouv.fr/guides/recommandations-de-securite-relatives-un-systeme-gnulinux", why: "Un exemple complet de référence, avec des niveaux de durcissement." },
+      { name: "CIS Benchmarks (en anglais)", url: "https://www.cisecurity.org/cis-benchmarks", why: "Des références complètes, système par système, avec deux niveaux de durcissement." },
       { name: "Ansible, modes check et diff", url: "https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_checkmode.html", why: "Comment simuler, et les tâches qui ne savent pas le faire." },
     ],
   },
@@ -200,7 +197,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "NIST SP 800-53, mesure CM-3", url: "https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final", why: "Le catalogue officiel. Dans la famille CM, la mesure CM-3 décrit la maîtrise des changements, avec ses compléments." },
       { name: "Google SRE, sorties par étapes", url: "https://sre.google/workbook/canarying-releases/", why: "Exposer un changement à une petite part du trafic, et décider sur des mesures." },
-      { ...ANSSI_ADMIN, why: "Les postes, comptes et réseaux par lesquels un administrateur réalise ses changements." },
+      { ...NIST_128, why: "La demande, l’analyse de l’effet sur la sécurité, l’essai, l’accord et la trace." },
     ],
   },
   correctifs: {
@@ -224,7 +221,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "NIST SP 800-40 Rev. 4", url: "https://csrc.nist.gov/pubs/sp/800/40/r4/final", why: "Le correctif comme entretien préventif, avec les groupes de machines et leurs plans." },
       { name: "CISA, directive BOD 26-04", url: "https://www.cisa.gov/news-events/directives/bod-26-04-prioritizing-security-updates-based-risk", why: "La grille complète des délais selon l’exposition, l’exploitation et l’effet." },
-      { name: "ANSSI, guide d’hygiène informatique", url: "https://messervices.cyber.gouv.fr/guides/guide-dhygiene-informatique", why: "Une politique de mise à jour et l’anticipation des fins de maintenance, en mesures concrètes." },
+      { name: "CISA, catalogue KEV (en anglais)", url: "https://www.cisa.gov/known-exploited-vulnerabilities-catalog", why: "Les failles dont l’exploitation est avérée : la première liste à comparer à votre parc." },
     ],
   },
   "separation-taches": {
@@ -248,7 +245,6 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "NIST SP 800-53, mesure AC-5", url: "https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final", why: "Le catalogue officiel. Dans la famille AC, la mesure AC-5 porte sur la séparation des tâches." },
       { name: "NIST, le modèle RBAC", url: "https://csrc.nist.gov/projects/role-based-access-control", why: "D’où viennent la séparation statique et la séparation dynamique." },
-      { ...ANSSI_ADMIN, why: "Comptes d’administration, postes dédiés et cloisonnement, en recommandations numérotées." },
     ],
   },
   "niveaux-service": {
@@ -258,7 +254,7 @@ export const DETAILS: Record<string, Details> = {
       { title: "En série, les pannes s’ajoutent", text: "Un portail qui dépend d’un hébergeur et d’un service de connexion, à 99,9 % chacun, n’offre plus que 0,999 × 0,999 = 99,8001 %, soit environ 1 051 minutes par an. Deux exemplaires en parallèle feraient mieux, s’ils étaient vraiment indépendants. Une même mise à jour peut les arrêter tous les deux." },
       { title: "Le budget d’erreur", text: "Un SLO de 99,9 % laisse 0,1 % de droit à la panne. Tant qu’il en reste, on livre des nouveautés. Quand il est dépensé, on fiabilise. Ce budget règle une vieille querelle entre ceux qui veulent changer et ceux qui veulent la stabilité. Le SLO se fixe plus haut que le SLA, pour garder une marge." },
       { title: "Que veut dire « disponible » ?", text: "Un serveur qui répond au ping peut afficher une page d’erreur. L’indicateur (SLI) doit ressembler à l’usage : part des demandes réussies en moins de deux secondes, vues depuis l’extérieur. Précisez aussi qui mesure. Si c’est le fournisseur seul, demandez les données." },
-      { title: "La sécurité dans le contrat", text: "Délai d’alerte en cas d’incident, délais de reprise (RTO, RPO), droit d’audit, lieu des données, sous-traitants, restitution et effacement à la fin. La responsabilité, elle, ne se délègue pas : devant vos clients et l’autorité, vous restez comptable de ce que fait votre fournisseur pour vous." },
+      { title: "La sécurité dans le contrat", text: "Délai d’alerte en cas d’incident, délais de reprise (RTO, RPO), droit d’audit, lieu des données, prestataires du fournisseur, restitution et effacement à la fin. La responsabilité, elle, ne se délègue pas : devant vos clients et l’autorité, vous restez comptable de ce que fait votre fournisseur pour vous." },
     ],
     specimen: { title: "Un contrat de service, clause par clause", lines: [
       { code: "4.1 Disponibilité : 99,9 % par mois civil, sonde externe chaque minute", note: "Le chiffre, la période et la mesure. Sur 30 jours : 43,2 minutes." },
@@ -266,13 +262,13 @@ export const DETAILS: Record<string, Details> = {
       { code: "4.3 Incident grave : prise en charge en 15 min, rétablissement visé en 4 h", note: "La prise en charge n’est pas la réparation. « Visé » décrit un effort, pas un engagement ferme." },
       { code: "4.4 Avoir : 10 % du mois sous 99,9 %, 25 % sous 99 %", note: "La conséquence. Elle porte sur la facture, pas sur votre perte d’activité." },
       { code: "4.5 L'avoir est accordé sur demande écrite, sous 30 jours", note: "Il n’est pas automatique. Quelqu’un chez vous doit suivre et réclamer." },
-      { code: "7.2 Incident de sécurité : le client est alerté sous 24 heures", note: "Indispensable pour tenir ensuite vos propres délais, comme les 72 heures du RGPD." },
+      { code: "7.2 Incident de sécurité : le client est alerté sous 24 heures", note: "Indispensable pour tenir ensuite vos propres délais, comme les 72 heures du NYDFS pour un assureur sous licence à New York." },
       { code: "9.1 Résiliation sans frais après 3 mois manqués sur 12", note: "La vraie sortie quand les avoirs ne changent rien. Elle va avec un plan pour récupérer les données." },
     ] },
     further: [
       { name: "Google SRE, table des disponibilités", url: "https://sre.google/sre-book/availability-table/", why: "L’arrêt permis par an, par mois et par jour pour chaque niveau." },
       { name: "Google SRE, objectifs de service", url: "https://sre.google/sre-book/service-level-objectives/", why: "La différence entre indicateur, objectif et accord, avec des exemples." },
-      { name: "ANSSI, externalisation et sécurité", url: "https://messervices.cyber.gouv.fr/guides/externalisation-et-securite-des-systemes-dinformation-un-guide-pour-maitriser-les", why: "Les risques de l’infogérance et ce qu’il faut mettre au contrat. Un guide de 2010, dont la méthode reste utile." },
+      { name: "Centre canadien pour la cybersécurité, clauses pour l’infonuagique (ITSM.50.104)", url: "https://www.cyber.gc.ca/fr/orientation/clauses-contractuelles-recommandees-matiere-cybersecurite-pour-services-infonuagiques-itsm50104", why: "En français : les clauses de sécurité à joindre aux chiffres de disponibilité." },
     ],
   },
   "supports-amovibles": {
@@ -294,8 +290,8 @@ export const DETAILS: Record<string, Details> = {
     ] },
     further: [
       { name: "NIST SP 800-88 Rev. 2", url: "https://csrc.nist.gov/pubs/sp/800/88/r2/final", why: "La version en vigueur sur l’effacement des supports, avec un modèle de certificat." },
-      { name: "ANSSI, sas et stations blanches", url: "https://messervices.cyber.gouv.fr/guides/profil-de-fonctionnalites-et-de-securite-sas-et-station-blanche-reseaux-non-classifies", why: "Ce que doit faire le poste qui contrôle les supports venus de l’extérieur." },
-      { name: "CNIL, maintenance et fin de vie des matériels", url: "https://www.cnil.fr/fr/securite-encadrer-la-maintenance-et-la-fin-de-vie-des-materiels-et-logiciels", why: "Les précautions avant de jeter, de rendre ou d’envoyer en réparation." },
+      { name: "HIPAA, 45 CFR 164.310 (en anglais)", url: "https://www.law.cornell.edu/cfr/text/45/164.310", why: "Le point (d) : entrées et sorties des supports, réemploi, mise au rebut, et registre des mouvements." },
+      { name: "Centre canadien pour la cybersécurité, nettoyage des supports (ITSP.40.006)", url: "https://www.cyber.gc.ca/fr/orientation/nettoyage-des-supports-de-ti-itsp40006", why: "En français : quelle méthode pour quel support, avant de le réemployer ou de l’éliminer." },
     ],
   },
 };

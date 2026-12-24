@@ -7,7 +7,6 @@ import type { Details } from "./types";
 
 const NIST_B = { name: "NIST SP 800-63B-4", url: "https://pages.nist.gov/800-63-4/sp800-63b.html" };
 const NIST_C = { name: "NIST SP 800-63C-4", url: "https://pages.nist.gov/800-63-4/sp800-63c.html" };
-const ANSSI_MFA = { name: "ANSSI, authentification multifacteur et mots de passe", url: "https://messervices.cyber.gouv.fr/guides/recommandations-relatives-lauthentification-multifacteur-et-aux-mots-de-passe" };
 
 export const ACCESS_DETAILS_A: Record<string, Details> = {
   iaaa: {
@@ -48,7 +47,6 @@ export const ACCESS_DETAILS_A: Record<string, Details> = {
     ] },
     further: [
       { name: "NIST SP 800-63A-4", url: "https://pages.nist.gov/800-63-4/sp800-63a.html", why: "Les niveaux IAL, les forces de preuve et les contrôles attendus." },
-      { name: "ENISA, Remote Identity Proofing", url: "https://www.enisa.europa.eu/publications/enisa-report-remote-id-proofing", why: "Le panorama européen de la vérification à distance." },
       { name: "OACI, Doc 9303", url: "https://www.icao.int/publications/doc-series/doc-9303", why: "La norme des documents de voyage : comment la puce est signée." },
     ],
   },
@@ -88,7 +86,7 @@ export const ACCESS_DETAILS_A: Record<string, Details> = {
     ] },
     further: [
       { ...NIST_B, why: "Les niveaux AAL et les règles de chaque authentificateur." },
-      { ...ANSSI_MFA, why: "Le guide français, avec des recommandations numérotées." },
+      { name: "Centre canadien pour la cybersécurité, authentification multifacteur", url: "https://www.cyber.gc.ca/fr/orientation/ajoutez-des-couches-de-protection-grace-lauthentification-multifacteur", why: "Les trois types de facteurs, expliqués simplement. En français." },
       { name: "RFC 8176", url: "https://www.rfc-editor.org/rfc/rfc8176", why: "La liste des méthodes que l’on peut annoncer dans un jeton." },
     ],
   },
@@ -117,7 +115,8 @@ export const ACCESS_DETAILS_A: Record<string, Details> = {
       { title: "Du capteur au score", text: "Le capteur prend une image, un algorithme en tire un gabarit (template), et la comparaison donne un score. Le seuil transforme ce score en oui ou non. FAR et FRR ne sont que deux conséquences de ce seuil." },
       { title: "Comparer à un, ou à tous", text: "Vérifier (1:1) compare à une seule personne. Identifier (1:N) compare à toute la base, et les erreurs s’additionnent. Avec un taux de fausse correspondance de 1 sur 10 000 et 10 000 inscrits, un inconnu a près de deux chances sur trois de ressembler à quelqu’un." },
       { title: "FAR n’est pas tout à fait FMR", text: "FMR et FNMR mesurent l’algorithme, une comparaison à la fois. FAR et FRR mesurent le système complet, avec les captures ratées. Le NIST demande un FMR d’au plus 1 sur 10 000. Ne comparez jamais deux produits sur des mesures différentes." },
-      { title: "Une donnée que l’on ne change pas", text: "Un visage ou un doigt ne se remplace pas. On préfère donc garder le gabarit dans l’appareil, dans une puce protégée. La détection d’attaque de présentation (PAD) vérifie que le doigt ou le visage est vivant." },
+      { title: "Une donnée que l’on ne change pas", text: "Un visage ou un doigt ne se remplace pas. On garde donc le gabarit dans l’appareil, dans une puce protégée. La détection d’attaque de présentation (PAD) vérifie que le doigt ou le visage est vivant." },
+      { title: "Demander avant de mesurer", text: "Dans l’Illinois, la loi BIPA exige d’informer la personne par écrit et d’obtenir son accord écrit avant de prendre une empreinte ou un visage. Au Québec, il faut un consentement exprès et une déclaration à la Commission d’accès à l’information. Une banque de mesures s’y déclare au plus tard 60 jours avant sa mise en service. On prévoit donc toujours un autre moyen d’entrer." },
     ],
     specimen: { title: "Le calcul qui surprend", lines: [
       { code: "FMR = 1 / 10 000", note: "La chance qu’un inconnu ressemble à une personne donnée. Très bon chiffre, en apparence." },
@@ -127,8 +126,8 @@ export const ACCESS_DETAILS_A: Record<string, Details> = {
     ] },
     further: [
       { ...NIST_B, why: "Les conditions d’usage de la biométrie, et les taux exigés." },
-      { name: "NIST, évaluations de reconnaissance faciale", url: "https://pages.nist.gov/frvt/html/frvt11.html", why: "Des mesures publiques, algorithme par algorithme." },
-      { name: "CNIL, biométrie", url: "https://www.cnil.fr/fr/biometrie", why: "Le cadre légal : quand a-t-on le droit de s’en servir ?" },
+      { name: "Illinois, Biometric Information Privacy Act", url: "https://www.ilga.gov/Legislation/ILCS/Articles?ActID=3004&ChapterID=57", why: "La section 15 : politique publique, accord écrit, durée limitée. En anglais." },
+      { name: "Commission d’accès à l’information du Québec, biométrie", url: "https://www.cai.gouv.qc.ca/protection-renseignements-personnels/sujets-et-domaines-dinteret/biometrie", why: "Nécessité, consentement, déclaration : les étapes, en français." },
     ],
   },
   "codes-uniques": {

@@ -57,7 +57,7 @@ const Treasures = () => (
     <Sorter ask="Quelle protection convient ?" bins={[{ id: "brevet", name: "Brevet" }, { id: "marque", name: "Marque" }, { id: "auteur", name: "Droit d’auteur" }, { id: "secret", name: "Secret d’affaires" }]} cards={[
       { text: "Le logo du tamarin, connu de tous les adhérents", bin: "marque", why: "Un signe qui distingue la maison. La marque se renouvelle tous les dix ans, sans limite." },
       { text: "Le code source de l’application, écrit par l’équipe de Lina", bin: "auteur", why: "Un code est une œuvre écrite. La protection naît avec lui, sans dépôt." },
-      { text: "Un nouveau lecteur de carte, que l’on veut vendre et montrer partout", bin: "brevet", why: "Une invention technique que l’on accepte de publier. En échange, un monopole de 20 ans au plus. On dépose avant de montrer, car une invention déjà connue de tous n’est plus nouvelle." },
+      { text: "Un nouveau lecteur de carte, que l’on veut vendre et montrer partout", bin: "brevet", why: "Une invention technique que l’on accepte de publier. En échange, un monopole de 20 ans au plus. On dépose vite : les États-Unis laissent un an après la première présentation, d’autres pays n’attendent pas." },
       { text: "La formule de tarification, connue de trois personnes", bin: "secret", why: "Sa valeur vient du silence. Il faut le prouver : accès limités, accords de confidentialité." },
       { text: "Le guide illustré « Bien choisir ses lunettes »", bin: "auteur", why: "Textes et dessins sont protégés. L’idée d’un guide sur les lunettes, elle, reste libre." },
       { text: "Le nom « Tamarin Express » pour un nouveau service", bin: "marque", why: "Un nom commercial se protège comme marque. Le droit d’auteur couvre rarement deux mots." },
@@ -125,7 +125,7 @@ function RiskMap() {
 /* What a loss costs, what a measure is worth */
 
 const RATES = [{ id: 0.1, name: "1 fois en 10 ans" }, { id: 0.5, name: "1 fois en 2 ans" }, { id: 1, name: "1 fois par an" }, { id: 4, name: "4 fois par an" }];
-const euro = (n: number) => `${Math.round(n).toLocaleString("fr-FR")}\u00a0€`;
+const dollars = (n: number) => `${Math.round(n).toLocaleString("fr-FR")}\u00a0$`;
 const plain = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 3 });
 
 function Loss() {
@@ -139,20 +139,20 @@ function Loss() {
   return (
     <Box note="Une moyenne par an, pas une prévision : certaines années coûtent zéro, d’autres le montant entier d’un incident.">
       <div>
-        <Slider label="Valeur de l’actif (AV)" value={av} min={20_000} max={500_000} step={10_000} show={euro(av)} onChange={setAv} />
+        <Slider label="Valeur de l’actif (AV)" value={av} min={20_000} max={500_000} step={10_000} show={dollars(av)} onChange={setAv} />
         <Slider label="Part perdue à chaque fois (EF)" value={ef} min={5} max={100} step={5} show={`${ef}\u00a0%`} onChange={setEf} />
       </div>
       <Choice label="Fréquence (ARO)" options={RATES} value={aro} onChange={setAro} />
       <div>
         <Slider label="La mesure réduit la fréquence de" value={cut} min={0} max={95} step={5} show={`${cut}\u00a0%`} onChange={setCut} />
-        <Slider label="Coût annuel de la mesure" value={cost} min={0} max={60_000} step={1000} show={euro(cost)} onChange={setCost} />
+        <Slider label="Coût annuel de la mesure" value={cost} min={0} max={60_000} step={1000} show={dollars(cost)} onChange={setCost} />
       </div>
       <dl style={{ display: "grid", gap: 6, fontVariantNumeric: "tabular-nums" }}>
-        {[["SLE = AV × EF", `${euro(av)} × ${ef} % = ${euro(sle)}`], ["ALE avant = SLE × ARO", `${euro(sle)} × ${plain(aro)} = ${euro(before)}`], ["ALE après", `${euro(sle)} × ${plain(rate)} = ${euro(after)}`]].map(([k, val]) => <div key={k} style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: "0 12px", borderBottom: `1px solid ${PALE}`, paddingBottom: 6 }}><dt style={{ fontWeight: 700 }}>{k}</dt><dd style={{ margin: 0 }}>{val}</dd></div>)}
+        {[["SLE = AV × EF", `${dollars(av)} × ${ef} % = ${dollars(sle)}`], ["ALE avant = SLE × ARO", `${dollars(sle)} × ${plain(aro)} = ${dollars(before)}`], ["ALE après", `${dollars(sle)} × ${plain(rate)} = ${dollars(after)}`]].map(([k, val]) => <div key={k} style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: "0 12px", borderBottom: `1px solid ${PALE}`, paddingBottom: 6 }}><dt style={{ fontWeight: 700 }}>{k}</dt><dd style={{ margin: 0 }}>{val}</dd></div>)}
       </dl>
-      <Bars items={[{ name: "Une année sans la mesure", value: (before / top) * 100, show: euro(before), tone: "bad" }, { name: "Une année avec la mesure", note: "perte restante + coût de la mesure", value: ((after + cost) / top) * 100, show: euro(after + cost) }]} />
-      <Read title={`Valeur de la mesure : ${worth < 0 ? "− " : ""}${euro(Math.abs(worth))} par an`} tone={worth < 0 ? "bad" : worth === 0 ? "warn" : undefined}>
-        {`${euro(before)} − ${euro(after)} − ${euro(cost)}. `}
+      <Bars items={[{ name: "Une année sans la mesure", value: (before / top) * 100, show: dollars(before), tone: "bad" }, { name: "Une année avec la mesure", note: "perte restante + coût de la mesure", value: ((after + cost) / top) * 100, show: dollars(after + cost) }]} />
+      <Read title={`Valeur de la mesure : ${worth < 0 ? "− " : ""}${dollars(Math.abs(worth))} par an`} tone={worth < 0 ? "bad" : worth === 0 ? "warn" : undefined}>
+        {`${dollars(before)} − ${dollars(after)} − ${dollars(cost)}. `}
         {worth > 0 ? "Elle évite plus qu’elle ne coûte : la dépense se défend." : worth === 0 ? "Elle coûte juste ce qu’elle évite. D’autres raisons décideront : la loi, la sécurité des personnes, l’image." : "Elle coûte plus que ce qu’elle évite. Cherchez moins cher, transférez, ou acceptez par écrit. Une obligation légale ou un danger pour les personnes changerait la réponse."}
       </Read>
     </Box>

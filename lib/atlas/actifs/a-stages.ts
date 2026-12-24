@@ -72,7 +72,7 @@ export const STAGES: Record<string, FlowStage> = {
   "collecte-minimale": {
     items: [person("f", "fatou", 38), person("l", "lina", 108, { flip: true }),
       thing("b1", "block", 212, 62, { label: "Nom" }), thing("b2", "block", 273, 62, { label: "Naissance" }), thing("b3", "block", 341, 62, { label: "Adresse" }),
-      thing("b4", "block", 212, 128, { label: "IBAN" }), thing("b5", "block", 273, 128, { label: "Métier" }), thing("b6", "block", 334, 128, { label: "Carte d’id." }),
+      thing("b4", "block", 212, 128, { label: "Compte" }), thing("b5", "block", 273, 128, { label: "Métier" }), thing("b6", "block", 334, 128, { label: "Permis" }),
       person("m", "member", 440, { flip: true })],
     frames: [
       { set: { l: { say: "Gérer le contrat" } } },

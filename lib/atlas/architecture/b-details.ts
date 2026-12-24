@@ -22,8 +22,8 @@ export const DETAILS: Record<string, Details> = {
     ] },
     further: [
       { name: "NIST SP 800-190", url: "https://csrc.nist.gov/pubs/sp/800/190/final", why: "Le guide de la sécurité des conteneurs : images, registres, orchestrateur, hôte." },
-      { name: "ANSSI, déploiement de conteneurs Docker", url: "https://messervices.cyber.gouv.fr/guides/recommandations-de-securite-relatives-au-deploiement-de-conteneurs-docker", why: "Les réglages du spécimen, expliqués un par un." },
-      { name: "ANSSI, les essentiels de la virtualisation", url: "https://messervices.cyber.gouv.fr/guides/virtualisation", why: "Une page de bonnes pratiques, de l’hyperviseur à la console." },
+      { name: "OWASP, Docker Security Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/Docker_Security_Cheat_Sheet.html", why: "Les réglages du spécimen, expliqués un par un." },
+      { name: "NIST SP 800-125A rév. 1", url: "https://csrc.nist.gov/pubs/sp/800/125/a/r1/final", why: "Les fonctions de base d’un hyperviseur, ce qui les menace et comment les régler." },
     ],
   },
 
@@ -38,7 +38,7 @@ export const DETAILS: Record<string, Details> = {
     ],
     specimen: { title: "La fiche d’un service loué", lines: [
       { code: "service_model: PaaS (managed database)", note: "Une base prête à l’emploi. On n’a pas accès au système qui la porte." },
-      { code: "deployment_model: public, region eu-west", note: "Infrastructure partagée avec d’autres clients, dans une région choisie." },
+      { code: "deployment_model: public, region us-east-1", note: "Infrastructure partagée avec d’autres clients, dans une région choisie." },
       { code: "provider_patches: operating system, database engine", note: "Le fournisseur corrige ces deux couches. À vérifier dans le contrat, avec les délais." },
       { code: "customer_manages: accounts, network rules, data", note: "Ce qui reste à la mutuelle. Une base ouverte à tout Internet serait donc son erreur." },
       { code: "encryption_key: customer-managed", note: "La mutuelle crée la clé et peut la retirer. Le fournisseur l’utilise tant qu’elle l’y autorise." },
@@ -48,7 +48,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "NIST SP 800-145", url: "https://csrc.nist.gov/pubs/sp/800/145/final", why: "La définition officielle, en quelques pages : cinq caractéristiques, trois services, quatre déploiements." },
       { name: "NIST SP 800-210", url: "https://csrc.nist.gov/pubs/sp/800/210/final", why: "Le contrôle d’accès à prévoir en IaaS, en PaaS et en SaaS." },
-      { name: "ANSSI, hébergement des SI sensibles dans le cloud", url: "https://messervices.cyber.gouv.fr/guides/recommandations-pour-lhebergement-des-si-sensibles-dans-le-cloud", why: "Quelle forme de cloud pour quelle sensibilité." },
+      { name: "Centre canadien, évaluer et autoriser un service en nuage (ITSP.50.105)", url: "https://www.cyber.gc.ca/fr/orientation/guide-sur-levaluation-et-lautorisation-de-la-securite-infonuagique-itsp50105", why: "En français : quoi vérifier avant de choisir, selon le modèle de service et de déploiement." },
     ],
   },
 
@@ -72,19 +72,19 @@ export const DETAILS: Record<string, Details> = {
     ] },
     further: [
       { name: "NIST SP 800-82 Rev. 3", url: "https://csrc.nist.gov/pubs/sp/800/82/r3/final", why: "La référence sur la sécurité OT : architectures, risques, mesures. La révision 4 n’est qu’un projet." },
-      { name: "ANSSI, cybersécurité des systèmes industriels", url: "https://messervices.cyber.gouv.fr/guides/la-cybersecurite-des-systemes-industriels", why: "Classer son installation, puis choisir les mesures." },
+      { name: "Centre canadien, systèmes de contrôle industriels (ITSAP.00.050)", url: "https://www.cyber.gc.ca/fr/orientation/facteurs-relatifs-la-securite-considerer-pour-les-systemes-de-controle-industriels", why: "En français et en peu de pages : les menaces, puis les mesures, à commencer par l’isolement." },
       { name: "ISA/IEC 62443", url: "https://www.isa.org/standards/isa-62443-series-of-standards", why: "La carte de la série : quelle partie pour quel métier." },
     ],
   },
 
   "objets-connectes": {
     points: [
-      { title: "Un mot de passe par objet", text: "La norme européenne ETSI EN 303 645 écarte les mots de passe universels : en dehors de l’état d’usine, chacun doit être propre à l’objet ou choisi par l’utilisateur. Un mot de passe déduit du numéro de série ne règle rien. En 2016, Mirai a enrôlé des centaines de milliers d’objets avec une soixantaine de couples d’usine." },
+      { title: "Un mot de passe par objet", text: "La Californie (loi SB-327) demande au fabricant une sécurité raisonnable. Pour un objet joignable de loin, elle cite deux solutions : un mot de passe propre à chaque appareil, ou un secret à créer avant le premier usage. S’il se déduit du numéro de série, il reste devinable. En 2016, Mirai a enrôlé des centaines de milliers d’objets avec une soixantaine de couples d’usine." },
       { title: "Une mise à jour qui se vérifie", text: "Le fabricant signe le micrologiciel. L’objet contrôle la signature avec une clé publique qu’on ne peut pas remplacer, puis vérifie que la version n’est pas plus ancienne : sinon, on pourrait lui rendre une faille corrigée. Deux emplacements en mémoire permettent de revenir en arrière si l’installation échoue." },
       { title: "L’attaquant peut acheter le même", text: "Il démonte l’objet, trouve le port de mise au point (UART, JTAG) et lit la mémoire. Si une clé est commune à toute la série, tous les objets tombent avec le sien. D’où une clé différente par objet, gardée dans un composant protégé, et les ports de mise au point fermés avant la vente." },
       { title: "Peu de paroles, donc peu de règles", text: "Un thermostat parle à deux ou trois adresses. Il est donc facile d’écrire ce qui est permis et de laisser tomber le reste. La RFC 8520 (MUD) va plus loin : le fabricant publie la liste des échanges utiles, et le réseau en tire ses règles." },
       { title: "Temps réel et mémoire commune", text: "Un système temps réel (RTOS) garantit un délai de réponse. Sur un petit processeur, tous les programmes partagent souvent la même mémoire, sans cloison : une erreur dans l’un touche les autres. Un chien de garde (watchdog) relance l’objet s’il se fige, sans corriger la cause." },
-      { title: "Le droit rattrape les fabricants", text: "En Europe, le règlement sur la cyberrésilience (CRA) impose des mises à jour de sécurité et une durée de support annoncée. Le signalement des failles exploitées est obligatoire depuis le 11 septembre 2026, l’essentiel du reste le sera le 11 décembre 2027. À l’achat, on peut déjà l’exiger." },
+      { title: "Le droit rattrape les fabricants", text: "Aux États-Unis, la section 524B de la loi FD&C vise les dispositifs médicaux connectés : plan de traitement des vulnérabilités, correctifs après la vente, nomenclature logicielle (SBOM). Pour les autres objets, on s’appuie surtout sur des lois d’État comme SB-327, et sur le contrat. À l’achat, faites écrire la durée du support et le délai des correctifs." },
     ],
     specimen: { title: "Ce qu’un fabricant déclare de son objet (MUD, extrait)", lines: [
       { code: "\"mud-version\": 1,", note: "La version du format décrit par la RFC 8520." },
@@ -96,8 +96,8 @@ export const DETAILS: Record<string, Details> = {
       { code: "\"actions\": { \"forwarding\": \"accept\" }", note: "Ce flux passe. Ce qui n’est pas décrit n’a pas de raison de passer." },
     ] },
     further: [
-      { name: "ETSI EN 303 645", url: "https://www.etsi.org/deliver/etsi_en/303600_303699/303645/03.01.03_60/en_303645v030103p.pdf", why: "Treize familles d’exigences pour les objets grand public, en accès libre." },
-      { name: "ANSSI, sécurité des systèmes d’objets connectés", url: "https://messervices.cyber.gouv.fr/guides/recommandations-relatives-la-securite-des-systemes-dobjets-connectes", why: "L’objet, mais aussi sa passerelle et son service en ligne." },
+      { name: "NIST IR 8425", url: "https://csrc.nist.gov/pubs/ir/8425/final", why: "Ce qu’un objet grand public devrait savoir faire : identité, réglages, protection des données, mises à jour." },
+      { name: "FD&C Act, section 524B (21 USC 360n-2)", url: "https://www.law.cornell.edu/uscode/text/21/360n-2", why: "Le texte court qui oblige un dispositif médical connecté à être suivi et corrigé." },
       { name: "RFC 8520, Manufacturer Usage Description", url: "https://www.rfc-editor.org/rfc/rfc8520", why: "Le format du spécimen, avec un exemple complet." },
     ],
   },
@@ -123,7 +123,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "NIST SP 800-204", url: "https://csrc.nist.gov/pubs/sp/800/204/final", why: "Les menaces propres aux microservices, et les stratégies qui y répondent." },
       { name: "OWASP, Microservices Security Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/Microservices_Security_Cheat_Sheet.html", why: "Où placer l’autorisation, comment faire voyager l’identité." },
-      { name: "CNIL, recommandations sur les API", url: "https://www.cnil.fr/fr/api-les-recommandations-de-la-cnil-sur-le-partage-de-donnees", why: "Partager des données personnelles par une interface, et qui en répond." },
+      { name: "NIST SP 800-204A", url: "https://csrc.nist.gov/pubs/sp/800/204/a/final", why: "Bâtir des microservices avec un maillage de services : identité, chiffrement, règles d’accès." },
     ],
   },
 
@@ -138,25 +138,25 @@ export const DETAILS: Record<string, Details> = {
     specimen: { title: "Deux totaux permis, un salaire connu", lines: [
       { code: "SELECT salary FROM staff WHERE name = 'Lina';", note: "La demande directe. Le rôle « comptabilité » n’a pas le droit de lire cette table." },
       { code: "ERROR:  permission denied for table staff", note: "Le contrôle d’accès fonctionne. Beaucoup s’arrêtent là." },
-      { code: "SELECT count(*), sum(salary) FROM pay_stats WHERE team = 'produit';", note: "L’outil de rapports, lui, accepte cette vue, à condition de n’y demander que des totaux. Résultat : 6 personnes, 18 300 €." },
-      { code: "SELECT count(*), sum(salary) FROM pay_stats WHERE team = 'produit' AND hired < '2026-03-01';", note: "Les mêmes, moins la dernière arrivée. Résultat : 5 personnes, 14 900 €." },
+      { code: "SELECT count(*), sum(salary) FROM pay_stats WHERE team = 'produit';", note: "L’outil de rapports, lui, accepte cette vue, à condition de n’y demander que des totaux. Résultat : 6 personnes, 18 300 $." },
+      { code: "SELECT count(*), sum(salary) FROM pay_stats WHERE team = 'produit' AND hired < '2026-03-01';", note: "Les mêmes, moins la dernière arrivée. Résultat : 5 personnes, 14 900 $." },
       { code: "18300 - 14900 = 3400", note: "Une soustraction, et le salaire de Lina est connu. Les deux groupes comptaient pourtant au moins cinq personnes." },
       { code: "noise: laplace, epsilon = 0.5, budget = 2.0 per analyst", note: "La parade : des totaux un peu faux, et quatre réponses au plus pour chaque analyste (2,0 divisé par 0,5)." },
     ] },
     further: [
-      { name: "CNIL, l’anonymisation de données personnelles", url: "https://www.cnil.fr/fr/technologies/lanonymisation-de-donnees-personnelles", why: "Les trois tests d’un jeu anonyme : isoler, relier, déduire." },
+      { name: "HIPAA, 45 CFR 164.514", url: "https://www.law.cornell.edu/cfr/text/45/164.514", why: "Les deux méthodes pour retirer l’identité de données de santé : l’expert, ou la liste de 18 identifiants." },
       { name: "NIST SP 800-226", url: "https://csrc.nist.gov/pubs/sp/800/226/final", why: "Évaluer une promesse de confidentialité différentielle, avec ses pièges." },
-      { name: "ANSSI, bases de données relationnelles", url: "https://messervices.cyber.gouv.fr/guides/bases-de-donnees-relationnelles", why: "Les bonnes pratiques essentielles pour le serveur lui-même." },
+      { name: "LégisQuébec, règlement sur l’anonymisation", url: "https://www.legisquebec.gouv.qc.ca/fr/document/rc/A-2.1,%20r.%200.1", why: "En français : les trois tests d’un jeu anonyme, isoler, relier, déduire." },
     ],
   },
 
   "systemes-autonomes": {
     points: [
-      { title: "Leurrer un signal", text: "Un faux signal de satellite, un peu plus fort que le vrai, déplace un drone sur la carte sans qu’il s’en aperçoive. On compare donc avec les roues ou la centrale inertielle. Le système européen Galileo authentifie aussi ses messages (OSNMA, en service depuis le 24 juillet 2025), ce qui gêne le leurre mais pas le brouillage." },
+      { title: "Leurrer un signal", text: "Un faux signal de satellite, un peu plus fort que le vrai, déplace un drone sur la carte sans qu’il s’en aperçoive (spoofing). On compare donc avec les roues ou la centrale inertielle. Le brouillage (jamming), lui, fait taire le signal : le système doit savoir s’arrêter sans lui. Aux États-Unis, brouiller des communications radio autorisées est interdit (47 USC 333)." },
       { title: "Un gardien plus simple que l’IA", text: "Un modèle appris ne se prouve pas comme un circuit. On place donc entre lui et les moteurs un automate de sécurité, court et vérifié, qui impose la vitesse maximale et la zone permise. Le modèle propose, l’automate limite. Même compromis, le premier ne peut pas lever les bornes du second." },
       { title: "Trois façons de s’arrêter", text: "Catégorie 0 : on coupe l’énergie aussitôt. Catégorie 1 : on freine, puis on coupe. Catégorie 2 : on freine en gardant l’énergie. Un arrêt d’urgence est de catégorie 0 ou 1. Déverrouiller le bouton ne doit pas faire repartir la machine : il faut un second geste volontaire." },
       { title: "Qui conduit, au juste ?", text: "La norme SAE J3016 compte six niveaux, de 0 à 5. Au niveau 2, le conducteur surveille sans cesse. Au niveau 3, le système conduit dans certaines conditions et demande à être relayé. Le moment fragile est là : reprendre la main demande du temps à quelqu’un qui pensait à autre chose." },
-      { title: "La supervision humaine devient une obligation", text: "Pour les systèmes à haut risque, l’article 14 du règlement européen sur l’IA veut qu’une personne puisse comprendre les limites du système, écarter sa réponse et l’arrêter. Depuis le report voté en 2026 (règlement 2026/1744), cela s’appliquera à partir du 2 décembre 2027, ou du 2 août 2028 pour l’IA intégrée à certains produits." },
+      { title: "Une personne peut reprendre la main", text: "Le cadre du NIST pour l’IA (AI RMF), volontaire, demande deux choses utiles ici. La supervision humaine est définie, évaluée et écrite. Et un moyen existe pour écarter ou arrêter un système dont les résultats ne correspondent plus à l’usage prévu, avec un responsable désigné. Sans ce rôle, le bouton existe et personne n’appuie." },
       { title: "Perdre la liaison est un cas prévu", text: "Un ordre à distance se signe et ne peut pas être rejoué. Si la liaison tombe, le système passe dans un état défini d’avance : finir le geste, se garer, se poser. Un enregistreur garde ce que les capteurs ont vu et ce qui a été décidé. Sans lui, un accident reste inexpliqué." },
     ],
     specimen: { title: "Le journal du chariot, sept lignes", lines: [
@@ -169,9 +169,9 @@ export const DETAILS: Record<string, Details> = {
       { code: "10:44:52.000 start by=badge:4417 zone=clear", note: "Un second geste, volontaire, le remet en route. On sait qui l’a fait." },
     ] },
     further: [
-      { name: "INRS, robots collaboratifs", url: "https://www.inrs.fr/risques/robots-collaboratifs/ce-qu-il-faut-retenir.html", why: "Faire travailler une personne et un robot dans le même espace." },
-      { name: "ENISA, IA et conduite autonome", url: "https://www.enisa.europa.eu/publications/enisa-jrc-cybersecurity-challenges-in-the-uptake-of-artificial-intelligence-in-autonomous-driving", why: "Les attaques contre les capteurs et les modèles d’un véhicule." },
-      { name: "Règlement européen sur l’IA, article 14", url: "https://artificialintelligenceact.eu/fr/article/14/", why: "Le texte du contrôle humain, en français, avec sa date d’application." },
+      { name: "CCHST, robots et robots collaboratifs", url: "https://www.cchst.ca/oshanswers/safety_haz/robots_cobots.html", why: "Source canadienne, en français : faire travailler une personne et un robot dans le même espace." },
+      { name: "NIST IR 8323 rév. 1", url: "https://csrc.nist.gov/pubs/ir/8323/r1/final", why: "Dépendre moins d’un signal de position et de temps, et prévoir sa perte ou sa falsification." },
+      { name: "NIST AI Risk Management Framework", url: "https://www.nist.gov/itl/ai-risk-management-framework", why: "Le cadre américain, volontaire : gouverner, situer, mesurer et traiter le risque d’un système d’IA." },
     ],
   },
 
@@ -196,7 +196,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "OWASP Top 10 for LLM Applications 2026", url: "https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/", why: "Les dix risques d’une application bâtie sur un modèle, avec les parades." },
       { name: "NIST AI 100-2 E2025", url: "https://csrc.nist.gov/pubs/ai/100/2/e2025/final", why: "Le vocabulaire des attaques et l’état réel des défenses." },
-      { name: "ANSSI, sécurité d’un système d’IA générative", url: "https://messervices.cyber.gouv.fr/guides/recommandations-de-securite-pour-un-systeme-dia-generative", why: "L’architecture à prévoir, de l’entraînement à l’usage." },
+      { name: "Centre canadien, l’IA générative (ITSAP.00.041)", url: "https://www.cyber.gc.ca/fr/orientation/lintelligence-artificielle-generative-itsap00041", why: "En français : les risques pour une organisation et les mesures à prendre avant de s’en servir." },
     ],
   },
 
@@ -218,7 +218,7 @@ export const DETAILS: Record<string, Details> = {
       { code: "Télécom : 2 opérateurs, même tranchée", note: "Deux contrats, mais un seul point de rupture. À corriger avant de signer." },
     ] },
     further: [
-      { name: "Géorisques", url: "https://www.georisques.gouv.fr/", why: "Les risques naturels et industriels d’une adresse en France." },
+      { name: "Ready.gov, les inondations", url: "https://www.ready.gov/floods", why: "Le site fédéral américain. Il mène aux cartes de crue de la FEMA, adresse par adresse." },
       { name: "Québec, mesure PE-23, emplacement de l’installation", url: "https://www.cyber.gouv.qc.ca/publications/referentiel/pe-23/ref-pe-23.pdf", why: "La mesure du NIST SP 800-53 sur le choix du site, expliquée en français." },
       { name: "International CPTED Association", url: "https://www.cpted.net/Primer-in-CPTED", why: "L’histoire et les principes, y compris la part sociale." },
     ],
@@ -244,7 +244,7 @@ export const DETAILS: Record<string, Details> = {
     ] },
     further: [
       { name: "RFC 3227", url: "https://www.rfc-editor.org/rfc/rfc3227", why: "Collecter et conserver des preuves numériques, dont la chaîne de possession." },
-      { name: "ANSSI, contrôle d’accès physique et vidéoprotection", url: "https://messervices.cyber.gouv.fr/guides/securisation-des-systemes-de-controle-dacces-physique-et-videoprotection", why: "Découper un site en zones, et protéger le système qui les garde." },
+      { name: "HIPAA, 45 CFR 164.310", url: "https://www.law.cornell.edu/cfr/text/45/164.310", why: "Les mesures physiques demandées à un assureur santé : accès aux locaux, postes de travail, supports." },
       { name: "Québec, mesure PE-04, lignes de transmission", url: "https://www.cyber.gouv.qc.ca/publications/referentiel/pe-04/ref-pe-04.pdf", why: "Armoires de câblage, conduits et prises inutilisées, en français." },
     ],
   },
@@ -260,15 +260,15 @@ export const DETAILS: Record<string, Details> = {
     ],
     specimen: { title: "Ce que dit l’onduleur pendant la panne (upsc, outil NUT)", lines: [
       { code: "ups.status: OB DISCHRG", note: "OB (on battery) : il est sur batterie, et elle se décharge. En temps normal, on lirait OL (on line)." },
-      { code: "input.voltage: 0.0", note: "Rien n’arrive du réseau. Vers 180 V, on aurait parlé d’un creux ou d’un brownout, selon la durée." },
-      { code: "output.voltage: 230.1", note: "Les serveurs reçoivent leur tension habituelle. Ils n’ont rien vu." },
+      { code: "input.voltage: 0.0", note: "Rien n’arrive du réseau. Vers 90 V, on aurait parlé d’un creux ou d’un brownout, selon la durée." },
+      { code: "output.voltage: 120.1", note: "Les serveurs reçoivent leur tension habituelle. Ils n’ont rien vu." },
       { code: "ups.load: 48", note: "La charge, en pour cent. En 2N, chaque onduleur doit rester sous 50 : ici, la marge est mince." },
       { code: "battery.charge: 62", note: "Il reste 62 % de la batterie." },
       { code: "battery.runtime: 540", note: "L’autonomie estimée, en secondes : neuf minutes. Le groupe doit avoir pris le relais avant." },
       { code: "battery.charge.low: 20", note: "À 20 %, l’onduleur signale une batterie faible (LB). C’est le moment prévu pour arrêter les serveurs proprement." },
     ] },
     further: [
-      { name: "Cahier technique 141, les perturbations électriques", url: "https://sti.eduscol.education.fr/sites/eduscol.education.fr.sti/files/ressources/techniques/3399/3399-ct141.pdf", why: "Creux, coupures, surtensions : causes, effets et remèdes, en français." },
+      { name: "Québec, mesure PE-11, alimentation d’urgence", url: "https://www.cyber.gouv.qc.ca/publications/referentiel/pe-11/ref-pe-11.pdf", why: "La mesure du NIST SP 800-53 sur l’onduleur et la source de secours, expliquée en français." },
       { name: "Uptime Institute, les niveaux Tier", url: "https://uptimeinstitute.com/tiers", why: "De la simple capacité (I) à la tolérance aux pannes (IV)." },
       { name: "Comprendre les définitions d’IEEE 1159", url: "https://powermonitors.com/whitepapers/understanding-ieee-1159-definitions/", why: "Les seuils et les durées, expliqués par un fabricant d’appareils de mesure." },
     ],
@@ -279,7 +279,7 @@ export const DETAILS: Record<string, Details> = {
       { title: "Recommandé et admissible", text: "L’ASHRAE donne deux plages. La recommandée, 18 à 27 °C, est celle où l’on vit. L’admissible (allowable) est celle où l’on tolère de passer : 15 à 32 °C pour la classe A1, plus large pour A2 à A4. Les baies à très forte densité ont leur classe, H1 : 18 à 22 °C." },
       { title: "Pourquoi parler de point de rosée", text: "L’humidité relative change avec la température, à eau égale. Le point de rosée dit à quelle température l’eau se dépose. À 24 °C et 50 %, il est proche de 13 °C : un tuyau à 10 °C ruisselle. L’ASHRAE recommande un point de rosée entre -9 et 15 °C, et 70 % d’humidité au plus, 50 % si l’air est corrosif." },
       { title: "Changer doucement", text: "Une variation rapide fatigue le matériel autant que la chaleur. L’ASHRAE limite à 20 °C par heure et à 5 °C par quart d’heure, et à 5 °C par heure pour les bandes. Après une panne de climatisation, on ne remet donc pas tout à fond en ouvrant la porte sur l’hiver." },
-      { title: "L’air prend le chemin le plus court", text: "Un emplacement vide dans une baie laisse l’air chaud revenir devant. Le serveur du haut respire alors l’air de son voisin. Des plaques d’obturation à quelques euros règlent souvent le problème mieux qu’un climatiseur de plus. Si l’on ferme une allée, on revoit aussi la place des détecteurs et des sprinklers." },
+      { title: "L’air prend le chemin le plus court", text: "Un emplacement vide dans une baie laisse l’air chaud revenir devant. Le serveur du haut respire alors l’air de son voisin. Des plaques d’obturation à quelques dollars règlent souvent le problème mieux qu’un climatiseur de plus. Si l’on ferme une allée, on revoit aussi la place des détecteurs et des sprinklers." },
       { title: "Combien de temps sans froid ?", text: "Presque toute l’électricité d’un serveur devient de la chaleur. Dans une salle de 100 m³, 10 kW réchauffent l’air d’environ un degré toutes les 12 secondes, au calcul. Murs et matériel ralentissent la montée, mais on compte en minutes. Le froid doit donc repartir avec le groupe." },
       { title: "L’eau vient de partout", text: "Condensats, tuyau de l’étage, sprinkler, refroidissement liquide des baies. Un câble détecteur court sous le faux plancher, la vanne d’arrêt est repérée et accessible, plusieurs personnes savent la fermer. En cas de fumée à l’extérieur, on ferme aussi la prise d’air neuf." },
     ],
@@ -292,7 +292,7 @@ export const DETAILS: Record<string, Details> = {
       { code: "leak_zone_3 = dry", note: "Le détecteur d’eau, sous le faux plancher. On le teste avec un verre d’eau, pas avec une vraie fuite." },
     ] },
     further: [
-      { name: "Office fédéral de l’énergie (Suisse), température des salles", url: "https://pubdb.bfe.admin.ch/fr/publication/download/11119", why: "Une fiche courte, en français : pourquoi laisser monter l’air d’entrée jusqu’à 27 °C." },
+      { name: "ENERGY STAR, équipements de centre de données", url: "https://www.energystar.gov/products/data_center_equipment/5-simple-ways-avoid-energy-waste-your-data-center", why: "Le programme fédéral américain. Son premier conseil pour consommer moins : laisser monter la température." },
       { name: "ASHRAE, carte de référence 2021", url: "https://www.ashrae.org/file%20library/technical%20resources/bookstore/supplemental%20files/therm-gdlns-5th-r-e-refcard.pdf", why: "Toutes les plages officielles en deux tableaux, avec les notes sur l’humidité et les bandes. En anglais." },
       { name: "Québec, mesure PE-15, dégâts d’eau", url: "https://www.cyber.gouv.qc.ca/publications/referentiel/pe-15/ref-pe-15.pdf", why: "La vanne d’arrêt, son accès et ceux qui doivent la connaître." },
     ],
@@ -305,7 +305,7 @@ export const DETAILS: Record<string, Details> = {
       { title: "Tous les gaz ne se valent pas pour nous", text: "Le CO2 éteint vers 34 % du volume, et cette concentration tue. Les gaz inertes (IG-541, argon, azote) laissent en général 12 % d’oxygène environ : on a le temps de sortir. Les agents dits propres (HFC-227ea, FK-5-1-12) s’emploient sous leur seuil de danger. Dans tous les cas, on évacue d’abord." },
       { title: "Le halon et ses remplaçants", text: "Le halon éteignait très bien, mais détruisait la couche d’ozone. Le protocole de Montréal a mis fin à sa production dans les pays développés au 1er janvier 1994. À l’examen, on le remplace par un gaz inerte ou un agent propre. La marque Novec s’est arrêtée fin 2025, l’agent FK-5-1-12 existe ailleurs." },
       { title: "Une, deux ou trois conditions", text: "La préaction existe en plusieurs réglages. Single interlock : la détection remplit les tuyaux, la chaleur ouvre ensuite la tête. Double interlock : l’eau n’entre dans les tuyaux que si un détecteur alerte et qu’une tête s’ouvre. Plus de conditions, c’est moins d’eau par erreur, et quelques secondes de plus." },
-      { title: "Les batteries au lithium-ion, un feu à part", text: "Une cellule en emballement fournit sa propre chaleur et peut se rallumer des heures après. Il faut surtout refroidir, avec beaucoup d’eau, et surveiller. La norme ISO 3941, révisée en 2026, leur donne une classe L. Les classes américaines, celles de l’examen, n’en ont pas : on évacue et on laisse faire les pompiers." },
+      { title: "Les batteries au lithium-ion, un feu à part", text: "Une cellule en emballement fournit sa propre chaleur et peut se rallumer des heures après. Il faut surtout refroidir, avec beaucoup d’eau, et surveiller. Aucune des classes A, B, C, D ou K ne les décrit bien. Ne comptez donc pas sur l’extincteur du couloir : on évacue, et on laisse faire les pompiers." },
     ],
     specimen: { title: "Le journal de la centrale incendie", lines: [
       { code: "14:02:11 zone=R2 detector=D14 smoke state=prealarm", note: "Un premier détecteur sent la fumée. L’équipe est prévenue, rien ne se déclenche encore." },
@@ -317,8 +317,8 @@ export const DETAILS: Record<string, Details> = {
       { code: "14:03:20 agent=IG-541 discharged", note: "Le bouton relâché à 14:03:03, les 17 secondes restantes ont couru. D’autres centrales recommencent le compte à zéro." },
     ] },
     further: [
-      { name: "INRS, ED 6054, les extincteurs", url: "https://www.inrs.fr/media.html?refINRS=ED%206054", why: "Quel agent pour quelle classe européenne, et les associations dangereuses." },
-      { name: "INRS, ED 6063, extinction automatique à gaz", url: "https://www.inrs.fr/media.html?refINRS=ED%206063", why: "Les gaz, leurs seuils pour l’homme et les règles d’évacuation." },
+      { name: "OSHA, 29 CFR 1910.157", url: "https://www.law.cornell.edu/cfr/text/29/1910.157", why: "Les extincteurs au travail : choix selon la classe de feu, distance, contrôle et formation." },
+      { name: "OSHA, 29 CFR 1910.162", url: "https://www.law.cornell.edu/cfr/text/29/1910.162", why: "L’extinction par gaz : alarme avant le départ, temps de sortie, exposition des personnes." },
       { name: "U.S. Fire Administration, les extincteurs", url: "https://www.usfa.fema.gov/prevention/home-fires/prepare-for-fire/fire-extinguishers/", why: "Les classes américaines, à la source, telles que l’examen les emploie." },
     ],
   },

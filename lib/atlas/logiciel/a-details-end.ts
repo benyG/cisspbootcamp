@@ -3,7 +3,6 @@ import type { Details } from "../types";
 /** Domain 8, "Allons dans les détails". Rooms: outils, epreuve. */
 
 const SLSA = { name: "SLSA, version 1.2", url: "https://slsa.dev/spec/v1.2/" };
-const DEVSECOPS = { name: "ANSSI, les essentiels du DevSecOps", url: "https://messervices.cyber.gouv.fr/guides/devsecops" };
 
 export const DETAILS_END: Record<string, Details> = {
   "langages-memoire": {
@@ -26,7 +25,7 @@ export const DETAILS_END: Record<string, Details> = {
     further: [
       { name: "CISA et NSA, Memory Safe Languages (juin 2025)", url: "https://www.cisa.gov/resources-tools/resources/memory-safe-languages-reducing-vulnerabilities-modern-software-development", why: "Les bénéfices, les limites et la façon d’avancer sans tout réécrire." },
       { name: "CISA et partenaires, The Case for Memory Safe Roadmaps", url: "https://www.cisa.gov/resources-tools/resources/case-memory-safe-roadmaps", why: "Ce que doit contenir une feuille de route, avec la liste des langages cités." },
-      { name: "ANSSI, règles de programmation sécurisée en Rust", url: "https://messervices.cyber.gouv.fr/guides/regles-de-programmation-pour-le-developpement-dapplications-securisees-en-rust", why: "En français : comment garder la garantie, et comment encadrer « unsafe »." },
+      { name: "The Rustonomicon", url: "https://doc.rust-lang.org/nomicon/", why: "Le guide du projet Rust sur « unsafe » : ce que le compilateur ne vérifie plus, et ce qui vous revient alors." },
     ],
   },
   "environnement-developpement": {
@@ -48,9 +47,9 @@ export const DETAILS_END: Record<string, Details> = {
       { code: "\"forwardPorts\": [3000]", note: "Le port 3000 de l’application est rendu accessible depuis le poste, pour l’essayer dans le navigateur." },
     ] },
     further: [
-      { name: "CNIL, encadrer les développements informatiques", url: "https://www.cnil.fr/fr/securite-encadrer-les-developpements-informatiques", why: "En français : séparer les environnements, travailler sur des données fictives, écarter les secrets." },
+      { name: "NIST SP 800-218 (SSDF), version 1.1", url: "https://csrc.nist.gov/pubs/sp/800/218/final", why: "La pratique PO.5 : séparer les environnements, protéger chacun d’eux et durcir les postes de développement." },
       { name: "VS Code, sécurité des extensions", url: "https://code.visualstudio.com/docs/configure/extensions/extension-runtime-security", why: "Ce que peut faire une extension, et comment limiter celles qui sont autorisées." },
-      { name: "BSI et ANSSI, AI Coding Assistants", url: "https://www.bsi.bund.de/SharedDocs/Downloads/EN/BSI/KI/ANSSI_BSI_AI_Coding_Assistants.html", why: "Rapport franco-allemand d’octobre 2024, en anglais : bénéfices, risques et recommandations." },
+      { name: "Centre canadien, programmation avec l’IA (ITSM.60.043)", url: "https://www.cyber.gc.ca/fr/orientation/gerer-risques-lies-programmation-intuitive", why: "En français : paquets inventés, fuites d’informations, et les précautions à prendre avec un assistant." },
     ],
   },
   "depot-code": {
@@ -99,7 +98,7 @@ export const DETAILS_END: Record<string, Details> = {
     further: [
       { ...SLSA, why: "La version en vigueur : pistes Build et Source, avec ce que chaque niveau garantit." },
       { name: "OWASP, dix risques des chaînes CI/CD", url: "https://owasp.org/projects/top-10-cicd-security-risks", why: "Les attaques les plus courantes, du compte trop puissant à la recette empoisonnée." },
-      { ...DEVSECOPS, why: "En français : traiter la chaîne de production comme de l’administration." },
+      { name: "NIST SP 800-204D", url: "https://csrc.nist.gov/pubs/sp/800/204/d/final", why: "La sécurité de la chaîne logicielle, posée sur chaque étape d’un pipeline CI/CD." },
     ],
   },
   "tests-applicatifs": {
@@ -153,7 +152,7 @@ export const DETAILS_END: Record<string, Details> = {
     points: [
       { title: "Trois questions pour un contrôle", text: "Est-il mis en place correctement ? Fonctionne-t-il comme prévu ? Produit-il le résultat attendu ? Un filtre de saisie peut être installé, marcher, et laisser passer l’attaque qu’il devait arrêter. La troisième question est la plus oubliée, et c’est elle qui mesure l’efficacité." },
       { title: "Qui évalue ?", text: "Plus l’enjeu est fort, plus l’évaluateur doit être indépendant de l’équipe qui a construit. L’auto-évaluation sert au quotidien. Pour une décision d’ouverture, on demande un regard extérieur au projet, qui n’est pas payé à la réussite du calendrier." },
-      { title: "Du sigle C&A à l’autorisation", text: "« Certification and accreditation » est l’ancien vocabulaire fédéral américain. Depuis 2010, le NIST parle d’évaluation puis d’autorisation d’exploiter (authorization to operate, ATO). La décision peut être oui, oui sous conditions, ou non. En France, l’homologation joue ce rôle." },
+      { title: "Du sigle C&A à l’autorisation", text: "« Certification and accreditation » est l’ancien vocabulaire fédéral américain. Depuis 2010, le NIST parle d’évaluation puis d’autorisation d’exploiter (authorization to operate, ATO). La décision peut être oui, oui sous conditions, ou non. Une agence fédérale y est tenue ; ailleurs, la direction prend la même décision, sous le nom qu’elle veut." },
       { title: "Auditer un journal des changements", text: "On tire dans les deux sens. Du journal vers la production : ce changement approuvé est-il installé ? De la production vers le journal : ce fichier modifié a-t-il une demande ? Le second sens est celui qui révèle un changement clandestin. La preuve la plus simple : comparer des empreintes." },
       { title: "Traiter, puis revérifier", text: "Une mesure d’atténuation a un responsable, une échéance et un test qui prouve son effet. Fermer un écart parce que la date est passée n’est pas le corriger. Quand le risque reste, il est accepté par la bonne personne, pour une durée écrite, avec une date de réexamen." },
       { title: "Quand faut-il recommencer ?", text: "Nouvelle donnée sensible, nouvel accès depuis Internet, changement d’hébergeur, incident grave, ou date d’expiration atteinte. Avec une surveillance continue, on garde l’autorisation à jour par petites évaluations, au lieu d’un gros dossier tous les trois ans." },
@@ -170,7 +169,7 @@ export const DETAILS_END: Record<string, Details> = {
     ] },
     further: [
       { name: "NIST SP 800-37 Rev. 2", url: "https://csrc.nist.gov/pubs/sp/800/37/r2/final", why: "Les étapes « Assess » et « Authorize », et le rôle de la personne qui autorise." },
-      { name: "ANSSI, l’homologation de sécurité", url: "https://messervices.cyber.gouv.fr/guides/lhomologation-de-securite-des-systemes-dinformation", why: "La démarche française, dans sa version de décembre 2026." },
+      { name: "FISMA, 44 USC 3554", url: "https://www.law.cornell.edu/uscode/text/44/3554", why: "Ce que la loi demande aux agences fédérales, dont un essai des contrôles au moins une fois par an." },
       { name: "NIST SP 800-53 Rev. 5", url: "https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final", why: "Voir la famille CM pour les changements, et SA-11 pour les essais du développeur." },
     ],
   },

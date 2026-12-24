@@ -4,7 +4,6 @@ import { DETAILS_END } from "./a-details-end";
 /** Domain 8, "Allons dans les détails". Room etapes; the other two are in a-details-end.ts. */
 
 const SSDF = { name: "NIST SP 800-218 (SSDF), version 1.1", url: "https://csrc.nist.gov/pubs/sp/800/218/final" };
-const CNIL_DEV = { name: "CNIL, encadrer les développements informatiques", url: "https://www.cnil.fr/fr/securite-encadrer-les-developpements-informatiques" };
 
 export const DETAILS: Record<string, Details> = {
   "cycle-developpement": {
@@ -13,11 +12,11 @@ export const DETAILS: Record<string, Details> = {
       { title: "Qui vérifie, qui valide ?", text: "L’équipe technique vérifie : le résultat correspond à la spécification. Le métier valide, souvent pendant la recette (user acceptance testing) : le résultat lui sert vraiment. Un logiciel peut réussir l’une et échouer à l’autre, quand la spécification elle-même était fausse." },
       { title: "Des points de passage", text: "Entre deux étapes, un point de passage (security gate) pose des questions fermées : les menaces sont-elles traitées, les défauts graves corrigés, l’archive prévue ? Les critères sont écrits d’avance. Sinon, la veille de la livraison, on négocie au lieu de contrôler." },
       { title: "Des noms qui varient", text: "Les listes d’examen comptent cinq, sept ou dix étapes selon les auteurs. L’ordre, lui, bouge peu. La SP 800-64 du NIST en comptait cinq : elle est retirée depuis mai 2019. Le SSDF n’impose aucun découpage : ses pratiques se placent dans le cycle que vous avez déjà." },
-      { title: "La donnée a aussi son cycle", text: "Dès les besoins, on décide quelles données collecter, combien de temps les garder et comment les effacer. Une date de suppression qui n’est pas prévue dans le modèle de données coûte cher à ajouter ensuite. C’est aussi le principe de protection des données dès la conception, dans le RGPD." },
+      { title: "La donnée a aussi son cycle", text: "Dès les besoins, on décide quelles données collecter, combien de temps les garder et comment les effacer. Une date de suppression qui n’est pas prévue dans le modèle de données coûte cher à ajouter ensuite. C’est la vie privée dès la conception (privacy by design). HIPAA va dans le même sens avec le minimum nécessaire (minimum necessary)." },
       { title: "Ce qui reste après les essais", text: "Au moment de livrer, on cherche les restes du chantier : comptes de test, messages d’erreur bavards, options de débogage, portes ajoutées pour gagner du temps. Un raccourci oublié par un développeur s’appelle une trappe de maintenance (maintenance hook)." },
     ],
     specimen: { title: "Une seule exigence, suivie d’un bout à l’autre", lines: [
-      { code: "EX-12  Besoins      Un adhérent ne lit que son propre dossier.", note: "Une phrase, un sujet, un résultat observable. Elle vient de l’analyse de risque et du RGPD." },
+      { code: "EX-12  Besoins      Un adhérent ne lit que son propre dossier.", note: "Une phrase, un sujet, un résultat observable. Elle vient de l’analyse de risque et de HIPAA." },
       { code: "EX-12  Conception   Menace M-04 : changer le numéro dans l'adresse", note: "La modélisation des menaces a trouvé comment on tricherait. L’exigence a maintenant un adversaire." },
       { code: "EX-12  Code         dossiers.ts : contrôle du propriétaire, côté serveur", note: "Le contrôle est à un seul endroit, là où l’utilisateur ne peut pas le modifier." },
       { code: "EX-12  Essais       T-31 : l'adhérent A demande le dossier de B, réponse 403", note: "Le test essaie ce qui doit être interdit. Il est rejoué à chaque modification." },
@@ -28,7 +27,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { ...SSDF, why: "Les pratiques à placer dans votre cycle, sans imposer de méthode." },
       { name: "OWASP ASVS", url: "https://asvs.owasp.org/", why: "Des exigences de sécurité déjà rédigées pour être vérifiées. Version 5.0.0, de mai 2025." },
-      { ...CNIL_DEV, why: "En français : les précautions élémentaires, de la conception aux essais." },
+      { name: "CISA, Secure by Design", url: "https://www.cisa.gov/securebydesign", why: "L’idée portée par l’agence américaine : la sécurité est la charge du fabricant, dès le premier plan." },
     ],
   },
   "methodes-developpement": {
@@ -52,7 +51,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "Manifeste pour le développement agile", url: "https://agilemanifesto.org/iso/fr/manifesto.html", why: "Une page, en français : les quatre valeurs, avec les mots exacts." },
       { name: "Le guide Scrum", url: "https://scrumguides.org/scrum-guide.html", why: "La définition courte et officielle, écrite par ses créateurs." },
-      { name: "ANSSI, les essentiels du DevSecOps", url: "https://messervices.cyber.gouv.fr/guides/devsecops", why: "Les mesures à prendre en premier, en français." },
+      { name: "NIST SP 800-204D", url: "https://csrc.nist.gov/pubs/sp/800/204/d/final", why: "Placer la sécurité de la chaîne logicielle dans un cycle DevSecOps, étape par étape." },
     ],
   },
   "maturite-logicielle": {
@@ -109,7 +108,7 @@ export const DETAILS: Record<string, Details> = {
       { title: "La non-régression s’entretient", text: "Chaque défaut corrigé laisse un test derrière lui : s’il revient, on le voit le jour même. Au fil des ans, ces tests deviennent la mémoire de l’application. Une équipe qui les désactive parce qu’ils sont lents perd cette mémoire sans s’en rendre compte." },
       { title: "Revenir en arrière, vraiment", text: "Remettre l’ancien programme est simple. Remettre l’ancienne base l’est moins, si la nouvelle version a déjà modifié ses colonnes. On prépare donc des changements de données que les deux versions savent lire, et l’on essaie le retour arrière avant d’en avoir besoin." },
       { title: "L’urgence laisse des traces", text: "Pour un correctif d’urgence, une personne désignée approuve, même par téléphone. On corrige, on teste l’essentiel, on livre. Puis on régularise vite : demande écrite, relecture, tests complets, report dans la branche principale. Sinon, la livraison suivante efface le correctif." },
-      { title: "La loi parle aussi de maintenance", text: "En Europe, le règlement sur la cyberrésilience (CRA) demande au fabricant de traiter les failles pendant au moins cinq ans, sauf usage prévu plus court. Le signalement des failles activement exploitées est obligatoire depuis septembre 2026. Le reste s’applique en décembre 2027." },
+      { title: "Qui corrige, et jusqu’à quand ?", text: "Le SSDF du NIST range ce travail dans le groupe RV : repérer les failles, les traiter selon le risque, en chercher la cause. Publiez la date de fin de support, et une adresse pour signaler une faille. Le contrat la rend exigible. Pour un dispositif médical connecté, la loi américaine impose un plan de suivi et des correctifs (FD&C Act, section 524B)." },
       { title: "Un retrait se planifie", text: "Qui l’utilise encore ? Quelles applications lui parlent ? Quelles données garder, et combien de temps ? On prévient, on coupe d’abord sans détruire, on attend, puis on retire. L’application oubliée sur un serveur que personne ne corrige est une porte d’entrée classique." },
     ],
     specimen: { title: "Une fiche de changement, du besoin à la clôture", lines: [
@@ -124,8 +123,8 @@ export const DETAILS: Record<string, Details> = {
     ] },
     further: [
       { name: "NIST SP 800-128", url: "https://csrc.nist.gov/pubs/sp/800/128/upd1/final", why: "La gestion de configuration vue par la sécurité : référence, changement, analyse d’impact." },
-      { name: "Règlement (UE) 2024/2847, cyberrésilience", url: "https://eur-lex.europa.eu/eli/reg/2024/2847/oj/fra", why: "Le texte en français : période d’assistance, signalement, traitement des vulnérabilités." },
-      { name: "DORA, travailler par petits lots", url: "https://dora.dev/capabilities/working-in-small-batches/", why: "Pourquoi un petit changement est plus facile à relire, à tester et à annuler." },
+      { name: "NIST SP 800-218 (SSDF), version 1.1", url: "https://csrc.nist.gov/pubs/sp/800/218/final", why: "Le groupe RV : repérer une faille, la traiter, puis empêcher qu’elle revienne." },
+      { name: "DevOps Research and Assessment, travailler par petits lots", url: "https://dora.dev/capabilities/working-in-small-batches/", why: "Pourquoi un petit changement est plus facile à relire, à tester et à annuler." },
     ],
   },
   ...DETAILS_END,

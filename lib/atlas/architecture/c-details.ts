@@ -6,8 +6,7 @@ import type { Details } from "../types";
  */
 
 const NIST_KEYS = { name: "NIST SP 800-57 Partie 1, Rev. 5", url: "https://csrc.nist.gov/pubs/sp/800/57/pt1/r5/final" };
-const ANSSI_CRYPTO = { name: "ANSSI, Mécanismes cryptographiques", url: "https://messervices.cyber.gouv.fr/guides/mecanismes-cryptographiques" };
-const CNIL_CRYPTO = { name: "CNIL, Chiffrement, hachage, signature", url: "https://www.cnil.fr/fr/securite-chiffrement-hachage-signature" };
+const CCCS_CRYPTO = { name: "Centre canadien, algorithmes cryptographiques (ITSP.40.111)", url: "https://www.cyber.gc.ca/fr/orientation/algorithmes-cryptographiques-linformation-non-classifie-protege-protege-b-itsp40111" };
 
 export const DETAILS: Record<string, Details> = {
   "chiffrement-symetrique": {
@@ -17,7 +16,7 @@ export const DETAILS: Record<string, Details> = {
       { title: "Pourquoi 3DES s’en va", text: "Trois clés de 56 bits font 168 bits, mais une attaque par rencontre au milieu ramène la force à 112 bits environ. Surtout, ses blocs de 64 bits donnent des collisions après quelques dizaines de gigaoctets sous une même clé. L’attaque Sweet32 (2016) en a tiré des cookies de session." },
       { title: "Une clé pour chiffrer la clé", text: "Une base chiffrée emploie en général une clé de données (DEK), elle-même chiffrée par une clé maîtresse (KEK) gardée dans un HSM ou un service de gestion de clés. Renouveler la KEK ne demande de rechiffrer que de petites clés, pas des téraoctets." },
       { title: "Le départ d’une personne", text: "En symétrique, un départ oblige à changer toutes les clés que la personne connaissait : n − 1 clés par paire, ou la clé de groupe entière. Un centre de distribution (KDC), comme celui de Kerberos, ramène le besoin à une clé de longue durée par personne." },
-      { title: "128 ou 256 bits ?", text: "L’ANSSI fixe un minimum de 128 bits, et recommande au moins 192 bits quand on veut résister aussi à un ordinateur quantique. En pratique on prend alors AES-256. Le surcoût, 14 tours au lieu de 10, est peu visible quand le processeur a des instructions AES." },
+      { title: "128 ou 256 bits ?", text: "Le NIST admet les deux. Même face à un ordinateur quantique, il juge qu’AES-128 devrait tenir encore longtemps. Beaucoup d’équipes prennent quand même AES-256, pour des secrets de longue durée. À l’examen, c’est la réponse face à Grover : doubler la clé. Le surcoût, 14 tours au lieu de 10, est peu visible quand le processeur a des instructions AES." },
     ],
     specimen: { title: "Un fichier chiffré en ligne de commande, option par option", lines: [
       { code: "openssl enc -aes-256-cbc \\", note: "L’algorithme, la longueur de clé, le mode. Cette commande ne propose pas GCM : l’intégrité doit être assurée à part." },
@@ -29,7 +28,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "NIST FIPS 197", url: "https://csrc.nist.gov/pubs/fips/197/final", why: "La norme AES : les tours, les tables, des exemples pas à pas." },
       { name: "RFC 8439", url: "https://www.rfc-editor.org/rfc/rfc8439", why: "ChaCha20 et Poly1305, expliqués avec des valeurs de test." },
-      { name: "CNIL, les grands principes de la cryptologie", url: "https://www.cnil.fr/fr/cybersecurite/comprendre-les-grands-principes-de-la-cryptologie-et-du-chiffrement", why: "Une introduction en français, claire et courte." },
+      { ...CCCS_CRYPTO, why: "En français : les algorithmes et les longueurs de clé recommandés au gouvernement canadien, d’après les normes du NIST." },
     ],
   },
   "modes-chiffrement": {
@@ -52,7 +51,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "NIST SP 800-38D", url: "https://csrc.nist.gov/pubs/sp/800/38/d/final", why: "GCM : la construction du nonce et les limites par clé." },
       { name: "NIST SP 800-38A Rev. 1 (projet)", url: "https://csrc.nist.gov/pubs/sp/800/38/a/r1/ipd", why: "ECB, CBC, CTR et les autres, avec les raisons du retrait d’ECB." },
-      { ...ANSSI_CRYPTO, why: "Deux guides français : les règles à suivre, et une liste de mécanismes à l’état de l’art." },
+      { ...CCCS_CRYPTO, why: "En français : les modes admis avec AES, pour cacher seulement ou pour cacher et authentifier." },
     ],
   },
   "chiffrement-asymetrique": {
@@ -64,7 +63,7 @@ export const DETAILS: Record<string, Details> = {
       { title: "La question que la clé publique ne règle pas", text: "Une clé publique n’est pas secrète, mais il faut savoir à qui elle est. Si l’intrus glisse la sienne à la place de celle d’Awa, Koffi chiffre pour l’intrus. C’est le rôle des certificats, ou d’une empreinte de clé comparée par un autre canal." },
     ],
     specimen: { title: "Le tableau des tailles équivalentes, selon le NIST", lines: [
-      { code: "112 bits | RSA 2048  | courbe 224", note: "Le minimum encore admis par le NIST. L’ANSSI accepte RSA 2048 jusqu’à la fin de 2030, pas au-delà." },
+      { code: "112 bits | RSA 2048  | courbe 224", note: "Le minimum encore admis par le NIST. RSA, à toute taille, sera déprécié après 2030, puis exclu de ses normes après 2035." },
       { code: "128 bits | RSA 3072  | courbe 256", note: "Le niveau d’AES-128. P-256 et X25519 se placent ici." },
       { code: "192 bits | RSA 7680  | courbe 384", note: "RSA devient lourd : le calcul avec la clé privée ralentit très vite quand la clé grandit." },
       { code: "256 bits | RSA 15360 | courbe 512", note: "Le niveau d’AES-256. À cette taille, RSA est trop lent pour l’usage courant : on passe aux courbes." },
@@ -73,7 +72,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { ...NIST_KEYS, why: "Le tableau 2 donne les tailles équivalentes, le tableau 4 les dates." },
       { name: "RFC 8017, PKCS #1", url: "https://www.rfc-editor.org/rfc/rfc8017", why: "RSA avec OAEP et PSS, et ce qu’il reste de l’ancien bourrage." },
-      { ...CNIL_CRYPTO, why: "Les algorithmes et les tailles recommandés pour protéger des données personnelles." },
+      { ...CCCS_CRYPTO, why: "En français : les tailles minimales de RSA et des courbes, et la date où elles devraient monter." },
     ],
   },
   "echange-cles": {
@@ -93,7 +92,7 @@ export const DETAILS: Record<string, Details> = {
       { code: "Intrus : 47, 5, 40, 27", note: "Tout ce qui a circulé. Pour avoir 34, il lui manque 9 ou 14, donc un logarithme discret à calculer." },
     ] },
     further: [
-      { name: "ANSSI, Recommandations relatives à TLS", url: "https://messervices.cyber.gouv.fr/guides/recommandations-de-securite-relatives-tls", why: "En français : la confidentialité persistante, pourquoi préférer ECDHE, quels groupes garder. Le guide date de 2020." },
+      { name: "Centre canadien, protocoles réseau (ITSP.40.062)", url: "https://www.cyber.gc.ca/fr/orientation/conseils-sur-la-configuration-securisee-des-protocoles-reseau-itsp40062", why: "En français : les versions de TLS, les suites avec ECDHE et les groupes à garder." },
       { name: "RFC 9846, TLS 1.3", url: "https://www.rfc-editor.org/rfc/rfc9846", why: "La version en vigueur de TLS 1.3 depuis juillet 2026, à la place de la RFC 8446 : l’échange, sa signature, la dérivation des clés." },
       { name: "Logjam, weakdh.org", url: "https://weakdh.org/", why: "Ce qui arrive quand les groupes sont trop petits ou trop partagés." },
     ],
@@ -107,16 +106,16 @@ export const DETAILS: Record<string, Details> = {
       { title: "SHA-3 n’est pas SHA-2 en mieux", text: "SHA-3 repose sur Keccak, une construction en éponge, sans parenté avec SHA-2. Il n’a pas remplacé SHA-2, qui reste solide : il offre une autre voie si une faiblesse apparaissait. SHAKE128 et SHAKE256, de la même famille, donnent une sortie de la longueur voulue." },
     ],
     specimen: { title: "Un ordre de virement, avant et après une retouche", lines: [
-      { code: "$ sha256sum ordre.txt", note: "« Virement de 100 euros a la clinique » : un fichier de 35 octets, sans retour à la ligne." },
-      { code: "62ce13fbe3dc680d8275a0173b409b908edfd15817d03418a7300e59a67cffff  ordre.txt", note: "64 caractères hexadécimaux, soit 256 bits. Un fichier d’un téraoctet donnerait la même longueur." },
-      { code: "da91d94f22c566237cf2b6df444dc369c0f9944f62637ed747f6f3030f619d7d  ordre-900.txt", note: "Le même texte avec 900 au lieu de 100. Rien n’indique que les deux fichiers se ressemblent." },
+      { code: "$ sha256sum ordre.txt", note: "« Virement de 100 dollars a la clinique » : un fichier de 37 octets, sans retour à la ligne." },
+      { code: "7751c5067cac945cfed536905fc282429fb61bce81f52d44caffea9e56110a27  ordre.txt", note: "64 caractères hexadécimaux, soit 256 bits. Un fichier d’un téraoctet donnerait la même longueur." },
+      { code: "e71638d9e0f6e2afbed03b11b81513d6d4e596c54501421f6efddb389f2c0801  ordre-900.txt", note: "Le même texte avec 900 au lieu de 100. Rien n’indique que les deux fichiers se ressemblent." },
       { code: "$ openssl dgst -sha256 -hmac \"$CLE\" ordre.txt", note: "Le même fichier, avec une clé partagée (ici, le texte « cle-partagee »). Attention : écrite ainsi, la clé est visible dans la liste des processus." },
-      { code: "HMAC-SHA2-256(ordre.txt)= 20b90a5edb4e2a428651f4b178cbee8f5f92a96ce2b01c747b9e1808793cdd2f", note: "Celui qui retouche l’ordre sans connaître la clé ne peut pas recalculer ce code." },
+      { code: "HMAC-SHA2-256(ordre.txt)= f2cc70e0e679aadc97032b1d5d219082fdb29adbcbba45fd0e38f3ef8116d664", note: "Celui qui retouche l’ordre sans connaître la clé ne peut pas recalculer ce code." },
     ] },
     further: [
       { name: "NIST, Hash Functions", url: "https://csrc.nist.gov/projects/hash-functions", why: "Le tableau des résistances de chaque fonction, et la fin de SHA-1." },
       { name: "CWI, la première collision SHA-1", url: "https://www.cwi.nl/en/news/cwi-and-google-announce-first-collision-for-industry-security-standard-sha-1/", why: "L’annonce de 2017 par ses auteurs : deux PDF différents, une seule empreinte. En anglais." },
-      { ...CNIL_CRYPTO, why: "Ce que la CNIL recommande, et l’erreur qui consiste à croire qu’une empreinte cache une donnée." },
+      { ...CCCS_CRYPTO, why: "En français : les fonctions recommandées (SHA-2, SHA-3), et SHA-1 qui ne l’est plus." },
     ],
   },
   "signature-numerique": {
@@ -124,7 +123,7 @@ export const DETAILS: Record<string, Details> = {
       { title: "« Chiffrer avec la clé privée » : une image", text: "On lit souvent que signer, c’est chiffrer l’empreinte avec la clé privée. L’image vaut à peu près pour RSA, et l’examen peut l’employer. Avec ECDSA ou Ed25519, rien n’est chiffré : un calcul produit la signature, un autre répond vrai ou faux." },
       { title: "Le nombre qui peut tout perdre", text: "ECDSA utilise un nombre secret à chaque signature. S’il ressert, ou s’il se devine, la clé privée se calcule. RFC 6979 le tire du message et de la clé au lieu du hasard. Ed25519 fait de même par construction." },
       { title: "La non-répudiation demande plus qu’un calcul", text: "Il faut un certificat qui rattache la clé à la personne, une clé qu’elle est seule à contrôler, et une date. Un horodatage signé (RFC 3161) montre que la signature existait avant la révocation du certificat. Sans cela, l’auteur dira que sa clé avait été volée." },
-      { title: "La valeur devant un juge", text: "En Europe, le règlement eIDAS distingue la signature simple, avancée et qualifiée. La qualifiée demande un certificat qualifié et un dispositif de création qualifié. Elle a le même effet juridique qu’une signature manuscrite. Une image de paraphe collée dans un PDF n’est pas une signature numérique." },
+      { title: "La valeur devant un juge", text: "Aux États-Unis, l’ESIGN Act (fédéral) et l’UETA (presque tous les États) posent la même règle : une signature ne perd pas sa valeur du seul fait d’être électronique. Un simple clic peut donc engager. Sa force de preuve est une autre question : c’est là que la signature numérique aide. Au Québec, la loi demande un lien maintenu entre la personne et un document intègre (LCCJTI, art. 39)." },
       { title: "Signer du code", text: "Une signature dit qui a publié un programme et qu’il n’a pas été retouché depuis. Elle ne dit pas qu’il est sain. Si la chaîne de fabrication est compromise avant l’étape de signature, le programme piégé est signé, lui aussi." },
     ],
     specimen: { title: "Signer, publier, vérifier", lines: [
@@ -138,7 +137,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "NIST FIPS 186-5", url: "https://csrc.nist.gov/pubs/fips/186-5/final", why: "La norme américaine : RSA, ECDSA, EdDSA, et DSA qui n’y est plus admis pour signer." },
       { name: "RFC 6979", url: "https://www.rfc-editor.org/rfc/rfc6979", why: "Comment éviter le nombre aléatoire dangereux d’ECDSA." },
-      { ...CNIL_CRYPTO, why: "Hachage, signature et chiffrement : ce que chacun garantit, en français." },
+      { name: "ESIGN Act, 15 USC 7001", url: "https://www.law.cornell.edu/uscode/text/15/7001", why: "La règle fédérale : ni la signature ni le contrat ne sont écartés parce qu’ils sont électroniques." },
     ],
   },
   pki: {
@@ -151,7 +150,7 @@ export const DETAILS: Record<string, Details> = {
       { title: "Automatiser, puis surveiller", text: "ACME (RFC 8555) demande, prouve et renouvelle sans main humaine. À 47 jours, on renouvelle à peu près chaque mois. Gardez un inventaire et une alerte indépendante sur la date : quand l’automate échoue en silence, c’est le site qui l’annonce." },
     ],
     specimen: { title: "Un certificat de site, champ par champ", lines: [
-      { code: "Issuer: C=FR, O=Exemple AC, CN=Exemple AC TLS 2", note: "L’autorité intermédiaire qui signe. Le navigateur remonte d’elle à une racine qu’il connaît déjà." },
+      { code: "Issuer: C=US, O=Exemple AC, CN=Exemple AC TLS 2", note: "L’autorité intermédiaire qui signe. Le navigateur remonte d’elle à une racine qu’il connaît déjà." },
       { code: "Not Before: Nov  2 00:00:00 2026 GMT", note: "Pas valable avant. Une horloge de poste déréglée suffit à faire échouer ce contrôle." },
       { code: "Not After : May 20 23:59:59 2027 GMT", note: "200 jours exactement : le maximum pour un certificat public émis en novembre 2026." },
       { code: "X509v3 Subject Alternative Name: DNS:www.tamarin.example", note: "Les noms couverts. C’est ce champ que les navigateurs comparent, plus le CN." },
@@ -161,7 +160,7 @@ export const DETAILS: Record<string, Details> = {
     ] },
     further: [
       { name: "CA/Browser Forum, Baseline Requirements", url: "https://cabforum.org/working-groups/server/baseline-requirements/requirements/", why: "Les règles en vigueur : durées, délais de révocation, contrôles. Le calendrier est en section 6.3.2." },
-      { name: "ANSSI, Gestion des certificats avec ACME", url: "https://messervices.cyber.gouv.fr/guides/automatisation-de-la-gestion-des-certificats-avec-acme", why: "Automatiser sans ouvrir une nouvelle porte, en français." },
+      { name: "Let’s Encrypt, guide d’intégration", url: "https://letsencrypt.org/fr/docs/integration-guide/", why: "En français : automatiser les certificats avec ACME, quand renouveler, où garder la clé." },
       { name: "RFC 5280", url: "https://www.rfc-editor.org/rfc/rfc5280", why: "Le format X.509 et la façon de valider une chaîne." },
     ],
   },
@@ -186,7 +185,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { ...NIST_KEYS, why: "La référence à connaître pour l’examen : états, durées d’usage, sauvegarde, destruction." },
       { name: "OWASP, Key Management Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/Key_Management_Cheat_Sheet.html", why: "Les mêmes principes, traduits en gestes pour une application." },
-      { name: "ANSSI, Infrastructure de gestion de clés", url: "https://messervices.cyber.gouv.fr/guides/infrastructure-de-gestion-de-cles-igc", why: "L’essentiel en français pour protéger les clés d’une autorité." },
+      { name: "NIST SP 800-130", url: "https://csrc.nist.gov/pubs/sp/800/130/final", why: "Tout ce qu’un système de gestion de clés doit prévoir, sujet par sujet. Utile pour rédiger un cahier des charges." },
     ],
   },
   "cryptographie-quantique": {
@@ -194,9 +193,9 @@ export const DETAILS: Record<string, Details> = {
       { title: "Le calendrier du NIST", text: "NIST IR 8547, publié en octobre 2026 : RSA, Diffie-Hellman et les courbes seront dépréciés après 2030, puis exclus de ses normes après 2035. L’administration américaine va plus vite pour ses systèmes les plus sensibles : fin 2030 pour l’échange de clés, fin 2031 pour la signature. Deux algorithmes sont encore en cours de normalisation : FN-DSA (tiré de Falcon, futur FIPS 206) et HQC." },
       { title: "Êtes-vous déjà en retard ?", text: "Additionnez la durée du secret et la durée de la migration. Si le total dépasse le temps qui reste avant une machine capable, il est déjà trop tard pour une partie des données. C’est l’inégalité de Mosca. Personne ne connaît la date : on agit donc sur les deux premiers nombres." },
       { title: "Tout devient plus lourd", text: "Une clé publique X25519 fait 32 octets. Avec ML-KEM-768 : 1 184 octets, puis 1 088 pour la réponse. Une signature Ed25519 fait 64 octets, une signature ML-DSA-65 en fait 3 309. Les chaînes de certificats et les petits appareils sont les premiers à le sentir." },
-      { title: "L’hybride", text: "On combine un échange classique et ML-KEM : la session tient tant que l’un des deux tient. TLS 1.3 le permet avec X25519MLKEM768 (RFC 10024). L’ANSSI recommande cette hybridation, et la laisse facultative pour les signatures fondées sur le hachage, comme SLH-DSA." },
-      { title: "Grover, en pratique", text: "En théorie, Grover ramène 2^128 essais à 2^64 étapes. Mais ces étapes s’enchaînent et se répartissent mal entre plusieurs machines. AES-128 est donc présumé tenir assez longtemps. L’ANSSI recommande quand même au moins 192 bits quand la résistance quantique est visée." },
-      { title: "La place de QKD", text: "La distribution quantique de clés repère l’écoute grâce à la physique. Elle demande une liaison dédiée, une distance limitée, souvent des relais de confiance, et une authentification classique. L’ANSSI y voit un complément pour quelques liaisons, et préfère de loin la cryptographie post-quantique." },
+      { title: "L’hybride", text: "On combine un échange classique et ML-KEM : la session tient tant que l’un des deux tient. TLS 1.3 le permet avec X25519MLKEM768 (RFC 10024). Le NIST l’accepte sans l’imposer : c’est une étape, plus complexe à gérer, avant le tout post-quantique." },
+      { title: "Grover, en pratique", text: "En théorie, Grover ramène 2^128 essais à 2^64 étapes. Mais ces étapes s’enchaînent et se répartissent mal entre plusieurs machines. AES-128 est donc présumé tenir assez longtemps. À l’examen, la parade attendue reste une clé plus longue : AES-256." },
+      { title: "La place de QKD", text: "La distribution quantique de clés repère l’écoute grâce à la physique. Elle demande une liaison dédiée, une distance limitée, souvent des relais de confiance, et une authentification classique. Sa robustesse est difficile à évaluer, note le Centre canadien. Pour presque tous, la réponse est la cryptographie post-quantique." },
     ],
     specimen: { title: "Vérifier qu’un site négocie déjà l’hybride", lines: [
       { code: "openssl s_client -connect www.tamarin.example:443 </dev/null", note: "Une connexion TLS à la main. OpenSSL propose l’échange hybride depuis la version 3.5." },
@@ -207,7 +206,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "NIST IR 8547", url: "https://csrc.nist.gov/pubs/ir/8547/final", why: "La transition, algorithme par algorithme, avec les dates." },
       { name: "NIST FIPS 203", url: "https://csrc.nist.gov/pubs/fips/203/final", why: "ML-KEM, la norme à connaître en premier." },
-      { name: "ANSSI, migration vers la cryptographie post-quantique", url: "https://messervices.cyber.gouv.fr/guides/avis-de-lanssi-sur-la-migration-vers-la-cryptographie-post-quantique-0", why: "La position française : hybridation, algorithmes, niveaux." },
+      { name: "Centre canadien, feuille de route post-quantique (ITSM.40.001)", url: "https://www.cyber.gc.ca/fr/orientation/feuille-route-migration-vers-cryptographie-post-quantique-sein-gouvernement-canada-itsm40001", why: "En français : inventaire, plan, puis migration. Systèmes prioritaires fin 2031, les autres fin 2035." },
     ],
   },
   "attaques-chiffre": {
@@ -227,7 +226,7 @@ export const DETAILS: Record<string, Details> = {
       { code: "31876", note: "Des dizaines de milliers de demandes pour un seul jeton. Une limite par adresse et une alerte auraient suffi à le voir." },
     ] },
     further: [
-      { ...ANSSI_CRYPTO, why: "Le guide de sélection signale les erreurs de réalisation relevées dans de vrais produits." },
+      { name: "OWASP, Cryptographic Storage Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html", why: "Les choix qui évitent ces erreurs dans une application : algorithme, mode, aléa, clés." },
       { name: "Cryptopals", url: "https://cryptopals.com/", why: "Des exercices gratuits, en anglais, pour casser soi-même ECB, CBC et RSA mal employés." },
       { name: "The ROBOT Attack", url: "https://robotattack.org/", why: "Une attaque à chiffré choisi de 1998, retrouvée sur de grands sites en 2017." },
     ],
@@ -252,7 +251,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "The Marvin Attack", url: "https://people.redhat.com/~hkario/marvin/", why: "Une fuite de temps moderne, expliquée avec ses mesures et ses parades." },
       { name: "MITRE CWE-208", url: "https://cwe.mitre.org/data/definitions/208.html", why: "La faiblesse « écart de temps observable », avec des exemples de code." },
-      { ...ANSSI_CRYPTO, why: "Des notes de réalisation pour les développeurs et les évaluateurs, en français." },
+      { name: "NIST FIPS 140-3", url: "https://csrc.nist.gov/pubs/fips/140-3/final", why: "La norme des modules cryptographiques. Elle prend en compte les attaques non invasives, comme la mesure du courant." },
     ],
   },
   "homme-milieu": {
@@ -275,7 +274,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "MITRE ATT&CK, T1557", url: "https://attack.mitre.org/techniques/T1557/", why: "Les techniques observées, les groupes qui s’en servent et les parades." },
       { name: "RFC 6797, HSTS", url: "https://www.rfc-editor.org/rfc/rfc6797", why: "L’en-tête, ses menaces visées et ses limites." },
-      { name: "ANSSI, Recommandations relatives à TLS", url: "https://messervices.cyber.gouv.fr/guides/recommandations-de-securite-relatives-tls", why: "Quelles versions et quels réglages garder, en français." },
+      { name: "Centre canadien, protocoles réseau (ITSP.40.062)", url: "https://www.cyber.gc.ca/fr/orientation/conseils-sur-la-configuration-securisee-des-protocoles-reseau-itsp40062", why: "En français : quelles versions et quels réglages de TLS garder." },
     ],
   },
   rancongiciel: {
@@ -284,8 +283,8 @@ export const DETAILS: Record<string, Details> = {
       { title: "Un métier à plusieurs", text: "Ceux qui écrivent le programme ne sont pas toujours ceux qui attaquent. En ransomware as a service, des affiliés le louent et reversent une part. D’autres vendent des accès déjà ouverts. Un accès volé peut donc dormir avant de servir : le trouver à temps évite la suite." },
       { title: "Une copie que l’administrateur ne peut pas effacer", text: "L’attaquant finit souvent administrateur du domaine. Les sauvegardes doivent donc échapper à ce compte : autre annuaire, autres identifiants, support hors ligne ou verrouillé contre l’effacement pendant une durée fixe. Et l’on s’entraîne à restaurer, en chronométrant." },
       { title: "Restaurer sans ramener l’intrus", text: "La sauvegarde de la veille contient peut-être déjà la porte dérobée. On cherche la date d’entrée, on repart de systèmes sains, on remet l’annuaire d’abord, on change les secrets, puis on ramène les données dans l’ordre fixé par l’analyse d’impact." },
-      { title: "Payer : ce que la direction doit savoir", text: "La clé reçue peut être lente ou abîmer des fichiers. Le groupe peut être sous sanctions. En France, l’assurance cyber d’un professionnel ne verse rien sans une plainte déposée au plus tard 72 heures après avoir connu l’attaque (Code des assurances, L. 12-10-1). Rançon payée ou non : cela vaut pour toutes les pertes." },
-      { title: "Une violation de données, aussi", text: "Des données personnelles illisibles ou copiées forment une violation au sens du RGPD. La CNIL est prévenue sous 72 heures s’il y a un risque pour les personnes, et les personnes elles-mêmes si le risque est élevé. Une perte de disponibilité compte, même sans vol." },
+      { title: "Payer : ce que la direction doit savoir", text: "La clé reçue peut être lente ou abîmer des fichiers. Si le groupe est sous sanctions, l’OFAC peut punir le paiement, même fait sans le savoir (strict liability). Signaler vite l’attaque au FBI (IC3) ou à CISA, et coopérer, joue en votre faveur. Prévenez aussi l’assureur, comme le contrat le demande. Un assureur sous licence à New York déclare en plus tout paiement sous 24 heures (NYDFS)." },
+      { title: "Une violation de données, aussi", text: "Des données de santé chiffrées par l’attaquant sont présumées violées, sauf si une analyse des risques montre une faible probabilité de compromission (HIPAA). La mutuelle prévient alors les personnes au plus tard 60 jours après la découverte, et le HHS. Au Québec, si le risque de préjudice est sérieux, elle avise la CAI et les personnes avec diligence." },
     ],
     specimen: { title: "Les heures d’avant, dans les journaux Windows et réseau", lines: [
       { code: "Ven 23:41  4624  type=10  svc-vpn  203.0.113.50", note: "Ouverture de session à distance (type 10, bureau à distance) par un compte de service, depuis Internet. Ce compte ne devrait jamais ouvrir de bureau." },
@@ -296,7 +295,7 @@ export const DETAILS: Record<string, Details> = {
       { code: "Sam 03:09  1102  journal de sécurité effacé", note: "L’effacement laisse lui-même une trace. Les copies envoyées au SIEM, elles, sont intactes." },
     ] },
     further: [
-      { name: "ANSSI, Attaques par rançongiciels, tous concernés", url: "https://messervices.cyber.gouv.fr/guides/attaques-par-rancongiciels-tous-concernes", why: "Prévenir, puis réagir, avec les témoignages de trois victimes." },
+      { name: "CISA, StopRansomware", url: "https://www.cisa.gov/stopransomware", why: "Le guide américain, la liste de réaction et l’endroit où signaler une attaque." },
       { name: "NIST IR 8374 Rev. 1", url: "https://csrc.nist.gov/pubs/ir/8374/r1/final", why: "Le risque de rançongiciel rangé selon le cadre CSF, version de juin 2026." },
       { name: "No More Ransom", url: "https://www.nomoreransom.org/fr/index.html", why: "Reconnaître une famille et chercher un outil de déchiffrement gratuit." },
     ],
@@ -321,7 +320,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "CISA, catalogue KEV", url: "https://www.cisa.gov/known-exploited-vulnerabilities-catalog", why: "La liste à jour, téléchargeable, et les critères pour y entrer." },
       { name: "CISA, BOD 26-04", url: "https://www.cisa.gov/news-events/directives/bod-26-04-prioritizing-security-updates-based-risk", why: "Le tableau des délais, à adapter à votre organisation." },
-      { name: "CERT-FR, alertes de sécurité", url: "https://cert.cyber.gouv.fr/alerte/", why: "Les failles exploitées et les contournements, en français." },
+      { name: "Centre canadien, alertes et avis", url: "https://www.cyber.gc.ca/fr/alertes-avis", why: "Les failles exploitées et les correctifs à poser, en français." },
     ],
   },
 };

@@ -1,5 +1,5 @@
 import type { Details } from "../types";
-import { DETAILS_LIAISONS, guide, nist, rfc } from "./c-details-liaisons";
+import { DETAILS_LIAISONS, nist, rfc } from "./c-details-liaisons";
 
 /** Domain 4, "Allons dans les détails". Room: equipements (the other room is in c-details-liaisons.ts). */
 
@@ -24,7 +24,6 @@ export const DETAILS: Record<string, Details> = {
       { code: " no cdp enable", note: "Le port n’annonce plus son modèle ni sa version à qui écoute. À vérifier d’abord avec les téléphones, qui s’en servent parfois." },
     ] },
     further: [
-      { ...guide("sécurisation d’un commutateur de desserte", "recommandations-pour-la-securisation-dun-commutateur-de-desserte"), why: "Les réglages d’un commutateur d’étage, expliqués un par un, avec les commandes." },
       { name: "CISA, durcir une infrastructure de communication", url: "https://www.cisa.gov/resources-tools/resources/enhanced-visibility-and-hardening-guidance-communications-infrastructure", why: "Surveiller, segmenter et administrer routeurs et commutateurs, après des intrusions chez des opérateurs." },
       { ...rfc(1812, "exigences pour un routeur IPv4"), why: "Ce qu’un routeur doit faire, et ne pas faire, avec une diffusion ou un TTL épuisé." },
     ],
@@ -48,7 +47,6 @@ export const DETAILS: Record<string, Details> = {
       { code: "limit rate 10/second log prefix \"fin-chaine \"", note: "Ce qui n’a correspondu à rien est noté, dix lignes par seconde au plus. Sans verdict, le paquet arrive ensuite à « policy drop »." },
     ] },
     further: [
-      { ...guide("politique de filtrage d’un pare-feu", "definition-dune-politique-de-pare-feu"), why: "Comment organiser et ordonner les règles, section par section." },
       { ...nist("800-41 Rev. 1", "800/41/r1"), why: "Les familles de pare-feu et la politique de refus par défaut." },
       { name: "Netfilter, manuel de nftables", url: "https://www.netfilter.org/projects/nftables/manpage.html", why: "La syntaxe et l’ordre d’évaluation de l’outil libre montré ici : chaînes, états, verdicts, journal." },
     ],
@@ -73,7 +71,6 @@ export const DETAILS: Record<string, Details> = {
       { code: "Session-Timeout = 28800", note: "Au bout de huit heures, la session expire. Avec Termination-Action = RADIUS-Request, le poste est réauthentifié sans être coupé." },
     ] },
     further: [
-      { ...guide("déploiement du protocole 802.1X", "recommandations-de-deploiement-du-protocole-8021x"), why: "Le choix des méthodes EAP, le cas des imprimantes, les VLAN d’invités et de secours." },
       { ...rfc(5209, "évaluation des postes (NEA)"), why: "Le vocabulaire de la posture : ce que le poste déclare, qui juge, quand on revérifie." },
       { ...rfc(9190, "EAP-TLS avec TLS 1.3"), why: "La méthode à certificats dans sa version récente : le certificat du poste voyage chiffré, et la révocation doit pouvoir se vérifier." },
     ],
@@ -99,7 +96,7 @@ export const DETAILS: Record<string, Details> = {
     further: [
       { name: "Fiber Optic Association, la fibre", url: "https://www.thefoa.org/tech/ref/basic/fiber.html", why: "Cœurs, modes, atténuation et pertes par courbure, expliqués par une association de professionnels." },
       { name: "Fiber Optic Association, limites par réseau", url: "https://www.thefoa.org/tech/Linkspec.htm", why: "Les distances et les pertes admises pour chaque type d’Ethernet sur fibre. À 10 Gbit/s, ce tableau donne 450 m sur OM4, la norme 400 m." },
-      { ...guide("guide d’hygiène informatique", "guide-dhygiene-informatique"), why: "Quarante-deux mesures, dont le contrôle des accès aux locaux techniques et aux prises réseau." },
+      { ...nist("800-53 Rev. 5", "800/53/r5/upd1"), why: "Les contrôles PE-4 et PE-9 : protéger les câbles, les baies et l’alimentation." },
     ],
   },
   "protection-postes": {
@@ -107,8 +104,8 @@ export const DETAILS: Record<string, Details> = {
       { title: "Ce que protège le chiffrement du disque", text: "Avec le TPM seul, le disque s’ouvre au démarrage sans rien demander. Un voleur équipé peut alors viser la mémoire, ou le bus de certaines puces. Un code avant le démarrage ferme cette voie. En veille simple, les clés restent en mémoire : pour un poste sensible, on préfère la veille prolongée ou l’arrêt." },
       { title: "Empêcher de passer d’un poste à l’autre", text: "Deux postes de bureau ont rarement besoin de se parler. Bloquer entre eux le partage de fichiers (445) et le bureau à distance (3389) freine beaucoup un rançongiciel. Il faut aussi un mot de passe d’administrateur local différent sur chaque machine. Windows LAPS le crée, le renouvelle et le range dans l’annuaire." },
       { title: "La liste de ce qui a le droit de tourner", text: "La liste d’autorisation (allowlist) ne laisse démarrer que les programmes connus. Elle arrête aussi beaucoup de programmes malveillants encore inconnus, mais un outil permis peut être détourné. Elle demande de l’entretien : on commence par les postes qui changent peu, comme un guichet, et par un mode qui observe sans bloquer." },
-      { title: "Séparer le travail du personnel", text: "Un profil professionnel sur Android, des applications gérées sur iOS : le travail vit dans un espace chiffré, avec ses propres règles. La maison ne voit ni les photos ni les messages privés. Elle peut supprimer cet espace seul (selective wipe). C’est la base d’un BYOD acceptable, pour l’employé comme pour le juriste." },
-      { title: "Ce qu’une politique BYOD doit dire", text: "Modèles et versions acceptés, appareils débridés exclus. Qui dépanne et qui paie. À qui sont les données. Ce que la maison voit. Ce qui se passe à la perte, au départ, ou si une enquête réclame le téléphone. Une signature à l’entrée, une vérification à la sortie. En France, la vie privée du salarié borne ces règles." },
+      { title: "Séparer le travail du personnel", text: "Un profil professionnel sur Android, des applications gérées sur iOS : le travail vit dans un espace chiffré, avec ses propres règles. La maison ne voit ni les photos ni les messages privés. Elle peut supprimer cet espace seul (selective wipe). C’est la base d’un BYOD acceptable, pour l’employé comme pour la maison." },
+      { title: "Ce qu’une politique BYOD doit dire", text: "Modèles et versions acceptés, appareils débridés exclus. Qui dépanne et qui paie. À qui sont les données. Ce que la maison voit. Ce qui se passe à la perte, au départ, ou si une enquête réclame le téléphone. Une signature à l’entrée, une vérification à la sortie. Effacer tout l’appareil demande l’accord de son propriétaire : on l’obtient avant, pas le jour du départ." },
       { title: "L’effacement à distance arrive parfois trop tard", text: "L’ordre n’agit que si l’appareil se connecte. Un voleur averti coupe les ondes. L’effacement complète donc le chiffrement et le verrouillage, il ne les remplace pas. Sur un support chiffré, détruire la clé suffit et prend un instant : c’est l’effacement cryptographique (cryptographic erase)." },
     ],
     specimen: { title: "Contrôler et régler un poste Windows (PowerShell, en administrateur)", lines: [
@@ -120,8 +117,7 @@ export const DETAILS: Record<string, Details> = {
       { code: "Get-MpComputerStatus | Select-Object RealTimeProtectionEnabled, AntivirusSignatureAge", note: "La protection en temps réel, et l’âge des signatures en jours. Une valeur qui grandit dit que le poste ne se met plus à jour." },
     ] },
     further: [
-      { ...guide("hygiène numérique des téléphones mobiles", "hygiene-numerique-des-telephones-mobiles"), why: "Une fiche courte de 2025, à donner telle quelle aux utilisateurs." },
-      { name: "CNIL, BYOD : les bonnes pratiques", url: "https://www.cnil.fr/fr/byod-quelles-sont-les-bonnes-pratiques", why: "Ce qu’un employeur peut imposer ou voir sur un appareil personnel." },
+      { name: "Centre canadien pour la cybersécurité, appareils personnels (PAP)", url: "https://www.cyber.gc.ca/fr/orientation/securite-des-appareils-des-utilisateurs-finaux-pour-les-modeles-de-deploiement-prenez", why: "Le BYOD en français : politique, arrivée, départ, effacement avec accord." },
       { ...nist("800-124 Rev. 2", "800/124/r2"), why: "Choisir, déployer et gérer des appareils mobiles, du modèle de propriété jusqu’à la mise au rebut." },
     ],
   },

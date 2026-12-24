@@ -129,8 +129,8 @@ export function Climate() {
 type Fuel = "solid" | "liquid" | "live" | "metal" | "oil";
 type Agent = "water" | "powder" | "co2" | "room" | "wet" | "metal";
 type Verdict = ["ok" | "warn" | "bad", string];
-const FUELS: { id: Fuel; name: string; us: string; eu: string }[] = [
-  { id: "live", name: "Une baie sous tension", us: "C", eu: "sans classe" }, { id: "solid", name: "Des cartons", us: "A", eu: "A" }, { id: "liquid", name: "Un solvant", us: "B", eu: "B" }, { id: "metal", name: "Des copeaux de magnésium", us: "D", eu: "D" }, { id: "oil", name: "Une friteuse", us: "K", eu: "F" },
+const FUELS: { id: Fuel; name: string; us: string; kind: string }[] = [
+  { id: "live", name: "Une baie sous tension", us: "C", kind: "Sous tension" }, { id: "solid", name: "Des cartons", us: "A", kind: "Solides" }, { id: "liquid", name: "Un solvant", us: "B", kind: "Liquides et gaz" }, { id: "metal", name: "Des copeaux de magnésium", us: "D", kind: "Métaux" }, { id: "oil", name: "Une friteuse", us: "K", kind: "Huiles" },
 ];
 const AGENTS: { id: Agent; name: string; tint: string }[] = [
   { id: "water", name: "Eau", tint: "#5d9fc9" }, { id: "powder", name: "Poudre ABC", tint: "#d9c27a" }, { id: "co2", name: "CO2 portable", tint: "#9fb0bb" }, { id: "room", name: "Gaz inerte, salle entière", tint: "#b7a4d6" }, { id: "wet", name: "Agent pour huiles (wet chemical)", tint: "#8cc9a8" }, { id: "metal", name: "Poudre pour métaux", tint: "#8a7a66" },
@@ -217,10 +217,9 @@ function AgentScene({ fuel, agent, people, wait, tone }: { fuel: Fuel; agent: Ag
   const f = FUELS.find((x) => x.id === fuel)!, tint = AGENTS.find((x) => x.id === agent)!.tint;
   const size = wait ? 0.9 : tone === "ok" ? 0.4 : tone === "warn" ? 0.7 : 1.05;
   return (
-    <svg viewBox="0 0 330 150" role="img" aria-label={`Classe américaine ${f.us}, classe européenne ${f.eu}. ${wait ? "Il faut d’abord évacuer." : OUTCOME[tone]}`}>
+    <svg viewBox="0 0 330 150" role="img" aria-label={`Feu de classe ${f.us} : ${f.kind.toLowerCase()}. ${wait ? "Il faut d’abord évacuer." : OUTCOME[tone]}`}>
       <rect y="130" width="330" height="4" fill={STEEL} />
-      <rect x="4" y="6" width="112" height="42" rx="7" fill={INK} /><text x="60" y="22" textAnchor="middle" fontSize="12.2" fill={WHITE}>Examen (USA)</text><text x="60" y="40" textAnchor="middle" fontSize="15" fontWeight="700" fill={WHITE}>{f.us}</text>
-      <rect x="4" y="54" width="112" height="42" rx="7" fill={WHITE} stroke={INK} strokeWidth="2" /><text x="60" y="70" textAnchor="middle" fontSize="12.2" fill={INK2}>Europe</text><text x="60" y="88" textAnchor="middle" fontSize="15" fontWeight="700" fill={INK}>{f.eu}</text>
+      <rect x="4" y="6" width="112" height="70" rx="7" fill={INK} /><text x="60" y="23" textAnchor="middle" fontSize="12.2" fill={WHITE}>Classe de feu</text><text x="60" y="48" textAnchor="middle" fontSize="22" fontWeight="700" fill={WHITE}>{f.us}</text><text x="60" y="67" textAnchor="middle" fontSize="12.2" fill={WHITE}>{f.kind}</text>
       {agent === "room"
         ? <g fill={tint} opacity={wait ? 0.3 : 0.75}>{[0, 1, 2, 3, 4, 5].map((i) => <circle key={i} cx={142 + i * 33} cy={22 + (i % 2) * 16} r="15" />)}</g>
         : <g><rect x="140" y="88" width="20" height="42" rx="7" fill={CORAL} stroke={INK} strokeWidth="2.5" /><rect x="140" y="100" width="20" height="12" fill={tint} /><path d="M150 88 v-7 M144 80 h12 M156 81 q10 2 14 10" fill="none" stroke={INK} strokeWidth="3" strokeLinecap="round" /><path d="M173 92 L210 82 L210 108z" fill={tint} opacity=".8" /></g>}

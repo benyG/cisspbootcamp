@@ -74,7 +74,7 @@ function Defaut() {
   if (found === 4 && d.leak) tasks.push("Évaluer la fuite, et prévenir si nécessaire");
   const x = (i: number) => 33 + i * 66;
   return (
-    <Box note="On compte des travaux, pas des euros : le vrai coût dépend du projet. Aucun multiplicateur universel n’a été démontré.">
+    <Box note="On compte des travaux, pas des dollars : le vrai coût dépend du projet. Aucun multiplicateur universel n’a été démontré.">
       <Choice label="Le défaut" options={DEFECTS.map((o) => ({ id: o.id, name: o.name }))} value={id} onChange={(v) => { setId(v); setAt(Math.max(at, v)); }} />
       <p className="at-hint">{d.what}</p>
       <Slider label="Découvert à l’étape" value={found} show={STEPS[found]} min={d.id} max={4} onChange={setAt} />
