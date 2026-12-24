@@ -11,7 +11,7 @@ import { Cover } from "./controls";
 import { Player, useFirstSight, usePlayer } from "./player";
 import { StagePicture } from "./stage";
 import { useAtlas } from "./store";
-import { DoorPicture } from "./widgets";
+import { DoorPicture } from "./illustration";
 
 const ICONS = { person: User, browser: Globe, server: Server, key: KeyRound, phone: Smartphone, badge: BadgeCheck, book: BookOpen, app: AppWindow } as const;
 

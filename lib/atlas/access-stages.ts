@@ -261,7 +261,7 @@ export const ACCESS_FLOW_STAGES: Record<string, FlowStage> = {
     ],
   },
   "verification-identite": {
-    items: [person("awa", "awa", 50), thing("p", "sheet", 130, 150, { state: "0" }), thing("ci", "card", 86, 185), thing("dk", "desk", 220), person("m", "mariam", 220, { y: 168, flip: true }), thing("so", "server", 350, FLOOR, { label: "Source officielle" }), thing("k", "key", 220, 150, { hidden: true }), thing("cam", "camera", 160, 50, { state: "off" })],
+    items: [person("awa", "awa", 50), thing("p", "sheet", 130, 150, { state: "0" }), thing("ci", "card", 86, 185), thing("dk", "desk", 220), person("m", "mariam", 220, { y: 168, flip: true }), thing("so", "server", 338, FLOOR, { label: "Source officielle" }), thing("k", "key", 220, 150, { hidden: true }), thing("cam", "camera", 160, 50, { state: "off" })],
     frames: [
       { set: { p: { state: "3" }, m: { say: "Quelle Awa ?" } } },
       { set: { ci: { x: 292, y: 170 }, so: { say: "Carte valide" } }, wires: [{ from: "ci", to: "so", tone: "ok" }] },

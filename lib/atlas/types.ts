@@ -31,7 +31,7 @@ export type Department = {
   /** Mentions the 2027 outline adds. */
   added2027: string[];
   links: DepartmentLink[];
-  /** True once its rooms and notions are written. */
+  /** True once its notions are written (worked out in index.ts). */
   open: boolean;
 };
 
@@ -67,14 +67,15 @@ export type Diagram =
   | { kind: "decision"; model: DecisionModel };
 
 /** Who can stand on the stage. */
-export type Who = "awa" | "idriss" | "sena" | "mariam" | "guard" | "admin" | "visitor" | "courier" | "thief";
+export type Who = "awa" | "idriss" | "sena" | "mariam" | "guard" | "admin" | "visitor" | "courier" | "thief" | "nadege" | "samuel" | "lina" | "koffi" | "oumar" | "fatou" | "theo" | "auditor" | "member" | "police";
 
 /** What can change from one frame to the next. */
 export type Look = { x?: number; y?: number; state?: string; label?: string; say?: string; hidden?: boolean };
 
 export type StageItem = {
   id: string;
-  prop: "person" | "door" | "mantrap" | "server" | "router" | "app" | "laptop" | "phone" | "key" | "card" | "ticket" | "folder" | "sheet" | "vault" | "camera" | "clock" | "cloud" | "account" | "desk" | "robot" | "coins" | "flame";
+  prop: "person" | "door" | "mantrap" | "server" | "router" | "app" | "laptop" | "phone" | "key" | "card" | "ticket" | "folder" | "sheet" | "vault" | "camera" | "clock" | "cloud" | "account" | "desk" | "robot" | "coins" | "flame"
+    | "wall" | "envelope" | "disk" | "shield" | "book" | "bug" | "building" | "truck" | "parcel" | "scales" | "gauge" | "padlock" | "tape" | "shredder" | "antenna" | "lens" | "battery" | "generator" | "extinguisher" | "chip" | "seal" | "siren" | "chart" | "screen" | "machine" | "block" | "code";
   who?: Who;
   flip?: boolean;
   size?: number;
@@ -94,7 +95,9 @@ export type StageCase = { name: string; items: StageItem[]; frames: Frame[]; les
 export type FlowStage = { items: StageItem[]; frames: Pick<Frame, "set" | "wires">[] };
 
 /** What moves on a sheet whose diagram is only a table. */
-export type Illustration = { kind: "stage"; cases: StageCase[] } | { kind: "factors" } | { kind: "strength" };
+export type Illustration = { kind: "stage"; cases: StageCase[] } | { kind: "factors" } | { kind: "strength" }
+  /** Something to handle, drawn in components/atlas/widgets/<floor>.tsx. */
+  | { kind: "widget"; floor: string; name: string; title: string };
 
 /** "Allons dans les détails": the same notion, at the level of someone who runs it. */
 export type Details = {
@@ -124,6 +127,7 @@ export type Notion = {
   /** The manager's reflex the exam expects. */
   reflex: string;
   question: { text: string; options: string[]; answer: number; why: string };
+  /** Another notion of this domain ("rbac"), or of another one ("acces/rbac"). */
   links: { to: string; why: string }[];
   /** Front of the revision card. */
   front: string;
@@ -133,6 +137,9 @@ export type Notion = {
 
 /** As written in the content files; the details and the pictures are kept apart. */
 export type NotionText = Omit<Notion, "details" | "illustration">;
+
+/** One writing unit: a few rooms of a department. */
+export type Wing = { texts: NotionText[]; details: Record<string, Details>; pictures: Record<string, Illustration>; stages: Record<string, FlowStage> };
 
 export type JourneyStep = {
   department: string;

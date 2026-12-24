@@ -1,41 +1,14 @@
 import type { ReactNode } from "react";
 
+import { FLOOR_ROOMS } from "./floors";
 import { AMBER, BRIGHT, CORAL, GREEN, INK, INK2, PALE, Person, type PersonProps, SKIN, SOFT, STEEL, WHITE, WOOD, WOOD2 } from "./person";
+import { Desk, Plant, Shell } from "./set";
 
 /**
  * The drawings: a head office cut open, with people at work. Flat shapes, few
  * colours, no image file: the page stays light on a slow connection.
  * Every scene is decorative; its meaning is always written next to it.
  */
-
-function Plant({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
-  return (
-    <g transform={`translate(${x} ${y}) scale(${s})`}>
-      <path d="M0 -14 q-15 -10 -13 -28 q13 6 13 28z" fill={GREEN} /><path d="M0 -14 q15 -10 13 -28 q-13 6 -13 28z" fill={BRIGHT} /><path d="M0 -14 q-3 -20 1 -36 q6 18 -1 36z" fill={GREEN} />
-      <path d="M-9 -15 h18 l-3 15 h-12z" fill={CORAL} />
-    </g>
-  );
-}
-
-function Desk({ x, y, w = 90, screen = true }: { x: number; y: number; w?: number; screen?: boolean }) {
-  return (
-    <g transform={`translate(${x} ${y})`}>
-      <rect x="4" y="-32" width="5" height="32" fill={WOOD2} /><rect x={w - 9} y="-32" width="5" height="32" fill={WOOD2} /><rect x="0" y="-37" width={w} height="6" rx="2" fill={WOOD} />
-      {screen && <g transform={`translate(${w / 2 + 6} -37)`}><rect x="-3" y="-8" width="6" height="8" fill={INK2} /><rect x="-20" y="-36" width="40" height="29" rx="3" fill={INK} /><rect x="-17" y="-33" width="34" height="23" rx="1.5" fill={INK2} /></g>}
-    </g>
-  );
-}
-
-/** A room: wall, skirting, floor. */
-function Shell({ wall = "#eef4f2", children, w = 480 }: { wall?: string; children: ReactNode; w?: number }) {
-  return (
-    <svg viewBox={`0 0 ${w} 190`} className="at-scene" aria-hidden focusable="false" preserveAspectRatio="xMidYMax slice">
-      <rect width={w} height="190" fill={wall} />
-      <rect y="172" width={w} height="18" fill="#dfe5e3" /><rect y="170" width={w} height="3" fill="#cbd5d2" />
-      {children}
-    </svg>
-  );
-}
 
 function Window({ x, y, w = 60, h = 70 }: { x: number; y: number; w?: number; h?: number }) {
   return <g><rect x={x} y={y} width={w} height={h} rx="3" fill={WHITE} /><rect x={x + 4} y={y + 4} width={w - 8} height={h - 8} fill="#cfe8f2" /><path d={`M${x + 4} ${y + h - 18} q${w / 4} -16 ${w / 2 - 4} -4 t${w / 2 - 4} -6 v24 h${-(w - 8)}z`} fill="#a9d6c4" /><path d={`M${x + w / 2} ${y + 4} v${h - 8}`} stroke={WHITE} strokeWidth="3" /></g>;
@@ -226,7 +199,7 @@ export function OfficeScene({ id }: { id: string }) {
 }
 
 export function RoomScene({ id }: { id: string }) {
-  return ROOMS[id]?.() ?? null;
+  return (ROOMS[id] ?? FLOOR_ROOMS[id])?.() ?? null;
 }
 
 /** The roof, with the sign of the invented company. */

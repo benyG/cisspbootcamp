@@ -7,8 +7,8 @@ import { Cover, HideSwitch, MarkButtons, Quiz } from "@/components/atlas/control
 import { Crumbs } from "@/components/atlas/crumbs";
 import { DetailsView } from "@/components/atlas/details";
 import { DiagramView } from "@/components/atlas/diagrams";
-import { IllustrationView } from "@/components/atlas/widgets";
-import { DEPARTMENTS, department, departmentPath, notion, notionPath, notions, rooms } from "@/lib/atlas";
+import { IllustrationView } from "@/components/atlas/illustration";
+import { DEPARTMENTS, department, departmentPath, neighbour, notion, notionPath, notions, rooms } from "@/lib/atlas";
 import { NOINDEX, TITLE_MAX, cisspMeta } from "@/lib/seo";
 
 type Params = Promise<{ departement: string; notion: string }>;
@@ -49,7 +49,7 @@ export default async function NotionPage({ params }: { params: Params }) {
       </header>
       <div className="at-tools"><HideSwitch /><MarkButtons id={n.id} /></div>
 
-      {n.illustration && <section className="at-block at-how"><h2>{SHOW[n.illustration.kind]}</h2><IllustrationView illustration={n.illustration} /></section>}
+      {n.illustration && <section className="at-block at-how"><h2>{n.illustration.kind === "widget" ? n.illustration.title : SHOW[n.illustration.kind]}</h2><IllustrationView illustration={n.illustration} /></section>}
       <section className="at-block at-how"><h2>{HOW[n.diagram.kind]}</h2><DiagramView diagram={n.diagram} base={departmentPath(d.id)} /></section>
 
       <div className="at-three">
@@ -64,7 +64,7 @@ export default async function NotionPage({ params }: { params: Params }) {
 
       <section className="at-block">
         <h2>Les notions voisines</h2>
-        <ul className="at-links">{n.links.map((l) => <li key={l.to}><Link href={notionPath(d.id, l.to)}>{notion(d.id, l.to)!.name}</Link><p>{l.why}</p></li>)}</ul>
+        <ul className="at-links">{n.links.map((l) => { const next = neighbour(d.id, l.to); return next && <li key={l.to}><Link href={next.href}>{next.notion.name}</Link>{next.department && <small>{next.department.office}</small>}<p>{l.why}</p></li>; })}</ul>
       </section>
 
       <nav className="at-next" aria-label="Notions précédente et suivante">

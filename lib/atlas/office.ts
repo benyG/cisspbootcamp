@@ -8,7 +8,7 @@ export const OUTLINE_SOURCE = "https://www.isc2.org/certifications/cissp/cissp-c
 export const OUTLINE_CHANGE = "15 avril 2027";
 
 /** From the top floor to the street, two offices per floor. */
-export const DEPARTMENTS: Department[] = [
+export const DEPARTMENTS: Omit<Department, "open">[] = [
   {
     id: "gouvernance",
     number: 1,
@@ -39,7 +39,6 @@ export const DEPARTMENTS: Department[] = [
       { to: "acces", why: "La politique dit qui peut accéder à quoi. Le service des accès l’applique." },
       { to: "operations", why: "L’analyse d’impact fixe les délais de reprise que les opérations doivent tenir." },
     ],
-    open: false,
   },
   {
     id: "evaluation",
@@ -63,7 +62,6 @@ export const DEPARTMENTS: Department[] = [
       { to: "acces", why: "La revue des comptes se mesure ici : qui a encore un accès sans raison ?" },
       { to: "logiciel", why: "Le code est testé avant la mise en service, et après chaque changement." },
     ],
-    open: false,
   },
   {
     id: "logiciel",
@@ -87,7 +85,6 @@ export const DEPARTMENTS: Department[] = [
       { to: "architecture", why: "Le bureau d’études fixe les principes que le code doit suivre." },
       { to: "acces", why: "L’application ne gère pas les mots de passe seule : elle s’appuie sur le service des accès." },
     ],
-    open: false,
   },
   {
     id: "architecture",
@@ -116,7 +113,6 @@ export const DEPARTMENTS: Department[] = [
       { to: "reseau", why: "Le réseau suit les plans : zones, cloisons, points de passage." },
       { to: "logiciel", why: "Les principes de conception deviennent des règles de code." },
     ],
-    open: false,
   },
   {
     id: "operations",
@@ -150,7 +146,6 @@ export const DEPARTMENTS: Department[] = [
       { to: "acces", why: "En cas d’attaque, la première demande est souvent : coupez ce compte." },
       { to: "reseau", why: "Les capteurs sont sur le réseau. Sans eux, la salle de veille est aveugle." },
     ],
-    open: false,
   },
   {
     id: "actifs",
@@ -175,7 +170,6 @@ export const DEPARTMENTS: Department[] = [
       { to: "architecture", why: "La classification fixe le chiffrement à employer." },
       { to: "operations", why: "La durée de conservation s’applique aussi aux sauvegardes et aux journaux." },
     ],
-    open: false,
   },
   {
     id: "acces",
@@ -200,7 +194,6 @@ export const DEPARTMENTS: Department[] = [
       { to: "operations", why: "Chaque passage laisse une ligne dans le journal, relue par la salle de veille." },
       { to: "gouvernance", why: "Une arrivée, une mutation ou un départ commence aux ressources humaines." },
     ],
-    open: true,
   },
   {
     id: "reseau",
@@ -222,7 +215,6 @@ export const DEPARTMENTS: Department[] = [
       { to: "architecture", why: "La segmentation vient des plans du bureau d’études." },
       { to: "operations", why: "Le trafic inhabituel est signalé à la salle de veille." },
     ],
-    open: false,
   },
 ];
 

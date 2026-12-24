@@ -1,10 +1,13 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { ACCESS_ROOMS } from "@/lib/atlas/access-a";
 import { type Request, MODEL_ORDER, decide } from "@/lib/atlas/decision";
-import { ATLAS_PATH, DEPARTMENTS, JOURNEYS, STAKEHOLDERS, department, notion, notionHome, notions, rooms, searchEntries } from "@/lib/atlas";
-import { STAGE_H, STAGE_W, stateAt } from "@/components/atlas/stage";
-import { guessTime } from "@/components/atlas/widgets";
+import { ATLAS_PATH, DEPARTMENTS, JOURNEYS, STAKEHOLDERS, department, neighbour, notionHome, notions, rooms, searchEntries } from "@/lib/atlas";
+import { RoomScene } from "@/components/atlas/art";
+import { STAGE_H, STAGE_W, crowded, stateAt } from "@/lib/atlas/stage-check";
+import { guessTime } from "@/components/atlas/illustration";
 import { search } from "@/lib/atlas/search";
 import type { Frame, StageItem } from "@/lib/atlas/types";
 import { pageGroup } from "@/lib/ga4/shared";
@@ -13,6 +16,8 @@ import { isPublicPath } from "@/lib/public-address";
 /** The programme page: every door leads somewhere, every sheet is complete. */
 
 const all = DEPARTMENTS.flatMap((d) => notions(d.id).map((n) => ({ d, n })));
+/** "reseau/tls": run one department with -t "reseau/". */
+const path = ({ d, n }: { d: { id: string }; n: { id: string } }) => `${d.id}/${n.id}`;
 const unique = (list: string[]) => new Set(list).size === list.length;
 
 describe("l'immeuble", () => {
@@ -38,8 +43,13 @@ describe("l'immeuble", () => {
 });
 
 describe("les notions", () => {
-  it("identifiants uniques", () => expect(unique(all.map(({ n }) => n.id))).toBe(true));
-  it.each(all.map(({ d, n }) => [n.id, d, n] as const))("%s est complète", (_, d, n) => {
+  it("identifiants uniques", () => {
+    const ids = all.map(({ n }) => n.id), places = DEPARTMENTS.flatMap((d) => rooms(d.id).map((r) => r.id));
+    expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
+    expect(places.filter((id, i) => places.indexOf(id) !== i)).toEqual([]);
+  });
+  it.each(DEPARTMENTS.filter((d) => d.open).flatMap((d) => rooms(d.id).map((r) => [`${d.id}/${r.id}`, r.id])))("la pièce %s est dessinée", (_, id) => expect(renderToStaticMarkup(createElement(RoomScene, { id }))).toContain("<svg"));
+  it.each(all.map(({ d, n }) => [path({ d, n }), d, n] as const))("%s est complète", (_, d, n) => {
     expect(rooms(d.id).some((r) => r.id === n.room)).toBe(true);
     expect(d.objectives.some((o) => o.code === n.objective), n.objective).toBe(true);
     for (const text of [n.name, n.en, n.short, n.scene, n.trap.belief, n.trap.truth, n.reflex, n.front, n.question.text, n.question.why]) expect(text.trim()).not.toBe("");
@@ -48,7 +58,7 @@ describe("les notions", () => {
     expect(unique(n.question.options)).toBe(true);
     expect(n.question.options[n.question.answer]).toBeDefined();
     expect(n.links.length).toBeGreaterThan(0);
-    for (const l of n.links) { expect(notion(d.id, l.to), `${n.id} vers ${l.to}`).toBeDefined(); expect(l.to).not.toBe(n.id); }
+    for (const l of n.links) { expect(neighbour(d.id, l.to), `${n.id} vers ${l.to}`).toBeDefined(); expect(l.to).not.toBe(n.id); }
     if (n.diagram.kind === "exchange") { const ids = n.diagram.actors.map((a) => a.id); for (const s of n.diagram.steps) expect(ids).toEqual(expect.arrayContaining([s.from, s.to])); }
     if (n.diagram.kind === "compare") for (const r of n.diagram.rows) expect(r.cells).toHaveLength(n.diagram.columns.length);
   });
@@ -63,7 +73,7 @@ describe("les notions", () => {
 });
 
 describe("les détails techniques", () => {
-  it.each(all.map(({ n }) => [n.id, n.details] as const))("%s : le fonctionnement, un objet réel, deux ou trois lectures", (_, details) => {
+  it.each(all.map(({ d, n }) => [path({ d, n }), n.details] as const))("%s : le fonctionnement, un objet réel, deux ou trois lectures", (_, details) => {
     expect(details.points.length).toBeGreaterThanOrEqual(4);
     for (const p of details.points) { expect(p.title.trim()).not.toBe(""); expect(p.text.length, p.title).toBeLessThan(420); }
     expect(details.specimen.lines.length).toBeGreaterThanOrEqual(4);
@@ -79,14 +89,19 @@ describe("les détails techniques", () => {
 });
 
 describe("ce qui bouge", () => {
-  const stages: [string, StageItem[], Pick<Frame, "set" | "wires">[]][] = all.flatMap(({ n }) => [
-    ...(n.illustration?.kind === "stage" ? n.illustration.cases.map((c): [string, StageItem[], Frame[]] => [`${n.id} / ${c.name}`, c.items, c.frames]) : []),
-    ...(n.diagram.kind === "flow" && n.diagram.stage ? [[n.id, n.diagram.stage.items, n.diagram.stage.frames] as [string, StageItem[], Pick<Frame, "set" | "wires">[]]] : []),
+  const stages: [string, StageItem[], Pick<Frame, "set" | "wires">[]][] = all.flatMap(({ d, n }) => [
+    ...(n.illustration?.kind === "stage" ? n.illustration.cases.map((c): [string, StageItem[], Frame[]] => [`${path({ d, n })} / ${c.name}`, c.items, c.frames]) : []),
+    ...(n.diagram.kind === "flow" && n.diagram.stage ? [[path({ d, n }), n.diagram.stage.items, n.diagram.stage.frames] as [string, StageItem[], Pick<Frame, "set" | "wires">[]]] : []),
   ]);
-  it.each(all.map(({ n }) => [n.id, n] as const))("%s ne se contente pas d'un tableau", (_, n) => {
+  it.each(all.map(({ d, n }) => [path({ d, n }), n] as const))("%s ne se contente pas d'un tableau", async (_, n) => {
     if (n.diagram.kind === "compare") expect(n.illustration).toBeDefined();
     if (n.diagram.kind === "flow") expect(n.diagram.stage?.frames).toHaveLength(n.diagram.steps.length);
+    if (n.illustration?.kind === "widget") {
+      const { default: Widgets } = await import(`../components/atlas/widgets/${n.illustration.floor}.tsx`);
+      expect(renderToStaticMarkup(createElement(Widgets, { name: n.illustration.name })), n.illustration.name).not.toBe("");
+    }
   });
+  it.each(stages)("%s : rien ne se cache", (_, items, frames) => expect(crowded(items, frames)).toEqual([]));
   it.each(stages)("%s : tout ce qui bouge existe et reste en scène", (_, items, frames) => {
     const ids = items.map((i) => i.id);
     expect(unique(ids)).toBe(true);

@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { Illustration } from "@/lib/atlas/types";
 
 import { Stage } from "./stage";
+import { Widget } from "./widgets";
 
 /** The door of a verdict: it opens, stays ajar or stays shut (data-outcome on a parent). */
 export function DoorPicture() {
@@ -86,5 +87,6 @@ export function IllustrationView({ illustration }: { illustration: Illustration 
     case "stage": return <Stage cases={illustration.cases} />;
     case "factors": return <Factors />;
     case "strength": return <Strength />;
+    case "widget": return <Widget floor={illustration.floor} name={illustration.name} />;
   }
 }

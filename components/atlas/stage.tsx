@@ -2,20 +2,19 @@
 
 import { type ReactNode, useState } from "react";
 
-import type { Frame, Look, StageCase, StageItem, Who } from "@/lib/atlas/types";
+import { STAGE_H, STAGE_W, bubble, stateAt } from "@/lib/atlas/stage-check";
+import type { Frame, StageCase, StageItem, Who } from "@/lib/atlas/types";
 
 import { Cover } from "./controls";
 import { AMBER, BRIGHT, CORAL, GREEN, INK, INK2, PALE, Person, type PersonProps, SOFT, STEEL, WHITE, WOOD, WOOD2 } from "./person";
 import { Player, useFirstSight, usePlayer } from "./player";
+import { MORE_PROPS } from "./props";
 
 /**
  * The little theatre: a few props on a stage, and frames that say where each
  * one stands and in which state. The browser glides from one to the next.
  * Content only (lib/atlas/*-stages.ts); nothing here knows what is told.
  */
-
-export const STAGE_W = 400;
-export const STAGE_H = 230;
 
 const PEOPLE: Record<Who, Omit<PersonProps, "x" | "y">> = {
   awa: { skin: 0, top: AMBER, hair: "afro", badge: true },
@@ -26,6 +25,16 @@ const PEOPLE: Record<Who, Omit<PersonProps, "x" | "y">> = {
   admin: { skin: 4, top: "#46688c", hair: "bald", badge: true },
   visitor: { skin: 3, top: STEEL, hair: "short", hairColor: "#6d3d1f" },
   courier: { skin: 3, top: WOOD2, hair: "cap", hairColor: AMBER },
+  nadege: { skin: 1, top: INK2, hair: "scarf", hairColor: AMBER },
+  samuel: { skin: 4, top: INK2, hair: "short", badge: true },
+  lina: { skin: 3, top: INK2, hair: "long", hairColor: "#b5652b", badge: true },
+  koffi: { skin: 1, top: GREEN, hair: "short", hairColor: INK },
+  oumar: { skin: 0, top: PALE, bottom: "#46688c", hair: "bald", badge: true },
+  fatou: { skin: 0, top: CORAL, hair: "scarf", hairColor: GREEN, badge: true },
+  theo: { skin: 4, top: GREEN, hair: "short", badge: true },
+  auditor: { skin: 2, top: "#51657a", hair: "long", hairColor: "#3a2116" },
+  member: { skin: 1, top: BRIGHT, hair: "short", hairColor: "#8b8b8b" },
+  police: { skin: 4, top: INK2, bottom: INK2, hair: "cap", hairColor: INK, badge: true },
   thief: { skin: 3, top: "#51657a", bottom: INK, hair: "hood", hairColor: "#51657a" },
 };
 
@@ -34,6 +43,7 @@ const line = { fill: "none", stroke: INK, strokeWidth: 2.5, strokeLinecap: "roun
 
 /** Every prop stands on (0, 0), its bottom centre. States are plain words, read here and nowhere else. */
 const PROPS: Record<StageItem["prop"], Draw> = {
+  ...MORE_PROPS,
   person: (state, { who = "awa", flip }) => <Person x={0} y={0} {...PEOPLE[who]} pose={state === "walk" || state === "hold" || state === "point" ? state : "stand"} flip={flip} />,
   door: (state) => (
     <>
@@ -105,11 +115,6 @@ const PROPS: Record<StageItem["prop"], Draw> = {
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-/** Where everything stands at `step`: each frame only says what changes. */
-export function stateAt(items: StageItem[], frames: Pick<Frame, "set">[], step: number): (StageItem & Look)[] {
-  return items.map((item) => frames.slice(0, step + 1).reduce<StageItem & Look>((now, f) => ({ ...now, say: undefined, ...f.set?.[item.id] }), item));
-}
-
 /** The picture alone. Its meaning is written next to it, so it stays silent for screen readers. */
 export function StagePicture({ items, frames, step }: { items: StageItem[]; frames: Pick<Frame, "set" | "wires">[]; step: number }) {
   const now = stateAt(items, frames, step);
@@ -125,7 +130,7 @@ export function StagePicture({ items, frames, step }: { items: StageItem[]; fram
         </g>
       ))}
       {now.filter((i) => i.say && !i.hidden).map((i) => {
-        const w = i.say!.length * 8.3 + 18, x = clamp(i.x, w / 2 + 4, STAGE_W - w / 2 - 4), y = clamp(i.y - (i.prop === "person" ? 92 : i.prop === "door" ? 114 : i.prop === "server" || i.prop === "vault" ? 76 : 56), 26, 190);
+        const { w, x, y } = bubble(i);
         return <g key={`${step}-${i.id}`} className="at-say" style={{ transformOrigin: `${i.x}px ${y + 6}px` }}><path d={`M${clamp(i.x, x - w / 2 + 12, x + w / 2 - 12) - 6} ${y - 2} l6 9 l6 -9z`} fill={INK} /><rect x={x - w / 2} y={y - 24} width={w} height="24" rx="8" fill={INK} /><text x={x} y={y - 7} textAnchor="middle" fill={WHITE}>{i.say}</text></g>;
       })}
     </svg>
