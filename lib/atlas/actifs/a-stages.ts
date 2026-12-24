@@ -18,7 +18,7 @@ export const PICTURES: Record<string, Illustration> = {
 
   "manipulation-donnees": { kind: "stage", cases: [
     { name: "La bande qui voyage", lesson: "Marquée dedans, muette dehors, chiffrée, comptée : le vol coûte un support, pas des dossiers.",
-      items: [person("f", "fatou", 40), thing("t", "tape", 100), thing("p", "parcel", 100, FLOOR, { hidden: true }), person("c", "courier", 440, { flip: true }), thing("r", "sheet", 238, 120, { hidden: true, state: "1", label: "Reçu", size: 0.85 }), thing("tr", "truck", 175, FLOOR, { hidden: true }), person("th", "thief", 440, { flip: true }), thing("k", "key", 90, 120, { hidden: true, label: "Clé" }), thing("v", "vault", 352, FLOOR, { label: "Site de secours" })],
+      items: [person("f", "fatou", 40), thing("t", "tape", 100), thing("p", "parcel", 100, FLOOR, { hidden: true }), person("c", "courier", 440, { flip: true }), thing("r", "sheet", 238, 120, { hidden: true, state: "1", label: "Reçu", size: 0.85 }), thing("tr", "truck", 175, FLOOR, { hidden: true }), person("th", "thief", 440, { flip: true }), thing("k", "key", 90, 120, { hidden: true, label: "Clé" }), thing("v", "vault", 352, FLOOR, { label: "Secours" })],
       frames: [
         { title: "Marquer et chiffrer", text: "Fatou colle le niveau et un numéro sur la bande. Son contenu est chiffré avant de quitter les archives.", set: { t: { state: "lock", label: "Confidentiel" }, f: { state: "point" } } },
         { title: "Un carton qui ne dit rien", text: "Dehors, un numéro et une adresse. Le coursier signe : on sait qui a la bande, et depuis quelle heure.", set: { f: { state: "hold" }, t: gone, p: { hidden: false, label: "N° 0417" }, c: { x: 160, say: "Je signe" }, r: { hidden: false, state: "2" } } },
@@ -71,7 +71,7 @@ export const STAGES: Record<string, FlowStage> = {
 
   "collecte-minimale": {
     items: [person("f", "fatou", 38), person("l", "lina", 108, { flip: true }),
-      thing("b1", "block", 212, 62, { label: "Nom" }), thing("b2", "block", 273, 62, { label: "Naissance" }), thing("b3", "block", 334, 62, { label: "Adresse" }),
+      thing("b1", "block", 212, 62, { label: "Nom" }), thing("b2", "block", 273, 62, { label: "Naissance" }), thing("b3", "block", 341, 62, { label: "Adresse" }),
       thing("b4", "block", 212, 128, { label: "IBAN" }), thing("b5", "block", 273, 128, { label: "Métier" }), thing("b6", "block", 334, 128, { label: "Carte d’id." }),
       person("m", "member", 440, { flip: true })],
     frames: [

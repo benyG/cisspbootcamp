@@ -96,7 +96,7 @@ export const PICTURES: Record<string, Illustration> = {
 
 export const STAGES: Record<string, FlowStage> = {
   "modelisation-menaces": {
-    items: [person("l", "lina", 45), person("k", "koffi", 350, { flip: true }), thing("a", "account", 115, 64, { label: "Adhérent", size: 1.2 }), thing("w", "wall", 180, 66, { hidden: true, size: 0.62, label: "Frontière" }), thing("p", "app", 250, 64, { label: "Application" }), thing("d", "disk", 335, 64, { label: "Dossiers", size: 0.9 }), thing("b", "bug", 180, 180, { hidden: true, size: 1.2 }), thing("s", "shield", 250, 180, { hidden: true }), thing("v", "sheet", 190, 200, { hidden: true, state: "4" })],
+    items: [person("l", "lina", 45), person("k", "koffi", 350, { flip: true }), thing("a", "account", 115, 64, { label: "Adhérent", size: 1.2 }), thing("w", "wall", 180, 66, { hidden: true, size: 0.62, label: "Frontière" }), thing("p", "app", 254, 64, { label: "Application" }), thing("d", "disk", 335, 64, { label: "Dossiers", size: 0.9 }), thing("b", "bug", 180, 180, { hidden: true, size: 1.2 }), thing("s", "shield", 250, 180, { hidden: true }), thing("v", "sheet", 190, 200, { hidden: true, state: "4" })],
     frames: [
       { set: { l: { say: "Qui envoie quoi ?" } }, wires: [{ from: "a", to: "p" }, { from: "p", to: "d" }] },
       { set: { w: { hidden: false, state: "bad" }, b: { hidden: false }, p: { state: "bad" }, k: { state: "point", say: "Et si l’on trichait ?" } } },

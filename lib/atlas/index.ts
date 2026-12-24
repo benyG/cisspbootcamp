@@ -30,17 +30,21 @@ import { ROOMS as LOGICIEL } from "./logiciel/rooms";
 import { JOURNEYS as JOURNEYS_RAW } from "./journeys";
 import { DEPARTMENTS as DEPARTMENTS_RAW, STAKEHOLDERS as STAKEHOLDERS_RAW } from "./office";
 import { plain, type SearchEntry } from "./search";
-import type { Department, Journey, Notion, Room, Wing } from "./types";
+import { sendable } from "./stage-check";
+import type { Department, FlowStage, Illustration, Journey, Notion, Room, Wing } from "./types";
 import { fr } from "./typography";
 
 export const ATLAS_PATH = "/programme-cissp";
 
 type Floor = { rooms: Room[]; notions: Notion[] };
 
+const still = (s?: FlowStage) => s && { ...s, frames: sendable(s.frames) };
+const picture = (p?: Illustration) => (p?.kind === "stage" ? { ...p, cases: p.cases.map((c) => ({ ...c, frames: sendable(c.frames) })) } : p);
+
 /** A notion is written in three places: its text, its technical details, what moves on its page. */
 const assemble = (rooms: Room[], wings: Wing[]): Floor => ({
   rooms,
-  notions: wings.flatMap((w) => w.texts.map((n) => ({ ...n, diagram: n.diagram.kind === "flow" ? { ...n.diagram, stage: w.stages[n.id] } : n.diagram, illustration: w.pictures[n.id], details: w.details[n.id] })))
+  notions: wings.flatMap((w) => w.texts.map((n) => ({ ...n, diagram: n.diagram.kind === "flow" ? { ...n.diagram, stage: still(w.stages[n.id]) } : n.diagram, illustration: picture(w.pictures[n.id]), details: w.details[n.id] })))
     // The wings are written apart; the visit follows the rooms.
     .sort((a, b) => rooms.findIndex((r) => r.id === a.room) - rooms.findIndex((r) => r.id === b.room)),
 });

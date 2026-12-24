@@ -69,7 +69,7 @@ export const PICTURES: Record<string, Illustration> = {
       frames: [
         { title: "L’original passe au broyeur", text: "Fatou détruit le dossier. Elle s’apprête à cocher la case.", set: { sh: { state: "on" }, f: { label: undefined, y: 160 }, fatou: { say: "Terminé" } } },
         { title: "Il en restait trois", text: "Une sauvegarde, un instantané du serveur, une photo prise pour aller plus vite. Personne ne les avait notés.", set: { f: gone, sh: { state: undefined }, tape: { hidden: false, state: "bad" }, snap: { hidden: false, state: "bad" }, ph: { hidden: false, state: "bad" }, fatou: { state: "point" } } },
-        { title: "Elle les traite une par une", text: "La sauvegarde expirera à sa date, l’instantané est supprimé, la photo effacée du téléphone et de son nuage.", set: { tape: { state: "lock", label: "Expire à J+30" }, snap: { state: "off" }, ph: { state: undefined, label: "Effacée" }, fatou: { say: "Là, c’est fini" } } },
+        { title: "Elle les traite une par une", text: "La sauvegarde expirera à sa date, l’instantané est supprimé, la photo effacée du téléphone et de son nuage.", set: { tape: { state: "lock", label: "Expire J+30" }, snap: { state: "off" }, ph: { state: undefined, label: "Effacée" }, fatou: { say: "Là, c’est fini" } } },
       ] },
   ] },
 
@@ -130,7 +130,7 @@ export const STAGES: Record<string, FlowStage> = {
       { set: { g: { state: "50", label: "Modéré" }, koffi: { say: "Des données de paie" } } },
       { set: { bk: { hidden: false }, c1: { hidden: false }, c2: { hidden: false }, c3: { hidden: false }, c4: { hidden: false } }, wires: [{ from: "bk", to: "c1" }, { from: "bk", to: "c3" }] },
       { set: { c1: { state: "off", label: "Hors périmètre" }, koffi: { say: "Pas de Wi-Fi ici", state: "point" } } },
-      { set: { c2: { state: "ok", label: "5 essais" }, c3: { state: "warm", label: "Revue externe" }, c4: { state: "ok" }, koffi: { say: "Là, on compense" } } },
+      { set: { c2: { state: "ok", label: "5 essais" }, c3: { state: "warm", label: "Revue" }, c4: { state: "ok" }, koffi: { say: "Là, on compense" } } },
       { set: { bk: gone, s: { hidden: false }, boss: { x: 40, say: "Je lis, je signe" }, koffi: { x: -40 } }, wires: [{ from: "boss", to: "s", tone: "ok" }] },
     ],
   },

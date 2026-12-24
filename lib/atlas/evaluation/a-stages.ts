@@ -24,7 +24,7 @@ export const PICTURES: Record<string, Illustration> = {
         { title: "Réussi, et noté", text: "La porte reste fermée. Date, badge utilisé, résultat : le test pourra être refait à l’identique.", set: { samuel: { x: 90, flip: true, say: "Réussi" }, c: gone, p: { state: undefined }, s: { state: "3" } } },
       ] },
     { name: "L’évaluation", lesson: "On regarde l’ensemble, et l’on juge selon le risque.",
-      items: [person("samuel", "samuel", 35), thing("p", "door", 110, FLOOR, { label: "Porte" }), thing("s", "server", 185, FLOOR, { label: "Serveur" }), thing("a", "account", 260, FLOOR, { label: "Ancien compte" }), thing("g", "gauge", 158, 106, { state: "80", label: "Risque", hidden: true }), person("nadege", "nadege", 430, { flip: true })],
+      items: [person("samuel", "samuel", 35), thing("p", "door", 110, FLOOR, { label: "Porte" }), thing("s", "server", 185, FLOOR, { label: "Serveur" }), thing("a", "account", 268, FLOOR, { label: "Ancien compte" }), thing("g", "gauge", 158, 106, { state: "80", label: "Risque", hidden: true }), person("nadege", "nadege", 430, { flip: true })],
       frames: [
         { title: "La porte est bonne. Et le reste ?", text: "Quelqu’un qui veut les dossiers ne passera pas forcément par la porte. Samuel élargit la question.", set: { samuel: { say: "Et derrière ?" } } },
         { title: "Il rapproche plusieurs faits", text: "Porte : bien. Serveur : à jour. Mais un compte d’un ancien salarié ouvre encore les dossiers depuis Internet.", set: { a: { state: "bad" } }, wires: [{ from: "a", to: "s", tone: "bad" }] },
@@ -92,7 +92,7 @@ export const STAGES: Record<string, FlowStage> = {
     ],
   },
   "test-intrusion": {
-    items: [person("t", "visitor", 45, { label: "Testeur" }), thing("a", "sheet", 88, 168, { state: "4" }), person("n", "nadege", 132, { flip: true }), thing("p", "door", 205), thing("s", "server", 285), person("c", "samuel", 365, { flip: true, label: "Contact" }), thing("l", "lens", 160, 150, { hidden: true }), thing("f", "folder", 285, 80, { hidden: true, state: "open" }), thing("rap", "sheet", 318, FLOOR, { hidden: true, state: "3", label: "Rapport" })],
+    items: [person("t", "visitor", 45, { label: "Testeur" }), thing("a", "sheet", 88, 168, { state: "4" }), person("n", "nadege", 132, { flip: true }), thing("p", "door", 205), thing("s", "server", 285), person("c", "samuel", 365, { flip: true, label: "Contact" }), thing("l", "lens", 160, 150, { hidden: true }), thing("f", "folder", 285, 80, { hidden: true, state: "open" }), thing("rap", "sheet", 311, FLOOR, { hidden: true, state: "3", label: "Rapport" })],
     frames: [
       { set: { n: { say: "Accord signé" } }, wires: [{ from: "n", to: "a", tone: "ok" }, { from: "a", to: "t", tone: "ok" }] },
       { set: { n: { x: -40 }, a: { x: 35, y: FLOOR, label: "Accord" }, t: { x: 118 }, l: { hidden: false, x: 150, y: 150 } } },
@@ -103,7 +103,7 @@ export const STAGES: Record<string, FlowStage> = {
     ],
   },
   "simulation-attaque": {
-    items: [thing("r", "robot", 40), thing("g1", "envelope", 115, FLOOR, { label: "Pièce jointe" }), thing("g2", "account", 186, FLOOR, { label: "Compte créé" }), thing("g3", "folder", 283, FLOOR, { label: "Envoi dehors" }), person("oumar", "oumar", 360, { flip: true }), thing("v1", "shield", 115, 140, { hidden: true }), thing("v2", "siren", 186, 140, { hidden: true, state: "on" }), thing("v3", "lens", 283, 140, { hidden: true, state: "bad" }), thing("v4", "siren", 283, 140, { hidden: true, state: "on" })],
+    items: [thing("r", "robot", 40), thing("g1", "envelope", 115, FLOOR, { label: "Fichier" }), thing("g2", "account", 186, FLOOR, { label: "Compte" }), thing("g3", "folder", 283, FLOOR, { label: "Envoi dehors" }), person("oumar", "oumar", 360, { flip: true }), thing("v1", "shield", 115, 140, { hidden: true }), thing("v2", "siren", 186, 140, { hidden: true, state: "on" }), thing("v3", "lens", 283, 140, { hidden: true, state: "bad" }), thing("v4", "siren", 283, 140, { hidden: true, state: "on" })],
     frames: [
       { set: { oumar: { say: "Ces trois gestes" } } },
       { set: { r: { x: 64 } }, wires: [{ from: "r", to: "g1", tone: "bad" }, { from: "r", to: "g2", tone: "bad" }, { from: "r", to: "g3", tone: "bad" }] },
@@ -124,7 +124,7 @@ export const STAGES: Record<string, FlowStage> = {
     ],
   },
   "controles-conformite": {
-    items: [person("samuel", "samuel", 32), thing("g", "book", 85, FLOOR, { label: "Le guide" }), thing("e", "sheet", 85, 128, { hidden: true, state: "1", label: "Nos retraits" }), thing("r", "robot", 145, FLOOR, { hidden: true }), thing("s1", "server", 204), thing("s2", "server", 286), thing("s3", "server", 359), person("paul", "admin", 430, { flip: true }), thing("f", "folder", 145, FLOOR, { hidden: true, label: "Preuves", state: "ok" }), thing("l", "lens", 359, 120, { hidden: true, state: "ok" })],
+    items: [person("samuel", "samuel", 32), thing("g", "book", 85, FLOOR, { label: "Le guide" }), thing("e", "sheet", 85, 128, { hidden: true, state: "1", label: "Nos retraits" }), thing("r", "robot", 145, FLOOR, { hidden: true }), thing("s1", "server", 204), thing("s2", "server", 286), thing("s3", "server", 359), person("paul", "admin", 430, { flip: true }), thing("f", "folder", 142, FLOOR, { hidden: true, label: "Preuves", state: "ok" }), thing("l", "lens", 359, 120, { hidden: true, state: "ok" })],
     frames: [
       { set: { samuel: { say: "Quelle version ?" } } },
       { set: { e: { hidden: false } } },

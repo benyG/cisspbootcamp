@@ -102,6 +102,12 @@ describe("ce qui bouge", () => {
     }
   });
   it.each(stages)("%s : rien ne se cache", (_, items, frames) => expect(crowded(items, frames)).toEqual([]));
+  it.each(stages)("%s : le navigateur voit la même scène que le serveur", (_, items, frames) => {
+    // A key whose value is undefined does not survive the trip.
+    const received = JSON.parse(JSON.stringify(frames)) as typeof frames;
+    frames.forEach((_f, step) => expect(stateAt(items, received, step)).toEqual(stateAt(items, frames, step)));
+    for (const f of frames) for (const look of Object.values(f.set ?? {})) expect(Object.values(look)).not.toContain(undefined);
+  });
   it.each(stages)("%s : tout ce qui bouge existe et reste en scène", (_, items, frames) => {
     const ids = items.map((i) => i.id);
     expect(unique(ids)).toBe(true);

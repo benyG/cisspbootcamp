@@ -117,7 +117,7 @@ export function Climate() {
         {[10, 15, 20, 25, 30, 35, 40].map((t) => <text key={t} x={px(t)} y="184" textAnchor="middle" fontSize="12.2" fill={INK2}>{t}</text>)}
         {[-10, 0, 10, 20].map((d) => <text key={d} x="34" y={py(d) + 4} textAnchor="end" fontSize="12.2" fill={INK2}>{d}</text>)}
         <text x="180" y="199" textAnchor="middle" fontSize="12.2" fill={INK2}>température (°C)</text><text x="40" y="11" fontSize="12.2" fill={INK2}>point de rosée (°C)</text>
-        {dots.map((p) => <g key={p.name}><circle cx={px(p.t)} cy={y} r="7" fill={good(p.t, p.h, dp) ? BRIGHT : fair(p.t, p.h, dp) ? AMBER : CORAL} stroke={INK} strokeWidth="2.5" /><text x={Math.max(56, Math.min(304, px(p.t)))} y={y < 40 ? y + 22 : y - 12} textAnchor="middle" fontSize="12.2" fontWeight="700" fill={INK}>{p.name}</text></g>)}
+        {dots.map((p) => <g key={p.name}><circle cx={px(p.t)} cy={y} r="7" fill={good(p.t, p.h, dp) ? BRIGHT : fair(p.t, p.h, dp) ? AMBER : CORAL} stroke={INK} strokeWidth="2.5" /><text x={Math.max(56, Math.min(304, px(p.t)))} y={y < 40 ? y + 22 : y - 12} textAnchor="middle" fontSize="12.2" fontWeight="700" fill={INK} stroke={WHITE} strokeWidth="4" paintOrder="stroke">{p.name}</text></g>)}
       </svg>
       <Read title={title} tone={best ? undefined : pass ? "warn" : "bad"}>{airAdvice(temp, rh, top, dp)} Point de rosée : {nf(dp)} °C.</Read>
     </Box>

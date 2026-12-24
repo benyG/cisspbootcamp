@@ -259,7 +259,7 @@ function Reference() {
       {habit !== "fixe" && <Slider label="Tolérance" value={k} show={`${num(k, 1)} écarts-types`} min={2} max={5} step={0.5} onChange={setK} />}
       <svg viewBox="0 0 330 172" role="img" aria-label={`Dossiers ouverts par jour pendant cinquante jours. ${total ? some(total, "jour") + " en alerte" : "Aucune alerte"}.`} style={{ width: "100%", maxWidth: 560, height: "auto" }}>
         <rect x="26" y="10" width={LEARN * 6 - 3} height="140" fill={PALE} /><text x="84" y="24" textAnchor="middle" fontSize="13" fill={INK}>apprentissage</text>
-        {[0, 100, 200].map((v) => <g key={v}><path d={`M26 ${y(v)} H324`} stroke={STEEL} strokeWidth="1" /><text x="22" y={y(v) + 4} textAnchor="end" fontSize="13" fill={INK}>{v}</text></g>)}
+        {[0, 100, 200].map((v) => <g key={v}><path d={`M26 ${y(v)} H324`} stroke={STEEL} strokeWidth="1" /><text x="24" y={y(v) + 4} textAnchor="end" fontSize="13" fill={INK}>{v}</text></g>)}
         {list.map((v, i) => <rect key={i} x={x(i + 1) - 2} y={y(v)} width="4" height={150 - y(v)} fill={alerts[i] ? CORAL : i + 1 >= now.since && life !== "pic" ? "#5d86ab" : GREEN} />)}
         <path d={limits.map((l, i) => (l === null ? "" : `${i === LEARN ? "M" : "L"}${x(i + 1)} ${y(l)}`)).join(" ")} fill="none" stroke={INK} strokeWidth="2" strokeDasharray="5 3" />
         {alerts.map((a, i) => (a ? <path key={i} d={`M${x(i + 1)} ${y(list[i]) - 11} l4 7 h-8z`} fill={RED} /> : null))}

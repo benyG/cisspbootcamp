@@ -25,7 +25,7 @@ export const PICTURES: Record<string, Illustration> = {
         { title: "Internet, et rien d’autre", text: "Il est rangé dans le réseau des visiteurs. Il lit ses courriels, et les dossiers ne sont pas joignables depuis là.", set: { v: { say: "Ça marche" } }, wires: [{ from: "pc", to: "sw", tone: "ok" }, { from: "sw", to: "net", tone: "ok" }] },
       ] },
     { name: "Le poste en retard", lesson: "Bonne identité, mauvais état : on répare d’abord.",
-      items: [person("awa", "awa", 40), thing("pc", "laptop", 105, FLOOR, { label: "Poste d’Awa" }), thing("sw", "switch", 190, FLOOR, { label: "Commutateur" }), thing("r", "server", 190, 105, { label: "RADIUS" }), thing("m", "server", 288, FLOOR, { label: "Mises à jour" }), thing("f", "server", 352, 96, { label: "Dossiers" })],
+      items: [person("awa", "awa", 40), thing("pc", "laptop", 105, FLOOR, { label: "Poste d’Awa" }), thing("sw", "switch", 195, FLOOR, { label: "Commutateur" }), thing("r", "server", 195, 105, { label: "RADIUS" }), thing("m", "server", 290, FLOOR, { label: "Mises à jour" }), thing("f", "server", 352, 96, { label: "Dossiers" })],
       frames: [
         { title: "Retour de trois mois d’absence", text: "Le certificat d’Awa est valide. Le serveur la reconnaît sans hésiter.", set: { r: { say: "Identité : bonne" } }, wires: [{ from: "pc", to: "sw", tone: "ok" }, { from: "sw", to: "r", tone: "ok" }] },
         { title: "Et l’état du poste ?", text: "Il manque trois mois de correctifs. La posture ne répond pas à la règle.", set: { pc: { state: "bad" }, r: { say: "Pas à jour" } }, wires: [{ from: "pc", to: "sw" }, { from: "sw", to: "r", tone: "bad" }] },

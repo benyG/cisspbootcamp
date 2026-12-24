@@ -103,7 +103,7 @@ export const PICTURES: Record<string, Illustration> = {
         { title: "Deux étiquettes au lieu d’une", text: "L’intrus est sur le VLAN 1, le VLAN natif du lien. Il marque sa trame deux fois : 1 d’abord, 50 ensuite.", set: { e1: { hidden: false }, a: { hidden: false }, b: { hidden: false } } },
         { title: "Le premier en retire une", text: "Le VLAN natif voyage sans étiquette. Le commutateur 1 retire donc le « 1 » et fait suivre.", set: { e1: { x: 140 }, a: { x: 188 }, b: gone }, wires: [{ from: "t", to: "s1", tone: "bad" }] },
         { title: "Le second lit l’autre", text: "Il voit « 50 » et range la trame dans le VLAN des serveurs. La réponse, elle, ne reviendra pas : le saut est à sens unique.", set: { e1: { x: 295 }, a: { x: 343 }, v: { state: "bad" } }, wires: [{ from: "s1", to: "s2", tone: "bad" }, { from: "s2", to: "v", tone: "bad" }] },
-        { title: "Un VLAN natif où il n’y a personne", text: "On lui donne un numéro sans aucun poste. Le « 1 » reste alors sur la trame, et le commutateur 2 la laisse dans le VLAN 1.", set: { v: { state: "ok" }, e1: { x: 165 }, a: { x: 213 }, b: { hidden: false, x: 265 }, s1: { state: "on", say: "Natif : 999" } }, wires: [{ from: "t", to: "s1", tone: "bad" }, { from: "s1", to: "s2", tone: "bad" }] },
+        { title: "Un VLAN natif où il n’y a personne", text: "On lui donne un numéro sans aucun poste. Le « 1 » reste alors sur la trame, et le commutateur 2 la laisse dans le VLAN 1.", set: { v: { state: "ok" }, e1: { x: 165 }, a: { x: 213 }, b: { hidden: false, x: 269 }, s1: { state: "on", say: "Natif : 999" } }, wires: [{ from: "t", to: "s1", tone: "bad" }, { from: "s1", to: "s2", tone: "bad" }] },
       ] },
   ] },
 

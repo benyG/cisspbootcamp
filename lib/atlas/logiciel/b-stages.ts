@@ -39,7 +39,7 @@ export const PICTURES: Record<string, Illustration> = {
         { title: "La revue l’aurait fermé", text: "Chaque trimestre, on relit la liste des applications reliées. Le jeton est révoqué, la porte n’existe plus.", set: { k: gone, x: { x: 430 }, m: { state: undefined }, a: { state: "off" }, s: { x: 120, say: "Révoqué" }, h: gone } },
       ] },
     { name: "Partir proprement", lesson: "La sortie se négocie à l’entrée.",
-      items: [person("n", "nadege", 45), thing("o", "server", 175, FLOOR, { label: "Ancien service" }), thing("w", "server", 325, FLOOR, { label: "Nouveau service" }), thing("d", "disk", 175, 110, { label: "Nos données" }), thing("s", "sheet", 100, FLOOR, { state: "4", label: "Contrat" }), thing("t", "shredder", 238, FLOOR, { hidden: true, size: 0.8 })],
+      items: [person("n", "nadege", 45), thing("o", "server", 175, FLOOR, { label: "Ancien service" }), thing("w", "server", 325, FLOOR, { label: "Nouveau service" }), thing("d", "disk", 175, 110, { label: "Nos données" }), thing("s", "sheet", 95, FLOOR, { state: "4", label: "Contrat" }), thing("t", "shredder", 238, FLOOR, { hidden: true, size: 0.8 })],
       frames: [
         { title: "Le contrat prévoit la fin", text: "Délai de préavis, format d’export, aide au transfert, effacement. Tout a été écrit avant la première connexion.", set: { n: { say: "Clause 14" } } },
         { title: "Les données partent", text: "Dans un format que le nouveau service sait lire. L’export a été essayé à l’avance, avec un petit échantillon.", set: { d: { x: 325 }, n: { say: undefined } }, wires: [{ from: "o", to: "w", tone: "ok" }] },
@@ -109,7 +109,7 @@ export const PICTURES: Record<string, Illustration> = {
         { title: "Il rapporte la réponse", text: "Des identifiants cloud, par exemple. Le visiteur les reçoit à la place de l’image.", set: { e: gone, y: { hidden: false, x: 48, y: 95 }, x: { say: undefined } }, wires: [{ from: "p", to: "x", tone: "bad" }] },
       ] },
     { name: "Des destinations permises", lesson: "Une liste courte, vérifiée par le serveur, puis par le réseau.",
-      items: [person("x", "visitor", 40), thing("p", "server", 140, FLOOR, { label: "Portail" }), thing("l", "sheet", 140, 110, { state: "3", size: 0.8, label: "Destinations permises" }), thing("f", "wall", 235, FLOOR, { hidden: true, size: 0.9, label: "Filtrage sortant" }), thing("k", "vault", 335, FLOOR, { label: "Service interne" }), thing("e", "envelope", 80, 160, { hidden: true, state: "bad" })],
+      items: [person("x", "visitor", 40), thing("p", "server", 140, FLOOR, { label: "Portail" }), thing("l", "sheet", 140, 110, { state: "3", size: 0.8, label: "Destinations permises" }), thing("f", "wall", 235, FLOOR, { hidden: true, size: 0.9, label: "Filtrage sortant" }), thing("k", "vault", 341, FLOOR, { label: "Service interne" }), thing("e", "envelope", 80, 160, { hidden: true, state: "bad" })],
       frames: [
         { title: "La même adresse arrive", text: "Le portail ne part pas tout de suite. Il cherche d’abord la destination dans sa liste.", set: { e: back }, wires: [{ from: "x", to: "p" }] },
         { title: "Elle n’y est pas", text: "Le portail s’arrête là. Il vérifie aussi que le nom ne mène pas à une adresse interne, et ne suit pas les redirections.", set: { l: { say: "Elle n’y est pas" } } },
@@ -167,7 +167,7 @@ export const PICTURES: Record<string, Illustration> = {
 
 export const STAGES: Record<string, FlowStage> = {
   "logiciel-commerce": {
-    items: [person("i", "idriss", 45), person("l", "lina", 110), thing("s", "sheet", 175, FLOOR, { state: "1", label: "Besoin" }), thing("e", "building", 335, FLOOR, { hidden: true, label: "Éditeur" }), thing("o", "lens", 262, 172, { hidden: true }), thing("p", "parcel", 335, 100, { hidden: true, size: 0.7 }), thing("b", "screen", 235, FLOOR, { hidden: true, label: "Banc d’essai" }), person("n", "nadege", -30), thing("v", "vault", 235, FLOOR, { hidden: true, label: "Code en séquestre" }), thing("m", "server", 175, FLOOR, { hidden: true, label: "En service" }), thing("c", "envelope", 290, 130, { hidden: true, state: "ok", label: "Correctif" }), thing("d", "disk", 175, 110, { hidden: true, label: "Données" }), thing("w", "server", 252, FLOOR, { hidden: true, label: "Remplaçant" })],
+    items: [person("i", "idriss", 45), person("l", "lina", 110), thing("s", "sheet", 175, FLOOR, { state: "1", label: "Besoin" }), thing("e", "building", 335, FLOOR, { hidden: true, label: "Éditeur" }), thing("o", "lens", 262, 172, { hidden: true }), thing("p", "parcel", 335, 100, { hidden: true, size: 0.7 }), thing("b", "screen", 235, FLOOR, { hidden: true, label: "Banc d’essai" }), person("n", "nadege", -30), thing("v", "vault", 235, FLOOR, { hidden: true, label: "Code en séquestre" }), thing("m", "server", 175, FLOOR, { hidden: true, label: "En service" }), thing("c", "envelope", 290, 130, { hidden: true, state: "ok", label: "Correctif" }), thing("d", "disk", 175, 110, { hidden: true, label: "Données" }), thing("w", "server", 252, FLOOR, { hidden: true, label: "Nouveau" })],
     frames: [
       { set: { i: { say: "Une vraie compta" }, s: { state: "2" } } },
       { set: { i: { say: undefined }, l: { x: 170, say: "Qui le corrige ?" }, s: { x: 110 }, e: back, o: back }, wires: [{ from: "o", to: "e" }] },
@@ -188,7 +188,7 @@ export const STAGES: Record<string, FlowStage> = {
     ],
   },
   "debordement-tampon": {
-    items: [person("x", "visitor", 40), ...CELLS.map((x, i) => thing(`c${i}`, "block", x, 165, i === 1 ? { label: "Le nom : 16 octets" } : {})), thing("t", "sheet", 40, 95, { hidden: true, state: "1", size: 0.6 }), thing("k", "seal", 252, 168, { hidden: true, size: 0.75, label: "Canari" }), thing("a", "block", 300, 165, { state: "ok", label: "Adresse" }), thing("r", "robot", 365, FLOOR, { label: "Programme" }), thing("g", "bug", 330, 85, { hidden: true, size: 0.8 }), person("l", "lina", -30)],
+    items: [person("x", "visitor", 40), ...CELLS.map((x, i) => thing(`c${i}`, "block", x, 165, i === 1 ? { label: "Le nom : 16 octets" } : {})), thing("t", "sheet", 40, 95, { hidden: true, state: "1", size: 0.6 }), thing("k", "seal", 252, 168, { hidden: true, size: 0.75, label: "Canari" }), thing("a", "block", 304, 165, { state: "ok", label: "Adresse" }), thing("r", "robot", 365, FLOOR, { label: "Programme" }), thing("g", "bug", 330, 85, { hidden: true, size: 0.8 }), person("l", "lina", -30)],
     frames: [
       { set: { x: { say: "Juste un prénom" }, c0: { state: "warm" }, c1: { state: "warm" } }, wires: [{ from: "a", to: "r", tone: "ok" }] },
       { set: { x: { say: "Un nom très, très long" }, ...cells("bad"), a: { state: "bad" } } },

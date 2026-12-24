@@ -13,9 +13,21 @@ export const STAGE_W = 400;
 export const STAGE_H = 230;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
+/**
+ * `state: undefined` puts an object back to normal. A key whose value is undefined is
+ * lost between the server and the browser, a null is not: frames travel with nulls.
+ */
+export function sendable<F extends Pick<Frame, "set">>(frames: F[]): F[] {
+  const nulls = (look: Look) => Object.fromEntries(Object.entries(look).map(([k, v]) => [k, v ?? null])) as Look;
+  return frames.map((f) => (f.set ? { ...f, set: Object.fromEntries(Object.entries(f.set).map(([id, look]) => [id, nulls(look)])) } : f));
+}
+
 /** Where everything stands at `step`: each frame only says what changes. */
 export function stateAt(items: StageItem[], frames: Pick<Frame, "set">[], step: number): (StageItem & Look)[] {
-  return items.map((item) => frames.slice(0, step + 1).reduce<StageItem & Look>((now, f) => ({ ...now, say: undefined, ...f.set?.[item.id] }), item));
+  return items.map((item) => {
+    const now = frames.slice(0, step + 1).reduce<StageItem & Look>((was, f) => ({ ...was, say: undefined, ...f.set?.[item.id] }), item);
+    return Object.fromEntries(Object.entries(now).map(([k, v]) => [k, v ?? undefined])) as StageItem & Look;
+  });
 }
 
 /** Where a bubble is drawn: above who speaks, kept inside the stage. */

@@ -148,7 +148,7 @@ export const STAGES: Record<string, FlowStage> = {
     ],
   },
   "chaine-livraison": {
-    items: [person("lina", "lina", 35), thing("c", "code", 90, FLOOR, { state: "ok", label: "Approuvé" }), thing("m", "robot", 180, FLOOR, { label: "Exécuteur neuf" }), thing("p", "parcel", 262, FLOOR, { hidden: true, label: "Paquet" }), thing("l", "lens", 262, 145, { hidden: true, state: "ok" }), thing("s", "seal", 262, 158, { hidden: true, state: "ok" }), thing("s1", "server", 350, 72, { size: 0.75 }), thing("s2", "server", 350, 134, { size: 0.75 }), thing("s3", "server", 350, FLOOR, { size: 0.75, label: "Production" }), thing("g", "chart", 262, 125, { hidden: true, state: "1", label: "Erreurs" })],
+    items: [person("lina", "lina", 35), thing("c", "code", 90, FLOOR, { state: "ok", label: "Approuvé" }), thing("m", "robot", 180, FLOOR, { label: "Exécuteur" }), thing("p", "parcel", 262, FLOOR, { hidden: true, label: "Paquet" }), thing("l", "lens", 262, 145, { hidden: true, state: "ok" }), thing("s", "seal", 262, 158, { hidden: true, state: "ok" }), thing("s1", "server", 350, 72, { size: 0.75 }), thing("s2", "server", 350, 134, { size: 0.75 }), thing("s3", "server", 350, FLOOR, { size: 0.75, label: "Production" }), thing("g", "chart", 262, 125, { hidden: true, state: "1", label: "Erreurs" })],
     frames: [
       { set: { lina: { say: "C’est approuvé" } }, wires: [{ from: "c", to: "m" }] },
       { set: { p: here }, wires: [{ from: "c", to: "m", tone: "ok" }, { from: "m", to: "p", tone: "ok" }] },
@@ -159,7 +159,7 @@ export const STAGES: Record<string, FlowStage> = {
     ],
   },
   fuzzing: {
-    items: [thing("r", "robot", 45, FLOOR, { label: "Fuzzer" }), thing("g1", "envelope", 150, FLOOR, { state: "ok", label: "Graines" }), thing("g2", "envelope", 150, 172, { state: "ok" }), thing("g3", "envelope", 150, 141, { state: "ok" }), thing("e", "envelope", 212, 172, { hidden: true, state: "bad" }), thing("p", "screen", 285, FLOOR, { state: "ok", label: "Programme" }), thing("j", "gauge", 285, 120, { state: "20", label: "Code atteint" }), thing("n", "envelope", 150, 110, { hidden: true, state: "ok" }), thing("s", "sheet", 218, FLOOR, { hidden: true, state: "1", label: "Défaut n° 1" }), person("koffi", "koffi", 430, { flip: true })],
+    items: [thing("r", "robot", 45, FLOOR, { label: "Fuzzer" }), thing("g1", "envelope", 150, FLOOR, { state: "ok", label: "Graines" }), thing("g2", "envelope", 150, 172, { state: "ok" }), thing("g3", "envelope", 150, 141, { state: "ok" }), thing("e", "envelope", 212, 172, { hidden: true, state: "bad" }), thing("p", "screen", 285, FLOOR, { state: "ok", label: "Programme" }), thing("j", "gauge", 285, 120, { state: "20", label: "Code atteint" }), thing("n", "envelope", 150, 110, { hidden: true, state: "ok" }), thing("s", "sheet", 218, FLOOR, { hidden: true, state: "1", label: "Défaut" }), person("koffi", "koffi", 430, { flip: true })],
     frames: [
       { set: { r: { say: "3 exemples" } } },
       { set: { r: { say: "Un octet" }, e: here }, wires: [{ from: "g2", to: "e" }] },

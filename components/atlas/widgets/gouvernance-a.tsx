@@ -105,7 +105,7 @@ function RiskMap() {
         <Slider label="Vraisemblance d’une inondation" value={v} min={1} max={5} show={`${v}, ${RARE[v - 1]}`} onChange={setV} />
         <Slider label="Impact sur l’activité" value={i} min={1} max={5} show={`${i}, ${HARM[i - 1]}`} onChange={setI} />
       </div>
-      <svg viewBox="0 0 330 244" role="img" aria-label={`Risque ${LEVELS[raw].name}, ${moved ? `ramené à ${LEVELS[left].name} avec la mesure` : "sans mesure"}`}>
+      <svg viewBox="0 0 330 248" role="img" aria-label={`Risque ${LEVELS[raw].name}, ${moved ? `ramené à ${LEVELS[left].name} avec la mesure` : "sans mesure"}`}>
         {[1, 2, 3, 4, 5].flatMap((y) => [1, 2, 3, 4, 5].map((x) => { const c = cell(y, x); return <g key={`${y}${x}`}><rect x={c.x - 26} y={c.y - 19} width="52" height="38" rx="4" fill={LEVELS[level(x * y)].fill} /><text x={c.x - 20} y={c.y - 5} fontSize="12" fontWeight="600" fill={INK}>{x * y}</text></g>; }))}
         {[1, 2, 3, 4, 5].map((n) => <g key={n} fontSize="13" fontWeight="700" fill={INK}><text x="34" y={cell(n, 1).y + 5} textAnchor="middle">{n}</text><text x={cell(1, n).x} y="227" textAnchor="middle">{n}</text></g>)}
         <text transform="translate(15 114) rotate(-90)" textAnchor="middle" fontSize="13" fill={INK}>Vraisemblance</text><text x="181" y="242" textAnchor="middle" fontSize="13" fill={INK}>Impact</text>

@@ -148,7 +148,7 @@ export const PICTURES: Record<string, Illustration> = {
 
 export const STAGES: Record<string, FlowStage> = {
   "modele-osi": {
-    items: [person("awa", "awa", 34), thing("l", "laptop", 90), thing("m", "envelope", 90, 140, { label: "Donnée" }), thing("m1", "block", 160, 85, { hidden: true, label: "Segment 1" }), thing("m2", "block", 230, 85, { hidden: true, label: "Segment 2" }), thing("sw", "switch", 162, FLOOR, { hidden: true, label: "Commutateur" }), thing("r", "router", 248, FLOOR, { hidden: true, label: "Routeur" }), thing("s", "server", 352, FLOOR, { label: "Serveur" })],
+    items: [person("awa", "awa", 34), thing("l", "laptop", 90), thing("m", "envelope", 90, 140, { label: "Donnée" }), thing("m1", "block", 156, 85, { hidden: true, label: "Segment 1" }), thing("m2", "block", 230, 85, { hidden: true, label: "Segment 2" }), thing("sw", "switch", 162, FLOOR, { hidden: true, label: "Commutateur" }), thing("r", "router", 248, FLOOR, { hidden: true, label: "Routeur" }), thing("s", "server", 352, FLOOR, { label: "Serveur" })],
     frames: [
       { set: { awa: { say: "J’envoie le planning" } } },
       { set: { m: { state: "lock", label: "Chiffrée" } } },

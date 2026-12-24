@@ -2,15 +2,31 @@
 
 La page `/programme-cissp` montre le CISSP comme le siège d'une entreprise inventée, la Mutuelle Tamarin. Un bureau par domaine, des pièces dans chaque bureau, une fiche par notion.
 
+## Trouver le fichier d'une notion
+
+Son adresse dit tout : `/programme-cissp/reseau/tls` est dans `lib/atlas/reseau/`. Chaque domaine est écrit en deux ou trois lots (`a`, `b`, `c`) :
+
+| Pour changer | Fichier |
+| --- | --- |
+| Le texte, la question, les liens | `<lot>-texts.ts` |
+| « Allons dans les détails » | `<lot>-details.ts` (la suite, s'il y en a une, est à côté) |
+| Les scènes animées | `<lot>-stages.ts` |
+| Les illustrations à manipuler | `components/atlas/widgets/<domaine>-<lot>.tsx` |
+| Le dessin des pièces | `components/atlas/floors/<domaine>-<lot>.tsx` |
+
+Le domaine 5 a été écrit en premier : ses fichiers sont `lib/atlas/access-*.ts`, et ses illustrations `components/atlas/illustration.tsx`.
+
 ## Corriger une notion
 
-1. Ouvrir `lib/atlas/access-a.ts` ou `lib/atlas/access-b.ts`.
-2. Chercher la notion par son nom, puis modifier le texte.
-3. Lancer `pnpm vitest run tests/atlas.test.ts`. Le test dit ce qui manque : un lien, une option, une référence.
-
-Pour la partie « Allons dans les détails », le fichier est `lib/atlas/access-details-a.ts` ou `access-details-b.ts`. Pour ce qui bouge sur la fiche, c'est `lib/atlas/access-stages.ts`.
+1. Ouvrir le fichier, chercher la notion par son nom, modifier le texte.
+2. Lancer `pnpm vitest run tests/atlas.test.ts -t "reseau/tls"`. Le test dit ce qui manque : un lien, une option, une référence, deux objets qui se cachent.
+3. Pour une scène ou une illustration, regarder le résultat : `pnpm tsx scripts/atlas-sheet.tsx reseau/tls sortie`.
 
 Les espaces insécables se posent tout seuls (`lib/atlas/typography.ts`).
+
+## Relier deux notions
+
+Dans `links`, écrire `"tls"` pour une notion du même domaine, `"reseau/tls"` pour un autre domaine, et une raison d'y aller. Trois ou quatre liens par fiche, dont un vers un autre domaine.
 
 ## Écrire « Allons dans les détails »
 
@@ -22,14 +38,22 @@ Chaque notion a cette partie, juste avant « À vous de décider » :
 
 ## Animer une notion
 
-Chaque notion a une illustration qui bouge, même quand elle a un tableau de comparaison.
+Chaque notion a une illustration qui bouge, même quand elle a un tableau de comparaison. Dans `<lot>-stages.ts` :
 
-1. Notion avec un tableau : ajouter une entrée dans `ACCESS_ILLUSTRATIONS`, une situation par onglet.
-2. Notion avec un déroulement : ajouter une entrée dans `ACCESS_FLOW_STAGES`, une image par étape.
+1. Notion avec un déroulement : une entrée dans `STAGES`, une image par étape.
+2. Notion avec un tableau : une entrée dans `PICTURES`, une situation par onglet.
 3. Placer les objets sur la scène (400 sur 230, le sol à 203), puis écrire les images. Une image dit seulement ce qui change depuis la précédente.
-4. Garder les bulles sous 24 signes, et vérifier qu'elles ne cachent rien.
+4. Garder les bulles sous 24 signes.
 
-Les personnages, les objets et leurs états sont dans `components/atlas/stage.tsx`.
+Les personnages, les objets et leurs états sont dans `components/atlas/stage.tsx` et `props.tsx`.
+
+## Créer une illustration à manipuler
+
+1. L'écrire dans `components/atlas/widgets/<domaine>-<lot>.tsx`, avec les pièces de `kit.tsx` : cadre, curseur, choix, case à cocher, barres, cartes à trier, message.
+2. La déclarer dans `PICTURES` : `{ kind: "widget", floor, name, title }`.
+3. Calculer pour de vrai. Un chiffre inventé se dit, dans la note du bas.
+4. Texte d'un dessin : 13 au moins pour une largeur de 330, sinon il devient illisible sur téléphone.
+5. Essayer les deux bouts de chaque curseur : le message doit rester juste.
 
 ## Régler le test et l'examen d'un domaine
 
@@ -39,19 +63,26 @@ Les personnages, les objets et leurs états sont dans `components/atlas/stage.ts
 2. Les boutons apparaissent dès que `EXAMBOOT_API_KEY` existe sur Vercel. Sans clé, ils ne s'affichent pas.
 3. Les clics se lisent dans le tunnel (les scores des visiteurs anonymes n'y sont pas comptés), sous le nom `programme-<domaine>-test` ou `programme-<domaine>-exam`.
 
-## Écrire un nouveau bureau
+## Ajouter une notion
 
-1. Créer un fichier de contenu dans `lib/atlas/`, sur le modèle de `access-a.ts` : les pièces, puis les notions. Ajouter les détails et les scènes dans deux fichiers à part.
-2. Dessiner une scène par pièce dans `components/atlas/art.tsx`, liste `ROOMS`. L'identifiant est celui de la pièce.
-3. Déclarer le bureau dans `FLOORS` (`lib/atlas/index.ts`).
-4. Passer `open` à `true` pour ce domaine dans `lib/atlas/office.ts`.
-5. Lancer les tests, puis faire relire le contenu par Ben.
+1. Écrire ses textes, ses détails et sa scène dans les trois fichiers du lot. L'identifiant est unique dans tout le programme.
+2. Choisir une pièce existante dans `rooms.ts`. Une pièce nouvelle se dessine dans `components/atlas/floors/`.
+3. La citer depuis au moins une autre notion, sinon personne n'y arrive.
+4. Lancer les tests, puis faire relire le contenu par Ben.
 
-Règles d'écriture : textes originaux, jamais de phrase tirée d'un livre ni de question d'examen. Une norme publique en source. Quatre options plausibles, la bonne à une place variable.
+Règles d'écriture : textes originaux, jamais de phrase tirée d'un livre ni de question d'examen. Une source publique qui s'ouvre. Quatre options plausibles, la bonne à une place variable. Les mêmes personnages partout, avec le même métier.
 
 ## Ajouter une histoire
 
 Ajouter une entrée dans `lib/atlas/journeys.ts`. Chaque étape nomme un bureau, une décision et un réflexe. Les notions citées doivent exister.
+
+## Relire ce qui vieillit
+
+Tous les six mois, et avant chaque ouverture au public :
+
+1. Ouvrir toutes les références.
+2. Revoir les textes de loi et les délais de déclaration (RGPD, NIS 2, règlement européen sur la cyberrésilience, Data Act, hébergement de santé).
+3. Revoir les versions citées (ATT&CK, OWASP, CVSS, ASVS, CSF, guides du NIST et de l'ANSSI) et les règles d'essai des hébergeurs cloud.
 
 ## Mettre la page en ligne pour le public
 

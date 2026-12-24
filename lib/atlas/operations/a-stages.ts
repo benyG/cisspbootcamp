@@ -138,7 +138,7 @@ export const PICTURES: Record<string, Illustration> = {
 
   "services-surveillance": { kind: "stage", cases: [
     { name: "Rien n’est prévu", lesson: "Voir sans avoir le droit d’agir, c’est regarder brûler.",
-      items: [thing("s", "screen", 150, 64), person("p", "visitor", 60, { label: "Prestataire" }), thing("k", "clock", 260, 62, { state: "3", label: "2 h 40" }), thing("t", "phone", 185, FLOOR, { label: "Numéro de jour" }), thing("d", "server", 275, FLOOR, { label: "Dossiers" }), thing("b", "bug", 327, FLOOR, { size: 0.9 }), person("nadege", "nadege", 430, { flip: true })],
+      items: [thing("s", "screen", 150, 64), person("p", "visitor", 60, { label: "Prestataire" }), thing("k", "clock", 260, 62, { state: "3", label: "2 h 40" }), thing("t", "phone", 185, FLOOR, { label: "N° de jour" }), thing("d", "server", 275, FLOOR, { label: "Dossiers" }), thing("b", "bug", 327, FLOOR, { size: 0.9 }), person("nadege", "nadege", 430, { flip: true })],
       frames: [
         { title: "Le prestataire voit l’intrus", text: "À 2 h 40, un compte d’administration s’ouvre depuis un endroit inattendu. L’alerte est juste, et vite lue.", set: { s: { state: "bad" }, p: { say: "C’est une attaque" } }, wires: [{ from: "d", to: "s", tone: "bad" }] },
         { title: "Il appelle dans le vide", text: "Le contrat donne un numéro de bureau. Personne ne répond avant huit heures.", set: { t: { state: "ring" }, p: { x: 105, say: "Répondez…" } } },
@@ -204,7 +204,7 @@ export const STAGES: Record<string, FlowStage> = {
       { set: { ids: gone, sw: gone, w: { hidden: false, say: "Un instant" }, g: { x: 130 } }, wires: [{ from: "g", to: "w" }] },
       { set: { g: { x: 285 }, b: { hidden: false, x: 135 }, w: { state: undefined, say: "Celui-là, non" } }, wires: [{ from: "b", to: "w", tone: "bad" }] },
       { set: { g: gone, b: gone, awa: { x: 45, say: "Mon envoi !" }, n: gone, e: { hidden: false, x: 135 } }, wires: [{ from: "e", to: "w", tone: "bad" }] },
-      { set: { awa: { x: -40 }, n: { hidden: false }, b: { hidden: false, x: 60 }, e: { x: 120 }, w: { state: "off", label: "IPS en panne", say: "Ouvert ou fermé ?" } } },
+      { set: { awa: { x: -40 }, n: { hidden: false }, b: { hidden: false, x: 60 }, e: { x: 120 }, w: { state: "off", label: "En panne", say: "Ouvert ou fermé ?" } } },
     ],
   },
 };
