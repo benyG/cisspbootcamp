@@ -4,14 +4,17 @@ import Link from "next/link";
 
 import { SubmitButton } from "@/components/admin/SubmitButton";
 import { SeeAlso } from "@/components/admin/SeeAlso";
+import { SwitchSetting } from "@/components/admin/Setting";
 import { budgetOf, charterFile, factLines, networksOf } from "@/lib/brands/charter";
 import { activeCharter, brandVersions, listBrands } from "@/lib/brands/server";
+import { isBuiltinBrand } from "@/lib/brand-kit/builtin";
+import { brandMediaOpen } from "@/lib/studio/brand-media";
 import { NETWORK_LABEL } from "@/lib/social/networks";
 import { brandConnections, networkConfigured } from "@/lib/social/server";
 
 import { PublishingModes } from "./PublishingModes";
 import { PublishingRegistry } from "./PublishingRegistry";
-import { activateVersionAction, connectNetworkAction, disconnectNetworkAction, importCharterAction, refuseVersionAction, saveFactsAction } from "./actions";
+import { activateVersionAction, connectNetworkAction, disconnectNetworkAction, importCharterAction, refuseVersionAction, saveFactsAction, setBrandMediaAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Marques", robots: { index: false, follow: false } };
@@ -29,7 +32,7 @@ const day = (d: Date) => d.toISOString().slice(0, 10);
 export default async function BrandsPage({ searchParams }: { searchParams: Promise<{ ok?: string; erreur?: string }> }) {
   const { ok, erreur } = await searchParams;
   const brands = await listBrands();
-  const details = await Promise.all(brands.map(async (b) => ({ versions: await brandVersions(b.brandId), charter: await activeCharter(b.brandId), connections: await brandConnections(b.brandId).catch(() => []) })));
+  const details = await Promise.all(brands.map(async (b) => ({ versions: await brandVersions(b.brandId), charter: await activeCharter(b.brandId), connections: await brandConnections(b.brandId).catch(() => []), media: await brandMediaOpen(b.brandId).catch(() => false) })));
 
   return (
     <main className="mx-auto w-full max-w-4xl flex-1 px-5 py-8">
@@ -53,7 +56,7 @@ export default async function BrandsPage({ searchParams }: { searchParams: Promi
 
       <ul className="mt-6 grid gap-4">
         {brands.map((b, i) => {
-          const { versions, charter, connections } = details[i]!;
+          const { versions, charter, connections, media } = details[i]!;
           const pending = versions.filter((v) => v.status === "pending");
           const budget = budgetOf(charter?.profile);
           return (
@@ -87,6 +90,12 @@ export default async function BrandsPage({ searchParams }: { searchParams: Promi
                       </li>
                     ))}
                   </ul>
+                </div>
+              )}
+
+              {b.active && !isBuiltinBrand(b.brandId) && (
+                <div className="mt-3 rounded-lg border border-line p-3">
+                  <SwitchSetting action={setBrandMediaAction} fields={{ brand: b.brandId }} name="media" on={media} values={["on", "off"]} label="Voix et plans filmés (MiniMax)" detail={`Pour les vidéos du studio de cette marque, dans la limite de ${budget.short_usd} $ par vidéo et ${budget.month_usd} $ par mois. Les vidéos commandées par une mission EBOS n’en ont pas.`} />
                 </div>
               )}
 

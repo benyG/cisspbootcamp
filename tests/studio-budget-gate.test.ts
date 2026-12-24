@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 const db = vi.hoisted(() => {
   const logs: Array<{ type: string; payload: Record<string, unknown> }> = [];
-  const state = { mission: null as unknown, txOptions: null as unknown, locked: [] as string[] };
+  const state = { mission: null as unknown, media: null as unknown, txOptions: null as unknown, locked: [] as string[] };
   const actionLog = {
     findMany: vi.fn(async () => logs.map((l) => ({ payload: l.payload }))),
     create: vi.fn(async (a: { data: { type: string; payload: Record<string, unknown> } }) => void logs.push(a.data)),
@@ -20,6 +20,7 @@ const db = vi.hoisted(() => {
     prisma: {
       actionLog,
       sequence,
+      siteSetting: { findUnique: vi.fn(async () => (state.media ? { value: state.media } : null)) },
       productionMission: { findFirst: vi.fn(async () => state.mission) },
       topic: { findUnique: vi.fn(async () => ({ brandId: "acme" })) },
       $transaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>, options: unknown) => {
@@ -37,6 +38,7 @@ describe("the budget gate", () => {
   beforeEach(() => {
     db.logs.length = 0;
     db.state.mission = null;
+    db.state.media = null;
     db.state.locked = [];
   });
 
@@ -56,6 +58,15 @@ describe("the budget gate", () => {
     expect(await gateSpend({ brand: "ctffactory", usd: 0.5, what: "plans", by: "mcp:Videographer" })).toMatchObject({ ok: false, error: expect.stringContaining("missions EBOS") });
     expect(db.logs).toHaveLength(0);
     expect(await gateSpend({ brand: "ctffactory", usd: 0.5, what: "plans", by: "admin" })).toEqual({ ok: true });
+  });
+
+  it("lets an agent spend on a client brand Ben opened, within its ceilings (24/12)", async () => {
+    const { gateSpend } = await import("@/lib/studio/budget-server");
+    db.state.mission = { id: 1 };
+    db.state.media = { brands: ["ctffactory"] };
+    expect(await gateSpend({ brand: "ctffactory", usd: 0.56, what: "plans", by: "mcp:Videographer", animationId: 9 })).toEqual({ ok: true });
+    expect(await gateSpend({ brand: "ctffactory", usd: 1.9, what: "plans", by: "mcp:Videographer", animationId: 9 })).toMatchObject({ ok: false });
+    expect(await gateSpend({ brand: "examboot", usd: 0.1, what: "plans", by: "mcp:Videographer" })).toMatchObject({ ok: false, error: expect.stringContaining("missions EBOS") });
   });
 
   it("fails closed for an agent when the spend cannot be recorded", async () => {

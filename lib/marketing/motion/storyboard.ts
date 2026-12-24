@@ -204,9 +204,10 @@ export const sceneSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("inbox"), ...base, title: text(45), items: z.array(text(40)).min(3).max(5), caption: text(80) }),
   z.object({ type: z.literal("draft"), ...base, title: text(45), text: text(160), label: text(24), caption: z.string().trim().max(80).default("") }),
   z.object({ type: z.literal("shot"), ...base, caption: z.string().trim().max(60).default("") }),
-  z.object({ type: z.literal("cta"), ...base, text: text(70), button: text(26), url: text(48) }),
+  // Its drawing may be coded too; the words stay, and the template draws them if the code fails.
+  z.object({ type: z.literal("cta"), ...base, text: text(70), button: text(26), url: text(48), code: z.string().max(8000).optional() }),
   // A plan whose drawing Claude codes (mission 2, piste 12); without its code, or if it fails, a template draws it.
-  z.object({ type: z.literal("free"), ...base, text: text(110), keyword: z.string().trim().max(40).default(""), code: z.string().max(8000).default("") }),
+  z.object({ type: z.literal("free"), ...base, text: text(110), keyword: z.string().trim().max(40).default(""), /** The plan draws the whole frame: no veil, no camera, only the brand's logo and address at the bottom. */ full: z.boolean().optional(), code: z.string().max(8000).default("") }),
   // The product scenes (product-scenes.ts): only for a brand whose kit lists them.
   z.object({ type: z.literal("fan"), ...base, title: text(45), items: z.array(text(30)).min(2).max(3), rows: z.array(text(16)).min(2).max(3), caption: z.string().trim().max(50).default(""), label: z.string().trim().max(18).default("") }),
   z.object({ type: z.literal("graph"), ...base, title: text(45), label: text(18), items: z.array(text(26)).min(3).max(4), caption: z.string().trim().max(80).default("") }),
@@ -222,6 +223,9 @@ export const sceneSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("outro"), ...base, text: text(60) }),
 ]);
 export type Scene = z.infer<typeof sceneSchema>;
+
+/** A plan whose code draws the whole frame. Pure. */
+export const ownsFrame = (s: Scene | undefined): boolean => Boolean(s && s.type === "free" ? s.full && s.code : s?.type === "cta" && s.code);
 
 export const storyboardSchema = z
   .object({

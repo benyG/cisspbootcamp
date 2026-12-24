@@ -1,6 +1,6 @@
 import { type BrandWorld, DEFAULT_MOTION_FONTS, DEFAULT_MOTION_PALETTE, type MotionFonts, type MotionPalette, isLight, mixHex, rgbaPrefix } from "./kit";
 import { type Ground, PRODUCT_SCENE_TYPES } from "./product-scenes";
-import { type AnySceneType, CISSP_DOMAINS, type CameraMove, MOTION_FORMATS, type MotionFormat, type Risk, type Scene, type Storyboard, type Trend } from "./storyboard";
+import { type AnySceneType, CISSP_DOMAINS, type CameraMove, MOTION_FORMATS, type MotionFormat, type Risk, type Scene, type Storyboard, type Trend, ownsFrame } from "./storyboard";
 import { FORMAT_RULES } from "./formats";
 import { captionAt } from "./voice";
 import { type WordTime, clampTo, easeOutCubic, runFree, wordTimes, whenSaid } from "./free-scene";
@@ -2122,9 +2122,14 @@ function sceneShot(ctx: Ctx, scene: Extract<Scene, { type: "shot" }>, f: Frame) 
  * drawn as a statement, so the video never breaks.
  */
 function sceneFree(ctx: Ctx, scene: Extract<Scene, { type: "free" }>, f: Frame) {
+  if (!drawCoded(ctx, scene, f)) sceneHeadline(ctx, { type: "statement", seconds: scene.seconds, text: scene.text, keyword: scene.keyword }, f);
+}
+
+/** Runs a plan's own code; false when its template must draw it. */
+function drawCoded(ctx: Ctx, scene: Extract<Scene, { type: "free" | "cta" }>, f: Frame): boolean {
   const w = f.fw ?? f.w;
   const words = f.words ?? [];
-  const ok = scene.code
+  return scene.code
     ? runFree(scene.code, {
         ctx: ctx as CanvasRenderingContext2D,
         w,
@@ -2134,19 +2139,44 @@ function sceneFree(ctx: Ctx, scene: Extract<Scene, { type: "free" }>, f: Frame) 
         duration: f.duration,
         p: clamp01(f.local / Math.max(0.5, f.duration)),
         palette: { background: C.night, surface: C.night2, text: C.paper, muted: `${PAPER_SOFT}0.7)`, accent: C.green, accentAlt: C.greenDeep },
-        fonts: { display: F.display, text: F.text },
+        fonts: { display: F.display, text: F.text, mono: MONO() },
+        footage: (x, y, bw, bh, o) => coverFootage(ctx, f.clip ?? null, { x, y, w: bw, h: bh }, clamp01(f.local / Math.max(0.5, f.duration)), o),
+        logo: (x, y, h, light) => {
+          const logo = (light ? K?.logos?.light : K?.logos?.dark) ?? K?.logo;
+          if (!logo || !(logo.width > 0 && logo.height > 0)) return 0;
+          const lw = (logo.width / logo.height) * h;
+          ctx.drawImage(logo.source, x, y, lw, h);
+          return lw;
+        },
         text: scene.text,
-        keyword: scene.keyword,
+        keyword: scene.type === "free" ? scene.keyword : scene.button,
         words,
         at: (word, fallback = 0) => whenSaid(words, word, fallback),
         ease: easeOutCubic,
         clamp: clampTo,
       })
     : false;
-  if (!ok) sceneHeadline(ctx, { type: "statement", seconds: scene.seconds, text: scene.text, keyword: scene.keyword }, f);
+}
+
+/** The plan's clip or still, covering a box of a coded plan. */
+function coverFootage(ctx: Ctx, clip: ClipFrame | null, box: Box, p: number, o: { radius?: number; zoom?: number; alpha?: number } = {}): boolean {
+  if (!clip || !(clip.width > 0 && clip.height > 0) || !(box.w > 0 && box.h > 0)) return false;
+  const r = framePlacement(clip, box.w, box.h, p);
+  const zoom = Math.max(1, o.zoom ?? 1);
+  ctx.save();
+  ctx.globalAlpha *= clamp01(o.alpha ?? 1);
+  ctx.beginPath();
+  ctx.roundRect(box.x, box.y, box.w, box.h, Math.max(0, o.radius ?? 0));
+  ctx.clip();
+  ctx.translate(box.x + box.w / 2, box.y + box.h / 2);
+  ctx.scale(zoom, zoom);
+  ctx.drawImage(clip.source, r.x - box.w / 2, r.y - box.h / 2, r.w, r.h);
+  ctx.restore();
+  return true;
 }
 
 function drawScene(ctx: Ctx, scene: Scene, f: Frame) {
+  if (scene.type === "cta" && drawCoded(ctx, scene, f)) return;
   if (W && productScene(ctx, scene, f)) return;
   switch (scene.type) {
     case "shot":
@@ -2235,6 +2265,8 @@ export function sceneGrounds(storyboard: Storyboard, world: BrandWorld): Ground[
   const r = rng((videoStyle(storyboard).seed ^ 0x2545f491) >>> 0);
   const grounds: Ground[] = [];
   storyboard.scenes.forEach((s, i) => {
+    // A plan that draws the whole frame brings its own ground: the brand's stage under its captions and its footer.
+    if (ownsFrame(s) && allowed.includes("dark")) return void grounds.push("dark");
     const preferred = (PREFERRED_GROUNDS[s.type] ?? []).filter((g) => allowed.includes(g));
     // The story stage is kept for the story layer; the other scenes rotate through the rest.
     const rest = allowed.filter((g) => g !== "story");
@@ -3755,20 +3787,23 @@ export function drawFrame(ctx: Ctx, storyboard: Storyboard, kit: MotionKit, widt
     ctx.restore();
   }
   const bare = (s: Scene | undefined) => s?.type === "shot" || s?.type === "outro";
+  // A plan that draws the whole frame: no veil, no camera; its footer, drawn over it, is the logo and the address alone.
+  const whole = ownsFrame(scene);
+  const plainFooter = () => (scene?.type === "free" ? drawWorldFooter(ctx, { ...kit, domain: kit.domain.split("/")[0]! }, width, height, u, clock.progress) : undefined);
   if (under) {
     const prev = storyboard.scenes[clock.index - 1]!;
     const pst = vs.scenes[clock.index - 1]!;
     const pclip = prev.clip || prev.image ? clipFrame?.(clock.index - 1) ?? null : null;
     if (prev.type !== "shot" || pclip) {
       ctx.save();
-      if (pclip && prev.type !== "shot") drawClip(ctx, pclip, width, height, 1, 1, prev.veil === "light");
+      if (pclip && prev.type !== "shot" && !ownsFrame(prev)) drawClip(ctx, pclip, width, height, 1, 1, prev.veil === "light");
       drawScene(ctx, prev, { box, u, local: prev.seconds, duration: prev.seconds, w: unit, fw: width, h: height, k, st: pst, t, clip: pclip });
       ctx.restore();
     }
   }
   // A background clip sits under the brand veil; a filmed plan is drawn by its scene, in the foreground.
-  if (clip && !foreground && !under) drawClip(ctx, clip, width, height, Math.min(clamp01(clock.local / 0.35), easeOut(clock.exit) * 0.6 + 0.4), pOf(scene, clock.local), scene?.veil === "light");
-  if (!foreground && !(grounds && bare(under ? storyboard.scenes[clock.index - 1] : scene))) drawFooter(ctx, kit, width, height, u, clock.progress);
+  if (clip && !foreground && !whole && !under) drawClip(ctx, clip, width, height, Math.min(clamp01(clock.local / 0.35), easeOut(clock.exit) * 0.6 + 0.4), pOf(scene, clock.local), scene?.veil === "light");
+  if (!foreground && !whole && !(grounds && bare(under ? storyboard.scenes[clock.index - 1] : scene))) drawFooter(ctx, kit, width, height, u, clock.progress);
   if (scene && st) {
     ctx.save();
     const overlay = entering ? applyIn(ctx, st.transition, inP, width, height, u) : null;
@@ -3776,17 +3811,18 @@ export function drawFrame(ctx: Ctx, storyboard: Storyboard, kit: MotionKit, widt
     if (under) {
       if (grounds) applyGround(grounds[clock.index]);
       drawBackground(ctx, width, height, t, clock.progress, vs);
-      if (clip && !foreground) drawClip(ctx, clip, width, height, 1, pOf(scene, clock.local), scene?.veil === "light");
-      if (!foreground && !(grounds && bare(scene))) drawFooter(ctx, kit, width, height, u, clock.progress);
+      if (clip && !foreground && !whole) drawClip(ctx, clip, width, height, 1, pOf(scene, clock.local), scene?.veil === "light");
+      if (!foreground && !whole && !(grounds && bare(scene))) drawFooter(ctx, kit, width, height, u, clock.progress);
     }
     applyOut(ctx, vs.scenes[clock.index + 1]?.transition, easeOut(clock.exit), width, height, u);
-    applyCamera(ctx, st.camera, clock.duration ? clock.local / clock.duration : 0, width, height, u);
+    if (!whole) applyCamera(ctx, st.camera, clock.duration ? clock.local / clock.duration : 0, width, height, u);
     // The voice's words of this plan and when each is said (piste 12): a free plan shows each element when it is named.
     const said = storyboard.voice?.lines?.[clock.index]?.seconds;
-    const words = scene.type === "free" && said && scene.audio?.line ? wordTimes(scene.audio.line, said) : undefined;
+    const words = (scene.type === "free" || whole) && said && scene.audio?.line ? wordTimes(scene.audio.line, said) : undefined;
     drawScene(ctx, scene, { box, u, local: clock.local, duration: clock.duration, w: unit, fw: width, h: height, k, st, t, clip, words });
     ctx.restore();
     if (foreground) drawFooter(ctx, kit, width, height, u, clock.progress);
+    if (whole) plainFooter();
     if (overlay) {
       ctx.save();
       overlay();

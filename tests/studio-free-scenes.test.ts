@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { builtinBrandKit } from "@/lib/brand-kit/builtin";
 import { drawFrame } from "@/lib/marketing/motion/draw";
 import { dryRun } from "@/lib/marketing/motion/free-code-server";
-import { FREE_CODE_MAX, compileFree, freeCodeProblems, runFree, whenSaid, wordTimes } from "@/lib/marketing/motion/free-scene";
+import { FREE_CODE_MAX, compileFree, freeCodeProblems, freeFailure, runFree, whenSaid, wordTimes } from "@/lib/marketing/motion/free-scene";
 import { motionKitFromBrand } from "@/lib/marketing/motion/kit";
 import { normalizeScene, storyboardSchema } from "@/lib/marketing/motion/storyboard";
 
@@ -52,7 +52,7 @@ describe("the code of a free plan", () => {
 
   it("falls back on its template when it throws, and when it is slow twice", () => {
     const r = recordingCtx(1080, 1920);
-    const api = { ctx: r.ctx as unknown as CanvasRenderingContext2D, w: 1080, h: 1920, u: 1, t: 1, duration: 4, p: 0.25, palette: { background: "#000000", surface: "#111111", text: "#ffffff", muted: "#999999", accent: "#00ff00", accentAlt: "#00aa00" }, fonts: { display: "Inter", text: "Inter" }, text: "x", keyword: "", words: [], at: () => 0, ease: (x: number) => x, clamp: (x: number) => x };
+    const api = { ctx: r.ctx as unknown as CanvasRenderingContext2D, w: 1080, h: 1920, u: 1, t: 1, duration: 4, p: 0.25, palette: { background: "#000000", surface: "#111111", text: "#ffffff", muted: "#999999", accent: "#00ff00", accentAlt: "#00aa00" }, fonts: { display: "Inter", text: "Inter", mono: "Inter" }, footage: () => false, logo: () => 0, text: "x", keyword: "", words: [], at: () => 0, ease: (x: number) => x, clamp: (x: number) => x };
     expect(runFree(GOOD, api)).toBe(true);
     expect(runFree("throw new Error('boom')", api)).toBe(false);
     const slow = "api.ctx.fillRect(0, 0, 1, 1); /* slow */";
@@ -101,7 +101,7 @@ vi.mock("@/lib/db", () => ({ prisma: {} }));
 describe("the guard of a free plan's code", () => {
   const api = () => {
     const { ctx } = recordingCtx(1080, 1920);
-    return { ctx: ctx as unknown as CanvasRenderingContext2D, w: 1080, h: 1920, u: 1, t: 1, duration: 4, p: 0.25, palette: { background: "#000", surface: "#111", text: "#fff", muted: "#999", accent: "#0f0", accentAlt: "#0a0" }, fonts: { display: "Inter Tight", text: "Inter" }, text: "Un serveur", keyword: "serveur", words: [], at: () => 0.5, ease: (x: number) => x, clamp: (x: number) => x };
+    return { ctx: ctx as unknown as CanvasRenderingContext2D, w: 1080, h: 1920, u: 1, t: 1, duration: 4, p: 0.25, palette: { background: "#000", surface: "#111", text: "#fff", muted: "#999", accent: "#0f0", accentAlt: "#0a0" }, fonts: { display: "Inter Tight", text: "Inter", mono: "Inter" }, footage: () => false, logo: () => 0, text: "Un serveur", keyword: "serveur", words: [], at: () => 0.5, ease: (x: number) => x, clamp: (x: number) => x };
   };
   const refused = (code: string) => expect(freeCodeProblems(code).length, code).toBeGreaterThan(0);
 
@@ -153,5 +153,46 @@ describe("the guard of a free plan's code", () => {
     expect(freeCodeProblems(code)).toEqual([]);
     expect(runFree(code, api())).toBe(true);
     expect(compileFree(code)).not.toBeNull();
+  });
+});
+
+describe("a plan that draws its whole frame (Ben, 24/12)", () => {
+  const kit = motionKitFromBrand(builtinBrandKit("cert"), { domain: "x.test/new", dots: 15 });
+  const DRAW = `api.ctx.fillStyle = "#010203"; api.ctx.fillRect(0, 0, api.w, api.h); api.footage(100, 200, 800, 450, { radius: 20 });`;
+  const board = (full: boolean) =>
+    storyboardSchema.parse({ seed: 7, scenes: [{ type: "hook", seconds: 3, text: "Hook", keyword: "" }, { type: "free", seconds: 4, text: "Words", keyword: "", clip: 9, full, code: DRAW }, { type: "cta", seconds: 3, text: "Start", button: "Go", url: "x.test", code: `api.ctx.fillText(api.text + " free", 10, 10);` }] });
+  const log = (full: boolean, t: number) => {
+    const r = recordingCtx(1080, 1350);
+    drawFrame(r.ctx as never, board(full), kit, 1080, 1350, t, () => ({ source: { id: "clip" } as never, width: 1366, height: 768 }));
+    return JSON.stringify(r.log);
+  };
+
+  it("places the filmed plan itself, with the logo line and the bare address, no signature", () => {
+    const own = log(true, 5);
+    expect(own).toContain("#010203");
+    expect(own.match(/"drawImage"/g)).toHaveLength(1);
+    expect(own).toContain('"x.test"');
+    expect(own).not.toContain(kit.signature);
+    // Without full, the clip also sits behind the plan, under the brand veil, and the signature stays.
+    const usual = log(false, 5);
+    expect(usual.match(/"drawImage"/g)).toHaveLength(2);
+    expect(usual).toContain(kit.signature);
+  });
+
+  it("draws a coded closing plan, and keeps its template without code", () => {
+    expect(log(true, 9)).toContain("Start free");
+    const plain = storyboardSchema.parse({ scenes: board(true).scenes.map((s) => (s.type === "cta" ? { ...s, code: undefined } : s)) });
+    const r = recordingCtx(1080, 1350);
+    drawFrame(r.ctx as never, plain, kit, 1080, 1350, 9);
+    expect(JSON.stringify(r.log)).toContain("Go");
+  });
+
+  it("says why a drawing was given up, for the render to report", () => {
+    const r = recordingCtx(1080, 1350);
+    const bad = "api.nothing.there();";
+    const code = storyboardSchema.parse({ scenes: board(true).scenes.map((s) => (s.type === "free" ? { ...s, code: bad } : s)) });
+    drawFrame(r.ctx as never, code, kit, 1080, 1350, 5);
+    expect(freeFailure(bad)).toBeTruthy();
+    expect(freeFailure(DRAW)).toBeNull();
   });
 });
