@@ -118,14 +118,13 @@ describe("les exercices CTF Factory", () => {
     expect(list.map(([id]) => id).filter((id) => !all.some((x) => path(x) === id))).toEqual([]);
     expect(unique(list.map(([, lab]) => lab.does))).toBe(true);
   });
-  it.each(list)("%s : la bonne leçon, avec le prix et la langue annoncés", (_, lab) => {
+  it.each(list)("%s : la bonne leçon, avec le compte nécessaire annoncé", (_, lab) => {
     const url = new URL(labUrl(lab));
     expect(url.origin + url.pathname).toBe("https://ctffactory.com/set-language");
     expect(url.searchParams.get("return_to")).toMatch(/^\/learn\/[A-Z]{3}\/card\/[A-Z]{2,3}-K?\d+\?utm_source=cisspbootcamp&/);
     const html = renderToStaticMarkup(createElement(LabLink, { lab }));
     expect(html).toContain({ free: "Compte gratuit", learner: "payant", read: "Sans compte" }[lab.access]);
     expect(html).toContain(lab.access === "read" ? "Lire la leçon sur CTFFactory" : "Générer un lab pratique sur CTFFactory");
-    expect(html).toContain(lab.french ? "leçon en français" : "leçon en anglais");
   });
 });
 

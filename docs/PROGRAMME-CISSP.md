@@ -42,8 +42,7 @@ Les liens sont dans `lib/atlas/labs.ts`, une ligne par notion. Ben a validé les
 
 1. Choisir une leçon sur ctffactory.com/learn et l'ouvrir : le lab doit faire pratiquer la notion, pas seulement porter un nom proche.
 2. Écrire la ligne : `free` si le lab s'ouvre avec un compte gratuit (web et investigation), `learner` s'il demande le forfait Apprenant, `read` si seule la leçon convient.
-3. Entourer de `french(...)` si le texte de la leçon est en français.
-4. Changer le nombre attendu dans `tests/atlas.test.ts`, puis lancer `pnpm vitest run tests/atlas.test.ts -t "CTF Factory"`.
+3. Changer le nombre attendu dans `tests/atlas.test.ts`, puis lancer `pnpm vitest run tests/atlas.test.ts -t "CTF Factory"`.
 
 Le bouton se place tout seul en fin de page, sous « Pour aller techniquement plus loin ». Il dit « Générer un lab pratique sur CTFFactory », ou « Lire la leçon sur CTFFactory » quand il n'y a pas de lab.
 
