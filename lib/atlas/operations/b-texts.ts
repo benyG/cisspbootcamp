@@ -197,23 +197,6 @@ export const TEXTS: NotionText[] = [
     front: "Séparation, rotation, congés obligatoires : que découvre ou empêche chacun ?",
   },
   {
-    id: "niveaux-service", room: "entretien", name: "Ce que l’on a promis", en: "Service-level agreements: SLA, OLA, SLO",
-    objective: "7.4", alias: ["SLA", "OLA", "SLO", "SLI", "disponibilité", "availability", "five nines", "cinq neuf", "pénalité", "error budget"],
-    short: "Le SLA promet au client un niveau mesurable, avec des conséquences. L’OLA et le SLO aident à le tenir.",
-    scene: "L’hébergeur promet 99,9 %. Koffi demande : mesuré comment, sur quelle période, et que se passe-t-il si c’est manqué ?",
-    diagram: { kind: "compare", columns: ["SLA", "OLA", "SLO"], rows: [
-      { label: "Entre qui", cells: ["Le fournisseur et son client", "Deux équipes de la même maison", "Une cible que l’équipe se donne"] },
-      { label: "Exemple", cells: ["99,9 % par mois, sinon un avoir", "Le réseau rétablit un lien en deux heures", "99,95 % visés, pour tenir les 99,9 %"] },
-      { label: "Si c’est manqué", cells: ["Avoir, pénalité, parfois fin du contrat", "On en parle au responsable commun", "On freine les changements et l’on fiabilise"] },
-    ] },
-    keep: ["99,9 % sur un an de 365 jours : 525,6 minutes d’arrêt, soit environ 8 h 46.", "Chaque neuf de plus divise l’arrêt permis par dix.", "Un bon SLA dit la mesure, la période, les exclusions et les conséquences.", "Un avoir ne rembourse pas ce que l’arrêt vous a coûté."],
-    trap: { belief: "Un SLA de 99,99 % garantit que le service ne tombera presque jamais.", truth: "Il fixe les conséquences si la promesse n’est pas tenue. La disponibilité vient de l’architecture et de l’exploitation, pas du contrat." },
-    reflex: "Partez du besoin du métier, donné par l’analyse d’impact, et non du chiffre affiché par le fournisseur. Puis lisez les exclusions.",
-    question: { text: "Le portail doit être disponible 99,9 % du temps, sur un an de 365 jours. Quel arrêt total cela permet-il ?", options: ["Environ 526 minutes", "Environ 53 minutes", "Environ 5 256 minutes", "Environ 5 minutes"], answer: 0, why: "Une année compte 525 600 minutes. Un millième fait 525,6 minutes. Les autres réponses valent 99,99 %, 99 % et 99,999 %." },
-    links: [{ to: "gouvernance/delais-reprise", why: "D’où vient le niveau dont le métier a besoin." }, { to: "mesures-panne", why: "Les mesures qui expliquent la disponibilité." }, { to: "logiciel/services-heberges", why: "Le contrat est le principal levier sur le logiciel des autres." }, { to: "evaluation/transactions-synthetiques", why: "Un robot qui mesure si la promesse est tenue." }],
-    front: "SLA, OLA, SLO : qui promet quoi à qui, et combien de minutes valent 99,9 % ?",
-  },
-  {
     id: "supports-amovibles", room: "entretien", name: "Clés, disques et bandes", en: "Media management and protection",
     objective: "7.5", alias: ["média", "support amovible", "clé USB", "bande", "tape", "LTO", "BadUSB", "station blanche", "transport", "media sanitization", "SP 800-88"],
     short: "Un support qui sort emporte les données avec lui : on le compte, on le chiffre, on le suit, puis on l’efface.",

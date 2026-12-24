@@ -6,9 +6,6 @@
  * Every text is original; nothing is copied from a book or an exam.
  */
 
-/** The outline in force until 14 April 2027, and the next one. */
-export type OutlineYear = "2024" | "2027";
-
 export type Objective = { code: string; text: string };
 
 export type DepartmentLink = { to: string; why: string };
@@ -19,17 +16,16 @@ export type Department = {
   /** The exam domain. */
   name: string;
   en: string;
-  /** Only when the 2027 outline renames it. */
-  en2027?: string;
   /** What it is in the building. */
   office: string;
   mission: string;
   /** Who runs it in the story. */
   lead: string;
-  weights: Record<OutlineYear, number>;
+  /** Percent of the exam from 15 April 2027, the outline these pages follow. */
+  weight: number;
+  /** Until that day. */
+  weightBefore: number;
   objectives: Objective[];
-  /** Mentions the 2027 outline adds. */
-  added2027: string[];
   links: DepartmentLink[];
   /** True once its notions are written (worked out in index.ts). */
   open: boolean;

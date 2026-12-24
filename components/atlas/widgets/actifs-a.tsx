@@ -4,6 +4,7 @@ import { type ReactNode, useState } from "react";
 
 import { AMBER, BRIGHT, CORAL, GREEN, INK, INK2, PALE, Person, type PersonProps, SOFT, STEEL, WHITE, WOOD2 } from "../person";
 import { Bars, Box, Check, Choice, Read, Sorter } from "./kit";
+import { Retrait } from "./actifs-a-retirement";
 
 /** « a, b et c » */
 const list = (parts: (string | false)[]) => { const said = parts.filter((p) => p !== false); return said.length > 1 ? `${said.slice(0, -1).join(", ")} et ${said[said.length - 1]}` : said.join(""); };
@@ -285,7 +286,7 @@ function Copies() {
   );
 }
 
-const WIDGETS: Record<string, () => ReactNode> = { ombre: Shadow, classer: Papers, niveau: HighWater, qui: WhoActs, formulaire: LightForm, carte: Copies };
+const WIDGETS: Record<string, () => ReactNode> = { ombre: Shadow, classer: Papers, niveau: HighWater, qui: WhoActs, formulaire: LightForm, carte: Copies, retrait: Retrait };
 
 export default function Widgets({ name }: { name: string }) {
   const One = WIDGETS[name];

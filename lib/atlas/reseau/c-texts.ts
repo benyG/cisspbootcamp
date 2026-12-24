@@ -4,7 +4,7 @@ import type { NotionText } from "../types";
 export const TEXTS: NotionText[] = [
   {
     id: "commutateur-routeur", room: "equipements", name: "Commutateur, routeur et les autres", en: "Switches, routers, gateways",
-    objective: "4.2", alias: ["switch", "commutateur", "routeur", "router", "hub", "concentrateur", "répéteur", "pont", "bridge", "passerelle", "gateway", "collision domain", "broadcast domain", "domaine de collision", "domaine de diffusion", "STP", "alimentation redondante", "garantie", "support"],
+    objective: "4.2", alias: ["cut-through", "store-and-forward", "switch", "commutateur", "routeur", "router", "hub", "concentrateur", "répéteur", "pont", "bridge", "passerelle", "gateway", "collision domain", "broadcast domain", "domaine de collision", "domaine de diffusion", "STP", "alimentation redondante", "garantie", "support"],
     short: "Le commutateur relie les machines d’un même réseau. Le routeur relie les réseaux entre eux.",
     scene: "Dans le local technique, Théo suit un câble du doigt. Le commutateur connaît chaque prise de l’étage. Le routeur, lui, ne connaît que les étages.",
     diagram: { kind: "compare", columns: ["Concentrateur (hub)", "Commutateur (switch)", "Routeur", "Passerelle (gateway)"], rows: [
@@ -137,7 +137,7 @@ export const TEXTS: NotionText[] = [
   },
   {
     id: "acces-distant", room: "liaisons", name: "Travailler à distance", en: "Remote access, VPN, SSH",
-    objective: "4.3", alias: ["VPN", "SSH", "télétravail", "telework", "split tunneling", "tunnel partagé", "tunnel complet", "full tunnel", "bastion", "jump server", "VDI", "bureau virtuel", "RDP", "ZTNA", "télémaintenance", "administration à distance", "WireGuard"],
+    objective: "4.3", alias: ["remote working", "VPN", "SSH", "télétravail", "telework", "split tunneling", "tunnel partagé", "tunnel complet", "full tunnel", "bastion", "jump server", "VDI", "bureau virtuel", "RDP", "ZTNA", "télémaintenance", "administration à distance", "WireGuard"],
     short: "Prouver qui se connecte et depuis quel poste, puis n’ouvrir que ce dont il a besoin.",
     scene: "Trois personnes appellent le standard depuis chez elles. Awa veut un dossier, Idriss son bureau habituel, Paul un serveur. Théo ne leur ouvre pas la même porte.",
     diagram: { kind: "compare", columns: ["VPN", "Bureau virtuel (VDI)", "Bastion", "ZTNA"], rows: [
@@ -155,7 +155,7 @@ export const TEXTS: NotionText[] = [
   },
   {
     id: "voix-visio", room: "liaisons", name: "La voix et la visioconférence", en: "Voice, video and collaboration: VoIP, SIP, SRTP",
-    objective: "4.3", alias: ["VoIP", "ToIP", "téléphonie sur IP", "SIP", "RTP", "SRTP", "PBX", "standard téléphonique", "toll fraud", "vishing", "caller ID spoofing", "visioconférence", "Zoom", "Teams", "deepfake", "SBC", "enregistrement"],
+    objective: "4.3", alias: ["video meeting room", "salle de visioconférence", "VoIP", "ToIP", "téléphonie sur IP", "SIP", "RTP", "SRTP", "PBX", "standard téléphonique", "toll fraud", "vishing", "caller ID spoofing", "visioconférence", "Zoom", "Teams", "deepfake", "SBC", "enregistrement"],
     short: "Le téléphone est devenu une application du réseau : il s’authentifie, se chiffre et se cloisonne comme elle.",
     scene: "Au standard de la mutuelle, plus de fiches ni de fils : les téléphones sont de petits ordinateurs. Théo leur a donné un réseau à eux, et une règle pour la nuit.",
     diagram: { kind: "exchange", actors: [{ id: "a", name: "Téléphone d’Awa, 204", icon: "phone" }, { id: "s", name: "Serveur d’appel (SIP)", icon: "server" }, { id: "m", name: "Téléphone du médecin, 310", icon: "phone" }], steps: [
@@ -205,7 +205,7 @@ export const TEXTS: NotionText[] = [
     ] },
     keep: ["SSE : la partie sécurité, avec SWG, CASB et ZTNA, et souvent le FWaaS.", "SASE : la SSE plus le réseau, en général du SD-WAN.", "La règle suit la personne : même décision au siège, à la maison ou à l’hôtel.", "On loue les contrôles, pas la responsabilité. Il reste à choisir les règles et à surveiller le fournisseur."],
     trap: { belief: "Le SASE est un produit que l’on achète et que l’on allume.", truth: "C’est une architecture. Il faut d’abord savoir qui a besoin de quoi, puis déplacer les usages un par un." },
-    reflex: "Le programme 2024 range le SASE parmi les principes de conception (3.1), près de la confiance zéro. Devant un énoncé, demandez-vous s’il manque la sécurité seule (SSE) ou aussi le réseau (SASE).",
+    reflex: "Le programme range le SASE parmi les principes de conception (3.1), près de la confiance zéro. Devant un énoncé, demandez-vous s’il manque la sécurité seule (SSE) ou aussi le réseau (SASE).",
     question: { text: "La mutuelle garde ses liaisons entre agences. Elle veut déplacer dans le cloud le filtrage web, le contrôle des services en ligne et l’accès distant. Que cherche-t-elle ?", options: ["Une offre SSE, la partie sécurité du SASE", "Une offre SD-WAN, la partie réseau du SASE", "Un réseau de diffusion de contenu, un CDN", "Un SIEM, pour réunir les journaux des agences"], answer: 0, why: "SWG, CASB et ZTNA forment la SSE. Le réseau entre agences reste en place : le SD-WAN n’est pas demandé." },
     links: [{ to: "actifs/casb", why: "L’une des quatre briques, en détail." }, { to: "plans-reseau", why: "Le SD-WAN, l’autre moitié." }, { to: "acces-distant", why: "Ce que le ZTNA remplace." }],
     front: "De quoi se compose le SASE, et qu’est-ce que la SSE ?",
@@ -227,7 +227,7 @@ export const TEXTS: NotionText[] = [
     trap: { belief: "Ce partenaire est certifié, on peut relier les deux réseaux.", truth: "Son certificat couvre un périmètre et une date. S’il est touché demain, un réseau ouvert vous amène son incident." },
     reflex: "On délègue un service, on ne délègue pas la responsabilité. L’accord et l’analyse de risque viennent avant le câble.",
     question: { text: "Un laboratoire partenaire doit lire les résultats dans une seule application de la mutuelle. L’accord est signé. Quel raccordement choisissez-vous ?", options: ["Un VPN entre les deux réseaux, ouvert dans les deux sens", "Un compte commun au laboratoire, sur le serveur de l’application", "Une copie de la base, envoyée chaque nuit par courriel", "Un accès à cette application, dans une zone extranet"], answer: 3, why: "Le besoin tient dans une application. Relier les réseaux, partager un compte ou copier la base donnent bien plus que ce qui a été demandé." },
-    links: [{ to: "gouvernance/risque-fournisseur", why: "Évaluer le partenaire avant de signer." }, { to: "zone-demilitarisee", why: "Le même principe pour le public." }, { to: "operations/niveaux-service", why: "Ce que promet le SLA." }],
+    links: [{ to: "gouvernance/risque-fournisseur", why: "Évaluer le partenaire avant de signer." }, { to: "zone-demilitarisee", why: "Le même principe pour le public." }, { to: "gouvernance/niveaux-service", why: "Ce que promet le SLA." }],
     front: "ISA, MOU, SLA : que contient chacun, et comment relier un partenaire ?",
   },
 ];

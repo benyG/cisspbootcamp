@@ -11,7 +11,6 @@ export const DETAILS_END: Record<string, Details> = {
       { title: "Erreur dans l’espace, erreur dans le temps", text: "Dans l’espace : lire ou écrire à côté de la zone prévue. Dans le temps : utiliser une zone déjà rendue, ou la rendre deux fois. Les langages à mémoire sûre traitent les deux. Un débordement y provoque en principe une erreur, pas une prise de contrôle. Si rien ne la traite, le programme s’arrête : cela reste une panne." },
       { title: "Les portes de service", text: "Rust a le mot « unsafe », pour ce que le compilateur ne sait pas vérifier. Python, Java et les autres appellent souvent des bibliothèques écrites en C : la garantie s’arrête à cette frontière. En Go, deux tâches qui écrivent la même donnée sans se coordonner peuvent corrompre la mémoire." },
       { title: "En attendant, blinder le C", text: "Options du compilateur, canaris de pile, zones non exécutables, adresses placées au hasard (ASLR), analyse statique, fuzzing. Ces mesures gênent l’attaquant sans supprimer l’erreur. Elles restent nécessaires pour le code qui ne sera pas réécrit avant des années." },
-      { title: "L’objet et ses mots d’examen", text: "Encapsulation : l’objet cache ses données et n’offre que des méthodes. Héritage : une classe reprend celles d’une autre. Polymorphisme : une même demande, des réponses différentes. On cherche une forte cohésion (un module fait une seule chose) et un faible couplage (il dépend peu des autres)." },
       { title: "Un résultat mesuré", text: "Google a écrit le code neuf d’Android dans des langages à mémoire sûre, sans tout traduire. En 2025, la part des failles de mémoire y est passée pour la première fois sous 20 %. L’explication : les failles se concentrent dans le code récent, et le vieux code se corrige avec le temps." },
     ],
     specimen: { title: "Le compilateur Rust s’arrête sur une valeur déjà donnée", lines: [
@@ -171,6 +170,31 @@ export const DETAILS_END: Record<string, Details> = {
       { name: "NIST SP 800-37 Rev. 2", url: "https://csrc.nist.gov/pubs/sp/800/37/r2/final", why: "Les étapes « Assess » et « Authorize », et le rôle de la personne qui autorise." },
       { name: "FISMA, 44 USC 3554", url: "https://www.law.cornell.edu/uscode/text/44/3554", why: "Ce que la loi demande aux agences fédérales, dont un essai des contrôles au moins une fois par an." },
       { name: "NIST SP 800-53 Rev. 5", url: "https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final", why: "Voir la famille CM pour les changements, et SA-11 pour les essais du développeur." },
+    ],
+  },
+  "programmation-objet": {
+    points: [
+      { title: "L’appel se décide au dernier moment", text: "Le programme demande « autoriser ». La méthode exécutée dépend de l’objet présent à cet instant, pas du nom écrit dans le code. C’est pratique pour ajouter un type de contrat. C’est dangereux pour un contrôle d’accès. Le guide de Java conseille de concevoir une classe pour l’héritage, ou de la déclarer finale." },
+      { title: "Quand la mère change, la fille s’ouvre", text: "Cas réel, dans Java 1.2. Une classe protégeait sa liste en vérifiant chaque retrait. Sa classe mère a reçu une nouvelle méthode, qui permettait aussi de retirer. La fille ne l’avait pas prévue : le contrôle était contourné sans qu’une ligne de la fille ait changé." },
+      { title: "Contenir plutôt qu’hériter", text: "La leçon de ce cas : on n’hérite que si l’on « est » vraiment la même chose. Sinon, on garde l’autre objet à l’intérieur et l’on n’expose que quelques méthodes. Les données et leur contrôle restent alors dans la même classe, et une nouveauté chez l’autre n’ouvre rien." },
+      { title: "Un objet arrivé par le réseau", text: "Sérialiser, c’est transformer un objet en octets pour l’envoyer. Recréer l’objet à l’arrivée peut lancer du code choisi par l’expéditeur (CWE-502). La documentation de Python le dit de son module pickle : seulement des sources fiables. On préfère un format de données simple, comme JSON, puis on valide chaque champ." },
+      { title: "Cohésion et couplage", text: "Forte cohésion : un module fait un seul travail, on le comprend et on le teste d’un bloc. Faible couplage : il connaît peu les autres, on le corrige sans casser le reste. L’inverse coûte cher en sécurité : un correctif urgent touche douze fichiers, et personne n’ose le livrer." },
+      { title: "Deux faux amis de l’examen", text: "La polyinstanciation vient des bases à plusieurs niveaux : le même vol existe en « secret » et en « transport de fruits », et chacun voit la version de son niveau. La réutilisation d’objet (object reuse) ne parle pas de programmation. Elle demande de vider une zone de mémoire ou un support avant de le donner à un autre." },
+    ],
+    specimen: { title: "Une classe Java qui garde ses règles", lines: [
+      { code: "public final class DossierSoin {", note: "final : aucune classe ne peut en hériter. Personne ne remplacera ses contrôles." },
+      { code: "  private final String numero;", note: "private : invisible pour les autres classes. final : fixé une fois, à la création." },
+      { code: "  private final List<String> actes;", note: "La référence ne changera plus. Le contenu de la liste, lui, pourrait encore changer : voir plus bas." },
+      { code: "    this.numero = Numeros.verifier(numero);", note: "Dans le constructeur : un dossier au numéro invalide n’existe jamais, même un instant." },
+      { code: "    this.actes = List.copyOf(actes);", note: "Une copie que l’on ne peut pas modifier. Sans elle, celui qui a fourni la liste pourrait la changer après coup." },
+      { code: "  public List<String> actesPour(Personne p) {", note: "La seule porte vers les actes. Elle exige de savoir qui demande." },
+      { code: "    if (!p.peutLire(numero)) throw new AccesInterdit(numero);", note: "Le contrôle vit à côté de la donnée. On ne peut pas l’oublier en écrivant un nouvel écran." },
+      { code: "    return actes;", note: "On peut rendre la liste telle quelle, puisqu’elle n’est pas modifiable." },
+    ] },
+    further: [
+      { name: "Oracle, les notions de l’objet", url: "https://docs.oracle.com/javase/tutorial/java/concepts/index.html", why: "Objet, classe, héritage, interface : une page par idée, avec de courts exemples." },
+      { name: "Oracle, Secure Coding Guidelines for Java SE", url: "https://www.oracle.com/java/technologies/javase/seccodeguide.html", why: "Les règles sur l’encapsulation, l’extension et la désérialisation, dont le cas de Java 1.2." },
+      { name: "MITRE, CWE-502", url: "https://cwe.mitre.org/data/definitions/502.html", why: "La désérialisation de données non fiables : le défaut, ses effets, ses parades." },
     ],
   },
 };

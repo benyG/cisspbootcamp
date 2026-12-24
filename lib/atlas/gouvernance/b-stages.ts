@@ -11,6 +11,7 @@ const here: Look = { hidden: false };
 const widget = (name: string, title: string): Illustration => ({ kind: "widget", floor: "gouvernance-b", name, title });
 
 export const PICTURES: Record<string, Illustration> = {
+  "niveaux-service": { kind: "widget", floor: "gouvernance-b", name: "neufs", title: "Ajoutez des neufs, comptez les minutes" },
   stride: widget("stride", "Touchez le plan, cherchez la menace"),
   "priorite-menaces": widget("arbre", "Fermez des branches de l’arbre"),
   sensibilisation: widget("campagne", "Réglez une campagne d’essai"),

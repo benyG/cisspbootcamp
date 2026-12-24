@@ -23,7 +23,7 @@ export const TEXTS: NotionText[] = [
   },
   {
     id: "modeles-cloud", room: "machines", name: "Les formes du cloud", en: "Cloud service and deployment models",
-    objective: "3.5", alias: ["IaaS", "PaaS", "SaaS", "cloud public", "cloud privé", "hybride", "communautaire", "multitenancy", "mutualisation", "élasticité", "NIST 800-145"],
+    objective: "3.5", alias: ["FaaS", "serverless", "IaaS", "PaaS", "SaaS", "cloud public", "cloud privé", "hybride", "communautaire", "multitenancy", "mutualisation", "élasticité", "NIST 800-145"],
     short: "IaaS, PaaS, SaaS disent ce que l’on loue. Public, privé, communautaire, hybride disent avec qui on le partage.",
     scene: "La mutuelle loue sa messagerie toute faite, une plateforme pour l’application de remboursement et des machines nues pour les archives. Dans les trois cas, les dossiers restent les siens.",
     diagram: { kind: "compare", columns: ["IaaS", "PaaS", "SaaS"], rows: [
@@ -32,11 +32,11 @@ export const TEXTS: NotionText[] = [
       { label: "Qui corrige le système", cells: ["Le client", "Le fournisseur", "Le fournisseur"] },
       { label: "Dans la maison", cells: ["Les serveurs d’archives", "L’application de remboursement", "La messagerie"] },
     ] },
-    keep: ["Privé : une seule organisation, chez elle ou chez un prestataire. Communautaire : quelques-unes, aux mêmes besoins.", "Hybride : au moins deux infrastructures distinctes, reliées entre elles.", "Cinq caractéristiques (NIST) : libre-service, accès par le réseau, mise en commun, élasticité rapide, service mesuré.", "Mutualisation (multitenancy) : les clients partagent les mêmes machines, séparés par du logiciel."],
+    keep: ["Privé : une seule organisation, chez elle ou chez un prestataire. Communautaire : quelques-unes, aux mêmes besoins.", "Hybride : au moins deux infrastructures distinctes, reliées entre elles.", "Cinq caractéristiques (NIST) : libre-service, accès par le réseau, mise en commun, élasticité rapide, service mesuré.", "Mutualisation (multitenancy) : les clients partagent les mêmes machines, séparés par du logiciel.", "Fonctions à la demande (FaaS) : on livre du code, le fournisseur gère tout le reste, et l’on paie à l’appel."],
     trap: { belief: "Avec du SaaS, la sécurité des données est l’affaire du fournisseur.", truth: "Le client reste responsable de ses données, de ses utilisateurs et de ses réglages. Un partage ouvert à tous vient de lui." },
     reflex: "On délègue l’exploitation, pas la responsabilité. Repérez d’abord la couche touchée, puis voyez à qui le contrat la confie.",
     question: { text: "Trois mutuelles soumises aux mêmes règles financent une infrastructure tenue par un prestataire et réservée à elles trois. Quel est ce modèle ?", options: ["Un cloud privé, car il est fermé au public", "Un cloud hybride, car plusieurs entreprises s’y relient", "Un cloud public, car un prestataire l’héberge", "Un cloud communautaire, car les besoins sont communs"], answer: 3, why: "Quelques organisations aux préoccupations communes : c’est la définition du cloud communautaire. Qui héberge ne change pas le modèle. Et l’hybride relie deux infrastructures, pas deux clients." },
-    links: [{ to: "responsabilite-partagee", why: "Le partage des tâches, couche par couche." }, { to: "actifs/localisation-donnees", why: "Le pays où dorment les données change les règles." }, { to: "gouvernance/risque-fournisseur", why: "Le fournisseur devient une partie de votre risque." }],
+    links: [{ to: "responsabilite-partagee", why: "Le partage des tâches, couche par couche." }, { to: "actifs/localisation-donnees", why: "Le pays où dorment les données change les règles." }, { to: "gouvernance/risque-fournisseur", why: "Le fournisseur devient une partie de votre risque." }, { to: "cadre-architecture", why: "Relire le plan avant de tout construire." }],
     front: "Que gère encore le client en IaaS, en PaaS et en SaaS ?",
   },
   {
@@ -94,7 +94,7 @@ export const TEXTS: NotionText[] = [
     trap: { belief: "Une fois la passerelle passée, les services peuvent se faire confiance.", truth: "Un seul service compromis parle alors à tous les autres. Chacun authentifie l’appelant et vérifie le droit sur l’objet demandé." },
     reflex: "Plus il y a de morceaux, plus il y a d’interfaces. Préférez la réponse qui contrôle chaque appel à celle qui renforce seulement l’entrée.",
     question: { text: "Un intrus tient le service de statistiques. Il demande des dossiers médicaux au service voisin, qui répond à tout appel venu du réseau interne. Qu’est-ce qui l’aurait arrêté ?", options: ["Un pare-feu applicatif bien plus strict à l’entrée", "Une authentification et des droits entre services", "Un chiffrement des dossiers sur les disques", "Davantage de copies du service de statistiques"], answer: 1, why: "L’appel vient de l’intérieur : l’entrée ne le voit pas, et le service déchiffre les données avant de répondre. Il fallait que le voisin sache qui appelle et ce que cet appelant peut lire." },
-    links: [{ to: "confiance-zero", why: "La même idée, étendue à tout le système." }, { to: "logiciel/securite-api", why: "Les défauts les plus courants des interfaces." }, { to: "acces/comptes-service", why: "L’identité d’un programme, et sa clé." }],
+    links: [{ to: "confiance-zero", why: "La même idée, étendue à tout le système." }, { to: "logiciel/securite-api", why: "Les défauts les plus courants des interfaces." }, { to: "acces/comptes-service", why: "L’identité d’un programme, et sa clé." }, { to: "poste-serveur-calcul", why: "Les autres endroits où tourne un calcul." }],
     front: "Pourquoi du mTLS entre deux services internes ?",
   },
   {
@@ -127,7 +127,7 @@ export const TEXTS: NotionText[] = [
       { title: "Rendre la main", text: "La situation sort de ce qu’il connaît : il appelle une personne qui a le temps et le pouvoir d’agir." },
       { title: "Arrêter", text: "Le bouton d’arrêt d’urgence passe avant tous les autres ordres, sur place ou à distance." },
     ] },
-    keep: ["Leurre (spoofing) : le capteur reçoit une information fausse mais crédible. Brouillage (jamming) : il ne reçoit plus rien d’utile.", "Dans la boucle (in the loop) : l’humain valide. Sur la boucle (on the loop) : il surveille et peut intervenir.", "L’état sûr est souvent l’arrêt, pas toujours : un drone doit d’abord se poser.", "Mention nouvelle du programme du 15 avril 2027."],
+    keep: ["Leurre (spoofing) : le capteur reçoit une information fausse mais crédible. Brouillage (jamming) : il ne reçoit plus rien d’utile.", "Dans la boucle (in the loop) : l’humain valide. Sur la boucle (on the loop) : il surveille et peut intervenir.", "L’état sûr est souvent l’arrêt, pas toujours : un drone doit d’abord se poser."],
     trap: { belief: "Quelqu’un regarde l’écran, la supervision humaine est donc assurée.", truth: "Il faut qu’il comprenne, qu’il ait le temps et qu’il puisse arrêter. À force de voir la machine réussir, on cesse de la contrôler (automation bias)." },
     reflex: "La vie d’abord. Ce qui arrête la machine ne doit dépendre ni du réseau, ni du logiciel qu’il s’agit d’arrêter.",
     question: { text: "Un chariot autonome circule parmi les employés. Où placer sa commande d’arrêt d’urgence ?", options: ["Dans l’application de pilotage, avec un mot de passe", "Dans le module d’IA, qui juge lui-même du danger", "Au centre de supervision, à travers le réseau", "Sur le chariot, dans un circuit indépendant"], answer: 3, why: "La personne en danger doit l’atteindre sans se connecter, et l’arrêt doit marcher même si le réseau ou le logiciel est en panne. Un arrêt à distance peut s’ajouter, il ne remplace pas celui-là." },
@@ -136,7 +136,7 @@ export const TEXTS: NotionText[] = [
   },
   {
     id: "menaces-ia", room: "machines", name: "Les menaces liées à l’IA", en: "AI threats",
-    objective: "3.5", alias: ["IA", "AI", "LLM", "prompt injection", "injection d’instructions", "empoisonnement", "poisoning", "adversarial", "deepfake", "hypertrucage", "OWASP LLM", "NIST AI 100-2", "agent"],
+    objective: "3.7", alias: ["IA", "AI", "LLM", "prompt injection", "injection d’instructions", "empoisonnement", "poisoning", "adversarial", "deepfake", "hypertrucage", "OWASP LLM", "NIST AI 100-2", "agent"],
     short: "On trompe un modèle d’IA par ce qu’on lui dit, par ce qu’il lit ou par ce qu’on lui a appris.",
     scene: "L’assistant de Sena résume les courriels. L’un d’eux contient une phrase cachée, écrite pour l’assistant et non pour elle. Comme il ne peut rien envoyer sans son accord, rien ne part.",
     diagram: { kind: "compare", columns: ["Injection d’instructions", "Empoisonnement", "Extraction", "Exemple adverse"], rows: [
@@ -244,5 +244,22 @@ export const TEXTS: NotionText[] = [
     question: { text: "Des techniciens travaillent dans une salle de serveurs. On veut la protéger par de l’eau, avec le moins de risque d’arrosage accidentel. Quel système choisir ?", options: ["Un système sous eau, tuyaux pleins (wet pipe)", "Un système à têtes ouvertes (deluge)", "Un système à préaction (pre-action)", "Un système sous air comprimé (dry pipe)"], answer: 2, why: "Il faut une détection et, à la tête, assez de chaleur pour l’ouvrir. Une tête cassée par une échelle ne suffit donc pas à arroser les baies. Le système sous air protège surtout du gel." },
     links: [{ to: "operations/securite-personnes", why: "Évacuer, compter, alerter." }, { to: "climat-salle", why: "L’air qui refroidit nourrit aussi le feu." }, { to: "courant-secours", why: "Couper le courant change la nature du feu." }],
     front: "Quel sprinkler pour une salle de serveurs, et pourquoi ?",
+  },
+  {
+    id: "poste-serveur-calcul", room: "machines", name: "Poste, serveur et grand calcul", en: "Client-based, server-based, distributed and high-performance computing (HPC) systems",
+    objective: "3.5", alias: ["HPC", "high-performance computing", "calcul haute performance", "supercalculateur", "supercomputer", "grappe", "cluster", "grille de calcul", "grid computing", "client lourd", "client léger", "thin client", "côté client", "client-side", "côté serveur", "server-side", "systèmes distribués", "distributed systems", "cache local"],
+    short: "La faiblesse dépend de l’endroit où tourne le calcul : chez l’utilisateur, au centre, sur plusieurs machines ou sur une grappe partagée.",
+    scene: "Awa ouvre le portail sur son poste, un serveur répond, dix services s’échangent la demande, et la nuit une grappe de calcul prépare les tarifs. Quatre endroits, quatre façons de se tromper.",
+    diagram: { kind: "compare", columns: ["Chez l’utilisateur", "Au centre", "Réparti", "Grand calcul (HPC)"], rows: [
+      { label: "Où tourne le calcul", cells: ["Navigateur, poste, téléphone", "Quelques serveurs", "Des services qui se parlent", "Des centaines de machines pour un seul travail"] },
+      { label: "La faiblesse", cells: ["Celui qui tient le poste peut tout changer", "Une seule prise, et tout est là", "Chaque échange traverse un réseau", "Une machine partagée, où la vitesse passe devant"] },
+      { label: "La réponse", cells: ["Aucun secret, aucune décision sur le poste", "Peu de services ouverts, correctifs, rôles séparés", "Authentifier et chiffrer aussi à l’intérieur", "Des zones, une entrée surveillée, des données cloisonnées"] },
+    ] },
+    keep: ["Client léger : presque rien sur le poste. Client lourd : du code et souvent des données, donc plus à protéger.", "Un contrôle fait sur le poste aide l’utilisateur. Seul celui du serveur protège.", "HPC : une entrée, une gestion, des nœuds de calcul, un stockage. Le NIST en fait quatre zones.", "Grille (grid) : des machines de plusieurs propriétaires. On vérifie aussi le résultat, pas seulement l’accès."],
+    trap: { belief: "Le formulaire vérifie déjà la saisie, inutile de recommencer sur le serveur.", truth: "Ce qui tourne sur le poste appartient à celui qui le tient. Il peut modifier la page, ou écrire au serveur sans passer par elle." },
+    reflex: "Demandez où se prend la décision, et qui contrôle cette machine. Pour une grappe de calcul, cherchez la protection qui ne ralentit pas chaque travail : l’entrée, les zones, les droits sur les données.",
+    question: { text: "Douze équipes partagent une grappe de calcul. L’antivirus de chaque nœud rallonge les travaux d’un cinquième. Que proposer ?", options: ["Retirer toute protection, car la vitesse est la raison d’être de la grappe", "Garder l’antivirus partout, quel que soit le retard pris par les travaux", "Découper en zones, et contrôler surtout l’entrée, les données et les droits", "Ne plus partager la grappe, et en acheter une petite par équipe"], answer: 2, why: "Les nœuds de calcul restent dans une zone fermée. On filtre à l’entrée et l’on analyse au stockage, là où cela ne freine pas le calcul. Le besoin est tenu, le risque aussi." },
+    links: [{ to: "microservices", why: "Le système réparti, de près." }, { to: "reseau/protection-postes", why: "Défendre le poste lui-même." }, { to: "logiciel/validation-entrees", why: "Revérifier au centre ce que le poste envoie." }, { to: "acces/juste-a-temps", why: "Ouvrir la zone de gestion pour la durée d’une tâche." }],
+    front: "Poste, serveur, système réparti, grappe de calcul : où est la faiblesse de chacun ?",
   },
 ];

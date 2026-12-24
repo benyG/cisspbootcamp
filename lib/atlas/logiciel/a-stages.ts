@@ -9,6 +9,7 @@ const gone: Look = { hidden: true };
 const here: Look = { hidden: false };
 
 export const PICTURES: Record<string, Illustration> = {
+  "programmation-objet": { kind: "widget", floor: "logiciel-a", name: "objet", title: "Contournez le contrôle, puis fermez la porte" },
   "maturite-logicielle": { kind: "widget", floor: "logiciel-a", name: "maturite", title: "Cochez les pratiques, montez les marches" },
   "securite-au-plus-tot": { kind: "widget", floor: "logiciel-a", name: "defaut", title: "Choisissez un défaut, retardez sa découverte" },
   "langages-memoire": { kind: "widget", floor: "logiciel-a", name: "memoire", title: "Écrivez dans la mauvaise case" },

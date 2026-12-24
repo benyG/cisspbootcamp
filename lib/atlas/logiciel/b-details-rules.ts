@@ -74,28 +74,4 @@ export const RULES: Record<string, Details> = {
       { name: "CWE Top 25", url: "https://cwe.mitre.org/top25/", why: "Les faiblesses les plus dangereuses de l’année : utile pour choisir les règles à automatiser d’abord." },
     ],
   },
-  "securite-logicielle-definie": {
-    points: [
-      { title: "Trois expressions voisines", text: "Infrastructure as code : décrire les serveurs et le réseau dans des fichiers. Policy as code : décrire les règles que ces fichiers doivent respecter. Software-defined security : l’idée d’ensemble, une sécurité pilotée par logiciel et par API, détachée du matériel. La deuxième vérifie la première." },
-      { title: "Quatre endroits où appliquer", text: "Sur le poste, pour avertir tôt. Dans la chaîne de livraison, pour arrêter. À l’entrée de la plateforme (admission control), pour rattraper ce qui a évité la chaîne. En continu, pour voir la dérive. La même règle peut servir aux quatre. Le contrôle le plus tardif est le plus difficile à contourner." },
-      { title: "Observer avant d’arrêter", text: "Une règle neuve tourne d’abord en mode avertissement. On compte les cas touchés, on corrige les faux positifs, on prévient les équipes, puis on active l’arrêt. Une règle qui arrête la production dès le premier jour sera coupée le deuxième." },
-      { title: "Que faire de la dérive ?", text: "La remise en état automatique est rapide, mais elle peut effacer une réparation d’urgence faite de nuit. On choisit donc selon le réglage : correction immédiate pour un stockage public, alerte et décision humaine pour le reste. Un changement d’urgence légitime se reporte ensuite dans le fichier." },
-      { title: "Le dépôt devient une cible", text: "Qui modifie la règle modifie la sécurité de tous. Branche protégée, relecture par l’équipe sécurité, commits signés. Le compte qui déploie a des droits étendus : jeton de courte durée, usage surveillé. L’auteur d’une règle ne peut pas l’approuver seul (separation of duties)." },
-      { title: "Ce que le code ne sait pas dire", text: "« Le chiffrement est activé » se vérifie. « Ce traitement est justifié », non. Une partie de la politique reste du jugement et passe par des personnes. Et une règle ne voit que ce qu’on lui montre : un compte cloud absent de l’inventaire y échappe." },
-    ],
-    specimen: { title: "« Aucun stockage public », de la règle à l’alerte (OPA, Terraform)", lines: [
-      { code: "package main", note: "Le paquet où l’outil Conftest cherche ses règles par défaut. OPA est le moteur, Rego le langage." },
-      { code: "deny contains msg if {", note: "On remplit une liste de raisons d’arrêter. Vide, le changement passe." },
-      { code: "  some r in input.resource_changes; r.change.after.acl == \"public-read\"", note: "Pour chaque ressource du plan Terraform : l’accès demandé est-il public ? Une vraie règle couvre aussi les autres façons d’ouvrir un stockage." },
-      { code: "  msg := sprintf(\"%s : stockage public (POL-12)\", [r.address]) }", note: "Le message nomme la ressource et la règle. L’équipe sait quoi corriger, et où lire la raison." },
-      { code: "conftest test plan.json", note: "La commande lancée par la chaîne de livraison. Un seul « deny » suffit à la mettre en échec." },
-      { code: "FAIL - plan.json - main - aws_s3_bucket_acl.photos : stockage public (POL-12)", note: "Le résultat, avant tout déploiement. Rien n’a encore été ouvert." },
-      { code: "terraform plan -detailed-exitcode   # 0: no change, 2: drift or pending change", note: "Lancée chaque nuit sur un code déjà déployé, elle rend 2 si la réalité s’est écartée du fichier. Quelqu’un a changé un réglage à la main." },
-    ] },
-    further: [
-      { name: "Open Policy Agent, documentation", url: "https://www.openpolicyagent.org/docs", why: "Le langage Rego et ses usages, avec un éditeur en ligne pour essayer." },
-      { name: "Open Policy Agent, tester ses règles", url: "https://www.openpolicyagent.org/docs/policy-testing", why: "Écrire les cas qui doivent passer et ceux qui doivent s’arrêter." },
-      { name: "NIST SP 800-204C", url: "https://csrc.nist.gov/pubs/sp/800/204/c/final", why: "DevSecOps pour microservices : infrastructure, règles et observation décrites comme du code." },
-    ],
-  },
 };

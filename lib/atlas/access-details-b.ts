@@ -260,6 +260,7 @@ export const ACCESS_DETAILS_B: Record<string, Details> = {
       { title: "Un poste réservé à l’administration", text: "Le compte puissant ne sert jamais sur le poste qui lit les courriels. La CISA recommande un poste d’administration dédié, relié à une zone de gestion dédiée. Dans un domaine Windows, on sépare trois niveaux : contrôleurs, serveurs, postes. Un compte d’un niveau n’ouvre jamais de session sur une machine d’un niveau plus bas." },
       { title: "sudo se règle finement", text: "Autoriser un éditeur de texte en root, c’est autoriser un terminal root : on en sort par une commande. On nomme des commandes précises, sans caractère générique, et l’on journalise vers une autre machine." },
       { title: "Le compte d’urgence", text: "Quand tout tombe, il faut une entrée qui ne dépend de rien. Deux comptes, des secrets longs sous enveloppe, une alerte à chaque usage, un essai au moins tous les trois mois. Un compte d’urgence jamais testé est une hypothèse." },
+      { title: "Les groupes d’administrateurs", text: "Un seul nom ajouté à un groupe comme Domain Admins, et tout un parc s’ouvre. On garde ces groupes presque vides, avec un propriétaire. On relit la liste chaque mois, groupes imbriqués compris : un groupe peut en contenir un autre, et cacher des noms. Tout ajout déclenche une alerte, car un intrus s’y inscrit volontiers pour rester." },
     ],
     specimen: { title: "Une ligne de sudoers", lines: [
       { code: "%ops", note: "Qui : le groupe « ops ». Le signe % désigne un groupe." },

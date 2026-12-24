@@ -3,10 +3,9 @@ import Link from "next/link";
 
 import { Walker, Figure, OfficeScene, Roof } from "@/components/atlas/art";
 import { Building } from "@/components/atlas/building";
-import { ByOutline, OutlineSwitch } from "@/components/atlas/controls";
 import { Crumbs } from "@/components/atlas/crumbs";
 import { People } from "@/components/atlas/people";
-import { ATLAS_PATH, COMPANY, DEPARTMENTS, JOURNEYS, OUTLINE_SOURCE, STAKEHOLDERS, byNumber, department, departmentPath, journeyPath, notions } from "@/lib/atlas";
+import { ATLAS_PATH, COMPANY, DEPARTMENTS, JOURNEYS, OUTLINE_DATE, OUTLINE_SOURCE, STAKEHOLDERS, byNumber, department, departmentPath, journeyPath, notions, outline } from "@/lib/atlas";
 import { NOINDEX, cisspMeta } from "@/lib/seo";
 
 /** Hidden from search engines until the eight departments are written. */
@@ -22,8 +21,10 @@ export const metadata: Metadata = {
 
 export const revalidate = 3600;
 
+const percent = (n: number) => `${String(n).replace(".", ",")} %`;
+
 export default function AtlasPage() {
-  const offices = DEPARTMENTS.map(({ id, number, name, office, weights, links, open }) => ({ id, number, name, office, weights, links, open, href: departmentPath(id), scene: <OfficeScene id={id} />, notions: notions(id).map((n) => n.id) }));
+  const offices = DEPARTMENTS.map(({ id, number, name, office, weight, links, open }) => ({ id, number, name, office, weight, links, open, href: departmentPath(id), scene: <OfficeScene id={id} />, notions: notions(id).map((n) => n.id) }));
   const people = STAKEHOLDERS.map((s) => ({ ...s, figure: <Figure id={s.id} />, offices: s.departments.map((d) => ({ href: departmentPath(d), label: department(d)!.office })) }));
   return (
     <>
@@ -31,7 +32,7 @@ export default function AtlasPage() {
       <header className="at-head">
         <h1>Le CISSP, vu comme une entreprise</h1>
         <p>Huit domaines, huit bureaux, un seul immeuble. Voici la {COMPANY}, une mutuelle de santé inventée. <b>Entrez dans un bureau.</b></p>
-        <OutlineSwitch />
+        <p className="at-badge">À jour du plan d’examen du {OUTLINE_DATE}. <a href="#plan-2027">Ce qui change</a></p>
       </header>
 
       <Building offices={offices} roof={<Roof name={COMPANY} />} lift={<Walker who="awa" />} />
@@ -49,16 +50,21 @@ export default function AtlasPage() {
         ))}
       </section>
 
-      <section className="at-block">
-        <h2>Ce qui change le 15 avril 2027</h2>
-        <p className="at-intro">Les huit domaines et leur numérotation restent. Les poids bougent, et des mentions s’ajoutent.</p>
+      <section className="at-block" id="plan-2027">
+        <h2>Le plan du {OUTLINE_DATE}, déjà en place ici</h2>
+        <p className="at-intro">ISC2 change son plan d’examen le {OUTLINE_DATE}. Ces pages le suivent déjà. Les huit domaines restent, avec leurs numéros. Les poids bougent, et des sujets sont nommés pour la première fois.</p>
         <table className="at-change">
-          <thead><tr><th scope="col">Domaine</th><th scope="col">Avant</th><th scope="col">Après</th><th scope="col">Mentions ajoutées</th></tr></thead>
-          <tbody>{byNumber().map((d) => { const up = d.weights["2027"] - d.weights["2024"]; return (
-            <tr key={d.id}><th scope="row"><Link href={departmentPath(d.id)}>{d.number}. {d.name}</Link></th><td data-col="Avant">{d.weights["2024"]} %</td><td data-col="Après" data-up={up > 0 || undefined}>{String(d.weights["2027"]).replace(".", ",")} %</td><td data-col="Ajouts">{d.added2027.join(" · ") || "Rien de notable"}</td></tr>
+          <thead><tr><th scope="col">Domaine</th><th scope="col">Avant</th><th scope="col">Dès le {OUTLINE_DATE}</th><th scope="col">Ce qui s’ajoute</th></tr></thead>
+          <tbody>{byNumber().map((d) => { const added = outline(d.id).flatMap((o) => o.lines).filter((l) => l.tag); return (
+            <tr key={d.id}><th scope="row"><Link href={departmentPath(d.id)}>{d.number}. {d.name}</Link></th><td data-col="Avant">{percent(d.weightBefore)}</td><td data-col={`Dès le ${OUTLINE_DATE}`} data-up={d.weight > d.weightBefore || undefined}>{percent(d.weight)}</td>
+              <td data-col="Ce qui s’ajoute"><ul>{added.map((l) => <li key={l.text}><Link href={l.notions[0].href}>{l.text}</Link>{l.tag === "moved" && <small> (vient d’un autre domaine)</small>}</li>)}</ul></td></tr>
           ); })}</tbody>
         </table>
-        <p className="at-source"><ByOutline before="Vous passez l’examen avant le 15 avril 2027 : c’est la colonne « Avant » qui compte." after="Vous passez l’examen à partir du 15 avril 2027 : c’est la colonne « Après » qui compte." /> Source : <a href={OUTLINE_SOURCE} rel="noopener" target="_blank">plans d’examen publiés par ISC2</a>, comparés le 23 décembre 2026.</p>
+        <div className="at-notes">
+          <p><b>L’intelligence artificielle n’est pas une nouveauté.</b> Le plan précédent la citait déjà, dans la sensibilisation et dans les outils de détection. Le nouveau nomme en plus son éthique, et les attaques qui la visent ou qui s’en servent.</p>
+          <p><b>Vous passez l’examen avant le {OUTLINE_DATE} ?</b> Ces pages vous servent aussi : presque rien n’a été retiré. Pour répartir votre temps, prenez les poids de la colonne « Avant ».</p>
+        </div>
+        <p className="at-source">Source : <a href={OUTLINE_SOURCE} rel="noopener" target="_blank">plans d’examen publiés par ISC2</a>, comparés ligne par ligne le 24 décembre 2026. Les textes de ces pages sont les nôtres.</p>
       </section>
     </>
   );

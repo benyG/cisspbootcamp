@@ -105,6 +105,7 @@ export const DETAILS: Record<string, Details> = {
       { title: "Ce que le fichier dit sans vous", text: "Une photo de téléphone peut contenir ses coordonnées GPS. Un document de bureau garde l’auteur, des commentaires, parfois d’anciennes versions. Un rectangle noir posé sur un PDF cache le texte à l’œil, pas au copier-coller. On retire le contenu, puis les métadonnées, puis on vérifie le fichier final." },
       { title: "Une étiquette peut se perdre", text: "Une capture d’écran, un copier-coller, une conversion de format : l’étiquette technique reste souvent derrière. Seul ce qui est lié à la donnée elle-même, comme un chiffrement assorti de droits, continue d’agir après la sortie. D’où l’usage combiné de l’étiquette, du DLP et du DRM." },
       { title: "Le partage a son propre code", text: "Le Traffic Light Protocol (TLP 2.0) dit jusqu’où un message peut être relayé : RED, AMBER+STRICT, AMBER, GREEN, CLEAR. C’est une consigne de diffusion entre équipes de sécurité, pas un niveau de classification. CLEAR a remplacé WHITE en 2022." },
+      { title: "Le papier et le fichier, mêmes niveaux", text: "Chaque niveau a ses règles pour les deux mondes. Papier : armoire fermée, impression avec le badge, broyage. Numérique : chiffré au repos et en transit, partage nominatif, pas de copie sur un appareil personnel. La fiche imprimée garde son niveau. Une règle qui n’existe que pour les fichiers laisse le dossier sur l’imprimante." },
     ],
     specimen: { title: "L’étiquette cachée dans un document de bureau", lines: [
       { code: "MSIP_Label_2f9c…_Enabled = true", note: "Une étiquette Microsoft Purview est posée. L’identifiant au milieu la désigne dans l’organisation. Les outils anti-fuite cherchent souvent cette ligne. Si la coédition des fichiers chiffrés est activée, Office la range ailleurs dans le fichier." },
@@ -212,6 +213,30 @@ export const DETAILS: Record<string, Details> = {
       { name: "CLOUD Act, 18 USC 2713", url: "https://www.law.cornell.edu/uscode/text/18/2713", why: "Une seule phrase : remettre la donnée, qu’elle soit dans le pays ou non. En anglais." },
       { name: "Québec, loi sur les renseignements personnels dans le secteur privé", url: "https://www.legisquebec.gouv.qc.ca/fr/document/lc/p-39.1", why: "L’article 17 : l’évaluation et l’entente écrite avant toute sortie du Québec. En français." },
       { name: "Centre canadien pour la cybersécurité, clauses pour l’infonuagique", url: "https://www.cyber.gc.ca/fr/orientation/clauses-contractuelles-recommandees-matiere-cybersecurite-pour-services-infonuagiques-itsm50104", why: "Des clauses prêtes à adapter pour un contrat de services en nuage. En français." },
+    ],
+  },
+  "politique-actifs": {
+    points: [
+      { title: "Ce qu’écrit une politique de données", text: "Son périmètre, les rôles (propriétaire, dépositaire, utilisateur), les niveaux de classification, les lieux permis, la qualité attendue, les durées, la destruction, les exceptions et la date de revue. Une page ou deux suffisent. Le détail par type de document va dans le calendrier de conservation." },
+      { title: "Parfois, la loi demande de l’écrire", text: "HIPAA exige des politiques et des procédures pour la sortie définitive des données de santé et des supports qui les portent, et pour vider un support avant de le réutiliser (45 CFR 164.310(d)). Au Québec, l’article 3.2 de la loi sur le secteur privé demande des politiques de conservation et de destruction, avec les rôles du personnel." },
+      { title: "Couper avant d’effacer", text: "On débranche d’abord le réseau, sans rien effacer, et l’on attend quelques jours. Si un service oublié en dépendait, il se plaint, et l’on revient en arrière en une minute. Les anglophones parlent de « scream test ». La base de configuration (CMDB) évite une partie de ces surprises." },
+      { title: "Le retrait d’une machine qui n’existe pas", text: "Une machine virtuelle n’a pas de benne. Il reste ses disques détachés, ses copies instantanées (snapshots), son adresse réservée, ses clés, et sa facture. On les cherche un par un. Pour le contenu, détruire la clé de chiffrement est souvent le seul effacement à votre portée." },
+      { title: "Loué, prêté, rendu", text: "Un copieur loué a souvent un disque, avec l’image de ce qu’il a copié. Un téléphone d’employé garde la messagerie de la maison. Le contrat doit donc dire, avant la signature, qui efface, avec quelle méthode, et qui remet la preuve. Une fois l’appareil reparti, on demande une faveur." },
+      { title: "Mesurer si la politique vit", text: "Part des actifs qui ont un propriétaire. Nombre d’appareils encore branchés après leur date de fin. Nombre de sorties sans certificat. Écart entre l’inventaire et ce que le réseau voit. Une politique signée et jamais mesurée est une intention." },
+    ],
+    specimen: { title: "La fiche de retrait d’un serveur", lines: [
+      { code: "SRV-PAIE-02 | propriétaire : Idriss | décision de retrait : 2026-11-03", note: "Le propriétaire décide et date. Ce n’est pas le technicien qui passe devant la machine." },
+      { code: "Dépendances : aucune depuis 14 jours, réseau coupé le 2026-11-10", note: "La coupure d’essai, avant tout effacement. Personne ne s’est plaint." },
+      { code: "Conservation : 1 204 dossiers copiés vers ARCH-01, empreintes comparées", note: "Ce qui doit être gardé part d’abord. Comparer les empreintes prouve que la copie est identique." },
+      { code: "Disques : 4, purge, n° de série notés, vérifiés par Paul", note: "La méthode, les numéros et une personne : ce que demande un certificat d’effacement (NIST SP 800-88)." },
+      { code: "Accès : 2 comptes fermés, certificat révoqué, nom DNS retiré", note: "Ce que l’on oublie le plus. Un nom qui reste peut être repris par quelqu’un d’autre." },
+      { code: "Contrat : licence rendue, maintenance arrêtée au 2026-12-31", note: "Un actif oublié continue de coûter." },
+      { code: "État au registre : RETIRÉ le 2026-11-28, certificat CD-0417", note: "La ligne reste. Dans trois ans, quelqu’un demandera où sont passés ces disques." },
+    ] },
+    further: [
+      { name: "HIPAA, 45 CFR 164.310", url: "https://www.law.cornell.edu/cfr/text/45/164.310", why: "Le paragraphe (d) : sortie, réutilisation et suivi des supports, avec ce qui est obligatoire." },
+      { name: "LégisQuébec, Loi sur le secteur privé (P-39.1)", url: "https://www.legisquebec.gouv.qc.ca/fr/document/lc/p-39.1", why: "L’article 3.2 : les politiques à établir, de la conservation à la destruction." },
+      { name: "NIST SP 1800-5", url: "https://csrc.nist.gov/pubs/sp/1800/5/final", why: "Un exemple complet de gestion des actifs informatiques, dans le secteur financier." },
     ],
   },
 };

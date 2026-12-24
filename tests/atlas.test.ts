@@ -7,7 +7,8 @@ import { describe, expect, it } from "vitest";
 
 import { ACCESS_ROOMS } from "@/lib/atlas/access-a";
 import { type Request, MODEL_ORDER, decide } from "@/lib/atlas/decision";
-import { ATLAS_PATH, DEPARTMENTS, JOURNEYS, STAKEHOLDERS, department, neighbour, notionHome, notions, rooms, searchEntries } from "@/lib/atlas";
+import { ATLAS_PATH, DEPARTMENTS, JOURNEYS, STAKEHOLDERS, department, neighbour, notionHome, notions, outline, rooms, searchEntries } from "@/lib/atlas";
+import { OUTLINE } from "@/lib/atlas/outline";
 import { RoomScene } from "@/components/atlas/art";
 import { STAGE_H, STAGE_W, crowded, stateAt } from "@/lib/atlas/stage-check";
 import { guessTime } from "@/components/atlas/illustration";
@@ -26,7 +27,7 @@ const unique = (list: string[]) => new Set(list).size === list.length;
 describe("l'immeuble", () => {
   it("huit domaines, numérotés de 1 à 8, dont les poids font 100", () => {
     expect(DEPARTMENTS.map((d) => d.number).sort()).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
-    for (const year of ["2024", "2027"] as const) expect(DEPARTMENTS.reduce((sum, d) => sum + d.weights[year], 0)).toBeCloseTo(100, 5);
+    for (const weight of ["weight", "weightBefore"] as const) expect(DEPARTMENTS.reduce((sum, d) => sum + d[weight], 0)).toBeCloseTo(100, 5);
   });
   it("les liens et les acteurs mènent à des bureaux qui existent", () => {
     for (const d of DEPARTMENTS) {
@@ -42,6 +43,23 @@ describe("l'immeuble", () => {
       for (const r of rooms(d.id)) expect(notions(d.id).some((n) => n.room === r.id), r.id).toBe(true);
     }
     expect(ACCESS_ROOMS).toHaveLength(6);
+  });
+});
+
+describe("le plan d'examen du 15 avril 2027", () => {
+  const goals = DEPARTMENTS.flatMap((d) => outline(d.id).map((o) => ({ d, o })));
+  it("chaque objectif a ses lignes, et aucune ligne n'est orpheline", () => {
+    expect(Object.keys(OUTLINE).sort()).toEqual(goals.map(({ o }) => o.code).sort());
+    for (const { o } of goals) { expect(o.lines.length, o.code).toBeGreaterThan(0); expect(unique(o.lines.map((l) => l.text)), o.code).toBe(true); }
+  });
+  it("chaque ligne mène à une notion écrite", () => {
+    for (const { o } of goals) for (const l of o.lines) { expect(l.notions.length, l.text).toBeGreaterThan(0); for (const n of l.notions) expect(n.name, `${o.code} ${l.text} : ${n.href}`).toBeTruthy(); }
+  });
+  it("chaque notion est citée sous l'objectif qu'elle annonce", () => {
+    for (const { d, n } of all) expect(goals.find(({ o }) => o.code === n.objective)?.o.lines.some((l) => l.notions.some((x) => x.href.endsWith(`/${d.id}/${n.id}`))), `${path({ d, n })} : ${n.objective}`).toBe(true);
+  });
+  it("l'IA n'est jamais présentée comme une nouveauté", () => {
+    for (const { o } of goals) for (const l of o.lines) if (l.tag === "new" && /\bIA\b|intelligence artificielle/.test(l.text)) expect(["1.1", "3.7"], l.text).toContain(o.code);
   });
 });
 

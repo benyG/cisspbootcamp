@@ -151,7 +151,7 @@ export const TEXTS: NotionText[] = [
     trap: { belief: "La page d’accueil répond, donc le service est disponible.", truth: "La page peut s’afficher alors que la connexion ou la recherche ne marche plus. On teste ce que l’adhérent vient faire, jusqu’au résultat attendu." },
     reflex: "Voir avant les utilisateurs : synthétique. Savoir ce qu’ils ont vécu : RUM. La question d’examen donne l’indice : robot et script d’un côté, trafic réel de l’autre.",
     question: { text: "Le portail tombe à trois heures. Personne ne le remarque avant les appels des adhérents, à huit heures. Quel moyen aurait donné l’alerte dans la nuit ?", options: ["Le suivi du temps d’affichage chez les adhérents connectés", "Une revue de code avant chaque nouvelle version du portail", "Un robot qui se connecte et cherche un médecin à heure fixe", "Un test de charge mené chaque année avant l’hiver"], answer: 2, why: "La nuit, presque aucun adhérent ne se connecte : il n’y a rien à mesurer chez eux. Le robot, lui, crée son propre trafic. Il suffit d’un essai manqué, confirmé par un second." },
-    links: [{ to: "operations/niveaux-service", why: "Ce que l’on a promis, et que le robot vérifie." }, { to: "operations/haute-disponibilite", why: "Quand la panne est vue, il faut que quelque chose prenne le relais." }, { to: "indicateurs", why: "Transformer ces mesures en décision." }],
+    links: [{ to: "gouvernance/niveaux-service", why: "Ce que l’on a promis, et que le robot vérifie." }, { to: "operations/haute-disponibilite", why: "Quand la panne est vue, il faut que quelque chose prenne le relais." }, { to: "indicateurs", why: "Transformer ces mesures en décision." }],
     front: "Transaction synthétique et suivi des vrais utilisateurs : que voit chacun ?",
   },
   {

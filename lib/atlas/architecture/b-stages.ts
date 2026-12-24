@@ -12,6 +12,32 @@ const HIDE = { hidden: true };
 const widget = (name: string, title: string): Illustration => ({ kind: "widget", floor: "architecture-b", name, title });
 
 export const PICTURES: Record<string, Illustration> = {
+  "poste-serveur-calcul": { kind: "stage", cases: [
+    { name: "Le contrôle fait sur le poste", lesson: "Le poste aide à bien remplir. Le serveur décide.",
+      items: [person("m", "member", 40), thing("pc", "laptop", 120, FLOOR, { label: "Poste" }), thing("e", "envelope", 120, 135, { hidden: true }), thing("s", "server", 330, FLOOR, { label: "Serveur" }), thing("c", "coins", 270, 110, { hidden: true, state: "bad" }), person("l", "lina", 440, { flip: true })],
+      frames: [
+        { title: "La page vérifie", text: "Le formulaire limite le remboursement à 80 dollars. Le calcul est fait dans le navigateur.", set: { pc: { state: "ok" }, m: { say: "80 au plus ?" } }, wires: [{ from: "m", to: "pc" }] },
+        { title: "Il écrit sans la page", text: "L’adhérent envoie sa demande au serveur avec un autre outil. Le montant est devenu 800.", set: { pc: { state: "bad" }, e: { hidden: false, x: 225, y: 150, state: "bad", label: "800" } }, wires: [{ from: "pc", to: "s", tone: "bad" }] },
+        { title: "Le serveur a cru le poste", text: "Il paie, puisque la page était censée avoir contrôlé. La règle vivait au mauvais endroit.", set: { e: gone, s: { state: "bad" }, c: { hidden: false } }, wires: [{ from: "s", to: "pc", tone: "bad" }] },
+        { title: "La règle change de place", text: "Lina fait recalculer le plafond par le serveur. Le poste garde son message d’aide, rien de plus.", set: { c: gone, s: { state: "ok" }, pc: { state: undefined }, l: { x: 385, say: "Ici, on revérifie" } }, wires: [{ from: "pc", to: "s", tone: "ok" }] },
+      ] },
+    { name: "Le serveur qui fait tout", lesson: "Un serveur, un rôle. Ce qui tombe n’emporte pas le reste.",
+      items: [person("p", "admin", 38), thing("s", "server", 200, FLOOR, { label: "Web, courriel, base" }), thing("a", "server", 110, FLOOR, { hidden: true, label: "Web", state: "ok" }), thing("b", "server", 310, FLOOR, { hidden: true, label: "Base", state: "ok" }), person("t", "thief", 440, { flip: true }), thing("d", "disk", 200, 120), thing("w", "wall", 255, FLOOR, { hidden: true })],
+      frames: [
+        { title: "Tout au même endroit", text: "Un seul serveur porte le site, le courriel et la base des dossiers. C’est simple à installer.", set: { p: { say: "Un seul à gérer !" } }, wires: [{ from: "s", to: "d" }] },
+        { title: "Le plus faible ouvre aux autres", text: "L’intrus entre par le site. Il est déjà sur la machine qui garde les dossiers.", set: { t: { x: 300 }, s: { state: "bad" }, d: { state: "bad" } }, wires: [{ from: "t", to: "s", tone: "bad" }] },
+        { title: "On sépare les rôles", text: "Le site d’un côté, la base de l’autre, et un filtre entre les deux.", set: { t: { x: 440 }, s: gone, a: { hidden: false }, b: { hidden: false }, w: { hidden: false }, d: { x: 310, y: 120, state: undefined }, p: { say: "Chacun son travail" } }, wires: [{ from: "b", to: "d", tone: "ok" }] },
+        { title: "Le site tombe, seul", text: "L’intrus reprend le site. Le filtre ne laisse passer que les demandes prévues, et la base alerte.", set: { p: { x: 38 }, a: { state: "bad" }, w: { state: "ok" } }, wires: [{ from: "a", to: "w", tone: "bad" }] },
+      ] },
+    { name: "La grappe partagée", lesson: "On garde la vitesse au cœur, et le contrôle à l’entrée et au stockage.",
+      items: [person("i", "idriss", 38), thing("e", "door", 110, FLOOR, { label: "Accès" }), thing("n1", "server", 190, FLOOR, { size: 0.8 }), thing("n2", "server", 232, FLOOR, { size: 0.8, label: "Calcul" }), thing("n3", "server", 274, FLOOR, { size: 0.8 }), thing("d", "vault", 350, FLOOR, { label: "Projets" }), thing("k", "clock", 232, 105, { hidden: true, state: "2", label: "2 h au plus" }), thing("z", "siren", 232, 105, { hidden: true, state: "on" })],
+      frames: [
+        { title: "Une seule entrée", text: "Idriss se connecte à la zone d’accès. Il ne joint jamais un nœud de calcul directement.", set: { e: { state: "open" }, i: { say: "Mon calcul de nuit" } }, wires: [{ from: "i", to: "e", tone: "ok" }] },
+        { title: "Le travail part, avec une limite", text: "La grappe lui donne trois machines pour deux heures. Aucun agent ne ralentit le calcul.", set: { n1: { state: "ok" }, n2: { state: "ok" }, n3: { state: "ok" }, k: { hidden: false } }, wires: [{ from: "e", to: "n1", tone: "ok" }] },
+        { title: "Il ne lit que son projet", text: "Le stockage applique les droits de chacun. Le dossier de la recherche lui reste fermé.", set: { d: { state: undefined } }, wires: [{ from: "n3", to: "d", tone: "ok" }] },
+        { title: "Un compte volé se remarque", text: "Un travail inconnu veut tourner toute la semaine. La limite l’arrête, et la consommation déclenche l’alerte.", set: { k: gone, z: { hidden: false }, n1: { state: "bad" }, n2: { state: "off" }, n3: { state: "off" }, i: { say: "Ce n’est pas moi" } }, wires: [{ from: "z", to: "n1", tone: "bad" }] },
+      ] },
+  ] },
   "modeles-cloud": widget("cloud", "Choisissez la formule, voyez ce qui vous reste"),
   "bases-donnees": widget("inference", "Posez des questions permises, trouvez le salaire"),
   "choix-site": widget("placement", "Placez la salle des serveurs"),

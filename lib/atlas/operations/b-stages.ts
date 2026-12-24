@@ -17,7 +17,6 @@ export const PICTURES: Record<string, Illustration> = {
   "gestion-configuration": { kind: "widget", floor: "operations-b", name: "derive", title: "Laissez passer les semaines" },
   correctifs: { kind: "widget", floor: "operations-b", name: "delai-correctif", title: "Répondez à quatre questions, lisez le délai" },
   "separation-taches": { kind: "widget", floor: "operations-b", name: "conflits", title: "Confiez chaque tâche à quelqu’un" },
-  "niveaux-service": { kind: "widget", floor: "operations-b", name: "neufs", title: "Ajoutez des neufs, comptez les minutes" },
 
   "analyse-forensique": { kind: "stage", cases: [
     { name: "On allume pour voir", lesson: "Regarder sans précaution, c’est déjà modifier.",

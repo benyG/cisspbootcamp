@@ -247,30 +247,6 @@ export const DETAILS: Record<string, Details> = {
       { name: "NIST, le modèle RBAC", url: "https://csrc.nist.gov/projects/role-based-access-control", why: "D’où viennent la séparation statique et la séparation dynamique." },
     ],
   },
-  "niveaux-service": {
-    points: [
-      { title: "Le calcul exact", text: "Une année de 365 jours compte 525 600 minutes. Arrêt permis : 5 256 min à 99 %, 525,6 à 99,9 %, 262,8 à 99,95 %, 52,56 à 99,99 %, 5,256 à 99,999 %. Une année bissextile en compte 527 040. À cinq neuf, aucun humain réveillé la nuit n’a le temps d’intervenir : tout doit basculer seul." },
-      { title: "La période change la promesse", text: "99,9 % sur un mois de 30 jours permet 43,2 minutes. Un arrêt de cinq heures fait manquer le mois, mais tient encore dans une année à 99,9 % (525,6 minutes). Une mesure annuelle est donc plus douce pour le fournisseur. Lisez la période avant le pourcentage." },
-      { title: "En série, les pannes s’ajoutent", text: "Un portail qui dépend d’un hébergeur et d’un service de connexion, à 99,9 % chacun, n’offre plus que 0,999 × 0,999 = 99,8001 %, soit environ 1 051 minutes par an. Deux exemplaires en parallèle feraient mieux, s’ils étaient vraiment indépendants. Une même mise à jour peut les arrêter tous les deux." },
-      { title: "Le budget d’erreur", text: "Un SLO de 99,9 % laisse 0,1 % de droit à la panne. Tant qu’il en reste, on livre des nouveautés. Quand il est dépensé, on fiabilise. Ce budget règle une vieille querelle entre ceux qui veulent changer et ceux qui veulent la stabilité. Le SLO se fixe plus haut que le SLA, pour garder une marge." },
-      { title: "Que veut dire « disponible » ?", text: "Un serveur qui répond au ping peut afficher une page d’erreur. L’indicateur (SLI) doit ressembler à l’usage : part des demandes réussies en moins de deux secondes, vues depuis l’extérieur. Précisez aussi qui mesure. Si c’est le fournisseur seul, demandez les données." },
-      { title: "La sécurité dans le contrat", text: "Délai d’alerte en cas d’incident, délais de reprise (RTO, RPO), droit d’audit, lieu des données, prestataires du fournisseur, restitution et effacement à la fin. La responsabilité, elle, ne se délègue pas : devant vos clients et l’autorité, vous restez comptable de ce que fait votre fournisseur pour vous." },
-    ],
-    specimen: { title: "Un contrat de service, clause par clause", lines: [
-      { code: "4.1 Disponibilité : 99,9 % par mois civil, sonde externe chaque minute", note: "Le chiffre, la période et la mesure. Sur 30 jours : 43,2 minutes." },
-      { code: "4.2 Exclusion : maintenance annoncée 5 jours avant, 4 h par mois au plus", note: "Avec ces quatre heures, l’arrêt réel permis monte à environ 4 h 43 par mois de 30 jours." },
-      { code: "4.3 Incident grave : prise en charge en 15 min, rétablissement visé en 4 h", note: "La prise en charge n’est pas la réparation. « Visé » décrit un effort, pas un engagement ferme." },
-      { code: "4.4 Avoir : 10 % du mois sous 99,9 %, 25 % sous 99 %", note: "La conséquence. Elle porte sur la facture, pas sur votre perte d’activité." },
-      { code: "4.5 L'avoir est accordé sur demande écrite, sous 30 jours", note: "Il n’est pas automatique. Quelqu’un chez vous doit suivre et réclamer." },
-      { code: "7.2 Incident de sécurité : le client est alerté sous 24 heures", note: "Indispensable pour tenir ensuite vos propres délais, comme les 72 heures du NYDFS pour un assureur sous licence à New York." },
-      { code: "9.1 Résiliation sans frais après 3 mois manqués sur 12", note: "La vraie sortie quand les avoirs ne changent rien. Elle va avec un plan pour récupérer les données." },
-    ] },
-    further: [
-      { name: "Google SRE, table des disponibilités", url: "https://sre.google/sre-book/availability-table/", why: "L’arrêt permis par an, par mois et par jour pour chaque niveau." },
-      { name: "Google SRE, objectifs de service", url: "https://sre.google/sre-book/service-level-objectives/", why: "La différence entre indicateur, objectif et accord, avec des exemples." },
-      { name: "Centre canadien pour la cybersécurité, clauses pour l’infonuagique (ITSM.50.104)", url: "https://www.cyber.gc.ca/fr/orientation/clauses-contractuelles-recommandees-matiere-cybersecurite-pour-services-infonuagiques-itsm50104", why: "En français : les clauses de sécurité à joindre aux chiffres de disponibilité." },
-    ],
-  },
   "supports-amovibles": {
     points: [
       { title: "Ce qui change avec la Rev. 2", text: "La NIST SP 800-88 Rev. 2 (septembre 2025) garde trois méthodes : effacer (clear), purger, détruire. Un support réutilisé dans la maison peut être effacé. S’il quitte votre contrôle, on purge ou l’on détruit, selon la sensibilité. Le détail par technologie est dans la norme IEEE 2883. On vérifie, on valide, on signe un certificat. La démagnétisation ne convient pas à la mémoire flash." },

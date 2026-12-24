@@ -322,4 +322,28 @@ export const DETAILS: Record<string, Details> = {
       { name: "U.S. Fire Administration, les extincteurs", url: "https://www.usfa.fema.gov/prevention/home-fires/prepare-for-fire/fire-extinguishers/", why: "Les classes américaines, à la source, telles que l’examen les emploie." },
     ],
   },
+  "poste-serveur-calcul": {
+    points: [
+      { title: "Ce que le poste garde sans le dire", text: "Un cache de navigateur, des fichiers temporaires, un export oublié, un jeton de session, parfois une clé rangée dans un programme installé. Un poste volé ou réparé les emporte. On chiffre le disque, on limite la durée des sessions et l’on ne place dans une application aucun secret commun à tous ses utilisateurs." },
+      { title: "Un serveur, un rôle", text: "Le guide SP 800-123 du NIST demande de retirer ce qui ne sert pas, de fermer les services inutiles et de séparer les fonctions. Un serveur qui fait le courriel, le web et la base donne les trois à celui qui entre par le plus faible. On part d’une configuration connue, puis on corrige et l’on relit les journaux." },
+      { title: "Quatre zones pour une grappe", text: "Le NIST (SP 800-223, février 2024) décrit une grappe en quatre zones : l’accès, où l’on se connecte ; la gestion, réservée aux administrateurs ; le calcul ; le stockage. On n’entre que par l’accès. Un nœud de calcul ne parle pas à Internet, et la gestion ne se joint pas depuis un travail d’utilisateur." },
+      { title: "Des contrôles qui tiennent compte de la vitesse", text: "Un agent sur chaque nœud vole du temps à tous les travaux. La SP 800-234 (mai 2026) reprend 60 contrôles de la SP 800-53 et les adapte à ces systèmes. L’idée : choisir l’endroit du contrôle. Analyser les fichiers au stockage coûte moins cher que surveiller chaque calcul." },
+      { title: "Pourquoi une grappe attire", text: "Elle offre de la puissance à qui veut fabriquer de la cryptomonnaie, des données de recherche, des modèles d’IA. Et ses utilisateurs lancent leur propre code : c’est l’usage normal. On ne peut donc pas tout interdire. On limite la durée et la mémoire, on isole les projets et l’on regarde les consommations étranges." },
+      { title: "Une grille, un résultat à vérifier", text: "Dans une grille, des machines que vous ne possédez pas font une partie du calcul. L’une peut lire ce qu’on lui confie ou rendre un résultat faux. On ne lui envoie rien de confidentiel, et l’on donne le même morceau à deux machines pour comparer. Intégrité et confidentialité se traitent à part." },
+    ],
+    specimen: { title: "Un travail lancé sur la grappe (Slurm)", lines: [
+      { code: "$ ssh idriss@acces.calcul.tamarin.example", note: "Idriss arrive dans la zone d’accès. Les nœuds de calcul n’ont pas d’adresse joignable de l’extérieur." },
+      { code: "#SBATCH --account=tarifs", note: "Dans le fichier du travail : le projet qui consomme. Sans lui, une dépense anormale n’a pas de propriétaire." },
+      { code: "#SBATCH --time=02:00:00", note: "Deux heures au plus. Au-delà, le travail est arrêté : un calcul fou ou caché ne dure pas." },
+      { code: "#SBATCH --mem=64G", note: "La mémoire demandée sur chaque nœud. Un travail ne peut pas affamer ses voisins si la limite est appliquée." },
+      { code: "srun ./tarifs --entree /projets/tarifs/2026", note: "Le programme d’Idriss tourne avec les droits d’Idriss, sur les données de son projet." },
+      { code: "drwxrws--- 8 root recherche 4096 /projets/recherche", note: "Le dossier d’un autre projet : rien pour les autres (---). Le « s » donne aux nouveaux fichiers le groupe du dossier." },
+      { code: "PrivateData=jobs", note: "Réglage de Slurm : un utilisateur ordinaire ne voit que ses propres travaux dans la file. Un nom de travail peut déjà en dire trop." },
+    ] },
+    further: [
+      { name: "NIST SP 800-223", url: "https://csrc.nist.gov/pubs/sp/800/223/final", why: "L’architecture de référence d’une grappe, ses quatre zones et ses menaces." },
+      { name: "NIST SP 800-234", url: "https://csrc.nist.gov/pubs/sp/800/234/final", why: "Les contrôles de la SP 800-53 adaptés au calcul haute performance. Version de mai 2026." },
+      { name: "NIST SP 800-123", url: "https://csrc.nist.gov/pubs/sp/800/123/final", why: "Installer et entretenir un serveur : un guide ancien, dont la liste reste bonne." },
+    ],
+  },
 };

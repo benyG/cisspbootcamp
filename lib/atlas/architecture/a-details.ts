@@ -97,7 +97,8 @@ export const DETAILS: Record<string, Details> = {
       { title: "Quand faire l’analyse d’impact", text: "Le plus tôt possible, avant de fixer les plans. Les agences fédérales américaines y sont tenues pour leurs nouveaux systèmes (E-Government Act de 2002, section 208). Ailleurs, c’est souvent une bonne pratique. Au Québec, une ÉFVP est exigée pour tout projet de système qui touche des renseignements personnels (art. 3.3). Elle est proportionnée à leur sensibilité." },
       { title: "Qui fait quoi", text: "L’équipe du projet mène l’analyse. Le responsable de la vie privée conseille et vérifie : HIPAA demande à la mutuelle d’en nommer un (privacy official, 45 CFR 164.530). Au Québec, il est consulté dès le début du projet. Le prestataire décrit sa partie. La direction décide du risque qui reste." },
       { title: "Un risque vu depuis la personne", text: "Une analyse de risque classique mesure la perte de l’entreprise. Ici, la gravité se mesure pour l’adhérent : honte, discrimination, perte d’un emploi. Une fuite peut être bénigne pour les comptes et grave pour lui." },
-      { title: "« Tout le monde gagne »", text: "Le quatrième principe écarte l’idée qu’il faut choisir entre vie privée et sécurité. Exemple : prouver que l’on a plus de 18 ans sans donner sa date de naissance. Le service a sa réponse, et la donnée n’existe pas chez lui. Le programme de 2027 cite ces techniques : privacy-enhancing technologies (PET)." },
+      { title: "« Tout le monde gagne »", text: "Le quatrième principe écarte l’idée qu’il faut choisir entre vie privée et sécurité. Exemple : prouver que l’on a plus de 18 ans sans donner sa date de naissance. Le service a sa réponse, et la donnée n’existe pas chez lui. On appelle ces techniques des privacy-enhancing technologies (PET)." },
+      { title: "Quatre techniques à reconnaître (PET)", text: "Confidentialité différentielle : un bruit calculé cache chaque personne dans une statistique. Calcul multipartite : plusieurs organisations obtiennent un résultat commun sans se montrer leurs données. Preuve à divulgation nulle : on prouve un fait sans livrer la donnée. Chiffrement homomorphe : on calcule sur des données restées chiffrées." },
     ],
     specimen: { title: "Six lignes de l’analyse d’impact (PIA) de « Tamarin Marche »", lines: [
       { code: "Finalité        : remise annuelle si 6 000 pas par jour en moyenne", note: "Un but précis. « Améliorer nos services » ne permettrait de juger aucune donnée." },
@@ -309,6 +310,30 @@ export const DETAILS: Record<string, Details> = {
       { name: "Microsoft, vue d’ensemble du TPM", url: "https://learn.microsoft.com/fr-fr/windows/security/hardware-security/tpm/trusted-platform-module-overview", why: "En français : mesures de démarrage, clés, et ce que Windows en fait." },
       { name: "NIST, FIPS 140-3", url: "https://csrc.nist.gov/pubs/fips/140-3/final", why: "Les exigences des modules cryptographiques, HSM compris." },
       { name: "systemd-cryptenroll", url: "https://www.freedesktop.org/software/systemd/man/latest/systemd-cryptenroll.html", why: "Le tableau des PCR et des conseils pour choisir les bons." },
+    ],
+  },
+  "cadre-architecture": {
+    points: [
+      { title: "Des questions, puis une liste de travaux", text: "Chaque pilier contient quelques principes, puis des questions précises : comment donnez-vous un accès ? Comment savez-vous que le service va mal ? Une mauvaise réponse devient un risque, classé par gravité. Le résultat utile n’est pas une note. C’est une liste de corrections, chacune avec un responsable et une date." },
+      { title: "La sécurité a un prix, et il se dit", text: "Microsoft publie ces compromis, pilier par pilier. Inspecter le trafic ajoute du temps de réponse. Un contrôle de plus est une pièce de plus qui peut tomber en panne. Déchiffrer une sauvegarde allonge la reprise. Ces effets sont normaux : on les mesure, on choisit, on note pourquoi." },
+      { title: "Ce que le pilier sécurité demande", text: "Des identités solides, une trace de chaque action, une protection à chaque couche, des contrôles automatiques, des données chiffrées en transit et au repos, peu d’accès humains directs, et des incidents répétés d’avance. On reconnaît le moindre privilège et la défense en profondeur, appliqués au cloud." },
+      { title: "Des compléments par métier", text: "Un cadre général ne dit pas tout. AWS ajoute des lentilles (lenses) : apprentissage automatique, sans serveur, calcul haute performance, services financiers. On répond d’abord aux questions communes, puis à celles du cas particulier." },
+      { title: "Une conversation, pas un tribunal", text: "La revue marche quand l’équipe dit ce qui ne va pas. On invite quelqu’un d’extérieur au projet, on parle du système et pas des personnes. Faite trop tard, elle ne trouve que des problèmes trop chers à corriger. Le bon moment, c’est quand le plan est encore un dessin." },
+      { title: "Hors du cloud, la même idée", text: "Ces cadres viennent de fournisseurs, et mènent souvent à leurs services. L’idée vaut partout. SABSA part des besoins de l’entreprise pour dessiner la sécurité. Le NIST SP 800-160 l’intègre à l’ingénierie des systèmes. À l’examen, retenez une méthode connue et répétable, plutôt que le goût de l’architecte." },
+    ],
+    specimen: { title: "Extrait du compte rendu de la revue", lines: [
+      { code: "Revue : portail des adhérents | plan v3 | 2026-11-18", note: "Une version précise du plan. Sans elle, on ne sait plus ce qui a été relu." },
+      { code: "SEC-03 | 4 personnes gardent un accès permanent à la base | risque élevé", note: "Un fait observé, puis sa gravité. Le numéro est celui de la maison." },
+      { code: "FIA-02 | reprise essayée en 5 h 10, pour 4 h visées | risque élevé", note: "La fiabilité se prouve par un essai. Le chiffre visé vient de l’analyse d’impact." },
+      { code: "COU-05 | essais allumés 24 h sur 24, utilisés 9 h | risque moyen", note: "Un défaut de coût est aussi un défaut d’architecture." },
+      { code: "Compromis : journaux gardés 13 mois, stockage plus cher | accepté, Nadège", note: "Gagné en sécurité, perdu en coût. La direction signe, la revue garde la trace." },
+      { code: "SEC-03 -> accès juste à temps | Mariam | 2027-01-15", note: "Le constat devient un travail : une solution, un nom, une date." },
+      { code: "Prochaine revue : 2027-05, ou avant tout changement de région", note: "Une date et un déclencheur. Le premier des deux compte." },
+    ] },
+    further: [
+      { name: "Microsoft, les piliers d’Azure Well-Architected", url: "https://learn.microsoft.com/fr-fr/azure/well-architected/pillars", why: "En français : les cinq piliers sur une page, avec leurs principes et leurs compromis." },
+      { name: "AWS Well-Architected", url: "https://aws.amazon.com/architecture/well-architected/", why: "Les six piliers, et les compléments par métier." },
+      { name: "Google Cloud, Well-Architected Framework", url: "https://docs.cloud.google.com/architecture/framework", why: "La troisième version de la même idée : utile pour voir ce qui est commun aux trois." },
     ],
   },
 };

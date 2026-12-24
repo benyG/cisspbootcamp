@@ -99,7 +99,7 @@ export const TEXTS: NotionText[] = [
   },
   {
     id: "langages-memoire", room: "outils", name: "Les langages à mémoire sûre", en: "Memory-safe languages",
-    objective: "8.2", alias: ["memory safe", "MSL", "Rust", "Go", "Java", "C", "C++", "Python", "use after free", "buffer overflow", "ramasse-miettes", "garbage collector", "compilé", "interprété", "bibliothèque", "library", "orienté objet"],
+    objective: "8.2", alias: ["memory safe", "MSL", "Rust", "Go", "Java", "C", "C++", "Python", "use after free", "buffer overflow", "ramasse-miettes", "garbage collector", "compilé", "interprété", "bibliothèque", "library"],
     short: "Un langage à mémoire sûre bloque par construction une grande famille de failles : lire ou écrire là où il ne faut pas.",
     scene: "Dans la salle des casiers, chacun a le sien. L’ancien gardien laisse ouvrir celui du voisin. Le nouveau vérifie le numéro à chaque fois.",
     diagram: { kind: "compare", columns: ["C, C++", "Rust", "Java, C#, Go, Python"], rows: [
@@ -112,7 +112,7 @@ export const TEXTS: NotionText[] = [
     trap: { belief: "Pour suivre ces recommandations, il faut réécrire tout le code C et C++.", truth: "Les agences demandent une feuille de route : le code neuf d’abord, puis les modules les plus exposés. Pour le reste, les protections du compilateur limitent le risque en attendant, sans le supprimer." },
     reflex: "Préférez ce qui supprime une famille de failles à ce qui les cherche une par une. Et commencez par le code qui lit des données venues du dehors.",
     question: { text: "Un module écrit en C lit les fichiers envoyés par les adhérents. Il a déjà connu trois débordements de tampon. Quelle décision réduit le risque le plus durablement ?", options: ["Former l’équipe aux fonctions dangereuses de la bibliothèque C", "Réécrire ce module dans un langage à mémoire sûre", "Placer un pare-feu applicatif devant le dépôt de fichiers", "Passer un scanner de vulnérabilités chaque semaine"], answer: 1, why: "Ce module est petit, exposé et fragile : c’est le bon candidat. La formation et le filtrage aident, mais laissent la même erreur possible demain." },
-    links: [{ to: "debordement-tampon", why: "La faille que ces langages empêchent." }, { to: "fuzzing", why: "La façon de la trouver dans le code C qui reste." }, { to: "gouvernance/analyse-risques", why: "Choisir par où commencer : l’exposition et l’impact." }],
+    links: [{ to: "debordement-tampon", why: "La faille que ces langages empêchent." }, { to: "fuzzing", why: "La façon de la trouver dans le code C qui reste." }, { to: "gouvernance/analyse-risques", why: "Choisir par où commencer : l’exposition et l’impact." }, { to: "programmation-objet", why: "Ce que le langage fait des données et des contrôles." }],
     front: "Qu’est-ce qu’un langage à mémoire sûre, et que ne protège-t-il pas ?",
   },
   {
@@ -230,5 +230,22 @@ export const TEXTS: NotionText[] = [
     question: { text: "L’évaluation d’une application laisse trois risques moyens. La date d’ouverture approche. Qui décide d’ouvrir malgré eux ?", options: ["L’évaluateur, puisqu’il a mesuré chacun de ces défauts", "Le chef de projet, puisqu’il répond du calendrier prévu", "Le dirigeant désigné, puisqu’il répond de ce risque", "L’équipe de développement, qui saura les corriger ensuite"], answer: 2, why: "Accepter un risque engage l’organisation. L’évaluateur éclaire, le chef de projet organise, l’équipe corrige. Aucun des trois ne peut accepter à la place de la direction." },
     links: [{ to: "gouvernance/suivi-risque", why: "Où l’on inscrit le risque accepté, avec sa date de révision." }, { to: "evaluation/exceptions", why: "L’accord écrit pour un écart précis." }, { to: "operations/gestion-changements", why: "D’où viennent les lignes du journal." }],
     front: "Certification et accréditation : qui fait quoi, et pourquoi journaliser les changements ?",
+  },
+  {
+    id: "programmation-objet", room: "outils", name: "Le code en objets", en: "Object-oriented programming (OOP)",
+    objective: "8.2", alias: ["OOP", "object-oriented", "orienté objet", "encapsulation", "héritage", "inheritance", "polymorphisme", "polymorphism", "classe", "class", "instance", "méthode", "cohésion", "cohesion", "couplage", "coupling", "polyinstanciation", "polyinstantiation", "désérialisation", "deserialization", "abstraction"],
+    short: "Un objet garde ses données et les actions permises dessus. On lui demande un service, on ne fouille pas dedans.",
+    scene: "Au guichet, on ne plonge pas la main dans le tiroir de Sena. On lui demande un dossier, et elle vérifie avant de le tendre. Un objet bien écrit fait pareil.",
+    diagram: { kind: "compare", columns: ["Encapsulation", "Héritage", "Polymorphisme"], rows: [
+      { label: "L’idée", cells: ["Les données sont cachées, on passe par des méthodes", "Une classe reprend celles d’une autre et les complète", "La même demande, une réponse propre à chaque objet"] },
+      { label: "À la mutuelle", cells: ["Le solde ne change que par « rembourser »", "« Dossier dentaire » part de « Dossier »", "« Calculer » donne un tarif par type de contrat"] },
+      { label: "Ce qui peut mal tourner", cells: ["Un champ ouvert, que chacun modifie", "Une classe fille retire un contrôle de sa mère", "Une version inattendue répond à la place de la bonne"] },
+    ] },
+    keep: ["Classe : le plan. Objet, ou instance : ce que l’on construit avec. Méthode : ce qu’il sait faire.", "On cherche une forte cohésion (un module, un seul travail) et un faible couplage (peu de dépendances).", "Polyinstanciation : plusieurs versions d’une même fiche, selon l’habilitation, pour que personne ne devine ce qui est caché.", "Recréer un objet reçu d’ailleurs (désérialisation) peut exécuter le code de quelqu’un d’autre."],
+    trap: { belief: "Un champ « private » est protégé contre un attaquant.", truth: "Ce mot range le code et évite les erreurs entre développeurs. Il ne chiffre rien, et n’arrête ni celui qui lit la mémoire, ni celui qui interroge la base directement." },
+    reflex: "Le langage aide à placer le contrôle, il ne le remplace pas. Cherchez où la règle est vérifiée, et si quelqu’un peut passer à côté.",
+    question: { text: "La classe qui contrôle les accès peut être étendue par n’importe quelle équipe. Quel est le risque pour la sécurité ?", options: ["Chaque appel devient plus lent, car il cherche sa méthode", "La classe d’origine perd ses données à chaque héritage", "Les objets créés ne peuvent plus être retirés de la mémoire", "Une classe fille peut remplacer la vérification par la sienne"], answer: 3, why: "Par le polymorphisme, l’appel ira vers la méthode de la classe fille, même si elle répond toujours oui. On ferme donc les classes de sécurité à l’extension (final), et l’on relit celles qui restent ouvertes." },
+    links: [{ to: "langages-memoire", why: "L’autre question à poser à un langage : que fait-il de la mémoire ?" }, { to: "acces-objet", why: "Vérifier le droit sur chaque objet demandé." }, { to: "architecture/bases-donnees", why: "Déduire ce qui est caché : ce que la polyinstanciation évite." }],
+    front: "Encapsulation, héritage, polymorphisme : que veut dire chaque mot, et quel risque l’accompagne ?",
   },
 ];

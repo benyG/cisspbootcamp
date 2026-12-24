@@ -3,10 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { OfficeScene, RoomScene } from "@/components/atlas/art";
-import { ByOutline, MarkDot, OutlineSwitch, Progress } from "@/components/atlas/controls";
+import { MarkDot, Progress } from "@/components/atlas/controls";
 import { Crumbs } from "@/components/atlas/crumbs";
 import { DomainTest } from "@/components/examboot/DomainTest";
-import { DEPARTMENTS, JOURNEYS, department, departmentPath, journeyPath, notionPath, notions, rooms } from "@/lib/atlas";
+import { ATLAS_PATH, DEPARTMENTS, JOURNEYS, department, departmentPath, journeyPath, notionPath, notions, outline, rooms } from "@/lib/atlas";
 import { examBootEnabled } from "@/lib/examboot/client";
 import { NOINDEX, cisspMeta } from "@/lib/seo";
 
@@ -37,9 +37,9 @@ export default async function DepartmentPage({ params }: { params: Params }) {
       <Crumbs path={[{ name: d.office, href: departmentPath(d.id) }]} />
       <header className="at-door">
         <div>
-          <p className="at-kicker">Domaine {d.number} · <ByOutline before={percent(d.weights["2024"])} after={percent(d.weights["2027"])} /> de l’examen</p>
+          <p className="at-kicker">Domaine {d.number} · {percent(d.weight)} de l’examen</p>
           <h1>{d.office}</h1>
-          <p className="at-domain">{d.name}<span lang="en"><ByOutline before={d.en} after={d.en2027 ?? d.en} /></span></p>
+          <p className="at-domain">{d.name}<span lang="en">{d.en}</span></p>
           <p className="at-mission">{d.mission}</p>
           <p className="at-lead">Au poste : {d.lead}.</p>
         </div>
@@ -73,9 +73,16 @@ export default async function DepartmentPage({ params }: { params: Params }) {
       <div className="at-two">
         <section className="at-block">
           <h2>Au programme officiel</h2>
-          <ul className="at-goals">{d.objectives.map((o) => <li key={o.code}><b>{o.code}</b><span>{o.text}</span></li>)}</ul>
-          {d.added2027.length > 0 && <p className="at-new"><b>Ajouté au plan du 15 avril 2027 :</b> {d.added2027.join(", ")}.</p>}
-          <OutlineSwitch />
+          <p className="at-intro">Le plan d’examen du 15 avril 2027, ligne par ligne. Ouvrez un objectif pour aller à la notion qui l’explique.</p>
+          <div className="at-goals">{outline(d.id).map((o) => (
+            <details key={o.code} id={`objectif-${o.code.replace(".", "-")}`}>
+              <summary><b>{o.code}</b><span>{o.text}</span></summary>
+              <ul>{o.lines.map((l) => (
+                <li key={l.text}><span>{l.text}{l.tag && <em>{l.tag === "new" ? "nouveau" : "change de domaine"}</em>}</span>{l.notions.map((n) => <Link key={n.href} href={n.href}>{n.name}</Link>)}</li>
+              ))}</ul>
+            </details>
+          ))}</div>
+          <p className="at-source">« Nouveau » : le plan précédent ne le nommait pas ici. <Link href={`${ATLAS_PATH}#plan-2027`}>Tout ce qui change</Link></p>
         </section>
         <section className="at-block">
           <h2>Ce bureau et les autres</h2>

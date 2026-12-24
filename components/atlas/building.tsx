@@ -5,9 +5,9 @@ import { type ReactNode, useState } from "react";
 
 import type { Department } from "@/lib/atlas/types";
 
-import { ByOutline, Progress } from "./controls";
+import { Progress } from "./controls";
 
-type Office = Pick<Department, "id" | "number" | "name" | "office" | "weights" | "links" | "open"> & { href: string; scene: ReactNode; notions: string[] };
+type Office = Pick<Department, "id" | "number" | "name" | "office" | "weight" | "links" | "open"> & { href: string; scene: ReactNode; notions: string[] };
 
 const percent = (n: number) => `${String(n).replace(".", ",")} %`;
 
@@ -29,7 +29,7 @@ export function Building({ offices, roof, lift }: { offices: Office[]; roof: Rea
               <span className="at-plate">
                 <b>{o.number}</b>
                 <span><strong>{o.office}</strong><small>{o.name}</small></span>
-                <em><ByOutline before={percent(o.weights["2024"])} after={percent(o.weights["2027"])} /><i>de l’examen</i></em>
+                <em>{percent(o.weight)}<i>de l’examen</i></em>
               </span>
               <span className="at-lit">{o.open ? <Progress ids={o.notions} compact /> : "Aperçu, notions à venir"}</span>
             </Link>

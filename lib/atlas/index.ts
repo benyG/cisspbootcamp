@@ -28,6 +28,7 @@ import { ROOMS as EVALUATION } from "./evaluation/rooms";
 import { ROOMS as OPERATIONS } from "./operations/rooms";
 import { ROOMS as LOGICIEL } from "./logiciel/rooms";
 import { JOURNEYS as JOURNEYS_RAW } from "./journeys";
+import { OUTLINE } from "./outline";
 import { DEPARTMENTS as DEPARTMENTS_RAW, STAKEHOLDERS as STAKEHOLDERS_RAW } from "./office";
 import { plain, type SearchEntry } from "./search";
 import { sendable } from "./stage-check";
@@ -89,13 +90,24 @@ export function notionHome(id: string): string | null {
   return Object.keys(FLOORS).find((dept) => FLOORS[dept].notions.some((n) => n.id === id)) ?? null;
 }
 
+/** The official outline of one domain, each line with the notions that teach it. */
+export function outline(dept: string) {
+  return (department(dept)?.objectives ?? []).map((o) => ({
+    ...o,
+    lines: (OUTLINE[o.code] ?? []).map(({ text, tag, to }) => ({ text, tag, notions: to.map((id) => {
+      const [home, key] = id.includes("/") ? id.split("/") : [dept, id];
+      return { id: key, name: notions(home).find((n) => n.id === key)?.name, href: notionPath(home, key) };
+    }) })),
+  }));
+}
+
 /** What the search box looks through: departments, notions, their other names. */
 export function searchEntries(): SearchEntry[] {
-  const list: SearchEntry[] = byNumber().map((d) => ({ label: d.name, hint: `Domaine ${d.number}`, href: departmentPath(d.id), words: plain([d.name, d.en, d.en2027 ?? "", d.office, ...d.objectives.map((o) => o.text)].join(" ")) }));
+  const list: SearchEntry[] = byNumber().map((d) => ({ label: d.name, hint: `Domaine ${d.number}`, href: departmentPath(d.id), words: plain([d.name, d.en, d.office, ...d.objectives.map((o) => o.text)].join(" ")) }));
   for (const dept of Object.keys(FLOORS)) {
     for (const n of FLOORS[dept].notions) list.push({ label: n.name, hint: n.en, href: notionPath(dept, n.id), words: plain([n.name, n.en, ...n.alias].join(" ")) });
   }
   return list;
 }
 
-export { COMPANY, OUTLINE_SOURCE, OUTLINE_CHANGE } from "./office";
+export { COMPANY, OUTLINE_SOURCE, OUTLINE_DATE } from "./office";

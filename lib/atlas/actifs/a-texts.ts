@@ -17,7 +17,7 @@ export const TEXTS: NotionText[] = [
     trap: { belief: "La liste des achats du service comptable suffit comme inventaire.", truth: "Elle ignore les machines virtuelles, les données, et ce que chacun a branché ou souscrit seul. Elle sert de point de comparaison." },
     reflex: "Quand la question demande par où commencer, l’inventaire passe souvent avant l’outil : on ne protège pas ce qu’on ignore posséder.",
     question: { text: "La mutuelle lance un programme de correctifs. Personne ne sait dire combien de serveurs elle exploite. Par où commencer ?", options: ["Acheter un outil qui déploie les correctifs la nuit", "Dresser l’inventaire et désigner les propriétaires", "Corriger d’abord les serveurs exposés sur Internet", "Fixer un délai maximal de correction par gravité"], answer: 1, why: "Corriger, prioriser et mesurer supposent une liste. Même « les serveurs exposés » restent inconnus tant qu’on ne les a pas recensés." },
-    links: [{ to: "informatique-fantome", why: "Ce que l’inventaire officiel ne voit pas." }, { to: "operations/correctifs", why: "On ne corrige que les machines que l’on connaît." }, { to: "fin-support", why: "La fiche dit quand le fabricant cesse de corriger." }],
+    links: [{ to: "informatique-fantome", why: "Ce que l’inventaire officiel ne voit pas." }, { to: "operations/correctifs", why: "On ne corrige que les machines que l’on connaît." }, { to: "fin-support", why: "La fiche dit quand le fabricant cesse de corriger." }, { to: "politique-actifs", why: "La règle qui fait vivre la liste." }],
     front: "Que contient un inventaire d’actifs, et comment reste-t-il vrai ?",
   },
   {
@@ -79,7 +79,7 @@ export const TEXTS: NotionText[] = [
   },
   {
     id: "manipulation-donnees", room: "etiquettes", name: "Marquer et manipuler", en: "Marking, labeling, handling",
-    objective: "2.2", alias: ["marking", "labeling", "handling", "étiquetage", "marquage", "métadonnées", "metadata", "transport", "TLP"],
+    objective: "2.2", alias: ["physical handling", "digital handling", "marking", "labeling", "handling", "étiquetage", "marquage", "métadonnées", "metadata", "transport", "TLP"],
     short: "L’étiquette dit le niveau. La règle de manipulation dit quoi en faire, du rangement à la destruction.",
     scene: "La bande porte « Confidentiel » et un numéro. Fatou la chiffre, la fait signer, et la glisse dans un carton qui ne dit rien.",
     diagram: { kind: "compare", columns: ["Public", "Interne", "Confidentiel"], rows: [
@@ -175,5 +175,23 @@ export const TEXTS: NotionText[] = [
     question: { text: "L’hébergeur garantit un stockage aux États-Unis. Son prestataire d’assistance, dans un autre pays, peut lire la base à distance. Qu’en conclure ?", options: ["Rien à prévoir, puisque les données ne quittent pas le pays", "Cet accès sort du pays : il faut l’encadrer par contrat", "L’hébergeur devient seul responsable de ces données", "Le chiffrement du disque suffit à clore la question"], answer: 1, why: "Le disque reste au pays, la lecture non. Le technicien voit des données de santé : il doit accepter par écrit les mêmes règles que l’hébergeur. Le disque chiffré n’y change rien, car il lit la base ouverte." },
     links: [{ to: "roles-donnees", why: "Le prestataire suit les instructions, y compris sur le lieu." }, { to: "architecture/responsabilite-partagee", why: "Ce que le fournisseur gère, et ce qui reste à vous." }, { to: "reseau/diffusion-contenu", why: "Un cache mondial est aussi une copie." }],
     front: "Quelle différence entre résidence et souveraineté des données ?",
+  },
+  {
+    id: "politique-actifs", room: "registre", name: "Du bon d’achat au retrait", en: "Asset management policy, data management policy, asset retirement",
+    objective: "2.5", alias: ["asset management policy", "politique de gestion des actifs", "data management policy", "politique de gestion des données", "asset retirement", "retrait", "mise au rebut", "decommissioning", "disposition", "ITAM", "gouvernance des données", "data governance", "certificat de destruction"],
+    short: "Une politique suit la donnée, l’autre suit l’objet. Un actif est retiré quand plus rien de lui ne vit, et que l’on peut le prouver.",
+    scene: "Un vieux serveur attend dans le couloir. Paul le croit fini, puisqu’il est éteint. Fatou ouvre son classeur : il reste cinq cases à cocher.",
+    diagram: { kind: "compare", columns: ["Politique de gestion des données", "Politique de gestion des actifs"], rows: [
+      { label: "Elle suit", cells: ["L’information, où qu’elle soit copiée", "L’objet, le logiciel ou le service, de l’achat au retrait"] },
+      { label: "Elle fixe", cells: ["Qui en répond, les niveaux, les lieux permis, les durées, la destruction", "Qui l’achète, qui le note, qui l’entretient, quand il sort"] },
+      { label: "Elle finit par", cells: ["Une destruction faite au bon moment", "Un retrait (retirement) prouvé"] },
+      { label: "Si elle manque", cells: ["Chacun garde tout, partout, pour toujours", "Des machines que personne ne possède"] },
+    ] },
+    keep: ["La politique dit quoi et qui. La procédure dit comment, étape par étape.", "On transfère d’abord ce qui doit être gardé. On efface ensuite.", "Retirer : les données, le support, les accès, le contrat, puis la ligne du registre.", "La ligne reste au registre, avec la date et la preuve. On ne la supprime pas."],
+    trap: { belief: "Le serveur est éteint, il est donc retiré.", truth: "Ses disques, ses comptes, son certificat, son nom sur le réseau et sa licence existent encore. Rallumé dans un an, il revient sans correctif." },
+    reflex: "Cherchez la politique avant l’outil. Le propriétaire décide du retrait, l’informatique l’exécute, et quelqu’un vérifie la preuve.",
+    question: { text: "Un ancien serveur de paie part au recyclage. Il contient des dossiers à garder encore deux ans. Par quoi commencer ?", options: ["Transférer les dossiers à garder, et vérifier la copie", "Effacer les disques, puis demander un certificat au recycleur", "Le ranger éteint dans un local fermé pendant deux ans", "Retirer sa ligne de l’inventaire, puisqu’il ne sert plus"], answer: 0, why: "La durée de conservation suit la donnée, pas la machine. Une fois la copie vérifiée, on efface, on ferme les accès et l’on garde la preuve au registre." },
+    links: [{ to: "conservation", why: "La durée qui dit ce qu’il faut transférer." }, { to: "effacement-support", why: "Effacer, purger ou détruire, selon la suite prévue." }, { to: "fin-support", why: "La date qui déclenche souvent le retrait." }, { to: "gouvernance/hierarchie-documents", why: "Où se place une politique parmi les autres documents." }],
+    front: "Que faut-il avoir fait pour dire qu’un actif est retiré ?",
   },
 ];

@@ -9,6 +9,7 @@ const gone: Look = { hidden: true };
 const widget = (name: string, title: string): Illustration => ({ kind: "widget", floor: "architecture-a", name, title });
 
 export const PICTURES: Record<string, Illustration> = {
+  "cadre-architecture": widget("piliers", "Cochez une décision, voyez qui gagne et qui paie"),
   "echec-sur": widget("panne", "Coupez le courant"),
   "double-controle": widget("parts", "Partagez une clé"),
   "responsabilite-partagee": widget("couches", "Choisissez le service, trouvez le responsable"),

@@ -115,6 +115,22 @@ Elle est cachée des moteurs de recherche et aucun lien n'y mène. Pour l'ouvrir
 2. Ajouter les adresses dans `app/sitemap.ts`.
 3. Ajouter un lien depuis la page d'accueil.
 
-## Suivre un changement du plan d'examen
+## Suivre le plan d'examen d'ISC2
 
-Les poids, les noms et les mentions ajoutées sont dans `lib/atlas/office.ts`. Vérifier sur le site d'ISC2, puis changer la date de comparaison affichée sur la page d'accueil du programme.
+La page suit le plan qui s'applique le 15 avril 2027. Les anciens poids restent dans un seul tableau, pour ceux qui passent l'examen avant.
+
+| Pour changer | Fichier |
+| --- | --- |
+| Un poids, un nom de domaine, le titre d'un objectif | `lib/atlas/office.ts` |
+| Une ligne du plan et les notions qui l'expliquent | `lib/atlas/outline.ts` |
+
+Quand ISC2 publie un nouveau plan :
+
+1. Le comparer ligne par ligne avec `lib/atlas/outline.ts`.
+2. Retirer les marques `new` et `moved`, puis les remettre sur les seules lignes qui changent. Le tableau « Ce qui s'ajoute » se remplit tout seul.
+3. Écrire les notions qui manquent. Les tests signalent une ligne sans notion, et une notion absente de son objectif.
+4. Changer la date (`OUTLINE_DATE`) et la date de comparaison affichée sur la page.
+
+Reformuler chaque ligne : le texte officiel appartient à ISC2.
+
+L'IA n'est pas une nouveauté du plan de 2027. Le plan précédent la citait déjà (objectifs 1.12 et 7.7). Le nouveau nomme en plus son éthique (1.1) et les attaques par l'IA (3.7).

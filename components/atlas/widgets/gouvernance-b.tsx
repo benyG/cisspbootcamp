@@ -6,6 +6,7 @@ import { fr } from "@/lib/atlas/typography";
 
 import { AMBER, BRIGHT, CORAL, GREEN, INK, INK2, SOFT, STEEL, WHITE } from "../person";
 import { Bars, Box, Check, Choice, Read, Slider } from "./kit";
+import { Neufs } from "./gouvernance-b-service";
 
 const RUST = "#a83f29";
 const PINK = "#fbd9cf";
@@ -273,7 +274,7 @@ function Dependencies() {
   );
 }
 
-const WIDGETS: Record<string, () => ReactNode> = { stride: Stride, arbre: AttackTree, campagne: Campaign, indices: Clues, frise: Timeline, dependances: Dependencies };
+const WIDGETS: Record<string, () => ReactNode> = { stride: Stride, arbre: AttackTree, campagne: Campaign, indices: Clues, frise: Timeline, dependances: Dependencies, neufs: Neufs };
 
 export default function Widgets({ name }: { name: string }) {
   const One = WIDGETS[name];

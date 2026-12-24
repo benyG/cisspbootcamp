@@ -4,6 +4,7 @@ import { type ReactNode, useMemo, useState } from "react";
 
 import { AMBER, BRIGHT, CORAL, GREEN, INK, INK2, PALE, SOFT, STEEL, WHITE } from "../person";
 import { Box, Check, Choice, Read, Slider } from "./kit";
+import { Objet } from "./logiciel-a-object";
 
 const RED = "#a83f29";
 const ROSE = "#fbd9cf";
@@ -286,7 +287,7 @@ function Fuzz() {
   );
 }
 
-const WIDGETS: Record<string, () => ReactNode> = { maturite: Maturite, defaut: Defaut, memoire: Memoire, branche: Branche, outils: Outils, fuzz: Fuzz };
+const WIDGETS: Record<string, () => ReactNode> = { maturite: Maturite, defaut: Defaut, memoire: Memoire, branche: Branche, outils: Outils, fuzz: Fuzz, objet: Objet };
 
 export default function Widgets({ name }: { name: string }) {
   const One = WIDGETS[name];

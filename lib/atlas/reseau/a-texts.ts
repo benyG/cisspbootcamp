@@ -138,7 +138,7 @@ export const TEXTS: NotionText[] = [
     trap: { belief: "Un appel haché se règle en achetant plus de débit.", truth: "La cause est souvent la file d’attente, remplie par un gros transfert. Une priorité suffit parfois, et coûte moins." },
     reflex: "Mesurez avant d’acheter. Puis classez les usages avec le métier : ce n’est pas au réseau de décider ce qui compte.",
     question: { text: "Chaque jour à 11 h, les appels se hachent quand la sauvegarde démarre. Le reste du temps, le lien est à moitié vide. Quelle est la meilleure première mesure ?", options: ["Prioriser la voix et décaler la sauvegarde", "Doubler le débit du lien chez l’opérateur", "Passer les appels sur TCP, pour que rien ne se perde", "Demander aux équipes d’éviter le téléphone à 11 h"], answer: 0, why: "Le débit suffit en moyenne. Le défaut est le partage à un moment précis. TCP renverrait des sons arrivés trop tard." },
-    links: [{ to: "voix-visio", why: "L’usage le plus sensible au rythme." }, { to: "protocoles-convergents", why: "Pourquoi tant d’usages se disputent un câble." }, { to: "operations/niveaux-service", why: "Le chiffre promis, écrit dans le contrat." }],
+    links: [{ to: "voix-visio", why: "L’usage le plus sensible au rythme." }, { to: "protocoles-convergents", why: "Pourquoi tant d’usages se disputent un câble." }, { to: "gouvernance/niveaux-service", why: "Le chiffre promis, écrit dans le contrat." }],
     front: "Débit, latence, gigue, perte : lequel gâche un appel, et que fait-on ?",
   },
   {

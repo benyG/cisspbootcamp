@@ -61,7 +61,7 @@ export const TEXTS: NotionText[] = [
   },
   {
     id: "services-heberges", room: "quai", name: "Le logiciel des autres", en: "Managed services, SaaS, third-party software",
-    objective: "8.4", alias: ["SaaS", "PaaS", "IaaS", "infogérance", "externalisation", "outsourcing", "développement externalisé", "intégration", "réversibilité", "exit strategy", "BAA", "business associate agreement", "SOC 2"],
+    objective: "8.4", alias: ["FaaS", "serverless", "SaaS", "PaaS", "IaaS", "infogérance", "externalisation", "outsourcing", "développement externalisé", "intégration", "réversibilité", "exit strategy", "BAA", "business associate agreement", "SOC 2"],
     short: "Vous louez le service, pas la responsabilité : vos données, vos comptes et vos réglages restent à votre charge.",
     scene: "La messagerie, la paie et le planning tournent chez d’autres. Lina tient une page par service : ce qu’il contient, qui y entre, et comment on en sort.",
     diagram: { kind: "compare", columns: ["IaaS", "PaaS", "SaaS"], rows: [
@@ -251,25 +251,5 @@ export const TEXTS: NotionText[] = [
     question: { text: "Une clé d’accès au cloud est publiée par erreur dans un dépôt public, puis supprimée dix minutes plus tard. Que faire en premier ?", options: ["Réécrire l’historique du dépôt pour effacer la clé", "Rappeler la règle à l’équipe et clore le sujet", "Révoquer la clé, puis chercher si elle a servi", "Rendre le dépôt privé le temps de mener l’enquête"], answer: 2, why: "Des robots parcourent les dépôts publics sans arrêt : la clé est considérée comme connue. La révoquer coupe l’accès. Effacer ou cacher ne reprend pas ce qui a déjà été copié." },
     links: [{ to: "acces/gestion-secrets", why: "Où vivent les clés, et comment elles tournent." }, { to: "architecture/echec-sur", why: "Le principe derrière « garder fermé »." }, { to: "depot-code", why: "Là où l’on arrête un secret avant qu’il parte." }],
     front: "Citez six habitudes de codage sûr. À quoi sert l’ASVS ?",
-  },
-  {
-    id: "securite-logicielle-definie", room: "regles", name: "La sécurité écrite en code", en: "Software-defined security, policy as code",
-    objective: "8.5", alias: ["policy as code", "SDS", "security as code", "infrastructure as code", "OPA", "Rego", "garde-fou", "guardrail", "dérive", "drift", "contrôle d’admission"],
-    short: "Les règles de sécurité sont du code : écrites, relues, testées, puis appliquées partout par une machine.",
-    scene: "« Aucun stockage public » : avant, Koffi le répétait en réunion. Aujourd’hui, la phrase est un fichier, et la chaîne de livraison l’applique à chaque changement.",
-    diagram: { kind: "flow", loop: true, steps: [
-      { title: "Écrire la règle", text: "« Aucun stockage public » devient un fichier (policy as code), avec sa raison et le nom de son responsable." },
-      { title: "Relire", text: "La règle passe par une demande de fusion. Une autre personne la valide, comme pour du code." },
-      { title: "Tester", text: "Un cas qui doit passer, un cas qui doit rester dehors. On essaie la règle avant qu’elle arrête quelqu’un." },
-      { title: "Appliquer avant", text: "La chaîne de livraison compare chaque changement à la règle. Un écart arrête le déploiement et dit pourquoi." },
-      { title: "Surveiller après", text: "Quelqu’un change un réglage à la main, dans la console. C’est la dérive (drift). La comparaison avec le fichier la révèle." },
-      { title: "Corriger, améliorer", text: "On remet en état, ou l’on accorde une exception datée. Puis la règle progresse." },
-    ] },
-    keep: ["Sécurité définie par logiciel : pilotée par du code et des API, sans dépendre d’un boîtier précis.", "L’avantage : la même règle partout, un historique complet, un retour arrière facile.", "Le risque : une règle fausse se trompe partout, en quelques secondes.", "Écrire la règle, l’approuver, l’appliquer : trois droits distincts."],
-    trap: { belief: "La règle est automatique, elle n’a plus besoin de gouvernance.", truth: "Le code applique une décision, il ne la prend pas. Il faut toujours une politique, un propriétaire et une procédure d’exception." },
-    reflex: "La machine applique, la direction décide. Et protégez le dépôt des règles comme la production : qui peut le modifier peut tout ouvrir.",
-    question: { text: "Une règle automatique arrête une mise en service urgente et légitime. Que prévoit une bonne organisation ?", options: ["Donner à chaque équipe le droit de couper la règle", "Supprimer la règle, puisqu’elle gêne l’activité", "Faire le changement à la main dans la console", "Une exception approuvée, tracée et limitée dans le temps"], answer: 3, why: "L’exception garde la règle, nomme un responsable et finit un jour. Couper la règle ou passer par la console crée un écart que personne ne suit." },
-    links: [{ to: "operations/gestion-configuration", why: "La même idée, pour l’état des serveurs." }, { to: "evaluation/exceptions", why: "Ce que contient une exception bien tenue." }, { to: "reseau/plans-reseau", why: "Le réseau aussi se pilote par logiciel." }],
-    front: "Quelles sont les étapes d’une règle de sécurité écrite en code ?",
   },
 ];

@@ -102,7 +102,7 @@ export const NOTIONS_B: NotionText[] = [
     short: "Le système estime le risque de la demande, puis ouvre, demande une preuve de plus, ou bloque.",
     scene: "Même badge, même porte. Mais il est 3 h du matin : le gardien pose une question de plus. Si le poste est inconnu en plus, il n’ouvre pas.",
     diagram: { kind: "decision", model: "radac" },
-    keep: ["La réponse peut changer d’une minute à l’autre.", "Entre oui et non, une troisième voie : une preuve supplémentaire.", "Le plan de 2024 disait « fondé sur le risque » ; celui de 2027 dit RAdAC."],
+    keep: ["La réponse peut changer d’une minute à l’autre.", "Entre oui et non, une troisième voie : une preuve supplémentaire.", "Le programme le nomme RAdAC. Des manuels plus anciens disent « fondé sur le risque » (risk-based)."],
     trap: { belief: "C’est un ABAC avec un autre nom.", truth: "L’ABAC applique une politique fixe sur des attributs. Ici, un niveau de risque est calculé à chaque demande." },
     reflex: "« Selon le comportement ou le contexte du moment » : pensez adaptatif.",
     question: { text: "Un employé se connecte depuis un nouveau pays. Le système exige une clé physique au lieu du seul mot de passe. Qu’est-ce ?", options: ["Un contrôle fondé sur les rôles", "Un contrôle adaptatif au risque", "Un contrôle d’accès obligatoire", "Une fédération d’identités entre pays"], answer: 1, why: "L’exigence monte avec le risque estimé." },
@@ -186,7 +186,7 @@ export const NOTIONS_B: NotionText[] = [
   },
   {
     id: "elevation", room: "mouvements", name: "Les accès à privilèges", en: "Privileged access management, privilege escalation",
-    objective: "5.5", alias: ["PAM", "sudo", "administrateur", "escalade", "privileged account", "bastion"],
+    objective: "5.5", alias: ["administrator groups", "groupes d’administrateurs", "Domain Admins", "PAM", "sudo", "administrateur", "escalade", "privileged account", "bastion"],
     short: "Le pouvoir d’administrer se prête pour une tâche, se surveille et se rend.",
     scene: "La clé générale dort au coffre. Pour la prendre : une raison, un second accord, et la caméra tourne.",
     diagram: { kind: "flow", steps: [

@@ -79,6 +79,7 @@ export const DETAILS: Record<string, Details> = {
       { title: "Ce que la loi fait écrire", text: "Santé : un contrat d’associé d’affaires (BAA) avant le premier dossier, même si l’hébergeur ne garde que des données chiffrées dont il n’a pas la clé. Finance : la règle de sauvegarde de la FTC, issue de la loi GLBA, tient en trois gestes. Choisir un prestataire capable, l’engager par contrat, puis le réévaluer régulièrement." },
       { title: "La concentration", text: "Trois fournisseurs différents, un seul cloud en dessous : une panne les arrête ensemble. Le registre doit donc noter sur quoi chacun s’appuie. Certains risques ne se voient que quand on regarde tous les contrats en même temps." },
       { title: "La sortie, avant la dispute", text: "Format des données rendues, durée d’aide au transfert, preuve d’effacement, copies de sauvegarde comprises. Pour un logiciel vital, le code source peut être confié à un tiers (séquestre, escrow), qui le remet si l’éditeur disparaît." },
+      { title: "La réputation ne se sous-traite pas", text: "Quand un fournisseur perd des dossiers, l’adhérent lit le nom de la mutuelle, pas celui du sous-traitant. Le contrat peut rembourser des frais, pas la confiance. Avant de signer, on regarde donc les incidents passés, la façon d’en parler, les litiges et les sanctions. Et l’on écrit qui annonce quoi au public, et sous quel délai." },
     ],
     specimen: { title: "Extraits d’un contrat d’hébergement", lines: [
       { code: "7.1  Disponibilité : 99,9 % par mois, hors maintenance annoncée", note: "Sur 30 jours, cela permet environ 43 minutes d’arrêt. La maintenance annoncée n’est pas comptée : demandez combien d’heures." },
@@ -198,6 +199,7 @@ export const DETAILS: Record<string, Details> = {
       { title: "Trois niveaux, et un programme", text: "L’examen attend la distinction entre sensibilisation, formation et éducation. En 2024, le NIST a réécrit son guide (SP 800-50 Rev. 1) : il note que ces mots sont employés de façon variable, et parle d’un programme d’apprentissage unique, du premier jour au rôle le plus sensible." },
       { title: "Par rôle, et avant l’accès", text: "La formation liée au rôle précède les droits qui vont avec, puis se renouvelle (NIST SP 800-53, AT-3). HIPAA demande en plus un programme pour tout le personnel, direction comprise. Le comptable travaille la fraude au virement, le développeur les injections, la direction la communication de crise." },
       { title: "Quatre étages de mesure", text: "Le modèle de Kirkpatrick : ont-ils apprécié, ont-ils appris, ont-ils changé, la maison va-t-elle mieux ? Les deux premiers sont faciles à mesurer et peu parlants. Les deux derniers demandent de comparer avant et après." },
+      { title: "Qui porte le programme", text: "Un programme que seule la sécurité défend s’arrête au premier budget. La direction donne l’exemple, et du temps. Les ressources humaines placent la formation à l’arrivée et au changement de poste. Les chefs d’équipe disent ce qui gêne vraiment. Chacun reçoit un chiffre qui le concerne : signalements, délais, progrès de son équipe (stakeholder engagement)." },
     ],
     specimen: { title: "Le bilan d’une campagne d’essai", lines: [
       { code: "cible : 400 personnes ; difficulté : moyenne (Phish Scale)", note: "Sans la difficulté, la suite ne se compare à rien." },
@@ -329,6 +331,30 @@ export const DETAILS: Record<string, Details> = {
       { name: "États-Unis et Canada, rapport sur la panne de 2003", url: "https://www.energy.gov/oe/articles/blackout-2003-final-report-august-14-2003-blackout-united-states-and-canada-causes-and", why: "Le rapport final commun : comment de petites causes se sont enchaînées." },
       { name: "AWS, l’incident du 20 octobre 2025 en Virginie", url: "https://aws.amazon.com/message/101925/", why: "Le récit du fournisseur : un service tombe, et tous ceux qui en dépendent." },
       { ...NIST_34, why: "Raisonner par ressource qui manque : site, courant, liaisons, matériel, personnel." },
+    ],
+  },
+  "niveaux-service": {
+    points: [
+      { title: "Le calcul exact", text: "Une année de 365 jours compte 525 600 minutes. Arrêt permis : 5 256 min à 99 %, 525,6 à 99,9 %, 262,8 à 99,95 %, 52,56 à 99,99 %, 5,256 à 99,999 %. Une année bissextile en compte 527 040. À cinq neuf, aucun humain réveillé la nuit n’a le temps d’intervenir : tout doit basculer seul." },
+      { title: "La période change la promesse", text: "99,9 % sur un mois de 30 jours permet 43,2 minutes. Un arrêt de cinq heures fait manquer le mois, mais tient encore dans une année à 99,9 % (525,6 minutes). Une mesure annuelle est donc plus douce pour le fournisseur. Lisez la période avant le pourcentage." },
+      { title: "En série, les pannes s’ajoutent", text: "Un portail qui dépend d’un hébergeur et d’un service de connexion, à 99,9 % chacun, n’offre plus que 0,999 × 0,999 = 99,8001 %, soit environ 1 051 minutes par an. Deux exemplaires en parallèle feraient mieux, s’ils étaient vraiment indépendants. Une même mise à jour peut les arrêter tous les deux." },
+      { title: "Le budget d’erreur", text: "Un SLO de 99,9 % laisse 0,1 % de droit à la panne. Tant qu’il en reste, on livre des nouveautés. Quand il est dépensé, on fiabilise. Ce budget règle une vieille querelle entre ceux qui veulent changer et ceux qui veulent la stabilité. Le SLO se fixe plus haut que le SLA, pour garder une marge." },
+      { title: "Que veut dire « disponible » ?", text: "Un serveur qui répond au ping peut afficher une page d’erreur. L’indicateur (SLI) doit ressembler à l’usage : part des demandes réussies en moins de deux secondes, vues depuis l’extérieur. Précisez aussi qui mesure. Si c’est le fournisseur seul, demandez les données." },
+      { title: "La sécurité dans le contrat", text: "Délai d’alerte en cas d’incident, délais de reprise (RTO, RPO), droit d’audit, lieu des données, prestataires du fournisseur, restitution et effacement à la fin. La responsabilité, elle, ne se délègue pas : devant vos clients et l’autorité, vous restez comptable de ce que fait votre fournisseur pour vous." },
+    ],
+    specimen: { title: "Un contrat de service, clause par clause", lines: [
+      { code: "4.1 Disponibilité : 99,9 % par mois civil, sonde externe chaque minute", note: "Le chiffre, la période et la mesure. Sur 30 jours : 43,2 minutes." },
+      { code: "4.2 Exclusion : maintenance annoncée 5 jours avant, 4 h par mois au plus", note: "Avec ces quatre heures, l’arrêt réel permis monte à environ 4 h 43 par mois de 30 jours." },
+      { code: "4.3 Incident grave : prise en charge en 15 min, rétablissement visé en 4 h", note: "La prise en charge n’est pas la réparation. « Visé » décrit un effort, pas un engagement ferme." },
+      { code: "4.4 Avoir : 10 % du mois sous 99,9 %, 25 % sous 99 %", note: "La conséquence. Elle porte sur la facture, pas sur votre perte d’activité." },
+      { code: "4.5 L'avoir est accordé sur demande écrite, sous 30 jours", note: "Il n’est pas automatique. Quelqu’un chez vous doit suivre et réclamer." },
+      { code: "7.2 Incident de sécurité : le client est alerté sous 24 heures", note: "Indispensable pour tenir ensuite vos propres délais, comme les 72 heures du NYDFS pour un assureur sous licence à New York." },
+      { code: "9.1 Résiliation sans frais après 3 mois manqués sur 12", note: "La vraie sortie quand les avoirs ne changent rien. Elle va avec un plan pour récupérer les données." },
+    ] },
+    further: [
+      { name: "Google SRE, table des disponibilités", url: "https://sre.google/sre-book/availability-table/", why: "L’arrêt permis par an, par mois et par jour pour chaque niveau." },
+      { name: "Google SRE, objectifs de service", url: "https://sre.google/sre-book/service-level-objectives/", why: "La différence entre indicateur, objectif et accord, avec des exemples." },
+      { name: "Centre canadien pour la cybersécurité, clauses pour l’infonuagique (ITSM.50.104)", url: "https://www.cyber.gc.ca/fr/orientation/clauses-contractuelles-recommandees-matiere-cybersecurite-pour-services-infonuagiques-itsm50104", why: "En français : les clauses de sécurité à joindre aux chiffres de disponibilité." },
     ],
   },
 };

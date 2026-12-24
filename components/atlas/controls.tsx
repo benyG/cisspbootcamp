@@ -6,30 +6,8 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { search, type SearchEntry } from "@/lib/atlas/search";
-import type { OutlineYear } from "@/lib/atlas/types";
 
 import { useAtlas } from "./store";
-
-/** Which exam: the outline changes on 15 April 2027. */
-export function OutlineSwitch() {
-  const { outline, setOutline } = useAtlas();
-  const choice = (year: OutlineYear, label: string) => (
-    <button type="button" aria-pressed={outline === year} onClick={() => setOutline(year)}>{label}</button>
-  );
-  return (
-    <div className="at-switch" role="group" aria-label="Date de votre examen">
-      <span>Votre examen</span>
-      {choice("2024", "Avant le 15 avril 2027")}
-      {choice("2027", "À partir du 15 avril 2027")}
-    </div>
-  );
-}
-
-/** A value that depends on the chosen exam version. */
-export function ByOutline({ before, after }: { before: ReactNode; after: ReactNode }) {
-  const { outline } = useAtlas();
-  return <>{outline === "2027" ? after : before}</>;
-}
 
 export function SearchBox({ entries }: { entries: SearchEntry[] }) {
   const [query, setQuery] = useState("");

@@ -5,6 +5,7 @@ import { type ReactNode, useState } from "react";
 import { AMBER, BRIGHT, CORAL, GREEN, INK, INK2, PALE, PEOPLE, Person, SOFT, STEEL, WHITE, WOOD, WOOD2 } from "../person";
 import { type Act, bellLapadula, biba, COMPANIES, LAYERS, type Owner, rival, teams, type Verdict, wallRead, wallWrite } from "./architecture-a-rules";
 import { Bars, Box, Check, Choice, Read, Slider } from "./kit";
+import { Piliers } from "./architecture-a-pillars";
 
 const TEXT = { fontSize: 13.5, fontWeight: 600, fill: INK } as const;
 const SMALL = { fontSize: 12.5, fill: INK2 } as const;
@@ -318,7 +319,7 @@ function Muraille() {
   );
 }
 
-const WIDGETS: Record<string, () => ReactNode> = { panne: Panne, parts: Parts, couches: Couches, secret: Secret, fiabilite: Fiabilite, muraille: Muraille };
+const WIDGETS: Record<string, () => ReactNode> = { panne: Panne, parts: Parts, couches: Couches, secret: Secret, fiabilite: Fiabilite, muraille: Muraille, piliers: Piliers };
 
 export default function Widgets({ name }: { name: string }) {
   const One = WIDGETS[name];

@@ -218,15 +218,4 @@ export const STAGES: Record<string, FlowStage> = {
       { set: { e: gone, t: back, s: { state: "ok" } }, wires: [{ from: "b", to: "s", tone: "ok" }] },
     ],
   },
-  "securite-logicielle-definie": {
-    items: [person("k", "koffi", 45), person("l", "lina", 430, { flip: true }), thing("c", "code", 120, FLOOR, { label: "La règle" }), thing("o", "block", 198, 125, { hidden: true, state: "ok", label: "Doit passer" }), thing("n", "block", 284, 125, { hidden: true, state: "bad", label: "Doit s’arrêter" }), thing("m", "machine", 215, FLOOR, { hidden: true, label: "Livraison" }), thing("d", "cloud", 335, 72, { label: "Production" }), thing("f", "folder", 335, FLOOR, { label: "Stockage" }), thing("p", "padlock", 372, FLOOR, { size: 0.7 }), thing("z", "siren", 215, 125, { hidden: true, state: "on" }), thing("q", "parcel", 160, 130, { hidden: true, state: "bad", label: "Changement" })],
-    frames: [
-      { set: { k: { say: "Je l’écris" }, c: { state: undefined } } },
-      { set: { l: { x: 185, say: "Et l’exception ?" }, c: { state: undefined } }, wires: [{ from: "l", to: "c" }] },
-      { set: { l: { x: 430 }, o: back, n: back, c: { state: "ok" } } },
-      { set: { o: gone, n: gone, m: back, q: { hidden: false, x: 215, y: 118 }, k: { say: "Il me dit pourquoi" } }, wires: [{ from: "c", to: "m", tone: "bad" }] },
-      { set: { q: gone, m: gone, f: { state: "bad" }, p: { state: "open" }, z: back, k: { say: "Qui a touché à ça ?" } }, wires: [{ from: "c", to: "f", tone: "bad" }] },
-      { set: { z: gone, f: { state: undefined }, p: { state: undefined }, k: { x: -30 }, l: { x: 55, flip: false, say: "On ajoute un cas" } }, wires: [{ from: "c", to: "f", tone: "ok" }] },
-    ],
-  },
 };

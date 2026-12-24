@@ -62,7 +62,7 @@ export const TEXTS: NotionText[] = [
   },
   {
     id: "risque-fournisseur", room: "scenarios", name: "Le risque des fournisseurs", en: "Third-party risk management",
-    objective: "1.11", alias: ["TPRM", "SCRM", "C-SCRM", "SLA", "right to audit", "droit d’audit", "prestataire", "fourth party", "BAA", "business associate", "associé d’affaires", "GLBA"],
+    objective: "1.11", alias: ["risque de réputation", "reputational risk", "TPRM", "SCRM", "C-SCRM", "SLA", "right to audit", "droit d’audit", "prestataire", "fourth party", "BAA", "business associate", "associé d’affaires", "GLBA"],
     short: "On confie le travail, pas la responsabilité : un fournisseur se choisit, se suit et se quitte avec méthode.",
     scene: "Le traiteur et l’hébergeur frappent à la même porte. Nadège ne leur pose pas les mêmes questions : un seul des deux garde les dossiers médicaux.",
     diagram: { kind: "flow", steps: [
@@ -77,7 +77,7 @@ export const TEXTS: NotionText[] = [
     trap: { belief: "Avec un bon contrat, le risque passe chez le fournisseur.", truth: "Le contrat peut partager le coût. Devant l’adhérent et le régulateur, la mutuelle doit encore répondre de son choix et de son suivi." },
     reflex: "Le service le plus critique reçoit le plus d’attention. Et la sortie se prépare le jour de l’entrée.",
     question: { text: "Un grand hébergeur n’ouvre pas ses salles aux auditeurs de chaque client. Vous devez pourtant évaluer sa sécurité. Que faites-vous ?", options: ["Demander et lire un rapport d’audit indépendant récent", "Signer, puisque ses nombreux clients prouvent son sérieux", "Renoncer par principe à tout hébergement extérieur", "Négocier une pénalité plus forte en cas de coupure"], answer: 0, why: "Un rapport comme SOC 2 type 2 remplace souvent l’audit direct. Encore faut-il en lire le périmètre, les écarts et les contrôles laissés au client." },
-    links: [{ to: "dependances-externes", why: "Ce qui s’arrête chez nous quand il s’arrête chez lui." }, { to: "evaluation/rapports-soc", why: "Savoir lire le rapport qu’il vous tend." }, { to: "operations/niveaux-service", why: "Ce que valent les chiffres promis." }],
+    links: [{ to: "dependances-externes", why: "Ce qui s’arrête chez nous quand il s’arrête chez lui." }, { to: "evaluation/rapports-soc", why: "Savoir lire le rapport qu’il vous tend." }, { to: "niveaux-service", why: "Ce que valent les chiffres promis." }],
     front: "Quelles sont les étapes de la relation avec un fournisseur, de l’entrée à la sortie ?",
   },
   {
@@ -159,7 +159,7 @@ export const TEXTS: NotionText[] = [
   },
   {
     id: "sensibilisation", room: "personnel", name: "Sensibiliser, former, éduquer", en: "Awareness, training, education",
-    objective: "1.12", alias: ["awareness", "gamification", "ludification", "security champion", "ambassadeur", "phishing simulation", "role-based training"],
+    objective: "1.12", alias: ["stakeholder engagement", "parties prenantes", "cryptomonnaie", "cryptocurrency", "blockchain", "awareness", "gamification", "ludification", "security champion", "ambassadeur", "phishing simulation", "role-based training"],
     short: "Sensibiliser change un réflexe, former apprend un geste, éduquer fait comprendre pourquoi.",
     scene: "Une affiche dans l’ascenseur, un atelier pour les comptables, un diplôme pour Théo : trois besoins, trois réponses.",
     diagram: { kind: "compare", columns: ["Sensibiliser (awareness)", "Former (training)", "Éduquer (education)"], rows: [
@@ -169,7 +169,7 @@ export const TEXTS: NotionText[] = [
       { label: "Dure", cells: ["Quelques minutes, souvent", "Quelques heures", "Des mois ou des années"] },
       { label: "Se vérifie par", cells: ["Ce que les gens font", "Un exercice réussi", "Un examen, un travail personnel"] },
     ] },
-    keep: ["Ambassadeurs (security champions) : un relais volontaire dans chaque équipe.", "Ludification : points, défis, équipes. Elle soutient l’envie, elle ne remplace pas le contenu.", "Le contenu se relit à date fixe et après un incident : IA générative, voix clonées, chaîne de blocs.", "On mesure des comportements : signaler, vérifier, demander."],
+    keep: ["Ambassadeurs (security champions) : un relais volontaire dans chaque équipe.", "Ludification : points, défis, équipes. Elle soutient l’envie, elle ne remplace pas le contenu.", "Le contenu se relit à date fixe et après un incident : IA générative, voix clonées, cryptomonnaies, chaîne de blocs.", "On mesure des comportements : signaler, vérifier, demander."],
     trap: { belief: "Tout le monde a suivi le module, donc le programme fonctionne.", truth: "La présence prouve la présence. On regarde si les messages suspects sont signalés, et en combien de temps." },
     reflex: "Un même contenu pour tous ne suffit pas : on adapte au métier. Et on ne punit pas celui qui signale son erreur.",
     question: { text: "98 % des salariés ont suivi le module annuel. Quel indicateur dirait le mieux si leurs habitudes ont changé ?", options: ["Le nombre total d’heures de formation suivies", "La note de satisfaction donnée par les participants", "La part des messages suspects signalés, et le délai", "Le nombre de nouveaux modules dans le catalogue"], answer: 2, why: "Signaler vite est un comportement observable. Les autres chiffres décrivent l’activité du programme, pas son effet." },
@@ -271,5 +271,22 @@ export const TEXTS: NotionText[] = [
     question: { text: "La mutuelle a deux opérateurs Internet. Une pelleteuse coupe la rue et les deux liaisons tombent. Qu’aurait-il fallu vérifier ?", options: ["Le niveau de service promis par chacun des opérateurs", "Le débit réel de chaque liaison aux heures de pointe", "Le trajet physique de chaque liaison jusqu’au siège", "La date de renouvellement de chacun des deux contrats"], answer: 2, why: "Les deux contrats étaient distincts, le chemin ne l’était pas. La redondance n’a de valeur que sans point commun." },
     links: [{ to: "risque-fournisseur", why: "Évaluer celui dont on dépend, et préparer la sortie." }, { to: "architecture/courant-secours", why: "Tenir quand le réseau électrique s’arrête." }, { to: "operations/haute-disponibilite", why: "Doubler sans garder de point commun." }],
     front: "Comment savoir si deux fournisseurs font vraiment deux chemins ?",
+  },
+  {
+    id: "niveaux-service", room: "scenarios", name: "Ce que l’on a promis", en: "Service-level agreements: SLA, OLA, SLO",
+    objective: "1.8", alias: ["SLA", "OLA", "SLO", "SLI", "disponibilité", "availability", "five nines", "cinq neuf", "pénalité", "error budget"],
+    short: "Le SLA promet au client un niveau mesurable, avec des conséquences. L’OLA et le SLO aident à le tenir.",
+    scene: "L’hébergeur promet 99,9 %. Koffi demande : mesuré comment, sur quelle période, et que se passe-t-il si c’est manqué ?",
+    diagram: { kind: "compare", columns: ["SLA", "OLA", "SLO"], rows: [
+      { label: "Entre qui", cells: ["Le fournisseur et son client", "Deux équipes de la même maison", "Une cible que l’équipe se donne"] },
+      { label: "Exemple", cells: ["99,9 % par mois, sinon un avoir", "Le réseau rétablit un lien en deux heures", "99,95 % visés, pour tenir les 99,9 %"] },
+      { label: "Si c’est manqué", cells: ["Avoir, pénalité, parfois fin du contrat", "On en parle au responsable commun", "On freine les changements et l’on fiabilise"] },
+    ] },
+    keep: ["99,9 % sur un an de 365 jours : 525,6 minutes d’arrêt, soit environ 8 h 46.", "Chaque neuf de plus divise l’arrêt permis par dix.", "Un bon SLA dit la mesure, la période, les exclusions et les conséquences.", "Un avoir ne rembourse pas ce que l’arrêt vous a coûté."],
+    trap: { belief: "Un SLA de 99,99 % garantit que le service ne tombera presque jamais.", truth: "Il fixe les conséquences si la promesse n’est pas tenue. La disponibilité vient de l’architecture et de l’exploitation, pas du contrat." },
+    reflex: "Partez du besoin du métier, donné par l’analyse d’impact, et non du chiffre affiché par le fournisseur. Puis lisez les exclusions.",
+    question: { text: "Le portail doit être disponible 99,9 % du temps, sur un an de 365 jours. Quel arrêt total cela permet-il ?", options: ["Environ 526 minutes", "Environ 53 minutes", "Environ 5 256 minutes", "Environ 5 minutes"], answer: 0, why: "Une année compte 525 600 minutes. Un millième fait 525,6 minutes. Les autres réponses valent 99,99 %, 99 % et 99,999 %." },
+    links: [{ to: "delais-reprise", why: "D’où vient le niveau dont le métier a besoin." }, { to: "operations/mesures-panne", why: "Les mesures qui expliquent la disponibilité." }, { to: "logiciel/services-heberges", why: "Le contrat est le principal levier sur le logiciel des autres." }, { to: "evaluation/transactions-synthetiques", why: "Un robot qui mesure si la promesse est tenue." }],
+    front: "SLA, OLA, SLO : qui promet quoi à qui, et combien de minutes valent 99,9 % ?",
   },
 ];
