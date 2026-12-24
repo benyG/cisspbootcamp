@@ -2,6 +2,7 @@ import { Download } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { PilotageHeader } from "@/components/admin/PilotageHeader";
 
 import { PilotSection } from "../pilote/section";
@@ -105,7 +106,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                     <form action={saveTeamSettingsAction} className="mt-2 grid gap-2">
                       <input type="hidden" name="agent" value={id} />
                       <label className="grid gap-1">Mode
-                        <select name="mode" defaultValue={settings.mode} className="rounded-lg border border-line px-2 py-1.5">
+                        <select key={String(settings.mode)} name="mode" defaultValue={settings.mode} className="rounded-lg border border-line px-2 py-1.5">
                           {TEAM_MODES.map((m) => <option key={m} value={m}>{TEAM_MODE_LABEL[m]}</option>)}
                         </select>
                       </label>
@@ -113,7 +114,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                         <input type="number" name="hourUtc" min={0} max={23} defaultValue={settings.hourUtc} className="w-24 rounded-lg border border-line px-2 py-1.5" />
                       </label>
                       <label className="grid gap-1">Jour
-                        <select name="weekday" defaultValue={settings.weekday ?? ""} className="rounded-lg border border-line px-2 py-1.5">
+                        <select key={String(settings.weekday ?? "")} name="weekday" defaultValue={settings.weekday ?? ""} className="rounded-lg border border-line px-2 py-1.5">
                           <option value="">Tous les jours</option>
                           {WEEKDAY_LABEL.map((d, i) => <option key={d} value={i}>Le {d} seulement</option>)}
                         </select>
@@ -127,12 +128,12 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                       <label className="grid gap-1">Consignes permanentes
                         <textarea name="brief" defaultValue={settings.brief} maxLength={1500} rows={3} className="rounded-lg border border-line px-2 py-1.5" />
                       </label>
-                      <button className="justify-self-start rounded-lg bg-accent px-3 py-1.5 font-semibold text-white">Enregistrer</button>
+                      <SubmitButton className="justify-self-start rounded-lg bg-accent px-3 py-1.5 font-semibold text-white">Enregistrer</SubmitButton>
                     </form>
                     {settings.mode !== "off" && (
                       <form action={runTeamNowAction} className="mt-2">
                         <input type="hidden" name="agent" value={id} />
-                        <button className="rounded-lg border border-line px-3 py-1.5 font-semibold">Lancer maintenant (quelques minutes)</button>
+                        <SubmitButton className="rounded-lg border border-line px-3 py-1.5 font-semibold">Lancer maintenant (quelques minutes)</SubmitButton>
                       </form>
                     )}
                     {runs.length > 0 && (
@@ -159,13 +160,13 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                 <form action={saveAgentSkillAction} className="mt-2 grid gap-2">
                   <input type="hidden" name="agent" value={id} />
                   <input type="file" name="skill" accept=".zip,application/zip" />
-                  <button className="justify-self-start rounded-lg bg-accent px-3 py-1.5 font-semibold text-white">Importer</button>
+                  <SubmitButton className="justify-self-start rounded-lg bg-accent px-3 py-1.5 font-semibold text-white">Importer</SubmitButton>
                 </form>
                 {running.origin === "imported" && (
                   <form action={saveAgentSkillAction} className="mt-2">
                     <input type="hidden" name="agent" value={id} />
                     <input type="hidden" name="restore" value="yes" />
-                    <button className="rounded-lg border border-line px-3 py-1.5 font-semibold">Revenir à la version du dépôt</button>
+                    <SubmitButton className="rounded-lg border border-line px-3 py-1.5 font-semibold">Revenir à la version du dépôt</SubmitButton>
                   </form>
                 )}
               </details>
@@ -180,7 +181,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                     <input type="file" name="portrait" accept="image/png,image/jpeg" />
                   </label>
                   {profile.portrait && <label className="flex items-center gap-2"><input type="checkbox" name="removePortrait" value="yes" />Retirer le portrait</label>}
-                  <button className="justify-self-start rounded-lg bg-accent px-3 py-1.5 font-semibold text-white">Enregistrer</button>
+                  <SubmitButton className="justify-self-start rounded-lg bg-accent px-3 py-1.5 font-semibold text-white">Enregistrer</SubmitButton>
                 </form>
               </details>
             </li>

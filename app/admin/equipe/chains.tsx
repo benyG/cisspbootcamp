@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { BRAND_LABEL, CHAIN_BRANDS, CHAIN_MODES, CHAIN_MODE_LABEL, type Deliverable, deliverableHref } from "@/lib/agents/delegation";
 import { recentChains } from "@/lib/agents/delegation-server";
 import { AGENTS, type AgentId } from "@/lib/agents/registry";
@@ -39,7 +40,7 @@ export async function ChainsSection() {
             {missions.map((m) => <option key={m.id} value={m.id}>{m.brandId} · {m.actionId} · {m.title}</option>)}
           </select>
         </label>
-        <button className="justify-self-start rounded-lg bg-accent px-3 py-1.5 font-semibold text-white">Lancer la chaîne</button>
+        <SubmitButton className="justify-self-start rounded-lg bg-accent px-3 py-1.5 font-semibold text-white">Lancer la chaîne</SubmitButton>
       </form>
       {chains.length > 0 && (
         <ul className="mt-4 grid gap-3">
@@ -64,8 +65,8 @@ export async function ChainsSection() {
                 {c.report && <p className="mt-2 text-xs font-semibold">{c.report}</p>}
                 {open && (
                   <div className="mt-2 flex gap-2">
-                    <form action={advanceChainAction}><input type="hidden" name="chain" value={c.id} /><button className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white">Étape suivante</button></form>
-                    <form action={cancelChainAction}><input type="hidden" name="chain" value={c.id} /><button className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold">Annuler</button></form>
+                    <form action={advanceChainAction}><input type="hidden" name="chain" value={c.id} /><SubmitButton className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white">Étape suivante</SubmitButton></form>
+                    <form action={cancelChainAction}><input type="hidden" name="chain" value={c.id} /><SubmitButton className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold">Annuler</SubmitButton></form>
                   </div>
                 )}
               </li>

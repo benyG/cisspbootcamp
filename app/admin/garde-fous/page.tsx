@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
+import { SwitchSetting } from "@/components/admin/Setting";
 import { PilotageHeader } from "@/components/admin/PilotageHeader";
 
 import { PlaybooksSection } from "../playbooks/section";
@@ -39,11 +41,11 @@ export default async function GuardrailsPage() {
         {g.stopped ? (
           <p className="mt-1 text-sm text-red-900"><b>Tout est à l’arrêt</b>{g.stoppedAt ? ` depuis le ${at.format(new Date(g.stoppedAt))}` : ""}. Aucun message automatique ne part. Le rapport du lundi continue.</p>
         ) : (
-          <p className="mt-1 text-sm text-muted">Un clic suspend tous les envois automatiques. Les paiements, les places tenues et les statuts de cohorte continuent.</p>
+          <p className="mt-1 text-sm text-muted"><b className="text-emerald-800">Tout tourne.</b> Un clic suspend tous les envois automatiques. Les paiements, les places tenues et les statuts de cohorte continuent.</p>
         )}
         <form action={setStopped} className="mt-3">
           <input type="hidden" name="stopped" value={g.stopped ? "0" : "1"} />
-          <button className={"rounded-lg px-4 py-2 text-sm font-bold text-white " + (g.stopped ? "bg-ink" : "bg-red-700")}>{g.stopped ? "Tout relancer" : "Tout arrêter"}</button>
+          <SubmitButton className={"rounded-lg px-4 py-2 text-sm font-bold text-white " + (g.stopped ? "bg-ink" : "bg-red-700")}>{g.stopped ? "Tout relancer" : "Tout arrêter"}</SubmitButton>
         </form>
       </section>
 
@@ -70,7 +72,7 @@ export default async function GuardrailsPage() {
           <span className="font-semibold">Messages automatiques par personne et par semaine</span>
           <input name="pressurePerWeek" type="number" min={1} max={7} step={1} defaultValue={g.pressurePerWeek} className="rounded-lg border border-line px-3 py-2" />
         </label>
-        <button className="justify-self-start rounded-lg bg-accent px-4 py-2 text-sm font-bold text-white sm:col-span-2">Enregistrer</button>
+        <SubmitButton className="justify-self-start rounded-lg bg-accent px-4 py-2 text-sm font-bold text-white sm:col-span-2">Enregistrer</SubmitButton>
       </form>
 
       <section className="mt-4 rounded-xl border border-line bg-white p-4">
@@ -81,22 +83,15 @@ export default async function GuardrailsPage() {
             const state = automationState(g, key);
             const on = !g.off.includes(key);
             return (
-              <li key={key} className="flex items-center justify-between gap-3 py-2.5">
-                <span className="min-w-0 text-sm">
-                  <b>{a.label}</b>
-                  <span className="block text-xs text-muted">{a.detail}</span>
-                  {state === "stopped" && <span className="block text-xs font-semibold text-red-800">Suspendu par l’arrêt général</span>}
-                </span>
+              <li key={key} className={TOWER_KEYS.has(key) ? "flex flex-wrap items-center justify-between gap-x-3 py-2.5" : "py-2.5"}>
                 {TOWER_KEYS.has(key) ? (
                   // The autonomous loop is set in the control tower only (audit, 10/12).
-                  <Link href="/admin/controle" className="w-24 shrink-0 text-right text-xs text-muted underline"><b className={on ? "text-ink" : ""}>{on ? "Activée" : "Arrêtée"}</b><span className="block">Aujourd’hui</span></Link>
-                ) : (
-                  <form action={setAutomation}>
-                    <input type="hidden" name="key" value={key} />
-                    <input type="hidden" name="on" value={on ? "0" : "1"} />
-                    <button aria-pressed={on} className={"w-24 rounded-lg px-3 py-1.5 text-sm font-semibold " + (on ? "bg-ink text-white" : "border border-line text-muted")}>{on ? "Activée" : "Arrêtée"}</button>
-                  </form>
-                )}
+                  <>
+                    <span className="min-w-0 text-sm"><b>{a.label}</b><span className="block text-xs text-muted">{a.detail}</span></span>
+                    <Link href="/admin/controle" className="shrink-0 text-right text-xs text-muted underline"><b className={on ? "text-emerald-800" : ""}>{on ? "Activée" : "Arrêtée"}</b><span className="block">Régler dans Aujourd’hui</span></Link>
+                  </>
+                ) : <SwitchSetting action={setAutomation} fields={{ key }} name="on" on={on} values={["1", "0"]} words={["Activée", "Arrêtée"]} label={a.label} detail={a.detail} />}
+                {state === "stopped" && <span className="block text-xs font-semibold text-red-800">Suspendu par l’arrêt général</span>}
               </li>
             );
           })}

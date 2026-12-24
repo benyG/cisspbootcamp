@@ -2,6 +2,7 @@ import { Newspaper } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { SITES, SITE_KEYS } from "@/lib/blog";
 import { loadGrants } from "@/lib/blog-agent-server";
 import { PILOT_CLIENT_ID, SEO_BLOGGER_CLIENT_ID, SCOPES, SCOPE_KEYS, scopesOf } from "@/lib/blog-permissions";
@@ -82,7 +83,7 @@ export default async function BlogAgentsPage({ searchParams }: { searchParams: P
           <label className="grid gap-1">Écart minimal (minutes)<input type="number" name="minGapMinutes" min={0} max={1440} defaultValue={grants.minGapMinutes} className="rounded-lg border border-line px-3 py-2" /></label>
         </fieldset>
 
-        <button className="rounded-lg bg-accent px-4 py-2.5 font-semibold text-white">Enregistrer</button>
+        <SubmitButton className="rounded-lg bg-accent px-4 py-2.5 font-semibold text-white">Enregistrer</SubmitButton>
       </form>
 
       <section className="mt-6 rounded-xl border border-line bg-white p-4 text-sm">

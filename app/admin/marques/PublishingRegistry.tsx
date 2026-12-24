@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { listBrands } from "@/lib/brands/server";
 import { MODE_LABEL, NETWORK_NAME, ownerLabel } from "@/lib/publishing/registry";
 import { type RegistryView, registry } from "@/lib/publishing/server";
@@ -47,10 +48,10 @@ export async function PublishingRegistry() {
                       <li key={b.brandId} className="flex flex-wrap items-center gap-2 text-sm">
                         <span>{b.label} : {g ? STATE[g.state] : "non autorisé"}</span>
                         {g?.state !== "granted" && (
-                          <form action={decideGrantAction}><input type="hidden" name="accountId" value={a.id} /><input type="hidden" name="brand" value={b.brandId} /><input type="hidden" name="state" value="granted" /><button className="rounded-lg bg-ink px-3 py-1 text-xs font-semibold text-white">Autoriser</button></form>
+                          <form action={decideGrantAction}><input type="hidden" name="accountId" value={a.id} /><input type="hidden" name="brand" value={b.brandId} /><input type="hidden" name="state" value="granted" /><SubmitButton className="rounded-lg bg-ink px-3 py-1 text-xs font-semibold text-white">Autoriser</SubmitButton></form>
                         )}
                         {g && g.state !== "refused" && (
-                          <form action={decideGrantAction}><input type="hidden" name="accountId" value={a.id} /><input type="hidden" name="brand" value={b.brandId} /><input type="hidden" name="state" value="refused" /><button className="rounded-lg border border-line px-3 py-1 text-xs font-semibold">Refuser</button></form>
+                          <form action={decideGrantAction}><input type="hidden" name="accountId" value={a.id} /><input type="hidden" name="brand" value={b.brandId} /><input type="hidden" name="state" value="refused" /><SubmitButton className="rounded-lg border border-line px-3 py-1 text-xs font-semibold">Refuser</SubmitButton></form>
                         )}
                       </li>
                     );

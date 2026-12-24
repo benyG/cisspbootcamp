@@ -1,6 +1,7 @@
 import { Landmark } from "lucide-react";
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { METHOD_LABEL, PRIVACY_KINDS, PRIVACY_LABEL, type PrivacyKind, RECURRENCES, RECURRENCE_LABEL, type Recurrence, RETENTION_YEARS, businessComplete, daysLeft, monthBounds } from "@/lib/admin-records";
 import { loadBusiness, retentionCandidates } from "@/lib/admin-records-server";
 import { prisma } from "@/lib/db";
@@ -99,8 +100,8 @@ export default async function AdministratifPage({ searchParams }: { searchParams
                     <span className={"block text-xs " + (l.late ? "font-semibold text-red-800" : "text-muted")}>{DAY.format(d.dueAt)} · {l.text} · {RECURRENCE_LABEL[d.recurrence as Recurrence] ?? d.recurrence}{d.note ? ` · ${d.note}` : ""}</span>
                   </span>
                   <span className="flex gap-1.5">
-                    <form action={completeDeadlineAction}><input type="hidden" name="id" value={d.id} /><button className={primary}>Fait</button></form>
-                    <form action={deleteDeadline}><input type="hidden" name="id" value={d.id} /><button className={ghost} aria-label={`Supprimer ${d.title}`}>×</button></form>
+                    <form action={completeDeadlineAction}><input type="hidden" name="id" value={d.id} /><SubmitButton className={primary}>Fait</SubmitButton></form>
+                    <form action={deleteDeadline}><input type="hidden" name="id" value={d.id} /><SubmitButton className={ghost} aria-label={`Supprimer ${d.title}`}>×</SubmitButton></form>
                   </span>
                 </li>
               );
@@ -113,7 +114,7 @@ export default async function AdministratifPage({ searchParams }: { searchParams
           <select name="recurrence" className={input} aria-label="Répétition" defaultValue="none">
             {RECURRENCES.map((r) => <option key={r} value={r}>{RECURRENCE_LABEL[r]}</option>)}
           </select>
-          <button className={primary + " justify-self-start"}>Ajouter</button>
+          <SubmitButton className={primary + " justify-self-start"}>Ajouter</SubmitButton>
         </form>
         <p className="mt-2 text-xs text-muted">Rappel par e-mail à J-15 et J-3. Une échéance répétée revient d’elle-même une fois marquée faite.</p>
       </section>
@@ -136,7 +137,7 @@ export default async function AdministratifPage({ searchParams }: { searchParams
                       </span>
                     )}
                   </span>
-                  <form action={completePrivacyRequest}><input type="hidden" name="id" value={r.id} /><button className={primary}>Traitée</button></form>
+                  <form action={completePrivacyRequest}><input type="hidden" name="id" value={r.id} /><SubmitButton className={primary}>Traitée</SubmitButton></form>
                 </li>
               );
             })}
@@ -148,7 +149,7 @@ export default async function AdministratifPage({ searchParams }: { searchParams
             {PRIVACY_KINDS.map((k) => <option key={k} value={k}>{PRIVACY_LABEL[k]}</option>)}
           </select>
           <input name="receivedAt" type="date" required max={today} defaultValue={today} className={input} aria-label="Reçue le" />
-          <button className={primary + " justify-self-start"}>Enregistrer</button>
+          <SubmitButton className={primary + " justify-self-start"}>Enregistrer</SubmitButton>
         </form>
         <p className="mt-2 text-xs text-muted">Un mois pour répondre. Suppression : bouton en bas de la fiche (une personne qui a payé est anonymisée, ses reçus restent).</p>
       </section>
@@ -159,7 +160,7 @@ export default async function AdministratifPage({ searchParams }: { searchParams
           <form action={purgeRetention} className="mt-1 grid gap-2 text-sm">
             <p><b>{candidates.length} prospect{candidates.length > 1 ? "s" : ""}</b> sans paiement ni activité depuis {RETENTION_YEARS} ans : {candidates.slice(0, 5).map((c) => c.name).join(", ")}{candidates.length > 5 ? "…" : ""}</p>
             <label className="flex items-center gap-2"><input type="checkbox" name="confirm" required /> Je confirme la suppression définitive</label>
-            <button className="justify-self-start rounded-lg bg-red-700 px-3 py-1.5 text-sm font-bold text-white">Supprimer</button>
+            <SubmitButton className="justify-self-start rounded-lg bg-red-700 px-3 py-1.5 text-sm font-bold text-white">Supprimer</SubmitButton>
           </form>
         ) : <p className="mt-1 text-sm text-muted">Rien à supprimer : aucun prospect sans paiement n’est inactif depuis {RETENTION_YEARS} ans.</p>}
       </section>
@@ -178,7 +179,7 @@ export default async function AdministratifPage({ searchParams }: { searchParams
           <label key={name} className="grid gap-1 text-sm"><span className="font-semibold">{label}</span><input name={name} maxLength={max} type={name === "email" ? "email" : "text"} defaultValue={business[name]} className={input} /></label>
         ))}
         <label className="grid gap-1 text-sm"><span className="font-semibold">Mentions en bas du reçu</span><textarea name="mentions" maxLength={600} rows={3} defaultValue={business.mentions} placeholder="Ce reçu atteste du paiement de la formation. Il ne constitue pas une facture avec TVA." className={input} /></label>
-        <button className={primary + " justify-self-start"}>Enregistrer</button>
+        <SubmitButton className={primary + " justify-self-start"}>Enregistrer</SubmitButton>
       </form>
 
       <p className="mt-4 flex flex-wrap gap-2 text-xs">

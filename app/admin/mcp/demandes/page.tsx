@@ -1,6 +1,7 @@
 import { ShieldCheck } from "lucide-react";
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { RequestVideo } from "@/components/admin/RequestVideo";
 import { prisma } from "@/lib/db";
 import { levelsInForce } from "@/lib/mcp/approve";
@@ -97,15 +98,15 @@ export default async function McpRequestsPage({ searchParams }: { searchParams: 
                         </label>
                       ))}
                       <div className="flex flex-wrap gap-2">
-                        <button name="then" value="approve" className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Enregistrer et valider</button>
-                        <button name="then" value="save" className="rounded-lg border border-line px-4 py-2 text-sm font-semibold">Enregistrer</button>
+                        <SubmitButton name="then" value="approve" className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Enregistrer et valider</SubmitButton>
+                        <SubmitButton name="then" value="save" className="rounded-lg border border-line px-4 py-2 text-sm font-semibold">Enregistrer</SubmitButton>
                       </div>
                     </form>
                   </details>
                 )}
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <form action={decideMcpRequestAction}><input type="hidden" name="requestId" value={r.id} /><input type="hidden" name="revisions" value={r.revisions} /><input type="hidden" name="decision" value="approve" /><button className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Valider</button></form>
-                  <form action={decideMcpRequestAction}><input type="hidden" name="requestId" value={r.id} /><input type="hidden" name="decision" value="reject" /><button className="rounded-lg border border-line px-4 py-2 text-sm font-semibold">Refuser</button></form>
+                  <form action={decideMcpRequestAction}><input type="hidden" name="requestId" value={r.id} /><input type="hidden" name="revisions" value={r.revisions} /><input type="hidden" name="decision" value="approve" /><SubmitButton className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Valider</SubmitButton></form>
+                  <form action={decideMcpRequestAction}><input type="hidden" name="requestId" value={r.id} /><input type="hidden" name="decision" value="reject" /><SubmitButton className="rounded-lg border border-line px-4 py-2 text-sm font-semibold">Refuser</SubmitButton></form>
                   <span className="self-center text-xs text-muted">Expire le {when.format(r.expiresAt)}</span>
                 </div>
               </li>

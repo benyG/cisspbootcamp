@@ -2,6 +2,7 @@ import { Clapperboard } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { SeeAlso } from "@/components/admin/SeeAlso";
 import { listBrands } from "@/lib/brands/server";
 import { listAnimations } from "@/lib/marketing/motion/server";
@@ -47,7 +48,7 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
           <input name="link" type="url" placeholder="…ou une page d’où partir (https://…)" className="rounded-lg border border-line px-3 py-2 text-sm" />
           <input name="topicId" type="number" min={1} defaultValue={sujet} placeholder="…ou le n° d’un sujet de la banque" className="rounded-lg border border-line px-3 py-2 text-sm" />
           <label className="text-sm">Marque
-            <select name="brand" defaultValue={marque ?? ""} className="ml-2 rounded border border-line px-2 py-1">
+            <select key={String(marque ?? "")} name="brand" defaultValue={marque ?? ""} className="ml-2 rounded border border-line px-2 py-1">
               <option value="">Celle du sujet, sinon CISSP Bootcamp</option>
               {usable.map((b) => <option key={b.brandId} value={b.brandId}>{b.label}</option>)}
             </select>
@@ -66,8 +67,8 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
           <label className="text-sm">Cohorte (faits de l’offre, facultatif) <input name="cohortId" type="number" min={1} className="ml-2 w-20 rounded border border-line px-2 py-1" /></label>
           <label className="text-sm sm:col-span-2"><input type="checkbox" name="footage" value="yes" className="mr-1" />Plans filmés MiniMax (facturés)</label>
           <div className="flex flex-wrap gap-2 sm:col-span-2">
-            <button className="rounded-lg border border-line px-4 py-2 text-sm font-semibold">Chercher et écrire</button>
-            <button formAction={produceAction} className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Tout produire jusqu’à la validation</button>
+            <SubmitButton className="rounded-lg border border-line px-4 py-2 text-sm font-semibold">Chercher et écrire</SubmitButton>
+            <SubmitButton formAction={produceAction} className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Tout produire jusqu’à la validation</SubmitButton>
           </div>
         </form>
       </section>
@@ -80,7 +81,7 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
           <input name="link" type="url" placeholder="…ou une page d’où partir (https://…)" className="rounded-lg border border-line px-3 py-2 text-sm" />
           <input name="topicId" type="number" min={1} defaultValue={sujet} placeholder="…ou le n° d’un sujet" className="rounded-lg border border-line px-3 py-2 text-sm" />
           <label className="text-sm">Marque
-            <select name="brand" defaultValue={marque ?? ""} className="ml-2 rounded border border-line px-2 py-1">
+            <select key={String(marque ?? "")} name="brand" defaultValue={marque ?? ""} className="ml-2 rounded border border-line px-2 py-1">
               <option value="">Celle du sujet, sinon CISSP Bootcamp</option>
               {usable.map((b) => <option key={b.brandId} value={b.brandId}>{b.label}</option>)}
             </select>
@@ -92,7 +93,7 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
           </label>
           <label className="text-sm">Durée <input name="minutes" type="number" min={5} max={15} defaultValue={8} className="ml-2 w-16 rounded border border-line px-2 py-1" /> min</label>
           <label className="text-sm">Plans filmés MiniMax <input name="clips" type="number" min={0} max={36} defaultValue={0} className="ml-2 w-16 rounded border border-line px-2 py-1" /></label>
-          <button className="w-fit rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white sm:col-span-2">Chercher et écrire le plan</button>
+          <SubmitButton className="w-fit rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white sm:col-span-2">Chercher et écrire le plan</SubmitButton>
         </form>
         {longs.length > 0 && (
           <ul className="mt-4 grid gap-1 text-sm">
@@ -117,7 +118,7 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
         <form action={saveRetentionAction} className="mt-3 flex flex-wrap items-end gap-3 text-sm">
           <label>Utilisé nulle part<br /><input name="unusedDays" type="number" required min={1} max={RETENTION_DAYS_MAX} defaultValue={retention.unusedDays} className="w-20 rounded border border-line px-2 py-1" /> jours</label>
           <label>Après la publication sur les réseaux<br /><input name="postedDays" type="number" required min={1} max={RETENTION_DAYS_MAX} defaultValue={retention.postedDays} className="w-20 rounded border border-line px-2 py-1" /> jours</label>
-          <button className="rounded-lg border border-line px-4 py-2 font-semibold">Enregistrer</button>
+          <SubmitButton className="rounded-lg border border-line px-4 py-2 font-semibold">Enregistrer</SubmitButton>
         </form>
       </section>
     </main>

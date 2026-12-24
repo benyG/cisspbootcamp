@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { auth } from "@/auth";
+import type { SettingResult } from "@/components/admin/Setting";
 import { SITE_KEYS, type BlogSite } from "@/lib/blog";
 import { loadGrants, saveGrants } from "@/lib/blog-agent-server";
 import { SCOPE_KEYS } from "@/lib/blog-permissions";
@@ -186,36 +187,36 @@ export async function editMcpRequestAction(formData: FormData) {
 
 /** Only the authenticated administrator can grant cross-agent email supervision. */
 /** One click on a connected application (Ben, 16/12): from its next tool call, it may amend and refuse other agents' requests. */
-export async function saveRequestSupervisorAction(formData: FormData) {
+export async function saveRequestSupervisorAction(formData: FormData): Promise<SettingResult> {
   await requireAdmin();
   const clientId = String(formData.get("clientId") ?? "");
   const enabled = formData.get("enabled") === "yes";
   const client = await prisma.mcpClient.findUnique({ where: { clientId }, select: { authorizedAt: true, readOnly: true } });
-  if (!client?.authorizedAt || client.readOnly) redirect("/admin/mcp?ok=" + encodeURIComponent("Application non autorisée en lecture et actions."));
+  if (!client?.authorizedAt || client.readOnly) return { ok: false, message: "Application non autorisée en lecture et actions." };
   await setRequestSupervisor(clientId, enabled);
   revalidatePath("/admin/mcp");
-  redirect("/admin/mcp?ok=" + encodeURIComponent(enabled ? "Supervision des demandes accordée : elle s'applique dès le prochain appel de l'agent." : "Supervision des demandes retirée."));
+  return { ok: true, message: enabled ? "Accordée : elle s’applique dès le prochain appel de l’agent." : "Retirée." };
 }
 
-export async function saveEmailSupervisorAction(formData: FormData) {
+export async function saveEmailSupervisorAction(formData: FormData): Promise<SettingResult> {
   await requireAdmin();
   const clientId = String(formData.get("clientId") ?? "");
   const enabled = formData.get("enabled") === "yes";
   const client = await prisma.mcpClient.findUnique({ where: { clientId }, select: { authorizedAt: true, readOnly: true } });
-  if (!client?.authorizedAt || client.readOnly) redirect("/admin/mcp?ok=" + encodeURIComponent("Application non autorisée en lecture et actions."));
+  if (!client?.authorizedAt || client.readOnly) return { ok: false, message: "Application non autorisée en lecture et actions." };
   await setEmailSupervisor(clientId, enabled);
   revalidatePath("/admin/mcp");
-  redirect("/admin/mcp?ok=" + encodeURIComponent(enabled ? "Supervision des courriels accordée." : "Supervision des courriels retirée."));
+  return { ok: true, message: enabled ? "Accordée." : "Retirée." };
 }
 
 /** Only the authenticated administrator can let an agent produce for another brand (EBOS missions); never an aggregates client. */
-export async function saveProductionAgentAction(formData: FormData) {
+export async function saveProductionAgentAction(formData: FormData): Promise<SettingResult> {
   await requireAdmin();
   const clientId = String(formData.get("clientId") ?? "");
   const enabled = formData.get("enabled") === "yes";
   const r = await setProductionAgent(clientId, enabled);
   revalidatePath("/admin/mcp");
-  redirect("/admin/mcp?ok=" + encodeURIComponent(!r.ok ? r.error : enabled ? "Production pour une autre marque accordée." : "Production pour une autre marque retirée."));
+  return r.ok ? { ok: true, message: enabled ? "Accordée." : "Retirée." } : { ok: false, message: r.error };
 }
 
 const challengeId = z.string().regex(/^[0-9a-f]{32}$/);

@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { listBrands } from "@/lib/brands/server";
 import { MODE_LABEL, NETWORK_NAME, SETTABLE_MODES, ownerLabel } from "@/lib/publishing/registry";
 import { publicationAccounts } from "@/lib/publishing/server";
@@ -47,12 +48,12 @@ export async function PublishingModes() {
             {!a.handover.ok && a.mode !== "delegated" && <p className="mt-1 text-xs text-amber-800">{a.handover.error}</p>}
             <form action={setModeAction} className="mt-2 flex flex-wrap items-center gap-2">
               <input type="hidden" name="ref" value={a.ref} />
-              <select name="mode" defaultValue={a.mode === "hybrid" ? "delegated" : a.mode} className="rounded-lg border border-line px-2 py-1 text-sm" aria-label={`Qui publie sur ${NETWORK_NAME[a.network]}`}>
+              <select key={String(a.mode === "hybrid" ? "delegated" : a.mode)} name="mode" defaultValue={a.mode === "hybrid" ? "delegated" : a.mode} className="rounded-lg border border-line px-2 py-1 text-sm" aria-label={`Qui publie sur ${NETWORK_NAME[a.network]}`}>
                 {SETTABLE_MODES.map((m) => (
                   <option key={m} value={m}>{CHOICE[m]}</option>
                 ))}
               </select>
-              <button className="rounded-lg bg-ink px-3 py-1 text-xs font-semibold text-white">Enregistrer</button>
+              <SubmitButton className="rounded-lg bg-ink px-3 py-1 text-xs font-semibold text-white">Enregistrer</SubmitButton>
             </form>
           </li>
         ))}

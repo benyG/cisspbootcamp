@@ -201,6 +201,11 @@ export const ADMIN_NAV: AdminNavCategory[] = [
   },
 ];
 
+/** Pages without the menu: only the sign-in itself. `/admin/connexions` (the accounts) is an ordinary page. */
+export function isBareAdminPage(pathname: string): boolean {
+  return pathname === "/admin/connexion" || pathname.startsWith("/admin/connexion/");
+}
+
 export type AdminSection = { category: AdminNavCategory; item: AdminNavItem; tab: AdminTab | null };
 
 /** Every address the menu knows, each with the entry and the tab it lights. */

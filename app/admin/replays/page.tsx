@@ -1,6 +1,7 @@
 import { Clapperboard, Plus } from "lucide-react";
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { type CohortOption, type ItemView, ReplayItemCard } from "@/components/admin/replays/ReplayItemCard";
 import { prisma } from "@/lib/db";
 import { courseModules, daysForModules } from "@/lib/reading-plan/data";
@@ -77,13 +78,13 @@ export default async function ReplayLibraryPage({ searchParams }: { searchParams
                   <form action={reopenAction} className="flex gap-2">
                     <Keep {...keep} />
                     <input type="hidden" name="accessId" value={a.id} />
-                    <select name="months" defaultValue={2} className="rounded-lg border border-line px-2 py-1">{REOPEN_MONTHS.map((m) => <option key={m} value={m}>Rouvrir {m} mois</option>)}</select>
-                    <button className="rounded-lg bg-accent px-3 py-1.5 font-semibold text-white">Rouvrir</button>
+                    <select key={String(2)} name="months" defaultValue={2} className="rounded-lg border border-line px-2 py-1">{REOPEN_MONTHS.map((m) => <option key={m} value={m}>Rouvrir {m} mois</option>)}</select>
+                    <SubmitButton className="rounded-lg bg-accent px-3 py-1.5 font-semibold text-white">Rouvrir</SubmitButton>
                   </form>
                   <form action={refuseAction}>
                     <Keep {...keep} />
                     <input type="hidden" name="accessId" value={a.id} />
-                    <button className="rounded-lg border border-line bg-white px-3 py-1.5 font-semibold">Refuser</button>
+                    <SubmitButton className="rounded-lg border border-line bg-white px-3 py-1.5 font-semibold">Refuser</SubmitButton>
                   </form>
                 </span>
               </li>
@@ -100,7 +101,7 @@ export default async function ReplayLibraryPage({ searchParams }: { searchParams
           <label className="flex flex-col gap-1 font-medium">Titre
             <input name="title" required maxLength={200} placeholder="Ex. : Gouvernance, risques et lois (samedi)" className="rounded-lg border border-line px-3 py-2 text-base font-normal" /></label>
           {modules.length > 0 && <ModulePicker modules={modules} checked={[]} covered={covered} />}
-          <div><button className="rounded-lg bg-accent px-4 py-2 font-semibold text-white">Ajouter</button></div>
+          <div><SubmitButton className="rounded-lg bg-accent px-4 py-2 font-semibold text-white">Ajouter</SubmitButton></div>
         </form>
       </details>
 
@@ -122,13 +123,13 @@ export default async function ReplayLibraryPage({ searchParams }: { searchParams
                   <input type="hidden" name="itemId" value={v.id} />
                   <input name="title" required maxLength={200} defaultValue={v.title} className="rounded-lg border border-line px-3 py-2 text-base" />
                   {modules.length > 0 && <ModulePicker modules={modules} checked={itemModules(raw.modules)} covered={new Set()} />}
-                  <div><button className="rounded-lg border border-line bg-white px-3 py-1.5 font-semibold">Enregistrer</button></div>
+                  <div><SubmitButton className="rounded-lg border border-line bg-white px-3 py-1.5 font-semibold">Enregistrer</SubmitButton></div>
                 </form>
                 <form action={deleteItemAction} className="mt-3 flex flex-wrap items-center gap-2 border-t border-dashed border-line pt-3">
                   <Keep {...keep} />
                   <input type="hidden" name="itemId" value={v.id} />
                   <label className="flex items-center gap-1.5 text-xs"><input type="checkbox" name="confirm" />Supprimer la vidéo, le lab et tous les accès</label>
-                  <button className="rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-800">Supprimer</button>
+                  <SubmitButton className="rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-800">Supprimer</SubmitButton>
                 </form>
               </details>
             </li>

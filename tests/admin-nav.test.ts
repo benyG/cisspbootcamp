@@ -3,7 +3,7 @@ import { join, resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { ADMIN_NAV, adminNavPaths, adminSection } from "@/lib/admin-nav";
+import { ADMIN_NAV, adminNavPaths, adminSection, isBareAdminPage } from "@/lib/admin-nav";
 
 const items = ADMIN_NAV.flatMap((c) => c.items);
 const APP = resolve(__dirname, "..", "app");
@@ -56,6 +56,11 @@ describe("ADMIN_NAV", () => {
       if (/^\s*redirect\(/m.test(source) && source.split("\n").length < 12) continue;
       expect(adminSection(page), page).not.toBeNull();
     }
+  });
+
+  it("montre le menu sur toutes les pages, sauf la page de connexion", () => {
+    expect(adminPages().filter(isBareAdminPage)).toEqual(["/admin/connexion"]);
+    expect(isBareAdminPage("/admin/connexions")).toBe(false);
   });
 
   it("allume l'onglet de la page, même sous une sous-page", () => {

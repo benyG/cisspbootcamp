@@ -1,6 +1,7 @@
 import { Download, FileText, Library, Presentation } from "lucide-react";
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { UploadForm } from "@/app/admin/documents/UploadForm";
 import { deleteDocument } from "@/app/admin/documents/actions";
 import { prisma } from "@/lib/db";
@@ -79,7 +80,7 @@ export default async function LibraryPage() {
               </div>
               <div className="flex gap-2">
                 <a href={`/admin/bibliotheque/fichier/${f.id}`} className="inline-flex items-center gap-1 rounded-lg border border-line bg-white px-3 py-1.5 font-semibold"><Download className="size-4" aria-hidden />Télécharger</a>
-                <form action={deleteDocument}><input type="hidden" name="documentId" value={f.id} /><button className="rounded-lg border border-line bg-white px-3 py-1.5 font-semibold">Supprimer</button></form>
+                <form action={deleteDocument}><input type="hidden" name="documentId" value={f.id} /><SubmitButton className="rounded-lg border border-line bg-white px-3 py-1.5 font-semibold">Supprimer</SubmitButton></form>
               </div>
             </div>
           ))}

@@ -198,7 +198,7 @@ export function automationPrerequisites(i: PrerequisiteInput): Prerequisite[] {
       ...email,
     ], "« Non prêt » est l’état par défaut voulu : sans délégation, l’e-mail préparé n’est envoyé qu’au clic « Valider » de Ben."),
     entry("email_supervision", "Supervision des relances par un agent (get_pending_email / edit_pending_email)", supervisors.length ? [] : [
-      { code: "supervision:none", label: "Aucune application autorisée « Lecture et actions » n’a la permission de supervision", fix: "Admin › Prise MCP › Applications connectées : « Autoriser la supervision des courriels »." },
+      { code: "supervision:none", label: "Aucune application autorisée « Lecture et actions » n’a la permission de supervision", fix: "Admin › Prise MCP › Applications connectées : activez « Supervision des courriels »." },
     ], "Le pilote automatique ne peut pas superviser (il n’est pas une application connectée). Une relance supervisée attend toujours Ben."),
     entry("blog_agent_cissp", "Blog CISSP : publication par un agent", blogAgent(i, "cissp")),
     entry("blog_agent_ia", "Blog Bâtisseur IA : publication par un agent", blogAgent(i, "ia")),

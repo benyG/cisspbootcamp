@@ -2,6 +2,8 @@ import { Plug } from "lucide-react";
 import { headers } from "next/headers";
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
+import { SwitchSetting } from "@/components/admin/Setting";
 import { CopyLink } from "@/components/admin/CopyLink";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
@@ -18,6 +20,8 @@ import { loadProductionAgents } from "@/lib/production/permission";
 export const dynamic = "force-dynamic";
 
 const when = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
+/** The state of a permission, in words. */
+const GRANT: [string, string] = ["Autorisée", "Non autorisée"];
 const fmt = (d: Date | null) => (d ? when.format(d) : "jamais");
 
 /**
@@ -37,6 +41,8 @@ export default async function McpPage({ searchParams }: { searchParams: Promise<
     requestSupervisors().catch(() => [] as string[]),
     loadMissionsClients().catch(() => [] as string[]),
   ]);
+  // Two applications often carry the same name: the one used last is marked.
+  const latest = clients.reduce<(typeof clients)[number] | null>((best, c) => (c.lastUsedAt && (!best?.lastUsedAt || c.lastUsedAt > best.lastUsedAt) ? c : best), null)?.clientId;
   const titles = new Map(ALL_TOOLS.map((t) => [t.name, t.title]));
 
   return (
@@ -63,22 +69,35 @@ export default async function McpPage({ searchParams }: { searchParams: Promise<
 
       <section className="mt-4 rounded-xl border border-line bg-white p-4 text-sm">
         <h2 className="font-bold">Applications connectées</h2>
-        <p className="mt-2 text-xs text-muted">La supervision des courriels autorise la lecture et la correction des relances en attente des autres agents. Elle ne permet ni de changer le destinataire ni d’envoyer : votre validation reste obligatoire.</p>
-        <p className="mt-1 text-xs text-muted">La supervision des demandes autorise un agent à modifier et à refuser les demandes en attente des autres agents, dès son prochain appel, sans reconnexion. Une demande qu’il modifie pour un autre agent attend votre clic « Valider » : ni votre code ni la délégation ne la valident.</p>
-        <p className="mt-1 text-xs text-muted">La production pour une autre marque autorise à recevoir une mission EBOS et à lancer son rendu, après accord sur le coût. Jamais pour une application « Agrégats seulement ». Le livrable attend toujours votre validation.</p>
         {clients.length === 0 ? (
           <p className="mt-2 text-muted">Aucune pour l’instant.</p>
         ) : (
-          <ul className="mt-2 grid gap-2">
-            {clients.map((c) => (
-              <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-line pb-2">
-                <span><b>{c.name}</b><span className="block text-xs text-muted">{missions.includes(c.clientId) ? "Missions EBOS seulement" : aggregate.includes(c.clientId) ? "Agrégats seulement (EBOS)" : c.readOnly ? "Lecture seule" : "Lecture et actions"} · autorisée le {fmt(c.authorizedAt)} · dernier usage : {fmt(c.lastUsedAt)}</span></span>
-                {!c.readOnly && <form action={saveEmailSupervisorAction}><input type="hidden" name="clientId" value={c.clientId} /><input type="hidden" name="enabled" value={supervisors.includes(c.clientId) ? "no" : "yes"} /><button className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold">{supervisors.includes(c.clientId) ? "Retirer la supervision des courriels" : "Autoriser la supervision des courriels"}</button></form>}
-                {!c.readOnly && !aggregate.includes(c.clientId) && <form action={saveRequestSupervisorAction}><input type="hidden" name="clientId" value={c.clientId} /><input type="hidden" name="enabled" value={requestSupers.includes(c.clientId) ? "no" : "yes"} /><button className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold">{requestSupers.includes(c.clientId) ? "Retirer la supervision des demandes" : "Autoriser la supervision des demandes"}</button></form>}
-                {!c.readOnly && !aggregate.includes(c.clientId) && <form action={saveProductionAgentAction}><input type="hidden" name="clientId" value={c.clientId} /><input type="hidden" name="enabled" value={producers.includes(c.clientId) ? "no" : "yes"} /><button className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold">{producers.includes(c.clientId) ? "Retirer la production pour une autre marque" : "Autoriser la production pour une autre marque"}</button></form>}
-                <form action={disconnectMcpClient}><input type="hidden" name="clientId" value={c.clientId} /><button className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold">Déconnecter</button></form>
-              </li>
-            ))}
+          <ul className="mt-3 grid gap-3">
+            {clients.map((c) => {
+              const aggregates = aggregate.includes(c.clientId);
+              const fields = { clientId: c.clientId };
+              return (
+                <li key={c.id} className="rounded-xl border border-line p-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <span>
+                      <b>{c.name}</b>
+                      {c.clientId === latest && <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent-ink">Dernière utilisée</span>}
+                      <span className="block text-xs text-muted">{missions.includes(c.clientId) ? "Missions EBOS seulement" : aggregates ? "Agrégats seulement (EBOS)" : c.readOnly ? "Lecture seule" : "Lecture et actions"} · autorisée le {fmt(c.authorizedAt)} · dernier usage : {fmt(c.lastUsedAt)}</span>
+                    </span>
+                    <form action={disconnectMcpClient}><input type="hidden" name="clientId" value={c.clientId} /><SubmitButton className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-800">Déconnecter</SubmitButton></form>
+                  </div>
+                  {c.readOnly ? (
+                    <p className="mt-2 text-xs text-muted">Cette application lit seulement : aucune autorisation à régler.</p>
+                  ) : (
+                    <div className="mt-3 grid gap-3 border-t border-line pt-3">
+                      <SwitchSetting action={saveEmailSupervisorAction} fields={fields} name="enabled" on={supervisors.includes(c.clientId)} values={["yes", "no"]} words={GRANT} label="Supervision des courriels" detail="Lit et corrige les relances en attente des autres agents. Ne change pas le destinataire et n’envoie rien : vous validez." />
+                      {!aggregates && <SwitchSetting action={saveRequestSupervisorAction} fields={fields} name="enabled" on={requestSupers.includes(c.clientId)} values={["yes", "no"]} words={GRANT} label="Supervision des demandes" detail="Modifie et refuse les demandes en attente des autres agents. Une demande qu’elle modifie attend votre clic « Valider » : ni votre code ni la délégation ne la valident." />}
+                      {!aggregates && <SwitchSetting action={saveProductionAgentAction} fields={fields} name="enabled" on={producers.includes(c.clientId)} values={["yes", "no"]} words={GRANT} label="Production pour une autre marque" detail="Reçoit une mission EBOS et lance son rendu, après accord sur le coût. Le livrable attend toujours votre validation." />}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>

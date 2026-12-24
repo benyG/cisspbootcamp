@@ -1,6 +1,7 @@
 import { CalendarCheck } from "lucide-react";
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { getCredential } from "@/lib/calendar/google";
 import { prisma } from "@/lib/db";
 
@@ -56,10 +57,10 @@ export default async function GoogleSettingsPage({
                 <input name="calendarId" defaultValue={credential.calendarId} className={input} />
               </label>
               <div className="sm:col-span-2 flex justify-between">
-                <button formAction={disconnectGoogle} className="text-sm text-red-700 underline">
+                <SubmitButton formAction={disconnectGoogle} className="text-sm text-red-700 underline">
                   Déconnecter
-                </button>
-                <button type="submit" className={primary}>Enregistrer</button>
+                </SubmitButton>
+                <SubmitButton type="submit" className={primary}>Enregistrer</SubmitButton>
               </div>
             </form>
           </>
@@ -70,7 +71,7 @@ export default async function GoogleSettingsPage({
               qui porte votre agenda — il peut être différent de celui qui ouvre cet admin.
             </p>
             <form action={startGoogleConnect} className="mt-4">
-              <button type="submit" className={primary}>Connecter Google Calendar</button>
+              <SubmitButton type="submit" className={primary}>Connecter Google Calendar</SubmitButton>
             </form>
           </>
         )}
@@ -84,7 +85,7 @@ export default async function GoogleSettingsPage({
           L&apos;agenda reste connecté.
         </p>
         <form action={startGoogleDriveConnect} className="mt-4">
-          <button type="submit" className={primary}>{credential ? "Ajouter l’accès Google Drive" : "Connecter Google Calendar et Drive"}</button>
+          <SubmitButton type="submit" className={primary}>{credential ? "Ajouter l’accès Google Drive" : "Connecter Google Calendar et Drive"}</SubmitButton>
         </form>
       </section>
 
@@ -95,7 +96,7 @@ export default async function GoogleSettingsPage({
           à la connexion Google, avec le compte qui gère les propriétés des deux domaines. L&apos;agenda et Drive restent connectés.
         </p>
         <form action={startGoogleSearchConsoleConnect} className="mt-4">
-          <button type="submit" className={primary}>{credential ? "Ajouter l’accès Search Console" : "Connecter Google et la Search Console"}</button>
+          <SubmitButton type="submit" className={primary}>{credential ? "Ajouter l’accès Search Console" : "Connecter Google et la Search Console"}</SubmitButton>
         </form>
       </section>
 
@@ -116,7 +117,7 @@ export default async function GoogleSettingsPage({
               </span>
               <form action={removeAvailabilityRule}>
                 <input type="hidden" name="id" value={rule.id} />
-                <button className="text-red-700 underline">Retirer</button>
+                <SubmitButton className="text-red-700 underline">Retirer</SubmitButton>
               </form>
             </li>
           ))}
@@ -129,7 +130,7 @@ export default async function GoogleSettingsPage({
           <input type="hidden" name="kind" value={kind} />
           <label className="flex flex-col gap-1 text-sm">
             <span className="font-medium">Jour</span>
-            <select name="weekday" className={input} defaultValue={kind === "consulting" ? "3" : "1"}>
+            <select key={String(kind === "consulting" ? "3" : "1")} name="weekday" className={input} defaultValue={kind === "consulting" ? "3" : "1"}>
               {WEEKDAYS.map((day, index) => (
                 <option key={day} value={index}>{day}</option>
               ))}
@@ -143,7 +144,7 @@ export default async function GoogleSettingsPage({
             <span className="font-medium">À</span>
             <input name="end" type="time" defaultValue="19:00" className={input} />
           </label>
-          <button type="submit" className={primary}>Ajouter</button>
+          <SubmitButton type="submit" className={primary}>Ajouter</SubmitButton>
         </form>
       </section>
       ))}

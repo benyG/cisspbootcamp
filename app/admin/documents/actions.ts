@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { auth } from "@/auth";
+import type { SettingResult } from "@/components/admin/Setting";
 import { deleteDocumentCore, setDocumentActive } from "@/lib/admin-ops/content";
 import { prisma } from "@/lib/db";
 import { ALLOWED_MIME_TYPES, safeFilename, validateUpload } from "@/lib/documents";
@@ -55,10 +56,11 @@ export async function registerDocument(input: z.input<typeof registerSchema>): P
   return { ok: true };
 }
 
-export async function toggleDocument(formData: FormData): Promise<void> {
+export async function toggleDocument(formData: FormData): Promise<SettingResult> {
   await requireAdmin();
-  await setDocumentActive(id.parse(formData.get("documentId")));
+  const result = await setDocumentActive(id.parse(formData.get("documentId")), formData.get("active") === "yes");
   revalidatePath("/admin/documents");
+  return { ok: result.ok, message: result.ok ? result.message : result.error };
 }
 
 /** Deletes the record and the stored file. */

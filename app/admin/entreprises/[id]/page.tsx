@@ -2,6 +2,7 @@ import { Bot } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { iaFontVariables } from "@/app/(public)/ia/fonts";
 import { ProposalEditor } from "@/components/admin/enterprise/ProposalEditor";
 import { formatWhen } from "@/lib/booking";
@@ -69,8 +70,8 @@ export default async function EnterpriseRequestPage({ params, searchParams }: { 
               <label className="grid gap-1 font-medium">Note interne
                 <textarea name="note" rows={3} maxLength={4000} defaultValue={r.note ?? ""} placeholder="Ex. : appel le 25/11, veut commencer par WhatsApp" className="rounded-lg border border-line px-3 py-2 text-base font-normal" /></label>
               <div className="flex flex-wrap items-center gap-2">
-                <select name="status" defaultValue={r.status} className="rounded-lg border border-line bg-white px-3 py-2">{Object.entries(STATUSES).map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
-                <button className="rounded-lg bg-accent px-4 py-2 font-semibold text-white">Enregistrer</button>
+                <select key={String(r.status)} name="status" defaultValue={r.status} className="rounded-lg border border-line bg-white px-3 py-2">{Object.entries(STATUSES).map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
+                <SubmitButton className="rounded-lg bg-accent px-4 py-2 font-semibold text-white">Enregistrer</SubmitButton>
               </div>
             </form>
             <h2 className="mt-1 text-xs font-bold tracking-[.06em] text-muted uppercase">Acompte</h2>
@@ -83,7 +84,7 @@ export default async function EnterpriseRequestPage({ params, searchParams }: { 
                   <input type="hidden" name="id" value={r.id} />
                   <label className="grid gap-1 text-xs font-semibold">Virement reçu ? Preuve du paiement
                     <input name="note" maxLength={300} placeholder="Ex. : virement reçu le 24/11, réf. banque 81234" className="rounded-lg border border-line px-3 py-2 text-sm font-normal" /></label>
-                  <button className="justify-self-start rounded-lg border border-line px-3 py-1.5 text-sm font-semibold">Confirmer l’acompte à la main</button>
+                  <SubmitButton className="justify-self-start rounded-lg border border-line px-3 py-1.5 text-sm font-semibold">Confirmer l’acompte à la main</SubmitButton>
                 </form>
               </>
             ) : <p className="text-muted">Enregistrez la proposition, puis « Créer le lien d’acompte ».</p>}
@@ -91,7 +92,7 @@ export default async function EnterpriseRequestPage({ params, searchParams }: { 
               <form action={deleteRequestAction} className="flex flex-wrap items-center gap-2 border-t border-dashed border-line pt-3">
                 <input type="hidden" name="id" value={r.id} />
                 <label className="flex items-center gap-1.5 text-xs"><input type="checkbox" name="confirm" />Supprimer définitivement cette demande</label>
-                <button className="rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-800">Supprimer</button>
+                <SubmitButton className="rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-800">Supprimer</SubmitButton>
               </form>
             )}
           </section>

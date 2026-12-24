@@ -1,6 +1,7 @@
 import { MessageSquareQuote } from "lucide-react";
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { SeeAlso } from "@/components/admin/SeeAlso";
 import { prisma } from "@/lib/db";
 
@@ -26,8 +27,8 @@ export default async function TestimonialsPage() {
               <input type="hidden" name="id" value={t.id} />
               <Fields t={t} />
               <div className="flex items-center justify-between">
-                <button formAction={deleteTestimonial} className="text-sm text-red-700 underline">Supprimer</button>
-                <button type="submit" className={btn}>Enregistrer</button>
+                <SubmitButton formAction={deleteTestimonial} className="text-sm text-red-700 underline">Supprimer</SubmitButton>
+                <SubmitButton type="submit" className={btn}>Enregistrer</SubmitButton>
               </div>
             </form>
           </li>
@@ -38,7 +39,7 @@ export default async function TestimonialsPage() {
         <h2 className="font-semibold">Nouveau témoignage</h2>
         <form action={upsertTestimonial} className="mt-3 grid gap-2">
           <Fields />
-          <div className="flex justify-end"><button type="submit" className={btn}>Ajouter</button></div>
+          <div className="flex justify-end"><SubmitButton type="submit" className={btn}>Ajouter</SubmitButton></div>
         </form>
       </section>
     </main>
