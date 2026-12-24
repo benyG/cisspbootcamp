@@ -23,18 +23,18 @@ export async function ChainsSection() {
     <section id="chaines" className="mt-6 rounded-xl border border-line bg-white p-4 text-sm">
       <h2 className="font-bold">Chaînes de délégation</h2>
       <p className="mt-1 text-muted">Dispatcher confie l’analyse à Strategist, puis la communication à Copywriter, puis contrôle et rend compte. Une étape par clic ; chaque agent agit sous son identité. Rien n’est publié ni envoyé.</p>
-      <form action={startChainAction} className="mt-3 grid gap-2 sm:grid-cols-2">
+      <form action={startChainAction} className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
         <label className="grid gap-1">Marque
-          <select name="brand" className="rounded-lg border border-line px-2 py-1.5">{CHAIN_BRANDS.map((b) => <option key={b} value={b}>{BRAND_LABEL[b]}</option>)}</select>
+          <select name="brand" className="w-full min-w-0 rounded-lg border border-line px-2 py-1.5">{CHAIN_BRANDS.map((b) => <option key={b} value={b}>{BRAND_LABEL[b]}</option>)}</select>
         </label>
         <label className="grid gap-1">Mode
-          <select name="mode" defaultValue="read" className="rounded-lg border border-line px-2 py-1.5">{CHAIN_MODES.map((m) => <option key={m} value={m}>{CHAIN_MODE_LABEL[m]}</option>)}</select>
+          <select name="mode" defaultValue="read" className="w-full min-w-0 rounded-lg border border-line px-2 py-1.5">{CHAIN_MODES.map((m) => <option key={m} value={m}>{CHAIN_MODE_LABEL[m]}</option>)}</select>
         </label>
         <label className="grid gap-1 sm:col-span-2">Objectif
-          <textarea name="objective" required minLength={10} maxLength={600} rows={2} className="rounded-lg border border-line px-2 py-1.5" placeholder="Ex. : remplir la prochaine cohorte : trouver l’opportunité la plus utile cette semaine" />
+          <textarea name="objective" required minLength={10} maxLength={600} rows={2} className="w-full min-w-0 rounded-lg border border-line px-2 py-1.5" placeholder="Ex. : remplir la prochaine cohorte : trouver l’opportunité la plus utile cette semaine" />
         </label>
         <label className="grid gap-1 sm:col-span-2">Mission EBOS (facultatif)
-          <select name="ebosActionId" className="rounded-lg border border-line px-2 py-1.5">
+          <select name="ebosActionId" className="w-full min-w-0 rounded-lg border border-line px-2 py-1.5">
             <option value="0">Aucune</option>
             {missions.map((m) => <option key={m.id} value={m.id}>{m.brandId} · {m.actionId} · {m.title}</option>)}
           </select>

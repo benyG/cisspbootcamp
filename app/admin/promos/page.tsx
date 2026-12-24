@@ -71,14 +71,14 @@ export default async function PromosPage({ searchParams }: { searchParams: Promi
 
       <section className="mt-4 rounded-xl border border-line bg-white p-4">
         <h2 className="font-semibold">Nouveau code partenaire</h2>
-        <form action={createPartnerCode} className="mt-3 grid grid-cols-2 gap-3 text-sm">
-          <label className="grid gap-1"><span className="font-medium">Code</span><input name="code" required placeholder="ABIDJAN-TECH" className={input + " uppercase"} /></label>
-          <label className="grid gap-1"><span className="font-medium">Partenaire</span><input name="label" required placeholder="Abidjan Tech Hub" className={input} /></label>
-          <label className="grid gap-1"><span className="font-medium">Remise (%)</span><input name="percent" type="number" min={1} max={50} defaultValue={10} className={input} /></label>
-          <label className="grid gap-1"><span className="font-medium">Programme</span><select name="program" defaultValue="" className={input}><option value="">Tous</option>{Object.values(PROGRAMS).map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}</select></label>
-          <label className="grid gap-1"><span className="font-medium">Jusqu’au (facultatif)</span><input name="validUntil" type="date" className={input} /></label>
-          <label className="grid gap-1"><span className="font-medium">Utilisations au plus (facultatif)</span><input name="maxUses" type="number" min={1} className={input} /></label>
-          <div className="col-span-2 flex justify-end"><button className="rounded-lg bg-[var(--color-accent)] px-4 py-2.5 font-semibold text-white">Créer le code</button></div>
+        <form action={createPartnerCode} className="mt-3 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+          <label className="grid gap-1"><span className="font-medium">Code</span><input name="code" required placeholder="ABIDJAN-TECH" className={input + " w-full min-w-0 uppercase"} /></label>
+          <label className="grid gap-1"><span className="font-medium">Partenaire</span><input name="label" required placeholder="Abidjan Tech Hub" className={input + " w-full min-w-0"} /></label>
+          <label className="grid gap-1"><span className="font-medium">Remise (%)</span><input name="percent" type="number" min={1} max={50} defaultValue={10} className={input + " w-full min-w-0"} /></label>
+          <label className="grid gap-1"><span className="font-medium">Programme</span><select name="program" defaultValue="" className={input + " w-full min-w-0"}><option value="">Tous</option>{Object.values(PROGRAMS).map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}</select></label>
+          <label className="grid gap-1"><span className="font-medium">Jusqu’au (facultatif)</span><input name="validUntil" type="date" className={input + " w-full min-w-0"} /></label>
+          <label className="grid gap-1"><span className="font-medium">Utilisations au plus (facultatif)</span><input name="maxUses" type="number" min={1} className={input + " w-full min-w-0"} /></label>
+          <div className="flex justify-end sm:col-span-2"><button className="rounded-lg bg-[var(--color-accent)] px-4 py-2.5 font-semibold text-white">Créer le code</button></div>
         </form>
       </section>
 

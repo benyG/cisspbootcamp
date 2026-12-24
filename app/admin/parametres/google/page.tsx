@@ -47,15 +47,15 @@ export default async function GoogleSettingsPage({
               atterrissent dans cet agenda.
             </p>
             <form action={updateCalendarSettings} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <label className="flex flex-col gap-1 text-sm">
+              <label className="flex min-w-0 flex-col gap-1 text-sm">
                 <span className="font-medium">Fuseau horaire de vos disponibilités</span>
                 <input name="timeZone" defaultValue={credential.timeZone} className={input} />
               </label>
-              <label className="flex flex-col gap-1 text-sm">
+              <label className="flex min-w-0 flex-col gap-1 text-sm">
                 <span className="font-medium">Identifiant d&apos;agenda</span>
                 <input name="calendarId" defaultValue={credential.calendarId} className={input} />
               </label>
-              <div className="sm:col-span-2 flex justify-between">
+              <div className="flex flex-wrap justify-between gap-2 sm:col-span-2">
                 <button formAction={disconnectGoogle} className="text-sm text-red-700 underline">
                   Déconnecter
                 </button>
@@ -125,9 +125,9 @@ export default async function GoogleSettingsPage({
           )}
         </ul>
 
-        <form action={addAvailabilityRule} className="mt-4 grid grid-cols-[1fr_auto_auto_auto] items-end gap-2">
+        <form action={addAvailabilityRule} className="mt-4 grid grid-cols-2 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
           <input type="hidden" name="kind" value={kind} />
-          <label className="flex flex-col gap-1 text-sm">
+          <label className="col-span-2 flex min-w-0 flex-col gap-1 text-sm sm:col-span-1">
             <span className="font-medium">Jour</span>
             <select name="weekday" className={input} defaultValue={kind === "consulting" ? "3" : "1"}>
               {WEEKDAYS.map((day, index) => (
@@ -135,15 +135,15 @@ export default async function GoogleSettingsPage({
               ))}
             </select>
           </label>
-          <label className="flex flex-col gap-1 text-sm">
+          <label className="flex min-w-0 flex-col gap-1 text-sm">
             <span className="font-medium">De</span>
             <input name="start" type="time" defaultValue="18:00" className={input} />
           </label>
-          <label className="flex flex-col gap-1 text-sm">
+          <label className="flex min-w-0 flex-col gap-1 text-sm">
             <span className="font-medium">À</span>
             <input name="end" type="time" defaultValue="19:00" className={input} />
           </label>
-          <button type="submit" className={primary}>Ajouter</button>
+          <button type="submit" className={primary + " col-span-2 sm:col-span-1"}>Ajouter</button>
         </form>
       </section>
       ))}
@@ -151,5 +151,5 @@ export default async function GoogleSettingsPage({
   );
 }
 
-const input = "rounded-lg border border-slate-300 px-3 py-2 text-base";
+const input = "w-full min-w-0 rounded-lg border border-slate-300 px-3 py-2 text-base";
 const primary = "rounded-lg bg-[var(--color-accent)] px-4 py-2.5 font-semibold text-white";

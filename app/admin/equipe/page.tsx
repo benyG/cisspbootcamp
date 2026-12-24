@@ -57,7 +57,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
       {ok && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{ok}</p>}
       {erreur && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-900">{erreur}</p>}
 
-      <ul className="mt-5 grid gap-4 sm:grid-cols-2">
+      <ul className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
         {AGENT_IDS.map((id) => {
           const agent = AGENTS[id];
           const profile = profiles[id];
@@ -66,7 +66,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
           const running = skills[AGENT_IDS.indexOf(id)]!;
           const initial = (profile.name ?? agent.system).slice(0, 1).toUpperCase();
           return (
-            <li key={id} className="flex flex-col rounded-xl border border-line bg-white p-4 text-sm">
+            <li key={id} className="flex min-w-0 flex-col rounded-xl border border-line bg-white p-4 text-sm">
               <div className="flex items-center gap-3">
                 {profile.portrait ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -107,7 +107,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                     <form action={saveTeamSettingsAction} className="mt-2 grid gap-2">
                       <input type="hidden" name="agent" value={id} />
                       <label className="grid gap-1">Mode
-                        <select name="mode" defaultValue={settings.mode} className="rounded-lg border border-line px-2 py-1.5">
+                        <select name="mode" defaultValue={settings.mode} className="w-full min-w-0 rounded-lg border border-line px-2 py-1.5">
                           {TEAM_MODES.map((m) => <option key={m} value={m}>{TEAM_MODE_LABEL[m]}</option>)}
                         </select>
                       </label>
@@ -115,7 +115,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                         <input type="number" name="hourUtc" min={0} max={23} defaultValue={settings.hourUtc} className="w-24 rounded-lg border border-line px-2 py-1.5" />
                       </label>
                       <label className="grid gap-1">Jour
-                        <select name="weekday" defaultValue={settings.weekday ?? ""} className="rounded-lg border border-line px-2 py-1.5">
+                        <select name="weekday" defaultValue={settings.weekday ?? ""} className="w-full min-w-0 rounded-lg border border-line px-2 py-1.5">
                           <option value="">Tous les jours</option>
                           {WEEKDAY_LABEL.map((d, i) => <option key={d} value={i}>Le {d} seulement</option>)}
                         </select>
@@ -127,7 +127,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                         <input type="number" name="maxToolCalls" min={AGENT_CAP_MIN} max={AGENT_CAP_MAX} defaultValue={settings.maxToolCalls} className="w-24 rounded-lg border border-line px-2 py-1.5" />
                       </label>
                       <label className="grid gap-1">Consignes permanentes
-                        <textarea name="brief" defaultValue={settings.brief} maxLength={1500} rows={3} className="rounded-lg border border-line px-2 py-1.5" />
+                        <textarea name="brief" defaultValue={settings.brief} maxLength={1500} rows={3} className="w-full min-w-0 rounded-lg border border-line px-2 py-1.5" />
                       </label>
                       <button className="justify-self-start rounded-lg bg-accent px-3 py-1.5 font-semibold text-white">Enregistrer</button>
                     </form>
@@ -176,7 +176,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                 <form action={saveAgentProfileAction} className="mt-2 grid gap-2">
                   <input type="hidden" name="agent" value={id} />
                   <label className="grid gap-1">Prénom (vide = {agent.system})
-                    <input name="name" defaultValue={profile.name ?? ""} maxLength={NAME_MAX} className="rounded-lg border border-line px-2 py-1.5" />
+                    <input name="name" defaultValue={profile.name ?? ""} maxLength={NAME_MAX} className="w-full min-w-0 rounded-lg border border-line px-2 py-1.5" />
                   </label>
                   <label className="grid gap-1">Portrait (PNG ou JPEG, {PORTRAIT_MAX_BYTES / 1024 / 1024} Mo au plus)
                     <input type="file" name="portrait" accept="image/png,image/jpeg" />
