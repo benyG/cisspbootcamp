@@ -1,9 +1,12 @@
 import { ACCESS_ROOMS, NOTIONS_A } from "./access-a";
 import { NOTIONS_B } from "./access-b";
+import { ACCESS_DETAILS_A } from "./access-details-a";
+import { ACCESS_DETAILS_B } from "./access-details-b";
+import { ACCESS_FLOW_STAGES, ACCESS_ILLUSTRATIONS } from "./access-stages";
 import { JOURNEYS as JOURNEYS_RAW } from "./journeys";
 import { DEPARTMENTS as DEPARTMENTS_RAW, STAKEHOLDERS as STAKEHOLDERS_RAW } from "./office";
 import { plain, type SearchEntry } from "./search";
-import type { Department, Journey, Notion, Room } from "./types";
+import type { Department, Details, FlowStage, Illustration, Journey, Notion, NotionText, Room } from "./types";
 import { fr } from "./typography";
 
 export const ATLAS_PATH = "/programme-cissp";
@@ -14,8 +17,14 @@ export const JOURNEYS = fr(JOURNEYS_RAW);
 
 type Floor = { rooms: Room[]; notions: Notion[] };
 
+/** A notion is written in three places: its text, its technical details, what moves on its page. */
+const assemble = (texts: NotionText[], details: Record<string, Details>, pictures: Record<string, Illustration>, stages: Record<string, FlowStage>): Notion[] =>
+  texts.map((n) => ({ ...n, diagram: n.diagram.kind === "flow" ? { ...n.diagram, stage: stages[n.id] } : n.diagram, illustration: pictures[n.id], details: details[n.id] }));
+
 /** One entry per department that is written. */
-const FLOORS: Record<string, Floor> = fr({ acces: { rooms: ACCESS_ROOMS, notions: [...NOTIONS_A, ...NOTIONS_B] } });
+const FLOORS: Record<string, Floor> = fr({
+  acces: { rooms: ACCESS_ROOMS, notions: assemble([...NOTIONS_A, ...NOTIONS_B], { ...ACCESS_DETAILS_A, ...ACCESS_DETAILS_B }, ACCESS_ILLUSTRATIONS, ACCESS_FLOW_STAGES) },
+});
 
 export const department = (id: string): Department | undefined => DEPARTMENTS.find((d) => d.id === id);
 export const rooms = (id: string): Room[] => FLOORS[id]?.rooms ?? [];

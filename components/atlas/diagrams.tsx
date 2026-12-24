@@ -1,47 +1,23 @@
 "use client";
 
-import { AppWindow, BadgeCheck, BookOpen, Globe, KeyRound, Pause, Play, Server, Shuffle, Smartphone, User } from "lucide-react";
+import { AppWindow, BadgeCheck, BookOpen, Globe, KeyRound, Server, Shuffle, Smartphone, User } from "lucide-react";
 import Link from "next/link";
-import { type CSSProperties, useEffect, useMemo, useState } from "react";
+import { type CSSProperties, useMemo, useState } from "react";
 
 import { MODEL_NAMES, MODEL_ORDER, MODEL_READS, PEOPLE, RESOURCES, LEVELS, type Request, decide } from "@/lib/atlas/decision";
-import type { Actor, DecisionModel, Diagram } from "@/lib/atlas/types";
+import type { Actor, DecisionModel, Diagram, FlowStage } from "@/lib/atlas/types";
 
 import { Cover } from "./controls";
+import { Player, useFirstSight, usePlayer } from "./player";
+import { StagePicture } from "./stage";
 import { useAtlas } from "./store";
+import { DoorPicture } from "./widgets";
 
 const ICONS = { person: User, browser: Globe, server: Server, key: KeyRound, phone: Smartphone, badge: BadgeCheck, book: BookOpen, app: AppWindow } as const;
 
-/** Steps that can be played, or walked one by one. */
-function useSteps(count: number, delay: number) {
-  const [step, setStep] = useState(0);
-  const [playing, setPlaying] = useState(false);
-  useEffect(() => {
-    if (!playing) return;
-    const timer = setTimeout(() => (step >= count - 1 ? setPlaying(false) : setStep(step + 1)), delay);
-    return () => clearTimeout(timer);
-  }, [playing, step, count, delay]);
-  return {
-    step, playing,
-    go: (n: number) => { setPlaying(false); setStep(Math.max(0, Math.min(count - 1, n))); },
-    play: () => { if (playing) return setPlaying(false); if (step >= count - 1) setStep(0); setPlaying(true); },
-  };
-}
-
-function Player({ step, count, playing, go, play }: { step: number; count: number; playing: boolean; go: (n: number) => void; play: () => void }) {
-  return (
-    <div className="at-player">
-      <button type="button" onClick={() => go(step - 1)} disabled={step === 0}>Précédent</button>
-      <button type="button" className="at-play" onClick={play}>{playing ? <Pause aria-hidden className="size-4" /> : <Play aria-hidden className="size-4" />}{playing ? "Pause" : "Dérouler"}</button>
-      <button type="button" onClick={() => go(step + 1)} disabled={step === count - 1}>Suivant</button>
-      <span>Étape {step + 1} sur {count}</span>
-    </div>
-  );
-}
-
 /** Who says what to whom, in order. */
 function Exchange({ actors, steps }: { actors: Actor[]; steps: { from: string; to: string; label: string; detail: string }[] }) {
-  const player = useSteps(steps.length, 2600);
+  const player = usePlayer(steps.map((s) => s.detail));
   const at = (id: string) => ((actors.findIndex((a) => a.id === id) + 0.5) / actors.length) * 100;
   const now = steps[player.step];
   return (
@@ -68,14 +44,15 @@ function Exchange({ actors, steps }: { actors: Actor[]; steps: { from: string; t
           );
         })}
       </ol>
-      <Player {...player} count={steps.length} />
+      <Player {...player} />
     </div>
   );
 }
 
 /** A sequence to read, then to put back in order from memory. */
-function Flow({ steps, loop }: { steps: { title: string; text: string }[]; loop?: boolean }) {
-  const player = useSteps(steps.length, 2200);
+function Flow({ steps, loop, stage }: { steps: { title: string; text: string }[]; loop?: boolean; stage?: FlowStage }) {
+  const player = usePlayer(steps.map((s) => s.text));
+  const box = useFirstSight<HTMLDivElement>(() => { if (stage && player.step === 0 && !player.playing) player.play(); });
   const [order, setOrder] = useState<number[] | null>(null);
   const [found, setFound] = useState(0);
   const [miss, setMiss] = useState<number | null>(null);
@@ -104,7 +81,8 @@ function Flow({ steps, loop }: { steps: { title: string; text: string }[]; loop?
     );
   }
   return (
-    <div className="at-flow">
+    <div className="at-flow" ref={box} data-stage={stage ? true : undefined}>
+      {stage && <StagePicture {...stage} step={player.step} />}
       <ol className="at-steps" data-loop={loop || undefined}>
         {steps.map((s, i) => (
           <li key={s.title} data-state={i === player.step ? "now" : i < player.step ? "past" : "next"}>
@@ -114,7 +92,7 @@ function Flow({ steps, loop }: { steps: { title: string; text: string }[]; loop?
         ))}
       </ol>
       {loop && <p className="at-loop">Puis on recommence : c’est un cycle.</p>}
-      <Player {...player} count={steps.length} />
+      <Player {...player} />
       <button type="button" className="at-game" onClick={start}><Shuffle aria-hidden className="size-4" />Remettre dans l’ordre de mémoire</button>
     </div>
   );
@@ -212,7 +190,7 @@ function Decision({ model, base }: { model: DecisionModel; base: string }) {
         </fieldset>
       </div>
       <div className="at-verdict" data-outcome={secret ? "secret" : verdict.outcome} aria-live="polite">
-        <svg viewBox="0 0 120 150" aria-hidden><path d="M10 146 V10 h100 v136" fill="none" stroke="#071a33" strokeWidth="8" /><rect x="18" y="18" width="84" height="128" fill="#cfe8f2" /><g className="at-leaf"><rect x="18" y="18" width="84" height="128" fill="#0f8e73" /><rect x="30" y="32" width="60" height="38" rx="3" fill="#0d6d5b" /><rect x="30" y="82" width="60" height="50" rx="3" fill="#0d6d5b" /><circle cx="92" cy="80" r="5" fill="#f6b73c" /></g><circle className="at-lamp" cx="60" cy="8" r="7" /></svg>
+        <DoorPicture />
         <div>
           <small>{MODEL_NAMES[model]} · {person.name} veut lire {resource.name.charAt(0).toLowerCase() + resource.name.slice(1)}</small>
           {secret ? <button type="button" onClick={() => setGuess(true)}>Devinez, puis touchez pour voir</button> : <><strong>{OUTCOME[verdict.outcome]}</strong><p>{verdict.why}</p></>}

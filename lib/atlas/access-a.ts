@@ -1,4 +1,4 @@
-import type { Notion, Room } from "./types";
+import type { NotionText, Room } from "./types";
 
 export const ACCESS_ROOMS: Room[] = [
   { id: "guichet", name: "Le guichet d’identité", question: "Qui êtes-vous ?", intro: "Tout commence ici : une personne devient une identité connue de la maison." },
@@ -9,11 +9,8 @@ export const ACCESS_ROOMS: Room[] = [
   { id: "loge", name: "La loge du gardien", question: "Et si quelqu’un triche ?", intro: "Les portes, les clés de la maison, et les ruses de ceux qui n’ont pas de badge." },
 ];
 
-const NIST_B = { name: "NIST SP 800-63B-4", url: "https://pages.nist.gov/800-63-4/sp800-63b.html" };
-const NIST_A = { name: "NIST SP 800-63A-4", url: "https://pages.nist.gov/800-63-4/sp800-63a.html" };
-const NIST_C = { name: "NIST SP 800-63C-4", url: "https://pages.nist.gov/800-63-4/sp800-63c.html" };
 
-export const NOTIONS_A: Notion[] = [
+export const NOTIONS_A: NotionText[] = [
   {
     id: "iaaa", room: "guichet", name: "Les quatre temps de l’accès", en: "Identification, Authentication, Authorization, Accounting",
     objective: "5.2", alias: ["AAA", "IAAA", "imputabilité", "accountability", "traçabilité"],
@@ -32,7 +29,6 @@ export const NOTIONS_A: Notion[] = [
     question: { text: "Trois techniciens utilisent le même compte « admin ». Quel principe est perdu en premier ?", options: ["La disponibilité", "La confidentialité", "L’imputabilité", "L’intégrité"], answer: 2, why: "Le journal montre « admin », jamais la personne. On ne peut plus attribuer l’action." },
     links: [{ to: "comptes-service", why: "Un compte sans personne derrière demande un responsable désigné." }, { to: "facteurs", why: "Le deuxième temps, en détail." }],
     front: "Quels sont les quatre temps de l’accès, dans l’ordre ?",
-    sources: [NIST_B],
   },
   {
     id: "verification-identite", room: "guichet", name: "Vérification d’identité", en: "Identity proofing",
@@ -51,7 +47,6 @@ export const NOTIONS_A: Notion[] = [
     question: { text: "Une banque en ligne ouvre des comptes sur simple formulaire, puis exige une clé physique à chaque connexion. Où est la faiblesse principale ?", options: ["La vérification d’identité à l’inscription", "La résistance de la clé au hameçonnage", "La durée des sessions après connexion", "L’absence de second facteur à la connexion"], answer: 0, why: "La clé prouve que c’est toujours la même personne, pas que c’est la bonne." },
     links: [{ to: "facteurs", why: "Vient ensuite : la preuve à chaque connexion." }, { to: "cycle-de-vie", why: "L’inscription est la première étape de la vie d’un compte." }],
     front: "Que vérifie-t-on avant de créer un compte, et en quelles étapes ?",
-    sources: [NIST_A],
   },
   {
     id: "annuaire", room: "guichet", name: "L’annuaire", en: "Directory service (LDAP)",
@@ -70,7 +65,6 @@ export const NOTIONS_A: Notion[] = [
     question: { text: "Une application interroge l’annuaire sur le port 389 sans autre réglage. Quel est le risque immédiat ?", options: ["La saturation de l’annuaire par trop de requêtes", "La modification du schéma par un visiteur", "L’expiration du certificat du serveur", "La lecture des identifiants sur le réseau"], answer: 3, why: "Sans TLS, la liaison simple circule en clair." },
     links: [{ to: "kerberos", why: "Active Directory combine annuaire et Kerberos." }, { to: "cycle-de-vie", why: "Un départ se traite d’abord dans l’annuaire." }],
     front: "À quoi sert LDAP, et comment le protéger ?",
-    sources: [{ name: "RFC 4511", url: "https://www.rfc-editor.org/rfc/rfc4511" }],
   },
   {
     id: "facteurs", room: "sas", name: "Les facteurs d’authentification", en: "Authentication factors, MFA",
@@ -89,7 +83,6 @@ export const NOTIONS_A: Notion[] = [
     question: { text: "Laquelle de ces combinaisons est une authentification à plusieurs facteurs ?", options: ["Mot de passe et code PIN", "Carte à puce et code PIN", "Empreinte et visage", "Badge et téléphone"], answer: 1, why: "La carte se possède, le code se sait. Les autres paires restent dans une même famille." },
     links: [{ to: "mots-de-passe", why: "Le facteur « je sais »." }, { to: "biometrie", why: "Le facteur « je suis »." }, { to: "cles-acces", why: "Le facteur « j’ai » le plus solide aujourd’hui." }],
     front: "Quand peut-on vraiment parler de plusieurs facteurs ?",
-    sources: [NIST_B],
   },
   {
     id: "mots-de-passe", room: "sas", name: "Les mots de passe", en: "Passwords, memorized secrets",
@@ -109,7 +102,6 @@ export const NOTIONS_A: Notion[] = [
     question: { text: "Vous révisez la politique de mots de passe. Quelle mesure apporte le plus ?", options: ["Le contrôle contre une liste de mots de passe divulgués", "Un changement obligatoire tous les trente jours pour tous", "Une majuscule, un chiffre et un symbole obligatoires", "L’interdiction de coller un mot de passe dans le champ"], answer: 0, why: "Elle bloque les mots de passe que les attaquants essaient en premier." },
     links: [{ to: "attaques-identite", why: "Pulvérisation, réutilisation : les attaques qui visent ce facteur." }, { to: "cles-acces", why: "La façon de s’en passer." }],
     front: "Que recommande le NIST pour les mots de passe ?",
-    sources: [NIST_B],
   },
   {
     id: "biometrie", room: "sas", name: "La biométrie", en: "Biometrics, FAR, FRR, CER",
@@ -123,7 +115,6 @@ export const NOTIONS_A: Notion[] = [
     question: { text: "Pour protéger la salle des serveurs, que faites-vous du lecteur d’empreintes ?", options: ["Baisser la sensibilité, pour éviter les files et les réclamations", "Régler le lecteur exactement au point de croisement (CER)", "Augmenter la sensibilité, quitte à bloquer parfois un employé", "Remplacer le badge et le code par la seule empreinte"], answer: 2, why: "Pour un lieu critique, on réduit les faux accès et on accepte plus de blocages." },
     links: [{ to: "facteurs", why: "Le NIST n’accepte la biométrie qu’avec un objet que l’on possède." }, { to: "acces-locaux", why: "Là où ces lecteurs sont posés." }],
     front: "FAR, FRR, CER : que mesure chacun ?",
-    sources: [NIST_B],
   },
   {
     id: "codes-uniques", room: "sas", name: "Les codes à usage unique", en: "One-time passwords: HOTP, TOTP",
@@ -142,7 +133,6 @@ export const NOTIONS_A: Notion[] = [
     question: { text: "Un jeton affiche un code différent à chaque pression sur le bouton, sans horloge. De quoi s’agit-il ?", options: ["TOTP", "HOTP", "FIDO2", "Kerberos"], answer: 1, why: "C’est le compteur qui avance, pas l’heure." },
     links: [{ to: "cles-acces", why: "Le pas suivant : une preuve liée au site." }, { to: "attaques-identite", why: "La fatigue MFA et le vol de code." }],
     front: "Quelle différence entre HOTP et TOTP ?",
-    sources: [{ name: "RFC 6238 (TOTP)", url: "https://www.rfc-editor.org/rfc/rfc6238" }, { name: "RFC 4226 (HOTP)", url: "https://www.rfc-editor.org/rfc/rfc4226" }, NIST_B],
   },
   {
     id: "cles-acces", room: "sas", name: "Les clés d’accès", en: "Passkeys, FIDO2, WebAuthn",
@@ -162,7 +152,6 @@ export const NOTIONS_A: Notion[] = [
     question: { text: "Pourquoi une clé d’accès résiste-t-elle à un faux site ?", options: ["Son code change toutes les trente secondes, comme un TOTP", "Elle est envoyée au site dans un canal chiffré par TLS", "Elle est trop longue pour être devinée ou retenue", "Sa signature n’est valable que pour l’adresse du vrai site"], answer: 3, why: "Le navigateur lie l’adresse réelle à la signature. Ailleurs, elle ne vaut rien." },
     links: [{ to: "codes-uniques", why: "La génération précédente." }, { to: "biometrie", why: "Le geste local qui débloque la clé." }],
     front: "Pourquoi une clé d’accès résiste-t-elle à l’hameçonnage ?",
-    sources: [NIST_B, { name: "W3C, WebAuthn", url: "https://www.w3.org/TR/webauthn-3/" }],
   },
   {
     id: "session", room: "sas", name: "La gestion de session", en: "Session management",
@@ -182,7 +171,6 @@ export const NOTIONS_A: Notion[] = [
     question: { text: "Un pirate copie le cookie d’une session ouverte avec une clé physique. Que peut-il faire ?", options: ["Rien, car il lui manque la clé physique", "Ouvrir de nouvelles sessions quand il le souhaite", "Agir comme la victime tant que la session vit", "Extraire la clé privée à partir du cookie"], answer: 2, why: "La preuve a déjà été donnée. Le jeton suffit, d’où l’intérêt d’une durée courte." },
     links: [{ to: "sso", why: "Une session unique ouvre plusieurs portes : elle vaut plus cher." }, { to: "attaques-identite", why: "Le vol de jeton en fait partie." }],
     front: "Que doit-on faire d’une session, de l’ouverture à la fermeture ?",
-    sources: [NIST_B],
   },
   {
     id: "sso", room: "billetterie", name: "L’authentification unique", en: "Single sign-on (SSO)",
@@ -201,7 +189,6 @@ export const NOTIONS_A: Notion[] = [
     question: { text: "La direction veut le SSO. Quelle mesure l’accompagne en priorité ?", options: ["Plusieurs facteurs à la connexion unique", "Un mot de passe différent par application", "Un second annuaire en lecture seule", "Un changement de mot de passe chaque mois"], answer: 0, why: "La porte unique concentre le risque : c’est elle qu’on renforce." },
     links: [{ to: "kerberos", why: "Le SSO à l’intérieur de l’immeuble." }, { to: "saml", why: "Le SSO vers les partenaires." }],
     front: "Quel est le gain du SSO, et quel est son risque ?",
-    sources: [NIST_C],
   },
   {
     id: "kerberos", room: "billetterie", name: "Kerberos", en: "Kerberos",
@@ -222,7 +209,6 @@ export const NOTIONS_A: Notion[] = [
     question: { text: "Que présente le client au TGS pour obtenir un ticket de service ?", options: ["Son mot de passe", "Un certificat X.509", "Une assertion SAML", "Son TGT"], answer: 3, why: "Le TGT prouve que l’accueil (AS) l’a déjà reconnu." },
     links: [{ to: "sso", why: "Kerberos est une façon de faire du SSO en interne." }, { to: "attaques-identite", why: "Golden ticket, Kerberoasting." }, { to: "annuaire", why: "Où vivent les comptes." }],
     front: "Dans quel ordre circulent les tickets Kerberos ?",
-    sources: [{ name: "RFC 4120", url: "https://www.rfc-editor.org/rfc/rfc4120" }],
   },
   {
     id: "saml", room: "billetterie", name: "SAML et la fédération", en: "SAML, federated identity",
@@ -242,7 +228,6 @@ export const NOTIONS_A: Notion[] = [
     question: { text: "Dans un échange SAML, qui signe l’assertion ?", options: ["Le navigateur", "Le fournisseur d’identité", "Le fournisseur de service", "L’autorité de certification"], answer: 1, why: "C’est lui qui a vérifié la personne, donc lui qui atteste." },
     links: [{ to: "oauth-oidc", why: "L’autre famille, pour le web et le mobile." }, { to: "modes-federation", why: "Où placer le fournisseur d’identité ?" }],
     front: "Dans SAML, qui fait quoi entre IdP et SP ?",
-    sources: [NIST_C, { name: "OASIS, SAML 2.0", url: "https://docs.oasis-open.org/security/saml/v2.0/" }],
   },
   {
     id: "oauth-oidc", room: "billetterie", name: "OAuth 2.0 et OpenID Connect", en: "OAuth 2.0, OIDC",
@@ -262,7 +247,6 @@ export const NOTIONS_A: Notion[] = [
     question: { text: "Une application mobile veut un bouton « se connecter avec ». Quel protocole convient ?", options: ["OpenID Connect", "OAuth 2.0 seul", "RADIUS", "LDAP"], answer: 0, why: "OpenID Connect ajoute à OAuth le jeton d’identité qui dit qui est la personne." },
     links: [{ to: "saml", why: "Même idée, plus ancienne, fréquente en entreprise." }, { to: "session", why: "Un jeton se protège comme une session." }],
     front: "OAuth et OpenID Connect : lequel autorise, lequel authentifie ?",
-    sources: [{ name: "RFC 6749 (OAuth 2.0)", url: "https://www.rfc-editor.org/rfc/rfc6749" }, { name: "OpenID Connect Core", url: "https://openid.net/specs/openid-connect-core-1_0.html" }],
   },
   {
     id: "modes-federation", room: "billetterie", name: "Sur place, dans le cloud ou les deux", en: "On-premises, cloud, hybrid identity",
@@ -281,7 +265,6 @@ export const NOTIONS_A: Notion[] = [
     question: { text: "Vous confiez les identités à un prestataire cloud. Que reste-t-il à votre charge ?", options: ["Les correctifs des serveurs du prestataire", "La disponibilité de sa plateforme", "Les règles d’accès et la revue des droits", "Plus rien : la responsabilité est transférée"], answer: 2, why: "La responsabilité est partagée : les droits restent les vôtres." },
     links: [{ to: "saml", why: "Le langage commun avec le prestataire." }, { to: "sso", why: "Le service rendu aux utilisateurs." }],
     front: "Où placer son fournisseur d’identité, et que faut-il surveiller ?",
-    sources: [NIST_C],
   },
   {
     id: "radius-tacacs", room: "billetterie", name: "RADIUS et TACACS+", en: "RADIUS, TACACS+",
@@ -300,6 +283,5 @@ export const NOTIONS_A: Notion[] = [
     question: { text: "Vous voulez autoriser certaines commandes seulement sur les routeurs. Que choisissez-vous ?", options: ["RADIUS", "TACACS+", "Kerberos", "LDAPS"], answer: 1, why: "TACACS+ sépare l’autorisation et la vérifie commande par commande." },
     links: [{ to: "iaaa", why: "Ces protocoles portent les trois A." }, { to: "elevation", why: "L’administration des équipements est un accès privilégié." }],
     front: "RADIUS ou TACACS+ : lequel, et pourquoi ?",
-    sources: [{ name: "RFC 2865 (RADIUS)", url: "https://www.rfc-editor.org/rfc/rfc2865" }, { name: "RFC 8907 (TACACS+)", url: "https://www.rfc-editor.org/rfc/rfc8907" }],
   },
 ];

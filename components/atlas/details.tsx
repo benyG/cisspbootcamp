@@ -1,0 +1,18 @@
+import type { Details } from "@/lib/atlas/types";
+
+/** The technical level of a notion: how it works, a real artefact read line by line, where to read further. */
+export function DetailsView({ points, specimen, further }: Details) {
+  return (
+    <div className="at-details">
+      <ol className="at-points">{points.map((p) => <li key={p.title}><h3>{p.title}</h3><p>{p.text}</p></li>)}</ol>
+      <figure className="at-specimen">
+        <figcaption>{specimen.title}</figcaption>
+        <dl>{specimen.lines.map((l) => <div key={l.code}><dt><code>{l.code}</code></dt><dd>{l.note}</dd></div>)}</dl>
+      </figure>
+      <div className="at-further">
+        <h3>Pour creuser</h3>
+        <ul>{further.map((f) => <li key={f.url}><a href={f.url} rel="noopener" target="_blank">{f.name}<span className="sr-only"> (nouvel onglet)</span></a><p>{f.why}</p></li>)}</ul>
+      </div>
+    </div>
+  );
+}

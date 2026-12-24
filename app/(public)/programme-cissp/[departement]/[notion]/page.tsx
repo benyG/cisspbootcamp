@@ -5,7 +5,9 @@ import { notFound } from "next/navigation";
 import { RoomScene } from "@/components/atlas/art";
 import { Cover, HideSwitch, MarkButtons, Quiz } from "@/components/atlas/controls";
 import { Crumbs } from "@/components/atlas/crumbs";
+import { DetailsView } from "@/components/atlas/details";
 import { DiagramView } from "@/components/atlas/diagrams";
+import { IllustrationView } from "@/components/atlas/widgets";
 import { DEPARTMENTS, department, departmentPath, notion, notionPath, notions, rooms } from "@/lib/atlas";
 import { NOINDEX, TITLE_MAX, cisspMeta } from "@/lib/seo";
 
@@ -24,6 +26,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 }
 
 const HOW: Record<string, string> = { exchange: "L’échange, étape par étape", flow: "Le déroulement", compare: "La comparaison", crossover: "Réglez le lecteur", matrix: "Le tableau des droits", decision: "Essayez vous-même" };
+
+const SHOW = { stage: "Comment ça se passe", factors: "Essayez vous-même", strength: "Combien de temps pour le deviner ?" };
 
 export default async function NotionPage({ params }: { params: Params }) {
   const { departement, notion: id } = await params;
@@ -45,6 +49,7 @@ export default async function NotionPage({ params }: { params: Params }) {
       </header>
       <div className="at-tools"><HideSwitch /><MarkButtons id={n.id} /></div>
 
+      {n.illustration && <section className="at-block at-how"><h2>{SHOW[n.illustration.kind]}</h2><IllustrationView illustration={n.illustration} /></section>}
       <section className="at-block at-how"><h2>{HOW[n.diagram.kind]}</h2><DiagramView diagram={n.diagram} base={departmentPath(d.id)} /></section>
 
       <div className="at-three">
@@ -53,12 +58,13 @@ export default async function NotionPage({ params }: { params: Params }) {
         <section className="at-reflex"><h2>Le réflexe d’examen</h2><p><Cover>{n.reflex}</Cover></p></section>
       </div>
 
+      <section className="at-block at-deep"><h2>Allons dans les détails</h2><DetailsView {...n.details} /></section>
+
       <section className="at-block"><h2>À vous de décider</h2><Quiz {...n.question} /></section>
 
       <section className="at-block">
         <h2>Les notions voisines</h2>
         <ul className="at-links">{n.links.map((l) => <li key={l.to}><Link href={notionPath(d.id, l.to)}>{notion(d.id, l.to)!.name}</Link><p>{l.why}</p></li>)}</ul>
-        <p className="at-source">Pour vérifier&nbsp;: {n.sources.map((s, i) => <span key={s.name}>{i > 0 && ", "}{s.url ? <a href={s.url} rel="noopener" target="_blank">{s.name}</a> : s.name}</span>)}.</p>
       </section>
 
       <nav className="at-next" aria-label="Notions précédente et suivante">

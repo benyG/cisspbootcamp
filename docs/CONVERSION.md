@@ -301,6 +301,14 @@ que comme argument secondaire, jamais à la place de l'analyse de profil.
 - Suivi par personne et par domaine dans la page et dans la fiche lead.
   Pas de classe ExamBoot : le lien sans compte suffit.
 
+### Test et examen par domaine (API v1, 23/12/2026)
+- Page de chaque domaine du programme CISSP : « Démarrer un test » (corrigé)
+  et « Simuler un examen » (8 min, sans correction), toujours 5 questions.
+  `POST /api/examboot/domaine` crée le test pour un destinataire inventé,
+  sans e-mail : le visiteur reste anonyme et le lien s'ouvre sans compte.
+- Ces scores restent à part (`programme-…` dans `practice_tests`) : ils
+  n'entrent ni dans la fiche lead, ni dans les moyennes publiées.
+
 ## 9. Parcours après l'analyse (brainstorm du 24/09/2026)
 
 Décidé avec Ben le 24/09 :

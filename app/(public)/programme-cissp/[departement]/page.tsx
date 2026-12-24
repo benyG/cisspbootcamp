@@ -5,7 +5,9 @@ import { notFound } from "next/navigation";
 import { OfficeScene, RoomScene } from "@/components/atlas/art";
 import { ByOutline, MarkDot, OutlineSwitch, Progress } from "@/components/atlas/controls";
 import { Crumbs } from "@/components/atlas/crumbs";
+import { DomainTest } from "@/components/examboot/DomainTest";
 import { DEPARTMENTS, JOURNEYS, department, departmentPath, journeyPath, notionPath, notions, rooms } from "@/lib/atlas";
+import { examBootEnabled } from "@/lib/examboot/client";
 import { NOINDEX, cisspMeta } from "@/lib/seo";
 
 type Params = Promise<{ departement: string }>;
@@ -29,6 +31,7 @@ export default async function DepartmentPage({ params }: { params: Params }) {
   if (!d) notFound();
   const list = notions(d.id);
   const stories = JOURNEYS.filter((j) => j.steps.some((s) => s.department === d.id));
+  const ask = examBootEnabled() && <DomainTest domain={d.number} />;
   return (
     <>
       <Crumbs path={[{ name: d.office, href: departmentPath(d.id) }]} />
@@ -49,6 +52,7 @@ export default async function DepartmentPage({ params }: { params: Params }) {
             <Progress ids={list.map((n) => n.id)} />
             <Link href={`${departmentPath(d.id)}/reviser`} className="at-tool at-strong">Réviser avec les cartes</Link>
             <Link href={`${departmentPath(d.id)}/pense-bete`} className="at-tool">Pense-bête à imprimer</Link>
+            {ask}
           </div>
           <h2 className="at-plan-title">Le plan de l’étage</h2>
           <ol className="at-plan">
@@ -64,6 +68,7 @@ export default async function DepartmentPage({ params }: { params: Params }) {
           </ol>
         </>
       ) : <p className="at-soon">Ce bureau est encore fermé. Voici déjà ce qu’on y traite et ce qu’il doit aux autres.</p>}
+      {!d.open && ask && <div className="at-tools">{ask}</div>}
 
       <div className="at-two">
         <section className="at-block">

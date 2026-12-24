@@ -1,11 +1,6 @@
-import type { Notion } from "./types";
+import type { NotionText } from "./types";
 
-const NIST_ABAC = { name: "NIST SP 800-162", url: "https://csrc.nist.gov/pubs/sp/800/162/upd2/final" };
-const NIST_ZT = { name: "NIST SP 800-207", url: "https://csrc.nist.gov/pubs/sp/800/207/final" };
-const NIST_53 = { name: "NIST SP 800-53, famille AC", url: "https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final" };
-const NIST_B = { name: "NIST SP 800-63B-4", url: "https://pages.nist.gov/800-63-4/sp800-63b.html" };
-
-export const NOTIONS_B: Notion[] = [
+export const NOTIONS_B: NotionText[] = [
   {
     id: "moindre-privilege", room: "controle", name: "Moindre privilège et besoin d’en connaître", en: "Least privilege, need to know",
     objective: "5.4", alias: ["least privilege", "need to know", "séparation des tâches", "separation of duties", "SoD", "PoLP"],
@@ -22,7 +17,6 @@ export const NOTIONS_B: Notion[] = [
     question: { text: "Une même employée crée les fournisseurs et valide leurs paiements. Que faites-vous d’abord ?", options: ["Exiger une clé physique à chacune de ses connexions", "Relire ses paiements une fois par an", "Lui faire signer la charte de sécurité", "Confier chaque tâche à une personne différente"], answer: 3, why: "Seule, elle peut inventer un fournisseur et le payer. Séparer les tâches ferme cette voie." },
     links: [{ to: "revue-acces", why: "Le contrôle qui vérifie que ce principe tient dans le temps." }, { to: "elevation", why: "Comment donner plus, mais pas longtemps." }],
     front: "Moindre privilège et besoin d’en connaître : quelle différence ?",
-    sources: [NIST_53],
   },
   {
     id: "matrice", room: "controle", name: "La matrice d’accès", en: "Access control matrix, ACL, capabilities",
@@ -36,7 +30,6 @@ export const NOTIONS_B: Notion[] = [
     question: { text: "Un dossier porte la liste des personnes qui peuvent l’ouvrir. De quoi s’agit-il ?", options: ["Une table de capacités", "Une étiquette de sensibilité", "Une liste de contrôle d’accès", "Une matrice de séparation des tâches"], answer: 2, why: "La liste est attachée à l’objet : c’est une colonne de la matrice." },
     links: [{ to: "dac", why: "Le modèle qui s’appuie le plus sur les listes d’accès." }],
     front: "ACL et capability : laquelle suit l’objet ?",
-    sources: [NIST_53],
   },
   {
     id: "dac", room: "controle", name: "Contrôle discrétionnaire", en: "Discretionary access control (DAC)",
@@ -50,7 +43,6 @@ export const NOTIONS_B: Notion[] = [
     question: { text: "Dans quel modèle un utilisateur peut-il partager lui-même son fichier ?", options: ["DAC", "MAC", "RBAC", "RuBAC"], answer: 0, why: "Le propriétaire a la main sur la liste d’accès." },
     links: [{ to: "mac", why: "L’inverse : personne ne décide à la place du système." }, { to: "matrice", why: "La liste d’accès vue de près." }],
     front: "Qui décide dans le modèle DAC ?",
-    sources: [NIST_53],
   },
   {
     id: "mac", room: "controle", name: "Contrôle obligatoire", en: "Mandatory access control (MAC)",
@@ -64,7 +56,6 @@ export const NOTIONS_B: Notion[] = [
     question: { text: "Une analyste habilitée « Secret » n’arrive pas à ouvrir un document « Secret ». Quelle est la cause la plus probable ?", options: ["Son habilitation est inférieure au niveau du document", "Le propriétaire ne l’a pas ajoutée à sa liste", "Son rôle n’a pas été mis à jour", "Il lui manque le besoin d’en connaître"], answer: 3, why: "Son niveau suffit, puisqu’il égale celui du document. En MAC, il faut aussi la bonne catégorie. Une liste tenue par le propriétaire, c’est du DAC." },
     links: [{ to: "dac", why: "Le modèle opposé." }, { to: "moindre-privilege", why: "Le besoin d’en connaître, expliqué." }],
     front: "Que compare le modèle MAC ?",
-    sources: [NIST_53],
   },
   {
     id: "rbac", room: "controle", name: "Contrôle par rôles", en: "Role-based access control (RBAC)",
@@ -78,7 +69,6 @@ export const NOTIONS_B: Notion[] = [
     question: { text: "Une entreprise embauche cinquante agents aux mêmes fonctions chaque mois. Quel modèle simplifie le plus ?", options: ["DAC", "RBAC", "MAC", "ABAC"], answer: 1, why: "On règle le rôle une fois. Chaque arrivant le reçoit." },
     links: [{ to: "roles-transition", why: "Définir un bon rôle, et en changer." }, { to: "abac", why: "Quand le rôle ne suffit plus." }],
     front: "Dans le RBAC, à quoi attache-t-on les droits ?",
-    sources: [NIST_53],
   },
   {
     id: "rubac", room: "controle", name: "Contrôle par règles", en: "Rule-based access control (RuBAC)",
@@ -92,7 +82,6 @@ export const NOTIONS_B: Notion[] = [
     question: { text: "Un pare-feu bloque tout trafic entrant sur un port, d’où qu’il vienne. Quel modèle illustre-t-il ?", options: ["Par règles", "Par rôles", "Discrétionnaire", "Par attributs"], answer: 0, why: "La même règle vaut pour tous, sans regarder l’identité." },
     links: [{ to: "rbac", why: "Le faux jumeau." }, { to: "abac", why: "Des règles, mais qui regardent les attributs." }],
     front: "Quel modèle applique la même règle à tout le monde ?",
-    sources: [NIST_53],
   },
   {
     id: "abac", room: "controle", name: "Contrôle par attributs", en: "Attribute-based access control (ABAC)",
@@ -106,7 +95,6 @@ export const NOTIONS_B: Notion[] = [
     question: { text: "« Les médecins lisent les dossiers de leur région, depuis un poste géré, aux heures d’ouverture. » Quel modèle ?", options: ["DAC", "MAC", "ABAC", "RBAC seul"], answer: 2, why: "Quatre attributs sont combinés : fonction, région, appareil, heure." },
     links: [{ to: "pdp-pep", why: "Qui calcule la décision, qui l’applique." }, { to: "radac", why: "Le pas suivant : le risque du moment." }],
     front: "Quels attributs l’ABAC peut-il combiner ?",
-    sources: [NIST_ABAC],
   },
   {
     id: "radac", room: "controle", name: "Contrôle adaptatif au risque", en: "Risk-adaptable access control (RAdAC)",
@@ -120,7 +108,6 @@ export const NOTIONS_B: Notion[] = [
     question: { text: "Un employé se connecte depuis un nouveau pays. Le système exige une clé physique au lieu du seul mot de passe. Qu’est-ce ?", options: ["Un contrôle fondé sur les rôles", "Un contrôle adaptatif au risque", "Un contrôle d’accès obligatoire", "Une fédération d’identités entre pays"], answer: 1, why: "L’exigence monte avec le risque estimé." },
     links: [{ to: "abac", why: "Il en reprend les attributs." }, { to: "facteurs", why: "La preuve supplémentaire." }],
     front: "Quelles sont les trois réponses possibles d’un contrôle adaptatif ?",
-    sources: [{ name: "NIST, glossaire : RAdAC", url: "https://csrc.nist.gov/glossary/term/risk_adaptive_adaptable_access_control" }],
   },
   {
     id: "pdp-pep", room: "controle", name: "Celui qui décide, celui qui applique", en: "Policy decision point, policy enforcement point",
@@ -139,7 +126,6 @@ export const NOTIONS_B: Notion[] = [
     question: { text: "Dans une architecture de confiance zéro, quel composant coupe réellement la connexion ?", options: ["Le point de décision (PDP)", "L’annuaire des identités", "L’outil de corrélation (SIEM)", "Le point d’application (PEP)"], answer: 3, why: "Le PDP décide. Le PEP, placé sur le chemin, ouvre ou ferme." },
     links: [{ to: "abac", why: "La politique que le PDP évalue." }, { to: "radac", why: "Le risque peut entrer dans la décision." }],
     front: "PDP et PEP : lequel décide, lequel applique ?",
-    sources: [NIST_ZT],
   },
   {
     id: "cycle-de-vie", room: "mouvements", name: "Arrivée, mutation, départ", en: "Provisioning lifecycle: joiner, mover, leaver",
@@ -159,7 +145,6 @@ export const NOTIONS_B: Notion[] = [
     question: { text: "Un administrateur est licencié ce matin. Quand couper ses accès ?", options: ["À la fin de son préavis", "Après la remise du matériel", "Au moment où on le lui annonce", "À la prochaine revue des comptes"], answer: 2, why: "Entre l’annonce et la coupure, il garde le pouvoir de nuire." },
     links: [{ to: "revue-acces", why: "Rattrape ce que le processus a laissé passer." }, { to: "roles-transition", why: "Le moment le plus oublié : la mutation." }],
     front: "Que faire du compte au départ d’un employé, et quand ?",
-    sources: [NIST_53],
   },
   {
     id: "revue-acces", room: "mouvements", name: "La revue des accès", en: "Account access review",
@@ -179,7 +164,6 @@ export const NOTIONS_B: Notion[] = [
     question: { text: "Après dix ans et quatre postes, une employée voit presque tout. Comment nomme-t-on ce problème ?", options: ["Accumulation de privilèges", "Élévation de privilèges", "Usurpation d’identité", "Violation de la séparation des tâches"], answer: 0, why: "Les droits se sont ajoutés sans jamais être retirés. L’élévation, elle, est un acte." },
     links: [{ to: "cycle-de-vie", why: "La source des droits à revoir." }, { to: "moindre-privilege", why: "Le principe que la revue fait respecter." }],
     front: "Quel problème la revue des accès corrige-t-elle ?",
-    sources: [NIST_53],
   },
   {
     id: "roles-transition", room: "mouvements", name: "Définir un rôle et en changer", en: "Role definition and transition",
@@ -199,7 +183,6 @@ export const NOTIONS_B: Notion[] = [
     question: { text: "Un employé passe des achats à la comptabilité. Quelle est la première précaution ?", options: ["Ajouter ses droits de comptabilité", "Lui créer un second compte", "Attendre la prochaine revue des accès", "Retirer ses droits d’achat"], answer: 3, why: "Garder les deux permettrait de commander et de payer : un conflit de tâches." },
     links: [{ to: "rbac", why: "Le modèle qui porte ces rôles." }, { to: "moindre-privilege", why: "La séparation des tâches." }],
     front: "Que fait-on en premier lors d’une mutation ?",
-    sources: [NIST_53],
   },
   {
     id: "elevation", room: "mouvements", name: "Les accès à privilèges", en: "Privileged access management, privilege escalation",
@@ -219,7 +202,6 @@ export const NOTIONS_B: Notion[] = [
     question: { text: "Comment réduire au mieux le risque lié aux comptes d’administration ?", options: ["Un compte partagé, dont le mot de passe change chaque mois", "Une élévation temporaire, approuvée et tracée", "Des droits permanents, encadrés par une charte signée", "Un compte nominatif, administrateur en permanence"], answer: 1, why: "Elle réduit la durée d’exposition et garde l’imputabilité." },
     links: [{ to: "juste-a-temps", why: "Le même principe, automatisé." }, { to: "gestion-secrets", why: "Où dort la clé générale." }],
     front: "Comment donne-t-on un droit d’administration ?",
-    sources: [NIST_53],
   },
   {
     id: "juste-a-temps", room: "mouvements", name: "L’accès juste à temps", en: "Just-in-time (JIT) access",
@@ -238,7 +220,6 @@ export const NOTIONS_B: Notion[] = [
     question: { text: "Quel est le premier bénéfice d’un accès juste à temps ?", options: ["Une fenêtre d’attaque plus courte", "Une authentification plus forte", "Moins de demandes à approuver", "La fin des revues d’accès"], answer: 0, why: "Un droit qui n’existe pas ne peut pas être volé." },
     links: [{ to: "elevation", why: "Son usage le plus courant." }, { to: "saml", why: "La création de compte à la volée, chez un partenaire." }],
     front: "Qu’apporte l’accès juste à temps ?",
-    sources: [NIST_ZT],
   },
   {
     id: "comptes-service", room: "mouvements", name: "Les comptes de service", en: "Service accounts management",
@@ -258,7 +239,6 @@ export const NOTIONS_B: Notion[] = [
     question: { text: "Le mot de passe d’un compte de service est écrit dans le code source. Quelle est la meilleure correction ?", options: ["Le chiffrer dans le code source", "Le déplacer dans un fichier de configuration", "Le placer dans un coffre et le renouveler", "L’allonger et limiter l’accès au dépôt"], answer: 2, why: "Il faut le sortir du code, et le changer : l’ancien est considéré comme connu. Le chiffrer sur place déplace le problème vers la clé." },
     links: [{ to: "gestion-secrets", why: "Le coffre qui change le secret." }, { to: "attaques-identite", why: "Le Kerberoasting vise ces comptes." }],
     front: "Quelles règles pour un compte de service ?",
-    sources: [NIST_53],
   },
   {
     id: "acces-locaux", room: "loge", name: "L’accès aux locaux", en: "Physical access control",
@@ -277,7 +257,6 @@ export const NOTIONS_B: Notion[] = [
     question: { text: "Un intrus entre juste derrière une employée qui ne l’a pas vu. Quelle mesure l’évite le mieux ?", options: ["Une caméra à l’entrée", "Un sas à une personne", "Un lecteur de badge plus récent", "Un registre des visiteurs"], answer: 1, why: "La caméra constate. Le sas empêche." },
     links: [{ to: "biometrie", why: "Le réglage du lecteur à la porte." }, { to: "cycle-de-vie", why: "Un départ rend aussi le badge." }],
     front: "Tailgating et piggybacking : quelle nuance ?",
-    sources: [{ name: "NIST SP 800-53, famille PE", url: "https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final" }],
   },
   {
     id: "gestion-secrets", room: "loge", name: "Le coffre à secrets", en: "Credential management, password vault",
@@ -296,7 +275,6 @@ export const NOTIONS_B: Notion[] = [
     question: { text: "Quel est l’avantage d’un coffre qui ouvre la session à la place de l’administrateur ?", options: ["La session devient plus rapide à ouvrir", "Le mot de passe n’a plus besoin de changer", "Les journaux du serveur deviennent inutiles", "Le secret n’est jamais dévoilé"], answer: 3, why: "Ce que l’on n’a pas vu ne se note pas, ne se répète pas et ne se vole pas." },
     links: [{ to: "elevation", why: "Le coffre sert d’abord aux comptes puissants." }, { to: "comptes-service", why: "Et aux programmes." }],
     front: "Que fait un coffre à secrets après chaque usage ?",
-    sources: [NIST_53],
   },
   {
     id: "attaques-identite", room: "loge", name: "Les attaques contre les identités", en: "Credential attacks",
@@ -319,6 +297,5 @@ export const NOTIONS_B: Notion[] = [
     question: { text: "L’enquête montre qu’un même mot de passe courant a été essayé une fois sur chacun des 900 comptes. Quelle attaque ?", options: ["Force brute sur un compte", "Bourrage d’identifiants volés (credential stuffing)", "Pulvérisation de mots de passe", "Rejeu d’un hachage (pass-the-hash)"], answer: 2, why: "Un mot de passe, beaucoup de comptes : c’est fait pour éviter le verrouillage. Le bourrage, lui, essaie des paires volées ailleurs." },
     links: [{ to: "cles-acces", why: "La parade la plus large." }, { to: "kerberos", why: "Pour comprendre les attaques sur les tickets." }, { to: "comptes-service", why: "Des cibles fréquentes." }],
     front: "Comment reconnaître une pulvérisation de mots de passe ?",
-    sources: [NIST_B, { name: "MITRE ATT&CK, Credential Access", url: "https://attack.mitre.org/tactics/TA0006/" }],
   },
 ];

@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 import { ACCESS_ROOMS } from "@/lib/atlas/access-a";
 import { type Request, MODEL_ORDER, decide } from "@/lib/atlas/decision";
 import { ATLAS_PATH, DEPARTMENTS, JOURNEYS, STAKEHOLDERS, department, notion, notionHome, notions, rooms, searchEntries } from "@/lib/atlas";
+import { STAGE_H, STAGE_W, stateAt } from "@/components/atlas/stage";
+import { guessTime } from "@/components/atlas/widgets";
 import { search } from "@/lib/atlas/search";
+import type { Frame, StageItem } from "@/lib/atlas/types";
 import { pageGroup } from "@/lib/ga4/shared";
 import { isPublicPath } from "@/lib/public-address";
 
@@ -41,7 +44,6 @@ describe("les notions", () => {
     expect(d.objectives.some((o) => o.code === n.objective), n.objective).toBe(true);
     for (const text of [n.name, n.en, n.short, n.scene, n.trap.belief, n.trap.truth, n.reflex, n.front, n.question.text, n.question.why]) expect(text.trim()).not.toBe("");
     expect(n.keep.length).toBeGreaterThanOrEqual(3);
-    expect(n.sources.length).toBeGreaterThan(0);
     expect(n.question.options).toHaveLength(4);
     expect(unique(n.question.options)).toBe(true);
     expect(n.question.options[n.question.answer]).toBeDefined();
@@ -57,6 +59,55 @@ describe("les notions", () => {
   it("la bonne réponse n'est pas repérable à sa longueur", () => {
     const longest = all.filter(({ n }) => n.question.options.every((o, i) => i === n.question.answer || o.length < n.question.options[n.question.answer].length)).length;
     expect(longest / all.length).toBeLessThan(0.5);
+  });
+});
+
+describe("les détails techniques", () => {
+  it.each(all.map(({ n }) => [n.id, n.details] as const))("%s : le fonctionnement, un objet réel, deux ou trois lectures", (_, details) => {
+    expect(details.points.length).toBeGreaterThanOrEqual(4);
+    for (const p of details.points) { expect(p.title.trim()).not.toBe(""); expect(p.text.length, p.title).toBeLessThan(420); }
+    expect(details.specimen.lines.length).toBeGreaterThanOrEqual(4);
+    expect(unique(details.specimen.lines.map((l) => l.code))).toBe(true);
+    for (const l of details.specimen.lines) expect(l.note.trim(), l.code).not.toBe("");
+    expect(details.further.length).toBeGreaterThanOrEqual(2);
+    expect(details.further.length).toBeLessThanOrEqual(3);
+    for (const f of details.further) { expect(new URL(f.url).protocol, f.name).toBe("https:"); expect(f.why.trim()).not.toBe(""); }
+  });
+  it("un code cité garde ses espaces d'origine", () => {
+    for (const { n } of all) for (const l of n.details.specimen.lines) expect(l.code).not.toContain("\u00a0");
+  });
+});
+
+describe("ce qui bouge", () => {
+  const stages: [string, StageItem[], Pick<Frame, "set" | "wires">[]][] = all.flatMap(({ n }) => [
+    ...(n.illustration?.kind === "stage" ? n.illustration.cases.map((c): [string, StageItem[], Frame[]] => [`${n.id} / ${c.name}`, c.items, c.frames]) : []),
+    ...(n.diagram.kind === "flow" && n.diagram.stage ? [[n.id, n.diagram.stage.items, n.diagram.stage.frames] as [string, StageItem[], Pick<Frame, "set" | "wires">[]]] : []),
+  ]);
+  it.each(all.map(({ n }) => [n.id, n] as const))("%s ne se contente pas d'un tableau", (_, n) => {
+    if (n.diagram.kind === "compare") expect(n.illustration).toBeDefined();
+    if (n.diagram.kind === "flow") expect(n.diagram.stage?.frames).toHaveLength(n.diagram.steps.length);
+  });
+  it.each(stages)("%s : tout ce qui bouge existe et reste en scène", (_, items, frames) => {
+    const ids = items.map((i) => i.id);
+    expect(unique(ids)).toBe(true);
+    for (const f of frames) {
+      for (const id of Object.keys(f.set ?? {})) expect(ids).toContain(id);
+      for (const w of f.wires ?? []) expect(ids).toEqual(expect.arrayContaining([w.from, w.to]));
+    }
+    frames.forEach((f, step) => {
+      const now = stateAt(items, frames, step);
+      for (const i of now) {
+        if (i.say) expect(i.say.length, i.say).toBeLessThanOrEqual(24);
+        if (i.say) expect(i.hidden, `${i.id} parle sans être là`).toBeFalsy();
+        const leaves = i.prop === "person" && (i.x < 0 || i.x > STAGE_W);
+        if (!i.hidden && !leaves) { expect(i.x).toBeGreaterThanOrEqual(14); expect(i.x).toBeLessThanOrEqual(STAGE_W - 14); expect(i.y).toBeLessThanOrEqual(STAGE_H); }
+      }
+      for (const w of f.wires ?? []) for (const id of [w.from, w.to]) expect(now.find((i) => i.id === id)!.hidden, `étape ${step + 1}, fil vers ${id}`).toBeFalsy();
+    });
+  });
+  it("le temps pour deviner suit la longueur", () => {
+    expect(guessTime(26 ** 4, 1e11)).toBe("moins d’une seconde");
+    expect(guessTime(26 ** 15, 1e11)).toBe("266 ans");
   });
 });
 
