@@ -5,7 +5,6 @@ import Link from "next/link";
 import { PilotageHeader } from "@/components/admin/PilotageHeader";
 
 import { PilotSection } from "../pilote/section";
-import { SeeAlso } from "@/components/admin/SeeAlso";
 import { PORTRAIT_MAX_BYTES, NAME_MAX } from "@/lib/agents/profiles";
 import { loadProfiles } from "@/lib/agents/profiles-server";
 import { AGENTS, AGENT_IDS, teamActivity } from "@/lib/agents/registry";
@@ -52,7 +51,6 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
   return (
     <main className="mx-auto w-full max-w-4xl flex-1 px-5 py-8">
       <PilotageHeader current="team" />
-      <SeeAlso links={[{ href: "/admin/mcp", label: "Prise MCP" }]} className="mt-3" />
       <p className="mt-2 text-sm text-muted">Cinq agents IA se partagent le pilotage. Chacun a son métier, ses outils, ses limites et sa skill à importer dans Claude ou ChatGPT. Le prénom et le visage que vous leur donnez ne servent qu’ici : ni les prospects ni les participants ne les voient.</p>
       {ok && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{ok}</p>}
       {erreur && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-900">{erreur}</p>}
