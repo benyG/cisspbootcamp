@@ -7,11 +7,13 @@ import { describe, expect, it } from "vitest";
 
 import { ACCESS_ROOMS } from "@/lib/atlas/access-a";
 import { type Request, MODEL_ORDER, decide } from "@/lib/atlas/decision";
-import { ATLAS_PATH, DEPARTMENTS, JOURNEYS, STAKEHOLDERS, department, neighbour, notionHome, notions, outline, rooms, searchEntries } from "@/lib/atlas";
+import { ATLAS_PATH, DEPARTMENTS, JOURNEYS, LABS, STAKEHOLDERS, department, neighbour, notionHome, notions, outline, rooms, searchEntries } from "@/lib/atlas";
 import { OUTLINE } from "@/lib/atlas/outline";
 import { RoomScene } from "@/components/atlas/art";
 import { STAGE_H, STAGE_W, crowded, stateAt } from "@/lib/atlas/stage-check";
 import { guessTime } from "@/components/atlas/illustration";
+import { LabLink } from "@/components/atlas/lab";
+import { labUrl } from "@/lib/atlas/labs";
 import { search } from "@/lib/atlas/search";
 import type { Frame, StageItem } from "@/lib/atlas/types";
 import { pageGroup } from "@/lib/ga4/shared";
@@ -106,6 +108,24 @@ describe("les détails techniques", () => {
   });
   it("un code cité garde ses espaces d'origine", () => {
     for (const { n } of all) for (const l of n.details.specimen.lines) expect(l.code).not.toContain("\u00a0");
+  });
+});
+
+describe("les exercices CTF Factory", () => {
+  const list = Object.entries(LABS);
+  it("les 60 liens validés mènent chacun à une notion écrite", () => {
+    expect(list).toHaveLength(60);
+    expect(list.map(([id]) => id).filter((id) => !all.some((x) => path(x) === id))).toEqual([]);
+    expect(unique(list.map(([, lab]) => lab.does))).toBe(true);
+  });
+  it.each(list)("%s : la bonne leçon, avec le prix et la langue annoncés", (_, lab) => {
+    const url = new URL(labUrl(lab));
+    expect(url.origin + url.pathname).toBe("https://ctffactory.com/set-language");
+    expect(url.searchParams.get("return_to")).toMatch(/^\/learn\/[A-Z]{3}\/card\/[A-Z]{2,3}-K?\d+\?utm_source=cisspbootcamp&/);
+    const html = renderToStaticMarkup(createElement(LabLink, { lab }));
+    expect(html).toContain({ free: "Compte gratuit", learner: "payant", read: "Sans compte" }[lab.access]);
+    expect(html).toContain(lab.access === "read" ? "Lire la leçon sur CTFFactory" : "Générer un lab pratique sur CTFFactory");
+    expect(html).toContain(lab.french ? "leçon en français" : "leçon en anglais");
   });
 });
 

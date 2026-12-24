@@ -8,7 +8,8 @@ import { Crumbs } from "@/components/atlas/crumbs";
 import { DetailsView } from "@/components/atlas/details";
 import { DiagramView } from "@/components/atlas/diagrams";
 import { IllustrationView } from "@/components/atlas/illustration";
-import { DEPARTMENTS, department, departmentPath, neighbour, notion, notionPath, notions, rooms } from "@/lib/atlas";
+import { LabLink } from "@/components/atlas/lab";
+import { DEPARTMENTS, LABS, department, departmentPath, neighbour, notion, notionPath, notions, rooms } from "@/lib/atlas";
 import { NOINDEX, TITLE_MAX, cisspMeta } from "@/lib/seo";
 
 type Params = Promise<{ departement: string; notion: string }>;
@@ -34,6 +35,7 @@ export default async function NotionPage({ params }: { params: Params }) {
   const d = department(departement), n = notion(departement, id);
   if (!d || !n) notFound();
   const list = notions(d.id), at = list.indexOf(n), before = list[at - 1], after = list[at + 1];
+  const lab = LABS[`${d.id}/${n.id}`];
   const room = rooms(d.id).find((r) => r.id === n.room)!;
   return (
     <article>
@@ -66,6 +68,8 @@ export default async function NotionPage({ params }: { params: Params }) {
         <h2>Les notions voisines</h2>
         <ul className="at-links">{n.links.map((l) => { const next = neighbour(d.id, l.to); return next && <li key={l.to}><Link href={next.href}>{next.notion.name}</Link>{next.department && <small>{next.department.office}</small>}<p>{l.why}</p></li>; })}</ul>
       </section>
+
+      {lab && <LabLink lab={lab} />}
 
       <nav className="at-next" aria-label="Notions précédente et suivante">
         {before ? <Link href={notionPath(d.id, before.id)}><small>Avant</small>{before.name}</Link> : <span />}

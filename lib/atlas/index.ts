@@ -28,6 +28,7 @@ import { ROOMS as EVALUATION } from "./evaluation/rooms";
 import { ROOMS as OPERATIONS } from "./operations/rooms";
 import { ROOMS as LOGICIEL } from "./logiciel/rooms";
 import { JOURNEYS as JOURNEYS_RAW } from "./journeys";
+import { LABS as LABS_RAW } from "./labs";
 import { OUTLINE } from "./outline";
 import { DEPARTMENTS as DEPARTMENTS_RAW, STAKEHOLDERS as STAKEHOLDERS_RAW } from "./office";
 import { plain, type SearchEntry } from "./search";
@@ -65,6 +66,7 @@ const FLOORS: Record<string, Floor> = fr({
 export const DEPARTMENTS: Department[] = fr(DEPARTMENTS_RAW).map((d) => ({ ...d, open: FLOORS[d.id].notions.length > 0 }));
 export const STAKEHOLDERS = fr(STAKEHOLDERS_RAW);
 export const JOURNEYS = fr(JOURNEYS_RAW);
+export const LABS = fr(LABS_RAW);
 
 export const department = (id: string): Department | undefined => DEPARTMENTS.find((d) => d.id === id);
 export const rooms = (id: string): Room[] => FLOORS[id]?.rooms ?? [];

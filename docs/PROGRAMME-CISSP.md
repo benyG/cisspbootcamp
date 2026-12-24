@@ -36,6 +36,19 @@ Chaque notion a cette partie, juste avant « À vous de décider » :
 2. `specimen` : un objet réel lu ligne par ligne (une commande, un jeton, une ligne de journal). Un `code` s'affiche tel quel. Noms et adresses inventés : `tamarin.example`.
 3. `further` : deux ou trois lectures, avec la raison d'y aller. Ouvrir chaque adresse avant de publier.
 
+## Relier une notion à un exercice CTF Factory
+
+Les liens sont dans `lib/atlas/labs.ts`, une ligne par notion. Ben a validé les 60 premiers le 24 décembre 2026.
+
+1. Choisir une leçon sur ctffactory.com/learn et l'ouvrir : le lab doit faire pratiquer la notion, pas seulement porter un nom proche.
+2. Écrire la ligne : `free` si le lab s'ouvre avec un compte gratuit (web et investigation), `learner` s'il demande le forfait Apprenant, `read` si seule la leçon convient.
+3. Entourer de `french(...)` si le texte de la leçon est en français.
+4. Changer le nombre attendu dans `tests/atlas.test.ts`, puis lancer `pnpm vitest run tests/atlas.test.ts -t "CTF Factory"`.
+
+Le bouton se place tout seul en fin de page, sous « Pour aller techniquement plus loin ». Il dit « Générer un lab pratique sur CTFFactory », ou « Lire la leçon sur CTFFactory » quand il n'y a pas de lab.
+
+Sans exercice adapté, ne rien écrire : la page n'affiche rien.
+
 ## Animer une notion
 
 Chaque notion a une illustration qui bouge, même quand elle a un tableau de comparaison. Dans `<lot>-stages.ts` :
@@ -103,7 +116,7 @@ Ajouter une entrée dans `lib/atlas/journeys.ts`. Chaque étape nomme un bureau,
 
 Tous les six mois, et avant chaque ouverture au public :
 
-1. Ouvrir toutes les références.
+1. Ouvrir toutes les références et les 60 leçons CTF Factory (`lib/atlas/labs.ts`), et vérifier que le compte requis n'a pas changé.
 2. Revoir les textes de loi et les délais de déclaration : HIPAA, SEC, New York (NYDFS), CIRCIA aux États-Unis ; LPRPDE et Loi 25 au Canada.
 3. Revoir les versions citées (ATT&CK, OWASP, CVSS, ASVS, CSF, guides du NIST) et les règles d'essai des hébergeurs cloud.
 
