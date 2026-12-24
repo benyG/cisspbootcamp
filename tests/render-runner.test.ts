@@ -73,6 +73,8 @@ describe("the machine of a job", () => {
     for (const kind of ["animation", "assembly"] as const) execFileSync("bash", ["-n"], { input: machineScript(kind) });
     expect(machineScript("animation")).toContain("google-chrome");
     expect(machineScript("assembly")).not.toContain("google-chrome");
+    // Without it the machine draws ✓ and ◆ as empty boxes (24/12).
+    expect(machineScript("animation")).toContain("fonts-dejavu-core");
   });
 
   it("stops at the first tool that fails and reports it as the JSON the app expects", () => {
