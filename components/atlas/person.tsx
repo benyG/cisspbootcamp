@@ -3,6 +3,8 @@
  * the still rooms (art.tsx) and the animated scenes (stage.tsx).
  */
 
+import type { Who } from "@/lib/atlas/types";
+
 export const INK = "#071a33";
 export const INK2 = "#14324f";
 export const GREEN = "#0f8e73";
@@ -21,6 +23,28 @@ export const SKIN = ["#8d5a3b", "#5f3b26", "#c98f68", "#f0c9a4", "#75482e"];
 type Hair = "short" | "afro" | "bun" | "scarf" | "long" | "bald" | "cap" | "hood";
 type Pose = "stand" | "sit" | "walk" | "point" | "hold";
 export type PersonProps = { x: number; y: number; s?: number; skin?: number; top?: string; bottom?: string; hair?: Hair; hairColor?: string; pose?: Pose; flip?: boolean; headset?: boolean; badge?: boolean; className?: string };
+
+export const PEOPLE: Record<Who, Omit<PersonProps, "x" | "y">> = {
+  awa: { skin: 0, top: AMBER, hair: "afro", badge: true },
+  idriss: { skin: 1, top: GREEN, hair: "short", badge: true },
+  sena: { skin: 2, top: CORAL, hair: "bun", hairColor: "#2a1a12" },
+  mariam: { skin: 0, top: INK2, hair: "scarf", hairColor: BRIGHT, badge: true },
+  guard: { skin: 1, top: INK2, hair: "cap", hairColor: INK, badge: true },
+  admin: { skin: 4, top: "#46688c", hair: "bald", badge: true },
+  visitor: { skin: 3, top: STEEL, hair: "short", hairColor: "#6d3d1f" },
+  courier: { skin: 3, top: WOOD2, hair: "cap", hairColor: AMBER },
+  nadege: { skin: 1, top: INK2, hair: "scarf", hairColor: AMBER },
+  samuel: { skin: 4, top: INK2, hair: "short", badge: true },
+  lina: { skin: 3, top: INK2, hair: "long", hairColor: "#b5652b", badge: true },
+  koffi: { skin: 1, top: GREEN, hair: "short", hairColor: INK },
+  oumar: { skin: 0, top: PALE, bottom: "#46688c", hair: "bald", badge: true },
+  fatou: { skin: 0, top: CORAL, hair: "scarf", hairColor: GREEN, badge: true },
+  theo: { skin: 4, top: GREEN, hair: "short", badge: true },
+  auditor: { skin: 2, top: "#51657a", hair: "long", hairColor: "#3a2116" },
+  member: { skin: 1, top: BRIGHT, hair: "short", hairColor: "#8b8b8b" },
+  police: { skin: 4, top: INK2, bottom: INK2, hair: "cap", hairColor: INK, badge: true },
+  thief: { skin: 3, top: "#51657a", bottom: INK, hair: "hood", hairColor: "#51657a" },
+};
 
 /** One person, feet at (x, y), about 74 units tall. */
 export function Person({ x, y, s = 1, skin = 0, top = GREEN, bottom = INK, hair = "short", hairColor = "#1d1512", pose = "stand", flip = false, headset = false, badge = false, className }: PersonProps) {

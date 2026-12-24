@@ -3,10 +3,10 @@
 import { type ReactNode, useState } from "react";
 
 import { STAGE_H, STAGE_W, bubble, stateAt } from "@/lib/atlas/stage-check";
-import type { Frame, StageCase, StageItem, Who } from "@/lib/atlas/types";
+import type { Frame, StageCase, StageItem } from "@/lib/atlas/types";
 
 import { Cover } from "./controls";
-import { AMBER, BRIGHT, CORAL, GREEN, INK, INK2, PALE, Person, type PersonProps, SOFT, STEEL, WHITE, WOOD, WOOD2 } from "./person";
+import { AMBER, BRIGHT, CORAL, GREEN, INK, INK2, PALE, PEOPLE, Person, SOFT, STEEL, WHITE, WOOD, WOOD2 } from "./person";
 import { Player, useFirstSight, usePlayer } from "./player";
 import { MORE_PROPS } from "./props";
 
@@ -15,28 +15,6 @@ import { MORE_PROPS } from "./props";
  * one stands and in which state. The browser glides from one to the next.
  * Content only (lib/atlas/*-stages.ts); nothing here knows what is told.
  */
-
-const PEOPLE: Record<Who, Omit<PersonProps, "x" | "y">> = {
-  awa: { skin: 0, top: AMBER, hair: "afro", badge: true },
-  idriss: { skin: 1, top: GREEN, hair: "short", badge: true },
-  sena: { skin: 2, top: CORAL, hair: "bun", hairColor: "#2a1a12" },
-  mariam: { skin: 0, top: INK2, hair: "scarf", hairColor: BRIGHT, badge: true },
-  guard: { skin: 1, top: INK2, hair: "cap", hairColor: INK, badge: true },
-  admin: { skin: 4, top: "#46688c", hair: "bald", badge: true },
-  visitor: { skin: 3, top: STEEL, hair: "short", hairColor: "#6d3d1f" },
-  courier: { skin: 3, top: WOOD2, hair: "cap", hairColor: AMBER },
-  nadege: { skin: 1, top: INK2, hair: "scarf", hairColor: AMBER },
-  samuel: { skin: 4, top: INK2, hair: "short", badge: true },
-  lina: { skin: 3, top: INK2, hair: "long", hairColor: "#b5652b", badge: true },
-  koffi: { skin: 1, top: GREEN, hair: "short", hairColor: INK },
-  oumar: { skin: 0, top: PALE, bottom: "#46688c", hair: "bald", badge: true },
-  fatou: { skin: 0, top: CORAL, hair: "scarf", hairColor: GREEN, badge: true },
-  theo: { skin: 4, top: GREEN, hair: "short", badge: true },
-  auditor: { skin: 2, top: "#51657a", hair: "long", hairColor: "#3a2116" },
-  member: { skin: 1, top: BRIGHT, hair: "short", hairColor: "#8b8b8b" },
-  police: { skin: 4, top: INK2, bottom: INK2, hair: "cap", hairColor: INK, badge: true },
-  thief: { skin: 3, top: "#51657a", bottom: INK, hair: "hood", hairColor: "#51657a" },
-};
 
 type Draw = (state: string | undefined, item: StageItem) => ReactNode;
 const line = { fill: "none", stroke: INK, strokeWidth: 2.5, strokeLinecap: "round", strokeLinejoin: "round" } as const;

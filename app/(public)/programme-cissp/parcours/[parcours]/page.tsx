@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { Awa } from "@/components/atlas/art";
+import { Walker } from "@/components/atlas/art";
 import { Crumbs } from "@/components/atlas/crumbs";
 import { JourneyView } from "@/components/atlas/journey";
 import { DEPARTMENTS, JOURNEYS, department, journey, journeyPath, notion, notionHome, notionPath } from "@/lib/atlas";
@@ -29,7 +29,7 @@ export default async function JourneyPage({ params }: { params: Params }) {
     <>
       <Crumbs path={[{ name: "Histoire", href: journeyPath(j.id) }]} />
       <header className="at-head"><h1>{j.name}</h1><p>{j.intro}</p></header>
-      <JourneyView steps={steps} plan={DEPARTMENTS.map(({ id, number, office }) => ({ id, number, office }))} walker={<Awa />} lesson={j.lesson} />
+      <JourneyView steps={steps} plan={DEPARTMENTS.map(({ id, number, office }) => ({ id, number, office }))} walker={<Walker who={j.who} />} lesson={j.lesson} />
     </>
   );
 }

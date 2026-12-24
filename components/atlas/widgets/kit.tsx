@@ -36,12 +36,12 @@ export function Sorter({ bins, cards, ask }: { bins: { id: string; name: string 
   const [pick, setPick] = useState<string | null>(null);
   const [good, setGood] = useState(0);
   const card = cards[at];
-  if (!card) return <div className="at-sorter"><p className="at-card">{good} sur {cards.length} du premier coup.</p><button type="button" className="at-tool" onClick={() => { setAt(0); setGood(0); setPick(null); }}>Recommencer</button></div>;
+  if (!card) return <div className="at-sorter"><p className="at-sort-card">{good} sur {cards.length} du premier coup.</p><button type="button" className="at-tool" onClick={() => { setAt(0); setGood(0); setPick(null); }}>Recommencer</button></div>;
   const right = pick === card.bin;
   return (
     <div className="at-sorter">
       <p className="at-hint">{ask} <span>{at + 1} / {cards.length}</span></p>
-      <p className="at-card">{card.text}</p>
+      <p className="at-sort-card">{card.text}</p>
       <div className="at-bins" role="group" aria-label={ask}>{bins.map((b) => <button key={b.id} type="button" disabled={right} data-state={pick && b.id === pick ? (right ? "ok" : "bad") : undefined} onClick={() => { if (b.id === card.bin && pick === null) setGood(good + 1); setPick(b.id); }}>{b.name}</button>)}</div>
       {pick && <p className="at-read" data-tone={right ? undefined : "bad"} aria-live="polite">{right ? card.why : "Pas tout à fait. Regardez ce qui compte vraiment dans cette phrase, et essayez encore."}</p>}
       {right && <button type="button" className="at-tool at-strong" onClick={() => { setAt(at + 1); setPick(null); }}>{at + 1 < cards.length ? "Suivante" : "Voir le résultat"}</button>}

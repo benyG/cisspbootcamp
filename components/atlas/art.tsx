@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 
+import type { Who } from "@/lib/atlas/types";
+
 import { FLOOR_ROOMS } from "./floors";
-import { AMBER, BRIGHT, CORAL, GREEN, INK, INK2, PALE, Person, type PersonProps, SKIN, SOFT, STEEL, WHITE, WOOD, WOOD2 } from "./person";
+import { AMBER, BRIGHT, CORAL, GREEN, INK, INK2, PALE, PEOPLE, Person, type PersonProps, SKIN, SOFT, STEEL, WHITE, WOOD, WOOD2 } from "./person";
 import { Desk, Plant, Shell } from "./set";
 
 /**
@@ -245,7 +247,7 @@ export function Figure({ id }: { id: string }) {
   );
 }
 
-/** The hero of the journey, alone. */
-export function Awa() {
-  return <svg viewBox="-22 -88 44 92" className="at-awa" aria-hidden focusable="false"><Person x={0} y={0} skin={0} top={GREEN} hair="afro" pose="walk" badge /></svg>;
+/** The hero of a story, alone. */
+export function Walker({ who }: { who: Who }) {
+  return <svg viewBox="-22 -88 44 92" className="at-awa" aria-hidden focusable="false"><Person x={0} y={0} {...PEOPLE[who]} pose="walk" /></svg>;
 }

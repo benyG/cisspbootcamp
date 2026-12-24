@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { Awa, Figure, OfficeScene, Roof } from "@/components/atlas/art";
+import { Walker, Figure, OfficeScene, Roof } from "@/components/atlas/art";
 import { Building } from "@/components/atlas/building";
 import { ByOutline, OutlineSwitch } from "@/components/atlas/controls";
 import { Crumbs } from "@/components/atlas/crumbs";
@@ -34,7 +34,7 @@ export default function AtlasPage() {
         <OutlineSwitch />
       </header>
 
-      <Building offices={offices} roof={<Roof name={COMPANY} />} lift={<Awa />} />
+      <Building offices={offices} roof={<Roof name={COMPANY} />} lift={<Walker who="awa" />} />
 
       <section className="at-block" id="qui-est-qui">
         <h2>Qui décide, qui applique, qui répond ?</h2>
@@ -45,7 +45,7 @@ export default function AtlasPage() {
       <section className="at-block">
         <h2>Suivre une histoire</h2>
         {JOURNEYS.map((j) => (
-          <Link key={j.id} href={journeyPath(j.id)} className="at-story"><Awa /><span><strong>{j.name}</strong><small>{j.intro}</small></span><em>{j.steps.length} étapes</em></Link>
+          <Link key={j.id} href={journeyPath(j.id)} className="at-story"><Walker who={j.who} /><span><strong>{j.name}</strong><small>{j.intro}</small></span><em>{j.steps.length} étapes</em></Link>
         ))}
       </section>
 

@@ -155,7 +155,8 @@ export type JourneyStep = {
 export type Journey = {
   id: string;
   name: string;
-  who: string;
+  /** Who walks through the building. */
+  who: Who;
   intro: string;
   steps: JourneyStep[];
   lesson: string;

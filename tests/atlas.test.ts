@@ -130,7 +130,7 @@ describe("les histoires et la recherche", () => {
   it("chaque étape a un bureau et des notions qui existent", () => {
     for (const j of JOURNEYS) for (const s of j.steps) {
       expect(department(s.department), s.title).toBeDefined();
-      for (const id of s.notions) expect(notionHome(id), id).toBeDefined();
+      for (const id of s.notions) expect(notionHome(id), id).not.toBeNull();
     }
   });
   it.each([["kerberos", "kerberos"], ["TGT", "kerberos"], ["mfa", "facteurs"], ["fido", "cles-acces"], ["rbac", "rbac"]])("« %s » trouve %s", (query, id) => {
