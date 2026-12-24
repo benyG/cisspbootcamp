@@ -1,5 +1,6 @@
 import { admissionClosesAt, formatCohortMonth } from "@/lib/cohorts";
 import { prisma } from "@/lib/db";
+import { NOT_PROGRAMME } from "@/lib/examboot/programme-shared";
 import { examBootEnabled } from "@/lib/examboot/client";
 import { formatUsdCents } from "@/lib/pricing";
 import { PROGRAMS, type ProgramCode } from "@/lib/programs";
@@ -69,7 +70,7 @@ export async function cohortFacts(cohortId: number, now = new Date()): Promise<C
 /** Practice test scores of the last 30 days, publishable only above the minimum sample. */
 export async function recentTestStats(threshold: number, now = new Date()): Promise<{ done: number; stats: TestStats | null }> {
   const rows = await prisma.practiceTest.findMany({
-    where: { status: "completed", percent: { not: null }, finishedAt: { gte: new Date(now.getTime() - 30 * DAY) } },
+    where: { ...NOT_PROGRAMME, status: "completed", percent: { not: null }, finishedAt: { gte: new Date(now.getTime() - 30 * DAY) } },
     select: { percent: true },
     take: 5000,
   });
@@ -288,7 +289,7 @@ export async function audienceInsights(now = new Date(), kind: MarketingKind = "
     prisma.lead.findMany({ where: { goals: { not: null }, createdAt: { gte: since } }, orderBy: { createdAt: "desc" }, take: 60, select: { goals: true } }),
     prisma.funnelEvent.groupBy({ by: ["label"], where: { name: "faq_open", createdAt: { gte: since }, label: { not: null } }, _count: { _all: true }, orderBy: { _count: { label: "desc" } }, take: 8 }),
     prisma.lead.groupBy({ by: ["readiness"], where: { createdAt: { gte: since }, readiness: { not: null } }, _count: { _all: true } }),
-    prisma.practiceTest.findMany({ where: { status: "completed", percent: { not: null }, finishedAt: { gte: since } }, select: { percent: true }, take: 2000 }),
+    prisma.practiceTest.findMany({ where: { ...NOT_PROGRAMME, status: "completed", percent: { not: null }, finishedAt: { gte: since } }, select: { percent: true }, take: 2000 }),
     prisma.lead.groupBy({ by: ["country"], where: { createdAt: { gte: since } }, _count: { _all: true }, orderBy: { _count: { country: "desc" } }, take: 6 }),
   ]);
   const words = goals.map((g) => anonymize(g.goals ?? "")).filter((t) => t.length >= 12);

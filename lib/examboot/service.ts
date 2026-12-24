@@ -1,5 +1,8 @@
 import { prisma } from "@/lib/db";
-import { EXAMBOOT_QUESTIONS, createTest, examBootEnabled, fetchResults } from "@/lib/examboot/client";
+import { EXAMBOOT_QUESTIONS, type TestResults, createTest, examBootEnabled, fetchResults } from "@/lib/examboot/client";
+import { parseRecipient } from "@/lib/evaluations";
+import { NOT_PROGRAMME, isProgramme } from "@/lib/examboot/programme-shared";
+import { readTest } from "@/lib/examboot/v1";
 import { recordEvent } from "@/lib/tracking/server";
 
 /**
@@ -67,7 +70,7 @@ export async function sharedTest(placement: Placement, visitorId: string | null,
 /** Test for an anonymous visitor: their own, keyed on the visitor cookie, reused for a day. */
 export async function testForVisitor(input: { visitorId: string; placement: Placement; campaignCode?: string | null }, now = new Date()): Promise<TestLink> {
   const recent = await prisma.practiceTest.findFirst({
-    where: { visitorId: input.visitorId, leadId: null, placement: { not: "daily" }, createdAt: { gt: new Date(now.getTime() - REUSE_HOURS * 3_600_000) } },
+    where: { visitorId: input.visitorId, leadId: null, placement: { not: "daily" }, ...NOT_PROGRAMME, createdAt: { gt: new Date(now.getTime() - REUSE_HOURS * 3_600_000) } },
     orderBy: { createdAt: "desc" },
   });
   if (recent && recent.status === "pending") {
@@ -101,7 +104,7 @@ export async function testFor(input: { placement: Placement; leadId: number | nu
 export async function latestTestFor(input: { leadId: number | null; visitorId: string | null }, now = new Date()): Promise<(SyncedResult & { code: string; url: string; placement: string; createdAt: Date }) | null> {
   const where = input.leadId ? { leadId: input.leadId } : input.visitorId ? { visitorId: input.visitorId, leadId: null } : null;
   if (!where) return null;
-  const row = await prisma.practiceTest.findFirst({ where: { ...where, placement: { not: "daily" } }, orderBy: { createdAt: "desc" } });
+  const row = await prisma.practiceTest.findFirst({ where: { ...where, placement: { not: "daily" }, ...NOT_PROGRAMME }, orderBy: { createdAt: "desc" } });
   if (!row) return null;
   let synced: SyncedResult | null = null;
   try {
@@ -128,6 +131,13 @@ export async function syncLeadTests(leadId: number, now = new Date()): Promise<v
 
 export type SyncedResult = { status: "pending" | "completed"; nickname: string | null; percent: number | null; correct: number | null; questions: number; expired: boolean };
 
+/** A test on one domain has one recipient; its score is read in the v1 API and told like the others. */
+async function fetchDomainResult(code: string, questions: number): Promise<Pick<TestResults, "status" | "latest">> {
+  const mine = parseRecipient((await readTest(code)).recipients[0]);
+  if (mine?.status !== "completed" || mine.percent === null) return { status: "pending", latest: null };
+  return { status: "completed", latest: { nickname: "", percent: mine.percent, correct: mine.correct ?? 0, questions, finished_at: mine.completedAt?.toISOString() ?? "" } };
+}
+
 /**
  * Reads the score from ExamBoot and stores it. A shared test's "latest" is
  * whoever played last, so it is never attached to a lead; only a lead's own
@@ -142,7 +152,7 @@ export async function syncResult(code: string, now = new Date()): Promise<Synced
   }
   if (row.placement === "daily") return { status: "pending", nickname: null, percent: null, correct: null, questions: row.questions, expired };
 
-  const results = await fetchResults(code);
+  const results = isProgramme(row.placement) ? await fetchDomainResult(code, row.questions) : await fetchResults(code);
   if (results.status !== "completed" || !results.latest) {
     await prisma.practiceTest.update({ where: { id: row.id }, data: { checkedAt: now } });
     return { status: "pending", nickname: null, percent: null, correct: null, questions: row.questions, expired };
@@ -204,10 +214,11 @@ export async function leadFromTokens(input: { resultToken?: string | null; resch
  * A visitor who took the test before the analysis (from a post, typically)
  * brings the score along once they become a lead: the tests this browser
  * took anonymously are attached to the lead (Ben, 29/09). Shared tests stay
- * anonymous: their score may be someone else's.
+ * anonymous: their score may be someone else's. So do the tests on one domain
+ * (programme pages): they say nothing of the general level a lead is told about.
  */
 export async function adoptVisitorTests(visitorId: string | null, leadId: number): Promise<number> {
   if (!visitorId) return 0;
-  const { count } = await prisma.practiceTest.updateMany({ where: { visitorId, leadId: null, placement: { not: "daily" } }, data: { leadId } });
+  const { count } = await prisma.practiceTest.updateMany({ where: { visitorId, leadId: null, placement: { not: "daily" }, ...NOT_PROGRAMME }, data: { leadId } });
   return count;
 }

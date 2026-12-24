@@ -12,6 +12,7 @@ import robots from "@/app/robots";
 import sitemap from "@/app/sitemap";
 import { GET as iaRobots } from "@/app/api/ia/robots/route";
 import { GET as iaSitemap } from "@/app/api/ia/sitemap/route";
+import { DEPARTMENTS, notionPath, notions } from "@/lib/atlas";
 import { CISSP_HOME_DESCRIPTION, CISSP_HOME_TITLE, DESCRIPTION_MAX, TITLE_MAX, cisspMeta, courseLd, faqLd, iaMeta, jsonLdScript } from "@/lib/seo";
 
 const APP = resolve(__dirname, "..", "app", "(public)");
@@ -21,10 +22,11 @@ function pageFile(path: string, ia = false): string | null {
   const base = ia ? resolve(APP, "ia") : APP;
   const direct = resolve(base, ...parts, "page.tsx");
   if (existsSync(direct)) return direct;
-  for (const param of ["[code]", "[slug]"]) {
+  for (const param of ["[code]", "[slug]", "[departement]", "[parcours]"]) {
     const dynamic = resolve(base, ...parts.slice(0, -1), param, "page.tsx");
     if (existsSync(dynamic)) return dynamic;
   }
+  if (parts[0] === "programme-cissp" && parts.length === 3) return resolve(base, "programme-cissp", "[departement]", "[notion]", "page.tsx");
   return null;
 }
 
@@ -105,6 +107,17 @@ describe("sitemaps et robots.txt", () => {
     expect(urls).toContain(`${base}/scanner`);
     expect(urls).toContain(`${base}/blog`);
     expect(urls).toContain(`${base}/blog/combien-coute-le-cissp`);
+  });
+
+  it("CISSP : le programme est listé en entier, après les articles, sans ses doublons", async () => {
+    const paths = (await sitemap()).map((e) => new URL(e.url).pathname);
+    const programme = paths.filter((p) => p.startsWith("/programme-cissp"));
+    for (const d of DEPARTMENTS) for (const n of notions(d.id)) expect(programme).toContain(notionPath(d.id, n.id));
+    // The SEO audit reads the first 60 addresses: the articles must come before the notions.
+    expect(paths.indexOf("/programme-cissp")).toBeGreaterThan(paths.indexOf("/blog/combien-coute-le-cissp"));
+    // Revision cards and summary sheets repeat the notions: not listed, and hidden from Google.
+    expect(programme.filter((p) => /\/(reviser|pense-bete)$/.test(p))).toEqual([]);
+    for (const page of ["reviser", "pense-bete"]) expect(readFileSync(resolve(APP, "programme-cissp", "[departement]", page, "page.tsx"), "utf8")).toMatch(/robots: NOINDEX/);
   });
 
   it("Bâtisseur IA : chaque adresse existe, n'est ni bloquée ni en noindex", async () => {

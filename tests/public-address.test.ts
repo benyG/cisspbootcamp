@@ -15,7 +15,7 @@ import { SERVICE_CODES } from "@/lib/services";
 
 const ORIGIN = "https://www.example.test";
 /** Dynamic segments whose value is published, not personal. Any other one is taken for a secret. */
-const PUBLISHED = ["/blog/[slug]", "/ia/blog/[slug]", "/conseil/[code]"];
+const PUBLISHED = ["/blog/[slug]", "/ia/blog/[slug]", "/conseil/[code]", "/programme-cissp/[departement]", "/programme-cissp/[departement]/[notion]", "/programme-cissp/[departement]/reviser", "/programme-cissp/[departement]/pense-bete", "/programme-cissp/parcours/[parcours]"];
 /** The shapes our tokens, references and ids take (lib/tokens.ts, lib/registration.ts). */
 const SECRETS = ["Zx9_kQ-2bTn7Yw4LmR8sVd1HfJ6pGc3XaE5uNoKiBqM", "CB-7K3M-9QXZ", "0b1c2d3e4f5a", "12"];
 
@@ -48,7 +48,7 @@ describe("les routes du dépôt", () => {
 
   it("les autres pages publiques sont déclarées", () => {
     const open = routes.filter((r) => r.kind === "page" && !secret.includes(r));
-    const missing = open.filter((r) => !isPublicPath(fill(r.path, r.path.includes("[code]") ? SERVICE_CODES[0] : "un-article"))).map((r) => r.path);
+    const missing = open.filter((r) => !isPublicPath(fill(r.path.replace("[departement]", "acces"), r.path.includes("[code]") ? SERVICE_CODES[0] : "un-article"))).map((r) => r.path);
     expect(missing).toEqual([]);
     for (const code of SERVICE_CODES) expect(isPublicPath(`/conseil/${code}`), code).toBe(true);
   });
