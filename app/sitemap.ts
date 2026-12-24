@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 
+import { ATLAS_PATH, DEPARTMENTS, JOURNEYS, departmentPath, journeyPath, notionPath, notions } from "@/lib/atlas";
 import { blogPath } from "@/lib/blog";
 import { sitemapEntries } from "@/lib/blog-server";
 import { env } from "@/lib/env";
@@ -26,5 +27,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}${blogPath("cissp")}`, changeFrequency: "weekly", priority: 0.7 },
     ...articles.map((a) => ({ url: `${base}${blogPath("cissp", a.slug)}`, lastModified: a.updatedAt, changeFrequency: "monthly" as const, priority: 0.6 })),
     { url: `${base}/confidentialite`, changeFrequency: "yearly", priority: 0.1 },
+    // Last: the SEO audit reads the first 60 addresses (lib/blog-seo-server.ts), and the articles must stay among them.
+    ...[ATLAS_PATH, ...DEPARTMENTS.map((d) => departmentPath(d.id)), ...JOURNEYS.map((j) => journeyPath(j.id))].map((path) => ({ url: `${base}${path}`, changeFrequency: "monthly" as const, priority: 0.6 })),
+    ...DEPARTMENTS.flatMap((d) => notions(d.id).map((n) => ({ url: `${base}${notionPath(d.id, n.id)}`, changeFrequency: "monthly" as const, priority: 0.4 }))),
   ];
 }

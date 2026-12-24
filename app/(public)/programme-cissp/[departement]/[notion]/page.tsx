@@ -10,7 +10,7 @@ import { DiagramView } from "@/components/atlas/diagrams";
 import { IllustrationView } from "@/components/atlas/illustration";
 import { LabLink } from "@/components/atlas/lab";
 import { DEPARTMENTS, LABS, department, departmentPath, neighbour, notion, notionPath, notions, rooms } from "@/lib/atlas";
-import { NOINDEX, TITLE_MAX, cisspMeta } from "@/lib/seo";
+import { TITLE_MAX, cisspMeta } from "@/lib/seo";
 
 type Params = Promise<{ departement: string; notion: string }>;
 
@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const n = notion(departement, id);
   if (!n) return {};
   const long = `${n.name} : l’essentiel pour le CISSP`;
-  return { ...cisspMeta({ title: long.length <= TITLE_MAX ? long : n.name, description: n.short, path: notionPath(departement, id) }), robots: NOINDEX };
+  return cisspMeta({ title: long.length <= TITLE_MAX ? long : n.name, description: n.short, path: notionPath(departement, id) });
 }
 
 const HOW: Record<string, string> = { exchange: "L’échange, étape par étape", flow: "Le déroulement", compare: "La comparaison", crossover: "Réglez le lecteur", matrix: "Le tableau des droits", decision: "Essayez vous-même" };

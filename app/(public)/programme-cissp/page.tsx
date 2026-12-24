@@ -6,18 +6,14 @@ import { Building } from "@/components/atlas/building";
 import { Crumbs } from "@/components/atlas/crumbs";
 import { People } from "@/components/atlas/people";
 import { ATLAS_PATH, COMPANY, DEPARTMENTS, JOURNEYS, OUTLINE_DATE, OUTLINE_SOURCE, STAKEHOLDERS, byNumber, department, departmentPath, journeyPath, notions, outline } from "@/lib/atlas";
-import { NOINDEX, cisspMeta } from "@/lib/seo";
+import { cisspMeta } from "@/lib/seo";
 
-/** Hidden from search engines until the eight departments are written. */
-export const metadata: Metadata = {
-  ...cisspMeta({
-    title: "Le programme CISSP en schéma : les 8 domaines illustrés",
-    description: "Les 8 domaines du CISSP dessinés comme une entreprise : entrez dans un bureau, ouvrez une notion, révisez. En français, gratuit, sans compte.",
-    path: ATLAS_PATH,
-    shareTitle: "Le CISSP, vu comme une entreprise",
-  }),
-  robots: NOINDEX,
-};
+export const metadata: Metadata = cisspMeta({
+  title: "Le programme CISSP en schéma : les 8 domaines illustrés",
+  description: "Les 8 domaines du CISSP dessinés comme une entreprise : entrez dans un bureau, ouvrez une notion, révisez. En français, gratuit, sans compte.",
+  path: ATLAS_PATH,
+  shareTitle: "Le CISSP, vu comme une entreprise",
+});
 
 export const revalidate = 3600;
 

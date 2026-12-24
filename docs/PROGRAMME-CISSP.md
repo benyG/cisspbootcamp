@@ -119,13 +119,13 @@ Tous les six mois, et avant chaque ouverture au public :
 2. Revoir les textes de loi et les délais de déclaration : HIPAA, SEC, New York (NYDFS), CIRCIA aux États-Unis ; LPRPDE et Loi 25 au Canada.
 3. Revoir les versions citées (ATT&CK, OWASP, CVSS, ASVS, CSF, guides du NIST) et les règles d'essai des hébergeurs cloud.
 
-## Mettre la page en ligne pour le public
+## Ce que Google voit
 
-Elle est cachée des moteurs de recherche et aucun lien n'y mène. Pour l'ouvrir, après l'accord de Ben :
+- Le programme, les domaines, les histoires et les notions sont ouverts à Google. Une notion ajoutée rejoint seule le plan du site (`app/sitemap.ts`).
+- Les cartes de révision et les pense-bêtes répètent les notions : ils restent hors de Google (`robots: NOINDEX`).
+- Le site mène au programme depuis l'accueil, sous « Les 8 domaines du CISSP », et depuis le pied de page (`components/landing/sections.tsx`).
 
-1. Retirer `robots: NOINDEX` des pages de `app/(public)/programme-cissp/`.
-2. Ajouter les adresses dans `app/sitemap.ts`.
-3. Ajouter un lien depuis la page d'accueil.
+Pour cacher à nouveau une page, lui remettre `robots: NOINDEX` et la retirer de `app/sitemap.ts`.
 
 ## Suivre le plan d'examen d'ISC2
 

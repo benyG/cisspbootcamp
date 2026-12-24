@@ -5,7 +5,7 @@ import { Walker } from "@/components/atlas/art";
 import { Crumbs } from "@/components/atlas/crumbs";
 import { JourneyView } from "@/components/atlas/journey";
 import { DEPARTMENTS, JOURNEYS, department, journey, journeyPath, notion, notionHome, notionPath } from "@/lib/atlas";
-import { NOINDEX, cisspMeta } from "@/lib/seo";
+import { cisspMeta } from "@/lib/seo";
 
 type Params = Promise<{ parcours: string }>;
 
@@ -15,7 +15,7 @@ export const generateStaticParams = () => JOURNEYS.map((j) => ({ parcours: j.id 
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const j = journey((await params).parcours);
-  return j ? { ...cisspMeta({ title: j.name, description: `${j.intro} Une histoire pour relier les domaines du CISSP.`, path: journeyPath(j.id) }), robots: NOINDEX } : {};
+  return j ? cisspMeta({ title: j.name, description: `${j.intro} Une histoire pour relier les domaines du CISSP.`, path: journeyPath(j.id) }) : {};
 }
 
 export default async function JourneyPage({ params }: { params: Params }) {

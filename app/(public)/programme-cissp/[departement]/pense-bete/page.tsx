@@ -13,6 +13,7 @@ export const revalidate = 3600;
 export const dynamicParams = false;
 export const generateStaticParams = () => DEPARTMENTS.filter((d) => d.open).map((d) => ({ departement: d.id }));
 
+/** The same text as the notions, in another shape: useful to a reader, a duplicate to Google (NOINDEX). */
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const d = department((await params).departement);
   return d ? { ...cisspMeta({ title: `Pense-bête CISSP : domaine ${d.number}`, description: `L’essentiel du domaine ${d.number} du CISSP sur une fiche à imprimer : ${d.name}.`, path: `${departmentPath(d.id)}/pense-bete` }), robots: NOINDEX } : {};

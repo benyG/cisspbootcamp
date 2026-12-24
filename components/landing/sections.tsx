@@ -173,6 +173,7 @@ export function HowItWorks({ settings }: { settings: SiteSettings }) {
             })}
           </ol>
         </details>
+        <p className="mt-4 text-[.98rem] text-ink-2">Envie de voir ce qu’il y a dans chaque domaine ? <TrackLink href="/programme-cissp" label="home-programme" className="font-bold text-ink underline underline-offset-4">Visitez le programme CISSP en images</TrackLink>, gratuit et sans compte.</p>
       </div>
     </section>
   );
@@ -338,6 +339,7 @@ export function Footer({ settings }: { settings: SiteSettings }) {
       <div className={shell + " flex flex-wrap justify-between gap-x-6 gap-y-3.5"}>
         <span>{contact.legalName} · Formation en français · {coach.name}</span>
         <span className="flex flex-wrap gap-x-3">
+          <Link href="/programme-cissp" className="underline underline-offset-4">Programme CISSP</Link>
           <Link href="/demarrer" className="underline underline-offset-4">Formation CC</Link>
           <Link href="/conseil" className="underline underline-offset-4">Conseil carrière</Link>
           <Link href="/entreprises" className="underline underline-offset-4">Entreprises</Link>

@@ -8,7 +8,7 @@ import { Crumbs } from "@/components/atlas/crumbs";
 import { DomainTest } from "@/components/examboot/DomainTest";
 import { ATLAS_PATH, DEPARTMENTS, JOURNEYS, department, departmentPath, journeyPath, notionPath, notions, outline, rooms } from "@/lib/atlas";
 import { examBootEnabled } from "@/lib/examboot/client";
-import { NOINDEX, cisspMeta } from "@/lib/seo";
+import { cisspMeta } from "@/lib/seo";
 
 type Params = Promise<{ departement: string }>;
 
@@ -19,7 +19,7 @@ export const generateStaticParams = () => DEPARTMENTS.map((d) => ({ departement:
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const d = department((await params).departement);
   if (!d) return {};
-  return { ...cisspMeta({ title: `Domaine ${d.number} du CISSP : ${d.name}`, description: `${d.mission} Les objectifs du domaine ${d.number} du CISSP, expliqués en français.`.slice(0, 160), path: departmentPath(d.id) }), robots: NOINDEX };
+  return cisspMeta({ title: `Domaine ${d.number} du CISSP : ${d.name}`, description: `${d.mission} Les objectifs du domaine ${d.number} du CISSP, expliqués en français.`.slice(0, 160), path: departmentPath(d.id) });
 }
 
 /** The abbreviation the exam uses, when the English term gives one. */
