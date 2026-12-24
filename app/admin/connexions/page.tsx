@@ -1,6 +1,7 @@
 import { CalendarCheck, Plug, Share2 } from "lucide-react";
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { SeeAlso } from "@/components/admin/SeeAlso";
 import { CHECKS, type CheckResult, runCheck } from "@/lib/health/checks";
 import { readDiagnostic } from "@/lib/publishing/spg-diagnostic";
@@ -69,11 +70,11 @@ export default async function ConnectionsPage() {
           </>
         ) : <p className="mt-2">Jamais testée.</p>}
         <div className="mt-3 flex flex-wrap gap-2">
-          <form action={testSpgAction}><button className="rounded-lg bg-ink px-3 py-1.5 font-semibold text-white">Tester le raccordement</button></form>
-          {spg?.state === "connected" && <form action={spgDraftsAction}><button className="rounded-lg border border-line px-3 py-1.5 font-semibold">Déposer un brouillon de test par marque</button></form>}
+          <form action={testSpgAction}><SubmitButton className="rounded-lg bg-ink px-3 py-1.5 font-semibold text-white">Tester le raccordement</SubmitButton></form>
+          {spg?.state === "connected" && <form action={spgDraftsAction}><SubmitButton className="rounded-lg border border-line px-3 py-1.5 font-semibold">Déposer un brouillon de test par marque</SubmitButton></form>}
         </div>
       </section>
-      <SeeAlso links={[{ href: "/admin/sante", label: "Santé de toutes les intégrations" }, { href: "/admin/marketing", label: "Marketing" }]} className="mt-6" />
+      <SeeAlso links={[{ href: "/admin/marketing", label: "Marketing" }]} className="mt-6" />
     </main>
   );
 }

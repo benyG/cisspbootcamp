@@ -1,6 +1,7 @@
 import { BadgeDollarSign } from "lucide-react";
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { SeeAlso } from "@/components/admin/SeeAlso";
 import { CopyLink } from "@/components/admin/CopyLink";
 import { AD_CHANNELS, AD_DESTINATIONS, type AdVerdict, VERDICT_LABEL, adLink, adMetrics, adTotals, usdCents, verdictText } from "@/lib/ads";
@@ -44,7 +45,7 @@ export default async function AdsPage({ searchParams }: { searchParams: Promise<
     <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-8">
       <Link href="/admin" className="text-sm text-muted">← Administration</Link>
       <h1 className="mt-3 flex items-center gap-2 text-2xl font-bold"><BadgeDollarSign className="size-6 shrink-0 text-accent" aria-hidden />Pub payante</h1>
-      <SeeAlso links={[{ href: "/admin/pilotage", label: "Pilotage des cohortes" }, { href: "/admin/marketing", label: "Marketing" }, { href: "/admin/promos", label: "Codes promo" }]} className="mt-2" />
+      <SeeAlso links={[{ href: "/admin/pilotage", label: "Pilotage des cohortes" }, { href: "/admin/promos", label: "Codes promo" }]} className="mt-2" />
       <p className="mt-1 text-sm text-muted">Vous lancez la publicité dans Meta, LinkedIn ou Google. Ici : son lien suivi, ce que vous avez dépensé, et ce qu’elle rapporte. Un prospect compte pour la campagne par laquelle il est arrivé la première fois.</p>
       {ok && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{ok}</p>}
       {erreur && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{erreur}</p>}
@@ -97,11 +98,11 @@ export default async function AdsPage({ searchParams }: { searchParams: Promise<
                     <form action={updateAdSpend} className="flex items-end gap-2">
                       <input type="hidden" name="id" value={r.id} />
                       <label className="grid gap-1 text-xs"><span className="font-medium">Dépensé à ce jour (USD){r.spentUpdatedAt ? `, saisi le ${day.format(r.spentUpdatedAt)}` : ""}</span><input name="spent" inputMode="decimal" defaultValue={m.spentCents ? String(m.spentCents / 100).replace(".", ",") : ""} placeholder="0" className={input + " w-32"} /></label>
-                      <button className="rounded-lg border border-line px-3 py-2 text-sm font-semibold">Enregistrer</button>
+                      <SubmitButton className="rounded-lg border border-line px-3 py-2 text-sm font-semibold">Enregistrer</SubmitButton>
                     </form>
                     <form action={toggleAdCampaign}>
                       <input type="hidden" name="id" value={r.id} />
-                      <button className="rounded-lg px-2 py-2 text-xs text-muted underline">{r.active ? "Marquer terminée" : "Réactiver"}</button>
+                      <SubmitButton className="rounded-lg px-2 py-2 text-xs text-muted underline">{r.active ? "Marquer terminée" : "Réactiver"}</SubmitButton>
                     </form>
                   </div>
                 </li>
@@ -117,9 +118,9 @@ export default async function AdsPage({ searchParams }: { searchParams: Promise<
           <label className="col-span-2 grid gap-1"><span className="font-medium">Nom</span><input name="name" required maxLength={80} placeholder="Relance décembre, Facebook Côte d’Ivoire" className={input} /></label>
           <label className="grid gap-1"><span className="font-medium">Où</span><select name="channel" className={input}>{Object.entries(AD_CHANNELS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></label>
           <label className="grid gap-1"><span className="font-medium">Vers</span><select name="destination" className={input}>{Object.entries(AD_DESTINATIONS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></label>
-          <label className="grid gap-1"><span className="font-medium">Cohorte (facultatif)</span><select name="cohortId" defaultValue={c ?? ""} className={input}><option value="">Aucune</option>{cohorts.map((x) => <option key={x.id} value={x.id}>{PROGRAMS[x.program as ProgramCode]?.name} — {x.name}</option>)}</select></label>
+          <label className="grid gap-1"><span className="font-medium">Cohorte (facultatif)</span><select key={String(c ?? "")} name="cohortId" defaultValue={c ?? ""} className={input}><option value="">Aucune</option>{cohorts.map((x) => <option key={x.id} value={x.id}>{PROGRAMS[x.program as ProgramCode]?.name} — {x.name}</option>)}</select></label>
           <label className="grid gap-1"><span className="font-medium">Budget prévu (USD, facultatif)</span><input name="budgetUsd" type="number" min={1} className={input} /></label>
-          <div className="col-span-2 flex justify-end"><button className="rounded-lg bg-[var(--color-accent)] px-4 py-2.5 font-semibold text-white">Créer et obtenir le lien</button></div>
+          <div className="col-span-2 flex justify-end"><SubmitButton className="rounded-lg bg-[var(--color-accent)] px-4 py-2.5 font-semibold text-white">Créer et obtenir le lien</SubmitButton></div>
         </form>
       </section>
     </main>

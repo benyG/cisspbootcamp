@@ -1,6 +1,7 @@
 import { MessageSquareQuote } from "lucide-react";
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { SeeAlso } from "@/components/admin/SeeAlso";
 import { prisma } from "@/lib/db";
 
@@ -16,7 +17,7 @@ export default async function TestimonialsPage() {
     <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-8">
       <Link href="/admin" className="text-sm text-muted">← Administration</Link>
       <h1 className="mt-3 flex items-center gap-2 text-2xl font-bold"><MessageSquareQuote className="size-6 shrink-0 text-accent" aria-hidden />Témoignages</h1>
-      <SeeAlso links={[{ href: "/admin/marketing", label: "Marketing" }, { href: "/admin/parametres/site", label: "Page d'accueil" }, { href: "/admin/evaluations", label: "Évaluations" }]} className="mt-2" />
+      <SeeAlso links={[{ href: "/admin/marketing", label: "Marketing" }, { href: "/admin/evaluations", label: "Évaluations" }]} className="mt-2" />
       <p className="mt-1 text-sm text-muted">Prénom, rôle, pays : dans une communauté où tout le monde se connaît, un témoignage anonyme ne vaut rien. La section est masquée tant qu&apos;aucun n&apos;est publié.</p>
 
       <ul className="mt-6 grid gap-3">
@@ -26,8 +27,8 @@ export default async function TestimonialsPage() {
               <input type="hidden" name="id" value={t.id} />
               <Fields t={t} />
               <div className="flex items-center justify-between">
-                <button formAction={deleteTestimonial} className="text-sm text-red-700 underline">Supprimer</button>
-                <button type="submit" className={btn}>Enregistrer</button>
+                <SubmitButton formAction={deleteTestimonial} className="text-sm text-red-700 underline">Supprimer</SubmitButton>
+                <SubmitButton type="submit" className={btn}>Enregistrer</SubmitButton>
               </div>
             </form>
           </li>
@@ -38,7 +39,7 @@ export default async function TestimonialsPage() {
         <h2 className="font-semibold">Nouveau témoignage</h2>
         <form action={upsertTestimonial} className="mt-3 grid gap-2">
           <Fields />
-          <div className="flex justify-end"><button type="submit" className={btn}>Ajouter</button></div>
+          <div className="flex justify-end"><SubmitButton type="submit" className={btn}>Ajouter</SubmitButton></div>
         </form>
       </section>
     </main>

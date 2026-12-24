@@ -3,13 +3,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { AnimationEditor } from "@/components/admin/marketing/AnimationEditor";
+import { prisma } from "@/lib/db";
 import { minimaxEnabled } from "@/lib/minimax";
 import { CAMERA_MOVES } from "@/lib/marketing/motion/storyboard";
 import { animationImages, animationKit, animationResearch, expireStaleRenders, getAnimation, headlessRenderEnabled } from "@/lib/marketing/motion/server";
 
 import { addSceneImageAction, declareSpgAction, editPublicationAction, removeAnimation, updateResearchAction } from "../actions";
 import { PUBLICATION_STATE_LABEL, type Publication } from "@/lib/studio/publication";
+import { expiryNotes } from "@/lib/studio/media-retention-server";
 import { publicationOf } from "@/lib/studio/publication-server";
 import { noteLines } from "@/lib/research/research";
 import { ORIENTATION_LABEL } from "@/lib/topics/topics";
@@ -29,6 +32,8 @@ export default async function AnimationPage({ params, searchParams }: { params: 
   if (!animation) notFound();
   const kit = await animationKit(animation);
   const [images, research, publication] = await Promise.all([animationImages(animation.id), animationResearch(animation.id), publicationOf({ animationId: animation.id }) as Promise<Publication | null>]);
+  const files = animation.ready ? await prisma.marketingAnimation.findUnique({ where: { id: animation.id }, select: { blobPathname: true } }) : null;
+  const expiry = files ? (await expiryNotes())(files.blobPathname) : null;
   const missionVideo = animation.external && animation.brandVersionId === null;
 
   return (
@@ -40,6 +45,7 @@ export default async function AnimationPage({ params, searchParams }: { params: 
         {animation.postId ? ` · post n° ${animation.postId}` : ""}
         {animation.createdBy !== "admin" ? ` · commandée par ${animation.createdBy.replace(/^mcp:/, "l'agent ")}` : ""}
       </p>
+      {expiry && <p className="mt-1 text-sm">{expiry}</p>}
       {ok && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{ok}</p>}
       {erreur && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-900">{erreur}</p>}
       {publication && (
@@ -55,7 +61,7 @@ export default async function AnimationPage({ params, searchParams }: { params: 
               <textarea name="youtube" rows={4} defaultValue={publication.final.youtube} className="rounded-lg border border-line px-3 py-2 text-sm" />
               <textarea name="instagram" rows={3} defaultValue={publication.final.instagram} className="rounded-lg border border-line px-3 py-2 text-sm" />
               <textarea name="tiktok" rows={2} defaultValue={publication.final.tiktok} className="rounded-lg border border-line px-3 py-2 text-sm" />
-              <button className="w-fit rounded-lg border border-line px-4 py-2 text-sm font-semibold">Enregistrer les textes</button>
+              <SubmitButton className="w-fit rounded-lg border border-line px-4 py-2 text-sm font-semibold">Enregistrer les textes</SubmitButton>
             </form>
           )}
         </section>
@@ -64,7 +70,7 @@ export default async function AnimationPage({ params, searchParams }: { params: 
         <section className="mt-6 rounded-xl border border-line bg-white p-4">
           <h2 className="font-semibold">Remettre à {kit.signature} par la SPG</h2>
           <p className="mt-1 text-sm text-muted">La vidéo est déclarée à la passerelle de publication d’EBOS, par sa référence et son empreinte. C’est l’application de la marque qui la publie, avec l’autorisation de la direction. Rien n’est publié d’ici.</p>
-          <form action={declareSpgAction} className="mt-3"><input type="hidden" name="id" value={animation.id} /><button className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Déclarer à la SPG</button></form>
+          <form action={declareSpgAction} className="mt-3"><input type="hidden" name="id" value={animation.id} /><SubmitButton className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Déclarer à la SPG</SubmitButton></form>
         </section>
       )}
       {research && (
@@ -76,8 +82,8 @@ export default async function AnimationPage({ params, searchParams }: { params: 
             <textarea name="notes" rows={Math.min(16, research.notes.length + 2)} defaultValue={noteLines(research.notes)} className="rounded-lg border border-line px-3 py-2 font-mono text-xs" />
             <p className="text-xs text-muted">Une note par ligne : « Fait|Date|Chiffre|Citation | texte | adresse https | titre de la source ». Le scénario n’affirme rien d’autre que ces notes.</p>
             <div className="flex flex-wrap gap-2">
-              <button className="rounded-lg border border-line px-4 py-2 text-sm font-semibold">Enregistrer les notes</button>
-              <button name="rewrite" value="yes" className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Enregistrer et réécrire le scénario</button>
+              <SubmitButton className="rounded-lg border border-line px-4 py-2 text-sm font-semibold">Enregistrer les notes</SubmitButton>
+              <SubmitButton name="rewrite" value="yes" className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Enregistrer et réécrire le scénario</SubmitButton>
             </div>
           </form>
         </section>
@@ -105,11 +111,11 @@ export default async function AnimationPage({ params, searchParams }: { params: 
             <select name="move" className="rounded-lg border border-line px-2 py-1 text-sm"><option value="">Mouvement au choix du studio</option>{CAMERA_MOVES.map((m) => <option key={m} value={m}>{MOVE_LABEL[m]}</option>)}</select>
             <label className="text-sm"><input type="checkbox" name="veil" value="light" className="mr-1" />L’image porte le plan (voile léger)</label>
             <label className="text-sm sm:col-span-2"><input type="checkbox" name="cast" value="yes" className="mr-1" />C’est le personnage ou le lieu de la vidéo : première image de ses plans filmés</label>
-            <button className="w-fit rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Ajouter l’image</button>
+            <SubmitButton className="w-fit rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Ajouter l’image</SubmitButton>
           </form>
         </section>
       )}
-      <form action={removeAnimation} className="mt-8"><input type="hidden" name="id" value={animation.id} /><button className="text-sm text-red-800 underline">Supprimer cette animation</button></form>
+      <form action={removeAnimation} className="mt-8"><input type="hidden" name="id" value={animation.id} /><SubmitButton className="text-sm text-red-800 underline">Supprimer cette animation</SubmitButton></form>
     </main>
   );
 }

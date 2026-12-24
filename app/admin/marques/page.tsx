@@ -2,15 +2,19 @@ import { Download, Palette } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { SeeAlso } from "@/components/admin/SeeAlso";
+import { SwitchSetting } from "@/components/admin/Setting";
 import { budgetOf, charterFile, factLines, networksOf } from "@/lib/brands/charter";
 import { activeCharter, brandVersions, listBrands } from "@/lib/brands/server";
+import { isBuiltinBrand } from "@/lib/brand-kit/builtin";
+import { brandMediaOpen } from "@/lib/studio/brand-media";
 import { NETWORK_LABEL } from "@/lib/social/networks";
 import { brandConnections, networkConfigured } from "@/lib/social/server";
 
 import { PublishingModes } from "./PublishingModes";
 import { PublishingRegistry } from "./PublishingRegistry";
-import { activateVersionAction, connectNetworkAction, disconnectNetworkAction, importCharterAction, refuseVersionAction, saveFactsAction } from "./actions";
+import { activateVersionAction, connectNetworkAction, disconnectNetworkAction, importCharterAction, refuseVersionAction, saveFactsAction, setBrandMediaAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Marques", robots: { index: false, follow: false } };
@@ -28,13 +32,13 @@ const day = (d: Date) => d.toISOString().slice(0, 10);
 export default async function BrandsPage({ searchParams }: { searchParams: Promise<{ ok?: string; erreur?: string }> }) {
   const { ok, erreur } = await searchParams;
   const brands = await listBrands();
-  const details = await Promise.all(brands.map(async (b) => ({ versions: await brandVersions(b.brandId), charter: await activeCharter(b.brandId), connections: await brandConnections(b.brandId).catch(() => []) })));
+  const details = await Promise.all(brands.map(async (b) => ({ versions: await brandVersions(b.brandId), charter: await activeCharter(b.brandId), connections: await brandConnections(b.brandId).catch(() => []), media: await brandMediaOpen(b.brandId).catch(() => false) })));
 
   return (
     <main className="mx-auto w-full max-w-4xl flex-1 px-5 py-8">
       <Link href="/admin" className="text-sm text-muted">← Administration</Link>
       <h1 className="mt-3 flex items-center gap-2 text-2xl font-bold"><Palette className="size-6 shrink-0 text-accent" aria-hidden />Marques</h1>
-      <SeeAlso links={[{ href: "/admin/marketing/animations", label: "Studio vidéo" }, { href: "/admin/equipe", label: "Équipe IA" }]} className="mt-2" />
+      <SeeAlso links={[{ href: "/admin/equipe", label: "Équipe IA" }]} className="mt-2" />
       <p className="mt-2 text-sm text-muted">La charte de chaque marque : couleurs, polices, logos, style des images et des vidéos, ton, interdits, et son profil studio (voix, budget, réseaux). Le studio la lit à chaque vidéo. Téléchargez-la, modifiez-la, importez-la de nouveau.</p>
       {ok && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{ok}</p>}
       {erreur && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-900">{erreur}</p>}
@@ -46,13 +50,13 @@ export default async function BrandsPage({ searchParams }: { searchParams: Promi
           <input type="file" name="file" accept="application/json,.json" className="text-sm" />
           <textarea name="charter" rows={3} placeholder="…ou collez la charte (JSON)" className="rounded-lg border border-line px-3 py-2 font-mono text-xs" />
           <input name="label" placeholder="Nom affiché (facultatif)" maxLength={80} className="rounded-lg border border-line px-3 py-2 text-sm" />
-          <button className="w-fit rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Importer</button>
+          <SubmitButton className="w-fit rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Importer</SubmitButton>
         </form>
       </section>
 
       <ul className="mt-6 grid gap-4">
         {brands.map((b, i) => {
-          const { versions, charter, connections } = details[i]!;
+          const { versions, charter, connections, media } = details[i]!;
           const pending = versions.filter((v) => v.status === "pending");
           const budget = budgetOf(charter?.profile);
           return (
@@ -81,11 +85,17 @@ export default async function BrandsPage({ searchParams }: { searchParams: Promi
                     {pending.map((v) => (
                       <li key={v.id} className="flex flex-wrap items-center gap-2 text-sm">
                         <span>Version {v.version} du {v.updatedOn ?? "?"}, apportée par {v.createdBy} · <span className="font-mono text-xs">{v.sha256.slice(0, 12)}</span> · <a href={`/admin/marques/${b.brandId}/brand-kit?version=${v.id}`} className="underline">brand kit</a> · <a href={`/admin/marques/${b.brandId}/charte?version=${v.id}`} className="underline">charte</a></span>
-                        <form action={activateVersionAction}><input type="hidden" name="versionId" value={v.id} /><button className="rounded-lg bg-ink px-3 py-1 text-xs font-semibold text-white">Mettre en service</button></form>
-                        <form action={refuseVersionAction}><input type="hidden" name="versionId" value={v.id} /><button className="rounded-lg border border-line px-3 py-1 text-xs font-semibold">Refuser</button></form>
+                        <form action={activateVersionAction}><input type="hidden" name="versionId" value={v.id} /><SubmitButton className="rounded-lg bg-ink px-3 py-1 text-xs font-semibold text-white">Mettre en service</SubmitButton></form>
+                        <form action={refuseVersionAction}><input type="hidden" name="versionId" value={v.id} /><SubmitButton className="rounded-lg border border-line px-3 py-1 text-xs font-semibold">Refuser</SubmitButton></form>
                       </li>
                     ))}
                   </ul>
+                </div>
+              )}
+
+              {b.active && !isBuiltinBrand(b.brandId) && (
+                <div className="mt-3 rounded-lg border border-line p-3">
+                  <SwitchSetting action={setBrandMediaAction} fields={{ brand: b.brandId }} name="media" on={media} values={["on", "off"]} label="Voix et plans filmés (MiniMax)" detail={`Pour les vidéos du studio de cette marque, dans la limite de ${budget.short_usd} $ par vidéo et ${budget.month_usd} $ par mois. Les vidéos commandées par une mission EBOS n’en ont pas.`} />
                 </div>
               )}
 
@@ -98,9 +108,9 @@ export default async function BrandsPage({ searchParams }: { searchParams: Promi
                       <li key={n} className="flex flex-wrap items-center gap-2">
                         <span>{NETWORK_LABEL[n]} : {c ? c.account : "non connecté"}</span>
                         {c && !c.shared ? (
-                          <form action={disconnectNetworkAction}><input type="hidden" name="brand" value={b.brandId} /><input type="hidden" name="network" value={n} /><button className="rounded-lg border border-line px-3 py-1 text-xs font-semibold">Déconnecter</button></form>
+                          <form action={disconnectNetworkAction}><input type="hidden" name="brand" value={b.brandId} /><input type="hidden" name="network" value={n} /><SubmitButton className="rounded-lg border border-line px-3 py-1 text-xs font-semibold">Déconnecter</SubmitButton></form>
                         ) : networkConfigured(n) ? (
-                          <form action={connectNetworkAction}><input type="hidden" name="brand" value={b.brandId} /><input type="hidden" name="network" value={n} /><button className="rounded-lg bg-ink px-3 py-1 text-xs font-semibold text-white">{c ? "Connecter un compte propre" : "Connecter"}</button></form>
+                          <form action={connectNetworkAction}><input type="hidden" name="brand" value={b.brandId} /><input type="hidden" name="network" value={n} /><SubmitButton className="rounded-lg bg-ink px-3 py-1 text-xs font-semibold text-white">{c ? "Connecter un compte propre" : "Connecter"}</SubmitButton></form>
                         ) : (
                           <span className="text-xs text-muted">(application {NETWORK_LABEL[n]} à configurer)</span>
                         )}
@@ -115,7 +125,7 @@ export default async function BrandsPage({ searchParams }: { searchParams: Promi
                 <form action={importCharterAction} className="mt-2 grid gap-2">
                   <textarea name="charter" rows={14} defaultValue={charter ? JSON.stringify(charterFile(charter.rawKit, charter.profile), null, 2) : ""} className="rounded-lg border border-line px-3 py-2 font-mono text-xs" />
                   <p className="text-xs text-muted">Changez au moins la version et la date de la charte : chaque version reste dans l’historique.</p>
-                  <button className="w-fit rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Enregistrer et mettre en service</button>
+                  <SubmitButton className="w-fit rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Enregistrer et mettre en service</SubmitButton>
                 </form>
               </details>
 
@@ -125,7 +135,7 @@ export default async function BrandsPage({ searchParams }: { searchParams: Promi
                   <input type="hidden" name="brand" value={b.brandId} />
                   <textarea name="facts" rows={5} defaultValue={factLines(b.facts)} placeholder="Libellé | valeur | unité | AAAA-MM-JJ" className="rounded-lg border border-line px-3 py-2 font-mono text-xs" />
                   <p className="text-xs text-muted">Un fait par ligne. Une vidéo de la marque hors mission n’affiche aucun autre chiffre.</p>
-                  <button className="w-fit rounded-lg border border-line px-4 py-2 text-sm font-semibold">Enregistrer les faits</button>
+                  <SubmitButton className="w-fit rounded-lg border border-line px-4 py-2 text-sm font-semibold">Enregistrer les faits</SubmitButton>
                 </form>
               </details>
 
@@ -137,7 +147,7 @@ export default async function BrandsPage({ searchParams }: { searchParams: Promi
                       <li key={v.id}>
                         {v.active ? "● " : ""}Version {v.version} · {STATUS[v.status] ?? v.status} · {v.createdBy} · {day(v.createdAt)} · <span className="font-mono text-xs">{v.sha256.slice(0, 12)}</span>
                         {!v.active && v.status !== "refused" && (
-                          <form action={activateVersionAction} className="ml-2 inline"><input type="hidden" name="versionId" value={v.id} /><button className="text-xs font-semibold text-accent">Remettre en service</button></form>
+                          <form action={activateVersionAction} className="ml-2 inline"><input type="hidden" name="versionId" value={v.id} /><SubmitButton className="text-xs font-semibold text-accent">Remettre en service</SubmitButton></form>
                         )}
                       </li>
                     ))}

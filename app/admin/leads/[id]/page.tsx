@@ -1,5 +1,6 @@
 import { Bot, ClipboardCheck, FileText, FlaskConical, History, UserCheck } from "lucide-react";
 import Link from "next/link";
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { HOT_LEAD_THRESHOLD } from "@/lib/scoring";
 import { notFound } from "next/navigation";
 
@@ -113,15 +114,15 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
       )}
 
       <div className="mt-4 flex flex-wrap gap-2">
-        {lead.scannerResponses[0] && lead.status !== "registered" && <a href={`/rdv?t=${lead.scannerResponses[0].resultToken}`} className={ghost}>Lien de réservation</a>}
-        <form action={scheduleFollowup}><input type="hidden" name="leadId" value={lead.id} /><button className={ghost}>Relancer dans 3 j</button></form>
-        {lead.status !== "lost" && <form action={markLost}><input type="hidden" name="leadId" value={lead.id} /><button className={ghost}>Marquer perdu</button></form>}
-        {!hold && lead.status !== "registered" && lead.status !== "lost" && <form action={holdSeatAction}><input type="hidden" name="leadId" value={lead.id} /><button className={ghost}>Tenir la place {HOLD_HOURS} h</button></form>}
+        {lead.scannerResponses[0] && lead.status !== "registered" && <a href={`/rdv?t=${lead.scannerResponses[0].resultToken}`} target="_blank" rel="noopener" className={ghost}>Lien de réservation</a>}
+        <form action={scheduleFollowup}><input type="hidden" name="leadId" value={lead.id} /><SubmitButton className={ghost}>Relancer dans 3 j</SubmitButton></form>
+        {lead.status !== "lost" && <form action={markLost}><input type="hidden" name="leadId" value={lead.id} /><SubmitButton className={ghost}>Marquer perdu</SubmitButton></form>}
+        {!hold && lead.status !== "registered" && lead.status !== "lost" && <form action={holdSeatAction}><input type="hidden" name="leadId" value={lead.id} /><SubmitButton className={ghost}>Tenir la place {HOLD_HOURS} h</SubmitButton></form>}
       </div>
       {hold && (
         <p className="mt-3 rounded-lg border border-accent/20 bg-accent-soft px-3 py-2 text-sm">
           Place tenue dans la {hold.cohort.name} jusqu&apos;au {formatDeadline(hold.expiresAt)}{hold.reminderSentAt ? " · rappel envoyé" : ""}.
-          <form action={releaseHoldAction} className="mt-1 inline"><input type="hidden" name="holdId" value={hold.id} /><input type="hidden" name="leadId" value={lead.id} /><button className="ml-2 underline">Libérer la place</button></form>
+          <form action={releaseHoldAction} className="mt-1 inline"><input type="hidden" name="holdId" value={hold.id} /><input type="hidden" name="leadId" value={lead.id} /><SubmitButton className="ml-2 underline">Libérer la place</SubmitButton></form>
         </p>
       )}
       {holdRefusal && !hold && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Place non tenue : {String((holdRefusal.payload as { error?: string })?.error ?? "")}</p>}
@@ -151,7 +152,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
             <input type="hidden" name="leadId" value={lead.id} />
             <p className="text-muted">Pour une personne qui a payé hors de l&apos;application. La place est confirmée tout de suite, même si la cohorte est pleine ou pas encore ouverte, et la personne passe en « Inscrit ».</p>
             <label className="flex flex-col gap-1"><span className="font-medium">Cohorte</span>
-              <select name="cohortId" required className={input} defaultValue={cohorts.find((c) => c.status === "open")?.id ?? cohorts[0].id}>
+              <select key={String(cohorts.find((c) => c.status === "open")?.id ?? cohorts[0].id)} name="cohortId" required className={input} defaultValue={cohorts.find((c) => c.status === "open")?.id ?? cohorts[0].id}>
                 {cohorts.map((c) => <option key={c.id} value={c.id}>{c.name} · {c.program.toUpperCase()} · {c.startsAt.toLocaleDateString("fr-FR", { timeZone: "UTC" })} · {c._count.registrations}/{c.capacity} payées{c.status !== "open" ? ` · ${c.status === "full" ? "pleine" : c.status === "planned" ? "pas encore ouverte" : "en cours"}` : ""}</option>)}
               </select></label>
             <div className="grid grid-cols-2 gap-3">
@@ -165,7 +166,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
             <label className="flex flex-col gap-1"><span className="font-medium">Précision, facultative</span><input name="paymentDetail" maxLength={150} placeholder="ex. référence du virement, payé par l’employeur" className={input} /></label>
             <label className="flex items-center gap-2"><input type="checkbox" name="notify" defaultChecked /> Envoyer l&apos;e-mail « votre place est réservée » avec le reçu</label>
             <label className="flex items-start gap-2"><input type="checkbox" name="onboard" defaultChecked className="mt-1" /> Envoyer aussi les documents de préparation : le plan de lecture (CISSP) et les documents actifs du programme, dans un second e-mail</label>
-            <div className="flex justify-end"><button className="rounded-lg bg-accent px-4 py-2 font-semibold text-white">Inscrire et envoyer</button></div>
+            <div className="flex justify-end"><SubmitButton className="rounded-lg bg-accent px-4 py-2 font-semibold text-white">Inscrire et envoyer</SubmitButton></div>
           </form>
         )}
       </details>
@@ -189,7 +190,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
               ))}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-muted">Destinataire : {lead.email} · {paidRegistration.cohort.name}</span>
-                <button className="rounded-lg bg-accent px-4 py-2 font-semibold text-white">Envoyer l&apos;e-mail d&apos;onboarding</button>
+                <SubmitButton className="rounded-lg bg-accent px-4 py-2 font-semibold text-white">Envoyer l&apos;e-mail d&apos;onboarding</SubmitButton>
               </div>
             </form>
           )}
@@ -208,13 +209,13 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
         <input type="hidden" name="leadId" value={lead.id} />
         <div className="grid grid-cols-2 gap-3">
           <label className="flex flex-col gap-1 text-sm"><span className="font-medium">Étape de suivi</span>
-            <select name="status" defaultValue={lead.status} className={input}>{Object.entries(STATUS).filter(([v]) => v !== "registered" || paidRegistration || lead.status === "registered").map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+            <select key={String(lead.status)} name="status" defaultValue={lead.status} className={input}>{Object.entries(STATUS).filter(([v]) => v !== "registered" || paidRegistration || lead.status === "registered").map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
             <span className="text-xs text-muted">Étape de suivi commercial. « Inscrit » vient d&apos;une place payée : utilisez « Inscrire dans une cohorte ».</span></label>
           <label className="flex flex-col gap-1 text-sm"><span className="font-medium">Prochaine relance</span><input type="datetime-local" name="nextFollowupAt" defaultValue={toLocal(lead.nextFollowupAt)} className={input} /></label>
         </div>
         <label className="flex flex-col gap-1 text-sm"><span className="font-medium">Tags, séparés par des virgules</span><input name="tags" defaultValue={tags.join(", ")} placeholder="entreprise, financement, urgent" className={input} /></label>
         <label className="flex flex-col gap-1 text-sm"><span className="font-medium">Notes</span><textarea name="notes" rows={4} defaultValue={lead.notes ?? ""} className={input} /></label>
-        <div className="flex justify-end"><button className="rounded-lg bg-accent px-4 py-2 font-semibold text-white">Enregistrer</button></div>
+        <div className="flex justify-end"><SubmitButton className="rounded-lg bg-accent px-4 py-2 font-semibold text-white">Enregistrer</SubmitButton></div>
       </form>
       </>)}
 
@@ -295,10 +296,10 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
       {(lead.bookings.length > 0 || lead.registrations.length > 0 || lead.serviceOrders.length > 0) && (
         <section className="mt-5 grid gap-2 text-sm">
           {lead.bookings.map((b) => <p key={b.id} className="rounded-lg border border-line bg-white px-3 py-2">{b.kind === "consulting" ? "Séance de conseil" : b.kind === "enterprise" ? "Appel de cadrage Entreprises IA" : b.kind === "ia_call" ? "Échange Bâtisseur IA (10 min)" : "Appel"} {b.startsAt.toLocaleString("fr-FR")} · {b.status}{b.outcome ? ` · ${b.outcome}` : ""}{b.meetUrl && <> · <a href={b.meetUrl} className="underline">Meet</a></>}</p>)}
-          {lead.serviceOrders.map((o) => <p key={o.id} className="rounded-lg border border-line bg-white px-3 py-2">Conseil : {o.service.name} · {formatUsdCents(o.amountUsd)} · {o.method} · {o.status} · {o.bookings.length}/{o.sessionsTotal} séance{o.sessionsTotal > 1 ? "s" : ""} · {o.reference}{o.status === "paid" && <> · <a href={`/conseil/rdv/${o.bookingToken}`} className="underline">lien de réservation</a></>}</p>)}
+          {lead.serviceOrders.map((o) => <p key={o.id} className="rounded-lg border border-line bg-white px-3 py-2">Conseil : {o.service.name} · {formatUsdCents(o.amountUsd)} · {o.method} · {o.status} · {o.bookings.length}/{o.sessionsTotal} séance{o.sessionsTotal > 1 ? "s" : ""} · {o.reference}{o.status === "paid" && <> · <a href={`/conseil/rdv/${o.bookingToken}`} target="_blank" rel="noopener" className="underline">lien de réservation</a></>}</p>)}
           {lead.registrations.map((r) => (
             <div key={r.id} className="rounded-lg border border-line bg-white px-3 py-2">
-              <p>{r.cohort.name} · {formatUsdCents(r.amountUsd)}{r.balanceUsd > 0 ? " en deux fois" : ""} · {r.method} · {r.status} · {r.reference}{r.status === "paid" && <> · <a href={`/inscription/recu/${r.reference}`} className="underline">Reçu</a></>}</p>
+              <p>{r.cohort.name} · {formatUsdCents(r.amountUsd)}{r.balanceUsd > 0 ? " en deux fois" : ""} · {r.method} · {r.status} · {r.reference}{r.status === "paid" && <> · <a href={`/inscription/recu/${r.reference}`} target="_blank" rel="noopener" className="underline">Reçu</a></>}</p>
               {r.status === "paid" && r.balanceUsd > 0 && (
                 r.balancePaidAt ? (
                   <p className="mt-1 text-muted">Solde de {formatUsdCents(r.balanceUsd)} reçu le {r.balancePaidAt.toLocaleDateString("fr-FR")} ({r.balanceMethod === "manual" ? `à la main${r.balanceNote ? ` : ${r.balanceNote}` : ""}` : r.balanceMethod === "stripe" ? "carte" : "mobile money"}).</p>
@@ -308,7 +309,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
                     <a href={`/inscription/solde/${r.reference}`} target="_blank" rel="noopener" className="underline">lien de paiement</a>
                     <input type="hidden" name="registrationId" value={r.id} />
                     <input name="note" placeholder="Reçu comment ? (virement…)" className="w-44 rounded-lg border border-line px-2 py-1 text-sm" />
-                    <button className="rounded-lg border border-line bg-white px-2.5 py-1 font-semibold">Solde reçu</button>
+                    <SubmitButton className="rounded-lg border border-line bg-white px-2.5 py-1 font-semibold">Solde reçu</SubmitButton>
                   </form>
                 )
               )}
@@ -331,7 +332,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
       {tab === "profil" && (<>
       <form action={deleteLead} className="mt-10 border-t border-line pt-4">
         <input type="hidden" name="leadId" value={lead.id} />
-        <button className="text-sm text-red-700 underline">Supprimer ce lead et tout son historique</button>
+        <SubmitButton className="text-sm text-red-700 underline">Supprimer ce lead et tout son historique</SubmitButton>
         <p className="mt-1 text-xs text-muted">Irréversible. À utiliser sur demande du prospect (RGPD). S’il a payé, il est anonymisé : ses reçus restent dans la comptabilité, sa place reste comptée. <a href={`/admin/leads/${lead.id}/donnees`} className="underline">Télécharger ses données</a></p>
       </form>
       </>)}

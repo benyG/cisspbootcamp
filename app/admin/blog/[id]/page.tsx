@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { BlogEditor } from "@/components/blog/BlogEditor";
 import { type BlogSite, blogPath, isOnline } from "@/lib/blog";
 import { prisma } from "@/lib/db";
@@ -56,7 +57,7 @@ export default async function AdminArticlePage({ params, searchParams }: { param
                 {Object.entries(TEMPLATES[post.site === "ia" ? "ia" : "cert"]).map(([key, t]) => <option key={key} value={key}>{t.label} : {t.hint}</option>)}
               </select>
             </label>
-            <button className="justify-self-start rounded-lg bg-ink px-4 py-2 font-semibold text-white">{post.imageUrl ? "Générer une nouvelle image" : "Générer l’image"}</button>
+            <SubmitButton className="justify-self-start rounded-lg bg-ink px-4 py-2 font-semibold text-white">{post.imageUrl ? "Générer une nouvelle image" : "Générer l’image"}</SubmitButton>
             <p className="text-xs text-muted">Une à deux minutes. L’image remplace la précédente.</p>
           </form>
         </section>
@@ -80,7 +81,7 @@ export default async function AdminArticlePage({ params, searchParams }: { param
             </label>
             <label className="grid gap-1"><span className="font-semibold">Consigne (facultative)</span><input name="brief" maxLength={1200} placeholder="L’angle, le public, le ton…" className="rounded-lg border border-line px-3 py-2 text-base" /></label>
             <label className="flex items-center gap-2"><input type="checkbox" name="footage" className="size-4" />Ajouter des plans filmés MiniMax (facturés par MiniMax)</label>
-            <button className="justify-self-start rounded-lg bg-ink px-4 py-2 font-semibold text-white">{shorts.length ? "Créer un autre short" : "Créer le short"}</button>
+            <SubmitButton className="justify-self-start rounded-lg bg-ink px-4 py-2 font-semibold text-white">{shorts.length ? "Créer un autre short" : "Créer le short"}</SubmitButton>
             <p className="text-xs text-muted">Une à deux minutes pour l’écriture du scénario.</p>
           </form>
         </section>
@@ -90,7 +91,7 @@ export default async function AdminArticlePage({ params, searchParams }: { param
         <form action={removeArticle} className="mt-8 border-t border-line pt-4">
           <input type="hidden" name="id" value={post.id} />
           <input type="hidden" name="site" value={post.site} />
-          <button className="text-sm font-semibold text-red-700 underline">Supprimer cet article</button>
+          <SubmitButton className="text-sm font-semibold text-red-700 underline">Supprimer cet article</SubmitButton>
         </form>
       )}
     </main>

@@ -1,4 +1,5 @@
 import { BadgeDollarSign, CalendarDays, Clapperboard, ClipboardCheck, FileText, Gauge, GraduationCap, Megaphone, Send, TicketPercent, Trash2, Video } from "lucide-react";
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { PARTICIPANTS } from "@/lib/documents";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -116,7 +117,7 @@ export default async function CohortPage({
         )}
         <label className="col-span-2 flex flex-col gap-1 text-sm">
           <span className="font-medium">Programme</span>
-          <select name="program" defaultValue={cohort.program} disabled={locked} className={input}>
+          <select key={String(cohort.program)} name="program" defaultValue={cohort.program} disabled={locked} className={input}>
             {Object.values(PROGRAMS).map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}
           </select>
         </label>
@@ -152,7 +153,7 @@ export default async function CohortPage({
             </>
           ) : (
             <>
-              <select name="status" defaultValue={cohort.status} className={input}>
+              <select key={String(cohort.status)} name="status" defaultValue={cohort.status} className={input}>
                 {MANUAL_COHORT_STATUSES.map((value) => <option key={value} value={value}>{STATUS_LABEL[value]}</option>)}
               </select>
               <span className="text-xs text-[var(--color-muted)]">Ensuite automatique : « Complète » quand la capacité est payée, « En cours » le premier jour, « Terminée » après le dernier.</span>
@@ -160,7 +161,7 @@ export default async function CohortPage({
           )}
         </label>
         <div className="col-span-2 flex justify-end">
-          <button type="submit" className="rounded-lg bg-[var(--color-accent)] px-4 py-2.5 font-semibold text-white">Enregistrer</button>
+          <SubmitButton type="submit" className="rounded-lg bg-[var(--color-accent)] px-4 py-2.5 font-semibold text-white">Enregistrer</SubmitButton>
         </div>
       </form>
 
@@ -212,7 +213,7 @@ export default async function CohortPage({
           <form action={sendCohortOnboarding} className="mt-3 flex flex-wrap items-center justify-between gap-2">
             <input type="hidden" name="cohortId" value={cohort.id} />
             <span className="text-muted">{notOnboarded === 0 ? "Tous les inscrits les ont déjà reçus. Renvoi possible inscrit par inscrit ci-dessous." : `${notOnboarded} inscrit${notOnboarded > 1 ? "s" : ""} ne les ${notOnboarded > 1 ? "ont" : "a"} pas encore reçus.`}</span>
-            {notOnboarded > 0 && <button className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 font-semibold text-white"><Send className="size-4" aria-hidden />Envoyer à {notOnboarded > 1 ? `ces ${notOnboarded} inscrits` : "cet inscrit"}</button>}
+            {notOnboarded > 0 && <SubmitButton className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 font-semibold text-white"><Send className="size-4" aria-hidden />Envoyer à {notOnboarded > 1 ? `ces ${notOnboarded} inscrits` : "cet inscrit"}</SubmitButton>}
           </form>
         )}
       </section>
@@ -231,9 +232,9 @@ export default async function CohortPage({
                 <form action={sendCohortOnboarding}>
                   <input type="hidden" name="cohortId" value={cohort.id} />
                   <input type="hidden" name="leadId" value={r.lead.id} />
-                  <button title={onboardedAt.has(r.id) ? `Documents envoyés le ${onboardedAt.get(r.id)?.toLocaleDateString("fr-FR")} · renvoyer` : "Envoyer les documents de préparation"} className={"inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-semibold " + (onboardedAt.has(r.id) ? "border-line text-muted" : "border-accent text-accent")}>
+                  <SubmitButton title={onboardedAt.has(r.id) ? `Documents envoyés le ${onboardedAt.get(r.id)?.toLocaleDateString("fr-FR")} · renvoyer` : "Envoyer les documents de préparation"} className={"inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-semibold " + (onboardedAt.has(r.id) ? "border-line text-muted" : "border-accent text-accent")}>
                     <Send className="size-3" aria-hidden />{onboardedAt.has(r.id) ? `Envoyé le ${onboardedAt.get(r.id)?.toLocaleDateString("fr-FR")}` : "Envoyer les documents"}
-                  </button>
+                  </SubmitButton>
                 </form>
                 {cohort.program === "cissp" && <PersonalControl cohortId={cohort.id} leadId={r.lead.id} firstName={r.lead.firstName} schedule={personalOf.get(r.lead.id) ?? null} />}
               </span>
@@ -250,11 +251,11 @@ export default async function CohortPage({
           <form action={saveLimitsAction} className="mt-3 flex flex-wrap items-end gap-3">
             <input type="hidden" name="cohortId" value={cohort.id} />
             <label className="flex flex-col gap-1 font-medium">Fin au plus tard, en semaine
-              <select name="latestEndWeekday" defaultValue={limits.latestEndWeekday} className={input}>{range(18 * 60, 24 * 60).map((m) => <option key={m} value={m}>{clockLabel(m)}</option>)}</select></label>
+              <select key={String(limits.latestEndWeekday)} name="latestEndWeekday" defaultValue={limits.latestEndWeekday} className={input}>{range(18 * 60, 24 * 60).map((m) => <option key={m} value={m}>{clockLabel(m)}</option>)}</select></label>
             <label className="flex flex-col gap-1 font-medium">Fin au plus tard, le week-end
-              <select name="latestEndWeekend" defaultValue={limits.latestEndWeekend} className={input}>{range(16 * 60 + 30, 24 * 60).map((m) => <option key={m} value={m}>{clockLabel(m)}</option>)}</select></label>
+              <select key={String(limits.latestEndWeekend)} name="latestEndWeekend" defaultValue={limits.latestEndWeekend} className={input}>{range(16 * 60 + 30, 24 * 60).map((m) => <option key={m} value={m}>{clockLabel(m)}</option>)}</select></label>
             <span className="pb-2 text-xs text-muted">heure de Montréal</span>
-            <button className="rounded-lg border border-line bg-white px-3 py-2 font-semibold">Enregistrer</button>
+            <SubmitButton className="rounded-lg border border-line bg-white px-3 py-2 font-semibold">Enregistrer</SubmitButton>
           </form>
         </section>
       )}
@@ -293,7 +294,7 @@ export default async function CohortPage({
           {(peopleInside === 0 || destinations.length > 0) && (
             <>
               <label className="flex items-start gap-2"><input type="checkbox" name="confirm" required className="mt-1" /> {peopleInside === 0 ? "Je confirme la suppression de cette cohorte." : "J’ai prévenu les personnes concernées de leur changement de cohorte, et je confirme la suppression."}</label>
-              <div className="flex justify-end"><button className="rounded-lg bg-red-700 px-4 py-2 font-semibold text-white">{peopleInside === 0 ? "Supprimer la cohorte" : "Déplacer et supprimer"}</button></div>
+              <div className="flex justify-end"><SubmitButton className="rounded-lg bg-red-700 px-4 py-2 font-semibold text-white">{peopleInside === 0 ? "Supprimer la cohorte" : "Déplacer et supprimer"}</SubmitButton></div>
             </>
           )}
         </form>
@@ -320,7 +321,7 @@ function PersonalControl({ cohortId, leadId, firstName, schedule }: { cohortId: 
         <input type="hidden" name="leadId" value={leadId} />
         <p>{schedule ? `Renvoyer le lien à ${firstName} ? Le mois repart d'aujourd'hui.` : `Envoyer à ${firstName} le lien pour choisir ses propres jours sur un mois ?`}</p>
         {schedule && <p className="break-all text-muted">{plannerUrl(schedule.token)}</p>}
-        <button className="rounded-md bg-accent px-3 py-1.5 font-semibold text-white">{schedule ? "Renvoyer le lien" : "Envoyer le lien"}</button>
+        <SubmitButton className="rounded-md bg-accent px-3 py-1.5 font-semibold text-white">{schedule ? "Renvoyer le lien" : "Envoyer le lien"}</SubmitButton>
       </form>
     </details>
   );

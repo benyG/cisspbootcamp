@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { UploadForm } from "@/app/admin/documents/UploadForm";
 import { prisma } from "@/lib/db";
 import { PROGRAMS } from "@/lib/programs";
@@ -63,12 +64,12 @@ export default async function ProspectionPage({ searchParams }: { searchParams: 
               )}
               {p.sentAt && <p className="mt-1 text-xs">Envoyé le {p.sentAt.toISOString().slice(0, 16).replace("T", " ")} UTC{p.delivery ? ` · ${p.delivery}` : ""}</p>}
               <div className="mt-2 flex flex-wrap gap-2">
-                {["research", "blocked", "ready", "pending"].includes(p.status) && <form action={recheckAction}><input type="hidden" name="prospect" value={p.id} /><button className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold">Revoir</button></form>}
+                {["research", "blocked", "ready", "pending"].includes(p.status) && <form action={recheckAction}><input type="hidden" name="prospect" value={p.id} /><SubmitButton className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold">Revoir</SubmitButton></form>}
                 {p.status === "pending" && <a className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white" href="/admin/mcp/demandes">Lire la demande</a>}
                 {p.status === "sent" && (
                   <>
-                    <form action={markRepliedAction}><input type="hidden" name="prospect" value={p.id} /><button className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold">A répondu</button></form>
-                    <form action={markRepliedAction}><input type="hidden" name="prospect" value={p.id} /><input type="hidden" name="status" value="declined" /><button className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold">A décliné</button></form>
+                    <form action={markRepliedAction}><input type="hidden" name="prospect" value={p.id} /><SubmitButton className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold">A répondu</SubmitButton></form>
+                    <form action={markRepliedAction}><input type="hidden" name="prospect" value={p.id} /><input type="hidden" name="status" value="declined" /><SubmitButton className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold">A décliné</SubmitButton></form>
                   </>
                 )}
               </div>
@@ -84,7 +85,7 @@ export default async function ProspectionPage({ searchParams }: { searchParams: 
           {docs.map((d) => (
             <li key={d.id} className="flex flex-wrap items-center gap-2">
               <span className="flex-1">{d.name} · {PROGRAMS[d.program as keyof typeof PROGRAMS]?.name ?? d.program} · {d.language} · v{d.version} · {Math.round(d.size / 1024)} Ko · {d.approvedAt ? `approuvé (${d.sha256?.slice(0, 12)})` : "à approuver"}</span>
-              <form action={d.approvedAt ? withdrawDocumentAction : approveDocumentAction}><input type="hidden" name="document" value={d.id} /><button className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold">{d.approvedAt ? "Retirer" : "Approuver"}</button></form>
+              <form action={d.approvedAt ? withdrawDocumentAction : approveDocumentAction}><input type="hidden" name="document" value={d.id} /><SubmitButton className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold">{d.approvedAt ? "Retirer" : "Approuver"}</SubmitButton></form>
             </li>
           ))}
         </ul>
@@ -96,7 +97,7 @@ export default async function ProspectionPage({ searchParams }: { searchParams: 
         <p className="mt-1 text-muted">Ces adresses ne sont plus jamais contactées (désinscription, rebond, plainte, ou votre choix). Elles sont gardées sous forme d’empreinte seulement.</p>
         <form action={suppressAction} className="mt-2 flex gap-2">
           <input name="email" type="email" required placeholder="adresse@organisation.com" className="flex-1 rounded-lg border border-line px-2 py-1.5" />
-          <button className="rounded-lg border border-line px-3 py-1.5 font-semibold">Ajouter</button>
+          <SubmitButton className="rounded-lg border border-line px-3 py-1.5 font-semibold">Ajouter</SubmitButton>
         </form>
       </section>
     </main>

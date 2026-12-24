@@ -1,6 +1,7 @@
 import { Tag } from "lucide-react";
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { prisma } from "@/lib/db";
 
 import { PRICED_PROGRAMS, PROGRAMS } from "@/lib/programs";
@@ -27,7 +28,7 @@ export default async function PricingPage() {
             <label className="flex flex-col gap-1 text-sm"><span className="font-medium">Pays (codes à deux lettres)</span><textarea name="countries" rows={2} defaultValue={(Array.isArray(t.countries) ? (t.countries as string[]) : []).join(", ")} className={input} /></label>
             <label className="flex flex-col gap-1 text-sm"><span className="font-medium">Code de ticket Netticket <span className="text-muted">(mobile money ; vide = désactivé pour ce palier)</span></span><input name="netticketTicketCode" defaultValue={t.netticketTicketCode ?? ""} placeholder="ex. CISSP-AFR" className={input} /></label>
             {t.amountUsd > 0 && <InstallmentFields installmentUsd={t.installmentUsd} code={t.netticketInstallmentCode} placeholder="ex. CISSP-AFR-2X" />}
-            <div className="flex justify-end"><button className="rounded-lg bg-accent px-4 py-2 font-semibold text-white">Enregistrer</button></div>
+            <div className="flex justify-end"><SubmitButton className="rounded-lg bg-accent px-4 py-2 font-semibold text-white">Enregistrer</SubmitButton></div>
           </form>
         ))}
       </div>
@@ -45,7 +46,7 @@ export default async function PricingPage() {
                 <span className="text-sm font-medium">{t.label}</span>
                 <label className="flex flex-col gap-1 text-sm"><span className="font-medium">USD</span><input name="amountUsd" type="number" min={0} step={1} defaultValue={price ? price.amountUsd / 100 : 0} className={input} /></label>
                 <label className="flex flex-col gap-1 text-sm"><span className="font-medium">Code Netticket</span><input name="netticketTicketCode" defaultValue={price?.netticketTicketCode ?? ""} placeholder={`ex. ${PROGRAMS[program].shortName}-AFR`} className={input} /></label>
-                <button className="rounded-lg bg-accent px-4 py-2 font-semibold text-white">Enregistrer</button>
+                <SubmitButton className="rounded-lg bg-accent px-4 py-2 font-semibold text-white">Enregistrer</SubmitButton>
                 <div className="col-span-4"><InstallmentFields installmentUsd={price?.installmentUsd ?? null} code={price?.netticketInstallmentCode ?? null} placeholder={`ex. ${PROGRAMS[program].shortName}-AFR-2X`} /></div>
               </form>
             );

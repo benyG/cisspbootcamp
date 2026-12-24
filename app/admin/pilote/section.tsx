@@ -1,6 +1,7 @@
 import { Bot } from "lucide-react";
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { prisma } from "@/lib/db";
 import { automationState } from "@/lib/guardrails";
 import { loadGuardrails } from "@/lib/guardrails-server";
@@ -46,11 +47,11 @@ export async function PilotSection() {
           <span className="text-muted">Appels d’outils au plus, échecs et refus compris ({AGENT_CAP_MIN} à {AGENT_CAP_MAX}, {PILOT_MAX_TOOL_CALLS} par défaut). Une reprise n’a que le reste du jour.</span>
           <input type="number" name="maxToolCalls" min={AGENT_CAP_MIN} max={AGENT_CAP_MAX} defaultValue={settings.maxToolCalls} className="mt-1 w-24 rounded-lg border border-line px-3 py-2 text-base" />
         </label>
-        <button className="justify-self-start rounded-lg bg-ink px-5 py-2.5 text-sm font-semibold text-white">Enregistrer</button>
+        <SubmitButton className="justify-self-start rounded-lg bg-ink px-5 py-2.5 text-sm font-semibold text-white">Enregistrer</SubmitButton>
       </form>
 
       <form action={runPilotNowAction} className="mt-3">
-        <button disabled={settings.mode === "off"} className="rounded-lg border border-line bg-white px-4 py-2 text-sm font-semibold disabled:opacity-50">Lancer un passage maintenant</button>
+        <SubmitButton disabled={settings.mode === "off"} className="rounded-lg border border-line bg-white px-4 py-2 text-sm font-semibold disabled:opacity-50">Lancer un passage maintenant</SubmitButton>
         <span className="ml-2 text-xs text-muted">Quelques minutes ; la page attend la fin.</span>
       </form>
 

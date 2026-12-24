@@ -1,6 +1,7 @@
 import { BarChart3, BookMarked, CalendarDays, Lightbulb, Megaphone, Sparkles, Trash2, Users } from "lucide-react";
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { Studio } from "@/components/admin/marketing/Studio";
 import { MarketingWorkspace } from "@/components/admin/marketing/MarketingWorkspace";
 import { detailGrid, workspacePanel, workspaceAside } from "@/components/admin/marketing/workspace-layout";
@@ -14,6 +15,7 @@ import { VideoPanel } from "@/components/admin/marketing/VideoPanel";
 import { WriterPicker } from "@/components/admin/marketing/WriterPicker";
 import { loadWriterSettings } from "@/lib/ai/writer";
 import { examBootEnabled } from "@/lib/examboot/client";
+import { expiryNotes } from "@/lib/studio/media-retention-server";
 import { cockpit, cohortFacts, followupSegments, libraryWithResults, marketingCohorts, postResults, recentPosts } from "@/lib/marketing/data";
 import { MEDIA, type Media } from "@/lib/marketing/attribution";
 import { WhatWorks } from "@/components/admin/marketing/WhatWorks";
@@ -80,6 +82,7 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
     onPublications ? linkedinStatus() : null,
     onPublications ? postResults(kind) : null,
   ]);
+  const expiry = library ? await expiryNotes() : () => null;
   const balance = recent ? editorialBalance(recent, kind, line.pillars) : null;
   const tabHref = (t: MarketingTab) => `/admin/marketing?cohorte=${selected.id}${t === "cohorte" ? "" : `&onglet=${t}`}`;
   const fmt = (d: Date) => d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
@@ -198,22 +201,22 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
                 <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
                   {p.channel === "linkedin" && linkedin.state === "connected" && !p.linkedinUrn && <LinkedinPublish postId={p.id} images={p.images.map((i) => ({ id: i.id, headline: i.headline }))} />}
                   {p.channel === "linkedin" && !p.linkedinUrn && !p.publishedAt && (p.scheduledFor && !p.publishError ? (
-                    <form action={unschedulePost} className="flex flex-wrap items-center gap-2"><input type="hidden" name="postId" value={p.id} /><span className="rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent-ink">Programmé le {p.scheduledFor.toLocaleDateString("fr-FR", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" })}{(p.autoReview as { decision?: string } | null)?.decision === "scheduled" ? " par le système" : ""}</span><button className={ghost}>Déprogrammer</button></form>
+                    <form action={unschedulePost} className="flex flex-wrap items-center gap-2"><input type="hidden" name="postId" value={p.id} /><span className="rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent-ink">Programmé le {p.scheduledFor.toLocaleDateString("fr-FR", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" })}{(p.autoReview as { decision?: string } | null)?.decision === "scheduled" ? " par le système" : ""}</span><SubmitButton className={ghost}>Déprogrammer</SubmitButton></form>
                   ) : (
                     <form action={schedulePost} className="flex flex-wrap items-center gap-1.5"><input type="hidden" name="postId" value={p.id} />
                       <input type="date" name="day" required min={new Date().toISOString().slice(0, 10)} aria-label="Jour de publication" className="rounded-lg border border-line px-2 py-1 text-sm" />
-                      {p.images.length > 0 && <select name="imageId" defaultValue={p.images[0]!.id} aria-label="Visuel" className="rounded-lg border border-line px-2 py-1 text-sm"><option value="">Sans visuel</option>{p.images.map((i) => <option key={i.id} value={i.id}>Visuel n° {i.id}</option>)}</select>}
-                      <button className={ghost}>Programmer</button>
+                      {p.images.length > 0 && <select key={String(p.images[0]!.id)} name="imageId" defaultValue={p.images[0]!.id} aria-label="Visuel" className="rounded-lg border border-line px-2 py-1 text-sm"><option value="">Sans visuel</option>{p.images.map((i) => <option key={i.id} value={i.id}>Visuel n° {i.id}</option>)}</select>}
+                      <SubmitButton className={ghost}>Programmer</SubmitButton>
                     </form>
                   ))}
                   {p.linkedinUrn && <a href={`https://www.linkedin.com/feed/update/${p.linkedinUrn}/`} target="_blank" rel="noopener" className={ghost}>Voir sur LinkedIn</a>}
-                  <form action={togglePublished}><input type="hidden" name="postId" value={p.id} /><button className={ghost}>{p.publishedAt ? `Publié le ${p.publishedAt.toLocaleDateString("fr-FR")}` : "Marquer publié"}</button></form>
+                  <form action={togglePublished}><input type="hidden" name="postId" value={p.id} /><SubmitButton className={ghost}>{p.publishedAt ? `Publié le ${p.publishedAt.toLocaleDateString("fr-FR")}` : "Marquer publié"}</SubmitButton></form>
                   {(p.publishedAt || p.linkedinUrn) && <MediaPicker postId={p.id} initial={(p.media as Media | null) ?? null} />}
-                  <form action={deletePost}><input type="hidden" name="postId" value={p.id} /><button className={ghost} aria-label="Supprimer"><Trash2 className="size-4" aria-hidden />Supprimer</button></form>
+                  <form action={deletePost}><input type="hidden" name="postId" value={p.id} /><SubmitButton className={ghost} aria-label="Supprimer"><Trash2 className="size-4" aria-hidden />Supprimer</SubmitButton></form>
                 </div>
-                {imageGeneratorReady() && <ImagePanel postId={p.id} kind={kind} size={canvasLabel(p.channel)} defaults={imageDefaults(p.visualBrief)} initial={p.images.map((i) => ({ id: i.id, headline: i.headline, createdAt: i.createdAt.toISOString() }))} />}
+                {imageGeneratorReady() && <ImagePanel postId={p.id} kind={kind} size={canvasLabel(p.channel)} defaults={imageDefaults(p.visualBrief)} initial={p.images.map((i) => ({ id: i.id, headline: i.headline, createdAt: i.createdAt.toISOString(), expiry: expiry(i.imagePathname) }))} />}
                 <AnimationPanel postId={p.id} treatments={treatmentsOf(p.video)} footageAvailable={minimaxEnabled()} finalAvailable={headlessRenderEnabled()} defaultFormat={formatForChannel(p.channel)} initial={p.animations.map((a) => ({ id: a.id, title: a.title, status: a.status, ready: Boolean(a.blobPathname), auto: Boolean(a.autoRender) && a.status === "draft" }))} />
-                {p.channel === "tiktok" && minimaxEnabled() && <VideoPanel postId={p.id} defaultPrompt={openingPrompt(p.video)} images={p.images.map((i) => ({ id: i.id, headline: i.headline }))} initial={p.videos.map((v) => ({ id: v.id, status: v.status, error: v.error, prompt: v.prompt, ready: Boolean(v.blobPathname), createdAt: v.createdAt.toISOString() }))} />}
+                {p.channel === "tiktok" && minimaxEnabled() && <VideoPanel postId={p.id} defaultPrompt={openingPrompt(p.video)} images={p.images.map((i) => ({ id: i.id, headline: i.headline }))} initial={p.videos.map((v) => ({ id: v.id, status: v.status, error: v.error, prompt: v.prompt, ready: Boolean(v.blobPathname), createdAt: v.createdAt.toISOString(), expiry: expiry(v.blobPathname) }))} />}
                   </aside>
                 </div> };
             })} />
@@ -236,7 +239,7 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
             <label htmlFor="testThreshold" className="font-medium">Seuil du test</label>
             <input id="testThreshold" name="testThreshold" type="number" min={20} max={100} step={5} defaultValue={threshold} className="w-20 rounded-lg border border-line px-2 py-1 text-base" />
             <span className="text-muted">% · à partir de ce score : « Test réussi » ; en dessous : « Test à consolider ».</span>
-            <button className={ghost}>Enregistrer</button>
+            <SubmitButton className={ghost}>Enregistrer</SubmitButton>
           </form></details> : null}
             items={segments.flatMap((s) => s.leads.map((l) => ({
               id: l.id, title: `${l.firstName} ${l.lastName}`, subtitle: s.label, group: s.key, searchText: `${l.email} ${l.whatsapp ?? ""}`,

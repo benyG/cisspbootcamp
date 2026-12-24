@@ -1,5 +1,6 @@
 import { Plug } from "lucide-react";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { authorizeSchema } from "@/lib/mcp/oauth";
 import { findClient } from "@/lib/mcp/oauth-server";
 
@@ -50,14 +51,14 @@ export default async function AuthorizeMcpPage({ searchParams }: { searchParams:
       <div className="mt-5 flex gap-2">
         <form action={approveMcpAccess} className="flex flex-wrap gap-2">
           {hidden.map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
-          <button name="access" value="read" className="rounded-lg bg-ink px-4 py-2.5 text-sm font-semibold text-white">Autoriser en lecture seule</button>
-          <button name="access" value="full" className="rounded-lg border border-ink px-4 py-2.5 text-sm font-semibold">Lecture et actions</button>
-          <button name="access" value="aggregate" className="rounded-lg border border-line px-4 py-2.5 text-sm font-semibold">Agrégats seulement</button>
-          <button name="access" value="missions" className="rounded-lg border border-line px-4 py-2.5 text-sm font-semibold">Missions EBOS seulement</button>
+          <SubmitButton name="access" value="read" className="rounded-lg bg-ink px-4 py-2.5 text-sm font-semibold text-white">Autoriser en lecture seule</SubmitButton>
+          <SubmitButton name="access" value="full" className="rounded-lg border border-ink px-4 py-2.5 text-sm font-semibold">Lecture et actions</SubmitButton>
+          <SubmitButton name="access" value="aggregate" className="rounded-lg border border-line px-4 py-2.5 text-sm font-semibold">Agrégats seulement</SubmitButton>
+          <SubmitButton name="access" value="missions" className="rounded-lg border border-line px-4 py-2.5 text-sm font-semibold">Missions EBOS seulement</SubmitButton>
         </form>
         <form action={denyMcpAccess}>
           {hidden.map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
-          <button className="rounded-lg border border-line px-4 py-2.5 text-sm font-semibold">Refuser</button>
+          <SubmitButton className="rounded-lg border border-line px-4 py-2.5 text-sm font-semibold">Refuser</SubmitButton>
         </form>
       </div>
     </main>

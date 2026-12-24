@@ -1,6 +1,8 @@
 import { AlertTriangle } from "lucide-react";
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
+import { ChoiceSetting } from "@/components/admin/Setting";
 import { PilotageHeader } from "@/components/admin/PilotageHeader";
 import { DOMAINS, DOMAIN_KEYS, autonomyScore } from "@/lib/control";
 import { loadControl } from "@/lib/control-server";
@@ -23,8 +25,7 @@ const dayFmt = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric
  * screen. Where it stands, what it did alone, what waits for Ben, what it
  * costs, what is broken, and each domain's autonomy in one click.
  */
-export default async function ControlPage({ searchParams }: { searchParams: Promise<{ ok?: string; erreur?: string }> }) {
-  const { ok, erreur } = await searchParams;
+export default async function ControlPage() {
   const c = await loadControl();
   const behind = c.progress.filter((o) => o.state === "behind").length;
   const reached = c.progress.filter((o) => o.state === "reached").length;
@@ -35,8 +36,6 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
     <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-8">
       <PilotageHeader current="today" />
       <p className="mt-1 text-sm text-muted">La boucle autonome en un écran : où elle en est, ce qu’elle a fait seule, ce qui vous attend, ce qu’elle coûte, et son autonomie, réglable d’un clic.</p>
-      {ok && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{ok}</p>}
-      {erreur && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{erreur}</p>}
 
       {/* Bulletin of the loop (lot 7c): one line per link, before anything else */}
       {c.bulletin.length > 0 && (() => {
@@ -60,7 +59,7 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
       {/* General stop: always visible */}
       <section className={`mt-3 flex flex-wrap items-center justify-between gap-3 ${card} ${c.guardrails.stopped ? "border-red-300 bg-red-50" : ""}`}>
         <span className="text-sm"><b>{c.guardrails.stopped ? "Arrêt général en place" : "Tout tourne"}</b><span className="block text-xs text-muted">{c.guardrails.stopped ? "Plus rien ne part seul vers personne." : "L’arrêt général coupe d’un coup tout ce qui écrit ou publie seul."}</span></span>
-        <form action={setStopped}><input type="hidden" name="stopped" value={c.guardrails.stopped ? "0" : "1"} /><button className={`rounded-lg px-3 py-2 text-sm font-semibold ${c.guardrails.stopped ? "bg-ink text-white" : "border border-red-300 bg-white text-red-800"}`}>{c.guardrails.stopped ? "Reprendre" : "Tout arrêter"}</button></form>
+        <form action={setStopped}><input type="hidden" name="stopped" value={c.guardrails.stopped ? "0" : "1"} /><SubmitButton className={`rounded-lg px-3 py-2 text-sm font-semibold ${c.guardrails.stopped ? "bg-ink text-white" : "border border-red-300 bg-white text-red-800"}`}>{c.guardrails.stopped ? "Reprendre" : "Tout arrêter"}</SubmitButton></form>
       </section>
 
       {c.incidents.length > 0 && (
@@ -122,15 +121,7 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
           {DOMAIN_KEYS.map((d) => (
             <li key={d}>
               <p className="text-sm font-semibold">{DOMAINS[d].label}<span className="block text-xs font-normal text-muted">{DOMAINS[d].hint}</span></p>
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                {Object.entries(DOMAINS[d].levels).map(([level, label]) => (
-                  <form key={level} action={setLevelAction}>
-                    <input type="hidden" name="domain" value={d} />
-                    <input type="hidden" name="level" value={level} />
-                    <button aria-pressed={c.levels[d] === level} className={`rounded-full border px-3 py-1 text-xs font-semibold ${c.levels[d] === level ? "border-ink bg-ink text-white" : "border-line bg-white"}`}>{label}</button>
-                  </form>
-                ))}
-              </div>
+              <div className="mt-1.5"><ChoiceSetting action={setLevelAction} fields={{ domain: d }} name="level" value={c.levels[d]} label={DOMAINS[d].label} options={Object.entries(DOMAINS[d].levels).map(([value, label]) => ({ value, label }))} /></div>
             </li>
           ))}
         </ul>

@@ -2,6 +2,7 @@ import { Lightbulb, Pin } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { SeeAlso } from "@/components/admin/SeeAlso";
 import { listBrands } from "@/lib/brands/server";
 import { listFeeds, listTopics } from "@/lib/topics/server";
@@ -52,7 +53,7 @@ export default async function TopicsPage({ searchParams }: { searchParams: Promi
         {VIEWS.map((v) => (
           <Link key={v.key} href={href(brand, v.key)} className={v.key === view ? "font-semibold underline" : "text-muted"}>{v.label}</Link>
         ))}
-        <form action={collectAction} className="ml-auto"><input type="hidden" name="brand" value={brand} /><button className="rounded-lg border border-line px-3 py-1 text-xs font-semibold">Collecter maintenant</button></form>
+        <form action={collectAction} className="ml-auto"><input type="hidden" name="brand" value={brand} /><SubmitButton className="rounded-lg border border-line px-3 py-1 text-xs font-semibold">Collecter maintenant</SubmitButton></form>
       </nav>
 
       {topics.length === 0 ? (
@@ -78,13 +79,13 @@ export default async function TopicsPage({ searchParams }: { searchParams: Promi
                 <input type="hidden" name="id" value={t.id} />
                 <input type="hidden" name="brand" value={brand} />
                 <label className="flex items-center gap-1">Produit :
-                  <select name="orientation" defaultValue={t.orientation} className="rounded border border-line px-1 py-0.5">
+                  <select key={String(t.orientation)} name="orientation" defaultValue={t.orientation} className="rounded border border-line px-1 py-0.5">
                     {ORIENTATIONS.map((o) => <option key={o} value={o}>{ORIENTATION_LABEL[o]}</option>)}
                   </select>
                 </label>
-                <button name="status" value="kept" className="rounded-lg bg-ink px-3 py-1 font-semibold text-white">Retenir</button>
-                <button name="status" value="dropped" className="rounded-lg border border-line px-3 py-1 font-semibold">Écarter</button>
-                <button name="pinned" value={t.pinned ? "no" : "yes"} className="rounded-lg border border-line px-3 py-1 font-semibold">{t.pinned ? "Désépingler" : "Épingler"}</button>
+                <SubmitButton name="status" value="kept" className="rounded-lg bg-ink px-3 py-1 font-semibold text-white">Retenir</SubmitButton>
+                <SubmitButton name="status" value="dropped" className="rounded-lg border border-line px-3 py-1 font-semibold">Écarter</SubmitButton>
+                <SubmitButton name="pinned" value={t.pinned ? "no" : "yes"} className="rounded-lg border border-line px-3 py-1 font-semibold">{t.pinned ? "Désépingler" : "Épingler"}</SubmitButton>
                 <Link href={`/admin/marketing/animations?sujet=${t.id}&marque=${brand}`} className="rounded-lg border border-line px-3 py-1 font-semibold">Faire une vidéo</Link>
               </form>
             </li>
@@ -98,7 +99,7 @@ export default async function TopicsPage({ searchParams }: { searchParams: Promi
           <input type="hidden" name="brand" value={brand} />
           <input name="title" required minLength={8} maxLength={200} placeholder="Le sujet" className="rounded-lg border border-line px-3 py-2 text-sm" />
           <textarea name="angle" required rows={2} maxLength={1200} placeholder="Pourquoi il intéresse le public maintenant" className="rounded-lg border border-line px-3 py-2 text-sm" />
-          <button className="w-fit rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Ajouter</button>
+          <SubmitButton className="w-fit rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Ajouter</SubmitButton>
         </form>
       </details>
 
@@ -107,14 +108,15 @@ export default async function TopicsPage({ searchParams }: { searchParams: Promi
         <ul className="mt-3 grid gap-2 text-sm">
           {feeds.map((f) => (
             <li key={f.id} className="flex flex-wrap items-center gap-2">
-              <span className={f.active ? "" : "text-muted line-through"}>{f.label}</span>
+              <span className={f.active ? "" : "text-muted"}>{f.label}</span>
+              <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${f.active ? "bg-emerald-50 text-emerald-900" : "bg-slate-100 text-slate-700"}`}>{f.active ? "Lu" : "En pause"}</span>
               <span className="truncate text-xs text-muted">{f.url}</span>
               {f.lastError && <span className="text-xs text-red-800">{f.lastError}</span>}
               <form action={feedAction} className="ml-auto flex gap-1">
                 <input type="hidden" name="brand" value={brand} />
                 <input type="hidden" name="feedId" value={f.id} />
-                <button name="op" value={f.active ? "off" : "on"} className="rounded border border-line px-2 py-0.5 text-xs">{f.active ? "Suspendre" : "Reprendre"}</button>
-                <button name="op" value="remove" className="rounded border border-line px-2 py-0.5 text-xs">Retirer</button>
+                <SubmitButton name="op" value={f.active ? "off" : "on"} className="rounded border border-line px-2 py-0.5 text-xs">{f.active ? "Suspendre" : "Reprendre"}</SubmitButton>
+                <SubmitButton name="op" value="remove" className="rounded border border-line px-2 py-0.5 text-xs">Retirer</SubmitButton>
               </form>
             </li>
           ))}
@@ -123,7 +125,7 @@ export default async function TopicsPage({ searchParams }: { searchParams: Promi
           <input type="hidden" name="brand" value={brand} />
           <input name="url" required type="url" placeholder="https://… (flux RSS ou Atom)" className="rounded-lg border border-line px-3 py-2 text-sm" />
           <input name="label" placeholder="Nom" maxLength={120} className="rounded-lg border border-line px-3 py-2 text-sm" />
-          <button className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Ajouter</button>
+          <SubmitButton className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Ajouter</SubmitButton>
         </form>
       </details>
     </main>

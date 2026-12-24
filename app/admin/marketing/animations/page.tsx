@@ -2,15 +2,18 @@ import { Clapperboard } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { SeeAlso } from "@/components/admin/SeeAlso";
 import { listBrands } from "@/lib/brands/server";
 import { listAnimations } from "@/lib/marketing/motion/server";
 import { MOTION_FORMATS, MOTION_FORMAT_KEYS } from "@/lib/marketing/motion/storyboard";
 import { ORIENTATIONS, ORIENTATION_LABEL } from "@/lib/topics/topics";
 
-import { createFromRequestAction, planLongAction, produceAction } from "./actions";
+import { createFromRequestAction, planLongAction, produceAction, saveRetentionAction } from "./actions";
 import { LONG_STATE_LABEL, minutes } from "@/lib/marketing/motion/long";
 import { listLongVideos } from "@/lib/marketing/motion/long-server";
+import { RETENTION_DAYS_MAX, RETENTION_DEFAULTS } from "@/lib/studio/media-retention";
+import { loadRetention } from "@/lib/studio/media-retention-server";
 
 export const dynamic = "force-dynamic";
 // The research searches the web, then the script is written: a minute or two.
@@ -24,16 +27,17 @@ const STATUS: Record<string, string> = { draft: "Brouillon", rendering: "Rendu e
  * (a sentence, a link or a topic of the bank), researched then written,
  * and the latest videos of every brand.
  */
-export default async function StudioPage({ searchParams }: { searchParams: Promise<{ erreur?: string; sujet?: string; marque?: string }> }) {
-  const { erreur, sujet, marque } = await searchParams;
-  const [brands, videos, longs] = await Promise.all([listBrands(), listAnimations({ take: 30 }), listLongVideos(10)]);
+export default async function StudioPage({ searchParams }: { searchParams: Promise<{ ok?: string; erreur?: string; sujet?: string; marque?: string }> }) {
+  const { ok, erreur, sujet, marque } = await searchParams;
+  const [brands, videos, longs, retention] = await Promise.all([listBrands(), listAnimations({ take: 30 }), listLongVideos(10), loadRetention().catch(() => RETENTION_DEFAULTS)]);
   const usable = brands.filter((b) => b.active);
 
   return (
     <main className="mx-auto w-full max-w-4xl flex-1 px-5 py-8">
       <Link href="/admin/marketing" className="text-sm text-muted">← Marketing</Link>
       <h1 className="mt-3 flex items-center gap-2 text-2xl font-bold"><Clapperboard className="size-6 shrink-0 text-accent" aria-hidden />Studio vidéo</h1>
-      <SeeAlso links={[{ href: "/admin/sujets", label: "Banque de sujets" }, { href: "/admin/marques", label: "Marques" }]} className="mt-2" />
+      <SeeAlso links={[{ href: "/admin/sujets", label: "Banque de sujets" }]} className="mt-2" />
+      {ok && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{ok}</p>}
       {erreur && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-900">{erreur}</p>}
 
       <section className="mt-6 rounded-xl border border-line bg-white p-4">
@@ -44,7 +48,7 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
           <input name="link" type="url" placeholder="…ou une page d’où partir (https://…)" className="rounded-lg border border-line px-3 py-2 text-sm" />
           <input name="topicId" type="number" min={1} defaultValue={sujet} placeholder="…ou le n° d’un sujet de la banque" className="rounded-lg border border-line px-3 py-2 text-sm" />
           <label className="text-sm">Marque
-            <select name="brand" defaultValue={marque ?? ""} className="ml-2 rounded border border-line px-2 py-1">
+            <select key={String(marque ?? "")} name="brand" defaultValue={marque ?? ""} className="ml-2 rounded border border-line px-2 py-1">
               <option value="">Celle du sujet, sinon CISSP Bootcamp</option>
               {usable.map((b) => <option key={b.brandId} value={b.brandId}>{b.label}</option>)}
             </select>
@@ -63,8 +67,8 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
           <label className="text-sm">Cohorte (faits de l’offre, facultatif) <input name="cohortId" type="number" min={1} className="ml-2 w-20 rounded border border-line px-2 py-1" /></label>
           <label className="text-sm sm:col-span-2"><input type="checkbox" name="footage" value="yes" className="mr-1" />Plans filmés MiniMax (facturés)</label>
           <div className="flex flex-wrap gap-2 sm:col-span-2">
-            <button className="rounded-lg border border-line px-4 py-2 text-sm font-semibold">Chercher et écrire</button>
-            <button formAction={produceAction} className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Tout produire jusqu’à la validation</button>
+            <SubmitButton className="rounded-lg border border-line px-4 py-2 text-sm font-semibold">Chercher et écrire</SubmitButton>
+            <SubmitButton formAction={produceAction} className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Tout produire jusqu’à la validation</SubmitButton>
           </div>
         </form>
       </section>
@@ -77,7 +81,7 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
           <input name="link" type="url" placeholder="…ou une page d’où partir (https://…)" className="rounded-lg border border-line px-3 py-2 text-sm" />
           <input name="topicId" type="number" min={1} defaultValue={sujet} placeholder="…ou le n° d’un sujet" className="rounded-lg border border-line px-3 py-2 text-sm" />
           <label className="text-sm">Marque
-            <select name="brand" defaultValue={marque ?? ""} className="ml-2 rounded border border-line px-2 py-1">
+            <select key={String(marque ?? "")} name="brand" defaultValue={marque ?? ""} className="ml-2 rounded border border-line px-2 py-1">
               <option value="">Celle du sujet, sinon CISSP Bootcamp</option>
               {usable.map((b) => <option key={b.brandId} value={b.brandId}>{b.label}</option>)}
             </select>
@@ -89,7 +93,7 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
           </label>
           <label className="text-sm">Durée <input name="minutes" type="number" min={5} max={15} defaultValue={8} className="ml-2 w-16 rounded border border-line px-2 py-1" /> min</label>
           <label className="text-sm">Plans filmés MiniMax <input name="clips" type="number" min={0} max={36} defaultValue={0} className="ml-2 w-16 rounded border border-line px-2 py-1" /></label>
-          <button className="w-fit rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white sm:col-span-2">Chercher et écrire le plan</button>
+          <SubmitButton className="w-fit rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white sm:col-span-2">Chercher et écrire le plan</SubmitButton>
         </form>
         {longs.length > 0 && (
           <ul className="mt-4 grid gap-1 text-sm">
@@ -107,6 +111,16 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
           </li>
         ))}
       </ul>
+
+      <section id="conservation" className="mt-8 rounded-xl border border-line bg-white p-4">
+        <h2 className="font-semibold">Durée de conservation des fichiers</h2>
+        <p className="mt-1 text-sm text-muted">Passé ce délai, le fichier est supprimé définitivement ; le scénario et les textes restent. Une image montrée par un article de blog est toujours gardée. La date prévue est affichée sur la page de chaque vidéo : téléchargez avant ce que vous voulez garder.</p>
+        <form action={saveRetentionAction} className="mt-3 flex flex-wrap items-end gap-3 text-sm">
+          <label>Utilisé nulle part<br /><input name="unusedDays" type="number" required min={1} max={RETENTION_DAYS_MAX} defaultValue={retention.unusedDays} className="w-20 rounded border border-line px-2 py-1" /> jours</label>
+          <label>Après la publication sur les réseaux<br /><input name="postedDays" type="number" required min={1} max={RETENTION_DAYS_MAX} defaultValue={retention.postedDays} className="w-20 rounded border border-line px-2 py-1" /> jours</label>
+          <SubmitButton className="rounded-lg border border-line px-4 py-2 font-semibold">Enregistrer</SubmitButton>
+        </form>
+      </section>
     </main>
   );
 }

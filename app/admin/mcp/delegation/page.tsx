@@ -2,6 +2,7 @@ import { Scale } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { prisma } from "@/lib/db";
 import { loadGuardrails } from "@/lib/guardrails-server";
 import { DOMAIN_LABEL, type Domain, LEVEL_HINT, LEVEL_LABEL, LEVELS, MAX_DAILY_CAP, allowedLevels, chosenLevel, domainOf, policyOf } from "@/lib/mcp/delegation";
@@ -78,7 +79,7 @@ export default async function DelegationPage({ searchParams }: { searchParams: P
                       {allowed.length === 1 ? (
                         <p className="text-sm text-muted">{LEVEL_LABEL.ben} (fixe)<input type="hidden" name={`level:${kind}`} value="ben" /></p>
                       ) : (
-                        <select name={`level:${kind}`} defaultValue={chosenLevel(kind, settings)} aria-label={`Qui décide : ${KIND_LABEL[kind] ?? kind}`} className="w-full rounded-lg border border-line bg-white px-3 py-2 text-base">
+                        <select key={String(chosenLevel(kind, settings))} name={`level:${kind}`} defaultValue={chosenLevel(kind, settings)} aria-label={`Qui décide : ${KIND_LABEL[kind] ?? kind}`} className="w-full rounded-lg border border-line bg-white px-3 py-2 text-base">
                           {allowed.map((l) => <option key={l} value={l}>{LEVEL_LABEL[l]}</option>)}
                         </select>
                       )}
@@ -94,7 +95,7 @@ export default async function DelegationPage({ searchParams }: { searchParams: P
           <span className="text-muted">Au-delà de ce nombre de demandes décidées sans vous dans la journée, les suivantes vous attendent, quel que soit leur niveau. 0 = délégation coupée.</span>
           <input type="number" name="dailyCap" min={0} max={MAX_DAILY_CAP} defaultValue={settings.dailyCap} className="mt-1 w-32 rounded-lg border border-line px-3 py-2 text-base" />
         </label>
-        <button className="justify-self-start rounded-lg bg-ink px-5 py-2.5 text-sm font-semibold text-white">Enregistrer</button>
+        <SubmitButton className="justify-self-start rounded-lg bg-ink px-5 py-2.5 text-sm font-semibold text-white">Enregistrer</SubmitButton>
       </form>
 
       <section className="mt-6 rounded-xl border border-line bg-white p-4 text-sm">
@@ -124,7 +125,7 @@ export default async function DelegationPage({ searchParams }: { searchParams: P
         <ApprovalSetup active={approval.state !== "off"} />
         {approval.state !== "off" && (
           <form action={disableApprovalAction} className="mt-2">
-            <button className="text-sm text-red-700 underline">Désactiver la validation par code</button>
+            <SubmitButton className="text-sm text-red-700 underline">Désactiver la validation par code</SubmitButton>
           </form>
         )}
       </section>

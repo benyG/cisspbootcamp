@@ -1,6 +1,7 @@
 import { LineChart } from "lucide-react";
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { CONFIDENCE, type Confidence, MIN_SAMPLE, MIN_SPEND_CENTS, OUTCOME, type Outcome, readDecisions } from "@/lib/analyst/rules";
 import { analystReport } from "@/lib/analyst/server";
 import type { Snapshot } from "@/lib/analyst/snapshot";
@@ -84,8 +85,8 @@ export default async function AnalystPage({ searchParams }: { searchParams: Prom
                   <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm"><span className="block text-[11px] font-semibold tracking-wide text-muted uppercase">Action</span>{b.action}</p>
                   <p className="text-sm text-ink-2"><b>À suivre :</b> {b.watch.metric}. Objectif : {b.watch.target}.</p>
                   <div className="flex flex-wrap items-center gap-2">
-                    <form action={decideBet}><input type="hidden" name="week" value={report.weekKey} /><input type="hidden" name="rank" value={rank} /><input type="hidden" name="status" value="kept" /><button className={"rounded-lg px-3.5 py-2 text-sm font-semibold " + (d === "kept" ? "bg-[var(--color-accent)] text-white" : "bg-ink text-white")}>{d === "kept" ? "Retenue ✓" : "Retenir → file d’actions"}</button></form>
-                    <form action={decideBet}><input type="hidden" name="week" value={report.weekKey} /><input type="hidden" name="rank" value={rank} /><input type="hidden" name="status" value="dropped" /><button className="rounded-lg border border-line px-3.5 py-2 text-sm font-semibold">{d === "dropped" ? "Écartée" : "Écarter"}</button></form>
+                    <form action={decideBet}><input type="hidden" name="week" value={report.weekKey} /><input type="hidden" name="rank" value={rank} /><input type="hidden" name="status" value="kept" /><SubmitButton className={"rounded-lg px-3.5 py-2 text-sm font-semibold " + (d === "kept" ? "bg-[var(--color-accent)] text-white" : "bg-ink text-white")}>{d === "kept" ? "Retenue ✓" : "Retenir → file d’actions"}</SubmitButton></form>
+                    <form action={decideBet}><input type="hidden" name="week" value={report.weekKey} /><input type="hidden" name="rank" value={rank} /><input type="hidden" name="status" value="dropped" /><SubmitButton className="rounded-lg border border-line px-3.5 py-2 text-sm font-semibold">{d === "dropped" ? "Écartée" : "Écarter"}</SubmitButton></form>
                   </div>
                 </li>
               );

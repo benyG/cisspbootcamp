@@ -67,7 +67,11 @@ export type FreeApi = {
   duration: number;
   p: number;
   palette: { background: string; surface: string; text: string; muted: string; accent: string; accentAlt: string };
-  fonts: { display: string; text: string };
+  fonts: { display: string; text: string; mono: string };
+  /** Draws the plan's filmed clip (or still) to cover a box, rounded and zoomed if asked; false while there is none. */
+  footage: (x: number, y: number, w: number, h: number, o?: { radius?: number; zoom?: number; alpha?: number }) => boolean;
+  /** Draws the brand's logo, `h` high (`onLight`: the one for a light ground), and gives its width; 0 without a logo. */
+  logo: (x: number, y: number, h: number, onLight?: boolean) => number;
   /** The plan's words on screen, and its highlighted word. */
   text: string;
   keyword: string;
@@ -79,7 +83,20 @@ export type FreeApi = {
 };
 
 type Compiled = ((api: FreeApi, loopGuard: () => void) => void) | null;
-const cache = new Map<string, { fn: Compiled; slow: number }>();
+const cache = new Map<string, { fn: Compiled; slow: number; error?: string }>();
+
+/** Why a plan's code was given up while drawing, or null. The export says it instead of delivering a template in silence. */
+export function freeFailure(code: string): string | null {
+  const hit = cache.get(code);
+  if (!hit) return null;
+  return hit.error ?? (hit.fn ? null : "code illisible");
+}
+
+let budgetMs = FREE_FRAME_BUDGET_MS;
+/** The export is not played live: its frames may take longer to draw. */
+export function setFreeFrameBudget(ms: number): void {
+  budgetMs = ms;
+}
 
 /** The plan's code as a function, or null when it is refused or does not compile. Cached by its text. */
 export function compileFree(code: string): Compiled {
@@ -116,12 +133,13 @@ export function runFree(code: string, api: FreeApi, now: () => number = () => (t
   try {
     fn(api, freeLoopGuard());
     return true;
-  } catch {
+  } catch (e) {
     entry.fn = null;
+    entry.error = e instanceof Error ? e.message : "erreur de dessin";
     return false;
   } finally {
     api.ctx.restore();
-    if (now() - started > FREE_FRAME_BUDGET_MS) entry.slow++;
+    if (now() - started > budgetMs && ++entry.slow >= 2) entry.error = "dessin trop lent";
   }
 }
 
@@ -131,7 +149,7 @@ export const clampTo = (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, 
 /** The rules Claude follows when it writes a plan's code. */
 export const FREE_CODE_SYSTEM = [
   "Tu es motion designer et développeur. Tu écris le code JavaScript qui dessine UN plan d'une vidéo, image par image, sur un canvas 2D. Ton code est le corps d'une fonction qui reçoit `api` et dessine l'image à l'instant api.t ; il est appelé 30 fois par seconde.",
-  "Contrat : api.ctx (le contexte 2D, déjà à la taille du cadre), api.w et api.h (taille en pixels), api.u (unité : multiplie toutes les tailles par u), api.t (secondes depuis le début du plan), api.duration, api.p (progression 0 à 1), api.palette (background, surface, text, muted, accent, accentAlt : les seules couleurs permises, avec leurs transparences), api.fonts.display et api.fonts.text (les polices de la marque : `ctx.font = `700 ${48 * api.u}px \"${api.fonts.display}\"``), api.text et api.keyword (la phrase à l'écran et son mot fort), api.words (les mots de la voix et leur instant), api.at(\"mot\") (l'instant où ce mot est dit), api.ease(x) et api.clamp(x).",
+  "Contrat : api.ctx (le contexte 2D, déjà à la taille du cadre), api.w et api.h (taille en pixels), api.u (unité : multiplie toutes les tailles par u), api.t (secondes depuis le début du plan), api.duration, api.p (progression 0 à 1), api.palette (background, surface, text, muted, accent, accentAlt : les seules couleurs permises, avec leurs transparences), api.fonts.display, api.fonts.text et api.fonts.mono (les polices de la marque : `ctx.font = `700 ${48 * api.u}px \"${api.fonts.display}\"``), api.text et api.keyword (la phrase à l'écran et son mot fort), api.words (les mots de la voix et leur instant), api.at(\"mot\") (l'instant où ce mot est dit), api.footage(x, y, w, h, {radius, zoom, alpha}) (pose le plan filmé du plan dans un cadre ; false s'il n'y en a pas), api.logo(x, y, h) (le logo de la marque), api.ease(x) et api.clamp(x).",
   "Règles : dessine tout depuis api.t (même instant, même image ; aucun état gardé d'une image à l'autre, aucun hasard non tiré de nombres fixes). Rien d'autre que api, Math, Number, String, Array et Boolean : pas de document, de fenêtre, de réseau, de minuterie, d'image chargée, d'eval, de this, de propriété canvas ni constructor, pas d'expression régulière ; un index entre crochets est toujours un nombre ; toute boucle a des accolades. Commence par effacer le cadre avec api.palette.background. Fais apparaître chaque élément au moment où la voix le nomme (api.at) avec une entrée douce (0,3 à 0,6 s), garde le texte lisible (grand, contrasté, dans les marges : 6 % du cadre au moins), une seule idée par plan, du mouvement mais pas d'agitation. Pas de logo, pas de texte autre que api.text, ses mots ou des libellés de deux ou trois mots tirés de la description.",
   "Rends uniquement l'objet JSON demandé : le code dans « code », sans balises Markdown.",
 ].join("\n");

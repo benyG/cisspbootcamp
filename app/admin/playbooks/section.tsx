@@ -1,6 +1,7 @@
 import { Workflow } from "lucide-react";
 import Link from "next/link";
 
+import { ChoiceSetting } from "@/components/admin/Setting";
 import { cycleProducesContent } from "@/lib/cycle/producing";
 import { prisma } from "@/lib/db";
 import { loadGuardrails } from "@/lib/guardrails-server";
@@ -76,12 +77,7 @@ export async function PlaybooksSection() {
                   // The content rhythm is a domain of the control tower (audit, 10/12): set there only.
                   <Link href="/admin/controle" className="shrink-0 text-right text-sm"><b>{MODE_LABEL[modes[id]]}</b><span className="block text-xs text-muted underline">Aujourd’hui</span></Link>
                 ) : (
-                <form action={setPlaybookMode} className="flex overflow-hidden rounded-lg border border-line text-sm">
-                  <input type="hidden" name="id" value={id} />
-                  {MODES.map((m) => (
-                    <button key={m} name="mode" value={m} aria-pressed={modes[id] === m} className={"px-3 py-1.5 font-semibold " + (modes[id] === m ? (m === "trial" ? "bg-[#2f6fb5] text-white" : m === "off" ? "bg-slate-500 text-white" : "bg-ink text-white") : "bg-white text-muted hover:text-ink") + (m !== "on" ? " border-l border-line" : "")}>{MODE_LABEL[m]}</button>
-                  ))}
-                </form>
+                <ChoiceSetting action={setPlaybookMode} fields={{ id }} name="mode" value={modes[id]} label={`Mode du playbook ${p.title}`} options={MODES.map((m) => ({ value: m, label: MODE_LABEL[m], tone: m }))} />
                 )}
               </div>
               {id === "content" && cycleWrites && <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-sm text-ink-2">En pause : le <Link href="/admin/cycle" className="underline">cycle de la semaine</Link> est en Actif et écrit lui-même les posts de son plan. Un seul générateur de contenu à la fois.</p>}

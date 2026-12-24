@@ -5,13 +5,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
-import { ADMIN_NAV, type AdminNavItem } from "@/lib/admin-nav";
+import { ADMIN_NAV, type AdminNavCategory, type AdminNavItem, adminSection, isBareAdminPage } from "@/lib/admin-nav";
 import { type SearchHit, searchAdmin } from "@/lib/admin-search";
 
 import { PageTools } from "./PageTools";
-
-/** Pages without the menu: the sign-in, and the pages a headless browser renders. */
-const BARE = ["/admin/connexion"];
 
 /** The four pages Ben opens most, always one tap away on a phone. */
 const QUICK: AdminNavItem[] = [
@@ -20,14 +17,6 @@ const QUICK: AdminNavItem[] = [
   { href: "/admin/leads", label: "Leads", icon: Users },
   { href: "/admin/marketing", label: "Marketing", icon: Megaphone },
 ];
-
-/** The page a path belongs to: the longest menu entry it starts with. */
-function activeHref(pathname: string): string {
-  if (pathname === "/admin") return "/admin";
-  // Each entry with the pages it gathers (tabs, settings): the longest match wins.
-  const all = ADMIN_NAV.flatMap((c) => c.items.flatMap((i) => [i.href, ...(i.also ?? [])].map((path) => ({ path, href: i.href }))));
-  return all.filter(({ path }) => pathname === path || pathname.startsWith(`${path}/`)).sort((a, b) => b.path.length - a.path.length)[0]?.href ?? "";
-}
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -41,8 +30,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? "";
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const active = activeHref(pathname);
-  const current = ADMIN_NAV.find((c) => c.items.some((i) => i.href === active))?.title ?? null;
+  const section = pathname === "/admin" ? null : adminSection(pathname);
+  const active = pathname === "/admin" ? "/admin" : (section?.item.href ?? "");
+  const current = section?.category.title ?? null;
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(current ? [current] : []));
   const page = useRef<HTMLDivElement>(null);
   const sideSearch = useRef<HTMLInputElement>(null);
@@ -88,10 +78,18 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const filtered = useMemo(() => {
     const q = norm(query.trim());
     if (!q) return ADMIN_NAV;
-    return ADMIN_NAV.map((c) => ({ ...c, items: c.items.filter((i) => norm(`${i.label} ${c.title}`).includes(q)) })).filter((c) => c.items.length);
+    // An entry by its name or its path, and each tab by its own name: « Codes promo » finds its tab.
+    return ADMIN_NAV.map((c): AdminNavCategory => ({
+      ...c,
+      items: c.items.flatMap((i) => {
+        const self = norm(`${i.label} ${c.title}`).includes(q) ? [i] : [];
+        const tabs = (i.tabs ?? []).filter((t) => t.href !== i.href || !self.length).filter((t) => norm(t.label).includes(q)).map((t) => ({ href: t.href, label: t.href === i.href ? i.label : `${t.label} · ${i.label}`, icon: i.icon }));
+        return [...self, ...tabs];
+      }),
+    })).filter((c) => c.items.length);
   }, [query]);
 
-  if (BARE.some((p) => pathname.startsWith(p))) return <>{children}</>;
+  if (isBareAdminPage(pathname)) return <>{children}</>;
 
   const item = ({ href, label, icon: Icon }: AdminNavItem) => (
     <li key={href}>
@@ -151,6 +149,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
       </aside>
 
       <PageTools root={page} />
+      {section?.item.tabs && section.item.tabs.length > 1 && <SectionTabs item={section.item} tab={section.tab?.href ?? null} />}
       <div ref={page} className="pb-20 lg:pb-0">{children}</div>
 
       {/* Phone: the bottom bar. */}
@@ -193,5 +192,36 @@ export function AdminShell({ children }: { children: ReactNode }) {
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * The tabs of the entry the page belongs to (Ben, 23/12): the pages that go
+ * together, one tap apart, the current one marked. Scrolls sideways on a
+ * 360 px phone; plain links, so every tab keeps its address.
+ */
+function SectionTabs({ item, tab }: { item: AdminNavItem; tab: string | null }) {
+  const { icon: Icon, label, tabs = [] } = item;
+  return (
+    <nav aria-label={`Onglets : ${label}`} className="border-b border-line bg-white">
+      <div className="mx-auto flex max-w-5xl items-center gap-3 px-5">
+        <span className="hidden shrink-0 items-center gap-1.5 text-sm font-bold text-ink sm:flex">
+          <Icon className="size-4 text-accent" aria-hidden />
+          {label}
+        </span>
+        <ul className="-mb-px flex flex-1 gap-1 overflow-x-auto [scrollbar-width:none]">
+          {tabs.map((t) => {
+            const on = t.href === tab;
+            return (
+              <li key={t.href} className="shrink-0">
+                <Link href={t.href} aria-current={on ? "page" : undefined} className={`inline-block border-b-2 px-2.5 py-2.5 text-sm font-semibold whitespace-nowrap ${on ? "border-accent text-accent-ink" : "border-transparent text-muted hover:text-ink"}`}>
+                  {t.label}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </nav>
   );
 }

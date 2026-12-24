@@ -1,6 +1,7 @@
 import { Bot } from "lucide-react";
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { IA_DEFAULT_CAPACITY, IA_DEFAULT_START, IA_ZONE, JOURNEES, journeeSlot, longDate } from "@/lib/ia-days";
 import { cisspWeekendDates, loadIaDays } from "@/lib/ia-days-server";
 
@@ -46,7 +47,7 @@ export default async function IaDaysPage({ searchParams }: { searchParams: Promi
           <label className="flex flex-col gap-1 text-sm"><span className="font-medium">Places</span><input type="number" name="capacity" required min={1} max={50} defaultValue={IA_DEFAULT_CAPACITY} className={input} /></label>
         </div>
         <p className="text-xs text-muted">Les dates déjà ouvertes sont ignorées ; la rotation reprend après la dernière date ouverte. Une journée : 5 h de formation et 1 h de pause. Les week-ends d&apos;une cohorte CISSP sont signalés ci-dessous : supprimez-les si besoin.</p>
-        <div className="flex justify-end"><button className="rounded-lg bg-accent px-4 py-2 font-semibold text-white">Ouvrir</button></div>
+        <div className="flex justify-end"><SubmitButton className="rounded-lg bg-accent px-4 py-2 font-semibold text-white">Ouvrir</SubmitButton></div>
       </form>
 
       <section className="mt-7">
@@ -81,23 +82,23 @@ export default async function IaDaysPage({ searchParams }: { searchParams: Promi
                       </ul>
                       <form action={inviteDayAction} className="mt-2">
                         <input type="hidden" name="id" value={d.id} />
-                        <button className="text-xs font-semibold underline">{d.meetUrl ? "Mettre à jour l’invitation Google" : "Envoyer l’invitation Google"}</button>
+                        <SubmitButton className="text-xs font-semibold underline">{d.meetUrl ? "Mettre à jour l’invitation Google" : "Envoyer l’invitation Google"}</SubmitButton>
                       </form>
                     </div>
                   )}
                   <form action={updateDayAction} className="grid grid-cols-2 items-end gap-2 sm:grid-cols-[1fr_1fr_1fr_auto_auto]">
                     <input type="hidden" name="id" value={d.id} />
                     <label className="flex flex-col gap-1 text-sm"><span className="font-medium">Journée</span>
-                      <select name="journee" defaultValue={d.journee} className={input}>{JOURNEES.map((j) => <option key={j.n} value={j.n}>J{j.n} · {j.title}</option>)}</select></label>
+                      <select key={String(d.journee)} name="journee" defaultValue={d.journee} className={input}>{JOURNEES.map((j) => <option key={j.n} value={j.n}>J{j.n} · {j.title}</option>)}</select></label>
                     <label className="flex flex-col gap-1 text-sm"><span className="font-medium">Début</span><input type="time" name="start" required defaultValue={d.start} step={1800} className={input} /></label>
                     <label className="flex flex-col gap-1 text-sm"><span className="font-medium">Places</span><input type="number" name="capacity" required min={1} max={50} defaultValue={d.capacity} className={input} /></label>
                     <label className="flex items-center gap-2 py-2 text-sm"><input type="checkbox" name="closed" defaultChecked={d.closed} className="size-4" />Fermée</label>
-                    <button className="rounded-lg bg-accent px-4 py-2 font-semibold text-white">Enregistrer</button>
+                    <SubmitButton className="rounded-lg bg-accent px-4 py-2 font-semibold text-white">Enregistrer</SubmitButton>
                   </form>
                   {d.seats === 0 && d.paid === 0 && (
                     <form action={deleteDayAction} className="flex justify-end">
                       <input type="hidden" name="id" value={d.id} />
-                      <button className="text-sm font-semibold text-red-700 underline">Supprimer cette date</button>
+                      <SubmitButton className="text-sm font-semibold text-red-700 underline">Supprimer cette date</SubmitButton>
                     </form>
                   )}
                 </div>

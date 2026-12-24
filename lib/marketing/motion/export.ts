@@ -1,11 +1,12 @@
 "use client";
 
 import type { ClipLibrary } from "./clips";
+import { FREE_FRAME_BUDGET_MS, freeFailure, setFreeFrameBudget } from "./free-scene";
 import { type MotionKit, DISPLAY_FONT, TEXT_FONT, drawFrame } from "./draw";
 import { MUSIC_SAMPLE_RATE } from "./music";
 import { renderSoundtrack } from "./soundtrack";
 import { withVoiceRoom } from "./voice";
-import { FPS, MOTION_FORMATS, type MotionFormat, type Storyboard, clipIds, imageIds, totalSeconds } from "./storyboard";
+import { FPS, MOTION_FORMATS, type MotionFormat, type Storyboard, clipIds, imageIds, ownsFrame, totalSeconds } from "./storyboard";
 import { frameCount, sceneAt } from "./timeline";
 
 /**
@@ -168,6 +169,7 @@ export async function exportMp4(board: Storyboard, brandKit: MotionKit, format: 
   encoder.configure({ codec: CODEC, width, height, bitrate: 6_000_000, framerate: FPS, avc: { format: "avc" } });
 
   const frames = frameCount(totalSeconds(storyboard), FPS);
+  setFreeFrameBudget(2000);
   for (let i = 0; i < frames; i++) {
     if (failure) throw failure;
     const t = i / FPS;
@@ -187,6 +189,12 @@ export async function exportMp4(board: Storyboard, brandKit: MotionKit, format: 
   await encoder.flush();
   if (failure) throw failure;
   encoder.close();
+  setFreeFrameBudget(FREE_FRAME_BUDGET_MS);
+  // A plan that draws its whole frame has no silent stand-in: the render says which one failed, and why.
+  for (const [i, sc] of storyboard.scenes.entries()) {
+    const why = ownsFrame(sc) && "code" in sc && sc.code ? freeFailure(sc.code) : null;
+    if (why) throw new Error(`Le dessin du plan ${i + 1} a échoué : ${why}`);
+  }
   if (music && codec) await encodeMusic(music, codec, (chunk, meta) => muxer.addAudioChunk(chunk, meta));
   muxer.finalize();
   onProgress?.(1);

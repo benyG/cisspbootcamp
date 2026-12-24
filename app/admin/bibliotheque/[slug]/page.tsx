@@ -31,7 +31,7 @@ export default async function LibraryDocPage({ params }: { params: Promise<{ slu
       {doc.deck && (
         <a href={`/admin/bibliotheque/presentation/${doc.deck}`} className="mt-3 inline-flex items-center gap-1 rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold print:hidden"><Presentation className="size-4" aria-hidden />Télécharger la présentation (PowerPoint, notes du formateur incluses)</a>
       )}
-      {doc.audience === "participants" && <p className="mt-3 rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent-ink print:hidden">À remettre aux participants : lien public <a href="/ia/fiches" className="font-semibold underline">/ia/fiches</a>, ou le PDF de cette page.</p>}
+      {doc.audience === "participants" && <p className="mt-3 rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent-ink print:hidden">À remettre aux participants : lien public <a href="/ia/fiches" target="_blank" rel="noopener" className="font-semibold underline">/ia/fiches</a>, ou le PDF de cette page.</p>}
       <article className="md-doc mt-6" dangerouslySetInnerHTML={{ __html: renderMarkdown(doc.body) }} />
     </main>
   );

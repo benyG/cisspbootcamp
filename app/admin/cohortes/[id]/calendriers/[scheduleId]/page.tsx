@@ -2,6 +2,7 @@ import { CalendarDays } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { SESSION_TIMEZONE, clockIn } from "@/lib/cohort-sessions";
 import { prisma } from "@/lib/db";
 import { PERSONAL_ZONE, mockExamDate, personalSessions, slotOf } from "@/lib/personal-schedule";
@@ -71,7 +72,7 @@ export default async function PersonalSchedulePage({ params, searchParams }: { p
             <input type="hidden" name="cohortId" value={schedule.cohortId} />
             <input type="hidden" name="scheduleId" value={schedule.id} />
             <p>À la confirmation : une invitation Google Agenda avec lien Meet par session, pour {schedule.lead.firstName} uniquement ; un e-mail récapitulatif (jours et contenus, sans heures) avec son plan de lecture ; et {schedule.lead.firstName} quitte les invitations collectives à venir de la cohorte, sans perdre sa place. Ensuite, plus de replanification.</p>
-            <div><button className="rounded-lg bg-accent px-4 py-2.5 font-semibold text-white">Confirmer et envoyer les {sessions.length} invitations</button></div>
+            <div><SubmitButton className="rounded-lg bg-accent px-4 py-2.5 font-semibold text-white">Confirmer et envoyer les {sessions.length} invitations</SubmitButton></div>
           </form>
           <details className="rounded-lg border border-line p-3">
             <summary className="cursor-pointer font-semibold">Refuser, avec un message</summary>
@@ -80,7 +81,7 @@ export default async function PersonalSchedulePage({ params, searchParams }: { p
               <input type="hidden" name="scheduleId" value={schedule.id} />
               <label className="flex flex-col gap-1">Ce qui ne va pas (envoyé à {schedule.lead.firstName}, avec le lien pour refaire une proposition sur un nouveau mois)
                 <textarea name="note" required minLength={5} maxLength={1000} rows={3} className="rounded-lg border border-line px-3 py-2 text-base" /></label>
-              <div><button className="rounded-lg border border-line bg-white px-4 py-2 font-semibold">Refuser et envoyer le message</button></div>
+              <div><SubmitButton className="rounded-lg border border-line bg-white px-4 py-2 font-semibold">Refuser et envoyer le message</SubmitButton></div>
             </form>
           </details>
         </section>

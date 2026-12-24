@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { CAUSE_SHORT, formatSince } from "@/lib/integration-alerts";
 import type { OpenIncident } from "@/lib/integration-alerts-server";
 
@@ -26,7 +27,7 @@ export function IncidentsBanner({ incidents, resolve }: { incidents: OpenInciden
             {resolve && (
               <form action={resolve}>
                 <input type="hidden" name="id" value={i.id} />
-                <button className="rounded-lg border border-red-300 bg-white px-3 py-1 text-xs font-semibold">C&apos;est réglé</button>
+                <SubmitButton className="rounded-lg border border-red-300 bg-white px-3 py-1 text-xs font-semibold">C&apos;est réglé</SubmitButton>
               </form>
             )}
           </li>

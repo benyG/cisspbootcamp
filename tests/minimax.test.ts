@@ -7,7 +7,7 @@ vi.mock("@/lib/db", () => ({ prisma: db }));
 const blob = vi.hoisted(() => ({ put: vi.fn(), get: vi.fn() }));
 vi.mock("@vercel/blob", () => blob);
 
-import { GIVE_UP_MINUTES, generatePhoto, generateSpeech, mapStatus, startVideo, syncVideo } from "@/lib/minimax";
+import { GIVE_UP_MINUTES, generatePhoto, generateSpeech, mapStatus, spoken, startVideo, syncVideo } from "@/lib/minimax";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const ok = { base_resp: { status_code: 0, status_msg: "success" } };
@@ -36,6 +36,13 @@ describe("MiniMax (Ben, 03/10)", () => {
     } finally {
       delete process.env.MINIMAX_VOICE_ID;
     }
+  });
+
+  it("gives an English brand without a voice an English one, and reads a joined acronym apart (24/12)", async () => {
+    fetchMock.mockResolvedValue(json({ data: { audio: "00ff" }, extra_info: { audio_length: 1000 }, base_resp: { status_code: 0 } }));
+    await generateSpeech("CTFFactory builds the drill.", { language: "en" });
+    expect(JSON.parse(fetchMock.mock.calls.at(-1)![1].body)).toMatchObject({ text: "CTF Factory builds the drill.", language_boost: "English", voice_setting: { voice_id: "English_expressive_narrator" } });
+    expect(spoken("Le CISSP et ExamBoot")).toBe("Le CISSP et ExamBoot");
   });
 
   it("reads with a brand's own voice, speed and language (piste 6), else the platform's French voice", async () => {

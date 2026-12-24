@@ -8,10 +8,12 @@ import { auth } from "@/auth";
 import { brandIdSchema, parseFactLines } from "@/lib/brands/charter";
 import { activateVersion, importCharter, refuseVersion, saveBrandFacts } from "@/lib/brands/server";
 import { NETWORKS, type Network } from "@/lib/brands/charter";
+import type { SettingResult } from "@/components/admin/Setting";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { NETWORK_LABEL, SOCIAL_STATE_COOKIE, consentUrl, makeState } from "@/lib/social/networks";
 import { disconnect, networkConfigured } from "@/lib/social/server";
+import { setBrandMedia } from "@/lib/studio/brand-media";
 import { createToken } from "@/lib/tokens";
 
 async function requireAdmin() {
@@ -63,6 +65,18 @@ export async function saveFactsAction(formData: FormData) {
   const r = await saveBrandFacts(brand.data, parsed.facts);
   revalidatePath("/admin/marques");
   return r.ok ? back(`${parsed.facts.length} fait(s) enregistré(s) pour « ${brand.data} ».`) : back(r.error, false);
+}
+
+/** Voice and filmed plans (MiniMax) for another brand's studio videos: Ben opens or closes them, one click. */
+export async function setBrandMediaAction(formData: FormData): Promise<SettingResult> {
+  await requireAdmin();
+  const brand = brandIdSchema.safeParse(String(formData.get("brand") ?? ""));
+  if (!brand.success || !(await prisma.brand.findUnique({ where: { brandId: brand.data }, select: { id: true } }))) return { ok: false, message: "Marque inconnue." };
+  const open = formData.get("media") === "on";
+  await setBrandMedia(brand.data, open);
+  await prisma.actionLog.create({ data: { type: "studio_brand_media", payload: { brand: brand.data, open, by: "admin" } } }).catch(() => undefined);
+  revalidatePath("/admin/marques");
+  return { ok: true, message: "Enregistré" };
 }
 
 const networkOf = (v: FormDataEntryValue | null): Network | null => ((NETWORKS as readonly string[]).includes(String(v)) ? (String(v) as Network) : null);

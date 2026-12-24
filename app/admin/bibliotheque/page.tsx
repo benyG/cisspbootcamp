@@ -1,7 +1,7 @@
 import { Download, FileText, Library, Presentation } from "lucide-react";
 import Link from "next/link";
 
-import { DocumentTabs } from "@/components/admin/DocumentTabs";
+import { SubmitButton } from "@/components/admin/SubmitButton";
 import { UploadForm } from "@/app/admin/documents/UploadForm";
 import { deleteDocument } from "@/app/admin/documents/actions";
 import { prisma } from "@/lib/db";
@@ -26,7 +26,6 @@ export default async function LibraryPage() {
     <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-8">
       <Link href="/admin" className="text-sm text-muted">← Aujourd&apos;hui</Link>
       <h1 className="mt-3 flex items-center gap-2 text-2xl font-bold"><Library className="size-6 shrink-0 text-accent" aria-hidden />Bibliothèque</h1>
-      <DocumentTabs current="bibliotheque" />
       <p className="mt-1 text-sm text-muted">Les documents de l&apos;entreprise, toujours à jour : chaque correction est faite ici. Ouvrez-en un pour le lire ou l&apos;enregistrer en PDF. Les documents envoyés aux inscrits restent dans <Link href="/admin/documents" className="underline">Documents de préparation</Link>.</p>
 
       {categories.map((c) => (
@@ -81,7 +80,7 @@ export default async function LibraryPage() {
               </div>
               <div className="flex gap-2">
                 <a href={`/admin/bibliotheque/fichier/${f.id}`} className="inline-flex items-center gap-1 rounded-lg border border-line bg-white px-3 py-1.5 font-semibold"><Download className="size-4" aria-hidden />Télécharger</a>
-                <form action={deleteDocument}><input type="hidden" name="documentId" value={f.id} /><button className="rounded-lg border border-line bg-white px-3 py-1.5 font-semibold">Supprimer</button></form>
+                <form action={deleteDocument}><input type="hidden" name="documentId" value={f.id} /><SubmitButton className="rounded-lg border border-line bg-white px-3 py-1.5 font-semibold">Supprimer</SubmitButton></form>
               </div>
             </div>
           ))}

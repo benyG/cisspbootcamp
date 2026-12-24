@@ -1,6 +1,8 @@
 import { TicketPercent } from "lucide-react";
 import Link from "next/link";
 
+import { SubmitButton } from "@/components/admin/SubmitButton";
+import { SwitchSetting } from "@/components/admin/Setting";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { iaUrl } from "@/lib/ia-domain";
@@ -56,7 +58,7 @@ export default async function PromosPage({ searchParams }: { searchParams: Promi
                     <span><b className="font-mono">{c.code}</b> · -{c.percent} % · {PROMO_KINDS[c.kind as keyof typeof PROMO_KINDS] ?? c.kind} : {c.label}</span>
                     <span className="flex gap-1.5">
                       {c.kind === "referral" && referrer?.whatsapp && c.active && <a href={waMeLink(referrer.whatsapp, share)} target="_blank" rel="noopener" className="rounded-lg border border-line px-2.5 py-1 font-semibold">WhatsApp</a>}
-                      <form action={togglePromoCode}><input type="hidden" name="id" value={c.id} /><button className="rounded-lg border border-line px-2.5 py-1 font-semibold">{c.active ? "Désactiver" : "Réactiver"}</button></form>
+                      <SwitchSetting action={togglePromoCode} fields={{ id: c.id }} name="active" on={c.active} values={["yes", "no"]} words={["Actif", "Arrêté"]} label="Code" />
                     </span>
                   </div>
                   <span className="text-xs text-muted">{c.program ? PROGRAMS[c.program as ProgramCode]?.name : "Tous les programmes"}{c.validUntil ? ` · jusqu’au ${day.format(c.validUntil)}` : ""}{c.maxUses ? ` · ${c.maxUses} utilisations au plus` : ""} · {used.length} inscription{used.length > 1 ? "s" : ""} payée{used.length > 1 ? "s" : ""}{used.length ? ` (${formatUsdCents(used.reduce((n, u) => n + u.amountUsd, 0))} encaissés)` : ""}</span>
@@ -78,7 +80,7 @@ export default async function PromosPage({ searchParams }: { searchParams: Promi
           <label className="grid gap-1"><span className="font-medium">Programme</span><select name="program" defaultValue="" className={input}><option value="">Tous</option>{Object.values(PROGRAMS).map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}</select></label>
           <label className="grid gap-1"><span className="font-medium">Jusqu’au (facultatif)</span><input name="validUntil" type="date" className={input} /></label>
           <label className="grid gap-1"><span className="font-medium">Utilisations au plus (facultatif)</span><input name="maxUses" type="number" min={1} className={input} /></label>
-          <div className="col-span-2 flex justify-end"><button className="rounded-lg bg-[var(--color-accent)] px-4 py-2.5 font-semibold text-white">Créer le code</button></div>
+          <div className="col-span-2 flex justify-end"><SubmitButton className="rounded-lg bg-[var(--color-accent)] px-4 py-2.5 font-semibold text-white">Créer le code</SubmitButton></div>
         </form>
       </section>
 
@@ -88,7 +90,7 @@ export default async function PromosPage({ searchParams }: { searchParams: Promi
         <form action={createReferralCodes} className="mt-3 flex flex-wrap items-end gap-3 text-sm">
           <label className="grid gap-1"><span className="font-medium">Programme</span><select name="program" className={input}>{Object.values(PROGRAMS).map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}</select></label>
           <label className="grid gap-1"><span className="font-medium">Remise (%)</span><input name="percent" type="number" min={1} max={50} defaultValue={10} className={input + " w-24"} /></label>
-          <button className="rounded-lg bg-[var(--color-accent)] px-4 py-2.5 font-semibold text-white">Créer les codes</button>
+          <SubmitButton className="rounded-lg bg-[var(--color-accent)] px-4 py-2.5 font-semibold text-white">Créer les codes</SubmitButton>
         </form>
       </section>
     </main>

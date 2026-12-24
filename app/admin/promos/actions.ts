@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { auth } from "@/auth";
+import type { SettingResult } from "@/components/admin/Setting";
 import { createPartnerCode as createPartner, createReferralCodes as createReferrals, setPromoActive } from "@/lib/admin-ops/promos";
 import { PROGRAM_CODES } from "@/lib/programs";
 import { MAX_PERCENT } from "@/lib/promo";
@@ -36,8 +37,9 @@ export async function createReferralCodes(formData: FormData): Promise<void> {
   back(result.ok ? result.message : result.error, result.ok);
 }
 
-export async function togglePromoCode(formData: FormData): Promise<void> {
+export async function togglePromoCode(formData: FormData): Promise<SettingResult> {
   await requireAdmin();
-  await setPromoActive({ id: z.coerce.number().int().positive().parse(formData.get("id")) });
+  const result = await setPromoActive({ id: z.coerce.number().int().positive().parse(formData.get("id")) }, formData.get("active") === "yes");
   revalidatePath("/admin/promos");
+  return { ok: result.ok, message: result.ok ? result.message : result.error };
 }
