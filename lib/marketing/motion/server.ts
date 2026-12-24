@@ -1106,9 +1106,9 @@ async function advanceFilm(row: Row, now: Date): Promise<{ state: FinalState; me
     const wanted = board.scenes.some((s) => s.shot && !s.clip);
     if (wanted) {
       const shots = await generateShots(id, undefined, by);
-      if (!shots.ok) {
-        // Not ordered, whatever the reason: those plans are drawn.
-        const current = toView((await prisma.marketingAnimation.findUnique({ where: { id } }))!).storyboard;
+      // Asked once only: a plan that was not ordered, whatever the reason, is drawn.
+      const current = toView((await prisma.marketingAnimation.findUnique({ where: { id } }))!).storyboard;
+      if (current.scenes.some((s) => s.shot && !s.clip)) {
         await prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify({ ...current, scenes: current.scenes.map((s) => (s.shot && !s.clip ? { ...s, shot: undefined } : s)) }) } });
       }
       return next("filming", shots.ok ? shots.message : `Aucun plan filmé commandé : ${shots.error}`);

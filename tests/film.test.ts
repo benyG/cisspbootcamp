@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { type CharterMedia, brandedImagePrompt, brandedVideoPrompt } from "@/lib/marketing/brand";
-import { type FreshEye, type RawFilm, faultsOf, filmDrawingRules, filmFromRaw, filmPlanBrief, filmRules, filmZone, isFilm, reviewOf, sceneOfShot, undrawn, unclearStory, viewerScript } from "@/lib/marketing/motion/film";
+import { type FreshEye, type RawFilm, faultsOf, filmDrawingRules, filmFromRaw, filmPlanBrief, filmRules, filmZone, isFilm, reviewOf, sceneOfShot, undrawn, unclearStory, viewerScript, withPaidClips } from "@/lib/marketing/motion/film";
 import { settleClips } from "@/lib/marketing/motion/final";
 import { type Storyboard, storyboardSchema } from "@/lib/marketing/motion/storyboard";
 
@@ -46,6 +46,14 @@ describe("the story", () => {
     const shots = raw({ plans: [1, 2, 3, 4].map((n) => plan(`Line ${n}.`, { shot: "[Static shot] An office corridor" })) });
     expect(made(shots).scenes.filter((s) => s.shot)).toHaveLength(3);
     expect(made(shots, { ...input, footage: false }).scenes.some((s) => s.shot)).toBe(false);
+  });
+
+  it("written again, takes back the clips already paid", () => {
+    const board = made(raw({ plans: [plan("One.", { shot: "[Static shot] An office" }), plan("Two."), plan("Three.", { shot: "[Push in] A street" })] }));
+    const paid = [{ ...board.scenes[0]!, clip: 7, image: 3 }] as Storyboard["scenes"];
+    const again = withPaidClips(board.scenes, paid);
+    expect(again[0]).toMatchObject({ clip: 7, image: 3 });
+    expect(again[2]!.clip ?? null).toBeNull();
   });
 
   it("tells the writer that the viewer knows nothing, and that filmed plans are paid", () => {

@@ -256,6 +256,17 @@ export function reviewOf(eye: FreshEye, rounds: number, gap: string | null): Non
   };
 }
 
+/** A story written again takes back the clips already paid for the scenes it kept. Pure. */
+export function withPaidClips(scenes: Scene[], paid: Scene[]): Scene[] {
+  const left = [...paid];
+  return scenes.map((s) => {
+    const at = s.shot ? left.findIndex((p) => p.shot === s.shot) : -1;
+    if (at < 0) return s;
+    const [p] = left.splice(at, 1);
+    return { ...s, clip: p!.clip, ...(p!.image ? { image: p!.image } : {}) } as Scene;
+  });
+}
+
 // --- The photograph before a filmed plan ---------------------------------------
 
 /** The still of a filmed plan's opening: its scene without the camera's movement. Pure. */

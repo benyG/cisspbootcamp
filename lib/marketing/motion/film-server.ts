@@ -8,7 +8,7 @@ import { MARKETING_MODEL } from "@/lib/marketing/ai";
 import { type StoryboardInput, brandLanguage, brandLines, subjectLines } from "./ai";
 import {
   FILM_SCHEMA, FRESH_EYE_SCHEMA, FRESH_EYE_SYSTEM, type FreshEye, LOOK_SCHEMA, LOOK_SYSTEM, MATCH_SCHEMA, MATCH_SYSTEM, PHOTO_CHECK_SCHEMA, PHOTO_CHECK_SYSTEM, type RawFilm,
-  faultsOf, filmFromRaw, filmRules, reviewOf, viewerScript,
+  faultsOf, withPaidClips, filmFromRaw, filmRules, reviewOf, viewerScript,
 } from "./film";
 import { MAX_TOTAL_SECONDS, type MotionFormat, type Storyboard, totalSeconds } from "./storyboard";
 
@@ -26,8 +26,10 @@ type Content = Anthropic.MessageParam["content"];
 type Asked<T> = { ok: true; value: T } | { ok: false; error: string };
 
 /** One structured answer of Claude. */
-async function ask<T>(input: { system: string; content: Content; schema: object; maxTokens: number; effort: "low" | "medium"; timeoutMs: number; feature?: AiFeature; attribution?: AiAttribution }, now = new Date()): Promise<Asked<T>> {
+async function ask<T>(input: { system: string; content: Content; schema: object; maxTokens: number; effort: "low" | "medium"; timeoutMs: number; feature?: AiFeature; attribution?: AiAttribution; deadline?: number }, now = new Date()): Promise<Asked<T>> {
   const feature = input.feature ?? "film";
+  const timeout = Math.min(input.timeoutMs, input.deadline ? input.deadline - Date.now() : Infinity);
+  if (timeout < 15_000) return { ok: false, error: "Le temps de cette étape est écoulé." };
   const gate = await aiBudgetGate(feature, now);
   if (!gate.ok) return gate;
   try {
@@ -39,7 +41,7 @@ async function ask<T>(input: { system: string; content: Content; schema: object;
         output_config: { effort: input.effort, format: { type: "json_schema", schema: input.schema as Record<string, unknown> } },
         messages: [{ role: "user", content: input.content }],
       },
-      { timeout: input.timeoutMs, maxRetries: 1 },
+      { timeout, maxRetries: timeout < 60_000 ? 1 : 0 },
     );
     await recordAiUsage(feature, response, now, input.attribution);
     if (response.stop_reason === "refusal" || response.stop_reason === "max_tokens") return { ok: false, error: "Réponse de Claude inexploitable." };
@@ -66,6 +68,8 @@ export type FilmContext = {
   kind: "cert" | "ia";
   brand?: StoryboardInput["brand"];
   attribution?: AiAttribution;
+  /** When this pass must be over: a server call lasts 5 minutes at most. */
+  deadline?: number;
 };
 
 const rulesFor = (c: FilmContext) =>
@@ -87,7 +91,7 @@ async function writeOnce(c: FilmContext, subject: string, source: string, now: D
   let correction = "";
   let last = "";
   for (let attempt = 0; attempt < 2; attempt++) {
-    const r = await ask<RawFilm>({ system: rulesFor(c), content: subject + correction, schema: FILM_SCHEMA, maxTokens: 12_000, effort: "medium", timeoutMs: 110_000, attribution: c.attribution }, now);
+    const r = await ask<RawFilm>({ system: rulesFor(c), content: subject + correction, schema: FILM_SCHEMA, maxTokens: 12_000, effort: "medium", timeoutMs: 130_000, attribution: c.attribution, deadline: c.deadline }, now);
     if (!r.ok) return r;
     const film = filmFromRaw(r.value, { url: c.url, seconds: c.seconds, footage: c.footage });
     const strange = film.ok ? strangeFigures(film.storyboard, source) : [];
@@ -100,14 +104,14 @@ async function writeOnce(c: FilmContext, subject: string, source: string, now: D
 }
 
 /** The story read by someone who knows nothing of it. A reading that fails leaves the story unread: nothing is ordered. */
-async function freshEye(storyboard: Storyboard, promise: string, rounds: number, attribution: AiAttribution | undefined, now: Date): Promise<NonNullable<Storyboard["review"]>> {
+async function freshEye(storyboard: Storyboard, promise: string, rounds: number, { attribution, deadline }: Pick<FilmContext, "attribution" | "deadline">, now: Date): Promise<NonNullable<Storyboard["review"]>> {
   const kept = promise ? { promise: promise.slice(0, 300) } : {};
-  const eye = await ask<FreshEye>({ system: FRESH_EYE_SYSTEM, content: viewerScript(storyboard), schema: FRESH_EYE_SCHEMA, maxTokens: 3000, effort: "low", timeoutMs: 45_000, attribution }, now);
+  const eye = await ask<FreshEye>({ system: FRESH_EYE_SYSTEM, content: viewerScript(storyboard), schema: FRESH_EYE_SCHEMA, maxTokens: 3000, effort: "low", timeoutMs: 45_000, attribution, deadline }, now);
   if (!eye.ok) return { clear: false, rounds, understood: "", remarks: [`Relecture à refaire : ${eye.error}`], ...kept };
   let gap: string | null = null;
   if (eye.value.clear && promise) {
     const understood = [eye.value.about, eye.value.for_whom, eye.value.next_step].join(" · ");
-    const m = await ask<{ same: boolean; gap: string }>({ system: MATCH_SYSTEM, content: `CE QUE LA VIDÉO VOULAIT FAIRE COMPRENDRE : ${promise}\n\nCE QUE LE SPECTATEUR A COMPRIS : ${understood}`, schema: MATCH_SCHEMA, maxTokens: 1000, effort: "low", timeoutMs: 30_000, attribution }, now);
+    const m = await ask<{ same: boolean; gap: string }>({ system: MATCH_SYSTEM, content: `CE QUE LA VIDÉO VOULAIT FAIRE COMPRENDRE : ${promise}\n\nCE QUE LE SPECTATEUR A COMPRIS : ${understood}`, schema: MATCH_SCHEMA, maxTokens: 1000, effort: "low", timeoutMs: 30_000, attribution, deadline }, now);
     if (m.ok && !m.value.same) gap = m.value.gap || "l'essentiel n'est pas passé.";
   }
   return { ...reviewOf(eye.value, rounds, gap), ...kept };
@@ -131,7 +135,10 @@ const rewriteNote = (storyboard: Storyboard, remarks: string[]) =>
 /** Rewritings of one story at most, all passes together. */
 export const FILM_ROUNDS = 4;
 /** A new writing starts only while there is time left for it in the same call; the production goes on with the others. */
-const REWRITE_BEFORE_MS = 100_000;
+const REWRITE_BEFORE_MS = 70_000;
+/** The first writing shares its call with the research; a later pass has one of its own. */
+const WRITE_MS = 170_000;
+const IMPROVE_MS = 260_000;
 
 /** The story of a video, for any brand: written by Claude, read by a fresh eye, rewritten with its remarks. Nothing is ordered nor drawn. */
 export async function writeFilm(input: StoryboardInput, now = new Date()): Promise<{ ok: true; title: string; storyboard: Storyboard } | { ok: false; error: string }> {
@@ -146,12 +153,13 @@ export async function writeFilm(input: StoryboardInput, now = new Date()): Promi
   };
   const subject = subjectLines(input).join("\n");
   const started = Date.now();
+  c.deadline = started + WRITE_MS;
   let best: Extract<Written, { ok: true }> | null = null;
   for (let round = 1; round <= FILM_ROUNDS; round++) {
     const again = best ? `${subject}\n\n${rewriteNote(best.storyboard, best.storyboard.review?.remarks ?? [])}` : subject;
     const w: Written = await writeOnce(c, again, subject, now);
     if (!w.ok) return best ? { ok: true, title: best.title, storyboard: best.storyboard } : w;
-    const review = await freshEye(w.storyboard, w.promise, round, c.attribution, now);
+    const review = await freshEye(w.storyboard, w.promise, round, c, now);
     best = { ...w, storyboard: { ...w.storyboard, review } };
     if (review.clear || Date.now() - started > REWRITE_BEFORE_MS) break;
   }
@@ -163,16 +171,19 @@ export async function writeFilm(input: StoryboardInput, now = new Date()): Promi
  * already says (no new fact), then read again. `wish`: what the direction
  * asks to change.
  */
-export async function improveFilm(storyboard: Storyboard, c: FilmContext, wish = "", now = new Date()): Promise<{ ok: true; storyboard: Storyboard } | { ok: false; error: string }> {
+export async function improveFilm(storyboard: Storyboard, context: FilmContext, wish = "", now = new Date()): Promise<{ ok: true; storyboard: Storyboard } | { ok: false; error: string }> {
+  const c = { ...context, deadline: Date.now() + IMPROVE_MS };
   const review = storyboard.review;
   const rounds = (review?.rounds ?? 0) + 1;
   const promise = review?.promise ?? "";
   // Only its reading failed: it is read again as it is.
-  if (!wish && review && !review.understood) return { ok: true, storyboard: { ...storyboard, review: await freshEye(storyboard, promise, rounds, c.attribution, now) } };
+  if (!wish && review && !review.understood) return { ok: true, storyboard: { ...storyboard, review: await freshEye(storyboard, promise, rounds, c, now) } };
   const source = viewerScript(storyboard);
+  const paid = storyboard.scenes.filter((s) => s.clip && s.shot);
   const subject = [
     "Tu reprends une vidéo déjà écrite. Seul ce qu'elle dit déjà peut être affirmé : n'ajoute aucun fait, aucun chiffre, aucune promesse.",
     promise ? `Ce qu'elle doit faire comprendre : ${promise}` : null,
+    paid.length ? `Ces scènes sont déjà filmées et payées. Reprends-les si elles servent le récit, en recopiant shot mot pour mot ; n'en demande pas d'autres sans nécessité :\n${paid.map((s) => `- ${s.shot}`).join("\n")}` : null,
     wish ? `Ce que la direction demande de changer : ${wish}` : null,
     rewriteNote(storyboard, review?.remarks ?? []),
   ].filter((l): l is string => l !== null).join("\n\n");
@@ -180,7 +191,7 @@ export async function improveFilm(storyboard: Storyboard, c: FilmContext, wish =
   if (!w.ok) return w;
   const { music, seed, sfx, subtitles, noVoice } = storyboard;
   const kept = { ...(music ? { music } : {}), ...(seed !== undefined ? { seed } : {}), ...(sfx ? { sfx } : {}), ...(subtitles ? { subtitles } : {}), ...(noVoice ? { noVoice } : {}) };
-  return { ok: true, storyboard: { ...w.storyboard, ...kept, review: await freshEye(w.storyboard, w.promise || promise, rounds, c.attribution, now) } };
+  return { ok: true, storyboard: { ...w.storyboard, ...kept, scenes: withPaidClips(w.storyboard.scenes, paid), review: await freshEye(w.storyboard, w.promise || promise, rounds, c, now) } };
 }
 
 const image = (bytes: Uint8Array, type: string): Anthropic.ImageBlockParam => ({ type: "image", source: { type: "base64", media_type: type as "image/jpeg" | "image/png" | "image/webp", data: Buffer.from(bytes).toString("base64") } });

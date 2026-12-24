@@ -159,7 +159,7 @@ export async function codeFilmPlan(input: { storyboard: Storyboard; index: numbe
           output_config: { effort: "medium", format: { type: "json_schema", schema: { type: "object", additionalProperties: false, required: ["code"], properties: { code: { type: "string" } } } } },
           messages: [{ role: "user", content: error ? `${brief}\n\nTON DESSIN PRÉCÉDENT :\n${code || "(aucun)"}\n\nCe qui ne va pas : ${error}\nCorrige-le et rends le code entier.` : brief }],
         },
-        { timeout: 130_000, maxRetries: 1 },
+        { timeout: 130_000, maxRetries: 0 },
       );
       await recordAiUsage("free_scenes", response, now, input.attribution);
       if (response.stop_reason === "refusal") return { ok: false, error: "Claude n'a pas dessiné ce plan." };
