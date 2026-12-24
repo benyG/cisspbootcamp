@@ -44,7 +44,7 @@ export default async function PilotagePage({ searchParams }: { searchParams: Pro
   return (
     <main className="mx-auto w-full max-w-5xl flex-1 px-5 py-8">
       <PilotageHeader current="cohorts" />
-      <SeeAlso links={[{ href: "/admin/tunnel", label: "Tunnel détaillé" }, { href: "/admin/marketing", label: "Marketing" }]} className="mt-3" />
+      <SeeAlso links={[{ href: "/admin/marketing", label: "Marketing" }]} className="mt-3" />
       <p className="mt-1 text-sm text-muted">Chaque cohorte face à son objectif : la courbe cible va de l’ouverture de la campagne (J-60) à 100 % à la fermeture des admissions.</p>
 
       {!current ? (
