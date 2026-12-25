@@ -72,6 +72,10 @@ Les personnages, les objets et leurs états sont dans `components/atlas/stage.ts
 4. Texte d'un dessin : 13 au moins pour une largeur de 330, sinon il devient illisible sur téléphone.
 5. Essayer les deux bouts de chaque curseur : le message doit rester juste.
 
+## Modifier la fenêtre « Ce qui change »
+
+Le texte est dans `app/(public)/programme-cissp/page.tsx`, à l'intérieur de `PlanChange`. Un lien vers `/programme-cissp#plan-2027` ouvre la fenêtre directement.
+
 ## Régler le test et l'examen d'un domaine
 
 « Démarrer un test » et « Simuler un examen » créent cinq questions sur ExamBoot, sans compte pour le visiteur. Le score revient sur la page du domaine.

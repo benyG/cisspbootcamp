@@ -281,6 +281,30 @@ export const DETAILS: Record<string, Details> = {
       { name: "NIST IR 8286, révision 1", url: "https://csrc.nist.gov/pubs/ir/8286/r1/final", why: "Faire monter le risque cyber dans la gestion des risques de l’entreprise." },
     ],
   },
+  "deux-ecoles-risque": {
+    points: [
+      { title: "Une troisième voie, entre les deux", text: "NIST SP 800-30 décrit aussi l’approche semi-quantitative : des niveaux, mais avec des nombres derrière, par exemple 0 à 100. On garde la rapidité, et deux « élevé » peuvent enfin se comparer. Ces nombres restent des repères, pas des dollars." },
+      { title: "Écrire l’échelle avant de noter", text: "« Élevé » ne veut rien dire seul. Pour la vraisemblance, donnez une fréquence : une fois en un à cinq ans. Pour l’impact, un fait : plus de quatre heures d’arrêt. Sinon, chacun note avec sa propre échelle, et les discussions portent sur les mots." },
+      { title: "La grille est une décision", text: "Déplacer un seuil change la couleur de dizaines de risques, sans rien changer au danger. La direction fixe donc la grille d’avance, selon son appétence, et la même pour tous. La régler après avoir vu les notes revient à choisir le résultat." },
+      { title: "Sauvegarde et redondance ne se remplacent pas", text: "Deux disques en miroir (RAID) évitent l’arrêt si l’un casse : ils réduisent la fréquence. Mais un effacement ou un rançongiciel se recopie aussitôt sur l’autre. La sauvegarde, elle, réduit ce que l’on perd. Demandez toujours : cette mesure agit-elle sur ARO ou sur EF ?" },
+      { title: "Un calcul négatif n’est pas un non définitif", text: "Une loi, un contrat ou la sécurité des personnes peut imposer la mesure. Et l’ALE est une moyenne : un sinistre rare peut fermer la maison avant que la moyenne ait un sens. Le calcul éclaire la direction, il ne signe pas à sa place." },
+    ],
+    specimen: { title: "La fiche que reçoit la direction", lines: [
+      { code: "Risque : perte des tarifs, panne du serveur", note: "Une menace, une faiblesse, un actif. Les deux écoles partent de cette phrase." },
+      { code: "Qualitatif : 4 x 5 = 20, élevé (grille B)", note: "On nomme la grille utilisée. Sans elle, le 20 ne se lit pas." },
+      { code: "SLE = 500 000 x 100 % = 500 000 $", note: "Pour un seul incident. EF vaut 100 % car il n’existe aucune copie." },
+      { code: "ALE avant = 500 000 x 0,33 = 165 000 $", note: "ARO est arrondi. Avec 1/3 exact, on trouve 166 667 $. À l’examen, suivez l’arrondi de l’énoncé." },
+      { code: "ALE après = 150 000 x 0,33 = 49 500 $", note: "Le risque résiduel. La sauvegarde agit sur EF, qui tombe à 30 %." },
+      { code: "Offre 1 : 165 000 - 49 500 - 100 000 = 15 500 $", note: "Positif : la dépense se justifie." },
+      { code: "Offre 2 : 165 000 - 49 500 - 150 000 = -34 500 $", note: "Négatif : même protection, trop chère." },
+      { code: "Cible : 5 000 $. Écart : 44 500 $", note: "Ce n’est pas le risque résiduel, c’est ce qu’il faut encore traiter, transférer ou accepter par écrit." },
+    ] },
+    further: [
+      { name: "NIST SP 800-30, révision 1", url: "https://csrc.nist.gov/pubs/sp/800/30/r1/final", why: "Les trois approches, qualitative, quantitative et semi-quantitative, avec leurs échelles." },
+      { name: "NIST IR 8286A, révision 1", url: "https://csrc.nist.gov/pubs/ir/8286/a/r1/final", why: "Estimer un risque cyber en niveaux ou en montants, avec des exemples." },
+      { name: "The Open Group, Open FAIR", url: "https://www.opengroup.org/open-fair", why: "La méthode quantitative la plus connue, en fourchettes plutôt qu’en un seul chiffre." },
+    ],
+  },
   "analyse-risques": {
     points: [
       { title: "Des chiffres qui n’en sont pas", text: "Dans une matrice 5 × 5, « 4 » n’est pas le double de « 2 » : ce sont des rangs. Multiplier les notes aide à classer, sans donner une mesure. Deux risques notés 5 (rare et catastrophique, fréquent et bénin) appellent des réponses très différentes." },

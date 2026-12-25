@@ -1,5 +1,6 @@
 "use client";
 
+import { ListChecks, Timer } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { EXAM_MINUTES, PROGRAMME_QUESTIONS, type ProgrammeKind } from "@/lib/examboot/programme-shared";
@@ -8,6 +9,7 @@ type Phase = { state: "idle" | "creating" | "error" | "busy" | "gaveup" } | { st
 
 const POLL_MS = 10_000;
 const LABELS: Record<ProgrammeKind, string> = { test: "Démarrer un test", exam: "Simuler un examen" };
+const ICONS = { test: ListChecks, exam: Timer };
 const NAMES: Record<ProgrammeKind, string> = { test: "Votre test", exam: "Votre examen" };
 
 /** One button: opens the questions in a new tab, then waits for the score. */
@@ -87,9 +89,9 @@ export function DomainTest({ domain }: { domain: number }) {
   return (
     <div className="at-ask">
       <div>
-        {([["test", test], ["exam", exam]] as const).map(([kind, one]) => (
-          <button key={kind} type="button" className="at-tool" onClick={one.start} disabled={one.phase.state === "creating"}>{LABELS[kind]}</button>
-        ))}
+        {([["test", test], ["exam", exam]] as const).map(([kind, one]) => { const Icon = ICONS[kind]; return (
+          <button key={kind} type="button" className="at-tool" data-kind={kind} onClick={one.start} disabled={one.phase.state === "creating"}><Icon size={19} aria-hidden />{LABELS[kind]}</button>
+        ); })}
       </div>
       <p>{PROGRAMME_QUESTIONS} questions sur ExamBoot, sans compte. Le test montre les corrections. L’examen dure {EXAM_MINUTES} minutes, sans correction.</p>
       <div aria-live="polite">{([["test", test], ["exam", exam]] as const).map(([kind, one]) => { const text = told(kind, one.phase); return text && <p key={kind} data-state={one.phase.state}>{text}</p>; })}</div>

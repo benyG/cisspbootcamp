@@ -1,10 +1,17 @@
+import { FolderOpen } from "lucide-react";
+
 import type { Details } from "@/lib/atlas/types";
 
 /** The technical level of a notion, folded until asked for: how it works, a real artefact read line by line, where to read further. */
 export function DetailsView({ points, specimen, further }: Details) {
   return (
     <details className="at-block at-deep">
-      <summary><h2>Allons dans les détails</h2><span>Le côté technique, un exemple lu ligne par ligne et des lectures.</span></summary>
+      <summary>
+        <span className="at-deep-tab">Pour aller plus loin</span>
+        <FolderOpen size={30} aria-hidden />
+        <div><h2>Allons dans les détails</h2><p>Rentrons dans les détails techniques de ce sujet</p></div>
+        <span className="at-deep-open" aria-hidden />
+      </summary>
       <ol className="at-points">{points.map((p) => <li key={p.title}><h3>{p.title}</h3><p>{p.text}</p></li>)}</ol>
       <figure className="at-specimen">
         <figcaption>{specimen.title}</figcaption>

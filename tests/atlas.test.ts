@@ -99,7 +99,7 @@ describe("les notions", () => {
 describe("les détails techniques", () => {
   it("la partie technique est repliée tant qu'on ne l'ouvre pas", () => {
     const html = renderToStaticMarkup(createElement(DetailsView, all[0]!.n.details));
-    expect(html).toMatch(/^<details class="[^"]*"><summary><h2>Allons dans les détails<\/h2>/);
+    expect(html).toMatch(/^<details class="[^"]*"><summary>.*<h2>Allons dans les détails<\/h2>.*<\/summary><ol class="at-points">/);
   });
   it.each(all.map(({ d, n }) => [path({ d, n }), n.details] as const))("%s : le fonctionnement, un objet réel, deux ou trois lectures", (_, details) => {
     expect(details.points.length).toBeGreaterThanOrEqual(4);
