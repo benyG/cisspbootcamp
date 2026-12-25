@@ -229,7 +229,7 @@ li[data-state="now"] > .at-detail { display: block; }
 .at-tag { font-size: 11px; font-weight: 700; fill: #33475e; paint-order: stroke; stroke: #eef4f2; stroke-width: 5px; stroke-linejoin: round; } .at-tag[data-floor] { stroke: #dfe5e3; }
 /* The map of risk: two drawings, one shown at a time. */
 .at-risk-map { width: 100%; height: auto; display: block; margin: 4px auto 16px; } .at-risk-map[data-map="etroit"] { display: none; }
-.at-risk-map text { font-size: 15px; font-weight: 700; fill: var(--color-ink); } .at-risk-map [data-map] { transition: none; }
+.at-risk-map text:where(:not(.at-term)) { font-size: 15px; font-weight: 700; fill: var(--color-ink); } .at-risk-map [data-map] { transition: none; }
 .at-risk-node { cursor: pointer; transition: opacity .4s ease; } .at-risk-node > rect:first-child { fill: #fff; stroke: #9fb0bb; stroke-width: 2; transition: fill .4s ease, stroke .4s ease; } .at-risk-node > svg { color: var(--color-accent-ink); }
 .at-risk-node[data-look="now"] > rect:first-child { fill: var(--color-accent-soft); stroke: var(--color-accent); stroke-width: 3.5; } .at-risk-node[data-look="next"] { opacity: .38; }
 .at-risk-cid circle { fill: #fff; stroke: var(--color-ink); stroke-width: 2; } .at-risk-cid text { font-size: 13px; }
@@ -246,6 +246,11 @@ li[data-state="now"] > .at-detail { display: block; }
 .at-csf { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 20px; }
 .at-csf button { display: flex; gap: 9px; align-items: flex-start; padding: 10px; border: 1px solid var(--color-line); border-bottom: 5px solid var(--c); border-radius: 11px; background: #fff; text-align: left; min-width: 0; } .at-csf svg { flex: none; width: 20px; height: 20px; margin-top: 1px; }
 .at-csf span { display: grid; min-width: 0; } .at-csf strong { font-size: .98rem; line-height: 1.2; } .at-csf small { font-size: .84rem; line-height: 1.25; color: var(--color-ink-2); } .at-csf button[aria-pressed="true"] { background: var(--color-ink); border-color: var(--color-ink); border-bottom-color: var(--c); color: #fff; } .at-csf button[aria-pressed="true"] small { color: #dbe3e8; }
+/* The attack: fifteen tactics above, the machines below. */
+.at-atk-map text { font-size: 14.5px; } .at-atk-map .at-atk-en { font-size: 12.5px; font-weight: 600; fill: var(--color-ink-2); } .at-atk-map .at-atk-loop { font-size: 13px; font-weight: 600; fill: var(--color-ink-2); }
+.at-atk-map .at-atk-tag { font-size: 13px; font-weight: 700; fill: #33475e; } .at-atk-map .at-term { font-size: 13px; } .at-atk-map[data-map="etroit"] text { font-size: 12.8px; } .at-atk-map[data-map="etroit"] .at-term { font-size: 13px; }
+.at-atk-frame { fill: #f4f7f8; stroke: #9fb0bb; stroke-width: 1.8; stroke-dasharray: 6 5; } .at-atk-inside { fill: #fff; fill-opacity: .55; stroke: #7d93a3; stroke-width: 2; stroke-dasharray: 7 6; }
+.at-atk-shield { animation: at-say .35s ease backwards; } .at-atk-code { font: 600 .86rem/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--color-accent-ink); margin: -2px 0 6px; }
 .at-term { font: 600 13px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; }
 .at-say { animation: at-say .35s .45s ease backwards; } .at-say text { font-size: 13px; font-weight: 700; } @keyframes at-say { from { opacity: 0; transform: scale(.7); } }
 .at-wire { fill: none; stroke: #7d93a3; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 2 10; animation: at-march .7s linear infinite; } .at-wire[data-tone="ok"] { stroke: #17b890; } .at-wire[data-tone="bad"] { stroke: #e2725b; } @keyframes at-march { to { stroke-dashoffset: -12; } }

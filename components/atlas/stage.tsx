@@ -20,7 +20,7 @@ type Draw = (state: string | undefined, item: StageItem) => ReactNode;
 const line = { fill: "none", stroke: INK, strokeWidth: 2.5, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
 /** Every prop stands on (0, 0), its bottom centre. States are plain words, read here and nowhere else. */
-const PROPS: Record<StageItem["prop"], Draw> = {
+export const PROPS: Record<StageItem["prop"], Draw> = {
   ...MORE_PROPS,
   person: (state, { who = "awa", flip }) => <>{state === "sit" && <path d="M-13 -13 h22 M-2 -12 v12 M-11 0 h18" {...line} strokeWidth="4" />}<Person x={0} y={0} {...PEOPLE[who]} pose={state === "walk" || state === "hold" || state === "point" || state === "sit" ? state : "stand"} flip={flip} /></>,
   door: (state) => (
@@ -94,7 +94,7 @@ const PROPS: Record<StageItem["prop"], Draw> = {
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 /** Plays the gestures of a step one after the other. Less motion asked for: straight to the last one. */
-function useBeat(step: number, count: number) {
+export function useBeat(step: number, count: number) {
   const [at, setAt] = useState({ step, beat: 0 });
   if (at.step !== step) setAt({ step, beat: 0 });
   const beat = at.step === step ? at.beat : 0;

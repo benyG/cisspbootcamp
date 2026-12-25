@@ -132,6 +132,30 @@ export const DETAILS: Record<string, Details> = {
       { name: "CISA, kits d’exercice sur table (en anglais)", url: "https://www.cisa.gov/resources-tools/services/cisa-tabletop-exercise-packages", why: "Le côté décision : des scénarios gratuits, avec de quoi animer, observer et tirer un bilan." },
     ],
   },
+  "attack-red-team": {
+    points: [
+      { title: "Du but au geste, quatre étages", text: "Tactique : accéder aux identifiants (TA0006). Technique : extraire les secrets du système (T1003, OS Credential Dumping). Sous-technique : les lire dans la mémoire du service LSASS (T1003.001). Procédure : l’outil, le compte et l’heure observés chez vous. Une règle de détection vise un geste précis, donc les étages du bas." },
+      { title: "Une technique peut servir plusieurs buts", text: "Un compte valide (T1078, Valid Accounts) figure dans quatre tactiques : Initial Access, Persistence, Privilege Escalation et Stealth. Le même compte permet d’entrer, de rester, d’obtenir des droits et de passer pour normal. Classez selon le but du moment, et notez-le dans le rapport." },
+      { title: "ATT&CK et la kill chain se complètent", text: "La kill chain de Lockheed Martin raconte sept phases dans l’ordre : utile pour expliquer où l’on a coupé l’attaque. ATT&CK détaille les gestes, sans ordre imposé, surtout ce qui se passe après l’entrée. MITRE présente les deux comme complémentaires. L’examen peut citer l’une ou l’autre." },
+      { title: "Imiter quelqu’un, ou jouer un intrus plausible", text: "Émuler (adversary emulation), c’est reprendre les gestes connus d’un groupe précis, d’après des rapports publiés. Simuler, c’est jouer un adversaire vraisemblable sans en copier un. Le premier répond à « tiendrions-nous contre ce groupe ? », le second à « que verrait notre veille ? »." },
+      { title: "Pourquoi le poste appelle, et non l’inverse", text: "Le pare-feu bloque les connexions qui arrivent, et laisse souvent sortir le web. Le programme prend donc l’initiative : il appelle le serveur C2 à intervalles, avec un peu de hasard pour ne pas paraître régulier. Une règle de sortie par défaut fermée, un proxy et les journaux DNS sont les meilleurs témoins." },
+      { title: "Ce que l’équipe rouge ne fait pas", text: "Elle ne copie pas de vrais dossiers, ne chiffre pas la production, ne laisse pas d’accès derrière elle. Elle utilise des fichiers témoins, note chaque outil déposé et le retire. L’équipe blanche connaît l’heure et l’adresse de chaque geste : elle peut dire aussitôt si une alerte vient de l’exercice." },
+    ],
+    specimen: { title: "Extrait du journal d’une équipe rouge, relu avec la veille", lines: [
+      { code: "09:02  poste-awa     TA0001  T1566 Phishing                VU", note: "Awa a signalé le courriel. Onze copies auraient pu être retirées aussitôt." },
+      { code: "09:05  poste-awa     TA0002  T1204 User Execution          NON VU", note: "Le programme a démarré sans alerte : l’agent du poste n’avait pas la bonne règle." },
+      { code: "09:06  poste-awa     TA0011  T1071 Application Layer Protocol  NON VU", note: "Un appel par minute, noté dans les journaux du proxy. Personne ne les lisait." },
+      { code: "10:41  poste-awa     TA0006  T1003.001 LSASS Memory        VU", note: "L’alerte a sonné, puis elle a attendu quarante minutes dans la file." },
+      { code: "11:20  poste-paul    TA0008  T1021 Remote Services         NON VU", note: "Une session ouverte de poste à poste. Le réseau la permettait, rien ne la signalait." },
+      { code: "14:10  srv-fichiers  TA0010  T1041 Exfiltration Over C2 Channel  VU", note: "Le volume a surpris. Trop tard : le dossier fictif était sorti." },
+      { code: "14:30  srv-fichiers  TA0040  T1486 1 fichier témoin        NON VU", note: "Un seul fichier, créé pour l’essai. Une règle sur le nombre de fichiers ne pouvait pas sonner." },
+    ] },
+    further: [
+      { name: "MITRE ATT&CK, les tactiques", url: "https://attack.mitre.org/tactics/enterprise/", why: "La liste à jour des quinze tactiques, chacune résumée par ce que cherche l’adversaire." },
+      { name: "Bibliothèque de plans d’émulation (MITRE CTID)", url: "https://github.com/center-for-threat-informed-defense/adversary_emulation_library", why: "Des opérations complètes inspirées de groupes réels, étape par étape. À réserver à un laboratoire autorisé." },
+      { name: "CISA, bien rattacher un geste à ATT&CK", url: "https://www.cisa.gov/news-events/news/best-practices-mitre-attckr-mapping", why: "Le guide américain : partir du geste observé, trouver le but, puis la technique, et éviter les erreurs courantes." },
+    ],
+  },
   "simulation-attaque": {
     points: [
       { title: "Ce que l’outil fait vraiment", text: "Un petit programme, l’agent, tourne sur quelques machines représentatives. Il exécute un geste inoffensif qui laisse les mêmes traces qu’une technique d’attaque. D’autres outils envoient un échange simulé entre deux de leurs propres agents, à travers le pare-feu. Le but est d’éprouver les défenses placées sur la route, sans abîmer un vrai système." },
