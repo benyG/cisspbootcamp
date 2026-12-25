@@ -13,33 +13,33 @@ const CELLAR = [person("n", "nadege", 40), thing("rain", "cloud", 300, 56, { lab
 
 export const PICTURES: Record<string, Illustration> = {
   ethique: { kind: "stage", cases: [
-    { name: "« N’en parlez à personne »", lesson: "Le public passe avant le client. On alerte par les voies prévues, sans livrer la faille à tous.",
+    { name: "« N’en parlez à personne »", lesson: "Le danger pour les patients fait passer la protection du public en premier. Le signalement emprunte les voies prévues.",
       items: [person("c", "auditor", 50), thing("a", "app", 170, FLOOR, { label: "Suivi des soins" }), person("b", "visitor", 260, { flip: true }), person("m", "member", 345, { flip: true }), thing("s", "scales", 160, 120, { hidden: true, size: 1.1 }), thing("t", "building", 350, 66, { hidden: true, size: 0.7, label: "Autorité" })],
       frames: [
-        { title: "Un défaut dangereux", text: "Une consultante découvre que l’application mélange les doses de deux patients. Personne ne s’en est aperçu.", set: { a: { state: "bad" }, c: { say: "C’est dangereux" } }, wires: [{ from: "c", to: "a", tone: "bad" }] },
-        { title: "Le client veut le silence", text: "Il invoque le contrat. Pendant ce temps, un patient utilise l’application.", set: { b: { say: "Pas un mot !", state: "point" } }, wires: [{ from: "m", to: "a", tone: "bad" }] },
-        { title: "Deux engagements s’opposent", text: "Servir le client, ou protéger le public. Le premier de la liste pèse plus lourd.", set: { s: { hidden: false, state: "left", label: "Public / client" }, c: { state: "hold" } } },
-        { title: "Elle presse, puis elle alerte", text: "Le client reçoit un délai écrit. S’il ne bouge pas, l’autorité compétente est prévenue. Le service est coupé et le patient informé.", set: { s: gone, a: { state: "off" }, t: { hidden: false }, m: { say: "Merci" }, b: { state: "stand" } }, wires: [{ from: "c", to: "t", tone: "ok" }] },
+        { title: "Les doses de deux patients sont mélangées", text: "Regardez l’application de suivi des soins. La consultante vient de découvrir qu’elle mélange les doses de deux patients. Une erreur dans le logiciel peut ici entraîner une erreur de traitement.", set: { a: { state: "bad" }, c: { say: "C’est dangereux" } }, wires: [{ from: "c", to: "a", tone: "bad" }] },
+        { title: "Le client veut le silence", text: "Le client invoque la clause de confidentialité. Pendant qu’il demande à la consultante de se taire, un patient continue d’utiliser l’application.", set: { b: { say: "Pas un mot !", state: "point" } }, wires: [{ from: "m", to: "a", tone: "bad" }] },
+        { title: "Deux engagements s’opposent", text: "La balance matérialise le dilemme. Servir le client est un devoir, et protéger les patients aussi. Le premier canon donne ici la priorité à la sécurité du public.", set: { s: { hidden: false, state: "left", label: "Public / client" }, c: { state: "hold" } } },
+        { title: "Elle demande une mise en sécurité", text: "La consultante demande une intervention urgente. Ici, le client refuse et elle saisit l’autorité compétente par la voie prévue. L’application est désactivée et le patient est informé.", set: { s: gone, a: { state: "off" }, t: { hidden: false }, m: { say: "Merci" }, b: { state: "stand" } }, wires: [{ from: "c", to: "t", tone: "ok" }] },
       ] },
-    { name: "Une mission trop difficile", lesson: "Dire « je ne sais pas faire » est un acte professionnel.",
+    { name: "Une mission trop difficile", lesson: "Faire intervenir une personne qualifiée permet de préserver la preuve et de servir le client avec compétence.",
       items: [person("n", "nadege", 60), person("t", "theo", 190), thing("d", "disk", 270, FLOOR, { label: "Disque saisi" }), person("x", "samuel", 420, { flip: true }), thing("l", "lens", 330, 150, { hidden: true })],
       frames: [
-        { title: "On lui demande l’impossible", text: "Nadège veut une analyse légale du disque pour demain. Théo connaît le réseau, pas ce métier.", set: { n: { say: "Pour demain ?", state: "point" } }, wires: [{ from: "n", to: "t" }] },
-        { title: "La tentation d’essayer", text: "S’il allume le disque, il modifie les traces. Une preuve abîmée ne se répare pas.", set: { t: { x: 225 }, d: { state: "bad" } }, wires: [{ from: "t", to: "d", tone: "bad" }] },
-        { title: "Il dit ce qu’il ne sait pas", text: "Théo recule et recommande quelqu’un de formé. Le client perd un jour et garde sa preuve.", set: { t: { x: 150, say: "Ce n’est pas mon métier" }, d: { state: "ok" }, x: { x: 340, state: "walk" } } },
-        { title: "La bonne personne travaille", text: "Le spécialiste fait une copie exacte et n’examine que la copie. Théo apprend en regardant.", set: { x: { state: "hold" }, l: { hidden: false, x: 285, y: 140 } }, wires: [{ from: "x", to: "d", tone: "ok" }] },
+        { title: "Théo reçoit une demande d’analyse", text: "Nadège veut savoir ce que contient le disque avant demain. Théo administre des réseaux. Une analyse de preuve exige des méthodes qu’il ne maîtrise pas encore.", set: { n: { say: "Pour demain ?", state: "point" } }, wires: [{ from: "n", to: "t" }] },
+        { title: "Pourquoi le disque reste éteint", text: "Démarrer le système depuis le disque peut y écrire de nouvelles données. Si cela arrive, une partie des traces d’origine peut être modifiée avant même l’examen.", set: { t: { x: 225 }, d: { state: "bad" } }, wires: [{ from: "t", to: "d", tone: "bad" }] },
+        { title: "Il dit ce qu’il ne sait pas", text: "Théo explique la limite de ses compétences et recommande un spécialiste. Le délai change, et le disque reste préservé pour l’analyse.", set: { t: { x: 150, say: "Ce n’est pas mon métier" }, d: { state: "ok" }, x: { x: 340, state: "walk" } } },
+        { title: "La bonne personne travaille", text: "Le spécialiste réalise une copie du disque et travaille sur elle. Il préserve ainsi l’original et peut expliquer à Théo comment l’analyse a été menée.", set: { x: { state: "hold" }, l: { hidden: false, x: 285, y: 140 } }, wires: [{ from: "x", to: "d", tone: "ok" }] },
       ] },
-    { name: "La machine a tranché", lesson: "Une personne doit pouvoir comprendre, contredire et arrêter la machine.",
+    { name: "La machine a tranché", lesson: "Une supervision humaine est effective quand la personne qui contrôle l’outil peut examiner ses résultats, les corriger et suspendre son usage.",
       items: [person("m", "member", 50), thing("r", "robot", 190, FLOOR, { label: "Outil d’IA" }), thing("f", "folder", 118, 150), person("a", "awa", 335, { flip: true }), thing("c", "chart", 270, 62, { hidden: true, label: "Par région" })],
       frames: [
-        { title: "Un tri automatique", text: "L’outil classe les demandes par urgence. Celle de cet adhérent part vers la machine.", set: { f: { x: 190, y: 146 } }, wires: [{ from: "m", to: "r" }] },
-        { title: "« Non urgent », sans raison", text: "L’adhérent ne sait pas pourquoi. Il ne sait même pas qu’une machine a répondu.", set: { r: { state: "bad" }, f: { state: "bad", x: 118, y: 160 }, m: { say: "Mais pourquoi ?" } }, wires: [{ from: "r", to: "m", tone: "bad" }] },
-        { title: "Awa regarde les chiffres", text: "Une région est presque toujours classée en dernier : l’outil a appris sur des données incomplètes.", set: { c: { hidden: false, state: "bad" }, a: { state: "point", say: "Ce n’est pas juste" } }, wires: [{ from: "a", to: "c" }] },
-        { title: "La personne reprend la main", text: "L’outil est suspendu puis corrigé. Les demandes « non urgentes » sont relues, et chacun est prévenu.", set: { r: { state: "ok" }, c: { state: "3" }, f: { state: "open" }, a: { state: "hold" }, m: { say: "Je comprends mieux" } }, wires: [{ from: "a", to: "f", tone: "ok" }] },
+        { title: "Un tri automatique", text: "Suivez le dossier de cet adhérent. L’outil lui attribue un niveau d’urgence qui influencera le moment où sa demande sera lue.", set: { f: { x: 190, y: 146 } }, wires: [{ from: "m", to: "r" }] },
+        { title: "« Non urgent », sans raison", text: "L’adhérent voit le classement « non urgent ». Il ignore qu’un outil a participé à la décision et ne sait pas comment la faire revoir.", set: { r: { state: "bad" }, f: { state: "bad", x: 118, y: 160 }, m: { say: "Mais pourquoi ?" } }, wires: [{ from: "r", to: "m", tone: "bad" }] },
+        { title: "Awa regarde les chiffres", text: "Awa compare les résultats par région. Une région se retrouve presque toujours en fin de file. L’équipe découvre que cette région est mal représentée dans les données d’apprentissage.", set: { c: { hidden: false, state: "bad" }, a: { state: "point", say: "Ce n’est pas juste" } }, wires: [{ from: "a", to: "c" }] },
+        { title: "La personne reprend la main", text: "Awa fait suspendre le tri et demande une relecture des dossiers classés non urgents. L’équipe peut ainsi corriger les décisions déjà prises pendant qu’elle corrige l’outil.", set: { r: { state: "ok" }, c: { state: "3" }, f: { state: "open" }, a: { state: "hold" }, m: { say: "Je comprends mieux" } }, wires: [{ from: "a", to: "f", tone: "ok" }] },
       ] },
   ] },
 
-  triade: { kind: "widget", floor, name: "piliers", title: "Déclenchez un incident, voyez ce qui tombe" },
+  triade: { kind: "widget", floor, name: "piliers", title: "Choisissez un incident et repérez le premier pilier touché" },
 
   "responsabilite-direction": { kind: "stage", cases: [
     { name: "Savoir, sans agir", lesson: "Le rapport prouve que l’on savait. Il devient la pièce qui accuse.",

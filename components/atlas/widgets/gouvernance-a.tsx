@@ -11,12 +11,12 @@ import { Bars, Box, Check, Choice, Read, Slider, Sorter } from "./kit";
 const PILLARS = ["Confidentialité", "Intégrité", "Disponibilité", "Authenticité", "Non-répudiation"];
 /** hit: the first loss, the answer an exam expects. next: what may follow. open: what the parry leaves exposed. */
 const INCIDENTS = [
-  { id: "curieux", name: "Un dossier lu par un curieux", hit: 0, next: [], why: "Rien n’a changé, rien ne manque. Mais quelqu’un sait ce qu’il ne devait pas savoir, et cela ne s’efface pas.", guard: "droits d’accès et chiffrement" },
-  { id: "montant", name: "Un montant modifié", hit: 1, next: [], why: "Le chiffre est faux et personne ne le voit. C’est pire qu’une panne, car on continue de travailler avec.", guard: "un contrôle d’intégrité (MAC ou signature) et une double relecture" },
-  { id: "rancon", name: "Un rançongiciel chiffre les fichiers", hit: 2, next: [0, 1], why: "Plus personne n’ouvre rien. Si l’attaquant a copié les fichiers avant, le secret est perdu aussi. Et il faudra vérifier que rien n’a été modifié.", guard: "des sauvegardes hors d’atteinte, déjà testées", open: [0] },
-  { id: "faux", name: "Un faux courriel du directeur", hit: 3, next: [1], why: "Le message n’est pas de lui. Si Idriss le croit, il changera un numéro de compte bancaire.", guard: "l’authentification du courriel et un rappel par téléphone" },
-  { id: "nier", name: "« Je n’ai jamais signé cela »", hit: 4, next: [], why: "Le document est juste, mais rien ne prouve qui l’a approuvé. Un compte partagé suffit à créer ce doute.", guard: "une signature numérique avec une clé tenue par une seule personne" },
-  { id: "cle", name: "La clé de chiffrement est perdue", hit: 2, next: [], why: "Le secret est très bien gardé, même contre nous. Un pilier trop fort en a fait tomber un autre.", guard: "une copie de la clé au coffre, sous double contrôle" },
+  { id: "curieux", name: "Un dossier consulté sans autorisation", hit: 0, next: [], why: "Quelqu’un a lu le dossier d’un adhérent sans y avoir droit. Le dossier reste intact et accessible à l’équipe. La perte porte sur le secret des informations.", guard: "des droits d’accès restreints et le chiffrement" },
+  { id: "montant", name: "Un montant de remboursement modifié", hit: 1, next: [], why: "Idriss ouvre le dossier et peut lancer le remboursement. Le montant a pourtant changé. Si personne ne vérifie son intégrité, le paiement partira avec le mauvais chiffre.", guard: "un contrôle d’intégrité et une seconde validation du montant" },
+  { id: "rancon", name: "Un rançongiciel chiffre les fichiers", hit: 2, next: [0, 1], why: "L’équipe ne peut plus ouvrir les dossiers. La disponibilité cède en premier. Il faut aussi vérifier si des fichiers ont été copiés avant le blocage et si les données restaurées sont intactes.", guard: "des sauvegardes isolées dont la restauration a été testée", open: [0] },
+  { id: "faux", name: "Un faux courriel du directeur", hit: 3, next: [1], why: "Idriss reçoit un ordre de modifier des coordonnées bancaires. Le courriel prétend venir du directeur. La première question porte sur l’origine du message, avant même que les coordonnées soient modifiées.", guard: "la vérification de l’expéditeur et un rappel à un numéro connu" },
+  { id: "nier", name: "« Je n’ai jamais signé cela »", hit: 4, next: [], why: "Le document indique qu’une validation a eu lieu sous un compte partagé. Si quelqu’un la conteste, cette trace seule ne permet pas d’établir qui a approuvé le document.", guard: "une signature vérifiable liée à une clé individuelle et à ce document" },
+  { id: "cle", name: "La clé de chiffrement est perdue", hit: 2, next: [], why: "Les fichiers sont toujours là, mais l’équipe ne peut plus les déchiffrer. La confidentialité est préservée et la disponibilité est perdue.", guard: "une copie de secours de la clé conservée sous double contrôle" },
 ];
 
 function Pillars() {
@@ -27,7 +27,7 @@ function Pillars() {
   const look = (i: number) => (guarded ? (open.includes(i) ? "menacé" : "tient") : i === now.hit ? "tombe" : (now.next as number[]).includes(i) ? "menacé" : "tient");
   return (
     <Box>
-      <Choice label="Que se passe-t-il ?" options={INCIDENTS.map(({ id, name }) => ({ id, name }))} value={id} onChange={(v) => { setId(v); setGuarded(false); }} />
+      <Choice label="Quel incident voulez-vous examiner ?" options={INCIDENTS.map(({ id, name }) => ({ id, name }))} value={id} onChange={(v) => { setId(v); setGuarded(false); }} />
       <svg viewBox="0 0 330 206" role="img" aria-label={PILLARS.map((p, i) => `${p} : ${look(i)}`).join(", ")}>
         <path d="M10 40 L165 6 L320 40z" fill={INK2} /><rect x="10" y="40" width="310" height="8" fill={INK} /><rect x="10" y="178" width="310" height="7" fill={INK} />
         <text x="165" y="33" textAnchor="middle" fontSize="13" fontWeight="700" fill={WHITE}>La donnée</text>
@@ -45,8 +45,8 @@ function Pillars() {
           );
         })}
       </svg>
-      <Check label={`Avec la parade : ${now.guard}`} checked={guarded} onChange={setGuarded} />
-      <Read title={guarded ? (open.length ? "Le service repart, le secret reste menacé" : "La donnée tient debout") : `Premier pilier touché : ${PILLARS[now.hit].toLowerCase()}`} tone={guarded ? (open.length ? "warn" : undefined) : "bad"}>{guarded ? open.length ? "Restaurer rend les fichiers, pas la discrétion : une copie volée reste volée. Contre cela, il faut limiter les accès et surveiller les sorties." : "La parade vise ce pilier-là. Contre un autre incident, elle ne servirait peut-être à rien." : now.why}</Read>
+      <Check label={`Essayez cette protection · ${now.guard}`} checked={guarded} onChange={setGuarded} />
+      <Read title={guarded ? (open.length ? "L’accès revient, le secret reste menacé" : "Le pilier est protégé dans ce scénario") : `Premier pilier touché · ${PILLARS[now.hit].toLowerCase()}`} tone={guarded ? (open.length ? "warn" : undefined) : "bad"}>{guarded ? open.length ? "Les sauvegardes permettent à l’équipe de rouvrir les dossiers. Pour traiter une éventuelle fuite, elle doit examiner séparément si des données ont été copiées." : "Regardez le pilier qui s’est redressé. La mesure répond à la perte décrite dans cet incident." : now.why}</Read>
     </Box>
   );
 }
