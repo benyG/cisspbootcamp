@@ -41,7 +41,7 @@ export default async function DepartmentPage({ params }: { params: Params }) {
           <h1>{d.office}</h1>
           <p className="at-domain">{d.name}<span lang="en">{d.en}</span></p>
           <p className="at-mission">{d.mission}</p>
-          <p className="at-lead">Au poste : {d.lead}.</p>
+          <p className="at-lead">Votre interlocuteur · {d.lead}</p>
         </div>
         <div className="at-door-view"><OfficeScene id={d.id} /></div>
       </header>
@@ -54,7 +54,7 @@ export default async function DepartmentPage({ params }: { params: Params }) {
             <Link href={`${departmentPath(d.id)}/pense-bete`} className="at-tool">Pense-bête à imprimer</Link>
             {ask}
           </div>
-          <h2 className="at-plan-title">Le plan de l’étage</h2>
+          <h2 className="at-plan-title">Choisissez une salle à explorer</h2>
           <ol className="at-plan">
             {rooms(d.id).map((r, i) => (
               <li key={r.id} id={r.id}>
@@ -73,7 +73,7 @@ export default async function DepartmentPage({ params }: { params: Params }) {
       <div className="at-two">
         <section className="at-block">
           <h2>Au programme officiel</h2>
-          <p className="at-intro">Le plan d’examen du 15 avril 2027, ligne par ligne. Ouvrez un objectif pour aller à la notion qui l’explique.</p>
+          <p className="at-intro">Cherchez un objectif du plan d’examen du 15 avril 2027. Chaque ligne vous indique quelles fiches lire pour le comprendre.</p>
           <div className="at-goals">{outline(d.id).map((o) => (
             <details key={o.code} id={`objectif-${o.code.replace(".", "-")}`}>
               <summary><b>{o.code}</b><span>{o.text}</span></summary>

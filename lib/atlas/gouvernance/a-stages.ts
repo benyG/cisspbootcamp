@@ -45,8 +45,8 @@ export const PICTURES: Record<string, Illustration> = {
     { name: "Savoir, sans agir", lesson: "Le rapport prouve que l’on savait. Il devient la pièce qui accuse.",
       items: [person("s", "samuel", 45), thing("a", "app", 210, FLOOR, { label: "Portail" }), thing("r", "sheet", 100, 185, { hidden: true, size: 0.8 }), person("n", "nadege", 118, { hidden: true }), thing("k", "clock", 210, 95, { state: "1", hidden: true }), person("t", "thief", 440, { flip: true })],
       frames: [
-        { title: "Samuel vérifie", text: "Il trouve une faille sérieuse et écrit un rapport. La diligence est faite.", set: { r: { hidden: false, state: "3" }, s: { say: "C’est urgent" } }, wires: [{ from: "s", to: "a", tone: "ok" }] },
-        { title: "Le rapport attend", text: "Nadège le reçoit, le range, et passe à autre chose. Aucune date, aucun responsable.", set: { r: { x: 155, y: 185 }, n: { hidden: false, say: "Plus tard" } } },
+        { title: "Samuel vérifie", text: "Samuel examine le portail et consigne le risque avec une date et un constat. Ce rapport montre l’effort de vérification. La direction doit maintenant décider de la mesure.", set: { r: { hidden: false, state: "3" }, s: { say: "C’est urgent" } }, wires: [{ from: "s", to: "a", tone: "ok" }] },
+        { title: "Le rapport attend", text: "Nadège reçoit le constat. Le registre n’indique toujours ni mesure à prendre, ni échéance, ni équipe chargée de la correction.", set: { r: { x: 155, y: 185 }, n: { hidden: false, say: "Plus tard" } } },
         { title: "Six mois passent", text: "La faille est toujours là, et elle est maintenant connue de tous.", set: { k: { hidden: false, state: "7" }, a: { state: "bad" } } },
         { title: "L’intrus entre par là", text: "Le juge lira le rapport. On savait, et le raisonnable n’a pas été fait : c’est le due care qui manque.", set: { t: { x: 310, say: "C’était ouvert" }, r: { state: "0" } }, wires: [{ from: "t", to: "a", tone: "bad" }] },
       ] },

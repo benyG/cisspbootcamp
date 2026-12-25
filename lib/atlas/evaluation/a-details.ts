@@ -12,6 +12,7 @@ const SSDF = { name: "NIST SP 800-218 (SSDF)", url: "https://csrc.nist.gov/pubs/
 export const DETAILS: Record<string, Details> = {
   "strategie-evaluation": {
     points: [
+      { title: "Choisir une preuve par objectif", text: "Avant de choisir un test, décrivez le contrôle attendu, le périmètre et le résultat qui constituerait une preuve. Ainsi, une conclusion sur un système ne sera étendue à un autre que si les éléments le permettent." },
       { title: "Trois méthodes, une même fiche", text: "Le NIST (SP 800-53A) range tout contrôle sous trois verbes. Examiner : lire un document, un réglage, une liste. Interroger : demander à ceux qui font. Tester : faire fonctionner et observer. Chacune se règle en profondeur (jusqu’où l’on creuse) et en couverture (combien d’objets). Plus on monte, plus la confiance augmente, et le coût aussi." },
       { title: "Le mot « test » n’a pas partout le même rang", text: "Pour le NIST, l’évaluation est l’ensemble, et le test une de ses trois méthodes. Le langage courant met souvent les trois mots côte à côte. À l’examen, repérez l’indice : regard indépendant, critères et rapport destiné à d’autres désignent l’audit. Un résultat réussi ou échoué désigne le test." },
       { title: "Des rythmes imposés", text: "PCI DSS 4.0.1, un contrat, demande des scans internes et externes au moins tous les trois mois, et un test d’intrusion au moins tous les douze mois. Les deux se refont après un changement important. HIPAA demande une évaluation périodique, sans donner de chiffre. À New York, le NYDFS impose aux assureurs sous licence un test d’intrusion au moins une fois par an." },
@@ -36,6 +37,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "perimetre-test": {
     points: [
+      { title: "Préparer l’arrêt et les escalades", text: "Indiquez l’autorité qui peut suspendre l’exercice et le moyen de la joindre. Prévoyez aussi le traitement des constats inattendus et des ressources qui s’avèrent hors périmètre." },
       { title: "Des règles publiques, à relire chaque fois", text: "Fin 2026, AWS laisse tester ses propres ressources sans accord préalable pour une liste de services. La saturation relève d’une procédure à part, et un essai avec serveur de commande (C2) demande un accord. Microsoft Azure n’exige plus de prévenir, mais impose ses règles d’engagement et interdit le déni de service. Ces textes changent." },
       { title: "En SaaS, vous ne testez presque rien vous-même", text: "L’application appartient à l’éditeur. Vous vérifiez vos réglages, vos comptes et vos partages. Pour le reste, vous demandez un rapport : SOC 2, résumé de test d’intrusion, certificat ISO 27001 avec son périmètre. Un essai direct demande l’accord écrit de l’éditeur, à négocier avant la signature." },
       { title: "Une adresse IP est une mauvaise frontière", text: "Dans le cloud, une adresse libérée peut passer à un autre client entre la signature et le test. On délimite par compte, abonnement ou projet, et par nom de service. Les adresses sont relevées à nouveau le jour même. Une plage reprise d’un vieux tableau envoie l’essai chez un inconnu." },
@@ -61,6 +63,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "analyse-vulnerabilites": {
     points: [
+      { title: "Valider le constat avant d’attribuer la priorité", text: "Identifiez l’actif et sa version, vérifiez l’état du correctif et notez l’exposition réelle. Marquez l’incertitude si le contrôle a seulement déduit une version ou si le système n’a pas répondu." },
       { title: "Quatre groupes dans CVSS 4.0", text: "Base : ce qui ne change pas, dont l’effet sur le système touché (VC, VI, VA) et sur ceux qui en dépendent (SC, SI, SA). Menace : l’exploitation observée (E). Environnement : votre contexte. Supplémentaire : des informations sans effet sur la note. Le sigle dit ce qui est compté : CVSS-B, CVSS-BT, CVSS-BE, CVSS-BTE." },
       { title: "Une note de base suppose le pire", text: "Sans valeur pour E, le calcul fait comme si la faille était attaquée. L’éditeur donne la note de base ; c’est à vous d’ajouter menace et environnement. Exemple publié par le FIRST : une faille notée 7,7 descend à 5,2 dès que l’on indique qu’aucune exploitation n’est connue. Faible jusqu’à 3,9, moyen dès 4, élevé dès 7, critique dès 9." },
       { title: "Les notes ne viennent plus toutes du NIST", text: "Depuis le 15 avril 2026, la base NVD complète en priorité les failles déjà exploitées, les logiciels de l’administration fédérale américaine et les logiciels jugés critiques. Les autres sont enregistrées sans enrichissement immédiat. En général, la note est celle de l’organisme qui a publié la CVE : regardez la source." },
@@ -85,6 +88,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "test-intrusion": {
     points: [
+      { title: "Rendre un constat exploitable pour la correction", text: "Le rapport associe un actif, un effet observé, une preuve et un responsable de remédiation. La vérification de correction doit réévaluer la garantie qui faisait défaut dans le périmètre autorisé." },
       { title: "Quatre phases, dont deux en boucle", text: "Le NIST (SP 800-115) compte planification, découverte, attaque et rapport. Chaque accès obtenu montre de nouvelles cibles : on revient de l’attaque à la découverte. D’autres méthodes découpent en cinq, six ou sept étapes. L’examen teste l’ordre : autorisation d’abord, collecte avant scan, scan avant exploitation, rapport à la fin." },
       { title: "Ce que dit la loi", text: "Aux États-Unis, le CFAA (18 USC 1030) vise l’accès à un ordinateur sans autorisation, ou au-delà de l’autorisation reçue. Au Canada, l’article 342.1 du Code criminel punit l’utilisation non autorisée d’un ordinateur. Dans les deux cas, tout repose sur l’accord écrit. Il vient de quelqu’un qui a pouvoir sur ce système, et couvre ces gestes, à ces dates." },
       { title: "Qui sait quoi ?", text: "Essai annoncé (overt) : l’informatique est prévenue. Discret (covert) : seule la direction l’est. Aveugle (blind) : le testeur ne reçoit presque rien. Double aveugle (double blind) : la défense, elle, n’est pas prévenue non plus. Ce dernier mesure la réaction autant que les failles, et demande un contact capable d’arrêter le malentendu." },
@@ -110,6 +114,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "equipes-couleurs": {
     points: [
+      { title: "Mesurer ce que l’exercice améliore", text: "Définissez quelques résultats mesurables avant l’exercice, comme le délai de détection ou la qualité de l’escalade. Après l’exercice, vérifiez les corrections sur des événements de test contrôlés." },
       { title: "ATT&CK, une carte qui bouge", text: "La matrice Enterprise de la version 20 (octobre 2026) compte 15 tactiques et 227 techniques. Une tactique est un but : accéder aux identifiants. Une technique est un moyen. En avril 2026, « Defense Evasion » a été coupée en deux : Stealth (se cacher) et Defense Impairment (abîmer la défense). Notez la version dans vos rapports." },
       { title: "Un exercice de grande taille, guidé par la menace", text: "On part d’un renseignement sur la menace propre à l’organisation : qui l’attaquerait, et comment. L’équipe rouge reprend ces façons de faire, pendant des semaines, sur des systèmes en production. Ensuite les équipes rejouent l’histoire, puis travaillent en violet. Une petite équipe de contrôle suit le tout. Au Canada, le BSIF a publié un cadre de ce type pour les institutions financières : I-CRT." },
       { title: "Et si c’était une vraie attaque ?", text: "Pendant l’exercice, un vrai intrus peut passer. L’équipe rouge tient un journal précis : heure, machine, compte, empreinte des fichiers. La veille signale un fait, l’équipe blanche répond « c’est nous » ou « ce n’est pas nous ». Cette vérification s’appelle deconfliction. Elle doit répondre en quelques minutes." },
@@ -134,6 +139,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "attack-red-team": {
     points: [
+      { title: "Cartographier la couverture de détection", text: "Associez chaque comportement étudié aux sources de télémétrie prévues, à une alerte attendue et à un responsable de réponse. Cela permet de localiser une source absente ou une décision sans propriétaire." },
       { title: "Du but au geste, quatre étages", text: "Tactique : accéder aux identifiants (TA0006). Technique : extraire les secrets du système (T1003, OS Credential Dumping). Sous-technique : les lire dans la mémoire du service LSASS (T1003.001). Procédure : l’outil, le compte et l’heure observés chez vous. Une règle de détection vise un geste précis, donc les étages du bas." },
       { title: "Une technique peut servir plusieurs buts", text: "Un compte valide (T1078, Valid Accounts) figure dans quatre tactiques : Initial Access, Persistence, Privilege Escalation et Stealth. Le même compte permet d’entrer, de rester, d’obtenir des droits et de passer pour normal. Classez selon le but du moment, et notez-le dans le rapport." },
       { title: "ATT&CK et la kill chain se complètent", text: "La kill chain de Lockheed Martin raconte sept phases dans l’ordre : utile pour expliquer où l’on a coupé l’attaque. ATT&CK détaille les gestes, sans ordre imposé, surtout ce qui se passe après l’entrée. MITRE présente les deux comme complémentaires. L’examen peut citer l’une ou l’autre." },
@@ -158,6 +164,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "simulation-attaque": {
     points: [
+      { title: "Définir une preuve de détection", text: "Pour une simulation approuvée, indiquez à l’avance quelle alerte ou quelle trace doit être visible et qui doit l’examiner. Expliquez les résultats en séparant visibilité, alerte et réponse." },
       { title: "Ce que l’outil fait vraiment", text: "Un petit programme, l’agent, tourne sur quelques machines représentatives. Il exécute un geste inoffensif qui laisse les mêmes traces qu’une technique d’attaque. D’autres outils envoient un échange simulé entre deux de leurs propres agents, à travers le pare-feu. Le but est d’éprouver les défenses placées sur la route, sans abîmer un vrai système." },
       { title: "Une technique, mille façons", text: "Cocher une technique d’ATT&CK veut dire « une variante a été détectée ». La même technique peut se faire autrement et passer. Une carte toute verte montre donc les cases essayées. On note la variante, la machine et la date, et l’on ajoute de nouvelles variantes au fil des mois." },
       { title: "Le faux succès de l’exception", text: "Pour éviter le bruit, quelqu’un ajoute l’agent à la liste des programmes de confiance. Désormais l’antivirus ne le regarde plus, et l’essai ne mesure plus rien. À l’inverse, une règle qui reconnaît l’outil lui-même donne un beau score sans protéger de personne. On détecte le geste, pas la marque de l’outil." },
@@ -181,6 +188,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "revue-journaux": {
     points: [
+      { title: "Vérifier la fiabilité des traces", text: "Comparez les décalages d’horloge, les sources manquantes et les champs disponibles. Un écart dans le temps ou la collecte peut expliquer pourquoi deux événements semblent sans lien." },
       { title: "L’heure, avec ses détails", text: "Une bonne date porte le jour, l’heure, la seconde et l’écart au temps universel : 02:14:40-05:00, l’heure de l’Est en hiver. En été, l’écart passe à −04:00. Gardez des horloges d’accord à la seconde près. La RFC 8633 conseille au moins quatre sources NTP : avec moins, il est difficile de repérer celle qui ment." },
       { title: "L’heure s’attaque aussi", text: "NTP a longtemps circulé sans preuve d’origine. Décaler une horloge brouille l’enquête, fait refuser des certificats valides et gêne Kerberos, qui tolère cinq minutes par défaut. On sert l’heure depuis l’intérieur, on filtre NTP vers le dehors. NTS (RFC 8915) ajoute une authentification fondée sur TLS." },
       { title: "Des journaux que l’on peut croire", text: "Envoi immédiat vers un collecteur séparé. Droits d’ajout sans droit d’effacement, ou support non réinscriptible. Empreintes enchaînées : chaque bloc contient celle du précédent, si bien qu’un retrait casse la suite. Et l’accès en lecture est limité et noté, car un journal contient des données personnelles." },
@@ -205,6 +213,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "transactions-synthetiques": {
     points: [
+      { title: "Choisir des parcours qui représentent un service", text: "Incluez les opérations attendues du client et vérifiez un résultat métier. Une page qui répond ne suffit pas à établir qu’un paiement, une recherche ou une inscription fonctionne de bout en bout." },
       { title: "Combien de temps avant de le savoir ?", text: "Un essai toutes les cinq minutes laisse passer jusqu’à cinq minutes avant de voir la panne. Si l’on attend un second échec pour confirmer, comptez jusqu’à dix. Une coupure plus courte que l’intervalle peut rester invisible. L’intervalle se choisit donc à partir de l’arrêt que l’on a promis de ne pas dépasser." },
       { title: "Depuis où regarde le robot ?", text: "Placé dans la salle des serveurs, il ne voit ni une panne de l’opérateur ni une erreur de DNS. On le place dehors, à plusieurs endroits. Une règle courante : alerter quand deux lieux sur trois échouent. Un seul en échec signale plutôt un souci local." },
       { title: "La moyenne ment, le percentile parle", text: "Neuf pages en une seconde et une en vingt et une : moyenne de trois secondes, que personne n’a vécue. On suit la valeur que 75 % ou 95 % des visites respectent. Google juge bonne une page dont, au 75e percentile, l’affichage principal (LCP) prend 2,5 s au plus, la réaction (INP) 200 ms, le décalage (CLS) 0,1." },
@@ -228,6 +237,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "revue-code": {
     points: [
+      { title: "Définir ce qu’un commentaire doit résoudre", text: "Reliez chaque constat à un risque ou à une exigence. Exigez une correction ou une justification, puis vérifiez que la version fusionnée correspond à ce qui a été relu." },
       { title: "Des rôles, pour que cela marche", text: "Le modérateur conduit et reste neutre. Le lecteur dit le code à voix haute, avec ses mots : le malentendu s’entend. Le secrétaire note. Le testeur pense aux essais. L’auteur répond, sans défendre. Dans la version publiée par Michael Fagan chez IBM en 1976, quatre rôles suffisaient : modérateur, concepteur, programmeur, testeur." },
       { title: "Lire lentement", text: "Pour la séance, Fagan donnait environ 150 lignes de code par heure en 1976, puis 125 au plus en 1986, et deux heures d’affilée au maximum. Au-delà, l’attention tombe et l’on trouve moins. Si la préparation a été bâclée, le modérateur reporte la séance : la réunion ne sert pas à découvrir le code. Ce débit réserve la méthode aux morceaux critiques." },
       { title: "Quatre formes, de la plus stricte à la plus légère", text: "Inspection : rôles, critères d’entrée et de sortie, suivi. Présentation guidée (walkthrough) : l’auteur promène le groupe dans son code. Revue par les pairs : un collègue lit une modification et l’approuve. Programmation à deux : la relecture se fait pendant l’écriture. À l’examen, « formel » et « modérateur » désignent Fagan." },
@@ -253,6 +263,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "cas-abus": {
     points: [
+      { title: "Écrire un résultat de refus observable", text: "Un scénario défensif précise l’action qui doit être refusée, l’état qui doit rester intact et la trace attendue. Ces trois éléments permettent d’interpréter le test sans dépendre du seul code de réponse." },
       { title: "Misuse ou abuse ?", text: "Des auteurs distinguent le mauvais usage, parfois involontaire, et l’abus, volontaire et nuisible. L’examen emploie surtout « misuse case testing » pour l’ensemble : un test qui se place du point de vue de quelqu’un qui détourne la fonction. Dans les deux cas, le résultat attendu est que cela n’aboutisse pas." },
       { title: "Un petit dessin utile", text: "On reprend le schéma des cas d’usage et l’on ajoute un acteur hostile. Une flèche dit « menace » : payer deux fois menace le remboursement. Une autre dit « atténue » : le contrôle des doublons atténue cette menace. Un cas d’abus sans flèche « atténue » est un travail à faire." },
       { title: "Six questions pour trouver", text: "Et si je le fais deux fois ? Dix mille fois ? Dans un autre ordre ? En sautant une étape ? En même temps qu’un autre ? À la place d’un autre ? Ces questions s’appliquent à presque toutes les fonctions. Les réponses viennent mieux avec quelqu’un du métier et quelqu’un du service client autour de la table." },
@@ -277,6 +288,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "couverture-tests": {
     points: [
+      { title: "Vérifier les assertions en plus des branches", text: "Une ligne peut être exécutée sans que le test vérifie son résultat. Repérez donc les chemins importants et assurez-vous que les assertions portent sur les décisions de sécurité qui en sortent." },
       { title: "Branches contre conditions", text: "Prenez « si A ou B », avec A et B lus à chaque fois. Deux essais, (A vrai, B faux) puis (A faux, B vrai) : chaque condition a été vraie et fausse, mais la décision a été vraie les deux fois. La couverture des conditions n’entraîne donc pas celle des branches. Certains auteurs exigent les deux ensemble : condition/décision." },
       { title: "MC/DC, pour les avions", text: "Chaque condition doit montrer qu’elle change le résultat à elle seule. Il faut au moins n + 1 essais pour n conditions, contre 2 puissance n pour toutes les combinaisons. En aéronautique, la norme DO-178C demande les instructions au niveau C, les décisions en plus au niveau B, MC/DC en plus au niveau A, le plus critique." },
       { title: "Le court-circuit", text: "Dans la plupart des langages, « A ou B » n’évalue pas B quand A est vrai. B n’a donc été ni vrai ni faux pendant cet essai. L’illustration de cette fiche compte ainsi. Un outil de couverture de lignes ou de branches ne vous le dira pas toujours : il voit la ligne, pas le détail de la condition." },
@@ -300,6 +312,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "tests-interfaces": {
     points: [
+      { title: "Vérifier la cohérence des contrôles", text: "Comparez les vérifications réalisées par le client et celles du serveur. Le serveur doit décider quelles entrées et quelles opérations sont autorisées, y compris lorsqu’un client différent appelle l’interface." },
       { title: "L’écran : ce qui est caché ne l’est pas", text: "Un champ masqué, un bouton grisé, un prix envoyé dans la page : tout cela se lit et se modifie dans le navigateur. On teste donc que le serveur recalcule le prix et ignore le bouton. La faiblesse a un nom : CWE-602, une protection appliquée du côté du client alors qu’elle appartient au serveur." },
       { title: "Le réseau : qui répond, et à qui", text: "On vérifie depuis plusieurs zones les ports ouverts, les versions de TLS acceptées, le certificat, et ce qui se passe si la ligne est lente ou coupée. Une interface prévue pour l’intérieur qui répond depuis l’extérieur est un constat fréquent. On vérifie aussi que l’équipement filtre dans les deux sens." },
       { title: "L’API : le contrat, puis au-delà", text: "Le contrat (souvent OpenAPI) dit ce qui est attendu : types, bornes, champs obligatoires. On teste le conforme, puis le reste : champ en trop, champ absent, valeur géante, mauvais compte, objet d’un autre. Une réponse 200 avec un message d’erreur dedans trompe les machines : le code de statut fait partie du contrat." },
@@ -324,6 +337,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "controles-conformite": {
     points: [
+      { title: "Garder une vision des cas non évalués", text: "Distinguez conformité, écart et configuration inconnue. Notez les ressources indisponibles et les droits manquants pour que le rapport reflète le périmètre réellement vérifié." },
       { title: "Qui fait quoi dans SCAP", text: "XCCDF porte la liste lisible par un humain : titre, raison, gravité, remède. OVAL porte le test : quel fichier, quelle valeur. CCE donne un numéro stable au réglage, pour comparer deux outils. ARF emballe les résultats avec l’identité de la machine. OpenSCAP est un outil libre qui lit le tout." },
       { title: "Neuf réponses, pas deux", text: "Réussi (pass) et écart (fail), bien sûr. Mais aussi non applicable, non vérifié, inconnu, erreur, information, non sélectionné, corrigé pendant l’examen. Un pourcentage honnête dit ce qu’il compte. Sur 100 règles, 80 réussies, 3 écarts et 17 sans réponse, on peut écrire 80 % ou 96 %. Le lecteur mérite tous les nombres." },
       { title: "Adapter sans abîmer", text: "On ne modifie pas le contenu publié : on écrit à côté un fichier d’adaptation (tailoring) qui retire une règle ou change une valeur. La mise à jour du guide reste possible, et la liste des écarts choisis est lisible d’un coup d’œil. Chaque retrait a sa raison et son accord." },

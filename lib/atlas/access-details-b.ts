@@ -13,6 +13,7 @@ const OWASP_AUTHZ = { name: "OWASP, Authorization", url: "https://cheatsheetseri
 export const ACCESS_DETAILS_B: Record<string, Details> = {
   "moindre-privilege": {
     points: [
+      { title: "Vérifier les droits effectifs", text: "Des droits directs, un groupe et un rôle peuvent se cumuler. Évaluez l’ensemble des permissions effectives et comparez-le aux actions nécessaires, puis retirez les droits qui n’ont plus de justification." },
       { title: "Droit accordé, droit utilisé", text: "On compare les droits donnés aux droits réellement exercés sur 90 jours. L’écart est souvent énorme, surtout dans le cloud. C’est cette mesure, et non l’intuition, qui permet de réduire avec peu de risque. Attention aux tâches annuelles, invisibles sur 90 jours." },
       { title: "Séparation statique ou dynamique", text: "Statique : une personne ne peut jamais détenir les deux rôles. Dynamique : elle peut avoir les deux, mais pas les exercer dans la même session ou sur le même dossier. La seconde convient aux petites équipes." },
       { title: "Double contrôle et connaissance partagée", text: "Double contrôle : deux personnes doivent agir ensemble. Connaissance partagée : chacune détient une partie du secret, inutile seule. La cérémonie d’une clé racine utilise les deux." },
@@ -33,6 +34,7 @@ export const ACCESS_DETAILS_B: Record<string, Details> = {
   },
   matrice: {
     points: [
+      { title: "Revoir la ligne et la colonne", text: "Pour vérifier l’accès à un objet, lisez sa colonne. Pour vérifier les permissions d’une personne sur l’ensemble du système, lisez sa ligne. Les deux lectures répondent à des responsabilités distinctes." },
       { title: "Personne ne stocke la matrice entière", text: "Mille personnes et un million de fichiers font un milliard de cases, presque toutes vides. On range donc les colonnes (listes d’accès) ou les lignes (capacités). Ce choix décide de ce qui sera facile ensuite." },
       { title: "Révoquer : facile d’un côté, dur de l’autre", text: "Avec des listes, fermer un fichier à tous prend un instant ; retrouver tout ce qu’Awa peut ouvrir demande de lire chaque fichier. Avec des capacités, c’est l’inverse. D’où l’importance des outils d’inventaire des droits." },
       { title: "L’ordre d’évaluation compte", text: "Sous Windows, un refus explicite passe avant une autorisation, et une règle directe passe avant une règle héritée. Avec les listes POSIX, l’entrée la plus précise gagne, limitée par un masque. Mêmes lignes, résultats différents." },
@@ -54,6 +56,7 @@ export const ACCESS_DETAILS_B: Record<string, Details> = {
   },
   dac: {
     points: [
+      { title: "Fixer des limites de délégation", text: "Documentez les droits transmissibles et la façon dont le propriétaire peut annuler une délégation. Vérifiez que la perte ou le départ du propriétaire laisse une personne responsable de l’objet." },
       { title: "Le défaut de fond : le cheval de Troie", text: "Un programme lancé par Awa a tous les droits d’Awa. S’il est malveillant, il copie ses dossiers ailleurs et leur donne une liste d’accès plus ouverte. Aucune règle n’est violée. C’est la raison d’être du contrôle obligatoire." },
       { title: "Le propriétaire a un droit caché", text: "Sous Windows, le propriétaire peut modifier la liste d’accès même si elle ne lui donne rien. Prendre possession d’un objet revient donc à en prendre le contrôle : ce privilège se surveille." },
       { title: "Deux listes se superposent", text: "Un dossier partagé a des droits de partage et des droits NTFS. Par le réseau, c’est le plus restrictif des deux qui s’applique. Sur place, seuls les droits NTFS comptent." },
@@ -73,6 +76,7 @@ export const ACCESS_DETAILS_B: Record<string, Details> = {
   },
   mac: {
     points: [
+      { title: "Vérifier les décisions liées aux étiquettes", text: "Testez les cas où le niveau ou la catégorie d’un objet ne correspond pas à l’habilitation. Vérifiez aussi que les acteurs ordinaires ne peuvent pas modifier les étiquettes qui les concernent." },
       { title: "Dominer une étiquette", text: "Une étiquette a un niveau et des catégories. Awa domine un document si son niveau est au moins égal et si elle possède toutes ses catégories. « Secret, {santé} » ne domine pas « Confidentiel, {finance} » : on ne peut pas les comparer. C’est un treillis." },
       { title: "Bell-LaPadula protège le secret", text: "Ne pas lire vers le haut (simple security), ne pas écrire vers le bas (star property). La seconde règle surprend : elle empêche un programme piégé de recopier du secret dans un fichier public." },
       { title: "Biba protège l’exactitude", text: "Tout s’inverse : ne pas lire vers le bas, ne pas écrire vers le haut. Une donnée fiable ne doit pas être salie par une source douteuse. À l’examen, demandez-vous d’abord : confidentialité ou intégrité ?" },
@@ -93,6 +97,7 @@ export const ACCESS_DETAILS_B: Record<string, Details> = {
   },
   rbac: {
     points: [
+      { title: "Séparer définition et attribution des rôles", text: "Un responsable définit le contenu du rôle et une autre décision associe ce rôle à une personne. Gardez une preuve de ces deux opérations pour savoir si un excès vient du rôle ou de son attribution." },
       { title: "Un groupe n’est pas un rôle", text: "Un groupe réunit des personnes. Un rôle réunit des permissions, et une permission est une opération sur un objet. En pratique, on construit souvent un rôle avec un groupe. La confusion commence quand un groupe sert à dix usages." },
       { title: "Quatre composants dans la norme", text: "RBAC de base ; RBAC hiérarchique, où un rôle hérite d’un autre ; séparation statique des tâches ; séparation dynamique. La norme ANSI INCITS 359 les définit. L’examen aime la différence entre les deux dernières." },
       { title: "Descendre du métier, remonter des droits", text: "Par le haut : on part des fiches de poste. Par le bas (role mining) : on cherche des motifs dans les droits existants, au risque de figer de vieilles erreurs. On fait les deux, puis le métier tranche." },
@@ -113,6 +118,7 @@ export const ACCESS_DETAILS_B: Record<string, Details> = {
   },
   rubac: {
     points: [
+      { title: "Contrôler les priorités entre règles", text: "Deux règles peuvent correspondre à la même demande. Écrivez la priorité ou la règle par défaut, puis testez le cas de chevauchement pour rendre le résultat prévisible." },
       { title: "La première règle qui correspond gagne", text: "Beaucoup de pare-feu lisent de haut en bas et s’arrêtent à la première correspondance. Une règle large placée trop haut rend muettes toutes celles du dessous. On parle de règles masquées (shadowed)." },
       { title: "La dernière ligne : tout le reste est fermé", text: "Le refus implicite existe souvent sans être visible. On l’écrit quand même, avec une trace : c’est elle qui montre ce qui a été tenté." },
       { title: "Avec ou sans mémoire", text: "Un filtre sans état juge chaque paquet seul : il faut ouvrir l’aller et le retour. Un filtre à états retient les connexions et laisse revenir la réponse. Moins de règles, moins de trous, mais une table que l’on peut saturer." },
@@ -134,6 +140,7 @@ export const ACCESS_DETAILS_B: Record<string, Details> = {
   },
   abac: {
     points: [
+      { title: "Vérifier la fraîcheur des attributs", text: "La politique dépend de ses données d’entrée. Vérifiez la source de chaque attribut, le délai de mise à jour et le comportement retenu si un attribut requis est absent." },
       { title: "Quatre points dans l’architecture", text: "PAP : où l’on écrit la politique. PDP : où l’on décide. PEP : où l’on applique. PIP : où l’on va chercher les attributs manquants, comme l’annuaire ou l’inventaire des appareils. Le PIP est l’oublié des révisions." },
       { title: "Quand deux règles se contredisent", text: "Il faut un algorithme de combinaison : le refus l’emporte, l’autorisation l’emporte, ou la première règle applicable. « Deny overrides » est le choix prudent. Sans ce choix écrit, le résultat dépend de l’ordre des fichiers." },
       { title: "La qualité de l’attribut fait la sécurité", text: "Qui l’a écrit, quand, et peut-on le falsifier ? Un attribut que l’utilisateur modifie dans son profil ne doit rien ouvrir. Un attribut absent vaut un refus, jamais une valeur supposée." },
@@ -155,6 +162,7 @@ export const ACCESS_DETAILS_B: Record<string, Details> = {
   },
   radac: {
     points: [
+      { title: "Rendre la décision de risque explicable", text: "Conservez les signaux qui ont influencé la décision et les règles qui ont été appliquées. Cela aide à examiner un refus injustifié et à vérifier que des demandes comparables sont traitées de façon cohérente." },
       { title: "Un score, puis des seuils", text: "Lieu, appareil, heure, rareté du geste, sensibilité de la donnée : chaque signal pèse. Sous un seuil on ouvre, entre deux on demande une preuve, au-dessus on ferme. Les seuils sont une décision de direction, pas un réglage d’éditeur." },
       { title: "Critères ou score, isolé ou en contexte", text: "Le NIST distingue deux axes. Une décision par critères exige une liste de conditions ; par score, elle additionne. Une décision isolée oublie le passé ; en contexte, elle compare aux habitudes de la personne." },
       { title: "La décision continue après l’entrée", text: "Le risque peut monter pendant la session : l’appareil devient non conforme, le compte apparaît dans une fuite. L’évaluation continue permet alors de couper ou de redemander une preuve sans attendre." },
@@ -175,6 +183,7 @@ export const ACCESS_DETAILS_B: Record<string, Details> = {
   },
   "pdp-pep": {
     points: [
+      { title: "Prévoir un calcul de décision indisponible", text: "Définissez la réaction du point d’application si le service de décision cesse de répondre. Vérifiez les accès qui doivent être refusés, la validité d’un éventuel cache et le signal attendu pour l’astreinte." },
       { title: "Deux plans séparés", text: "Le plan de contrôle décide : moteur de politique et administrateur de politique. Le plan de données transporte. Tant que la décision n’est pas prise, aucun paquet de données ne passe. Un utilisateur ne parle jamais directement au moteur." },
       { title: "Le moniteur de référence, cinquante ans plus tôt", text: "Trois exigences : toujours appelé, impossible à modifier, assez petit pour être vérifié. Le noyau de sécurité (security kernel) en est la réalisation. Dans une architecture zéro confiance, le PDP et le PEP doivent les satisfaire ensemble." },
       { title: "Si le PDP ne répond plus", text: "Fermer protège les données et arrête le travail. Ouvrir fait l’inverse. On garde souvent les dernières décisions en mémoire pour quelques minutes : un compromis à écrire, avec la durée pendant laquelle un droit retiré survit." },
@@ -195,6 +204,7 @@ export const ACCESS_DETAILS_B: Record<string, Details> = {
   },
   "cycle-de-vie": {
     points: [
+      { title: "Synchroniser les changements avec la source de référence", text: "Reliez l’état du compte au registre fiable du personnel et des prestataires. Vérifiez ensuite que les changements se répercutent dans les applications raccordées." },
       { title: "Une source qui fait foi", text: "Le logiciel des ressources humaines dit qui travaille ici. L’annuaire en découle, et les applications suivent. Sans cette source unique, chaque administrateur tient sa liste, et les départs s’y perdent. Les prestataires ont besoin de leur propre source." },
       { title: "Désactiver, puis supprimer", text: "Supprimer un compte efface son identifiant technique. Le recréer sous le même nom en produit un autre : les anciens droits ne reviennent pas, et des fichiers chiffrés peuvent devenir illisibles. D’où un délai, fixé par la politique de conservation." },
       { title: "Fermer le compte ne suffit pas", text: "Il reste les sessions ouvertes, les jetons de renouvellement, les clés d’API, les clés SSH, les mots de passe partagés que la personne connaissait et l’appareil lui-même. La liste de sortie les nomme un par un." },
@@ -216,6 +226,7 @@ export const ACCESS_DETAILS_B: Record<string, Details> = {
   },
   "revue-acces": {
     points: [
+      { title: "Vérifier l’exécution des retraits", text: "Une revue terminée doit relier les décisions aux changements effectués. Rejouez une consultation de l’annuaire ou de l’application pour confirmer que les permissions contestées ont disparu." },
       { title: "Regarder le droit effectif", text: "Un groupe dans un groupe dans un groupe : la liste montre « Bureau-Nord », le droit réel est « administrateur ». L’extraction doit développer les groupes imbriqués et les héritages. Sinon, on valide un nom." },
       { title: "Le tampon automatique", text: "Trois cents lignes, un vendredi soir : tout est approuvé. On évite cela avec peu de lignes, une description claire, la date du dernier usage, et une proposition par défaut de retrait pour ce qui dort depuis 90 jours." },
       { title: "Le calendrier et l’événement", text: "La revue périodique couvre tout, à un rythme fixé par le risque : par exemple chaque trimestre pour les privilèges, chaque année pour le reste. La revue déclenchée répond à un fait : mutation, incident, droit inhabituel." },
@@ -236,6 +247,7 @@ export const ACCESS_DETAILS_B: Record<string, Details> = {
   },
   "roles-transition": {
     points: [
+      { title: "Prévoir la durée des chevauchements", text: "Si deux rôles doivent coexister pendant une transition, établissez une date de fin et une approbation explicite. Vérifiez les incompatibilités de tâches avant d’autoriser ce cumul." },
       { title: "La matrice des incompatibilités", text: "On croise les fonctions sensibles deux à deux : créer un fournisseur, payer, rapprocher les comptes. Chaque croisement interdit devient une règle vérifiée au moment de donner le rôle, pas un an après." },
       { title: "Quand on ne peut pas séparer", text: "Dans une équipe de deux, la séparation est impossible. On compense : revue des opérations par un tiers, plafond de montant, rotation, congés obligatoires. L’exception est écrite, acceptée par le propriétaire du risque, et datée." },
       { title: "Le recouvrement borné", text: "Un passage de relais demande parfois deux rôles à la fois. On le donne avec une date de fin portée par le système, jamais par la mémoire de quelqu’un." },
@@ -256,6 +268,7 @@ export const ACCESS_DETAILS_B: Record<string, Details> = {
   },
   elevation: {
     points: [
+      { title: "Lier l’approbation à l’intervention", text: "Précisez le système, la justification et la durée de l’administration demandée. Les journaux doivent permettre de retrouver la session et les actions correspondant à cette demande." },
       { title: "Verticale ou horizontale", text: "Verticale : un utilisateur devient administrateur. Horizontale : il accède aux données d’un autre, au même niveau, en changeant un numéro dans une adresse. La seconde ne déclenche aucune alerte de privilège, et elle est très fréquente." },
       { title: "Un poste réservé à l’administration", text: "Le compte puissant ne sert jamais sur le poste qui lit les courriels. La CISA recommande un poste d’administration dédié, relié à une zone de gestion dédiée. Dans un domaine Windows, on sépare trois niveaux : contrôleurs, serveurs, postes. Un compte d’un niveau n’ouvre jamais de session sur une machine d’un niveau plus bas." },
       { title: "sudo se règle finement", text: "Autoriser un éditeur de texte en root, c’est autoriser un terminal root : on en sort par une commande. On nomme des commandes précises, sans caractère générique, et l’on journalise vers une autre machine." },
@@ -278,6 +291,7 @@ export const ACCESS_DETAILS_B: Record<string, Details> = {
   },
   "juste-a-temps": {
     points: [
+      { title: "Vérifier la fin de la fenêtre autorisée", text: "Testez que l’accès expire même si la personne oublie de fermer sa session. Si des opérations restent en cours, documentez leur traitement et la manière de révoquer l’accès en urgence." },
       { title: "Trois mécanismes sous un même nom", text: "Élévation : le compte existe, il gagne un rôle pour une heure. Compte éphémère : il est créé pour la tâche puis détruit. Accès par certificat : rien n’est créé, un certificat court ouvre la porte. On choisit selon le système visé." },
       { title: "À ne pas confondre avec le « JIT provisioning »", text: "En fédération, l’expression désigne la création du compte à la première connexion. Elle règle l’arrivée, et le compte reste ensuite. Même sigle, idée presque opposée : lisez le contexte de la question." },
       { title: "L’approbation automatique se mérite", text: "Un ticket d’incident ouvert, une astreinte en cours, un appareil conforme : la règle peut accepter seule. L’humain garde les demandes rares. S’il approuve cinquante fois par jour, il n’approuve plus rien." },
@@ -299,6 +313,7 @@ export const ACCESS_DETAILS_B: Record<string, Details> = {
   },
   "comptes-service": {
     points: [
+      { title: "Repérer et retirer les identités inutilisées", text: "Rapprochez la liste des comptes et l’inventaire des services qui les utilisent. Vérifiez les dépendances avant retrait, puis supprimez aussi les secrets et permissions associés." },
       { title: "Laisser le système tenir le secret", text: "Un compte de service géré (gMSA) a un mot de passe de 240 octets, changé tous les 30 jours par défaut, que personne n’a à connaître. Seules les machines autorisées peuvent le lire. Le Kerberoasting perd alors tout intérêt." },
       { title: "Mieux qu’un secret : pas de secret", text: "Dans le cloud, la plateforme peut attester l’identité d’une charge de travail et lui remettre un jeton court. La fédération d’identités de charge étend l’idée d’un fournisseur à l’autre. SPIFFE en fait une norme ouverte." },
       { title: "Le secret numéro zéro", text: "Pour ouvrir un coffre, un programme doit prouver qui il est. S’il lui faut un mot de passe pour cela, on a déplacé le problème. On s’appuie donc sur ce que la plateforme atteste : la machine, le conteneur, le compte d’exécution." },
@@ -319,6 +334,7 @@ export const ACCESS_DETAILS_B: Record<string, Details> = {
   },
   "acces-locaux": {
     points: [
+      { title: "Comparer contrôle d’accès et évacuation", text: "Une zone sensible doit journaliser les passages prévus. Vérifiez aussi que les occupants peuvent évacuer dans les conditions prescrites et que la procédure d’urgence est testée." },
       { title: "Libérer ou bloquer quand le courant manque", text: "Fail-safe : la serrure s’ouvre sans courant. Fail-secure : elle reste verrouillée. On choisit porte par porte, et la sortie doit toujours rester possible de l’intérieur. Le code de sécurité incendie passe avant votre politique. Ce sens vaut pour une porte : pour un système numérique, fail-safe veut dire fermé." },
       { title: "Tous les badges ne se valent pas", text: "Un badge ancien à 125 kHz envoie un numéro fixe, que l’on copie en quelques secondes. Un badge récent répond à un défi avec une clé AES. Entre le lecteur et le contrôleur, le câble compte aussi : OSDP peut être chiffré, Wiegand ne l’est pas." },
       { title: "L’anti-retour (anti-passback)", text: "Le système refuse une deuxième entrée sans sortie entre les deux : un badge prêté se voit tout de suite. Rapproché des connexions, il révèle une incohérence : une session ouverte sur place par quelqu’un qui n’est pas entré." },
@@ -339,6 +355,7 @@ export const ACCESS_DETAILS_B: Record<string, Details> = {
   },
   "gestion-secrets": {
     points: [
+      { title: "Confirmer l’usage du secret renouvelé", text: "Après la rotation, vérifiez que les services utilisent le nouveau secret et que les anciens accès sont révoqués. Testez aussi la récupération du service lorsque le coffre est indisponible." },
       { title: "Une clé pour chiffrer les clés", text: "Chaque secret est chiffré par une clé de données, elle-même chiffrée par une clé maîtresse. C’est le chiffrement d’enveloppe. Renouveler la maîtresse n’oblige pas à tout rechiffrer. On la garde de préférence dans un module matériel (HSM)." },
       { title: "Ouvrir le coffre à plusieurs", text: "La clé d’ouverture peut être découpée en cinq parts, dont trois suffisent : c’est le partage de Shamir. Aucun administrateur ne peut ouvrir seul, et l’absence de deux personnes ne bloque pas l’entreprise." },
       { title: "Le secret créé à la demande", text: "Plutôt que de prêter un mot de passe, le coffre en crée un pour cette demande, avec une durée. À la fin, il supprime le compte. Une fuite a alors une heure de vie, et l’on sait à qui le secret avait été remis." },
@@ -359,6 +376,7 @@ export const ACCESS_DETAILS_B: Record<string, Details> = {
   },
   "attaques-identite": {
     points: [
+      { title: "Relier les signaux aux décisions d’accès", text: "Rapprochez les alertes de connexion, les changements de facteurs et l’état du compte. Pour un événement confirmé, prévoyez qui peut révoquer les sessions et vérifier la récupération." },
       { title: "Voir la pulvérisation", text: "Par compte, rien. Il faut compter les comptes distincts en échec, par adresse source et par tranche d’une heure. Un attaquant patient change d’adresse : on regarde alors le taux d’échec global et les noms qui n’existent pas." },
       { title: "Le relais en temps réel", text: "Un faux site intermédiaire transmet tout et garde le cookie de session : c’est l’attaque de l’adversaire au milieu (AiTM). Elle passe les codes, les notifications et même la saisie d’un nombre. Seule une preuve liée au site ou au canal l’arrête, comme une clé d’accès." },
       { title: "Où dorment les secrets sous Windows", text: "Le processus LSASS garde des empreintes et des tickets en mémoire. Credential Guard isole par virtualisation les empreintes NTLM et les TGT, mais pas les tickets de service. Le groupe Protected Users interdit NTLM et le chiffrement RC4 à ses membres. LAPS donne à chaque poste un mot de passe d’administrateur local différent." },

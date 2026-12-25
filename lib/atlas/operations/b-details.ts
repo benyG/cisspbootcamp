@@ -9,6 +9,7 @@ const NIST_128 = { name: "NIST SP 800-128", url: "https://csrc.nist.gov/pubs/sp/
 export const DETAILS: Record<string, Details> = {
   "reponse-incident": {
     points: [
+      { title: "Tenir une chronologie et un registre de décisions", text: "Associez chaque événement à son heure, sa source et sa conséquence. Pour les décisions de confinement et de reprise, documentez qui les a prises, pourquoi et comment leur résultat a été vérifié." },
       { title: "Événement, alerte, incident", text: "Un événement est tout fait observable : une connexion, un fichier créé. Une alerte est un événement qu’un outil juge suspect. Un incident menace réellement la confidentialité, l’intégrité ou la disponibilité, ou viole la politique. Le critère de passage s’écrit d’avance : à deux heures du matin, on applique, on ne débat pas." },
       { title: "Deux découpages, une même histoire", text: "La Rev. 2 du NIST comptait quatre phases : préparation ; détection et analyse ; confinement, éradication et reprise ; activité après l’incident. La Rev. 3 suit les six fonctions du CSF 2.0. Govern, Identify et Protect préparent. Detect, Respond et Recover agissent. L’amélioration se nourrit de toutes, en continu." },
       { title: "Contenir a un prix", text: "Isoler tôt limite les dégâts, mais alerte l’intrus et arrête un service. Attendre pour l’observer peut se défendre, avec un risque pour les données. L’isolement complet est un arbitrage de décideurs : souvent favorable face à un rançongiciel, rarement tenable longtemps sur un grand périmètre." },
@@ -33,6 +34,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "signalement-incident": {
     points: [
+      { title: "Relier chaque notification à sa règle", text: "Déterminez qui est concerné, le point de départ du délai et le contenu exigé. Préparez un canal autorisé et gardez la preuve que le message a été remis." },
       { title: "Quand commence le compte à rebours ?", text: "HIPAA part de la découverte : le premier jour où la violation est connue dans la maison, ou l’aurait été avec une diligence raisonnable. Fermer les yeux ne retarde donc rien. Un accès non permis à des données de santé est présumé être une violation, sauf si une analyse des risques montre une faible probabilité de compromission. Les 60 jours sont un plafond : attendre sans raison est déjà un retard." },
       { title: "HIPAA : trois destinataires", text: "Les personnes : au plus tard 60 jours calendaires après la découverte. Le ministère de la Santé (HHS) : en même temps qu’elles, dès 500 personnes. En dessous, on tient un registre, déclaré au plus tard 60 jours après la fin de l’année civile. Les grands médias : si plus de 500 résidents d’un même État sont touchés. Des données bien chiffrées, dont la clé est en sûreté, ne déclenchent pas ces avis." },
       { title: "New York, SEC, CIRCIA : d’autres horloges", text: "Assureur ou banque sous licence à New York : 72 heures après avoir établi l’incident, et 24 heures après une rançon payée (NYDFS). Société cotée : 4 jours ouvrables après avoir jugé l’incident significatif (material), sur un formulaire 8-K. Infrastructures critiques : la loi CIRCIA prévoit un avis à la CISA, mais son règlement final n’est pas encore en vigueur. Et chacun des 50 États a sa propre loi." },
@@ -58,6 +60,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "collecte-preuves": {
     points: [
+      { title: "Tracer la remise d’une preuve", text: "À chaque transfert, identifiez l’élément, les deux responsables, la date, le motif et l’état du scellé ou de la vérification d’intégrité. Les notes doivent suivre la preuve jusqu’à sa restitution." },
       { title: "Les types de preuve", text: "Réelle : l’objet lui-même, un disque. Documentaire : un journal, un contrat. Testimoniale : ce qu’un témoin a vu. Démonstrative : un schéma qui aide à comprendre. Une preuve directe établit le fait. Une preuve indirecte (circonstancielle) le laisse déduire. Une preuve corroborante en appuie une autre." },
       { title: "Meilleure preuve et ouï-dire", text: "Deux règles de common law que l’examen aime. Best evidence : on préfère l’original à une copie ou à un résumé. Hearsay : une parole rapportée est en principe écartée. Des journaux tenus dans la marche normale de l’activité (business records) entrent dans une exception, la règle fédérale 803(6), à condition que quelqu’un puisse en décrire la tenue." },
       { title: "L’empreinte devant un juge américain", text: "Depuis décembre 2017, les règles fédérales 902(13) et 902(14) admettent un certificat signé par une personne qualifiée à la place de son témoignage. Pour une copie, elle atteste en pratique que les empreintes concordent. Cela règle l’authenticité seulement : l’autre partie peut encore contester la pertinence ou le sens." },
@@ -81,6 +84,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "ordre-volatilite": {
     points: [
+      { title: "Adapter l’ordre à la situation", text: "La mémoire et les connexions actives risquent de disparaître pendant l’intervention. Conciliez la préservation des éléments avec la sûreté et la continuité du service, en documentant les choix de collecte." },
       { title: "Observer modifie ce que l’on observe", text: "Lancer un outil occupe de la mémoire et en écrase un peu. La copie n’est pas instantanée : le début et la fin du fichier ne datent pas du même moment. On l’accepte, on choisit un outil léger, et l’on note son nom, sa version et l’heure exacte." },
       { title: "Une machine virtuelle aide", text: "L’hyperviseur peut figer la machine et enregistrer sa mémoire depuis l’extérieur. L’intrus le remarque plus difficilement et l’image est cohérente. Attention : un instantané du disque seul ne contient pas la mémoire. Et une machine dont la mémoire est chiffrée par le processeur ne se lit pas ainsi." },
       { title: "Le disque chiffré change le calcul", text: "Avec BitLocker ou LUKS, la clé est en mémoire tant que le volume est ouvert. Éteindre sans posséder la clé de récupération peut rendre le disque illisible. Avant tout arrêt, on vérifie le chiffrement, puis on recueille la mémoire et, si besoin, les fichiers accessibles." },
@@ -105,6 +109,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "analyse-forensique": {
     points: [
+      { title: "Séparer faits, interprétations et limites", text: "Un rapport précise les éléments examinés, la méthode et les observations. Indiquez le niveau de confiance des conclusions et ce que les données disponibles ne permettent pas d’établir." },
       { title: "Ce que les fichiers ne montrent pas", text: "Un disque range par blocs, souvent de 4 096 octets. Un fichier de 5 000 octets en occupe deux : 3 192 octets restent, et peuvent contenir la fin d’un ancien fichier. C’est le slack space. L’espace non alloué garde, lui, des fichiers supprimés tant que rien ne les recouvre. Seule une copie bit à bit les emporte." },
       { title: "Des dates en double", text: "NTFS garde deux jeux de dates par fichier, dans $STANDARD_INFORMATION et $FILE_NAME. Les outils courants de falsification modifient le premier. Un écart entre les deux attire l’œil, mais une copie ou un déplacement peut aussi le produire. C’est un indice à recouper, pas une preuve." },
       { title: "Le même fait, dans quatre endroits", text: "Un programme lancé laisse des traces dans le journal d’événements, le registre de Windows, le dossier Prefetch d’un poste de travail et la mémoire. On assemble tout dans une chronologie. Avant cela, on aligne les fuseaux et l’écart de chaque horloge, sinon l’histoire se raconte dans le désordre." },
@@ -129,6 +134,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "retour-experience": {
     points: [
+      { title: "Vérifier l’efficacité des suites", text: "Attribuez un responsable et une date à chaque amélioration. Pour une étape de réponse modifiée, refaites un exercice ciblé et vérifiez si le délai ou le résultat attendu a changé." },
       { title: "Une cause profonde, des causes contributives", text: "Un incident a rarement une seule cause. La pièce jointe a passé le filtre, la macro était permise, le compte avait trop de droits, la sauvegarde était en ligne. Corriger une seule de ces barrières aurait changé la suite. La revue les liste toutes, puis choisit où l’effort rapporte le plus." },
       { title: "Les cinq pourquoi, et leur limite", text: "Demander « pourquoi ? » plusieurs fois mène vite d’un geste à une décision. La méthode suit une seule ligne et dépend de celui qui répond. Pour un incident complexe, on la complète par un arbre des causes ou un diagramme d’Ishikawa, qui garde plusieurs branches." },
       { title: "Maintenant, ou à la fin ?", text: "La Rev. 2 du NIST conseillait une réunion dans les jours suivant la fin d’un incident majeur. La Rev. 3 ajoute que les leçons se partagent souvent dès qu’elles apparaissent, sans attendre la reprise : un gros incident dure des semaines. La réunion garde sa place, elle n’est plus le seul moment." },
@@ -153,6 +159,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "gestion-configuration": {
     points: [
+      { title: "Distinguer configuration prévue et état réel", text: "Versionnez la configuration de référence, associez-la au système et comparez-la aux mesures observées. Qualifiez l’écart avant de décider d’une correction automatique ou manuelle." },
       { title: "Trois mots à ne pas mélanger", text: "Élément de configuration (CI) : ce que l’on suit, un serveur, un logiciel, un document. Référence (baseline) : sa version approuvée à un moment donné. CMDB : la base qui range ces éléments et leurs liens. Sans les liens, on sait qu’un serveur existe, pas ce qui tombe avec lui." },
       { title: "Corriger ou remplacer", text: "Un outil comme Ansible ramène un serveur vers l’état décrit. On peut le relancer sans effet si tout est conforme : c’est l’idempotence. L’autre voie est l’infrastructure immuable : on ne retouche pas un serveur en service, on construit une image neuve et on remplace. La dérive ne survit pas au remplacement." },
       { title: "Partir d’une base reconnue", text: "Les CIS Benchmarks proposent deux niveaux : le premier gêne peu l’usage, le second durcit davantage. Les STIG du ministère américain de la Défense classent chaque règle par gravité. On adapte à ses besoins (scoping, tailoring), et chaque règle laissée de côté est écrite avec sa raison." },
@@ -177,6 +184,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "gestion-changements": {
     points: [
+      { title: "Définir ce qui déclenche le retour arrière", text: "Avant le changement, écrivez les signaux qui imposeront un retour à l’état antérieur et qui peut le décider. Vérifiez l’accès aux sauvegardes et la compatibilité des données avant l’intervention." },
       { title: "Essayer avant ou après l’accord ?", text: "Les livres ne donnent pas tous le même ordre. Le NIST (SP 800-128) essaie, puis approuve : le comité juge sur des résultats. D’autres demandent un premier accord avant de construire et d’essayer. Un gros changement reçoit souvent les deux. Hors urgence, rien n’entre en production sans essai. Et même en urgence, quelqu’un donne son accord." },
       { title: "L’impact comprend la sécurité", text: "La mesure CM-4 du NIST demande d’examiner les effets sur la sécurité et la vie privée avant de réaliser. Un nouveau flux ouvre-t-il un chemin ? Un journal cesse-t-il d’arriver ? Un compte technique gagne-t-il des droits ? Un changement réussi pour l’informatique peut créer une brèche." },
       { title: "L’heure limite de décision", text: "La fenêtre dure 60 minutes et le retour arrière en demande 15. Avec 5 minutes de marge, on décide au plus tard à la quarantième minute. Passé ce point, on n’a plus le temps de défaire. Cette heure se fixe avant, à tête reposée, et une seule personne la fait respecter." },
@@ -202,6 +210,7 @@ export const DETAILS: Record<string, Details> = {
   },
   correctifs: {
     points: [
+      { title: "Vérifier que la version corrigée est active", text: "Une mise à jour distribuée n’est pas toujours active sur tous les composants. Contrôlez les versions, les redémarrages nécessaires et le fonctionnement réel après chaque groupe de déploiement." },
       { title: "Quatre situations, quatre plans", text: "Le NIST (SP 800-40 Rev. 4) demande un plan pour chacune. Correctif courant : cycle régulier. Correctif urgent : même chemin, très accéléré. Mesure d’urgence : le correctif n’existe pas encore, on désactive ou on filtre. Système que l’on ne peut pas corriger : on l’isole, durablement." },
       { title: "Des délais fondés sur quatre questions", text: "La directive BOD 26-04 de la CISA (10 juin 2026) remplace la BOD 22-01 pour les agences civiles américaines. Exposé ? Dans la liste KEV ? Attaque automatisable ? Contrôle total ? Selon les réponses : 3, 14 ou 60 jours, ou la prochaine mise à niveau majeure. Ces délais s’imposent depuis le 7 décembre 2026. Les autres n’y sont pas tenus, mais le modèle est utile." },
       { title: "Quand le remède fait tomber le malade", text: "En juillet 2024, une mise à jour de contenu d’un outil de sécurité a bloqué environ 8,5 millions de machines Windows, selon Microsoft. Les anneaux doivent couvrir aussi ces mises à jour-là : définitions, règles, réglages poussés par l’éditeur. On demande au fournisseur ce qui peut être retardé." },
@@ -226,6 +235,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "separation-taches": {
     points: [
+      { title: "Vérifier les pouvoirs cumulés", text: "Examinez les droits directs et ceux hérités des groupes. Une personne peut contourner la séparation prévue sur le papier si ses deux profils lui donnent les fonctions qui devaient être séparées." },
       { title: "Statique ou dynamique", text: "Séparation statique : une même personne ne peut pas recevoir les deux rôles. Séparation dynamique : elle peut avoir les deux, mais pas les activer dans la même session. La seconde laisse plus de souplesse à une petite équipe. Les deux figurent dans la norme américaine du modèle RBAC." },
       { title: "Quatre fonctions à tenir séparées", text: "Autoriser l’opération, l’enregistrer, détenir le bien, et vérifier après coup. Une fraude discrète demande en général d’en réunir deux. En informatique : écrire le code et le mettre en production, administrer les comptes et gérer les journaux, demander un accès et l’accorder." },
       { title: "Trois idées voisines", text: "Séparation des tâches : des étapes différentes, par des gens différents. Double contrôle (dual control) : deux personnes agissent ensemble pour un même geste, comme ouvrir un coffre. Connaissance partagée (split knowledge) : chacun ne détient qu’une partie du secret. L’examen joue sur ces nuances." },
@@ -249,6 +259,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "supports-amovibles": {
     points: [
+      { title: "Tracez les mouvements et la destination finale", text: "Associez le support à un inventaire, aux données autorisées et à un destinataire. Au retrait, documentez le retour, le transfert ou l’assainissement avant de fermer la ligne d’inventaire." },
       { title: "Ce qui change avec la Rev. 2", text: "La NIST SP 800-88 Rev. 2 (septembre 2025) garde trois méthodes : effacer (clear), purger, détruire. Un support réutilisé dans la maison peut être effacé. S’il quitte votre contrôle, on purge ou l’on détruit, selon la sensibilité. Le détail par technologie est dans la norme IEEE 2883. On vérifie, on valide, on signe un certificat. La démagnétisation ne convient pas à la mémoire flash." },
       { title: "Un SSD débranché oublie", text: "La norme JEDEC JESD218 vérifie qu’un SSD grand public, arrivé au bout de son endurance, garde ses données un an sans courant à 30 °C. Pour un modèle de serveur : trois mois à 40 °C. Un SSD peu usé tient bien plus longtemps, mais ce n’est pas un support d’archive." },
       { title: "La bande dure, son lecteur moins", text: "Les fabricants annoncent jusqu’à 30 ans pour une bande LTO bien rangée, vers 16 à 25 °C et 20 à 50 % d’humidité. Mais un lecteur LTO-9 ne lit que les générations 8 et 9, et un LTO-10 seulement la sienne. Chaque passage use aussi la bande : on compte les utilisations. Et l’on recopie les archives avant la mort des lecteurs." },

@@ -4,6 +4,7 @@ import type { Details } from "../types";
 export const DETAILS: Record<string, Details> = {
   "inventaire-actifs": {
     points: [
+      { title: "Réconcilier plusieurs sources", text: "Comparez l’inventaire approuvé avec la découverte réseau, les comptes cloud et les achats. Lorsqu’un actif n’apparaît que dans une source, demandez qui le possède et confirmez son état avant de l’ajouter ou de le retirer." },
       { title: "Tangible et intangible", text: "Un serveur se touche. Un brevet, une marque, une base d’adhérents ou un savoir-faire, non, et ils valent souvent plus cher. L’examen attend les deux. Pensez aussi à ce qui naît et meurt en quelques minutes : machines virtuelles, conteneurs, clés, certificats. Un comptage annuel ne les verra pas." },
       { title: "Interroger ou écouter", text: "La découverte active interroge chaque adresse : elle trouve ce qui répond, mais peut perturber un automate industriel. La découverte passive écoute le trafic et les journaux DHCP : elle ne gêne personne, mais ne voit que ce qui parle. Un agent installé donne le plus de détails, sur les seules machines qui l’ont reçu." },
       { title: "Des rythmes pour se repérer", text: "Les CIS Controls (version 8.1) proposent : découverte active chaque jour, lecture des journaux DHCP chaque semaine, traitement des équipements non autorisés chaque semaine, revue de tout l’inventaire tous les six mois. C’est un repère largement utilisé, pas une obligation légale." },
@@ -28,6 +29,7 @@ export const DETAILS: Record<string, Details> = {
 
   "informatique-fantome": {
     points: [
+      { title: "Distinguer découverte et régularisation", text: "Un inventaire ou les déclarations des équipes indiquent qu’un service existe. Évaluez ensuite les données, le contrat, les accès et les alternatives approuvées. Cela permet de traiter l’usage réel sans perdre de vue le besoin qui l’a déclenché." },
       { title: "Ce que le filtrage web ne voit pas", text: "Sans déchiffrer TLS, un filtre voit au mieux le nom du site, pas le compte utilisé. Un compte personnel ouvert sur un service approuvé passe donc inaperçu. Un téléphone en 4G aussi. Et deux services cloud reliés entre eux se parlent sans passer par votre réseau." },
       { title: "Accepter une application, c’est donner une clé", text: "« Autoriser l’accès à votre agenda » crée un consentement OAuth. Changer le mot de passe ne retire pas cet accord : chez Microsoft Entra, par exemple, le jeton d’une application serveur reste valable. Des attaquants publient de fausses applications pour cela (consent phishing). On limite ce que chacun peut accepter seul, on revoit la liste, on révoque." },
       { title: "L’IA générative : quatre questions", text: "Le fournisseur garde-t-il le texte ? Le réutilise-t-il pour entraîner un modèle ? Où est-il traité ? Quel contrat nous lie ? La version gratuite et la version d’entreprise d’un même outil ont rarement les mêmes réponses. La règle simple : aucune donnée sensible dans un outil grand public, sans contrat." },
@@ -51,6 +53,7 @@ export const DETAILS: Record<string, Details> = {
 
   "classification-donnees": {
     points: [
+      { title: "Choisir un niveau à partir d’un effet", text: "Pour une donnée, estimez les conséquences de trois événements distincts. Elle est divulguée, elle est modifiée sans droit ou elle cesse d’être disponible. Gardez la justification du niveau retenu et revoyez-la si l’usage change." },
       { title: "« Confidential » change de sens selon la maison", text: "Aux États-Unis, l’État classe selon le dommage à la sécurité nationale : Top Secret (exceptionnellement grave), Secret (grave), Confidential (dommage). Confidential y est donc le plus bas des trois. En dessous : Unclassified, dont une partie reste contrôlée (CUI). Dans une entreprise, Confidential est souvent le plus haut. Lisez bien de qui parle la question." },
       { title: "Non classifié, mais contrôlé", text: "Le CUI (Controlled Unclassified Information) n’est pas classifié. Une loi ou une politique fédérale demande pourtant de le protéger. Une entreprise sous contrat avec l’État peut en détenir. Au Canada, le fédéral emploie Confidentiel, Secret, Très secret, et à part Protégé A, B, C. Une entreprise choisit ses propres noms, sauf si un contrat les impose." },
       { title: "Le tout vaut plus que ses parties", text: "Dix lignes anodines peuvent, réunies, révéler une fusion ou une maladie. La réunion se classe alors plus haut que chaque élément : c’est l’effet de compilation, proche de l’agrégation étudiée avec les bases de données. À l’inverse, retirer un paragraphe suffit parfois à faire redescendre un document." },
@@ -75,6 +78,7 @@ export const DETAILS: Record<string, Details> = {
 
   "classification-actifs": {
     points: [
+      { title: "Remonter la protection vers les dépendances", text: "Un serveur de copies, un outil de supervision et un poste d’administration peuvent lire des données ou donner accès à une ressource sensible. Incluez ces chemins dans l’évaluation au lieu de regarder seulement l’emplacement principal." },
       { title: "Deux maximums successifs", text: "FIPS 199 retient, pour chaque objectif (confidentialité, intégrité, disponibilité), la valeur la plus haute parmi les données portées. FIPS 200 prend ensuite la plus haute des trois : c’est le niveau global du système, qui oriente le choix des mesures de départ. La raison : perdre un objectif finit souvent par toucher les autres." },
       { title: "Sensibilité et criticité", text: "La sensibilité regarde surtout le dommage d’une divulgation. La criticité regarde ce qui s’arrête si l’actif manque. Un site d’information public est peu sensible, mais peut être critique. La liste des médecins de garde l’est aussi : presque publique, et indispensable à trois heures du matin." },
       { title: "L’héritage suit les copies", text: "Une sauvegarde, un instantané, une copie de test ou un fichier de vidage mémoire portent la même donnée, donc le même niveau. Un hyperviseur prend au moins celui de sa machine virtuelle la plus sensible. La console qui administre l’ensemble aussi : qui la tient tient le reste." },
@@ -99,6 +103,7 @@ export const DETAILS: Record<string, Details> = {
 
   "manipulation-donnees": {
     points: [
+      { title: "Conserver l’étiquette pendant les transferts", text: "Si un fichier change d’outil ou de format, vérifiez que son classement suit le transfert. Lorsque le destinataire ne peut pas interpréter l’étiquette d’origine, faites appliquer une règle équivalente à sa réception." },
       { title: "Pour l’œil, ou pour la machine", text: "Le NIST distingue le marquage de sécurité (marking), lisible par une personne, et l’étiquetage (labeling), attaché à la donnée pour qu’un système puisse décider. Beaucoup de textes, et des questions d’examen, emploient l’un pour l’autre. Regardez qui doit lire : un humain ou un logiciel." },
       { title: "L’étiquette à l’intérieur, le silence dehors", text: "Pour ses documents classifiés, l’État américain impose deux enveloppes. L’intérieure porte le niveau et les adresses. L’extérieure porte les adresses, et rien qui révèle un contenu classifié. La même logique vaut pour une bande : le niveau sur la cassette, un simple numéro sur le carton." },
       { title: "Tout étiqueter, même le public", text: "Si seules les données sensibles sont marquées, un support nu peut vouloir dire « public » ou « oubli ». Quand tout est marqué, l’absence d’étiquette devient un signal. En attendant l’examen, on traite le support comme sensible." },
@@ -124,6 +129,7 @@ export const DETAILS: Record<string, Details> = {
 
   "roles-donnees": {
     points: [
+      { title: "Identifier qui peut autoriser un nouveau traitement", text: "Demandez qui choisit la finalité, qui approuve l’accès et qui exécute la tâche. Un prestataire peut administrer le service. La décision de réutiliser des données dans un autre but appartient au responsable du traitement." },
       { title: "Le propriétaire est une personne, le controller une organisation", text: "Le propriétaire de la donnée est un cadre désigné par la direction. Le controller est en général l’organisation entière : celle qui fixe le but et les moyens. HIPAA emploie un autre mot, entité couverte (covered entity) : un assureur santé, une clinique. Ici, c’est la mutuelle, pas sa directrice." },
       { title: "Le prestataire a ses propres devoirs", text: "L’hébergeur qui garde des données de santé pour la mutuelle est un associé d’affaires (business associate), même si tout est chiffré et qu’il n’a pas la clé. Il sécurise, il signale les violations, il impose les mêmes règles à ses propres prestataires. HIPAA permet de le sanctionner directement." },
       { title: "Répondre de, ou exécuter", text: "Accountable : une seule personne rend des comptes. Responsible : celles qui font le travail. Le propriétaire est accountable de la donnée, le dépositaire est responsible des sauvegardes. Si la sauvegarde n’a jamais été restaurée pour essai, les deux ont un problème, mais pas le même." },
@@ -148,6 +154,7 @@ export const DETAILS: Record<string, Details> = {
 
   "cycle-donnee": {
     points: [
+      { title: "Repérer les copies créées en cours de route", text: "Les exports, pièces jointes et sauvegardes suivent parfois une chaîne différente de la donnée principale. Cartographiez-les avec leur responsable et leurs délais propres afin de pouvoir appliquer le classement et la suppression jusque dans ces copies." },
       { title: "Un modèle, plusieurs découpages", text: "Le plus répandu compte six phases : create, store, use, share, archive, destroy. Le programme de l’examen cite plutôt collecte, localisation, entretien, conservation, rémanence, destruction. Ce ne sont pas des cases obligatoires : une donnée peut être détruite sans avoir été archivée, ou revenir des archives pour un litige." },
       { title: "Entretenir, l’étape oubliée", text: "Une donnée gardée quinze ans doit rester lisible et juste. On vérifie son empreinte, on migre les vieux formats, on rechiffre quand l’algorithme faiblit, on conserve les clés aussi longtemps que les archives. Une archive chiffrée dont la clé est perdue est une destruction involontaire." },
       { title: "Archive et sauvegarde", text: "La sauvegarde est une copie récente, faite pour restaurer, qui tourne et s’efface. L’archive est l’exemplaire que l’on garde pour prouver ou répondre, sorti des outils quotidiens. Se servir des sauvegardes comme archives oblige à tout conserver, et rend une suppression ciblée presque impraticable." },
@@ -171,6 +178,7 @@ export const DETAILS: Record<string, Details> = {
 
   "collecte-minimale": {
     points: [
+      { title: "Vérifier si une donnée moins précise suffit", text: "Si vous avez besoin de savoir si une personne atteint un seuil d’âge, une réponse oui ou non peut parfois suffire. Comparez les besoins en traitement, preuve et vérification avant de conserver la date complète." },
       { title: "Le but verrouille la suite", text: "On annonce le but avant de demander la donnée. S’en servir pour autre chose est une nouvelle décision, avec un nouvel accord ou une loi. Un fichier d’adhérents ne devient pas une liste de prospection parce qu’il existe déjà : pour démarcher avec des données de santé, HIPAA demande en principe l’autorisation écrite de la personne." },
       { title: "Le minimum nécessaire", text: "HIPAA (45 CFR 164.502) demande de limiter au nécessaire ce que l’on utilise, communique ou réclame. Les soins font exception : un médecin doit voir le dossier. Le test se fait champ par champ, et la réponse s’écrit. Au Québec, la Loi 25 va dans le même sens : en cas de doute, un renseignement est réputé non nécessaire." },
       { title: "Moins précis suffit souvent", text: "Une année au lieu d’une date, une tranche au lieu d’un revenu, « majeur : oui » au lieu d’une copie du permis de conduire. Combinés, une date de naissance, un code postal et un sexe désignent fréquemment une seule personne. Baisser la précision protège même quand le nom a disparu." },
@@ -195,6 +203,7 @@ export const DETAILS: Record<string, Details> = {
 
   "localisation-donnees": {
     points: [
+      { title: "Vérifier au-delà de la région principale", text: "Demandez où sont situés les sites de secours et les lieux depuis lesquels l’assistance peut accéder aux données. Notez aussi les sous-traitants et les possibilités de transfert prévues par le contrat." },
       { title: "Trois mots à ne pas mélanger", text: "Résidence (residency) : le lieu de stockage choisi. Souveraineté (sovereignty) : la donnée relève des lois du pays où elle se trouve, et parfois d’autres. Obligation de localisation (localization) : une règle impose le lieu. Exemple : par contrat type, le ministère américain de la Défense garde ses données en nuage sur le territoire des États-Unis, sauf accord écrit." },
       { title: "La loi suit aussi l’entreprise", text: "Le CLOUD Act américain (2018) vise les données qu’un fournisseur soumis au droit des États-Unis détient ou contrôle, où que soit le disque. Une copie rangée à Montréal chez un fournisseur américain reste donc à portée d’un ordre américain. L’inverse existe aussi : la maison mère étrangère d’un hébergeur local peut recevoir une demande de son propre pays." },
       { title: "Partager sans déplacer", text: "Un prestataire qui ouvre la base depuis un autre pays n’a rien copié. Il a pourtant reçu la donnée, sous les lois de l’endroit où il se trouve. Pour HIPAA, il lui faut un contrat d’associé d’affaires. On limite aussi ce qu’il voit : session accompagnée, données masquées, accès ouvert le temps de la panne." },
@@ -217,6 +226,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "politique-actifs": {
     points: [
+      { title: "Prouver la fin de vie", text: "Un registre de retrait rattache un identifiant d’actif à son dernier emplacement, à la méthode d’assainissement et au destinataire. Pour un service cloud, vérifiez aussi la fermeture des ressources, des identités et des moyens de facturation." },
       { title: "Ce qu’écrit une politique de données", text: "Son périmètre, les rôles (propriétaire, dépositaire, utilisateur), les niveaux de classification, les lieux permis, la qualité attendue, les durées, la destruction, les exceptions et la date de revue. Une page ou deux suffisent. Le détail par type de document va dans le calendrier de conservation." },
       { title: "Parfois, la loi demande de l’écrire", text: "HIPAA exige des politiques et des procédures pour la sortie définitive des données de santé et des supports qui les portent, et pour vider un support avant de le réutiliser (45 CFR 164.310(d)). Au Québec, l’article 3.2 de la loi sur le secteur privé demande des politiques de conservation et de destruction, avec les rôles du personnel." },
       { title: "Couper avant d’effacer", text: "On débranche d’abord le réseau, sans rien effacer, et l’on attend quelques jours. Si un service oublié en dépendait, il se plaint, et l’on revient en arrière en une minute. Les anglophones parlent de « scream test ». La base de configuration (CMDB) évite une partie de ces surprises." },

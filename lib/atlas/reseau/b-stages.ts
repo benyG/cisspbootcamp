@@ -33,7 +33,7 @@ export const PICTURES: Record<string, Illustration> = {
     { name: "Deux VLAN", lesson: "Moins de dégâts. Mais on voyage encore librement à l’intérieur d’un VLAN.",
       items: [person("t", "thief", 40), thing("fw", "wall", 256, 200, { label: "Filtrage" }), ...FOUR.map((i) => (i.id === "api" ? { ...i, x: 170, label: "Messagerie" } : i.id === "web" ? i : { ...i, x: 345 }))],
       frames: [
-        { title: "Deux zones, un filtre entre elles", text: "À gauche, les services exposés. À droite, les fichiers et la paie.", set: { fw: { state: "open" } }, wires: [{ from: "web", to: "fw" }, { from: "fw", to: "sav" }] },
+        { title: "Deux zones, un filtre entre elles", text: "Repérez la frontière. Les services exposés sont à gauche, les ressources internes à droite. Le filtre contrôle ce que la première zone peut demander à la seconde.", set: { fw: { state: "open" } }, wires: [{ from: "web", to: "fw" }, { from: "fw", to: "sav" }] },
         { title: "Le site tombe", text: "La messagerie est dans le même VLAN. Elle tombe aussitôt : personne n’est placé entre les deux.", set: { web: { state: "bad" }, api: { state: "bad" } }, wires: [{ from: "t", to: "web", tone: "bad" }, { from: "web", to: "api", tone: "bad" }] },
         { title: "Le filtre retient le reste", text: "Vers la droite, seul un échange prévu passe. L’intrus est ralenti, et ses essais sont notés.", set: { fw: { state: undefined }, t: { say: "Bloqué" } }, wires: [{ from: "api", to: "fw", tone: "bad" }] },
       ] },

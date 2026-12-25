@@ -11,6 +11,7 @@ const CCCS_CRYPTO = { name: "Centre canadien, algorithmes cryptographiques (ITSP
 export const DETAILS: Record<string, Details> = {
   "chiffrement-symetrique": {
     points: [
+      { title: "Gérer les clés séparément des données", text: "Utilisez un gestionnaire de clés éprouvé pour limiter leur accès, tracer leur utilisation et prévoir leur renouvellement. Vérifiez que les sauvegardes et la reprise disposent des clés nécessaires sans élargir indûment les droits." },
       { title: "Des tours, et toujours le même bloc", text: "AES traite des blocs de 128 bits, quelle que soit la clé. Seul le nombre de tours change : 10 avec une clé de 128 bits, 12 avec 192, 14 avec 256. ChaCha20 procède autrement : il fabrique une suite de bits en 20 tours, puis la combine au texte par un OU exclusif." },
       { title: "Confusion et diffusion", text: "La confusion brouille le lien entre la clé et le texte chiffré : c’est le rôle des substitutions. La diffusion étale chaque bit du clair sur tout le bloc : c’est le rôle des permutations et des mélanges. Changer un seul bit du clair modifie alors environ la moitié du bloc chiffré." },
       { title: "Pourquoi 3DES s’en va", text: "Trois clés de 56 bits font 168 bits, mais une attaque par rencontre au milieu ramène la force à 112 bits environ. Surtout, ses blocs de 64 bits donnent des collisions après quelques dizaines de gigaoctets sous une même clé. L’attaque Sweet32 (2016) en a tiré des cookies de session." },
@@ -33,6 +34,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "modes-chiffrement": {
     points: [
+      { title: "Vérifier les conditions d’emploi du mode", text: "Choisissez une API de bibliothèque qui fournit les garanties requises et prenez en compte les paramètres qu’elle exige. Vérifiez que le traitement rejette les données lorsque la validation d’authenticité échoue." },
       { title: "Quand un nonce ressert", text: "En CTR comme en GCM, le même nonce avec la même clé produit la même suite de bits. En combinant les deux messages chiffrés, la suite s’annule : il reste la différence des deux textes clairs. En GCM, l’attaquant peut aussi retrouver la clé d’authentification et fabriquer des messages acceptés." },
       { title: "Compteur ou hasard", text: "Le nonce courant de GCM fait 96 bits. S’il est tiré au hasard, le NIST limite à 2^32 messages par clé. Un compteur évite les répétitions, à condition de ne jamais revenir en arrière : attention à la machine virtuelle clonée ou restaurée." },
       { title: "CBC et l’oracle de bourrage", text: "CBC complète le dernier bloc (padding). Si le serveur réagit autrement quand ce bourrage est faux, un attaquant peut déchiffrer octet par octet, sans la clé. Parade : contrôler l’intégrité avant de déchiffrer (encrypt-then-MAC), ou passer à un mode authentifié." },
@@ -56,6 +58,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "chiffrement-asymetrique": {
     points: [
+      { title: "Associer une clé publique à son usage", text: "Vérifiez l’identité associée à la clé et les usages permis par le protocole ou le certificat. Protégez la clé privée et documentez comment la révoquer si son contrôle n’est plus assuré." },
       { title: "Des problèmes faciles dans un seul sens", text: "RSA repose sur la factorisation d’un grand nombre. Diffie-Hellman, DSA et ElGamal, sur le logarithme discret. Les courbes elliptiques, sur le même logarithme dans un groupe de points, où les meilleures attaques connues sont bien plus lentes. D’où des clés plus courtes." },
       { title: "Le bourrage n’est pas un détail", text: "RSA nu est déterministe : un même message donne le même résultat, et l’on peut tester des hypothèses. OAEP ajoute de l’aléa pour chiffrer, PSS pour signer. L’ancien bourrage PKCS #1 v1.5 a nourri une série d’attaques : Bleichenbacher (1998), ROBOT (2017), Marvin (2023)." },
       { title: "L’hybride en trois gestes", text: "Tirer une clé symétrique neuve. Chiffrer le document avec elle. Chiffrer cette clé avec la clé publique de chaque destinataire. Pour dix lecteurs, le document n’est chiffré qu’une fois, avec dix petites enveloppes. HPKE (RFC 9180) normalise une recette de ce type." },
@@ -77,6 +80,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "echange-cles": {
     points: [
+      { title: "Vérifier l’identité avant de faire confiance à la session", text: "Utilisez un protocole établi et vérifiez l’identité du correspondant avant d’autoriser l’échange de données. En cas d’échec d’authentification, interrompez la connexion et rendez l’erreur observable." },
       { title: "Statique ou éphémère", text: "DH et ECDH statiques gardent la même valeur d’une fois sur l’autre : pas de secret persistant. DHE et ECDHE en tirent une nouvelle. TLS 1.3 a retiré l’échange par RSA et le DH statique. Une exception reste : la reprise avec une clé partagée seule, sans nouvel échange." },
       { title: "Authentifier l’échange", text: "Dans TLS 1.3, le serveur signe le résumé de toute la négociation avec la clé de son certificat. Dans SSH, il signe avec sa clé d’hôte. Changer un seul message de l’échange fait échouer cette vérification." },
       { title: "Du secret aux clés", text: "Le secret commun n’est pas employé tel quel. Une fonction de dérivation, HKDF dans TLS 1.3, en tire plusieurs clés : une par sens et par usage. Connaître l’une ne donne pas les autres." },
@@ -99,6 +103,7 @@ export const DETAILS: Record<string, Details> = {
   },
   hachage: {
     points: [
+      { title: "Protéger la référence utilisée pour comparer", text: "Si vous vérifiez un fichier avec une empreinte, établissez la provenance de la valeur de référence. La comparaison de deux valeurs n’a de sens que si vous savez à quel contenu la référence correspond." },
       { title: "Pourquoi la moitié des bits", text: "Sur n bits, trouver une préimage demande environ 2^n essais. Trouver une collision, environ 2^(n/2), car n’importe quelle paire convient. SHA-256 offre donc 256 bits d’un côté et 128 de l’autre. C’est pour cela qu’on l’associe à AES-128, et SHA-512 à AES-256." },
       { title: "La sortie de SHA-1", text: "Deux PDF différents de même empreinte SHA-1 ont été publiés en 2017. Le NIST ne l’admet plus pour signer depuis la fin de 2013, et prévoit son retrait complet après 2030. HMAC-SHA-1 n’est pas cassé par ces collisions, mais il part au même calendrier." },
       { title: "Le piège de l’extension", text: "SHA-256(clé suivie du message) fait un mauvais code d’authentification. Avec MD5, SHA-1, SHA-256 ou SHA-512, on peut prolonger un message et calculer la nouvelle empreinte sans connaître la clé. HMAC imbrique deux calculs et ferme ce chemin. SHA-3 n’y est pas exposé." },
@@ -120,6 +125,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "signature-numerique": {
     points: [
+      { title: "Préparer une vérification ultérieure", text: "Conservez le document signé et les informations utiles à la vérification de la clé, du certificat et du moment de signature. Une bonne preuve doit pouvoir être réexaminée après le changement de clé ou le départ du signataire." },
       { title: "« Chiffrer avec la clé privée » : une image", text: "On lit souvent que signer, c’est chiffrer l’empreinte avec la clé privée. L’image vaut à peu près pour RSA, et l’examen peut l’employer. Avec ECDSA ou Ed25519, rien n’est chiffré : un calcul produit la signature, un autre répond vrai ou faux." },
       { title: "Le nombre qui peut tout perdre", text: "ECDSA utilise un nombre secret à chaque signature. S’il ressert, ou s’il se devine, la clé privée se calcule. RFC 6979 le tire du message et de la clé au lieu du hasard. Ed25519 fait de même par construction." },
       { title: "La non-répudiation demande plus qu’un calcul", text: "Il faut un certificat qui rattache la clé à la personne, une clé qu’elle est seule à contrôler, et une date. Un horodatage signé (RFC 3161) montre que la signature existait avant la révocation du certificat. Sans cela, l’auteur dira que sa clé avait été volée." },
@@ -142,6 +148,7 @@ export const DETAILS: Record<string, Details> = {
   },
   pki: {
     points: [
+      { title: "Vérifier le certificat dans son contexte", text: "Comparez l’identité attendue au nom figurant dans le certificat et assurez-vous que la chaîne aboutit à un point de confiance autorisé. Vérifiez aussi la validité et l’usage permis." },
       { title: "Un calendrier qui se resserre", text: "Le CA/Browser Forum a voté une baisse par étapes (SC-081v3). Durée maximale : 398 jours avant le 15 mars 2026, 200 depuis, 100 à partir du 15 mars 2027, 47 à partir du 15 mars 2029. La preuve de contrôle du domaine suit : 200, 100, puis 10 jours. Une AC interne à l’entreprise n’y est pas tenue." },
       { title: "OCSP recule", text: "OCSP apprend à l’autorité quels sites on visite, et beaucoup de navigateurs continuent si elle ne répond pas (soft-fail). Les règles des certificats TLS publics le rendent facultatif, et Let’s Encrypt a arrêté le sien le 6 août 2025. L’agrafage (stapling) limite le défaut : le site joint lui-même une réponse OCSP récente." },
       { title: "Des journaux ouverts à tous", text: "Les certificats publics sont inscrits dans des journaux en ajout seul (Certificate Transparency). Le journal rend un reçu, le SCT, que les grands navigateurs exigent. Vous pouvez donc surveiller vos propres noms, et découvrir un certificat que personne n’a demandé chez vous." },
@@ -166,6 +173,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "cycle-cles": {
     points: [
+      { title: "Distinguer rotation et révocation", text: "La rotation organise l’introduction d’une nouvelle clé et la transition des systèmes. La révocation met fin à la confiance dans une clé ou un certificat. Les procédures doivent préciser comment les clients prennent connaissance du changement." },
       { title: "Combien de temps une clé sert", text: "SP 800-57 Rev. 5 donne des repères : 1 à 3 ans pour une clé privée de signature, 2 ans au plus pour chiffrer des données, et jusqu’à 3 ans de plus pour les relire. Le volume, l’exposition et la sensibilité raccourcissent ces durées. Une révision 6 est en projet depuis décembre 2025." },
       { title: "Six états, pas deux", text: "Préactivée, active, suspendue, désactivée, compromise, détruite. Une clé désactivée ne protège plus rien de neuf, mais elle peut encore relire des archives. C’est toute la différence entre renouveler une clé et la détruire." },
       { title: "Couper la clé en parts", text: "Connaissance partagée (split knowledge) : personne ne détient la clé entière. Double contrôle : il faut deux personnes pour agir. Le partage de Shamir donne n parts dont m suffisent : avec trois parts sur cinq, on reconstruit la clé, et deux parts n’en apprennent rien." },
@@ -191,6 +199,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "cryptographie-quantique": {
     points: [
+      { title: "Préparer un inventaire pour la migration", text: "Recensez les bibliothèques, certificats, équipements et dépendances partenaires qui devront évoluer. Vérifiez le support des standards publiés et planifiez des essais d’interopérabilité avant toute migration." },
       { title: "Le calendrier du NIST", text: "NIST IR 8547, publié en octobre 2026 : RSA, Diffie-Hellman et les courbes seront dépréciés après 2030, puis exclus de ses normes après 2035. L’administration américaine va plus vite pour ses systèmes les plus sensibles : fin 2030 pour l’échange de clés, fin 2031 pour la signature. Deux algorithmes sont encore en cours de normalisation : FN-DSA (tiré de Falcon, futur FIPS 206) et HQC." },
       { title: "Êtes-vous déjà en retard ?", text: "Additionnez la durée du secret et la durée de la migration. Si le total dépasse le temps qui reste avant une machine capable, il est déjà trop tard pour une partie des données. C’est l’inégalité de Mosca. Personne ne connaît la date : on agit donc sur les deux premiers nombres." },
       { title: "Tout devient plus lourd", text: "Une clé publique X25519 fait 32 octets. Avec ML-KEM-768 : 1 184 octets, puis 1 088 pour la réponse. Une signature Ed25519 fait 64 octets, une signature ML-DSA-65 en fait 3 309. Les chaînes de certificats et les petits appareils sont les premiers à le sentir." },
@@ -212,6 +221,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "attaques-chiffre": {
     points: [
+      { title: "Examiner les contrôles du chiffrement", text: "Inventoriez les usages et vérifiez que les bibliothèques et versions sont prises en charge. Examinez qui peut configurer la cryptographie, comment les clés sont gérées et quels tests vérifient la bonne intégration." },
       { title: "Ce que valent 56 bits", text: "DES a 2^56 clés, soit 72 millions de milliards. En 1998, une machine construite pour cela a trouvé la bonne en 56 heures. À la même vitesse, 128 bits demanderaient des milliards de milliards d’années. D’où la règle : on n’attaque pas AES de front, on cherche une autre porte." },
       { title: "Différentielle et linéaire", text: "La cryptanalyse différentielle suit la façon dont une différence entre deux clairs se propage : elle a besoin de clairs choisis. La linéaire cherche des relations approchées entre des bits : des clairs connus lui suffisent. AES a été conçu pour résister aux deux." },
       { title: "Rencontre au milieu", text: "On chiffre depuis le clair, on déchiffre depuis le chiffré, et l’on cherche la valeur commune. Double DES tombe ainsi vers 2^57 opérations au lieu de 2^112, au prix d’une énorme mémoire. C’est la raison d’être de trois passages. Le nom ressemble à l’homme du milieu, l’idée n’a rien à voir." },
@@ -234,6 +244,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "canaux-auxiliaires": {
     points: [
+      { title: "Choisir et maintenir une implémentation éprouvée", text: "Vérifiez les recommandations et les mises à jour du fournisseur pour votre contexte matériel. Limitez les accès aux équipements et utilisez les fonctions de bibliothèque destinées à manipuler les secrets." },
       { title: "Lire une courbe de courant", text: "L’analyse simple (SPA) regarde une seule courbe : une opération de plus apparaît, et l’on lit un bit de la clé. L’analyse différentielle (DPA) fait la statistique de milliers de courbes pour en sortir un signal noyé dans le bruit. Ajouter du bruit gêne la seconde sans l’arrêter." },
       { title: "À travers le réseau aussi", text: "En 2003, Brumley et Boneh ont retrouvé la clé RSA d’un serveur en mesurant ses temps de réponse sur un réseau local. En 2023, Marvin a montré que l’ancien bourrage RSA fuyait encore par le temps dans de nombreuses bibliothèques." },
       { title: "Le voisin de processeur", text: "Deux programmes partagent un cache. L’un devine, au temps d’accès, quelles cases l’autre a lues. Spectre y ajoute l’exécution spéculative. Parades : instructions AES du processeur, code sans accès mémoire dépendant de la clé, et machines séparées pour les secrets les plus sensibles." },
@@ -257,6 +268,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "homme-milieu": {
     points: [
+      { title: "Contrôler les échecs de validation", text: "Une erreur de certificat ou d’identité doit interrompre la connexion sensible. Prévoyez comment diagnostiquer ces échecs et comment distinguer un certificat expiré, un nom inattendu et une chaîne qui ne correspond pas à vos points de confiance." },
       { title: "Comment on se place au milieu", text: "Sur un réseau local : de fausses réponses ARP ou DHCP. En Wi-Fi : un faux point d’accès. Plus loin : un DNS détourné, une route Internet annoncée à tort. Une fois sur le chemin, l’intrus peut lire, modifier, retarder ou jeter." },
       { title: "Retirer le chiffrement", text: "Awa tape l’adresse sans https. L’intrus garde avec elle une page en HTTP, et parle HTTPS avec le site (SSL stripping). HSTS (RFC 6797) ordonne au navigateur de n’utiliser que HTTPS pendant une durée donnée. La première visite reste exposée, sauf si le site figure dans la liste préchargée." },
       { title: "La rétrogradation", text: "POODLE (2014) profitait de navigateurs qui redescendaient à SSL 3.0 après un échec. TLS 1.3 couvre toute la négociation par sa signature, et le serveur glisse une marque dans son nombre aléatoire quand il redescend. Un client récent repère alors la manœuvre." },
@@ -280,6 +292,7 @@ export const DETAILS: Record<string, Details> = {
   },
   rancongiciel: {
     points: [
+      { title: "Définir les conditions de remise en service", text: "Isolez les systèmes affectés selon le plan de réponse. Avant de les reconnecter, vérifiez la restauration, les autorisations et les traces utiles à l’enquête. Conservez un suivi distinct de la récupération et d’une éventuelle fuite." },
       { title: "Pourquoi la clé est introuvable", text: "Le programme chiffre les fichiers avec des clés symétriques, tirées sur place. Il protège ensuite ces clés avec une clé publique qu’il transporte. La clé privée reste chez l’attaquant. Quand la réalisation est mauvaise, un outil gratuit existe parfois : No More Ransom les rassemble." },
       { title: "Un métier à plusieurs", text: "Ceux qui écrivent le programme ne sont pas toujours ceux qui attaquent. En ransomware as a service, des affiliés le louent et reversent une part. D’autres vendent des accès déjà ouverts. Un accès volé peut donc dormir avant de servir : le trouver à temps évite la suite." },
       { title: "Une copie que l’administrateur ne peut pas effacer", text: "L’attaquant finit souvent administrateur du domaine. Les sauvegardes doivent donc échapper à ce compte : autre annuaire, autres identifiants, support hors ligne ou verrouillé contre l’effacement pendant une durée fixe. Et l’on s’entraîne à restaurer, en chronométrant." },
@@ -303,6 +316,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "zero-day": {
     points: [
+      { title: "Baliser les mesures compensatoires", text: "Documentez les ressources exposées, les protections temporaires et les critères de retrait de ces protections. Vérifiez régulièrement les annonces du fournisseur et validez le correctif avant de rétablir la configuration normale." },
       { title: "Quand le correctif arme les autres", text: "Un correctif publié se compare à la version d’avant : la différence montre où était la faille. Des attaquants en tirent un outil en quelques jours, parfois en quelques heures. Le danger pour tous monte donc juste après la publication. D’où l’intérêt d’un processus d’urgence déjà écrit." },
       { title: "Gravité, probabilité, constat", text: "CVSS mesure la gravité. EPSS estime la probabilité d’une exploitation dans les trente jours. KEV constate qu’elle a déjà eu lieu. Aucun des trois ne connaît votre maison : on y ajoute l’exposition du système et la valeur de ce qu’il porte." },
       { title: "La règle américaine de 2026", text: "La directive BOD 26-04 de juin 2026 remplace BOD 22-01 pour les agences civiles fédérales. Le délai dépend de quatre questions : exposé à Internet, présent dans KEV, attaque automatisable, contrôle total ou partiel. Au plus court : trois jours, avec recherche de compromission. Ailleurs, c’est un modèle, pas une obligation." },

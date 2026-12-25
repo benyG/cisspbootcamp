@@ -8,6 +8,7 @@ const CISA_SIEM = { name: "CISA et ses partenaires, SIEM et SOAR", url: "https:/
 export const DETAILS: Record<string, Details> = {
   "journaux-centralises": {
     points: [
+      { title: "Contrôler la chaîne de collecte", text: "Vérifiez l’heure, la source, les champs reçus et le signal remonté si une source cesse d’émettre. Séparez les droits de lecture et d’administration du stockage central." },
       { title: "La priorité tient en un nombre", text: "Un message syslog commence par <PRI> = canal × 8 + gravité. La gravité va de 0 (urgence) à 7 (débogage) : plus le chiffre est petit, plus c’est grave. <86> se lit donc 10 × 8 + 6 : canal d’authentification, simple information. L’ancien format (RFC 3164) ne porte ni l’année ni le fuseau : préférez RFC 5424." },
       { title: "Perdre une ligne sans le savoir", text: "UDP n’annonce pas une perte. TCP la rend rare, mais une coupure peut encore avaler les dernières lignes envoyées. TLS (RFC 5425, port 6514) ajoute le chiffrement et l’authentification. Une file d’attente sur disque, côté émetteur, garde les lignes pendant une panne du collecteur." },
       { title: "Deux heures valent mieux qu’une", text: "On garde l’heure écrite par la machine et l’heure de réception. Leur écart révèle une horloge qui dérive, et permet de corriger après coup s’il est stable. NTS (RFC 8915) authentifie la source de temps. Un intrus qui dérègle une horloge brouille l’enquête sans effacer une seule ligne." },
@@ -32,6 +33,7 @@ export const DETAILS: Record<string, Details> = {
   },
   siem: {
     points: [
+      { title: "Valider une règle de corrélation", text: "Écrivez quels événements, dans quel ordre et sur quelle période justifient l’alerte. Testez aussi des scénarios bénins et vérifiez le résultat lorsque l’une des sources manque." },
       { title: "Quatre façons de corréler", text: "Compter : dix échecs en cinq minutes. Compter ce qui diffère : un échec sur vingt comptes. Ordonner : des échecs, puis une réussite. Rapprocher d’une liste : cette adresse figure dans un flux de renseignement, ce serveur est classé vital. Beaucoup de règles combinent deux de ces formes." },
       { title: "La clé de groupement change tout", text: "Grouper par compte montre l’acharnement sur une personne (force brute). Grouper par adresse source montre un essai sur chaque compte (pulvérisation). La même attaque est criante d’un côté et invisible de l’autre. L’attaquant qui change aussi d’adresse à chaque essai échappe aux deux." },
       { title: "La fenêtre de temps", text: "Courte, elle rate celui qui essaie une fois par heure. Longue, elle rapproche des faits sans rapport, et coûte en calcul. On garde donc plusieurs règles : une rapide pour alerter, une lente, sur plusieurs jours, pour la revue du matin." },
@@ -56,6 +58,7 @@ export const DETAILS: Record<string, Details> = {
   },
   soar: {
     points: [
+      { title: "Prévoir l’effet d’une action répétée", text: "Une automatisation peut se déclencher plusieurs fois sur la même alerte. Prévoyez comment reconnaître l’action déjà faite et vérifier le résultat avant une nouvelle décision qui pourrait perturber le service." },
       { title: "Trois mots, trois métiers", text: "Orchestrer : faire parler des outils entre eux, par leurs interfaces (API). Automatiser : exécuter une étape sans personne. Répondre : tenir le dossier, les rôles, les délais. Beaucoup de SIEM intègrent aujourd’hui ces trois fonctions. L’examen interroge la fonction, pas le logo." },
       { title: "Un MTTA qui ment", text: "Si le robot marque l’alerte « prise en charge » dès son arrivée, le MTTA tombe à zéro et personne n’a rien regardé. Définissez-le jusqu’à la première décision réelle. Suivez aussi la médiane : une alerte oubliée tout un week-end déforme une moyenne." },
       { title: "Réversible, et pour combien de gens ?", text: "Retirer un courriel se défait en un clic. Isoler un poste gêne une personne. Isoler un contrôleur de domaine arrête la maison. Effacer ne se défait pas. Croisez ces deux axes : l’action part seule si elle est réversible et de faible portée, elle attend un accord dans les autres cas." },
@@ -80,6 +83,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "filtrage-sortant": {
     points: [
+      { title: "Attribuer les permissions de sortie par service", text: "Définissez quelles destinations et quels échanges sont utiles à chaque charge de travail. Documentez les exceptions, leur durée et les traces disponibles pour les revoir." },
       { title: "Un serveur n’a pas à naviguer", text: "Un serveur de paie parle à sa base, à ses mises à jour, à l’horloge. Rien d’autre. On écrit donc une liste courte de destinations, et tout le reste s’arrête. Les postes, eux, sortent par un serveur mandataire (proxy) qui connaît l’utilisateur. Une intrusion qui ne peut pas télécharger la suite avance beaucoup moins bien." },
       { title: "Combien tient dans un nom ?", text: "Une étiquette DNS fait 63 octets au plus, un nom entier 255 (RFC 1035). En base32, un caractère porte 5 bits : un nom transporte au mieux 150 octets environ. Un fichier d’un million d’octets demande donc près de 7 000 requêtes. C’est lent, et c’est ce nombre qui se remarque." },
       { title: "Le rythme d’une balise", text: "Un programme appelle son serveur toutes les 60 secondes. Pour brouiller, il ajoute un hasard (jitter) : 60 s, plus ou moins 20 %. Sur une journée, la régularité reste visible. Mais un antivirus, une horloge et une sonde de supervision sont réguliers aussi : on retire d’abord ce que l’on connaît." },
@@ -104,6 +108,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "renseignement-menaces": {
     points: [
+      { title: "Noter provenance, confiance et date", text: "Chaque renseignement doit indiquer sa source, sa fraîcheur et le degré de confiance. Vérifiez le contexte local avant de créer une alerte ou de changer une règle." },
       { title: "Quatre lecteurs, quatre renseignements", text: "Stratégique, pour la direction : qui vise notre secteur, et pourquoi ? Opérationnel : quelle campagne est en cours ? Tactique : quelles façons de faire ? Technique : quelles adresses, quelles empreintes ? Les noms varient selon les auteurs. La question reste : qui décide quoi grâce à cette information ?" },
       { title: "Un indicateur périme", text: "La RFC 9424 range les indicateurs selon leur fragilité et leur précision. Une empreinte désigne exactement un fichier, et tombe au premier octet modifié. Une adresse peut héberger cent sites honnêtes. Donnez à chaque indicateur une confiance, une source et une date de fin. Sinon, vous bloquerez un innocent dans six mois." },
       { title: "STIX parle, TAXII livre", text: "STIX 2.1 décrit en JSON 18 types d’objets principaux (indicateur, programme malveillant, campagne, groupe...) et les relations entre eux. TAXII 2.1 les met à disposition par HTTPS, dans des collections que l’on interroge. Les deux sont des standards OASIS de juin 2021, toujours en vigueur. L’un marche sans l’autre." },
@@ -128,6 +133,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "comportement-ueba": {
     points: [
+      { title: "Examiner l’écart et ses causes normales", text: "Une nouvelle fonction ou des horaires temporaires peuvent modifier l’activité observée. Tenez compte de ces événements et vérifiez plusieurs signaux avant de qualifier l’alerte." },
       { title: "Un écart, mesuré", text: "Le calcul le plus simple : (valeur du jour − moyenne) ÷ écart-type. Awa ouvre 40 dossiers en moyenne, avec un écart-type de 10. Un jour à 150 donne 11 : très loin. Mais l’activité humaine a des pics. La médiane et les centiles résistent mieux à une journée folle glissée dans le passé." },
       { title: "Se comparer à qui ?", text: "À soi-même : on voit le changement. À ses collègues : on voit celui qui n’a jamais ressemblé aux autres. Un nouvel arrivant n’a pas de passé (cold start) : on part du groupe. Si les groupes viennent d’un fichier du personnel périmé, tout le calcul est faux avec assurance." },
       { title: "Ce que « intelligence artificielle » recouvre", text: "Supervisé : on apprend sur des exemples étiquetés, bon ou mauvais. Il en faut beaucoup, et ils vieillissent. Non supervisé : on cherche ce qui sort du lot, sans étiquette. Un modèle de langage peut résumer une alerte. Il peut aussi inventer un détail : gardez le lien vers les lignes d’origine, et quelqu’un pour conclure." },
@@ -152,6 +158,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "ids-ips": {
     points: [
+      { title: "Tester les conséquences du blocage", text: "Avant de passer d’alerte à blocage, mesurez les erreurs et précisez qui peut réexaminer une règle. Vérifiez le chemin alternatif si le dispositif devient indisponible." },
       { title: "Trois méthodes de détection", text: "Le NIST (SP 800-94) distingue la signature, l’anomalie et l’analyse du protocole avec état (stateful protocol analysis). Cette dernière compare l’échange à ce que le protocole prévoit : une commande avant l’authentification, un champ trop long. Elle voit des écarts de grammaire, pas une attaque qui parle correctement." },
       { title: "SPAN ou TAP ?", text: "Un port miroir (SPAN) se configure en une minute, mais il peut perdre des paquets quand le commutateur est chargé. Une prise réseau (TAP) copie le signal sans dépendre de cette charge, mais il en faut une par lien. Dans les deux cas, un trafic chiffré reste opaque : on place la sonde après le déchiffrement, ou on complète par un agent sur la machine." },
       { title: "Un IDS peut réagir, un peu tard", text: "Certains demandent au pare-feu de bloquer l’adresse, ou envoient un RST pour couper une connexion TCP. L’examen parle d’IDS actif. Mais le premier paquet est déjà passé : une attaque qui tient en un seul message UDP a eu le temps d’agir. Pour arrêter le paquet avant qu’il n’arrive, il faut être en ligne." },
@@ -175,6 +182,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "edr-xdr": {
     points: [
+      { title: "Vérifier que la réponse atteint le poste", text: "Une alerte centralisée et une commande d’isolement sont deux résultats différents. Confirmez l’état reçu par le poste et conservez un signal si la commande ne peut pas être appliquée." },
       { title: "Ce que l’agent note", text: "Chaque programme lancé, par qui, avec quels paramètres, ses connexions, les fichiers écrits, les accès à la mémoire des autres. La console en garde un historique, souvent quelques semaines : à vérifier au contrat. Au-delà, il faut exporter. Une intrusion découverte après trois mois commence hors du champ." },
       { title: "La filiation parle", text: "Un interpréteur de commandes est normal. Lancé par un traitement de texte, il l’est beaucoup moins. L’arbre des processus montre qui a lancé qui. C’est pourquoi l’EDR voit des attaques qui n’utilisent que des outils du système, là où un antivirus ne trouve aucun fichier à reconnaître." },
       { title: "Ce qu’isoler veut dire", text: "L’agent coupe toutes les connexions, sauf celles de la console et de quelques exceptions choisies. La mémoire reste disponible pour l’enquête. Un poste éteint recevra l’ordre à son réveil. Une machine sans agent se contient autrement : sur le commutateur, ou en demandant aux autres postes de ne plus lui parler." },
@@ -198,6 +206,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "pots-de-miel": {
     points: [
+      { title: "Isoler la ressource et surveiller les sorties", text: "Choisissez un leurre que personne ne devrait utiliser pour travailler. Limitez ses échanges et tracez ses accès afin que l’équipe puisse analyser les alertes sans étendre l’exposition du réseau." },
       { title: "Faible ou forte interaction", text: "Faible : le leurre imite quelques réponses. Il coûte peu, risque peu, et un intrus habile le démasque vite. Forte : un vrai système, que l’on observe. Il apprend beaucoup plus, et il peut être pris pour de bon. Entre les deux, des outils comme Cowrie imitent une session entière, sans exécuter vraiment les commandes." },
       { title: "Dedans ou dehors ?", text: "Face à Internet, il est touché en quelques minutes par des robots : utile pour étudier, bruyant pour alerter. À l’intérieur, presque personne ne devrait le trouver. Une seule connexion y vaut donc un vrai regard. C’est là qu’il rend le plus service à une équipe réduite." },
       { title: "Le jeton piégé", text: "Une ligne inventée dans une base, un compte jamais utilisé, une clé d’accès cloud, un document qui appelle quand on l’ouvre. Pas de machine à entretenir. Chaque jeton est unique : celui qui sonne dit aussi où l’intrus a fouillé. Notez-les, sinon un collègue les prendra un jour pour de vrais comptes." },
@@ -221,6 +230,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "bac-a-sable": {
     points: [
+      { title: "Documenter les limites de l’observation", text: "Notez l’environnement, la durée et les dépendances simulées. Examinez le résultat avec d’autres indices avant de libérer un fichier dont le comportement reste incertain." },
       { title: "Ce que la vitre laisse voir", text: "Programmes lancés, fichiers et clés de registre créés, mémoire, appels au réseau. Internet est souvent simulé : le programme croit parler à son serveur. Laisser une vraie sortie montre la suite de l’attaque, mais l’adversaire apprend qu’on l’étudie. On la fait alors passer par une adresse sans lien avec la maison." },
       { title: "Trois façons de se taire", text: "ATT&CK (T1497) les range ainsi : contrôler le système (peu de mémoire, noms de matériel virtuel), chercher un humain (souris, historique, documents récents), jouer avec le temps (attendre une date, dormir). Réponses : un décor crédible, un faux utilisateur, une horloge que l’on accélère." },
       { title: "Retenir ou livrer ?", text: "Retenir protège mieux, et retarde chaque message de quelques minutes. Livrer puis retirer ne gêne personne, mais quelqu’un aura peut-être déjà ouvert. Le bon choix dépend du type de fichier : on retient ce qui peut s’exécuter, on laisse passer une image. Et quelqu’un peut débloquer une urgence." },
@@ -244,6 +254,7 @@ export const DETAILS: Record<string, Details> = {
   },
   antimaliciel: {
     points: [
+      { title: "Mesurer la couverture réelle des postes", text: "Confirmez que l’agent tourne, reçoit des mises à jour et remonte ses alertes. Vérifiez aussi le traitement des postes qui restent longtemps hors du réseau." },
       { title: "Changer de visage", text: "Polymorphe : le programme chiffre son corps avec une clé nouvelle à chaque copie. Métamorphe : il réécrit son propre code. L’empreinte change, la signature simple échoue. Mais une fois déchiffré en mémoire, ou par ce qu’il fait, le premier se reconnaît encore. Le second demande surtout l’étude du comportement." },
       { title: "Sans fichier, pas sans trace", text: "Le programme vit dans la mémoire et se sert des outils du système (living off the land). Pour survivre au redémarrage, il se cache dans le registre, une tâche planifiée ou WMI. On le voit par les journaux de commandes, par l’interface AMSI, qui montre un script à l’antivirus juste avant son exécution, et par l’EDR." },
       { title: "Le rootkit ment au système", text: "Il modifie les réponses : le fichier n’apparaît pas, le processus non plus. Plus il est profond (noyau, démarrage, micrologiciel), moins un outil lancé sur la même machine est crédible. On compare avec une lecture faite de l’extérieur, depuis un support sain. Et en général, on réinstalle au lieu de nettoyer." },
@@ -268,6 +279,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "services-surveillance": {
     points: [
+      { title: "Établir les conditions d’escalade", text: "Précisez quelles alertes le prestataire traite, dans quel délai et avec quel niveau d’information. L’organisation doit savoir qui décide d’une action qui perturbe ou interrompt le service." },
       { title: "Des offres à ne pas mélanger", text: "MSSP : il administre des équipements et transmet des alertes. MDR : il enquête et réagit, souvent avec ses propres outils. Centre partagé : lui la nuit, vous le jour. Contrat de réponse (retainer) : des enquêteurs réservés d’avance pour le jour de la crise. Filtrage des attaques par saturation (DDoS scrubbing) : le trafic passe chez lui et revient trié. Lisez ce qui est promis, pas le sigle de la brochure." },
       { title: "Un délai de quoi ?", text: "« Réponse en 15 minutes » peut vouloir dire une lecture automatique, un analyste qui regarde, ou quelqu’un qui vous appelle. Le contrat nomme le début, la fin et la gravité visée. Aucun prestataire sérieux ne garantit de tout détecter. Il peut garantir des délais, une couverture, et des tests réguliers." },
       { title: "Qui a le droit de couper ?", text: "Une matrice RACI, écrite avant : ce qu’il fait seul (isoler un poste), ce qui demande un accord (un serveur vital), ce qu’il ne touche pas. Avec deux numéros à appeler la nuit, et ce qui se passe si aucun ne répond. Sans cela, il regarde l’attaque avancer en cherchant qui réveiller." },

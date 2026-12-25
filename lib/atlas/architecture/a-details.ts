@@ -7,6 +7,7 @@ const NIST_37 = { name: "NIST SP 800-37 rév. 2", url: "https://csrc.nist.gov/pu
 export const DETAILS: Record<string, Details> = {
   "defense-profondeur": {
     points: [
+      { title: "Vérifier l’indépendance des barrières", text: "Deux contrôles administrés avec le même compte ou hébergés sur le même composant peuvent céder ensemble. Lors de la revue, repérez les dépendances communes et vérifiez qu’une seconde barrière reste opérationnelle si la première disparaît." },
       { title: "Le calcul, et ce qui le casse", text: "Les couches se placent en série : l’attaque doit toutes les franchir. Deux barrières laissent chacune passer une attaque sur dix. Si leurs échecs n’ont rien à voir, il en passe une sur cent. S’ils ont la même cause, on reste près d’une sur dix. L’indépendance compte autant que le nombre." },
       { title: "La cause commune", text: "Même compte administrateur, même annuaire, même éditeur, même salle : autant de façons de perdre plusieurs couches d’un coup. On cherche ce que les barrières partagent, et l’on sort au moins la supervision et les sauvegardes de ce lot." },
       { title: "La diversité a un prix", text: "Deux marques de pare-feu évitent une faille commune. Elles demandent aussi deux savoir-faire, deux consoles et deux politiques à garder cohérentes. Une règle mal écrite est souvent plus probable qu’une faille du produit : la diversité se justifie au cas par cas." },
@@ -28,6 +29,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "echec-sur": {
     points: [
+      { title: "Spécifier le comportement en panne", text: "Notez séparément l’état initial, la réaction si le contrôle devient indisponible et le retour au fonctionnement normal. Faites valider cette séquence par les responsables de la sécurité des personnes et du service." },
       { title: "Un mot, deux sens opposés", text: "Dans le monde physique, « safe » parle des personnes : fail safe rejoint fail open, et l’on sort. Dans le monde numérique, il parle de l’information : fail safe rejoint fail closed et fail secure, et l’on bloque. La RFC 4949 signale elle aussi ces deux sens. Même idée chez Saltzer et Schroeder (1975) : leurs « fail-safe defaults », c’est l’interdiction par défaut." },
       { title: "Côté serrures", text: "Les deux mots décrivent l’entrée. Sans courant, une gâche électrique « fail secure » reste verrouillée, une « fail safe » se libère. Une ventouse tient par le courant : elle est donc fail safe, et lâche quand l’alimentation, batterie comprise, s’arrête. La sortie se règle à part : poignée mécanique ou, avec une ventouse, commande de déverrouillage. L’OSHA veut qu’une issue s’ouvre de l’intérieur, sans clé ni outil." },
       { title: "Côté réseau", text: "Un IPS posé sur le câble peut avoir un contournement matériel : en panne, il laisse passer (fail open). On garde le service et on perd la protection. Un pare-feu fait d’ordinaire l’inverse. Pour un hôpital ou un site de vente, ce choix se décide avec le métier, par écrit." },
@@ -49,6 +51,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "confiance-zero": {
     points: [
+      { title: "Rendre une décision d’accès révisable", text: "Reliez l’autorisation à la ressource et à la durée nécessaires. Une modification du contexte, comme la perte de conformité du terminal, doit pouvoir déclencher une vérification ou une révocation de la session." },
       { title: "Sept principes, en bref", text: "Le NIST (SP 800-207) demande : tout est une ressource, tout échange est protégé même en interne, l’accès vaut pour une session, la règle est dynamique, l’état des appareils est mesuré, authentification et autorisation passent avant tout accès, et l’on collecte de quoi améliorer les règles." },
       { title: "Un signal faux donne un accès faux", text: "La décision vaut ce que valent ses entrées. Un inventaire incomplet ou un appareil personnel qui se déclare « à jour » suffisent à la fausser. Ne bâtissez la règle que sur des attributs que vous savez tenir à jour." },
       { title: "Une nouvelle pièce critique", text: "Le point de décision concentre le pouvoir. S’il tombe, les accès s’arrêtent. S’il est compromis, tout peut s’ouvrir. On le double, on le surveille et on prévoit une procédure de secours. La confiance n’a pas disparu : elle a été déplacée et réduite." },
@@ -71,6 +74,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "double-controle": {
     points: [
+      { title: "Contrôler l’indépendance des approbateurs", text: "Vérifiez que l’auteur de la demande ne peut pas se connecter avec une seconde identité pour l’approuver. Conservez les deux décisions et leur lien avec l’opération précise présentée à la validation." },
       { title: "Couper une clé en deux ne suffit pas", text: "Un code de 8 chiffres coupé en deux laisse 10 000 essais à celui qui en tient la moitié, au lieu de 100 millions. Un vrai partage ne donne rien : avec le schéma de Shamir, m − 1 parts n’apprennent rien sur le secret, hormis parfois sa longueur." },
       { title: "Shamir en une image", text: "Par deux points passe une seule droite. Par un seul point, il en passe une infinité. On cache le secret là où la droite coupe l’axe vertical, et chaque part est un point. Pour exiger m parts, on prend une courbe de degré m − 1. Les calculs se font dans un corps fini." },
       { title: "Choisir m et n", text: "m fixe le nombre de complices nécessaires. n − m fixe le nombre d’absents supportés. 2 sur 2 bloque tout au premier départ. 3 sur 5 est un choix courant. Notez qui détient quoi, et rejouez l’ouverture au moins une fois par an." },
@@ -93,6 +97,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "vie-privee-conception": {
     points: [
+      { title: "Réviser les valeurs par défaut", text: "Vérifiez quels champs sont obligatoires, avec qui les données sont partagées par défaut et combien de temps elles sont conservées. Les réglages initiaux doivent déjà correspondre à la finalité annoncée." },
       { title: "Protégé par défaut, concrètement", text: "Le deuxième principe vise la personne qui ne règle rien. Quatre choses se fixent d’avance : la quantité de données collectées, leur usage, leur durée de garde et le nombre de personnes qui y accèdent. Au Québec, c’est aussi une règle : les paramètres d’un service offert au public doivent assurer, par défaut, le plus haut niveau de confidentialité (Loi 25, art. 9.1)." },
       { title: "Quand faire l’analyse d’impact", text: "Le plus tôt possible, avant de fixer les plans. Les agences fédérales américaines y sont tenues pour leurs nouveaux systèmes (E-Government Act de 2002, section 208). Ailleurs, c’est souvent une bonne pratique. Au Québec, une ÉFVP est exigée pour tout projet de système qui touche des renseignements personnels (art. 3.3). Elle est proportionnée à leur sensibilité." },
       { title: "Qui fait quoi", text: "L’équipe du projet mène l’analyse. Le responsable de la vie privée conseille et vérifie : HIPAA demande à la mutuelle d’en nommer un (privacy official, 45 CFR 164.530). Au Québec, il est consulté dès le début du projet. Le prestataire décrit sa partie. La direction décide du risque qui reste." },
@@ -116,6 +121,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "responsabilite-partagee": {
     points: [
+      { title: "Attribuer un contrôle concret à une équipe", text: "Prenez un contrôle comme la révocation d’un accès. Nommez le fournisseur de la fonction, l’équipe qui la configure et celle qui vérifie le retrait réel. Consignez les engagements du contrat pour les opérations partagées." },
       { title: "Déléguer n’est pas transférer", text: "Le fournisseur exécute (responsibility). La direction répond devant les adhérents et le régulateur (accountability). Pour des données de santé, HIPAA fait du fournisseur un associé d’affaires (business associate) : il a ses propres obligations, et un contrat écrit, le BAA, est exigé. La mutuelle reste responsable de ses données." },
       { title: "En PaaS, où passe la ligne ?", text: "Au fournisseur : le centre de données, le système, le middleware, les runtimes, et le réseau jusqu’à la plateforme. À vous : écrire une application sûre, décider qui y accède, protéger ses données. Une injection dans votre code reste donc votre affaire. Certains schémas, dont celui de Microsoft, marquent l’application « partagée » : le moteur est à lui, le code est à vous." },
       { title: "Les contrôles que l’on vous laisse", text: "Un rapport SOC 2 liste souvent des contrôles attendus du client (CUEC) : activer le second facteur, retirer les comptes, relire les journaux. Si vous ne les faites pas, la conclusion du rapport ne vaut pas pour votre cas." },
@@ -137,6 +143,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "cycle-systeme": {
     points: [
+      { title: "Associer une preuve à chaque décision", text: "Au démarrage, conservez les exigences. Avant l’autorisation, rattachez les tests à la version évaluée. À la fin, vérifiez la révocation des accès et la disposition des données et supports." },
       { title: "Des processus, pas un calendrier", text: "ISO/IEC/IEEE 15288, révisée en 2023, décrit des processus que l’on applique plusieurs fois, en parallèle, et à chaque sous-système. Elle n’impose ni cascade ni agile. L’examen garde un ordre logique : connaissez-le, sans croire qu’on ne revient jamais en arrière." },
       { title: "Une exigence se vérifie", text: "« Le système doit être sûr » ne se teste pas. « Une session s’éteint après 15 minutes sans action » se teste. Chaque exigence a un numéro, une origine, une méthode de preuve : inspection, analyse, démonstration ou essai." },
       { title: "La matrice de traçabilité", text: "Elle relie besoin, exigence, élément de conception, essai et résultat. Une exigence sans essai n’est pas prouvée. Un élément sans exigence est peut-être inutile, donc une surface d’attaque offerte." },
@@ -159,6 +166,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "bell-lapadula": {
     points: [
+      { title: "Suivre deux opérations séparées", text: "Vérifiez d’abord si le sujet peut lire l’objet, puis si le résultat peut être écrit vers sa destination. La décision sur une opération ne vaut pas pour l’autre." },
       { title: "Trois propriétés, pas deux", text: "Simple security (lire), étoile (écrire), et une propriété discrétionnaire (ds) : la matrice d’accès doit aussi dire oui. Les deux premières relèvent du contrôle obligatoire. Un accès doit satisfaire les trois." },
       { title: "L’étoile forte, à l’examen et ailleurs", text: "Réponse attendue : sous l’étoile forte, un sujet qui lit et écrit ne le fait qu’à son niveau. La nuance : la règle porte sur l’écriture, et ferme aussi celle vers le haut. La lecture seule vers le bas reste permise par la règle simple. Le rapport de 1976 n’emploie pas ce nom : il exige déjà l’égalité pour un accès qui lit et écrit à la fois, et laisse monter l’ajout à l’aveugle (append)." },
       { title: "Le niveau courant", text: "Le rapport de 1976 distingue l’habilitation maximale et le niveau courant de la session. Une personne Secret peut ouvrir une session Interne pour écrire à ses collègues. Elle n’y lit alors rien de secret. Un sujet de confiance (trusted subject) est dispensé de l’étoile." },
@@ -180,6 +188,7 @@ export const DETAILS: Record<string, Details> = {
   },
   biba: {
     points: [
+      { title: "Comparer la confiance du sujet et de l’objet", text: "Pour le modèle strict, regardez la direction dans laquelle les données moins fiables pourraient influencer un calcul ou un résultat. La lecture et l’écriture sont contrôlées séparément selon leur niveau d’intégrité." },
       { title: "Une famille de règles", text: "Biba a proposé plusieurs politiques. La « stricte » est celle de l’examen. Avec la « marque basse » (low-water mark), on peut lire plus bas, mais le niveau du sujet descend alors à celui de ce qu’il a lu. Avec l’« anneau » (ring), on lit tout, et seule l’écriture vers le haut reste fermée." },
       { title: "La propriété d’invocation", text: "Un sujet ne peut pas appeler un sujet d’intégrité supérieure. Sans elle, un programme douteux demanderait à un service fiable d’écrire à sa place, et contournerait la règle. C’est le problème du « serviteur trompé » (confused deputy)." },
       { title: "Windows s’en sert, à moitié", text: "Le contrôle d’intégrité de Windows donne un niveau à chaque processus : bas, moyen, élevé, système. Par défaut, il ferme l’écriture vers le haut. Il ne ferme pas la lecture vers le bas : c’est plus proche de la politique en anneau que de la stricte." },
@@ -201,6 +210,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "clark-wilson": {
     points: [
+      { title: "Vérifier la transaction et la répartition des rôles", text: "Identifiez qui peut autoriser une transaction, quelle procédure la réalise et comment le résultat est vérifié. Le journal doit relier la modification à l’opération réellement autorisée." },
       { title: "Neuf règles, deux familles", text: "Cinq règles de certification (C1 à C5), confiées à des personnes qui examinent les programmes. Quatre règles d’application (E1 à E4), confiées au système. Le modèle dit donc ce que la machine garantit, et ce qu’un humain doit avoir vérifié avant elle." },
       { title: "Le triplet, pas le couple", text: "Une liste d’accès classique dit : cet utilisateur, ce fichier. Ici, la règle E2 dit : cet utilisateur, par ce programme, sur ces données. Le même comptable peut lancer « Virement » sur le compte A, et rien d’autre. C’est une interface restreinte (restricted interface) : l’écran n’offre que ce que le droit permet." },
       { title: "Celui qui certifie n’exécute pas", text: "La règle E4 : la personne qui certifie un programme ou modifie la liste des triplets ne peut pas l’exécuter. La règle C3 : les triplets eux-mêmes doivent respecter la séparation des tâches. Le développeur ne valide donc pas son propre virement." },
@@ -223,6 +233,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "muraille-chine": {
     points: [
+      { title: "Conserver le contexte des décisions", text: "Une politique qui dépend des accès précédents doit disposer d’un historique fiable et de groupes de conflits correctement définis. Vérifiez le résultat avant et après la première consultation." },
       { title: "Trois étages", text: "En bas, l’objet : un fichier. Au milieu, le jeu de données d’une entreprise (company dataset). En haut, la classe de conflit, qui réunit les concurrents. La règle de lecture : même jeu de données que ce que j’ai déjà lu, ou classe où je n’ai encore rien lu." },
       { title: "La fuite à deux", text: "Samuel lit les Palmiers et le Labo Nord. Lina lit le Port et le Labo Nord. S’il écrit au Labo Nord, elle y lira des chiffres des Palmiers. D’où la règle d’écriture : elle se ferme dès que l’on peut lire un autre jeu de données non anonymisé." },
       { title: "Une conséquence sévère", text: "Appliquée telle quelle, la règle bloque l’écriture de toute personne qui suit deux clients. Sandhu a proposé en 1992 de distinguer l’utilisateur et ses sessions : une session par client. La personne garde ses deux dossiers, chaque session n’écrit que dans le sien." },
@@ -245,6 +256,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "criteres-communs": {
     points: [
+      { title: "Lire le périmètre d’une évaluation", text: "Cherchez le produit, la version, la configuration et les hypothèses d’environnement visées par le dossier. Vérifiez que votre déploiement correspond à cette définition avant d’utiliser le résultat comme preuve." },
       { title: "Fonctions et assurance", text: "Deux listes distinctes. Les exigences fonctionnelles (SFR) disent ce que le produit fait : authentifier, journaliser, chiffrer. Les exigences d’assurance (SAR) disent comment on l’a vérifié. L’EAL n’est qu’un paquet tout prêt de la seconde liste." },
       { title: "Les sept paliers", text: "1 testé fonctionnellement ; 2 testé structurellement ; 3 testé et vérifié avec méthode ; 4 conçu, testé et revu avec méthode ; 5 semi-formellement conçu et testé ; 6 conception vérifiée semi-formellement ; 7 conception vérifiée formellement. Au-delà d’EAL4, adapter un produit déjà existant devient rarement rentable." },
       { title: "Le « + » et les petites lignes", text: "EAL4+ signifie : EAL4 augmenté de composants précis, à lire un par un. Le certificat suppose aussi un environnement : local fermé, administrateurs formés, configuration du guide. Ailleurs, ou après une mise à jour, il ne dit plus la même chose." },
@@ -267,6 +279,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "noyau-confiance": {
     points: [
+      { title: "Définir ce qui fait partie de la base de confiance", text: "Identifiez les composants matériels, logiciels ou micrologiciels dont dépend l’application de la politique. Une dépendance indirecte compte si une défaillance de ce composant remet en cause le contrôle." },
       { title: "Une frontière à surveiller", text: "Autour de la TCB passe le périmètre de sécurité. Tout échange à travers lui suit un chemin de confiance (trusted path) : la preuve que l’on parle au vrai système. Exemple classique : Ctrl+Alt+Suppr sous Windows, qu’une application ordinaire ne peut pas intercepter." },
       { title: "Quatre anneaux, deux utilisés", text: "Le schéma d’examen : 0 noyau, 1 reste du système, 2 pilotes, 3 applications. En vrai, les systèmes courants sur x86 se servent surtout du 0, pilotes compris, et du 3. L’hyperviseur tourne dans un mode encore plus privilégié, surnommé « anneau -1 ». Un appel système change de mode, il n’élargit pas les droits de l’application." },
       { title: "DEP : une zone écrite ne s’exécute pas", text: "Le processeur marque chaque page mémoire (bit NX ou XD). La pile et les données sont lisibles et modifiables, pas exécutables. Cela arrête le code injecté. Cela n’arrête pas la réutilisation de morceaux de code déjà présents (ROP)." },
@@ -290,6 +303,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "tpm-hsm": {
     points: [
+      { title: "Choisir à partir du cycle de la clé", text: "Demandez où la clé est créée, quelles opérations peuvent être effectuées et qui peut les autoriser. Vérifiez également la procédure de sauvegarde, de reprise ou de remplacement permise par le composant." },
       { title: "Un registre que l’on ne peut qu’allonger", text: "Le TPM ne laisse pas écrire librement dans un PCR. Il calcule : nouvelle valeur = empreinte(ancienne valeur, mesure). L’ordre et chaque composant comptent. Pour les PCR du démarrage, on repart de zéro seulement en redémarrant. Un PC en a en général 24." },
       { title: "Bloquer ou constater", text: "Le démarrage sécurisé (Secure Boot) vérifie des signatures et n’exécute pas le reste. Le démarrage mesuré (Measured Boot) enregistre sans juger. L’attestation envoie ensuite les PCR signés par le TPM, avec un nombre à usage unique contre le rejeu, à un serveur qui décide." },
       { title: "Sceller, et prévoir la casse", text: "Une clé scellée ne sort que si les PCR choisis ont la valeur prévue. Changez le micrologiciel, et elle peut rester à l’intérieur. Il faut une clé de récupération, rangée ailleurs. Sans code PIN, un TPM séparé du processeur peut laisser lire la clé sur les pistes de la carte, si l’on a la machine en main." },
@@ -314,6 +328,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "cadre-architecture": {
     points: [
+      { title: "Comparer la cible au fonctionnement prévu", text: "Examinez les composants, les échanges entre zones et les dépendances. Pour chaque risque retenu, notez le contrôle, son propriétaire et la preuve qui permettra de le vérifier avant mise en service." },
       { title: "Des questions, puis une liste de travaux", text: "Chaque pilier contient quelques principes, puis des questions précises : comment donnez-vous un accès ? Comment savez-vous que le service va mal ? Une mauvaise réponse devient un risque, classé par gravité. Le résultat utile n’est pas une note. C’est une liste de corrections, chacune avec un responsable et une date." },
       { title: "La sécurité a un prix, et il se dit", text: "Microsoft publie ces compromis, pilier par pilier. Inspecter le trafic ajoute du temps de réponse. Un contrôle de plus est une pièce de plus qui peut tomber en panne. Déchiffrer une sauvegarde allonge la reprise. Ces effets sont normaux : on les mesure, on choisit, on note pourquoi." },
       { title: "Ce que le pilier sécurité demande", text: "Des identités solides, une trace de chaque action, une protection à chaque couche, des contrôles automatiques, des données chiffrées en transit et au repos, peu d’accès humains directs, et des incidents répétés d’avance. On reconnaît le moindre privilège et la défense en profondeur, appliqués au cloud." },

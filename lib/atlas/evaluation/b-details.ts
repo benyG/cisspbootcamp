@@ -11,6 +11,7 @@ const NIST_34 = { name: "NIST SP 800-34 Rev. 1", url: "https://csrc.nist.gov/pub
 export const DETAILS: Record<string, Details> = {
   "indicateurs": {
     points: [
+      { title: "Écrire le calcul et l’action attendue", text: "Précisez le numérateur, le dénominateur, la fréquence de calcul et le seuil. Associez le résultat à une décision afin que les responsables comprennent ce qu’ils doivent faire si la valeur évolue." },
       { title: "Quatre familles de mesures", text: "Le NIST (SP 800-55, volume 1, décembre 2024) range les mesures en quatre familles. Mise en œuvre : est-ce en place ? Efficacité : cela marche-t-il ? Efficience : est-ce fait assez vite ? Impact : qu’est-ce que cela change pour l’activité ? Un programme jeune commence souvent par la première, puis monte." },
       { title: "Régler un seuil", text: "Un seuil trop bas sonne sans cesse, et plus personne ne lève la tête : c’est la fatigue d’alerte. Un seuil trop haut sonne quand il est trop tard. Partez du délai pour agir : s’il faut trois mois pour remplacer un serveur, l’alerte doit venir au moins trois mois avant le niveau que l’on veut éviter." },
       { title: "En avance ou en retard", text: "Un indicateur avancé (leading) bouge avant l’incident : serveurs sans support, comptes sans revue. Un indicateur retardé (lagging) compte ce qui est déjà arrivé : incidents du trimestre. Le KRI utile est le plus souvent avancé. Le retardé garde sa place pour juger une année." },
@@ -36,6 +37,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "revue-comptes": {
     points: [
+      { title: "Distinguer identité technique et personne", text: "Les comptes de service et les comptes partagés nécessitent un propriétaire et une justification distincte. Comparez leurs droits avec leur fonction réelle au lieu de les traiter comme des comptes ordinaires de personnel." },
       { title: "La liste est-elle complète ?", text: "Avant de tester une liste fournie par l’audité, l’auditeur vérifie qu’elle est complète et exacte. Les auditeurs parlent d’IPE (information produced by the entity). En pratique : voir la requête, assister à l’extraction, comparer le nombre de lignes à celui de l’écran d’administration, noter la date." },
       { title: "Les faux orphelins", text: "Un compte absent de la liste RH n’est pas forcément une faute : prestataire, stagiaire, compte de service, compte de secours. Chacun a son propre registre, avec un responsable interne. Un compte qui n’est dans aucun registre est un vrai constat." },
       { title: "Dormant, mais selon quelle date ?", text: "La dernière connexion n’est pas toujours exacte. Dans un annuaire Active Directory, l’attribut lastLogonTimestamp n’est pas mis à jour à chaque connexion : avec le réglage d’origine, il peut avoir jusqu’à deux semaines de retard. Il convient pour repérer 90 jours d’absence, pas pour dire qui était là hier." },
@@ -60,6 +62,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "revue-direction": {
     points: [
+      { title: "Vérifier le suivi des décisions", text: "Pour chaque arbitrage, notez le responsable, la date et la preuve qui attestera de l’avancement. À la revue suivante, examinez les décisions encore ouvertes avant de refaire le tableau d’indicateurs." },
       { title: "Ce que la norme demande d’examiner", text: "ISO/IEC 27001:2022, article 9.3 : les actions décidées la fois précédente, les changements du contexte, ceux des attentes des parties intéressées, les résultats (non-conformités, mesures, audits, objectifs), les retours reçus, l’état des risques et de leur traitement, les pistes d’amélioration." },
       { title: "Ce qui doit en sortir", text: "Des décisions sur l’amélioration et sur les changements du système, conservées comme preuves. « Le comité a pris connaissance » n’est pas une décision. « Le comité retient l’option B, 40 000 dollars, Paul, avant le 30 juin » en est une." },
       { title: "À quel rythme ?", text: "La norme dit « à intervalles planifiés », sans chiffre. Une revue annuelle est courante, avec un point plus court chaque trimestre. Un incident grave, une fusion ou une loi nouvelle justifient une revue de plus. L’important est de fixer le rythme, puis de le tenir." },
@@ -85,6 +88,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "verification-sauvegardes": {
     points: [
+      { title: "Vérifier la chaîne de restauration", text: "Documentez la copie utilisée, les clés et systèmes nécessaires, le temps écoulé et les tests métiers. Une chaîne passe quand les services attendus sont utilisables, données et dépendances comprises." },
       { title: "Trois niveaux de preuve", text: "Le contrôle d’intégrité compare des empreintes : la copie n’a pas changé. La restauration d’un fichier montre qu’on sait le relire. La restauration d’un service entier, avec ses droits et ses dépendances, montre qu’on saurait repartir. Seul le troisième niveau répond à la question de Nadège." },
       { title: "Le calcul que l’on oublie", text: "4 To à 120 Mo par seconde demandent un peu plus de 9 heures de copie, avant même de préparer la machine et de vérifier. Si le RTO est de 4 heures, la sauvegarde peut être parfaite et le délai intenable. On le découvre avec une division, avant l’incident." },
       { title: "Ce qui manque le jour venu", text: "La clé de chiffrement rangée sur le serveur détruit. Le catalogue qui dit où est chaque copie. Le compte d’administration de l’outil. La licence. Le mode d’emploi, resté sur l’intranet en panne. Un essai qui part d’une salle vide fait apparaître ces absences." },
@@ -110,6 +114,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "donnees-formation-reprise": {
     points: [
+      { title: "Distinguer présence et résultat", text: "Le taux de participation renseigne sur la couverture de la formation. Un exercice, un geste observé ou une mesure avant et après renseigne sur le résultat. Gardez les deux mesures pour décider de la suite." },
       { title: "Quatre étages de résultats", text: "Le modèle de Kirkpatrick range l’évaluation d’une formation en quatre niveaux : la réaction (cela a plu), l’apprentissage (c’est su), le comportement (c’est fait au travail), les résultats (cela sert les objectifs de la maison). Plus on monte, plus la mesure est parlante, et plus elle demande du temps. Le NIST le reprend dans son SP 800-50." },
       { title: "Lire un test d’hameçonnage", text: "Un taux de clic de 3 % ne dit rien sans la difficulté du message. Le NIST propose une échelle (Phish Scale) pour la noter. Suivez aussi la part des signalements et le délai du premier : c’est lui qui permet de retirer le message chez les autres." },
       { title: "Ne pas punir le clic", text: "Si cliquer coûte un reproche, on se tait la fois suivante, et l’alerte arrive tard. On remercie ceux qui signalent, même après avoir cliqué. Les résultats se présentent par équipe. Un suivi nominatif demande une finalité claire et l’information des personnes." },
@@ -135,6 +140,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "tri-resultats": {
     points: [
+      { title: "Relier la priorité au périmètre exposé", text: "Deux constats de même gravité technique peuvent affecter des services de valeur différente. Documentez l’accessibilité, les protections en place et le préjudice possible avant de comparer les délais de correction." },
       { title: "Lire une note CVSS 4.0", text: "La note de base (CVSS-B) décrit la faille en général. On y ajoute la menace, avec la maturité de l’exploitation, et l’environnement, le vôtre : la note complète s’écrit CVSS-BTE. Une même faille peut passer de 9,3 à 4,3 quand personne ne l’exploite et que la machine est isolée et peu importante." },
       { title: "EPSS, une probabilité qui bouge", text: "FIRST publie chaque jour, pour chaque CVE, la probabilité d’observer une exploitation dans les trente jours. Le chiffre ne dit rien de l’impact. Il change avec l’actualité, et aussi quand le modèle change de version : on relit, on ne grave pas." },
       { title: "KEV, un constat", text: "Le catalogue de la CISA américaine retient les failles qui ont un numéro CVE, une exploitation avérée et une action de remédiation claire. Être absent de la liste ne prouve rien : la faille peut être exploitée sans que personne l’ait encore signalé." },
@@ -159,6 +165,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "remediation": {
     points: [
+      { title: "Tester la version qui sera maintenue", text: "Confirmez que le correctif est installé dans l’environnement visé, puis vérifiez le scénario concerné. En cas de correction partielle, gardez le constat ouvert avec une stratégie et une date adaptées." },
       { title: "Remédier, atténuer, accepter", text: "Remédier supprime la faille : un correctif, un composant retiré. Atténuer (mitigate) la rend plus difficile à exploiter : un filtre, un accès réduit. Accepter la laisse, avec une signature. Un rapport honnête dit laquelle des trois a été choisie : atténué n’est pas corrigé." },
       { title: "Chercher la cause", text: "Demandez pourquoi plusieurs fois. Le serveur n’était pas à jour. Pourquoi ? Il n’était pas dans l’outil. Pourquoi ? Sa création est passée hors du circuit. La correction durable porte sur le circuit, pas sur ce seul serveur. Sinon le prochain naîtra avec la même faille." },
       { title: "Qui refait le test ?", text: "Une personne différente de celle qui a corrigé, avec la même méthode que la première fois. Un test différent peut passer à côté. On vérifie aussi que la correction n’a rien cassé autour : c’est le test de non-régression." },
@@ -184,6 +191,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "exceptions": {
     points: [
+      { title: "Définir une sortie avant l’acceptation", text: "Une exception a besoin d’une date, d’une porte de sortie et de conditions qui peuvent accélérer son réexamen. Vérifiez que les mesures compensatoires sont actives pendant toute sa durée." },
       { title: "Exception, compensation, faux positif", text: "Trois sorties pour un constat. Faux positif : il n’y a pas d’écart. Mesure compensatoire : l’objectif est atteint autrement. Exception : il ne l’est pas tout à fait, et quelqu’un l’accepte pour un temps. Attention, dans un rapport d’audit, le mot « exception » a un autre sens : un cas testé où le contrôle n’a pas fonctionné." },
       { title: "Une bonne compensation", text: "Elle vise le même risque que la règle absente, elle est en place avant la signature, et quelqu’un la vérifie. Interdire l’accès depuis Internet compense une faille atteignable par le réseau. Rappeler à tous d’être prudents ne compense rien." },
       { title: "Qui peut signer ?", text: "Cela dépend de la taille du risque. Un écart mineur : le responsable du service. Un écart qui peut arrêter les remboursements : la direction. L’échelle s’écrit d’avance, dans la politique. Personne ne signe pour son propre confort, ni pour un risque qui pèse sur le voisin." },
@@ -208,6 +216,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "divulgation-ethique": {
     points: [
+      { title: "Préserver les échanges et l’accès limité", text: "Conservez la preuve de réception, le contact autorisé et les échéances convenues. Limitez le partage aux informations nécessaires à la correction et revoyez le calendrier si la situation change." },
       { title: "Trois façons de parler", text: "Divulgation privée : seul l’éditeur sait, et le public n’en saura peut-être rien. Divulgation complète (full disclosure) : tout est publié d’emblée. Divulgation coordonnée : l’éditeur d’abord, puis le public à une date connue. La troisième est celle que recommandent les CERT et la norme ISO/IEC 29147." },
       { title: "Combien de temps attendre ?", text: "Pas de délai légal universel. Le CERT/CC publie en principe 45 jours après le premier signalement, correctif ou non. Project Zero (Google) publie à 90 jours, corrigé ou non, et à 7 si la faille est déjà exploitée. En décembre 2026, l’équipe annonce 60 jours dès le 2 février 2027. Retenez l’idée plus que les chiffres : un délai annoncé dès le premier message." },
       { title: "Le fichier security.txt", text: "Le RFC 9116 (avril 2022) fixe l’adresse : /.well-known/security.txt, en https. Deux champs sont obligatoires, Contact et Expires. La politique, la clé de chiffrement et la langue sont facultatives. Le fichier ne vaut que pour le domaine qui le porte, pas pour ses sous-domaines." },
@@ -232,6 +241,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "types-audits": {
     points: [
+      { title: "Examiner le mandat avant le rapport", text: "Vérifiez qui fixe le périmètre, qui conduit les travaux et à qui la conclusion est destinée. Un commanditaire externe peut imposer ses critères même si les travaux sont réalisés par un cabinet indépendant." },
       { title: "Externe ou tiers : qui a lancé l’audit ?", text: "Les deux viennent du dehors, d’où la confusion. Externe : la mutuelle engage elle-même un cabinet. Tiers : une autre organisation décide de l’audit, comme un régulateur en vertu de la loi, ou un client en vertu du contrat. Elle choisit en général les auditeurs et fixe le périmètre. ISO 19011 emploie d’autres mots (première, seconde, tierce partie) : ne les mélangez pas." },
       { title: "Pourquoi payer un cabinet ?", text: "Pour être cru. Un cabinet n’a, en principe, aucun intérêt dans le résultat : investisseurs, clients et conseil d’administration s’y fient davantage. Les grandes organisations se tournent souvent vers l’un des Big Four : Deloitte, EY, KPMG ou PwC. Un grand nom ne suffit pas : vérifiez aussi qu’il ne vous vend pas du conseil sur ce qu’il contrôle." },
       { title: "Un audit au lieu de vingt", text: "Si vingt clients envoient chacun leur auditeur, l’hébergeur passe l’année à les recevoir. Aux États-Unis, la norme SSAE 18 de l’AICPA donne aux auditeurs une méthode commune pour évaluer un prestataire. Il commande un seul audit externe, puis remet le rapport à ses clients et partenaires. C’est le rapport SOC." },
@@ -258,6 +268,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "rapports-soc": {
     points: [
+      { title: "Vérifier période, critères et périmètre", text: "Lisez quels contrôles sont couverts, sur quelle période et avec quelles exclusions. Cherchez aussi les contrôles que le rapport suppose mis en œuvre par le client avant de l’utiliser comme preuve." },
       { title: "Lire un rapport dans l’ordre", text: "L’avis d’abord : sans réserve (unqualified), avec réserve (qualified : bon, sauf sur un point qui compte), défavorable (adverse), ou impossibilité de conclure (disclaimer). Puis la période, le périmètre, la description. Enfin les tests et leurs exceptions, avec la réponse du fournisseur. Une exception ne condamne pas le rapport : elle se compare à vos besoins." },
       { title: "Les cinq critères de SOC 2", text: "Les Trust Services Criteria couvrent la sécurité, la disponibilité, l’intégrité du traitement, la confidentialité et la vie privée. Seule la sécurité est toujours présente. Un SOC 2 peut donc ne rien dire de la disponibilité. En décembre 2026, l’édition 2017 (précisions revues en 2022) sert toujours de base ; un projet de nouvelle édition est en consultation." },
       { title: "La lettre de transition", text: "Le rapport s’arrête au 30 septembre, et vous lisez en décembre. La lettre de transition (bridge ou gap letter) dit ce qui a changé depuis. La direction du fournisseur la signe : l’auditeur ne s’engage pas dessus. Environ trois mois au plus, c’est un usage, pas une règle de l’AICPA. Au-delà, demandez le rapport suivant." },
@@ -283,6 +294,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "certification-iso": {
     points: [
+      { title: "Vérifier l’application au service acheté", text: "Comparez le libellé du certificat au service, aux sites et à l’entité juridique concernés. Une certification de l’organisation peut couvrir une partie précise de ses activités." },
       { title: "L’étape 1 n’est pas une formalité", text: "L’auditeur lit le périmètre, l’analyse de risques, la déclaration d’applicabilité. Il vérifie que l’audit interne et la revue de direction sont planifiés et menés. Il signale ce qui deviendrait une non-conformité à l’étape 2. L’organisation a le temps de corriger entre les deux." },
       { title: "Majeure ou mineure", text: "Une non-conformité majeure met en doute la capacité du système à atteindre ses résultats. Une mineure, non. Plusieurs mineures sur la même exigence peuvent former une majeure. Avant la décision, une majeure doit être corrigée et la correction vérifiée ; pour une mineure, un plan accepté suffit. Si la majeure n’est pas levée six mois après l’étape 2, on refait l’étape 2." },
       { title: "La déclaration d’applicabilité", text: "La SoA relie l’analyse de risques aux mesures. Pour chaque mesure de l’Annexe A (93 dans l’édition 2022), elle dit si elle est retenue, pourquoi, et si elle est en place. Exclure est permis, avec une raison. « Pas de budget » n’en est pas une ; « aucun développement chez nous » peut l’être." },
@@ -307,6 +319,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "preuves-audit": {
     points: [
+      { title: "Croiser les preuves", text: "Pour vérifier une procédure déclarée, comparez le document approuvé, un échantillon de traces et une observation directe. Si les sources divergent, clarifiez l’écart avant d’augmenter l’échantillon ou de conclure." },
       { title: "Les deux mots exacts", text: "Suffisante (sufficient) : la quantité, qui grandit avec le risque. Appropriée (appropriate) : la qualité, c’est-à-dire pertinente et fiable. Pertinente : elle parle bien du contrôle testé. Fiable : on peut croire sa source. Une capture d’écran sans date peut être pertinente sans être fiable." },
       { title: "L’échelle de fiabilité", text: "En règle générale : une source indépendante vaut mieux qu’une source interne, ce que l’auditeur obtient lui-même vaut mieux que ce qu’on lui remet, un original vaut mieux qu’une copie, un écrit vaut mieux qu’une parole. Une donnée tirée d’un système mal contrôlé perd sa valeur." },
       { title: "Tirer au sort, ou choisir", text: "Échantillon statistique : chaque dossier a une chance connue d’être tiré, et l’on peut étendre le résultat à l’ensemble. Échantillon au jugement : l’auditeur choisit les cas risqués. Il apprend souvent plus, mais il ne peut pas en déduire un taux pour l’ensemble." },

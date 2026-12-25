@@ -25,7 +25,7 @@ export default async function SheetPage({ params }: { params: Params }) {
   return (
     <>
       <Crumbs path={[{ name: d.office, href: departmentPath(d.id) }, { name: "Pense-bête", href: `${departmentPath(d.id)}/pense-bete` }]} />
-      <header className="at-head"><h1>Pense-bête : domaine {d.number}</h1><p>{d.name}. Une ligne par notion, et le piège qui va avec.</p></header>
+      <header className="at-head"><h1>Pense-bête du domaine {d.number}</h1><p>{d.name}. Pour chaque notion, retrouvez l’idée à retenir et une idée reçue à repérer à l’examen.</p></header>
       <div className="at-tools"><HideSwitch /><PrintButton /></div>
       <div className="at-sheet">
         {rooms(d.id).map((r) => (

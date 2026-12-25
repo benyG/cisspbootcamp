@@ -23,9 +23,9 @@ export const PICTURES: Record<string, Illustration> = {
       items: [person("sena", "sena", 40), thing("l", "laptop", 100), thing("s", "server", 350, FLOOR, { label: "Serveur" }), thing("b1", "block", 160, 156, { label: "1" }), thing("b2", "block", 210, 156, { label: "2" }), thing("b3", "block", 260, 156, { label: "3" })],
       frames: [
         { title: "Le fichier part en morceaux", text: "Chaque morceau porte un numéro. Le serveur sait donc ce qu’il doit recevoir.", set: { sena: { say: "Voici le planning" } }, wires: [{ from: "l", to: "s" }] },
-        { title: "Le deuxième se perd", text: "Le 1 et le 3 arrivent. Le serveur ne peut pas les remettre bout à bout.", set: { b1: { x: 245, state: "ok" }, b3: { x: 300, state: "ok" }, b2: { y: FLOOR, x: 180, state: "bad" }, s: { say: "Il me manque le 2" } } },
+        { title: "Le deuxième se perd", text: "Le serveur reçoit les morceaux 1 et 3. La numérotation lui permet de constater que le morceau 2 manque encore.", set: { b1: { x: 245, state: "ok" }, b3: { x: 300, state: "ok" }, b2: { y: FLOOR, x: 180, state: "bad" }, s: { say: "Il me manque le 2" } } },
         { title: "Il est renvoyé", text: "Le poste n’a pas reçu l’accusé de réception du 2. Il envoie ce morceau une nouvelle fois.", set: { b2: { x: 165, y: 156, state: "warm" } }, wires: [{ from: "s", to: "l" }, { from: "l", to: "b2", tone: "ok" }] },
-        { title: "Tout est là, dans l’ordre", text: "Le fichier est complet. Cela a pris un aller-retour de plus.", set: { b1: { x: 200 }, b2: { x: 250, state: "ok" }, s: { say: "Merci, complet" } }, wires: [{ from: "s", to: "l", tone: "ok" }] },
+        { title: "Tout est là, dans l’ordre", text: "Après le renvoi, le serveur reconstitue le fichier complet. La retransmission apporte la fiabilité attendue au prix d’un aller-retour supplémentaire.", set: { b1: { x: 200 }, b2: { x: 250, state: "ok" }, s: { say: "Merci, complet" } }, wires: [{ from: "s", to: "l", tone: "ok" }] },
       ] },
     { name: "UDP : le rythme d’abord", lesson: "Pour la voix, un mot perdu vaut mieux qu’un mot en retard.",
       items: [person("sena", "sena", 45), person("m", "member", 355, { flip: true }), thing("b1", "block", 110, 165), thing("b2", "block", 155, 165, later), thing("b3", "block", 110, 165, later), thing("b4", "block", 110, 165, later)],

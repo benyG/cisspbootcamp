@@ -45,9 +45,9 @@ export const PICTURES: Record<string, Illustration> = {
     { name: "Le plan est modifié en route", lesson: "La signature n’empêche pas la retouche. Elle la rend visible.",
       items: [person("k", "koffi", 35), person("i", "thief", 200, { hidden: true }), person("a", "awa", 365, { flip: true }), thing("p", "sheet", 90, FLOOR, { state: "4", label: "Plan" }), thing("s", "seal", 90, 125, { label: "Signature" })],
       frames: [
-        { title: "Un plan signé", text: "Koffi envoie son plan et sa signature. Le plan reste lisible par tous.", set: { k: { say: "Signé" } }, wires: [{ from: "k", to: "p", tone: "ok" }] },
+        { title: "Un plan signé", text: "Koffi transmet le plan avec sa signature. Celle-ci donne un moyen de vérifier le document reçu. La confidentialité du plan demande une protection distincte.", set: { k: { say: "Signé" } }, wires: [{ from: "k", to: "p", tone: "ok" }] },
         { title: "Une retouche discrète", text: "L’intrus déplace un mur porteur. Il n’a pas la clé privée : il laisse la signature d’origine.", set: { p: { x: 145, state: "3" }, s: { x: 145 }, i: { hidden: false, state: "point" } }, wires: [{ from: "i", to: "p", tone: "bad" }] },
-        { title: "Awa vérifie", text: "Elle recalcule l’empreinte du plan reçu. Elle ne va plus avec la signature.", set: { p: { x: 252 }, s: { x: 252, state: "bad" }, i: { x: 150, state: "stand" }, a: { say: "Ça ne va pas" } } },
+        { title: "Awa vérifie", text: "Awa vérifie la signature sur le plan reçu avec la clé publique attendue. Le résultat est invalide pour ce contenu, donc elle suspend l’utilisation de ce plan.", set: { p: { x: 252 }, s: { x: 252, state: "bad" }, i: { x: 150, state: "stand" }, a: { say: "Ça ne va pas" } } },
         { title: "Le plan est écarté", text: "Awa redemande l’original à Koffi. Aucun mur n’est construit au mauvais endroit.", set: { i: { x: 440 }, p: { x: 90, state: "4" }, s: { x: 90, state: "" }, a: { say: "Renvoyez-le-moi" } }, wires: [{ from: "k", to: "a", tone: "ok" }] },
       ] },
     { name: "HMAC : lequel des deux l’a écrit ?", lesson: "Une clé partagée prouve que cela vient du groupe. Une signature désigne une personne.",

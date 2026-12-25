@@ -8,6 +8,7 @@ export const rfc = (n: number, name: string) => ({ name: `RFC ${n}, ${name}`, ur
 export const DETAILS_LIAISONS: Record<string, Details> = {
   tls: {
     points: [
+      { title: "Vérifier le résultat côté client", text: "Le serveur peut présenter un certificat alors que le nom attendu ou la chaîne ne correspond pas. Le client doit traiter cet écart comme un échec de vérification et donner un diagnostic exploitable sans accepter la connexion." },
       { title: "Ce que la version 1.3 a retiré", text: "Plus d’échange de clé RSA statique : il permettait de tout relire après le vol de la clé du serveur. Plus de CBC, de RC4, de compression ni de renégociation. Il ne reste que des chiffrements authentifiés (AEAD), comme AES-GCM et ChaCha20-Poly1305. En TLS 1.2, il faut les imposer soi-même. La norme en vigueur est la RFC 9846 (juillet 2026). L’examen peut encore citer la RFC 8446, qu’elle remplace." },
       { title: "Des certificats de plus en plus courts", text: "Pour un certificat public, la durée maximale est passée de 398 à 200 jours le 15 mars 2026. Elle sera de 100 jours en mars 2027, puis de 47 jours en mars 2029. À ce rythme, on ne renouvelle plus à la main. Il faut un inventaire et un automate, par exemple avec le protocole ACME." },
       { title: "La reprise sans attente (0-RTT)", text: "Un client déjà venu peut envoyer sa demande avec son tout premier message. Un tiers qui enregistre ce message peut le rejouer tel quel. On réserve donc cette option aux lectures sans effet, jamais à un paiement ou à une commande. Beaucoup de serveurs la laissent éteinte." },
@@ -32,6 +33,7 @@ export const DETAILS_LIAISONS: Record<string, Details> = {
   },
   ipsec: {
     points: [
+      { title: "Identifier la terminaison de la protection", text: "Prenez un paquet et localisez les équipements entre lesquels la protection est appliquée. Vérifiez quelle visibilité subsiste avant l’entrée et après la sortie du tunnel." },
       { title: "L’association de sécurité", text: "Une SA réunit un algorithme, des clés et une durée, pour un seul sens. Le destinataire la retrouve grâce au SPI, un numéro placé dans l’en-tête du paquet. Deux tables guident la machine : la politique (SPD) dit quel trafic protéger, l’autre (SAD) garde les associations actives." },
       { title: "Pourquoi AH et le NAT se contrarient", text: "AH calcule son contrôle sur les adresses IP, que le NAT réécrit. À l’arrivée, le calcul ne tombe plus juste et le paquet est écarté. ESP ne couvre pas l’en-tête extérieur. Mais il n’a pas de ports, dont le NAT a besoin pour partager une adresse : on l’enveloppe alors dans UDP 4500 (NAT-T)." },
       { title: "IKE, de la version 1 à la version 2", text: "IKEv2 établit la première association en quatre messages : IKE_SA_INIT convient des clés, IKE_AUTH prouve les identités. IKEv1 est déprécié depuis 2023 (RFC 9395). L’examen peut encore citer ses deux phases et son mode agressif, qui avec une clé partagée laisse de quoi chercher cette clé hors ligne." },
@@ -57,6 +59,7 @@ export const DETAILS_LIAISONS: Record<string, Details> = {
   },
   "acces-distant": {
     points: [
+      { title: "Traiter l’accès à une application comme un périmètre", text: "Exigez les preuves adaptées au risque et associez l’accès à une ressource identifiée. Vérifiez que la connectivité fournie ne permet pas d’atteindre d’autres services qui n’ont pas été approuvés." },
       { title: "Tunnel partagé : bien poser la question", text: "Le poste touche à la fois Internet et la maison. Un intrus sur le poste a donc un chemin vers l’intérieur, et la navigation échappe au filtrage du siège. En échange, la visioconférence ne fait plus le détour. Un choix courant : tunnel complet par défaut, avec une courte liste de services de confiance en direct." },
       { title: "Le VPN est lui-même une cible", text: "Sa passerelle est exposée jour et nuit, et plusieurs vagues d’intrusions sont passées par une faille de ce type d’équipement. Correctifs en urgence, console d’administration absente d’Internet, comptes inutilisés fermés. Après une faille exploitée, on renouvelle aussi les sessions et les secrets : le correctif seul ne chasse pas l’intrus." },
       { title: "SSH, dans les deux sens de la preuve", text: "Le serveur prouve son identité par sa clé d’hôte. À la première connexion, l’outil demande de comparer une empreinte : répondre « oui » sans regarder ouvre la porte à un homme du milieu. L’administrateur prouve la sienne par une clé, protégée par une phrase secrète ou gardée dans une clé matérielle." },
@@ -82,6 +85,7 @@ export const DETAILS_LIAISONS: Record<string, Details> = {
   },
   "voix-visio": {
     points: [
+      { title: "Surveiller la qualité et les limites d’accès", text: "Vérifiez séparément l’identité des interlocuteurs, les permissions de rejoindre la conférence et la qualité du flux média. Une bonne qualité d’appel ne renseigne pas sur l’identité des participants." },
       { title: "D’où vient la clé de SRTP", text: "Deux méthodes. SDES écrit la clé dans le message SIP : elle n’a de valeur que si SIP circule dans TLS, et chaque serveur du trajet la lit. DTLS-SRTP la négocie directement sur le chemin de la voix. SIP ne transporte alors qu’une empreinte. Le web (WebRTC) impose cette seconde méthode." },
       { title: "Un réseau à part, et une frontière", text: "Le VLAN de voix évite qu’un poste écoute ou sature les appels. Un logiciel de téléphonie sur ordinateur brouille cette séparation : le poste a besoin des deux réseaux. Vers l’opérateur, un contrôleur de session (SBC) termine les appels, cache le plan interne et filtre les messages SIP malformés." },
       { title: "La fraude de nuit", text: "Un accès trouvé, souvent une boîte vocale au code d’usine ou un compte SIP faible, puis des milliers de minutes vers des numéros surtaxés. La facture arrive avant l’alerte. Parades : destinations internationales fermées par défaut, plafond quotidien, transfert vers l’extérieur interdit depuis la messagerie, alerte hors des heures." },
@@ -107,6 +111,7 @@ export const DETAILS_LIAISONS: Record<string, Details> = {
   },
   "courriel-authentifie": {
     points: [
+      { title: "Lire l’alignement et les rapports", text: "Vérifiez que l’identité authentifiée par SPF ou DKIM s’aligne sur le domaine visible selon la politique DMARC. Lisez les rapports agrégés pour repérer les expéditeurs légitimes qui doivent être configurés avant de renforcer l’application." },
       { title: "Aligné, un peu ou tout à fait", text: "En mode souple (relaxed), le réglage par défaut, « news.tamarin.example » est aligné avec « tamarin.example » : c’est la même organisation. En mode strict, les deux noms doivent être identiques. Depuis mai 2026, la norme trouve l’organisation en remontant le DNS (tree walk), et non plus avec une liste publique de suffixes." },
       { title: "Ce qui a changé dans DMARC en 2026", text: "La RFC 9989 remplace la RFC 7489. L’étiquette « pct » disparaît. « t=y » signale un essai : le destinataire applique la consigne d’un cran en dessous. « np » vise les sous-domaines qui n’existent pas. Beaucoup de documents, et sans doute des questions d’examen, décrivent encore l’ancienne version." },
       { title: "Transferts et listes de diffusion", text: "Un transfert change le serveur qui envoie : SPF échoue souvent. Une liste ajoute un pied de page : la signature DKIM ne tient plus. Un message honnête finit alors en échec. La norme déconseille « reject » aux domaines dont les personnes écrivent à des listes. Elle interdit au destinataire de rejeter sur ce seul motif, et constate que beaucoup le font encore." },
@@ -130,6 +135,7 @@ export const DETAILS_LIAISONS: Record<string, Details> = {
   },
   sase: {
     points: [
+      { title: "Vérifier l’application cohérente de la politique", text: "Comparez les protections prévues pour deux utilisateurs qui atteignent le même service depuis des lieux différents. Mesurez aussi la latence et le comportement lors d’une indisponibilité du point de présence." },
       { title: "Le détour que l’on supprime", text: "Ramener tout le trafic au siège avant de le laisser sortir s’appelle le backhaul. Cela avait un sens quand les applications étaient au siège. Avec des suites en ligne, le poste fait deux fois le chemin, et le lien du siège devient un goulot et un point unique de panne." },
       { title: "Le SD-WAN, l’autre moitié", text: "Il relie les agences par plusieurs accès, fibre, 4G, ligne louée, et choisit pour chaque application le chemin qui convient. Les réglages viennent d’une console centrale. Les liens sont en général chiffrés. Mais chiffrer entre deux sites n’est pas filtrer ce qui y passe : c’est le rôle de la partie SSE." },
       { title: "Comment le ZTNA évite d’ouvrir une porte", text: "Dans beaucoup d’offres, un petit connecteur placé près de l’application appelle le service, de l’intérieur vers l’extérieur. Aucun port n’est ouvert depuis Internet, et l’application n’y est pas visible. La personne est vérifiée au point de présence, puis reliée à cette seule application." },
@@ -153,6 +159,7 @@ export const DETAILS_LIAISONS: Record<string, Details> = {
   },
   "connexion-tiers": {
     points: [
+      { title: "Revoir les routes et le contrat ensemble", text: "Vérifiez que les routes et autorisations accordées se limitent aux flux prévus par le contrat. Documentez l’activation, le suivi et le retrait, y compris l’identité de la personne qui peut les déclencher." },
       { title: "ISA et MOU, les deux feuilles", text: "Le MOU (ou MOA) est une déclaration d’intention : but, responsabilités, qui décide. Il n’entre pas dans la technique. L’ISA s’appuie dessus et décrit la liaison : systèmes reliés, données, ports, chiffrement, schéma. Le NIST le dit ainsi depuis longtemps. La valeur juridique de chaque papier se vérifie avec le juriste." },
       { title: "Un partenaire n’est pas un passage", text: "Deux partenaires reliés à la même zone ne doivent pas se voir à travers vous. On n’accepte que les adresses convenues, on n’annonce que les routes utiles, et chaque partenaire a son propre segment. L’initiative de la connexion va dans un seul sens quand c’est possible." },
       { title: "L’opérateur s’arrête à une limite", text: "Le point de démarcation sépare ce qu’il entretient de ce qui est à vous. Notez-le, avec les numéros de lien et d’astreinte. Un MPLS sépare les clients par des étiquettes, mais l’opérateur pourrait lire le trafic : on chiffre par-dessus. Un satellite géostationnaire ajoute environ une demi-seconde à chaque aller-retour, souvent un peu plus." },
