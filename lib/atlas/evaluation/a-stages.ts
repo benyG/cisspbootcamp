@@ -11,6 +11,7 @@ const gone: Look = { hidden: true };
 export const PICTURES: Record<string, Illustration> = {
   "perimetre-test": { kind: "widget", floor: "evaluation-a", name: "perimetre", title: "Cochez les cibles, voyez qui doit dire oui" },
   "analyse-vulnerabilites": { kind: "widget", floor: "evaluation-a", name: "alarmes", title: "Réglez le scanner, comptez ses erreurs" },
+  "attack-red-team": { kind: "widget", floor: "evaluation-a", name: "attaque", title: "Suivez l’attaque, sur la carte et sur les machines" },
   "revue-journaux": { kind: "widget", floor: "evaluation-a", name: "journal", title: "Remettez la nuit dans l’ordre" },
   "transactions-synthetiques": { kind: "widget", floor: "evaluation-a", name: "robot", title: "Choisissez une panne, voyez qui la remarque" },
   "couverture-tests": { kind: "widget", floor: "evaluation-a", name: "couverture", title: "Cochez des essais, colorez le programme" },

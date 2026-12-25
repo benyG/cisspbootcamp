@@ -3,6 +3,7 @@
 import { type ReactNode, useState } from "react";
 
 import { AMBER, CORAL, GREEN, INK, INK2, PALE, SOFT, STEEL, WHITE } from "../person";
+import { AttackMap } from "./evaluation-a-attack-map";
 import { Bars, Box, Check, Choice, Read, Slider } from "./kit";
 
 const RED = "#a83f29";
@@ -292,6 +293,6 @@ function Portes() {
   );
 }
 
-const WIDGETS: Record<string, () => ReactNode> = { perimetre: Perimetre, alarmes: Alarmes, journal: Journal, robot: Robot, couverture: Couverture, portes: Portes };
+const WIDGETS: Record<string, () => ReactNode> = { attaque: AttackMap, perimetre: Perimetre, alarmes: Alarmes, journal: Journal, robot: Robot, couverture: Couverture, portes: Portes };
 
 export default function Widgets({ name }: { name: string }) { const One = WIDGETS[name]; return One ? <One /> : null; }
