@@ -7,7 +7,7 @@ Mandat du 19/12/2026. Code : `lib/publishing/spg-diagnostic.ts`. Écran : **Admi
 Le test lit la SPG depuis l'application en production. Il ne publie rien et ne lève aucun arrêt. Il vérifie :
 
 1. `SPG_URL` (l'adresse API des produits, pas la console) et la présence de `SPG_TOKEN`, sans jamais afficher le jeton ;
-2. la politique et les campagnes (`SPG_POLICY_ID`, `SPG_POLICY_VERSION`, `SPG_CAMPAIGNS`) ;
+2. pour **cissp** et pour **ia**, la règle en vigueur et la campagne ouverte, lues dans EBOS ;
 3. la présence de `SPG_MEDIA_TOKEN_SHA256` ;
 4. l'appel authentifié `GET /v1/accounts`, avec une réponse conforme au contrat épinglé (sinon « hors contrat ») ;
 5. pour **cissp** et pour **ia** séparément, les comptes qui les autorisent, avec leur réseau, leur mode et leurs formats ;
@@ -32,7 +32,7 @@ Le brouillon s'appelle `pub-formations-raccordement-<marque>-<AAAAMMJJ>`. Un nou
 
 ## Ce que Ben fait
 
-Mettre dans Vercel les valeurs remises par EBOS : `SPG_URL`, `SPG_TOKEN` (par le gestionnaire de secrets), `SPG_POLICY_ID`, `SPG_POLICY_VERSION`, `SPG_CAMPAIGNS` et `SPG_MEDIA_TOKEN_SHA256`. Ensuite, cliquer **Tester le raccordement**, puis **Déposer un brouillon de test par marque**.
+Mettre dans Vercel les valeurs remises par EBOS : `SPG_URL`, `SPG_TOKEN` (par le gestionnaire de secrets) et `SPG_MEDIA_TOKEN_SHA256`. La règle et les campagnes se règlent dans la console d'EBOS : rien à recopier. Si une marque a plusieurs campagnes ouvertes, en fermer une dans la console, ou nommer la bonne dans `SPG_CAMPAIGNS`. Ensuite, cliquer **Tester le raccordement**, puis **Déposer un brouillon de test par marque**.
 
 ## Tests
 

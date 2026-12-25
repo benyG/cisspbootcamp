@@ -1,3 +1,4 @@
+import { isBuiltinBrand } from "@/lib/brand-kit/builtin";
 import { prisma } from "@/lib/db";
 
 import { stoppedConnector } from "./connectors";
@@ -21,6 +22,10 @@ import { spgClient } from "./spg";
  * Facebook and Instagram; each brand on its own accounts). The decision is
  * then read from the registry like any other; an account still unknown is
  * refused.
+ *
+ * Another product's brand never goes out from here, whatever account is
+ * connected (direction 19/12): its product publishes through EBOS. A second
+ * way out would publish the same content twice.
  */
 type AccountRow = { ref: string; network: string; owner: string; mode: string; present: boolean; grants: { brandId: string; state: string }[] };
 
@@ -29,6 +34,7 @@ const readAccount = (ref: string): Promise<AccountRow | null> => prisma.publishi
 export async function publishingRoute(input: { network: PublishingNetwork; brandId: string }): Promise<Route & { ref: string; message: string | null }> {
   let ref = accountRefFor({ ...input, ownInstagram: false });
   const out = (route: Route) => ({ ...route, ref, message: route.route === "local" ? null : route.route === "refused" ? refusalMessage(input.network, ref, route.why) : `Confiée à la SPG (${ref}) : pas de publication locale.` });
+  if (!isBuiltinBrand(input.brandId)) return out({ route: "refused", why: "Cette marque publie par EBOS : son produit y envoie la publication." });
   try {
     const ownInstagram = input.network === "instagram" ? Boolean(await prisma.socialConnection.findUnique({ where: { brandId_network: { brandId: input.brandId, network: "instagram" } }, select: { id: true } })) : false;
     ref = accountRefFor({ ...input, ownInstagram });

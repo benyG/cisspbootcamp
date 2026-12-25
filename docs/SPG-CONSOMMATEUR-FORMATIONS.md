@@ -91,10 +91,13 @@ Ces connecteurs n'ont **aucune publication réelle observée sur 90 jours** (aud
   3. autorisation par la direction dans la SPG.
 - Le post garde la mission (`marketing_posts.spg_mission_id`). Il est noté publié quand la SPG le dit, ou en échec explicite.
 - **Médias (M1)** : `GET /api/spg/media?ref=formations:animation/<id>[/carousel]` ou `formations:image/<id>`. Ils ne sont servis qu'avec le jeton de lecture de la SPG, comparé à son empreinte `SPG_MEDIA_TOKEN_SHA256`. Le point de service est à déclarer par EBOS dans `media_sources`.
-- **Configuration de la direction** : `SPG_POLICY_ID`, `SPG_POLICY_VERSION`, `SPG_CAMPAIGNS` (une campagne par marque). Sans elle, ou sans `SPG_URL` et `SPG_TOKEN`, rien ne part, et la raison est notée sur le post.
+- **Règle et campagne** : lues dans EBOS avant chaque envoi (`GET /v1/publishing-context`). Rien à recopier dans Vercel. `SPG_CAMPAIGNS` ne sert qu'à choisir quand une marque a plusieurs campagnes ouvertes. Sans campagne ouverte, ou sans `SPG_URL` et `SPG_TOKEN`, rien ne part, et la raison est notée sur le post.
+- **EBOS ne répond pas à un envoi** : le post, ou la vidéo, n'est pas noté en échec. L'application suit la mission et regarde au passage suivant si EBOS l'a reçue. Si oui, elle attend l'autorisation comme d'habitude. Sinon, le post dit « EBOS n'a pas reçu cette publication » et se reprogramme ; une vidéo est renvoyée d'elle-même, sous la même mission, donc jamais en double.
 - Les vidéos publiées directement par le studio (YouTube, TikTok) sur un compte confié à la SPG restent refusées. Elles passent par un post programmé.
 
 ### Point à régler avec EBOS
+
+Réglé : EBOS sert la règle et les campagnes au produit (`GET /v1/publishing-context`), et l'application les lit. Ce qui suit est gardé pour mémoire.
 
 Pour la soumission, la SPG exige que la mission cite **sa** politique (`policy_id` et `version`, contrôle `policy_mismatch`) et une campagne de **son** registre (`unknown_campaign`). Le rôle `product` ne peut lire ni l'une ni l'autre : seules les routes `/v1/admin` les exposent. Le client attend donc ces valeurs de la direction, comme données de configuration. L'alternative serait qu'EBOS les expose en lecture au rôle `product`, par exemple dans `GET /v1/accounts` ou dans une route `GET /v1/policy`. Cette décision revient à EBOS.
 
@@ -121,7 +124,7 @@ Demande de Ben : vérifier en grandeur nature que la publication par la SPG (Buf
 | Vidéo | Ce que fait le studio | Qui publie |
 |---|---|---|
 | CISSP Bootcamp ou Bâtisseur IA (marques de Formations) | Après la validation de Ben (`content_video_publish`), chaque réseau qui n'a pas de compte local pour la marque, ou dont le compte est confié à la SPG, devient **une mission par réseau** (`pub-formations-anim-<id>-<réseau>` ou `pub-formations-long-<id>-<réseau>`). Chaque mission a le texte de son réseau, porte la vidéo par sa référence et son empreinte (`formations:animation/<id>` ou `formations:long/<id>`), et elle est validée avec `formations:video/…/validated`. | La SPG, après l'autorisation de la direction dans sa console |
-| ExamBoot, CTF Factory (autres marques) | **Jamais soumise d'ici** : la SPG ne prend une mission que du produit propriétaire de la marque émettrice. Le studio **déclare** la vidéo (`POST /v1/productions`, bouton « Déclarer à la SPG » ou demande `content_spg_declare` validée par Ben). | Le produit de la marque, qui cite la vidéo dans sa mission, puis la SPG, après l'autorisation de la direction |
+| ExamBoot, CTF Factory (autres marques) | **Jamais soumise d'ici** : la SPG ne prend une mission que du produit propriétaire de la marque émettrice. Le studio **déclare** la vidéo (`POST /v1/productions`, d'elle-même dès que Ben valide la livraison ou la publication de la vidéo. Si EBOS ne répond pas, nouvel essai automatique toutes les 6 heures pour une vidéo livrée. Le bouton « Déclarer à la SPG » et la demande `content_spg_declare` restent utilisables). **Le studio ne publie jamais lui-même pour ces marques**, même si un de leurs comptes est encore relié dans Admin › Marques. | Le produit de la marque, qui cite la vidéo dans sa mission, puis la SPG, après l'autorisation de la direction |
 
 - **Suivi** : la tâche de publication (cron) relit les missions en attente. Un réseau devient « publié », avec son adresse, quand la SPG le dit, ou « échec » avec sa raison. Il n'est jamais confié une seconde fois.
 - **Envoi relancé dans EBOS** : la direction peut y relancer un envoi refusé par un réseau. Rien n'est à faire ici.
@@ -146,7 +149,7 @@ Demande de Ben : vérifier en grandeur nature que la publication par la SPG (Buf
 
 Prérequis côté SPG pour le test :
 1. Un compte par réseau qui autorise la marque et le format `short_video`.
-2. Une campagne de la marque dans `SPG_CAMPAIGNS`.
+2. Une campagne de la marque ouverte dans EBOS.
 3. Le compte TikTok pilote doit avoir ses marques. ExamBoot_TikTok reste suspendu.
 
 ## 8. Retrait des fichiers publiés

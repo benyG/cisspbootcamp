@@ -109,6 +109,8 @@ export default async function BrandsPage({ searchParams }: { searchParams: Promi
                         <span>{NETWORK_LABEL[n]} : {c ? c.account : "non connecté"}</span>
                         {c && !c.shared ? (
                           <form action={disconnectNetworkAction}><input type="hidden" name="brand" value={b.brandId} /><input type="hidden" name="network" value={n} /><SubmitButton className="rounded-lg border border-line px-3 py-1 text-xs font-semibold">Déconnecter</SubmitButton></form>
+                        ) : !isBuiltinBrand(b.brandId) ? (
+                          <span className="text-xs text-muted">(publie par EBOS : compte à relier dans sa console)</span>
                         ) : networkConfigured(n) ? (
                           <form action={connectNetworkAction}><input type="hidden" name="brand" value={b.brandId} /><input type="hidden" name="network" value={n} /><SubmitButton className="rounded-lg bg-ink px-3 py-1 text-xs font-semibold text-white">{c ? "Connecter un compte propre" : "Connecter"}</SubmitButton></form>
                         ) : (

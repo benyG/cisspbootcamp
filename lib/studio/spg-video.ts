@@ -1,5 +1,5 @@
 import type { Network } from "@/lib/brands/charter";
-import { type MissionDraft, type PublicationMission, type SpgAccount, type SpgClient, type SpgFormat, SpgError, buildPublicationMission } from "@/lib/publishing/spg";
+import { type MissionDraft, type PublicationMission, type SpgAccount, type SpgClient, type SpgFormat, SpgError, buildPublicationMission, maybeHeld } from "@/lib/publishing/spg";
 import { SPG_RELAUNCH_DAYS, type SpgPostConfig, pickSpgAccount, postOutcome } from "@/lib/publishing/spg-post";
 
 import type { NetworkResult, Publication } from "./publication";
@@ -80,9 +80,14 @@ export async function handVideoToSpg(client: SpgClient, accounts: SpgAccount[], 
     if (held.status === "awaiting_review" || held.status === "draft") await client.validate(held.mission_id, held.content_sha256, videoDecisionRef(input.target));
     return { network: input.network, ok: false, spg: { missionId: held.mission_id, pending: true }, error: `Confiée à la SPG (${account.account.account_id}) : publiée quand la direction l'autorise.` };
   } catch (e) {
+    // The SPG may hold it all the same: followed, never sent another way.
+    if (maybeHeld(e)) return { network: input.network, ok: false, spg: { missionId: videoMissionId(input.target, input.network), pending: true, unansweredAt: input.now.toISOString() }, error: "Envoyée à EBOS, qui n'a pas répondu : vérification au prochain passage." };
     return spgFailure(input.network, e);
   }
 }
+
+/** A submission without an answer is given this long to appear at the SPG before it is said lost. */
+const UNANSWERED_GRACE_MS = 10 * 60_000;
 
 /**
  * Whether the SPG is still asked about this network: while it is pending,
@@ -99,11 +104,21 @@ export function spgFollowed(r: NetworkResult, publicationAt: string | undefined,
 /**
  * The result of a network handed to the SPG, once the SPG has answered:
  * published, failed, pending again when a failed one was relaunched there,
- * or unchanged. Only reads: nothing is submitted.
+ * or unchanged. A submission without an answer that the SPG does not hold
+ * went nowhere: a plain failure, which the publication run may send again.
+ * Only reads: nothing is submitted.
  */
 export async function followSpgResult(client: SpgClient, r: NetworkResult, now: Date): Promise<NetworkResult> {
   if (!r.spg || r.ok) return r;
-  const [mission, results] = await Promise.all([client.mission(r.spg.missionId), client.results(r.spg.missionId)]);
+  let answer: [Awaited<ReturnType<SpgClient["mission"]>>, Awaited<ReturnType<SpgClient["results"]>>];
+  try {
+    answer = await Promise.all([client.mission(r.spg.missionId), client.results(r.spg.missionId)]);
+  } catch (e) {
+    if (!r.spg.unansweredAt || !(e instanceof SpgError) || e.status !== 404) throw e;
+    if (now.getTime() - Date.parse(r.spg.unansweredAt) < UNANSWERED_GRACE_MS) return r;
+    return { network: r.network, ok: false, error: "EBOS n'a pas reçu cette vidéo : rien n'est parti." };
+  }
+  const [mission, results] = answer;
   const outcome = postOutcome(results, mission.status);
   if (outcome.state === "pending") return r.spg.pending ? r : { network: r.network, ok: false, error: "Relancée dans EBOS : envoi en cours par la SPG.", spg: { missionId: r.spg.missionId, pending: true } };
   if (outcome.state === "published") {

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 import { after } from "next/server";
 
-import { isBuiltinBrand } from "@/lib/brand-kit/builtin";
+import { BUILTIN_BRAND_IDS, isBuiltinBrand } from "@/lib/brand-kit/builtin";
 
 import type { Network } from "@/lib/brands/charter";
 import { prisma } from "@/lib/db";
@@ -17,7 +17,7 @@ import { readBytes } from "@/lib/minimax";
 import { publishingRoute } from "@/lib/publishing/gate";
 import { type SpgAccount, spgClient } from "@/lib/publishing/spg";
 import { MAX_PUBLICATION_ATTEMPTS, noteHandover } from "@/lib/publishing/spg-media-server";
-import { spgPostConfig } from "@/lib/publishing/spg-post";
+import { type SpgPostConfig, readSpgConfig } from "@/lib/publishing/spg-post";
 
 import { followSpgResult, handVideoToSpg, spgFollowed, videoAssetRef } from "./spg-video";
 
@@ -54,7 +54,8 @@ export async function publishVideo(target: Target, now = new Date()): Promise<{ 
   }
   if (!(await claimPublication(target, p, { ...p, state: "validated", at: now.toISOString() }))) return { ok: false, error: "Cette vidéo vient d'être validée." };
   defer(() => deliverPublication(target));
-  return { ok: true, message: `Vidéo validée : publication en cours sur ${p.networks.join(", ")}.` };
+  const brandId = await brandIdOf(target);
+  return { ok: true, message: isBuiltinBrand(brandId) ? `Vidéo validée : publication en cours sur ${p.networks.join(", ")}.` : `Vidéo validée : remise à EBOS, où ${brandId} la publie.` };
 }
 
 async function mp4Of(target: Target): Promise<string | null> {
@@ -97,10 +98,12 @@ export async function deliverPublication(target: Target, now = new Date()): Prom
   if (!(await claimPublication(target, p, current))) return publicationOf(target);
   const pathname = await mp4Of(target);
   const brandId = await brandIdOf(target);
+  if (!isBuiltinBrand(brandId)) return handToBrand(target, current, { brandId, carried, todo }, now);
   const connected = (await brandConnections(brandId).catch(() => [])).map((c) => c.network);
   const spg = spgClient();
   let spgAccounts: SpgAccount[] | null = null;
   let mediaSha: string | null = null;
+  let spgConfig: SpgPostConfig | null = null;
   const fresh: NetworkResult[] = [];
   for (const n of todo) {
     let r: NetworkResult;
@@ -109,12 +112,13 @@ export async function deliverPublication(target: Target, now = new Date()): Prom
     // The SPG serves the network when the account is confié to it, or when the brand has no local account there.
     const viaSpg = Boolean(spg) && gate !== null && (gate.route === "delegated" || !connected.includes(n));
     if (!pathname) r = { network: n, ok: false, error: "MP4 introuvable." };
-    else if (viaSpg && !isBuiltinBrand(brandId)) r = { network: n, ok: false, error: `${brandId} n'est pas une marque de Formations : la SPG ne prend sa publication que du produit qui la possède. Déclarez la vidéo à la SPG (page de la vidéo) pour que ce produit la publie.` };
     else if (viaSpg) {
-      const config = spgPostConfig(process.env);
       try {
-        if (!config.ok) throw new Error(config.error);
-        const spgConfig = config.config;
+        if (!spgConfig) {
+          const config = await readSpgConfig(spg!, brandId, now);
+          if (!config.ok) throw new Error(config.error);
+          spgConfig = config.config;
+        }
         spgAccounts ??= await spg!.accounts();
         if (!mediaSha) {
           const bytes = await readBytes(pathname);
@@ -146,6 +150,25 @@ export async function deliverPublication(target: Target, now = new Date()): Prom
   return next;
 }
 
+/**
+ * A validated video of another product's brand (ExamBoot, CTF Factory) has
+ * one way out, EBOS (direction 19/12): it is declared there and that product
+ * publishes it. Never on a network from here, even with an account of the
+ * brand connected: the same video would go out twice. One the studio had
+ * already sent somewhere is not declared by itself, for the same reason.
+ */
+async function handToBrand(target: Target, current: Publication, run: { brandId: string; carried: NetworkResult[]; todo: Network[] }, now: Date): Promise<Publication> {
+  const already = run.carried.some((r) => r.ok || r.uncertain);
+  const declared = already ? { ok: false as const, error: "elle est peut-être déjà partie d'ici sur un réseau. Pour la remettre quand même, « Déclarer à la SPG » sur sa page." } : await declareVideoToSpg(target, now);
+  const note = declared.ok ? `Remise à EBOS : c'est ${run.brandId} qui la publie.` : `Pas encore remise à EBOS : ${declared.error}`;
+  const fresh: NetworkResult[] = run.todo.map((network) => ({ network, ok: false, error: note.slice(0, 300) }));
+  const out = publicationOutcome(current.networks, run.carried, fresh);
+  const next: Publication = { ...current, state: declared.ok ? "handed" : out.state, results: out.results, inflight: null, at: now.toISOString(), attempts: (current.attempts ?? 0) + 1 };
+  await savePublication(target, next);
+  if (!declared.ok) await reportIntegrationError("motion_render", new Error(note)).catch(() => undefined);
+  return next;
+}
+
 /** The cron: validated videos not yet sent, runs cut half way, and failed networks (three tries at most). */
 export async function publishValidatedVideos(now = new Date()): Promise<number> {
   const states = ["validated", "publishing", "partial", "failed"];
@@ -160,7 +183,36 @@ export async function publishValidatedVideos(now = new Date()): Promise<number> 
     const after_ = await deliverPublication(t, now).catch(() => null);
     if (after_ && after_ !== before && after_.state !== before?.state) done++;
   }
+  await declareDeliveredVideos(now).catch((e: unknown) => console.error("[spg] déclaration", e instanceof Error ? e.message : e));
   return done + (await syncSpgVideos(now).catch(() => 0));
+}
+
+const DECLARED = "spg_production_declared";
+const DECLARE_FAILED = "spg_production_declare_failed";
+/** A failed declaration is tried again by the cron after this: each try reads the whole file. */
+const DECLARE_RETRY_HOURS = 6;
+
+/**
+ * Videos delivered to another brand that EBOS does not know yet: the
+ * declaration failed when Ben validated the delivery, or the delivery is
+ * older than the automatic declaration. Two per pass. Returns how many were declared.
+ */
+export async function declareDeliveredVideos(now = new Date()): Promise<number> {
+  if (!spgClient()) return 0;
+  const logs = await prisma.actionLog.findMany({
+    where: { OR: [{ type: DECLARED }, { type: DECLARE_FAILED, createdAt: { gte: new Date(now.getTime() - DECLARE_RETRY_HOURS * 3_600_000) } }] },
+    select: { payload: true },
+  });
+  const settled = [...new Set(logs.flatMap((l) => { const n = (l.payload as { animationId?: unknown } | null)?.animationId; return typeof n === "number" ? [n] : []; }))];
+  const rows = await prisma.productionMission.findMany({
+    where: { status: "delivered", targetBrand: { notIn: [...BUILTIN_BRAND_IDS] }, animation: { is: { id: { notIn: settled }, status: "ready", blobPathname: { not: null } } } },
+    orderBy: { id: "asc" },
+    select: { animationId: true },
+    take: 2,
+  });
+  let done = 0;
+  for (const r of rows) if (r.animationId && (await declareVideoToSpg({ animationId: r.animationId }, now)).ok) done++;
+  return done;
 }
 
 /**
@@ -200,8 +252,8 @@ export async function syncSpgVideos(now = new Date()): Promise<number> {
  * A video made for another brand (ExamBoot, CTF Factory), declared to the
  * SPG by reference and fingerprint (POST /v1/productions): that brand's own
  * product cites it in its publication mission; the direction authorises it.
- * Nothing is published from here. Ben's gesture (admin) or his validation of
- * the request an agent prepared (content_spg_declare).
+ * Nothing is published from here. Done when Ben validates the delivery or
+ * the publication of the video, or by his gesture (admin, content_spg_declare).
  */
 export async function declareVideoToSpg(target: Target, now = new Date()): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
   const client = spgClient();
@@ -231,9 +283,11 @@ export async function declareVideoToSpg(target: Target, now = new Date()): Promi
       production_mission_id: mission?.missionId && /^[a-z0-9][a-z0-9-]{2,63}$/.test(mission.missionId) ? mission.missionId : null,
       view_url: /^https:\/\/[a-z0-9.-]+\/[A-Za-z0-9._/-]*$/.test(view) ? view : null,
     });
-    await prisma.actionLog.create({ data: { type: "spg_production_declared", payload: { ...target, brand: brandId, assetRef: declared.asset_ref, sha256: sha, at: now.toISOString() } } }).catch(() => undefined);
+    await prisma.actionLog.create({ data: { type: DECLARED, payload: { ...target, brand: brandId, assetRef: declared.asset_ref, sha256: sha, at: now.toISOString() } } }).catch(() => undefined);
     return { ok: true, message: `Vidéo déclarée à la SPG pour ${brandId} (${declared.asset_ref}) : ce produit peut maintenant la citer dans sa mission de publication.` };
   } catch (e) {
-    return { ok: false, error: (e instanceof Error ? e.message : "SPG injoignable.").slice(0, 300) };
+    const reason = (e instanceof Error ? e.message : "SPG injoignable.").slice(0, 300);
+    await prisma.actionLog.create({ data: { type: DECLARE_FAILED, payload: { ...target, brand: brandId, reason } } }).catch(() => undefined);
+    return { ok: false, error: reason };
   }
 }

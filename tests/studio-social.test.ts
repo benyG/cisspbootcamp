@@ -36,7 +36,7 @@ vi.mock("@/lib/studio/publication-server", () => ({
     return true;
   }),
   missionBound: vi.fn(async (t: { animationId?: number }) => t.animationId === 99),
-  brandIdOf: vi.fn(async () => "ctffactory"),
+  brandIdOf: vi.fn(async () => "ia"),
 }));
 vi.mock("@/lib/social/server", () => ({
   SocialError: class SocialError extends Error {
@@ -102,7 +102,7 @@ describe("validation = publication", () => {
     const r = await publishVideo({ animationId: 7 });
     expect(r.ok).toBe(true);
     await vi.waitFor(() => expect(store.publication?.state).toBe("partial"));
-    expect(social.youtube).toHaveBeenCalledWith(expect.objectContaining({ brandId: "ctffactory", pathname: "motion/7.mp4", title: "Titre", tags: ["cyber"] }));
+    expect(social.youtube).toHaveBeenCalledWith(expect.objectContaining({ brandId: "ia", pathname: "motion/7.mp4", title: "Titre", tags: ["cyber"] }));
     expect(store.publication?.results).toEqual([
       { network: "youtube", ok: true, id: "yt1", url: "https://youtu.be/yt1" },
       { network: "tiktok", ok: true, id: "tk1" },
@@ -149,7 +149,7 @@ describe("the publishing port before each network (step 2)", () => {
     social.connected = ["youtube", "tiktok"];
     social.youtube.mockReset().mockResolvedValue({ id: "yt1", url: "https://youtu.be/yt1" });
     social.tiktok.mockReset();
-    store.account = { ref: "tiktok:ctffactory", network: "tiktok", owner: "ctffactory", mode: "disabled", present: true, grants: [] };
+    store.account = { ref: "tiktok:ia", network: "tiktok", owner: "ia", mode: "disabled", present: true, grants: [] };
     const { deliverPublication } = await import("@/lib/studio/publish-server");
     store.publication = { state: "validated", at: "2026-12-16T10:00:00.000Z", by: "admin", networks: ["youtube", "tiktok"], final, texts: { youtube: { title: "Titre", description: "D" }, instagram: { caption: "L" }, tiktok: { caption: "C" }, hashtags: [] } };
     await deliverPublication({ animationId: 7 });
@@ -171,7 +171,7 @@ describe("the publishing port before each network (step 2)", () => {
     expect(social.tiktok).not.toHaveBeenCalled();
     expect(store.publication?.results?.find((r) => r.network === "tiktok")).toMatchObject({ ok: false, error: expect.stringContaining("arrêté") });
     social.youtube.mockReset();
-    store.account = { ref: "youtube:ctffactory", network: "youtube", owner: "ctffactory", mode: "delegated", present: true, grants: [] };
+    store.account = { ref: "youtube:ia", network: "youtube", owner: "ia", mode: "delegated", present: true, grants: [] };
     store.publication = { ...store.publication!, state: "validated", networks: ["youtube"], results: [], at: "2026-12-16T11:00:00.000Z" };
     await deliverPublication({ animationId: 7 });
     store.account = null;

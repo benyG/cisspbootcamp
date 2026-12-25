@@ -57,6 +57,14 @@ describe("SPG : tester le raccordement", () => {
     expect(later.steps.find((s) => s.name.startsWith("Route"))).toMatchObject({ ok: false });
   });
 
+  it("lit la règle et la campagne de chaque marque dans EBOS, sans réglage dans Vercel", async () => {
+    const context = { policy: { policy_id: "pol-ebos", version: "2.0.0" }, campaigns: [{ campaign_id: "cmp-cissp-ebos", issuing_brand: "cissp", label: "CISSP", starts_on: "2026-12-18", ends_on: null }] };
+    const d = await diagnoseSpg({ now: NOW, env: { ...ENV, SPG_POLICY_ID: undefined, SPG_POLICY_VERSION: undefined, SPG_CAMPAIGNS: undefined }, client: simulatedSpg(ACCOUNTS, {}, { context }), probeMedia: async () => 401 });
+    const step = (brand: string) => d.steps.find((s) => s.name.startsWith(`Règle et campagne de ${brand}`));
+    expect(step("cissp")).toMatchObject({ ok: true, detail: expect.stringContaining("cmp-cissp-ebos") });
+    expect(step("ia")).toMatchObject({ ok: false, detail: expect.stringContaining("Aucune campagne ia") });
+  });
+
   it("signale une marque étrangère listée pour ce produit", () => {
     expect(coverageOf([...ACCOUNTS, { ...ACCOUNTS[0]!, account_id: "acc-x", brands: [{ brand_id: "examboot", formats: ["text"] }] }]).foreignBrands).toEqual(["examboot"]);
   });

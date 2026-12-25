@@ -64,6 +64,9 @@ const requests = vi.hoisted(() => ({ createRequest: vi.fn(async () => ({ id: 501
 const brands = vi.hoisted(() => ({ charterBySha: vi.fn(async () => null as unknown), recordMissionCharter: vi.fn(async () => undefined), brandFacts: vi.fn(async () => []), charterByVersionId: vi.fn(async () => null) }));
 vi.mock("@/lib/brands/server", () => brands);
 vi.mock("@/lib/mcp/requests", () => requests);
+const spg = vi.hoisted(() => ({ client: null as unknown, declareVideoToSpg: vi.fn(async (): Promise<{ ok: true; message: string } | { ok: false; error: string }> => ({ ok: true, message: "" })) }));
+vi.mock("@/lib/publishing/spg", async (orig) => ({ ...(await orig<typeof import("@/lib/publishing/spg")>()), spgClient: () => spg.client }));
+vi.mock("@/lib/studio/publish-server", () => ({ declareVideoToSpg: spg.declareVideoToSpg }));
 
 import { checkMission, deliverMission, getMission, missionContentSha256, onExternalAnimationEdited, onMissionRendered, receiveMission, renderMission } from "@/lib/production/server";
 
@@ -247,6 +250,25 @@ describe("validation and delivery", () => {
     expect(JSON.stringify(delivered.mission)).not.toContain("marketing/animations");
     // Terminal: never delivered twice.
     expect(await deliverMission({ missionId: MID, animationId: animation.id as number, pathname: "marketing/animations/70-b.mp4" })).toMatchObject({ ok: false });
+  });
+
+  it("declares the video to EBOS once delivered; a declaration that fails never holds the delivery back", async () => {
+    spg.client = {};
+    for (const answer of [{ ok: true as const, message: "" }, { ok: false as const, error: "SPG injoignable" }]) {
+      store.missions.length = 0;
+      store.animations.length = 0;
+      spg.declareVideoToSpg.mockReset().mockResolvedValue(answer);
+      await receive();
+      const animation = store.animations[0]!;
+      Object.assign(animation, { status: "ready", blobPathname: "marketing/animations/70-a.mp4" });
+      await onMissionRendered(animation.id as number, "marketing/animations/70-a.mp4", now);
+      expect(spg.declareVideoToSpg).not.toHaveBeenCalled();
+      const r = await deliverMission({ missionId: MID, animationId: animation.id as number, pathname: "marketing/animations/70-a.mp4" });
+      expect(r).toMatchObject({ ok: true, message: expect.stringContaining(answer.ok ? "Déclarée à EBOS" : "Pas encore déclarée à EBOS (SPG injoignable)") });
+      expect(spg.declareVideoToSpg).toHaveBeenCalledWith({ animationId: animation.id });
+      expect(store.missions[0]!.status).toBe("delivered");
+    }
+    spg.client = null;
   });
 
   it("stays requested, with the reason, when the validation request cannot be created", async () => {

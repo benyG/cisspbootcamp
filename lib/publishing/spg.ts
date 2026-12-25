@@ -282,9 +282,25 @@ export class SpgError extends Error {
   }
 }
 
+/**
+ * Whether a submission that failed this way may have been taken all the
+ * same: no answer (network, delay), a server error, or a success whose
+ * answer could not be read. A refusal (4xx) is sure: the SPG holds nothing.
+ */
+export const maybeHeld = (e: unknown): boolean => e instanceof SpgError && (e.status === 0 || e.status >= 500 || (e.status >= 200 && e.status < 300));
+
+/** GET /v1/publishing-context: the policy in force and the campaigns of this product's brands, to cite in a mission. */
+export const publishingContextSchema = z.object({
+  policy: z.object({ policy_id: z.string(), version: z.string() }),
+  campaigns: z.array(z.object({ campaign_id: z.string(), issuing_brand: z.string(), label: z.string(), starts_on: z.string(), ends_on: z.string().nullable() })),
+});
+export type PublishingContext = z.infer<typeof publishingContextSchema>;
+
 export interface SpgClient {
   /** GET /v1/accounts: the delegated accounts the SPG lists for this product, with the brands and formats it authorises. */
   accounts(): Promise<SpgAccount[]>;
+  /** GET /v1/publishing-context: the policy and the campaigns a mission cites. */
+  publishingContext(): Promise<PublishingContext>;
   /** POST /v1/missions: submits a draft or a mission awaiting review; the same content twice is accepted once. */
   submit(mission: PublicationMission): Promise<PublicationMission>;
   /** GET /v1/missions/{id}: the mission as the SPG holds it (routes resolved, status). */
@@ -356,6 +372,7 @@ export function httpSpgClient(options: { baseUrl: string; token: string; fetchIm
 
   return {
     accounts: () => call("GET", "/v1/accounts", z.array(spgAccountSchema)),
+    publishingContext: () => call("GET", "/v1/publishing-context", publishingContextSchema),
     async submit(m) {
       const problems = missionFingerprintProblems(m);
       if (problems.length) throw new Error(problems.join(" "));
@@ -401,7 +418,7 @@ export function spgClient(env: Record<string, string | undefined> = process.env)
  * account, recomputes the fingerprints, accepts the same content twice
  * (idempotent) and refuses a changed content under the same mission id.
  */
-export function simulatedSpg(accounts: SpgAccount[], routes: Record<string, PublicationMission["targets"][number]["route"]> = {}, opts: { brands?: string[] } = {}): SpgClient & { held: Map<string, PublicationMission>; productions: Map<string, SpgProduction> } {
+export function simulatedSpg(accounts: SpgAccount[], routes: Record<string, PublicationMission["targets"][number]["route"]> = {}, opts: { brands?: string[]; context?: PublishingContext } = {}): SpgClient & { held: Map<string, PublicationMission>; productions: Map<string, SpgProduction> } {
   const held = new Map<string, PublicationMission>();
   const productions = new Map<string, SpgProduction>();
   // The brands this product owns at the SPG: a mission is submitted only for one of them (service.submit).
@@ -416,6 +433,11 @@ export function simulatedSpg(accounts: SpgAccount[], routes: Record<string, Publ
     productions,
     async accounts() {
       return accounts;
+    },
+    async publishingContext() {
+      // As an SPG older than this route, unless the test gives a context.
+      if (!opts.context) throw new SpgError(404, "introuvable");
+      return opts.context;
     },
     async submit(input) {
       const m = publicationMissionSchema.parse(structuredClone(input));
