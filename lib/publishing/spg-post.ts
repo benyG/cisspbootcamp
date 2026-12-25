@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 
 import { z } from "zod";
 
-import { type MissionDraft, type PublicationMission, type SpgAccount, type SpgClient, type SpgFormat, type SpgNetwork, buildPublicationMission } from "./spg";
+import { type MissionDraft, type PublicationMission, type SpgAccount, type PublishingContext, type SpgClient, SpgError, type SpgFormat, type SpgNetwork, buildPublicationMission, maybeHeld } from "./spg";
 
 /**
  * A scheduled post whose account the SPG serves (delegated or hybrid route,
@@ -15,7 +15,7 @@ import { type MissionDraft, type PublicationMission, type SpgAccount, type SpgCl
  * signed link. Pure helpers here; the server side is in lib/marketing/schedule.ts.
  */
 
-/** What the SPG needs and this product cannot read from it (docs/SPG-CONSOMMATEUR-FORMATIONS.md §5): given by the direction. */
+/** Optional: used with an SPG that does not serve its publishing context, and to choose among several open campaigns of a brand. */
 const configSchema = z.object({
   SPG_POLICY_ID: z.string().regex(/^pol-[a-z0-9][a-z0-9-]{1,60}$/),
   SPG_POLICY_VERSION: z.string().regex(/^\d+\.\d+\.\d+$/),
@@ -31,11 +31,37 @@ const configSchema = z.object({
 });
 export type SpgPostConfig = { policy: { id: string; version: string }; campaigns: Record<string, string> };
 
-/** The direction's SPG settings, or why they are missing (nothing is submitted without them). Pure. */
+/** These settings, or why they are missing. Pure. */
 export function spgPostConfig(env: Record<string, string | undefined>): { ok: true; config: SpgPostConfig } | { ok: false; error: string } {
   const parsed = configSchema.safeParse(env);
   if (!parsed.success) return { ok: false, error: "SPG non configurée pour les posts : SPG_POLICY_ID, SPG_POLICY_VERSION et SPG_CAMPAIGNS (données par la direction) manquent ou sont invalides." };
   return { ok: true, config: { policy: { id: parsed.data.SPG_POLICY_ID, version: parsed.data.SPG_POLICY_VERSION }, campaigns: parsed.data.SPG_CAMPAIGNS } };
+}
+
+type ConfigResult = { ok: true; config: SpgPostConfig } | { ok: false; error: string };
+
+/**
+ * The policy and the campaign a brand's mission cites, from what the SPG
+ * says: its one campaign open that day. Several open: the one SPG_CAMPAIGNS
+ * names, otherwise none is guessed. Pure.
+ */
+export function configFromContext(context: PublishingContext, brandId: string, now: Date, env: Record<string, string | undefined>): ConfigResult {
+  const day = now.toISOString().slice(0, 10);
+  const open = context.campaigns.filter((c) => c.issuing_brand === brandId && c.starts_on <= day && (c.ends_on === null || c.ends_on >= day));
+  const named = spgPostConfig(env);
+  const pick = open.length === 1 ? open[0] : open.find((c) => named.ok && named.config.campaigns[brandId] === c.campaign_id);
+  if (!pick) return { ok: false, error: open.length ? `Plusieurs campagnes ${brandId} sont ouvertes dans EBOS : gardez-en une seule, ou nommez-la dans SPG_CAMPAIGNS.` : `Aucune campagne ${brandId} n'est ouverte dans EBOS aujourd'hui : ouvrez-en une dans la console.` };
+  return { ok: true, config: { policy: { id: context.policy.policy_id, version: context.policy.version }, campaigns: { [brandId]: pick.campaign_id } } };
+}
+
+/** What a brand's mission cites, read from the SPG before each one; the environment only for an SPG without that route. */
+export async function readSpgConfig(client: SpgClient, brandId: string, now: Date, env: Record<string, string | undefined> = process.env): Promise<ConfigResult> {
+  try {
+    return configFromContext(await client.publishingContext(), brandId, now, env);
+  } catch (e) {
+    if (e instanceof SpgError && e.status === 404) return spgPostConfig(env);
+    throw e;
+  }
 }
 
 export const spgPostMissionId = (postId: number) => `pub-formations-post-${postId}`;
@@ -86,17 +112,27 @@ export function postMission(input: {
 /** The decision a submitted post is validated with: Formations' scheduling of that exact post. */
 export const scheduleDecisionRef = (postId: number) => `formations:post/${postId}/scheduled`;
 
+/** unanswered: the SPG may hold the mission; the post follows it and is never sent another way. */
+export type HandOver = { ok: true; missionId: string; unanswered?: string } | { ok: false; error: string };
+
 /**
  * Hands one post to the SPG: picks the account, submits, validates the exact
- * content. Returns the mission id, or why nothing was handed over.
+ * content. Returns the mission id, or why nothing was handed over. When the
+ * submission gets no answer, the SPG may hold the mission all the same: its
+ * id is returned, so that the post follows it.
  */
-export async function handPostToSpg(client: SpgClient, input: Omit<Parameters<typeof postMission>[0], "accountId">): Promise<{ ok: true; missionId: string } | { ok: false; error: string }> {
+export async function handPostToSpg(client: SpgClient, input: Omit<Parameters<typeof postMission>[0], "accountId">): Promise<HandOver> {
   const account = pickSpgAccount(await client.accounts(), input.network, input.brandId, spgFormat(input.media));
   if (!account.ok) return account;
   const mission = postMission({ ...input, accountId: account.account.account_id });
-  const held = await client.submit(mission);
-  if (held.status === "awaiting_review" || held.status === "draft") await client.validate(held.mission_id, held.content_sha256, scheduleDecisionRef(input.post.id));
-  return { ok: true, missionId: held.mission_id };
+  try {
+    const held = await client.submit(mission);
+    if (held.status === "awaiting_review" || held.status === "draft") await client.validate(held.mission_id, held.content_sha256, scheduleDecisionRef(input.post.id));
+    return { ok: true, missionId: held.mission_id };
+  } catch (e) {
+    if (maybeHeld(e)) return { ok: true, missionId: mission.mission_id, unanswered: (e as Error).message };
+    throw e;
+  }
 }
 
 /** How long a mission the SPG failed is still read: the direction may relaunch it in EBOS meanwhile. */

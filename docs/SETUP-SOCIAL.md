@@ -26,7 +26,7 @@ Ce document liste ce qu'il faut configurer côté serveur. La configuration dét
 1. Même application Meta que la page Facebook (`META_APP_ID` / `META_APP_SECRET`, voir `SETUP-META.md`).
 2. Ajouter l'URI de redirection `https://www.cisspbootcamp.online/api/social/instagram/callback`.
 3. Le compte Instagram de la marque doit être **professionnel** et lié à une Page Facebook dont Ben est administrateur.
-4. CISSP Bootcamp publie par défaut avec la Page déjà connectée dans Paramètres › Meta ; une autre marque doit connecter son propre compte.
+4. CISSP Bootcamp publie par défaut avec la Page déjà connectée dans Paramètres › Meta ; ExamBoot et CTF Factory publient par EBOS : leurs comptes se relient dans la console d'EBOS, pas ici.
 
 ## Ce qui se passe à la validation
 

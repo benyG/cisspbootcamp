@@ -3,7 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 
 import { type SpgAccount, type SpgClient, SpgError, buildPublicationMission, spgClient } from "./spg";
-import { spgPostConfig } from "./spg-post";
+import { readSpgConfig } from "./spg-post";
 
 /**
  * « Tester le raccordement » (direction, 19/12/2026, SPG-R01): a manual,
@@ -62,8 +62,6 @@ export async function diagnoseSpg(options: { now?: Date; env?: Record<string, st
   const url = env.SPG_URL?.trim();
   steps.push({ name: "Adresse de la SPG (SPG_URL)", ok: Boolean(url), detail: url ? url.replace(/\/+$/, "") : "absente : l’adresse API des produits, donnée par EBOS (pas la console)" });
   steps.push({ name: "Jeton produit (SPG_TOKEN)", ok: Boolean(env.SPG_TOKEN?.trim()), detail: env.SPG_TOKEN?.trim() ? "présent (jamais affiché)" : "absent : il est remis par le gestionnaire de secrets d’EBOS, jamais dans une conversation" });
-  const config = spgPostConfig(env);
-  steps.push({ name: "Politique et campagnes (SPG_POLICY_ID, SPG_POLICY_VERSION, SPG_CAMPAIGNS)", ok: config.ok, detail: config.ok ? `politique ${config.config.policy.id} v${config.config.policy.version} ; campagnes : ${FORMATIONS_BRANDS.map((b) => `${b}=${config.config.campaigns[b] ?? "absente"}`).join(", ")}` : config.error });
   const media = env.SPG_MEDIA_TOKEN_SHA256?.trim();
   steps.push({ name: "Empreinte du jeton des médias (SPG_MEDIA_TOKEN_SHA256)", ok: Boolean(media && /^[a-f0-9]{64}$/.test(media)), detail: media ? "présente" : "absente : la SPG ne pourra pas télécharger les visuels" });
 
@@ -78,6 +76,11 @@ export async function diagnoseSpg(options: { now?: Date; env?: Record<string, st
       steps.push({ name: "Appel authentifié GET /v1/accounts", ok: true, detail: `${accounts.length} compte(s) listé(s), réponse conforme au contrat` });
       ({ coverage, foreignBrands } = coverageOf(accounts));
       for (const c of coverage) steps.push({ name: `Comptes autorisés pour ${c.brand}`, ok: c.accounts.length > 0, detail: c.accounts.length ? c.accounts.map((a) => `${a.network} (${a.mode}) : ${a.formats.join(", ") || "aucun format"}`).join(" ; ") : "aucun : la direction doit autoriser cette marque sur un compte" });
+      for (const brand of FORMATIONS_BRANDS) {
+        const c = await readSpgConfig(client, brand, now, env).catch((e: unknown) => ({ ok: false as const, error: message(e) }));
+        const campaign = c.ok ? c.config.campaigns[brand] : undefined;
+        steps.push({ name: `Règle et campagne de ${brand}, lues dans EBOS`, ok: Boolean(campaign), detail: !c.ok ? c.error : campaign ? `règle ${c.config.policy.id} v${c.config.policy.version} ; campagne ${campaign}` : "aucune campagne pour cette marque" });
+      }
       steps.push({ name: "Isolation des marques", ok: foreignBrands.length === 0, detail: foreignBrands.length ? `la SPG liste aussi ${foreignBrands.join(", ")} pour ce produit : à signaler à EBOS` : "seules cissp et ia sont listées pour ce produit" });
     } catch (e) {
       state = "unreachable";
@@ -122,9 +125,7 @@ export async function depositTestDrafts(options: { now?: Date; env?: Record<stri
   const now = options.now ?? new Date();
   const env = options.env ?? process.env;
   const client = options.client === undefined ? spgClient(env) : options.client;
-  const config = spgPostConfig(env);
   if (!client) return FORMATIONS_BRANDS.map((brand) => ({ brand, ok: false, detail: "SPG non configurée (SPG_URL, SPG_TOKEN)." }));
-  if (!config.ok) return FORMATIONS_BRANDS.map((brand) => ({ brand, ok: false, detail: config.error }));
   let accounts: SpgAccount[];
   try {
     accounts = await client.accounts();
@@ -135,9 +136,10 @@ export async function depositTestDrafts(options: { now?: Date; env?: Record<stri
   const out: NonNullable<Diagnostic["drafts"]> = [];
   for (const c of coverage) {
     const account = c.accounts.find((a) => a.formats.includes("text"));
-    const campaignId = config.config.campaigns[c.brand];
-    if (!account || !campaignId) {
-      out.push({ brand: c.brand, ok: false, detail: !account ? "aucun compte n’autorise un texte pour cette marque" : "pas de campagne SPG pour cette marque (SPG_CAMPAIGNS)" });
+    const config = await readSpgConfig(client, c.brand, now, env).catch((e: unknown) => ({ ok: false as const, error: message(e) }));
+    const campaignId = config.ok ? config.config.campaigns[c.brand] : undefined;
+    if (!account || !config.ok || !campaignId) {
+      out.push({ brand: c.brand, ok: false, detail: !account ? "aucun compte n’autorise un texte pour cette marque" : config.ok ? "pas de campagne pour cette marque dans EBOS" : config.error });
       continue;
     }
     const mission = buildPublicationMission({

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { type SpgAccount, type SpgClient, missionFingerprintProblems, simulatedSpg } from "@/lib/publishing/spg";
+import { type SpgAccount, type SpgClient, SpgError, missionFingerprintProblems, simulatedSpg } from "@/lib/publishing/spg";
 import { parseMediaRef } from "@/lib/publishing/spg-post";
 import { type NetworkResult, type Publication, pendingNetworks, publicationOutcome } from "@/lib/studio/publication";
 import { followSpgResult, handVideoToSpg, spgFollowed, videoAssetRef, videoDecisionRef, videoMission } from "@/lib/studio/spg-video";
@@ -155,8 +155,8 @@ vi.mock("@/lib/db", () => ({
   prisma: {
     marketingAnimation: { findUnique: vi.fn(async () => ({ blobPathname: "motion/42.mp4", title: "Le domaine 1 du CISSP" })), findMany: vi.fn(async () => [{ id: 42 }]) },
     longVideo: { findUnique: vi.fn(async () => null), findMany: vi.fn(async () => []) },
-    productionMission: { findFirst: vi.fn(async () => null) },
-    actionLog: { create: vi.fn(async (a: unknown) => void store.logs.push(a)) },
+    productionMission: { findFirst: vi.fn(async () => null), findMany: vi.fn(async (_a?: unknown) => [] as Array<{ animationId: number | null }>) },
+    actionLog: { create: vi.fn(async (a: unknown) => void store.logs.push(a)), findMany: vi.fn(async () => [] as Array<{ payload: unknown }>) },
   },
 }));
 vi.mock("@/lib/minimax", () => ({ readBytes: vi.fn(async () => new Uint8Array([1, 2, 3])) }));
@@ -183,7 +183,7 @@ vi.mock("@/lib/social/server", () => ({
   publishOnBrandInstagram: vi.fn(async () => ({ id: "local" })),
 }));
 
-const { deliverPublication, declareVideoToSpg, publishVideo, syncSpgVideos } = await import("@/lib/studio/publish-server");
+const { deliverPublication, declareDeliveredVideos, declareVideoToSpg, publishVideo, syncSpgVideos } = await import("@/lib/studio/publish-server");
 const social = await import("@/lib/social/server");
 
 describe("the publication run with the SPG", () => {
@@ -234,12 +234,58 @@ describe("the publication run with the SPG", () => {
     vi.mocked(gate.publishingRoute).mockImplementation(async () => ({ route: "refused", why: "Compte absent du registre des comptes.", ref: "x", message: "Non publié par le registre." }));
   });
 
-  it("another brand's video is never submitted from here: it says to declare it", async () => {
+  it("another brand's video, once validated, is declared to EBOS and never sent to a network from here, even with an account connected", async () => {
     store.brand = "examboot";
+    store.connected = ["youtube"];
+    const gate = await import("@/lib/publishing/gate");
+    vi.mocked(gate.publishingRoute).mockImplementation(async ({ network }) => ({ route: "local", why: "Compte de la marque.", ref: `${network}:examboot`, message: null }));
+    expect(await publishVideo({ animationId: 42 }, NOW)).toMatchObject({ ok: true, message: expect.stringContaining("examboot la publie") });
+    await new Promise((r) => setTimeout(r, 0));
+    const sim = spgState.client as ReturnType<typeof simulatedSpg>;
+    expect(sim.held.size).toBe(0);
+    expect(sim.productions.get("formations:animation/42")).toMatchObject({ brand_id: "examboot" });
+    expect(social.publishOnYouTube).not.toHaveBeenCalled();
+    expect(store.publication!.state).toBe("handed");
+    vi.mocked(gate.publishingRoute).mockImplementation(async () => ({ route: "refused", why: "Compte absent du registre des comptes.", ref: "x", message: "Non publié par le registre." }));
+  });
+
+  it("another brand's video the studio had already sent somewhere is not declared by itself", async () => {
+    store.brand = "examboot";
+    store.publication = { ...store.publication!, state: "partial", attempts: 1, results: [{ network: "youtube", ok: true, url: "https://youtube.com/x" }, { network: "tiktok", ok: false, error: "x" }] };
+    await deliverPublication({ animationId: 42 }, NOW);
+    expect((spgState.client as ReturnType<typeof simulatedSpg>).productions.size).toBe(0);
+    expect(store.publication!.results!.find((r) => r.network === "tiktok")!.error).toContain("déjà partie d'ici");
+  });
+
+  it("a video EBOS did not answer for is followed; never received, it is sent again under the same mission", async () => {
+    store.publication = { ...store.publication!, networks: ["youtube"] };
+    const sim = spgState.client as ReturnType<typeof simulatedSpg>;
+    spgState.client = { ...sim, submit: vi.fn(async () => { throw new SpgError(0, "délai dépassé"); }) };
     await publishVideo({ animationId: 42 }, NOW);
     await new Promise((r) => setTimeout(r, 0));
-    expect((spgState.client as ReturnType<typeof simulatedSpg>).held.size).toBe(0);
-    expect(store.publication!.results!.every((r) => !r.ok && /pas une marque de Formations/.test(r.error ?? ""))).toBe(true);
+    expect(store.publication!).toMatchObject({ state: "handed", results: [{ network: "youtube", ok: false, spg: { missionId: "pub-formations-anim-42-youtube", pending: true } }] });
+    const sentAt = Date.parse(store.publication!.results![0]!.spg!.unansweredAt!);
+    // EBOS is given ten minutes to show it.
+    spgState.client = sim;
+    expect(await syncSpgVideos(new Date(sentAt + 5 * 60_000))).toBe(0);
+    expect(await syncSpgVideos(new Date(sentAt + 15 * 60_000))).toBe(1);
+    expect(store.publication!.state).toBe("failed");
+    expect(store.publication!.results![0]!.spg).toBeUndefined();
+    await deliverPublication({ animationId: 42 }, new Date(sentAt + 30 * 60_000));
+    expect([...sim.held.keys()]).toEqual(["pub-formations-anim-42-youtube"]);
+    expect(store.publication!.state).toBe("handed");
+  });
+
+  it("the cron declares the delivered videos EBOS does not know, and leaves the others", async () => {
+    store.brand = "ctffactory";
+    const { prisma } = await import("@/lib/db");
+    vi.mocked(prisma.actionLog.findMany).mockResolvedValueOnce([{ payload: { animationId: 11 } }, { payload: { longVideoId: 3 } }] as never);
+    vi.mocked(prisma.productionMission.findMany).mockResolvedValueOnce([{ animationId: 42 }] as never);
+    expect(await declareDeliveredVideos(NOW)).toBe(1);
+    expect(prisma.productionMission.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { status: "delivered", targetBrand: { notIn: ["cissp", "ia"] }, animation: { is: { id: { notIn: [11] }, status: "ready", blobPathname: { not: null } } } } }));
+    expect((spgState.client as ReturnType<typeof simulatedSpg>).productions.get("formations:animation/42")).toMatchObject({ brand_id: "ctffactory" });
+    spgState.client = null;
+    expect(await declareDeliveredVideos(NOW)).toBe(0);
   });
 
   it("the cron takes the SPG's answer: published with its address", async () => {

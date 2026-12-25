@@ -3,8 +3,8 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
 import { isDue } from "@/lib/marketing/schedule";
-import { contentSha256, idempotencyKey, simulatedSpg, type SpgAccount } from "@/lib/publishing/spg";
-import { handPostToSpg, mediaTokenOk, parseMediaRef, pickSpgAccount, postMission, postOutcome, scheduleDecisionRef, spgPostConfig } from "@/lib/publishing/spg-post";
+import { SpgError, contentSha256, idempotencyKey, maybeHeld, simulatedSpg, type PublishingContext, type SpgAccount } from "@/lib/publishing/spg";
+import { configFromContext, handPostToSpg, mediaTokenOk, parseMediaRef, pickSpgAccount, postMission, postOutcome, readSpgConfig, scheduleDecisionRef, spgPostConfig } from "@/lib/publishing/spg-post";
 
 /** A scheduled post on a SPG-served account is handed to the SPG (18/12); nothing here reaches a network. */
 const now = new Date("2026-12-18T09:00:00Z");
@@ -43,6 +43,38 @@ describe("posts handed to the SPG", () => {
     expect(r).toEqual({ ok: true, missionId: "pub-formations-post-42" });
     expect(spg.held.get("pub-formations-post-42")).toMatchObject({ status: "awaiting_authorization", validation: { status: "approved", decision_ref: scheduleDecisionRef(42) } });
     expect(await handPostToSpg(simulatedSpg(accounts), { post, brandId: "ia", network: "linkedin", media: { kind: "image", ref: "formations:image/3", sha256: "a".repeat(64), mediaType: "image/png", alt: "Visuel" }, config, now })).toMatchObject({ ok: false });
+  });
+
+  describe("the policy and campaign, read in EBOS", () => {
+    const campaign = (id: string, brand: string, starts = "2026-12-01", ends: string | null = null) => ({ campaign_id: id, issuing_brand: brand, label: id, starts_on: starts, ends_on: ends });
+    const context = (...campaigns: PublishingContext["campaigns"]): PublishingContext => ({ policy: { policy_id: "pol-ebos", version: "2.1.0" }, campaigns });
+
+    it("takes the brand's one open campaign, whatever the environment says", async () => {
+      const spg = simulatedSpg(accounts, {}, { context: context(campaign("cmp-cissp-ebos", "cissp"), campaign("cmp-ia-ebos", "ia")) });
+      expect(await readSpgConfig(spg, "cissp", now, env)).toEqual({ ok: true, config: { policy: { id: "pol-ebos", version: "2.1.0" }, campaigns: { cissp: "cmp-cissp-ebos" } } });
+      expect(await readSpgConfig(spg, "ia", now, {})).toMatchObject({ ok: true, config: { campaigns: { ia: "cmp-ia-ebos" } } });
+    });
+
+    it("ignores a campaign not open that day, and never guesses among several", () => {
+      expect(configFromContext(context(campaign("cmp-a", "cissp", "2026-12-19"), campaign("cmp-b", "cissp", "2026-12-01", "2026-12-17")), "cissp", now, {})).toMatchObject({ ok: false, error: expect.stringContaining("Aucune campagne cissp") });
+      const two = context(campaign("cmp-cissp-janvier", "cissp"), campaign("cmp-autre", "cissp"));
+      expect(configFromContext(two, "cissp", now, {})).toMatchObject({ ok: false, error: expect.stringContaining("Plusieurs campagnes") });
+      expect(configFromContext(two, "cissp", now, env)).toMatchObject({ ok: true, config: { campaigns: { cissp: "cmp-cissp-janvier" } } });
+    });
+
+    it("uses the environment only with an SPG that has no such route; any other failure is not hidden", async () => {
+      expect(await readSpgConfig(simulatedSpg(accounts), "cissp", now, env)).toEqual({ ok: true, config });
+      const down = { ...simulatedSpg(accounts), publishingContext: async () => { throw new SpgError(503, "SPG 503"); } };
+      await expect(readSpgConfig(down, "cissp", now, env)).rejects.toThrow("503");
+    });
+  });
+
+  it("keeps the mission's id when the submission gets no answer; a refusal stays a sure failure", async () => {
+    const input = { post, brandId: "cissp", network: "linkedin" as const, media: null, config, now };
+    const failing = (status: number) => ({ ...simulatedSpg(accounts), submit: async () => { throw new SpgError(status, `SPG ${status}`); } });
+    for (const status of [0, 200, 500, 504]) expect(await handPostToSpg(failing(status), input)).toEqual({ ok: true, missionId: "pub-formations-post-42", unanswered: `SPG ${status}` });
+    for (const status of [401, 409, 422]) await expect(handPostToSpg(failing(status), input)).rejects.toThrow(`SPG ${status}`);
+    expect(maybeHeld(new Error("Mission non conforme"))).toBe(false);
   });
 
   it("is published when the SPG says so, failed for good otherwise, and not scheduled twice", () => {

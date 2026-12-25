@@ -8,9 +8,9 @@ import { sendEmail } from "@/lib/messaging/email";
 import { readBytes } from "@/lib/minimax";
 import { publishingRoute } from "@/lib/publishing/gate";
 import { postBrandId } from "@/lib/publishing/port";
-import { spgClient } from "@/lib/publishing/spg";
+import { SpgError, spgClient } from "@/lib/publishing/spg";
 import { noteHandover } from "@/lib/publishing/spg-media-server";
-import { type PostMedia, SPG_RELAUNCH_DAYS, handPostToSpg, postOutcome, spgPostConfig } from "@/lib/publishing/spg-post";
+import { type PostMedia, SPG_RELAUNCH_DAYS, handPostToSpg, postOutcome, readSpgConfig } from "@/lib/publishing/spg-post";
 
 /**
  * Planned LinkedIn publication (lot 7 of docs/PILOTAGE.md): Ben validates a
@@ -50,6 +50,8 @@ export async function publishDuePosts(now = new Date()): Promise<number> {
     take: 5,
   });
   let done = 0;
+  // Handed over without an answer in this pass: read at the next one, when the SPG has settled what it received.
+  const unanswered: number[] = [];
   for (const post of posts) {
     if (!isDue(post, now)) continue;
     const channel = post.channel as (typeof SCHEDULABLE_CHANNELS)[number];
@@ -67,8 +69,12 @@ export async function publishDuePosts(now = new Date()): Promise<number> {
       // Only the local route runs our connector: the SPG route (delegated, hybrid) never runs it here as well.
       if (gate.route === "delegated") {
         // Handed to the SPG as a publication mission (18/12): it publishes after the direction's authorisation.
-        const missionId = await handToSpg(post, postBrandId(post, program), channel, now);
-        await prisma.marketingPost.update({ where: { id: post.id }, data: { publishError: null, spgMissionId: missionId } });
+        const handed = await handToSpg(post, postBrandId(post, program), channel, now);
+        if (handed.unanswered) {
+          unanswered.push(post.id);
+          console.warn("[spg] envoi sans réponse, suivi par sa mission", handed.missionId, handed.unanswered);
+        }
+        await prisma.marketingPost.update({ where: { id: post.id }, data: { publishError: null, spgMissionId: handed.missionId } });
         done++;
         continue;
       }
@@ -109,15 +115,21 @@ export async function publishDuePosts(now = new Date()): Promise<number> {
     } catch (error) {
       const reason = (error instanceof Error ? error.message : `Publication refusée par ${CHANNEL_NAME[channel]}.`).slice(0, 300);
       await prisma.marketingPost.update({ where: { id: post.id }, data: { publishError: reason } });
-      await sendEmail({
-        to: env.ADMIN_EMAIL,
-        subject: `Publication ${CHANNEL_NAME[channel]} programmée : échec`,
-        text: ["Bonjour Ben,", "", `La publication prévue aujourd’hui sur ${CHANNEL_NAME[channel]} n’est pas partie : ${reason}`, "", `« ${post.text.split("\n")[0]!.slice(0, 120)} »`, "", `Pour la reprogrammer ou la publier à la main : ${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/admin/marketing${post.cohortId ? `?cohorte=${post.cohortId}` : ""}`].join("\n"),
-      }).catch(() => undefined);
+      await tellNotSent(post, reason);
     }
   }
-  await syncSpgPosts(now).catch((e: unknown) => console.error("[spg] sync", e));
+  await syncSpgPosts(now, unanswered).catch((e: unknown) => console.error("[spg] sync", e));
   return done;
+}
+
+/** Tells Ben, once, that a post did not go out, and why. */
+async function tellNotSent(post: { channel: string; text: string; cohortId: number | null }, reason: string): Promise<void> {
+  const name = CHANNEL_NAME[post.channel as (typeof SCHEDULABLE_CHANNELS)[number]];
+  await sendEmail({
+    to: env.ADMIN_EMAIL,
+    subject: `Publication ${name} programmée : échec`,
+    text: ["Bonjour Ben,", "", `La publication prévue aujourd’hui sur ${name} n’est pas partie : ${reason}`, "", `« ${post.text.split("\n")[0]!.slice(0, 120)} »`, "", `Pour la reprogrammer ou la publier à la main : ${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/admin/marketing${post.cohortId ? `?cohorte=${post.cohortId}` : ""}`].join("\n"),
+  }).catch(() => undefined);
 }
 
 /** A post's media as the SPG fetches it from this site (app/api/spg/media), with its fingerprint. */
@@ -141,17 +153,19 @@ async function postMedia(post: { id: number; channel: string; media: string | nu
   return null;
 }
 
-async function handToSpg(post: { id: number; text: string; scheduledFor: Date | null; channel: string; media: string | null; scheduledAnimationId: number | null; scheduledImageId: number | null }, brandId: string, network: (typeof SCHEDULABLE_CHANNELS)[number], now: Date): Promise<string> {
+async function handToSpg(post: { id: number; text: string; scheduledFor: Date | null; channel: string; media: string | null; scheduledAnimationId: number | null; scheduledImageId: number | null }, brandId: string, network: (typeof SCHEDULABLE_CHANNELS)[number], now: Date): Promise<{ missionId: string; unanswered?: string }> {
   const client = spgClient();
   if (!client) throw new Error("Compte confié à la SPG, mais la SPG n'est pas activée (SPG_URL, SPG_TOKEN) : rien n'est parti.");
-  const config = spgPostConfig(process.env);
+  const config = await readSpgConfig(client, brandId, now);
   if (!config.ok) throw new Error(config.error);
   const media = await postMedia(post);
   if (media) await noteHandover(media.ref, media.pathname);
   const r = await handPostToSpg(client, { post, brandId, network, media, config: config.config, now });
   if (!r.ok) throw new Error(r.error);
-  return r.missionId;
+  return r;
 }
+
+const NEVER_RECEIVED = "EBOS n'a pas reçu cette publication : rien n'est parti. Reprogrammez-la.";
 
 /** Noted when the SPG fails a post: until when it is still read (a post has no failure date of its own). */
 const SPG_POST_FAILED = "spg_post_failed";
@@ -160,18 +174,21 @@ const SPG_POST_FAILED = "spg_post_failed";
  * Posts handed to the SPG: published when it says so, an explicit failure
  * otherwise; others wait. A failed one is read for SPG_RELAUNCH_DAYS more:
  * relaunched by the direction in EBOS, it waits again, then is published.
- * Only reads the SPG: nothing is submitted again.
+ * A post whose submission got no answer and that the SPG does not hold went
+ * nowhere: it says so and can be scheduled again. Only reads the SPG:
+ * nothing is submitted again. skip: posts to leave for the next pass.
  */
-export async function syncSpgPosts(now = new Date()): Promise<number> {
+export async function syncSpgPosts(now = new Date(), skip: readonly number[] = []): Promise<number> {
   const client = spgClient();
   if (!client) return 0;
-  const select = { id: true, spgMissionId: true, publishError: true } as const;
+  const select = { id: true, spgMissionId: true, publishError: true, channel: true, text: true, cohortId: true } as const;
   const pending = await prisma.marketingPost.findMany({ where: { spgMissionId: { not: null }, publishedAt: null, publishError: null }, select, take: 10 });
   const notes = await prisma.actionLog.findMany({ where: { type: SPG_POST_FAILED, createdAt: { gte: new Date(now.getTime() - SPG_RELAUNCH_DAYS * DAY_MS) } }, select: { payload: true } });
   const failedIds = [...new Set(notes.map((n) => (n.payload as { postId: number }).postId))];
   const failed = failedIds.length ? await prisma.marketingPost.findMany({ where: { id: { in: failedIds }, spgMissionId: { not: null }, publishedAt: null, publishError: { not: null } }, select, orderBy: { id: "desc" }, take: 10 }) : [];
   let changed = 0;
   for (const p of [...pending, ...failed]) {
+    if (skip.includes(p.id)) continue;
     try {
       const [mission, results] = await Promise.all([client.mission(p.spgMissionId!), client.results(p.spgMissionId!)]);
       const outcome = postOutcome(results, mission.status);
@@ -182,6 +199,12 @@ export async function syncSpgPosts(now = new Date()): Promise<number> {
       await prisma.marketingPost.update({ where: { id: p.id }, data });
       changed++;
     } catch (e) {
+      if (e instanceof SpgError && e.status === 404 && !p.publishError) {
+        await prisma.marketingPost.update({ where: { id: p.id }, data: { publishError: NEVER_RECEIVED, spgMissionId: null } });
+        await tellNotSent(p, NEVER_RECEIVED);
+        changed++;
+        continue;
+      }
       console.error("[spg] post", p.id, e instanceof Error ? e.message : e);
     }
   }

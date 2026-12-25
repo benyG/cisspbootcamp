@@ -101,8 +101,8 @@ describe("the port's gate, on the registry", () => {
   });
 
   it("an account still unknown after the migration is refused: no publication without the registry", async () => {
-    const r = await publishingRoute({ network: "youtube", brandId: "examboot" });
-    expect(r).toMatchObject({ route: "refused", ref: "youtube:examboot", message: expect.stringContaining("absent du registre") });
+    const r = await publishingRoute({ network: "youtube", brandId: "ia" });
+    expect(r).toMatchObject({ route: "refused", ref: "youtube:ia", message: expect.stringContaining("absent du registre") });
   });
 
   it("CISSP's Instagram falls back to the platform's account, and Ben's refusal there stops it", async () => {
@@ -110,6 +110,11 @@ describe("the port's gate, on the registry", () => {
     const r = await publishingRoute({ network: "instagram", brandId: "cissp" });
     expect(db.publishingAccount.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { ref: "instagram:platform" } }));
     expect(r).toMatchObject({ route: "refused", ref: "instagram:platform", message: expect.stringContaining("Rien n'a été envoyé") });
+  });
+
+  it("another product's brand never goes out from here, even with its own account connected (direction 19/12)", async () => {
+    db.publishingAccount.findUnique.mockResolvedValue({ ref: "youtube:examboot", network: "youtube", owner: "examboot", mode: "local", present: true, grants: [{ brandId: "examboot", state: "granted" }] });
+    for (const brandId of ["examboot", "ctffactory"]) expect(await publishingRoute({ network: "youtube", brandId })).toMatchObject({ route: "refused", message: expect.stringContaining("publie par EBOS") });
   });
 
   it("a brand's own Instagram is its account", async () => {

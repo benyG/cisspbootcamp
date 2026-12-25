@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 
+import { isBuiltinBrand } from "@/lib/brand-kit/builtin";
 import { canonicalJson, canonicalSha256 } from "@/lib/brand-kit/canonical";
 import { brandKitSha256 } from "@/lib/brand-kit/fingerprint";
 import { motionProfileOf } from "@/lib/brands/charter";
@@ -13,6 +14,7 @@ import { EXTERNAL_KIND, requestRender } from "@/lib/marketing/motion/server";
 import { MAX_TOTAL_SECONDS, type MotionFormat, type Scene, type Storyboard, displayUrl, totalSeconds } from "@/lib/marketing/motion/storyboard";
 import { PRODUCT_SCENE_TYPES } from "@/lib/marketing/motion/product-scenes";
 import { newSeed } from "@/lib/marketing/motion/style";
+import { spgClient } from "@/lib/publishing/spg";
 
 import { unreachableAssets } from "./assets";
 import { type CostPart, MISSION_STATUS_LABEL, type MissionStatus, type ProductionMission, canTransition, missionCost, missionProblems, numbersOutsideFacts, productionMissionSchema } from "./mission";
@@ -454,7 +456,9 @@ export async function onMissionRenderFailed(animationId: number, error: string):
 /**
  * Ben validated the deliverable: it is the one he saw (same file), and the
  * mission is delivered (awaiting_validation → delivered) with its opaque
- * reference. Nothing is published.
+ * reference. Nothing is published. The video is then declared to EBOS, so
+ * that the brand's product can publish it; a declaration that fails never
+ * holds the delivery back: the cron tries again (declareDeliveredVideos).
  */
 export async function deliverMission(p: { missionId: string; animationId: number; pathname: string }): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
   const row = await prisma.productionMission.findUnique({ where: { missionId: p.missionId } });
@@ -466,5 +470,12 @@ export async function deliverMission(p: { missionId: string; animationId: number
   if (!done.count) return { ok: false, error: "La mission a changé entre-temps : rien n'a été livré." };
   const cost = await saveCost(row.missionId);
   await prisma.actionLog.create({ data: { type: "production_mission_delivered", payload: { missionId: row.missionId, brand: row.targetBrand, animationId: p.animationId } } }).catch(() => undefined);
-  return { ok: true, message: `Mission ${row.missionId} livrée à ${row.targetBrand} (${assetRefFor(p.animationId)} ; coût : ${cost.unknown ? "inconnu en partie" : `${cost.amount} USD`}). Lien de l'éditeur : ${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/admin/marketing/animations/${p.animationId}` };
+  return { ok: true, message: `Mission ${row.missionId} livrée à ${row.targetBrand} (${assetRefFor(p.animationId)} ; coût : ${cost.unknown ? "inconnu en partie" : `${cost.amount} USD`}). Lien de l'éditeur : ${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/admin/marketing/animations/${p.animationId}${await declared(p.animationId, row.targetBrand)}` };
+}
+
+/** What the declaration of a delivered video gave, for the message Ben reads. Never throws. */
+async function declared(animationId: number, brand: string): Promise<string> {
+  if (isBuiltinBrand(brand) || !spgClient()) return "";
+  const r = await import("@/lib/studio/publish-server").then((m) => m.declareVideoToSpg({ animationId })).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : "erreur inconnue" }));
+  return r.ok ? ` Déclarée à EBOS : ${brand} peut la publier.` : ` Pas encore déclarée à EBOS (${r.error}) : nouvel essai automatique.`;
 }

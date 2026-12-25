@@ -20,8 +20,9 @@ export const PUBLICATION_STATE_LABEL: Record<PublicationState, string> = { produ
  * Never handed again by itself: the SPG holds it (idempotent mission).
  * failedAt: when the SPG said it failed; the direction may relaunch it there,
  * so it is read again for a while (lib/studio/spg-video.ts, spgFollowed).
+ * unansweredAt: the submission got no answer; the SPG may hold it or not.
  */
-export type NetworkResult = { network: Network; ok: boolean; id?: string; url?: string; error?: string; uncertain?: boolean; spg?: { missionId: string; pending: boolean; failedAt?: string } };
+export type NetworkResult = { network: Network; ok: boolean; id?: string; url?: string; error?: string; uncertain?: boolean; spg?: { missionId: string; pending: boolean; failedAt?: string; unansweredAt?: string } };
 export type Publication = {
   state: PublicationState;
   /** Who asked the studio for it (an agent, or Ben). */

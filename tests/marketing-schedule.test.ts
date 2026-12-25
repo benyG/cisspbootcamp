@@ -27,7 +27,7 @@ vi.mock("@/lib/marketing/rhythm", () => rhythm);
 const spgState = vi.hoisted(() => ({ client: null as unknown }));
 vi.mock("@/lib/publishing/spg", async (orig) => ({ ...(await orig<typeof import("@/lib/publishing/spg")>()), spgClient: () => spgState.client }));
 
-import { simulatedSpg } from "@/lib/publishing/spg";
+import { SpgError, simulatedSpg } from "@/lib/publishing/spg";
 import { isDue, publishDuePosts, scheduleDay, syncSpgPosts } from "@/lib/marketing/schedule";
 import { planContent, runContent } from "@/lib/playbooks/content";
 
@@ -137,6 +137,44 @@ describe("a post the SPG failed, then relaunched in EBOS", () => {
     says("published", [refusal, { outcome: "published", public_url: "https://instagram.com/p/abc", provider_post_ref: "abc" }]);
     expect(await syncSpgPosts(now)).toBe(1);
     expect(db.marketingPost.update).toHaveBeenLastCalledWith({ where: { id: 4 }, data: { publishedAt: now, linkedinUrn: "https://instagram.com/p/abc", publishError: null } });
+  });
+});
+
+describe("a post EBOS did not answer for", () => {
+  const held = { id: 4, spgMissionId: "pub-formations-post-4", publishError: null, channel: "linkedin", text: "Mini-cas", cohortId: null };
+  beforeEach(() => { vi.clearAllMocks(); db.marketingPost.findMany.mockReset().mockResolvedValue([]); db.actionLog.findMany.mockResolvedValue([]); });
+  afterEach(() => { spgState.client = null; vi.unstubAllEnvs(); });
+
+  it("follows its mission instead of failing, and is not read in the same pass", async () => {
+    vi.stubEnv("SPG_POLICY_ID", "pol-formations");
+    vi.stubEnv("SPG_POLICY_VERSION", "1.0.0");
+    vi.stubEnv("SPG_CAMPAIGNS", JSON.stringify({ cissp: "cmp-cissp-essai" }));
+    const sim = simulatedSpg([{ account_id: "acc-li-cissp", network: "linkedin", label: "LinkedIn (synthétique)", status: "active", mode: "delegated", brands: [{ brand_id: "cissp", formats: ["text"] }] }]);
+    const mission = vi.fn(async () => { throw new SpgError(404, "introuvable"); });
+    spgState.client = { ...sim, submit: async () => { throw new SpgError(0, "SPG injoignable : délai dépassé"); }, mission };
+    db.marketingPost.findMany.mockResolvedValueOnce([post({ cohortId: null })]).mockResolvedValueOnce([held]);
+    db.publishingAccount.findUnique.mockResolvedValueOnce({ ref: "linkedin:platform", network: "linkedin", owner: "platform", mode: "delegated", present: true, grants: [{ brandId: "cissp", state: "granted" }] });
+    expect(await publishDuePosts(now)).toBe(1);
+    expect(db.marketingPost.update).toHaveBeenCalledTimes(1);
+    expect(db.marketingPost.update).toHaveBeenCalledWith({ where: { id: 4 }, data: { publishError: null, spgMissionId: "pub-formations-post-4" } });
+    expect(mission).not.toHaveBeenCalled();
+    expect(mail.sendEmail).not.toHaveBeenCalled();
+    expect(li.publishOnLinkedin).not.toHaveBeenCalled();
+  });
+
+  it("says so, and can be scheduled again, when EBOS never received it", async () => {
+    db.marketingPost.findMany.mockResolvedValueOnce([held]);
+    spgState.client = { mission: vi.fn(async () => { throw new SpgError(404, "introuvable"); }), results: vi.fn(async () => { throw new SpgError(404, "introuvable"); }) };
+    expect(await syncSpgPosts(now)).toBe(1);
+    expect(db.marketingPost.update).toHaveBeenCalledWith({ where: { id: 4 }, data: { publishError: expect.stringContaining("n'a pas reçu"), spgMissionId: null } });
+    expect(mail.sendEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps waiting while EBOS cannot be read", async () => {
+    db.marketingPost.findMany.mockResolvedValueOnce([held]);
+    spgState.client = { mission: vi.fn(async () => { throw new SpgError(503, "indisponible"); }), results: vi.fn(async () => []) };
+    expect(await syncSpgPosts(now)).toBe(0);
+    expect(db.marketingPost.update).not.toHaveBeenCalled();
   });
 });
 

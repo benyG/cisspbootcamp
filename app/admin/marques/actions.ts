@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { auth } from "@/auth";
+import { isBuiltinBrand } from "@/lib/brand-kit/builtin";
 import { brandIdSchema, parseFactLines } from "@/lib/brands/charter";
 import { activateVersion, importCharter, refuseVersion, saveBrandFacts } from "@/lib/brands/server";
 import { NETWORKS, type Network } from "@/lib/brands/charter";
@@ -87,6 +88,7 @@ export async function connectNetworkAction(formData: FormData) {
   const brand = brandIdSchema.safeParse(formData.get("brand"));
   const network = networkOf(formData.get("network"));
   if (!brand.success || !network) return back("Marque ou réseau inconnu.", false);
+  if (!isBuiltinBrand(brand.data)) return back("Cette marque publie par EBOS : ses comptes se relient dans la console d'EBOS.", false);
   if (!networkConfigured(network)) return back(`${NETWORK_LABEL[network]} n'est pas encore configuré sur le serveur : voir docs/SETUP-SOCIAL.md.`, false);
   const state = makeState(brand.data, createToken());
   const jar = await cookies();
