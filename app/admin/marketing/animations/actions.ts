@@ -5,7 +5,10 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { auth } from "@/auth";
-import { CAMERA_MOVES, type CameraMove, MAX_SCENES, MOTION_FORMAT_KEYS } from "@/lib/marketing/motion/storyboard";
+import { CAMERA_MOVES, type CameraMove, CHAPTER_MAX_SCENES, MOTION_FORMAT_KEYS } from "@/lib/marketing/motion/storyboard";
+import type { SettingResult } from "@/components/admin/Setting";
+import { DRAWING_MODELS } from "@/lib/marketing/motion/drawing";
+import { loadDrawing, saveDrawing } from "@/lib/marketing/motion/drawing-server";
 import { type AnimationView, addSceneImage, createFromRequest, updateResearch, animationVersions, auditAnimation, ensureVoice, createAnimation, deleteAnimation, produceFinalVideo, generateShots, getAnimation, listAnimations, proposeTreatments, produceFilm, redrawPlan, launchRender, rewriteFilm, tickVideo, stageTreatment, updateAnimation } from "@/lib/marketing/motion/server";
 import type { StoredTreatment } from "@/lib/marketing/motion/staging";
 import { parseNoteLines } from "@/lib/research/research";
@@ -27,6 +30,16 @@ export async function saveRetentionAction(formData: FormData): Promise<void> {
   await requireAdmin();
   const r = await saveRetention({ unusedDays: formData.get("unusedDays"), postedDays: formData.get("postedDays") });
   redirect(`/admin/marketing/animations?${r.ok ? `ok=${encodeURIComponent("Durées de conservation enregistrées.")}` : `erreur=${encodeURIComponent(r.error)}`}#conservation`);
+}
+
+/** Who draws the plans of the short and the long videos (Ben, 26/12): one of the two changes at a time, the next drawings follow. */
+export async function saveDrawingAction(formData: FormData): Promise<SettingResult> {
+  await requireAdmin();
+  const next = z.object({ short: z.enum(DRAWING_MODELS), long: z.enum(DRAWING_MODELS) }).partial().safeParse(Object.fromEntries(formData));
+  if (!next.success) return { ok: false, message: "Choix inconnu : rechargez la page." };
+  await saveDrawing({ ...(await loadDrawing()), ...next.data });
+  revalidatePath("/admin/marketing/animations");
+  return { ok: true, message: "Enregistré" };
 }
 
 /** Claude writes the storyboard of a post's animation; it opens as a draft. */
@@ -90,7 +103,7 @@ export async function refreshAnimation(input: { id: number }): Promise<Animation
 /** « Les deux »: MiniMax clips for the scenes given (their described shot), put on the scenes at once. */
 export async function generateSceneShots(input: { id: number; scenes: number[] }): Promise<{ ok: true; message: string; animation: AnimationView | null } | { ok: false; error: string }> {
   await requireAdmin();
-  const parsed = z.object({ id, scenes: z.array(z.number().int().min(0).max(MAX_SCENES - 1)).min(1).max(3) }).safeParse(input);
+  const parsed = z.object({ id, scenes: z.array(z.number().int().min(0).max(CHAPTER_MAX_SCENES - 1)).min(1).max(3) }).safeParse(input);
   if (!parsed.success) return { ok: false, error: "Demande invalide." };
   const r = await generateShots(parsed.data.id, parsed.data.scenes);
   if (!r.ok) return r;

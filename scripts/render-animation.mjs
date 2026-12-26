@@ -28,7 +28,7 @@ try {
   });
   const response = await page.goto(url, { waitUntil: "load", timeout: 60_000 });
   if (!response || !response.ok()) throw new Error(`Page de rendu : HTTP ${response?.status() ?? "?"}`);
-  await page.waitForSelector('main[data-state="done"], main[data-state="failed"]', { timeout: 12 * 60_000 });
+  await page.waitForSelector('main[data-state="done"], main[data-state="failed"]', { timeout: 22 * 60_000 });
   const state = await page.getAttribute("main[data-state]", "data-state");
   const detail = await page.textContent("#render-state");
   console.log(detail);

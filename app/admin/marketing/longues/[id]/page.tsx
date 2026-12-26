@@ -6,7 +6,7 @@ import { notFound } from "next/navigation";
 import { SubmitButton } from "@/components/admin/SubmitButton";
 import { prisma } from "@/lib/db";
 import { LONG_STATE_LABEL, minutes } from "@/lib/marketing/motion/long";
-import { advanceLongVideo, getLongVideo } from "@/lib/marketing/motion/long-server";
+import { advanceLongVideo, budgetShort, getLongVideo, requote } from "@/lib/marketing/motion/long-server";
 import { PUBLICATION_STATE_LABEL } from "@/lib/studio/publication";
 import { expiryNotes } from "@/lib/studio/media-retention-server";
 import { publicationOf } from "@/lib/studio/publication-server";
@@ -21,16 +21,22 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 export const metadata: Metadata = { title: "Vidéo longue", robots: { index: false, follow: false } };
 
+const CHAPTER_STATE: Record<string, string> = { draft: "écrit", rendering: "montage en cours", ready: "prêt", failed: "arrêté" };
+
 /** A long video (piste 10): its plan, its estimate before anything costs, its chapters, its YouTube chapters. */
 export default async function LongVideoPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; erreur?: string }> }) {
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) notFound();
   const { ok, erreur } = await searchParams;
   await advanceLongVideo(id).catch(() => null);
+  await requote(id).catch(() => false);
   const v = await getLongVideo(id);
   if (!v) notFound();
   const publication = await publicationOf({ longVideoId: id }).catch(() => null);
   const file = v.ready ? await prisma.longVideo.findUnique({ where: { id }, select: { blobPathname: true } }) : null;
+  const canRender = (v.status === "written" || v.status === "failed") && v.chapters.length > 0;
+  const missing = v.plan.chapters.length - v.chapters.length;
+  const short = canRender ? await budgetShort(v.estimate) : null;
   const expiry = file ? (await expiryNotes())(file.blobPathname) : null;
 
   return (
@@ -55,11 +61,14 @@ export default async function LongVideoPage({ params, searchParams }: { params: 
           {v.estimate.parts.map((p) => <li key={p.what}>{p.what} : {p.usd === null ? "non mesuré" : `${p.usd} USD`}</li>)}
         </ul>
         <p className="mt-2 text-sm font-semibold">Total connu : {v.estimate.knownUsd} USD{v.estimate.complete ? "" : " (plus des parts non mesurées)"}</p>
+        <p className="mt-1 text-xs text-muted">Les dessins font l’essentiel du prix. Qui dessine se choisit dans le <Link href="/admin/marketing/animations#dessins" className="underline">Studio vidéo</Link> ; ce devis suit tant que la production n’est pas lancée.</p>
       </section>
 
       <section className="mt-5 rounded-xl border border-line bg-white p-4">
         <h2 className="font-semibold">Plan des chapitres ({v.plan.chapters.length})</h2>
-        {v.status === "planned" ? (
+        {v.plan.figures?.length ? <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Chiffres du plan absents des sources : {v.plan.figures.join(", ")}. Les chapitres ne les diront pas ; corrigez-les dans les titres, qui s’affichent sur YouTube.</p> : null}
+        {v.writing && <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-sm">Claude écrit les chapitres. Chacun est gardé dès qu’il est écrit : revenez dans quelques minutes.</p>}
+        {v.status === "planned" && !v.chapters.length ? (
           <form action={longStepAction} className="mt-2 grid gap-2">
             <input type="hidden" name="id" value={v.id} />
             <input type="hidden" name="step" value="plan" />
@@ -69,17 +78,19 @@ export default async function LongVideoPage({ params, searchParams }: { params: 
           </form>
         ) : (
           <ol className="mt-2 grid gap-1 text-sm">
-            {v.chapters.map((c) => <li key={c.animationId}><Link href={`/admin/marketing/animations/${c.animationId}`} className="underline">{c.index + 1}. {v.plan.chapters[c.index]?.title ?? c.title}</Link> · {minutes(c.seconds)} · {c.status}</li>)}
+            {v.chapters.map((c) => <li key={c.animationId}><Link href={`/admin/marketing/animations/${c.animationId}`} className="underline">{c.index + 1}. {v.plan.chapters[c.index]?.title ?? c.title}</Link> · {minutes(c.seconds)} · {CHAPTER_STATE[c.status] ?? c.status} · {c.drawn} plan{c.drawn > 1 ? "s" : ""} dessiné{c.drawn > 1 ? "s" : ""} sur {c.plans}{c.awaited ? ` · ${c.awaited}` : ""}{c.notes ? ` · ${c.notes} écart${c.notes > 1 ? "s" : ""} accepté${c.notes > 1 ? "s" : ""} ou corrigé${c.notes > 1 ? "s" : ""}` : ""}{c.figures.length ? ` · chiffres sans source à retirer : ${c.figures.join(", ")}` : ""}{c.error ? ` · ${c.error}` : ""}</li>)}
           </ol>
         )}
+        {v.chapters.some((c) => c.awaited) && <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-sm">Les dessins sont demandés à Claude en différé, à moitié prix : une heure le plus souvent, un jour au plus. Chaque chapitre continue seul dès que les siens arrivent ; vous pouvez fermer la page.</p>}
         <div className="mt-3 flex flex-wrap gap-2">
-          {v.status === "planned" && (
-            <form action={longStepAction}><input type="hidden" name="id" value={v.id} /><input type="hidden" name="step" value="write" /><SubmitButton className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Écrire les chapitres</SubmitButton></form>
+          {(v.status === "planned" || v.status === "writing") && !v.writing && (
+            <form action={longStepAction}><input type="hidden" name="id" value={v.id} /><input type="hidden" name="step" value="write" /><SubmitButton className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">{v.chapters.length ? `Écrire ${missing > 1 ? `les ${missing} chapitres qui manquent` : "le chapitre qui manque"}` : "Écrire les chapitres"}</SubmitButton></form>
           )}
-          {(v.status === "written" || v.status === "failed") && v.chapters.length > 0 && (
-            <form action={longStepAction}><input type="hidden" name="id" value={v.id} /><input type="hidden" name="step" value="render" /><SubmitButton className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Accepter le devis ({v.estimate.knownUsd} USD connus) et lancer le rendu</SubmitButton></form>
+          {canRender && (
+            <form action={longStepAction}><input type="hidden" name="id" value={v.id} /><input type="hidden" name="step" value="render" /><SubmitButton className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Accepter le devis ({v.estimate.knownUsd} USD connus) et {v.accepted ? "reprendre la production" : "lancer la production"}</SubmitButton></form>
           )}
         </div>
+        {short && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">{short}</p>}
       </section>
 
       {v.youtubeChapters && (

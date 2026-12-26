@@ -9,9 +9,11 @@ type Price = { input: number; output: number; cacheRead: number; cacheWrite: num
 
 /** USD per million tokens (cache writes: 5-minute cache, 1.25 × input). */
 export const AI_PRICES: Record<string, Price> = {
+  "claude-opus-5-6": { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
   "claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
   "claude-opus-5": { input: 5, output: 25, cacheRead: 0.5, cacheWrite: 6.25 },
   "claude-opus-4-8": { input: 5, output: 25, cacheRead: 0.5, cacheWrite: 6.25 },
+  "claude-sonnet-5-6": { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
   "claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
   "claude-haiku-5-5": { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 },
 };
@@ -35,8 +37,8 @@ export function priceOf(model: string | undefined): Price {
   return key ? AI_PRICES[key]! : DEAREST;
 }
 
-/** Cost in USD of one response. */
-export function costUsd(model: string | undefined, usage: UsageLike | undefined | null): number {
+/** Cost in USD of one response. `batch`: asked through Message Batches, every token at half price. */
+export function costUsd(model: string | undefined, usage: UsageLike | undefined | null, batch = false): number {
   const p = priceOf(model);
   if (!usage) return 0;
   const tokens =
@@ -44,7 +46,7 @@ export function costUsd(model: string | undefined, usage: UsageLike | undefined 
     (usage.output_tokens ?? 0) * p.output +
     (usage.cache_read_input_tokens ?? 0) * p.cacheRead +
     (usage.cache_creation_input_tokens ?? 0) * p.cacheWrite;
-  return tokens / 1_000_000 + (usage.server_tool_use?.web_search_requests ?? 0) * WEB_SEARCH_USD;
+  return (tokens / 1_000_000) * (batch ? 0.5 : 1) + (usage.server_tool_use?.web_search_requests ?? 0) * WEB_SEARCH_USD;
 }
 
 /** "2026-11": the budget month, in UTC. */

@@ -2,7 +2,7 @@ import { UNREADABLE_SOURCE_NOTE, researchSource } from "@/lib/veille/topics";
 import { cohortCampaign, recordTopicUse, topicBrandMismatch } from "@/lib/veille/usage";
 import { createHmac } from "node:crypto";
 
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 
 import { put } from "@vercel/blob";
 
@@ -44,6 +44,7 @@ import { releaseMachine, sandboxRunnerEnabled, startOnSandbox } from "./runner";
 import { distinctSeeds, newSeed, seedOf } from "./style";
 import { fitPlansToLines, fitPlansToVoice, lengthenLastPlan, planLines, secondsFor, voiceDue, voiceEnd, voiceKey } from "./voice";
 import { clipsStillComing, settleClips } from "./final";
+import { chapterInput } from "./long";
 import { PHOTO_TRIES, figuresLeft, isFilm, sceneOfShot, unclearStory, undrawn, unsourcedFigures } from "./film";
 import { studioCut, treatmentsOf, type StoredTreatment, withTreatments } from "./staging";
 import { CAMERA_MOVES, type CameraMove, MAX_SHOTS, MAX_TOTAL_SECONDS, MOTION_FORMATS, type MotionFormat, type Storyboard, clipIds, displayUrl, formatForChannel, storyboardSchema, hasProductScene } from "./storyboard";
@@ -967,6 +968,8 @@ export type FinalState = "writing" | "filming" | "drawing" | "rendering" | "fail
 
 /** A step of a film gives its place back after this long without a sign of life (every server call ends within 5 minutes). */
 const FILM_STEP_MINUTES = 6;
+/** Plans drawn in one step: a chapter's many plans go in several, each one kept before the next. */
+const DRAWINGS_PER_STEP = 10;
 const FILM_WAITING = ["voice", "silent", "voice:busy", "silent:busy"];
 
 /** What Claude is told about a video's brand when it takes its story again. */
@@ -976,9 +979,14 @@ async function filmContext(row: Row, storyboard: Storyboard): Promise<import("./
   const charter = row.kind === EXTERNAL_KIND ? await externalCharter(row.id) : null;
   if (row.kind === EXTERNAL_KIND && !charter) return null;
   const cta = storyboard.scenes.at(-1);
+  // A chapter of a long video is taken again knowing the plan around it.
+  const long = row.longVideoId && storyboard.chapter ? await prisma.longVideo.findUnique({ where: { id: row.longVideoId }, select: { plan: true } }) : null;
+  const plan = long?.plan as unknown as import("./long-server").LongPlan | undefined;
+  const chapter = plan?.chapters[storyboard.chapter!.index] ? chapterInput(plan, storyboard.chapter!.index) : null;
   return {
     format: (row.format in MOTION_FORMATS ? row.format : "vertical") as MotionFormat,
-    seconds: Math.min(MAX_TOTAL_SECONDS, (row.research as ResearchRecord | null)?.seconds ?? 30),
+    seconds: chapter?.seconds ?? Math.min(MAX_TOTAL_SECONDS, (row.research as ResearchRecord | null)?.seconds ?? 30),
+    ...(chapter ? { chapter } : {}),
     footage: storyboard.scenes.some((s) => Boolean(s.shot)),
     silent: Boolean(storyboard.noVoice),
     url: cta?.type === "cta" ? cta.url : "",
@@ -1021,7 +1029,8 @@ export async function redrawPlan(id: number, index: number, fault: string, now =
   if (!fault.trim()) return { ok: false, error: "Dites ce qui ne va pas dans ce plan." };
   const { attributionOf, brandName, codeFilmPlan } = await import("./free-code-server");
   const attribution = await attributionOf(id, row);
-  const r = await codeFilmPlan({ storyboard, index, format, brand: brandName(row), previous: scene.code ?? "", fault: fault.trim().slice(0, 1000), ...(attribution ? { attribution } : {}) }, now);
+  const model = await (await import("./drawing-server")).drawingModelOf(row);
+  const r = await codeFilmPlan({ storyboard, index, format, model, brand: brandName(row), previous: scene.code ?? "", fault: fault.trim().slice(0, 1000), ...(attribution ? { attribution } : {}) }, now);
   if (!r.ok) return { ok: false, error: `Plan ${index + 1} non refait : ${r.error}` };
   const scenes = storyboard.scenes.map((s, i) => (i === index ? { ...s, code: r.code } : s));
   const updated = await prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify({ ...storyboard, scenes }), status: "draft", error: null, blobPathname: null, renderedAt: null } });
@@ -1049,9 +1058,10 @@ export async function lookAtFilm(id: number, rawStills: unknown, broken: Array<{
   const stopped = broken.filter((b) => Number.isInteger(b.plan) && b.plan >= 0 && b.plan < storyboard.scenes.length).map((b) => ({ index: b.plan, what: `Le code s'arrête en cours de dessin : ${b.why.slice(0, 200)}` }));
   const faults = [...stopped, ...(seen.ok ? seen.value.filter((f) => !stopped.some((b) => b.index === f.index)) : [])];
   if (!faults.length) return none;
+  const model = await (await import("./drawing-server")).drawingModelOf(row);
   const redone = await Promise.all(faults.map(async ({ index, what }) => {
     const scene = storyboard.scenes[index]!;
-    const r = await codeFilmPlan({ storyboard, index, format, brand: brandName(row), previous: "code" in scene ? scene.code ?? "" : "", fault: what, ...(attribution ? { attribution } : {}) }, now);
+    const r = await codeFilmPlan({ storyboard, index, format, model, brand: brandName(row), previous: "code" in scene ? scene.code ?? "" : "", fault: what, ...(attribution ? { attribution } : {}) }, now);
     return r.ok ? { index, code: r.code } : null;
   }));
   const codes = redone.filter((c): c is { index: number; code: string } => c !== null);
@@ -1063,7 +1073,7 @@ export async function lookAtFilm(id: number, rawStills: unknown, broken: Array<{
 }
 
 /** Starts the next step of a film in a call of its own (each one may last minutes); the 15-minute tick takes over when it does not start. */
-async function continueFilm(id: number, now = new Date()): Promise<void> {
+export async function continueFilm(id: number, now = new Date()): Promise<void> {
   const url = `${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/api/marketing/animations/${id}/suite`;
   await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ t: renderToken(id, now) }), signal: AbortSignal.timeout(8_000) }).catch((e: unknown) => console.warn("[film] étape suivante", id, e));
 }
@@ -1082,7 +1092,13 @@ async function advanceFilm(row: Row, now: Date): Promise<{ state: FinalState; me
     data: { autoRender: `${mode}:busy` },
   });
   if (!claimed.count) return { state: "drawing", message: "Production en cours : la vidéo arrive ici toute seule." };
-  const by = row.createdBy;
+  // A chapter is paid for by whoever accepted the long video's quote.
+  const long = row.longVideoId ? await prisma.longVideo.findUnique({ where: { id: row.longVideoId }, select: { acceptedBy: true } }) : null;
+  const by = long?.acceptedBy ?? row.createdBy;
+  /** The long video goes on: its next chapter starts, or its failure is said. */
+  const tellLong = async () => {
+    if (row.longVideoId) await (await import("./long-server")).advanceLongVideo(row.longVideoId, now).catch(() => null);
+  };
   const next = async (state: FinalState, message: string) => {
     await prisma.marketingAnimation.update({ where: { id }, data: { autoRender: mode } });
     await continueFilm(id);
@@ -1091,6 +1107,7 @@ async function advanceFilm(row: Row, now: Date): Promise<{ state: FinalState; me
   const stop = async (message: string) => {
     await prisma.marketingAnimation.update({ where: { id }, data: { autoRender: null } });
     await failRender(id, message);
+    await tellLong();
     return { state: "failed" as const, message };
   };
   try {
@@ -1139,8 +1156,18 @@ async function advanceFilm(row: Row, now: Date): Promise<{ state: FinalState; me
       board = settled;
       await prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify(board) } });
     }
+    if (row.longVideoId && (undrawn(board).length || (row.drawingBatch as { id?: string | null } | null)?.id)) {
+      // A chapter is not waited for: its drawings are asked for in one batch, at half the price.
+      const step = await (await import("./drawing-server")).drawInBatch(id, now);
+      if (step.state === "stopped") return stop(step.message);
+      if (step.state === "drawn") return next("drawing", step.message);
+      await prisma.marketingAnimation.update({ where: { id }, data: { autoRender: mode } });
+      // Its place goes to the next chapter while it waits.
+      if (step.state === "sent") await tellLong();
+      return { state: "drawing", message: step.message };
+    }
     if (undrawn(board).length) {
-      const code = await (await import("./free-code-server")).ensureFreeCode(id, now);
+      const code = await (await import("./free-code-server")).ensureFreeCode(id, now, DRAWINGS_PER_STEP);
       // Nothing drawn in a whole pass: another one would not do better.
       if (code.failed.length && !code.coded) return stop(`Dessin non fait : ${code.failed.join(" ; ")}`);
       return next("drawing", `${code.coded} plan${code.coded > 1 ? "s" : ""} dessiné${code.coded > 1 ? "s" : ""}.`);
@@ -1152,6 +1179,7 @@ async function advanceFilm(row: Row, now: Date): Promise<{ state: FinalState; me
     }
     if (!render.ok) return stop(render.error);
     await prisma.marketingAnimation.update({ where: { id }, data: { autoRender: "mounting" } });
+    await tellLong();
     return { state: "rendering", message: "Montage final lancé : la vidéo MP4 sera prête dans quelques minutes." };
   } catch (e) {
     console.error("[film]", id, e);
@@ -1231,9 +1259,9 @@ export async function advanceFinalVideo(id: number, now = new Date()): Promise<{
   return { state: "rendering", message: "Montage final lancé : la vidéo MP4 sera prête dans 2 à 5 minutes." };
 }
 
-/** Every 15 minutes: the final videos still waiting for their clips (the last 6 hours). */
+/** Every 15 minutes: the final videos still waiting for their clips (the last 6 hours), and those whose drawings are being made (a day at most). */
 export async function advancePendingFinalVideos(now = new Date()): Promise<number> {
-  const rows = await prisma.marketingAnimation.findMany({ where: { autoRender: { in: FILM_WAITING }, status: "draft", createdAt: { gt: new Date(now.getTime() - 6 * 3_600_000) } }, select: { id: true, storyboard: true }, take: 10 });
+  const rows = await prisma.marketingAnimation.findMany({ where: { autoRender: { in: FILM_WAITING }, status: "draft", OR: [{ createdAt: { gt: new Date(now.getTime() - 6 * 3_600_000) } }, { drawingBatch: { not: Prisma.DbNull } }] }, select: { id: true, storyboard: true }, take: 20 });
   for (const r of rows) {
     const board = storyboardSchema.safeParse(JSON.parse(r.storyboard ?? "null"));
     // A film's step may last minutes, longer than this tick: it runs in its own call.
@@ -1452,10 +1480,9 @@ export async function scriptFromResearch(w: Writing, record: ResearchRecord, for
     research: { request: record.request, notes: notesForWriter(record.notes), orientation: record.orientation, seconds },
   });
   if (!written.ok) return written;
-  const { sceneTexts, fitDuration } = await import("@/lib/production/server");
-  // Claude's story is kept: its sentences are put right one by one (film-server.ts). Only a chapter, written the former way, starts again.
-  const outside = chapter ? numbersOutsideFacts(sceneTexts(written.storyboard), allowed) : [];
-  if (outside.length) return { ok: false, error: `Le scénario affichait des chiffres absents des notes et des faits (${outside.slice(0, 5).join(", ")}) : rien n'est créé. Relancez ou complétez les notes.` };
+  // Claude's story is kept: its sentences are put right one by one (film-server.ts). A chapter keeps its own length.
+  if (chapter) return written;
+  const { fitDuration } = await import("@/lib/production/server");
   return { ok: true, title: written.title, storyboard: fitDuration(written.storyboard, seconds) };
 }
 

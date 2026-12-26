@@ -8,13 +8,14 @@ import { reportIntegrationError } from "@/lib/integration-alerts-server";
 import { MARKETING_MODEL } from "@/lib/marketing/ai";
 import { numbersOutsideFacts } from "@/lib/production/mission";
 
-import { type StoryboardInput, brandLanguage, brandLines, subjectLines } from "./ai";
+import { type ChapterInput, type StoryboardInput, chapterRule, brandLanguage, brandLines, subjectLines } from "./ai";
 import {
   FIGURE_FIX_SCHEMA, FIGURE_FIX_SYSTEM, type FigureFix, type Opening, FRESH_EYE_SCHEMA, FRESH_EYE_SYSTEM, type FreshEye, LOOK_SCHEMA, LOOK_SYSTEM, MATCH_SCHEMA, MATCH_SYSTEM, PHOTO_CHECK_SCHEMA, PHOTO_CHECK_SYSTEM, type RawFilm,
-  applyFigureFix, faultsOf, figureFixRequest, filmSchema, withOpening, isFilm, withPaidClips, filmFromRaw, filmRules, reviewOf, strangeFigures, tellsFigure, viewerScript,
+  applyFigureFix, faultsOf, figureFixRequest, figuresNotIn, filmSchema, withOpening, isFilm, withPaidClips, filmFromRaw, filmRules, reviewOf, strangeFigures, tellsFigure, viewerScript,
 } from "./film";
+import { type ChapterPlan, PLAN_JSON_SCHEMA, PLAN_SYSTEM, writtenPlan } from "./long";
 import { type OpeningKey, freshOpenings, sharedOpenings } from "./openings";
-import { MAX_TOTAL_SECONDS, type MotionFormat, type Storyboard, totalSeconds } from "./storyboard";
+import { CHAPTER_MAX_SECONDS, MAX_TOTAL_SECONDS, type MotionFormat, type Storyboard, totalSeconds } from "./storyboard";
 
 /**
  * Claude's calls of the method (film.ts): the story, the fresh eye who reads
@@ -81,6 +82,8 @@ export type FilmContext = {
   kind: "cert" | "ia";
   brand?: StoryboardInput["brand"];
   attribution?: AiAttribution;
+  /** A chapter of a long video: its place in the plan. */
+  chapter?: ChapterInput;
   /** The opening techniques this story may use (openings.ts); all of them when absent. */
   openings?: OpeningKey[];
   /** When this pass must be over: a server call lasts 5 minutes at most. */
@@ -88,7 +91,7 @@ export type FilmContext = {
 };
 
 const rulesFor = (c: FilmContext) =>
-  filmRules({ format: c.format, seconds: c.seconds, footage: c.footage, silent: c.silent, ...(c.openings ? { openings: c.openings } : {}), language: c.brand ? brandLanguage(c.brand) : "français, vouvoiement" }, c.brand ? brandLines(c.brand) : [OWN_RULES[c.kind]]);
+  filmRules({ format: c.format, seconds: c.seconds, footage: c.footage, silent: c.silent, ...(c.openings ? { openings: c.openings } : {}), ...(c.chapter ? { chapter: c.chapter } : {}), language: c.brand ? brandLanguage(c.brand) : "français, vouvoiement" }, c.brand ? brandLines(c.brand) : [OWN_RULES[c.kind]]);
 
 /**
  * How the brand's latest videos open, the newest first: a new one opens
@@ -155,14 +158,14 @@ type Written = { ok: true; title: string; promise: string; storyboard: Storyboar
 /** One writing of the story: one call, always kept; its departures are accepted and said, its unsourced figures taken out. */
 async function writeOnce(c: FilmContext, subject: string, sources: Sources, now: Date): Promise<Written> {
   const about = { brand: c.brand?.kit.brand_id ?? c.kind, ...(c.brand ? { mission: c.brand.missionId } : {}) };
-  const r = await ask<RawFilm>({ system: rulesFor(c), content: subject, schema: filmSchema(c.openings), maxTokens: 12_000, effort: "medium", timeoutMs: 130_000, attribution: c.attribution, deadline: c.deadline, unread: (text) => keepWriting({ ...about, unread: text.slice(0, 40_000) }) }, now);
+  const r = await ask<RawFilm>({ system: rulesFor(c), content: subject, schema: filmSchema(c.openings, c.chapter), maxTokens: c.chapter ? 20_000 : 12_000, effort: "medium", timeoutMs: c.chapter ? 200_000 : 130_000, attribution: c.attribution, deadline: c.deadline, unread: (text) => keepWriting({ ...about, unread: text.slice(0, 40_000) }) }, now);
   if (!r.ok) return r;
-  const film = filmFromRaw(r.value, { url: c.url, seconds: c.seconds, footage: c.footage });
+  const film = filmFromRaw(r.value, { url: c.url, seconds: c.seconds, footage: c.footage, ...(c.chapter ? { chapter: c.chapter } : {}) });
   // An opening whose figure no source holds is left aside for one that is clean: nothing to pay.
   const clean = film.ok ? film.openings.filter((o) => !figuresOutside({ scenes: [o.scene] }, sources).length) : [];
   const story = film.ok ? (clean.length ? withOpening(film.storyboard, clean, 0) : film.storyboard) : null;
   const figures = story ? figuresOutside(story, sources) : [];
-  await keepWriting({ ...about, title: r.value.title ?? "", film: r.value, ...(film.ok ? { notes: film.storyboard.notes ?? [], figures } : { error: film.error }) });
+  await keepWriting({ ...about, title: r.value.title ?? "", ...(c.chapter ? { chapter: c.chapter.index + 1 } : {}), film: r.value, ...(film.ok ? { notes: film.storyboard.notes ?? [], figures } : { error: film.error }) });
   if (!film.ok || !story) return { ok: false, error: `Récit de Claude inutilisable (gardé dans le Journal) : ${film.ok ? "" : film.error}` };
   const board = figures.length ? await fixFigures(story, figures, c, now) : story;
   return { ...film, openings: clean, storyboard: { ...board, ...(c.silent ? { noVoice: true } : { subtitles: true }) } };
@@ -242,6 +245,53 @@ export async function writeFilm(input: StoryboardInput, now = new Date()): Promi
   return { ok: true, title: best!.title, storyboard: best!.storyboard };
 }
 
+/**
+ * The chapter plan of a long video, by Claude: arranged rather than refused,
+ * asked once more only when it holds no plan at all, or when it tells a
+ * figure its sources do not hold (its titles are shown on YouTube). Kept in
+ * the Journal whatever becomes of it.
+ */
+export async function writeLongPlan(input: { prompt: string; source: string; seconds: number; attribution?: AiAttribution }, now = new Date()): Promise<{ ok: true; title: string; chapters: ChapterPlan[]; figures: string[] } | { ok: false; error: string }> {
+  const about = { brand: input.attribution?.brand ?? "", plan: true };
+  let best: { title: string; chapters: ChapterPlan[]; figures: string[] } | null = null;
+  let error = "Plan des chapitres inexploitable (gardé dans le Journal).";
+  let content = input.prompt;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const r = await ask<unknown>({ system: PLAN_SYSTEM, content, schema: PLAN_JSON_SCHEMA, maxTokens: 6000, effort: "medium", timeoutMs: 75_000, attribution: input.attribution, unread: (text) => keepWriting({ ...about, unread: text.slice(0, 40_000) }) }, now);
+    if (!r.ok) {
+      error = r.error;
+      break;
+    }
+    await keepWriting({ ...about, film: r.value });
+    const plan = writtenPlan(r.value, input.seconds);
+    if (!plan) continue;
+    const figures = figuresNotIn([plan.title, ...plan.chapters.flatMap((c) => [c.title, c.summary])], input.source);
+    if (!best || figures.length < best.figures.length) best = { ...plan, figures };
+    if (!best.figures.length) break;
+    content = `${input.prompt}\n\nTON PLAN PRÉCÉDENT :\n${JSON.stringify(plan)}\n\nIl donne des chiffres absents des notes : ${figures.join(" ; ")}. Rends le même plan, en disant ces idées sans ces chiffres et sans en ajouter d'autres.`;
+  }
+  return best ? { ok: true, ...best } : { ok: false, error };
+}
+
+/** A chapter is written in a call of its own, beside the others. */
+const CHAPTER_MS = 265_000;
+
+/**
+ * One chapter of a long video: one writing, kept whatever its departures,
+ * its unsourced figures taken out. The plan is no source: a figure it gives
+ * must be in the notes or the facts. It is not read as a whole video would
+ * be (it is only a part of one); only the first one is, for its opening.
+ */
+export async function writeChapter(input: StoryboardInput & { chapter: ChapterInput }, now = new Date()): Promise<{ ok: true; title: string; storyboard: Storyboard } | { ok: false; error: string }> {
+  const { chapter, ...rest } = input;
+  const c: FilmContext = { ...contextOf(input), chapter, seconds: Math.min(CHAPTER_MAX_SECONDS, chapter.seconds), deadline: Date.now() + CHAPTER_MS };
+  if (chapter.index === 0) c.openings = freshOpenings(await recentOpenings(c));
+  const sources: Sources = { text: subjectLines(rest).join("\n").replace(/^Durée visée.*$/m, ""), ...(input.allowed ? { allowed: input.allowed } : {}) };
+  const w = await writeOnce(c, subjectLines(input).join("\n"), sources, now);
+  if (!w.ok) return w;
+  return { ok: true, title: w.title, storyboard: chapter.index === 0 ? { ...(await freshEye(w.storyboard, "", 1, c, now, w.openings)), review: undefined } : w.storyboard };
+}
+
 /** How each proposal of a same subject is built after its opening, so that they differ by their construction and not only by their words. */
 const APPROACHES = [
   "Pour cette proposition, le récit est une situation vécue, jouée du début à la fin.",
@@ -284,17 +334,18 @@ export async function improveFilm(storyboard: Storyboard, context: FilmContext, 
   const paid = storyboard.scenes.filter((s) => s.clip && s.shot);
   const subject = [
     "Tu reprends une vidéo déjà écrite. Seul ce qu'elle dit déjà peut être affirmé : n'ajoute aucun fait, aucun chiffre, aucune promesse.",
+    c.chapter ? chapterRule(c.chapter) : null,
     promise ? `Ce qu'elle doit faire comprendre : ${promise}` : null,
     paid.length ? `Ces scènes sont déjà filmées et payées. Reprends-les si elles servent le récit, en recopiant shot mot pour mot ; n'en demande pas d'autres sans nécessité :\n${paid.map((s) => `- ${s.shot}`).join("\n")}` : null,
     wish ? `Ce que la direction demande de changer : ${wish}` : null,
     rewriteNote(storyboard, review?.remarks ?? []),
   ].filter((l): l is string => l !== null).join("\n\n");
   const openings = freshOpenings(await recentOpenings(c), storyboard.opening?.technique ?? "situation");
-  const w = await writeOnce({ ...c, openings, seconds: Math.max(c.seconds, Math.min(MAX_TOTAL_SECONDS, Math.ceil(totalSeconds(storyboard)))) }, subject, { text: `${source} ${wish}` }, now);
+  const w = await writeOnce({ ...c, openings, seconds: Math.max(c.seconds, Math.min(c.chapter ? CHAPTER_MAX_SECONDS : MAX_TOTAL_SECONDS, Math.ceil(totalSeconds(storyboard)))) }, subject, { text: `${source} ${wish}` }, now);
   if (!w.ok) return w;
   const { music, seed, sfx, subtitles, noVoice } = storyboard;
   const kept = { ...(music ? { music } : {}), ...(seed !== undefined ? { seed } : {}), ...(sfx ? { sfx } : {}), ...(subtitles ? { subtitles } : {}), ...(noVoice ? { noVoice } : {}) };
-  const read = await freshEye(w.storyboard, w.promise || promise, rounds, c, now, w.openings);
+  const read = !c.chapter ? await freshEye(w.storyboard, w.promise || promise, rounds, c, now, w.openings) : c.chapter.index === 0 ? { ...(await freshEye(w.storyboard, "", 1, c, now, w.openings)), review: undefined } : w.storyboard;
   return { ok: true, storyboard: { ...read, ...kept, scenes: withPaidClips(read.scenes, paid) } };
 }
 

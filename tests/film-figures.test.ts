@@ -16,6 +16,7 @@ vi.mock("@/lib/db", () => ({
     },
     productionMission: { findUnique: vi.fn(async () => null), updateMany: vi.fn(async () => ({ count: 0 })) },
     marketingVideo: { findMany: vi.fn(async () => []) },
+    longVideo: { findUnique: vi.fn(async () => ({ plan: { chapters: [], drawing: "claude-sonnet-5-6" }, acceptedBy: "admin" })) },
   },
 }));
 vi.mock("@vercel/blob", () => ({ put: vi.fn(), del: vi.fn(), get: vi.fn(), head: vi.fn(), list: vi.fn() }));
@@ -25,6 +26,13 @@ vi.mock("@/lib/minimax", async (original) => ({ ...(await original<object>()), m
 vi.mock("@/lib/brands/server", async (original) => ({ ...(await original<object>()), activeCharter: vi.fn(async () => null) }));
 const improve = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/marketing/motion/film-server", () => ({ claudeReady: () => true, FILM_ROUNDS: 4, improveFilm: improve }));
+
+const drawing = vi.hoisted(() => ({ drawInBatch: vi.fn(), drawingModelOf: vi.fn(async () => "claude-sonnet-5-6") }));
+vi.mock("@/lib/marketing/motion/drawing-server", () => drawing);
+const live = vi.hoisted(() => ({ ensureFreeCode: vi.fn(async () => ({ coded: 3, failed: [] })), attributionOf: vi.fn(async () => undefined) }));
+vi.mock("@/lib/marketing/motion/free-code-server", () => live);
+const long = vi.hoisted(() => ({ advanceLongVideo: vi.fn(async () => "rendering") }));
+vi.mock("@/lib/marketing/motion/long-server", () => long);
 
 import { advanceFinalVideo, updateAnimation } from "@/lib/marketing/motion/server";
 import { storyboardSchema } from "@/lib/marketing/motion/storyboard";
@@ -63,5 +71,39 @@ describe("a figure without a source", () => {
     expect(saved().figures).toEqual(["87"]);
     expect((await updateAnimation(5, { storyboard: { ...edited, scenes: [free("La plupart ont réussi"), ...edited.scenes.slice(1)] } })).ok).toBe(true);
     expect(saved().figures).toBeUndefined();
+  });
+});
+
+describe("the drawings", () => {
+  const goesOn = () => vi.mocked(fetch).mock.calls.length > 0;
+  beforeEach(() => { store.row.storyboard = JSON.stringify(board("Beaucoup ont réussi")); });
+
+  it("of a short are made live, at once", async () => {
+    expect(await advanceFinalVideo(5)).toMatchObject({ state: "drawing" });
+    expect(live.ensureFreeCode).toHaveBeenCalledTimes(1);
+    expect(drawing.drawInBatch).not.toHaveBeenCalled();
+    expect(goesOn()).toBe(true);
+  });
+
+  it("of a chapter are asked for in a batch: it waits, and its place goes to the next chapter", async () => {
+    store.row.longVideoId = 1;
+    drawing.drawInBatch.mockResolvedValueOnce({ state: "sent", message: "demandés" }).mockResolvedValueOnce({ state: "waiting", message: "attendus" }).mockResolvedValueOnce({ state: "drawn", message: "arrivés" });
+    expect(await advanceFinalVideo(5)).toMatchObject({ state: "drawing", message: "demandés" });
+    expect(long.advanceLongVideo).toHaveBeenCalledTimes(1);
+    expect(store.row).toMatchObject({ autoRender: "silent", status: "draft" });
+    await advanceFinalVideo(5);
+    expect(goesOn()).toBe(false);
+    expect(long.advanceLongVideo).toHaveBeenCalledTimes(1);
+    await advanceFinalVideo(5);
+    expect(goesOn()).toBe(true);
+    expect(live.ensureFreeCode).not.toHaveBeenCalled();
+  });
+
+  it("of a chapter that cannot be had stop it, and say it to the long video", async () => {
+    store.row.longVideoId = 1;
+    drawing.drawInBatch.mockResolvedValueOnce({ state: "stopped", message: "2 plans sans dessin" });
+    expect(await advanceFinalVideo(5)).toMatchObject({ state: "failed", message: "2 plans sans dessin" });
+    expect(store.row).toMatchObject({ status: "failed", error: "2 plans sans dessin" });
+    expect(long.advanceLongVideo).toHaveBeenCalledTimes(1);
   });
 });

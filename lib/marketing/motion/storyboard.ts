@@ -30,6 +30,8 @@ export const MAX_TOTAL_SECONDS = 40;
  */
 export const CHAPTER_MAX_SCENES = 30;
 export const CHAPTER_MAX_SECONDS = 150;
+/** What a chapter told by Claude may really last once its voice is read: the plan still asks for CHAPTER_MAX_SECONDS at most, a little over is kept. */
+export const CHAPTER_FILM_SECONDS = 210;
 
 /**
  * What a story written by Claude (film.ts) may really hold. The writer still
@@ -51,7 +53,8 @@ export function scenesLimit(storyboard: Limited): number {
   return storyboard.chapter ? CHAPTER_MAX_SCENES : isDrawnStory(storyboard) ? FILM_LIMITS.scenes : MAX_SCENES;
 }
 export function secondsLimit(storyboard: Limited): number {
-  return storyboard.chapter ? CHAPTER_MAX_SECONDS : isDrawnStory(storyboard) ? FILM_LIMITS.seconds : MAX_TOTAL_SECONDS;
+  if (storyboard.chapter) return isDrawnStory(storyboard) ? CHAPTER_FILM_SECONDS : CHAPTER_MAX_SECONDS;
+  return isDrawnStory(storyboard) ? FILM_LIMITS.seconds : MAX_TOTAL_SECONDS;
 }
 
 /** Output sizes: vertical for TikTok and statuses, square for groups, portrait for LinkedIn. */
@@ -264,7 +267,7 @@ export const storyboardSchema = z
     voice: z
       .object({
         pathname: z.string().max(255),
-        seconds: z.number().min(0).max(CHAPTER_MAX_SECONDS),
+        seconds: z.number().min(0).max(CHAPTER_FILM_SECONDS + 60),
         text: z.string().max(4000).optional(),
         /** Read plan by plan (rapport studio vidéo, piste 2): one file per plan that speaks, null for a silent one; `pathname` is then empty. */
         lines: z.array(z.object({ pathname: z.string().max(255), seconds: z.number().min(0).max(60) }).nullable()).max(CHAPTER_MAX_SCENES).optional(),
@@ -293,7 +296,7 @@ export const storyboardSchema = z
   // A chapter of a long video ends on the call to action only when it is the last one.
   .refine((s) => (s.chapter && !s.chapter.finale ? true : s.scenes[s.scenes.length - 1]?.type === "cta"), { message: "La dernière scène est toujours l'appel à l'action." })
   .refine((s) => s.scenes.filter((x) => x.type === "cta").length === (s.chapter && !s.chapter.finale ? 0 : 1), { message: "Un seul appel à l'action, à la fin (aucun dans un chapitre qui n'est pas le dernier)." })
-  .refine((s) => totalSeconds(s) <= secondsLimit(s), { message: `${MAX_TOTAL_SECONDS} secondes au plus en tout (${FILM_LIMITS.seconds} pour un récit dessiné par Claude, ${CHAPTER_MAX_SECONDS} pour un chapitre).` });
+  .refine((s) => totalSeconds(s) <= secondsLimit(s), { message: `${MAX_TOTAL_SECONDS} secondes au plus en tout (${FILM_LIMITS.seconds} pour un récit dessiné par Claude, ${CHAPTER_FILM_SECONDS} pour un chapitre).` });
 export type Storyboard = z.infer<typeof storyboardSchema>;
 
 export function totalSeconds(storyboard: { scenes: Array<{ seconds: number }> }): number {

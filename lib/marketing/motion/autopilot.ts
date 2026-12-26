@@ -4,13 +4,15 @@ import { type Network, networksOf } from "@/lib/brands/charter";
 import { activeCharter } from "@/lib/brands/server";
 import { prisma } from "@/lib/db";
 import { minimaxEnabled } from "@/lib/minimax";
+import { gateSpend } from "@/lib/studio/budget-server";
 import { type Publication, qualityChecks } from "@/lib/studio/publication";
 import { preparePublication } from "@/lib/studio/publication-server";
 import type { Orientation } from "@/lib/topics/topics";
 
 import { isFilm } from "./film";
 import { ensureFreeCode } from "./free-code-server";
-import { type LongPlan, planLongVideo, renderLongVideo, writeLongChapters } from "./long-server";
+import type { LongEstimate } from "./long";
+import { type LongPlan, planLongVideo, continueLong, renderLongVideo } from "./long-server";
 import { type AnimationView, addVoiceover, advanceFinalVideo, createFromRequest, failRender, generateShots, getAnimation, produceFilm } from "./server";
 import { type MotionFormat, storyboardSchema } from "./storyboard";
 
@@ -109,15 +111,34 @@ export async function produceLongVideo(input: ProduceInput & { minutes: number; 
   return { ok: true, id: r.video.id, steps: [`Plan de ${r.video.plan.chapters.length} chapitres écrit ; devis ${r.video.estimate.knownUsd} USD connus.`, "Les chapitres s'écrivent, se rendent et s'assemblent seuls ; la validation vous sera demandée."] };
 }
 
-/** One step for each long video on autopilot (cron): write, render within the budget, then prepare its publication. */
+/** Writings the autopilot pays for before it stops and says why. */
+const LONG_ATTEMPTS = 3;
+
+/**
+ * One step for each long video on autopilot (cron): write, render within the
+ * budget, then prepare its publication. The quote is held to the brand's
+ * ceiling before the chapters are paid for; above, the video waits for Ben
+ * and says it.
+ */
 export async function advanceAutopilotLongVideos(now = new Date()): Promise<number> {
-  const rows = await prisma.longVideo.findMany({ where: { status: { in: ["planned", "written", "ready"] } }, select: { id: true, status: true, plan: true, publication: true }, take: 10 });
+  const rows = await prisma.longVideo.findMany({ where: { status: { in: ["planned", "writing", "written", "ready"] } }, select: { id: true, brandId: true, status: true, error: true, plan: true, estimate: true, publication: true }, take: 10 });
   let moved = 0;
   for (const row of rows) {
     const auto = (row.plan as unknown as LongPlan & { autopilot?: { by: string; networks: Network[] | null } }).autopilot;
     if (!auto) continue;
-    if (row.status === "planned") await writeLongChapters(row.id).catch(() => null);
-    else if (row.status === "written") await renderLongVideo(row.id, { acceptCost: true, by: auto.by }, now).catch(() => null);
+    if (row.status !== "ready") {
+      const quote = (row.estimate as unknown as LongEstimate).knownUsd;
+      const allowed = await gateSpend({ brand: row.brandId, usd: quote, what: "vidéo longue (devis)", by: auto.by, kind: "long", longVideoId: row.id, record: false }, now);
+      if (!allowed.ok) {
+        const error = `Devis de ${quote} USD : ${allowed.error}`.slice(0, 300);
+        if (row.error !== error) await prisma.longVideo.update({ where: { id: row.id }, data: { error } });
+        continue;
+      }
+    }
+    if (row.status === "planned" || row.status === "writing") {
+      if (((row.plan as unknown as LongPlan).attempts ?? 0) >= LONG_ATTEMPTS) continue;
+      await continueLong(row.id, now);
+    } else if (row.status === "written") await renderLongVideo(row.id, { acceptCost: true, by: auto.by }, now).catch(() => null);
     else if (!row.publication) await preparePublication({ longVideoId: row.id }, { by: auto.by }, now).catch(() => null);
     else continue;
     moved++;

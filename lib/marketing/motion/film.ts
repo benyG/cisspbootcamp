@@ -1,7 +1,7 @@
 import { FORMAT_RULES } from "./formats";
 import { MUSIC_KEYS, type MusicKey } from "./music";
 import { OPENINGS, OPENINGS_WRITTEN, OPENING_KEYS, type OpeningKey, isOpening, openingRules } from "./openings";
-import { FILM_LIMITS, MAX_SCENES, MAX_SHOTS, MAX_TOTAL_SECONDS, MOTION_FORMATS, type MotionFormat, type Scene, type Storyboard, TONE_KEYS, isDrawnStory, storyboardSchema, totalSeconds } from "./storyboard";
+import { CHAPTER_FILM_SECONDS, CHAPTER_MAX_SCENES, CHAPTER_MAX_SECONDS, FILM_LIMITS, MAX_SCENES, MAX_SHOTS, MAX_TOTAL_SECONDS, MOTION_FORMATS, type MotionFormat, type Scene, type Storyboard, TONE_KEYS, isDrawnStory, storyboardSchema, totalSeconds } from "./storyboard";
 import { TONE_MUSIC } from "./style";
 import { secondsFor } from "./voice";
 
@@ -89,56 +89,75 @@ const PLAN_FIELDS = {
   shot: { type: "string", description: "Vide, sauf pour un plan filmé indispensable : la scène en anglais." },
 } as const;
 
-/** What the story is answered in; `open`: the techniques its openings may use. Pure. */
-export const filmSchema = (open: readonly OpeningKey[] = OPENING_KEYS) => ({
-  type: "object",
-  additionalProperties: false,
-  required: ["title", "promise", "idea", "tone", "music", "openings", "plans", "end"],
-  properties: {
-    title: { type: "string", description: "Nom court de la vidéo, pour la direction (3 à 7 mots)." },
-    promise: { type: "string", description: "Ce que le spectateur doit pouvoir redire à la fin, en une phrase simple : quoi, pour qui, et quoi faire." },
-    idea: { type: "string", description: "L'idée de la vidéo en une phrase (200 caractères au plus)." },
-    tone: { type: "string", enum: TONE_KEYS },
-    music: { type: "string", enum: MUSIC_KEYS },
-    openings: {
-      type: "array",
-      description: `Le premier plan, en ${Math.min(OPENINGS_WRITTEN, open.length)} versions de techniques différentes, la plus forte en premier.`,
-      items: { type: "object", additionalProperties: false, required: ["technique", "line", "screen", "keyword", "draw", "shot"], properties: { technique: { type: "string", enum: [...open] }, ...PLAN_FIELDS } },
-    },
-    plans: {
-      type: "array",
-      description: "Les plans suivants, à partir du deuxième.",
-      items: { type: "object", additionalProperties: false, required: ["line", "screen", "keyword", "draw", "shot"], properties: PLAN_FIELDS },
-    },
-    end: {
-      type: "object",
-      additionalProperties: false,
-      required: ["line", "screen", "button", "draw"],
-      properties: {
-        line: { type: "string" },
-        screen: { type: "string", description: "La phrase de l'appel à l'action (70 caractères au plus)." },
-        button: { type: "string", description: "Verbe d'action court (26 caractères au plus)." },
-        draw: { type: "string", description: "Ce qui est dessiné sur ce dernier plan." },
-      },
+/** A chapter of a long video, as its writing needs it: its place, whether it ends the video, and the filmed plans it may ask for. */
+export type FilmChapter = { index: number; count: number; title: string; finale: boolean; shots: number };
+/** Only the chapter that starts a long video opens it, only the last one calls to action. Pure. */
+const opensOn = (chapter?: FilmChapter) => !chapter || chapter.index === 0;
+const callsOn = (chapter?: FilmChapter) => !chapter || chapter.finale;
+
+/** What the story is answered in; `open`: the techniques its openings may use. A chapter is asked neither an opening nor a call to action that is not its own. Pure. */
+export function filmSchema(open: readonly OpeningKey[] = OPENING_KEYS, chapter?: FilmChapter): object {
+  const { openings, end, ...properties } = storyFields(open);
+  const parts = { ...properties, ...(opensOn(chapter) ? { openings } : {}), ...(callsOn(chapter) ? { end } : {}) };
+  return { type: "object", additionalProperties: false, required: Object.keys(parts), properties: parts };
+}
+const storyFields = (open: readonly OpeningKey[]) => ({
+  title: { type: "string", description: "Nom court de la vidéo, pour la direction (3 à 7 mots)." },
+  promise: { type: "string", description: "Ce que le spectateur doit pouvoir redire à la fin, en une phrase simple : quoi, pour qui, et quoi faire." },
+  idea: { type: "string", description: "L'idée de la vidéo en une phrase (200 caractères au plus)." },
+  tone: { type: "string", enum: TONE_KEYS },
+  music: { type: "string", enum: MUSIC_KEYS },
+  openings: {
+    type: "array",
+    description: `Le premier plan, en ${Math.min(OPENINGS_WRITTEN, open.length)} versions de techniques différentes, la plus forte en premier.`,
+    items: { type: "object", additionalProperties: false, required: ["technique", "line", "screen", "keyword", "draw", "shot"], properties: { technique: { type: "string", enum: [...open] }, ...PLAN_FIELDS } },
+  },
+  plans: {
+    type: "array",
+    description: "Les plans suivants, à partir du deuxième.",
+    items: { type: "object", additionalProperties: false, required: ["line", "screen", "keyword", "draw", "shot"], properties: PLAN_FIELDS },
+  },
+  end: {
+    type: "object",
+    additionalProperties: false,
+    required: ["line", "screen", "button", "draw"],
+    properties: {
+      line: { type: "string" },
+      screen: { type: "string", description: "La phrase de l'appel à l'action (70 caractères au plus)." },
+      button: { type: "string", description: "Verbe d'action court (26 caractères au plus)." },
+      draw: { type: "string", description: "Ce qui est dessiné sur ce dernier plan." },
     },
   },
 });
 
+/** The plans a chapter of this length is told in: about eight seconds each, since each one is drawn, and paid for, on its own. Pure. */
+export const chapterPlans = (seconds: number) => Math.min(CHAPTER_MAX_SCENES - 2, Math.max(5, Math.round(seconds / 8)));
+
 /** What the writer is told, whatever the brand. `extra`: the brand's own rules. Pure. */
-export function filmRules(input: { format: MotionFormat; seconds: number; footage: boolean; silent: boolean; language: string; openings?: readonly OpeningKey[] }, extra: string[] = []): string {
+export function filmRules(input: { format: MotionFormat; seconds: number; footage: boolean; silent: boolean; language: string; openings?: readonly OpeningKey[]; chapter?: FilmChapter }, extra: string[] = []): string {
+  const { chapter } = input;
+  const most = chapter ? Math.min(MAX_SHOTS, chapter.shots) : MAX_SHOTS;
   return [
-    `Tu écris et tu réalises une courte vidéo, format ${MOTION_FORMATS[input.format].label}, vue sur ${FORMAT_RULES[input.format].platforms}. ${FORMAT_RULES[input.format].advice}`,
-    "Celui qui regarde découvre tout : il ne connaît ni la marque, ni le produit, ni les mots du métier, et il est en train de faire défiler son fil. À la fin, il doit pouvoir dire avec ses mots ce qu'on lui propose, à qui cela sert et ce qu'il peut faire maintenant. Si une phrase suppose qu'il sait déjà quelque chose, elle est ratée.",
-    openingRules(input.openings ?? OPENING_KEYS, input.silent),
-    "Le récit ensuite. Rapproche l'ouverture du sujet, dis simplement ce que c'est et pour qui, montre un exemple précis du début à la fin (une question posée reçoit sa réponse), explique comment ça marche en mots de tous les jours, puis invite à agir. C'est un chemin sûr, pas une obligation : tu peux en prendre un autre s'il est plus clair pour ce sujet. Chaque plan s'appuie sur le précédent et ajoute une seule idée.",
+    chapter ? `Tu écris et tu réalises un chapitre d'une vidéo longue, format ${MOTION_FORMATS[input.format].label}, vue sur YouTube. ${FORMAT_RULES[input.format].advice}` : `Tu écris et tu réalises une courte vidéo, format ${MOTION_FORMATS[input.format].label}, vue sur ${FORMAT_RULES[input.format].platforms}. ${FORMAT_RULES[input.format].advice}`,
+    chapter
+      ? "Celui qui regarde a choisi cette vidéo, mais il ne connaît ni la marque, ni le produit, ni les mots du métier, et il part dès qu'il s'ennuie ou se perd. À la fin du chapitre, il doit pouvoir redire avec ses mots ce que ce chapitre lui a appris. Si une phrase suppose qu'il sait déjà quelque chose que les chapitres d'avant n'ont pas dit, elle est ratée."
+      : "Celui qui regarde découvre tout : il ne connaît ni la marque, ni le produit, ni les mots du métier, et il est en train de faire défiler son fil. À la fin, il doit pouvoir dire avec ses mots ce qu'on lui propose, à qui cela sert et ce qu'il peut faire maintenant. Si une phrase suppose qu'il sait déjà quelque chose, elle est ratée.",
+    ...(opensOn(chapter) ? [openingRules(input.openings ?? OPENING_KEYS, input.silent)] : []),
+    chapter
+      ? "Le récit : ce chapitre développe une seule idée. Une question ou une situation concrète, l'explication en mots de tous les jours, un exemple précis montré du début à la fin, ce qu'on en retient. C'est un chemin sûr, pas une obligation. Relance l'attention toutes les vingt à trente secondes : une question, un retournement, une révélation. Chaque plan s'appuie sur le précédent et ajoute une seule idée. Ne raconte pas ce que les autres chapitres racontent."
+      : "Le récit ensuite. Rapproche l'ouverture du sujet, dis simplement ce que c'est et pour qui, montre un exemple précis du début à la fin (une question posée reçoit sa réponse), explique comment ça marche en mots de tous les jours, puis invite à agir. C'est un chemin sûr, pas une obligation : tu peux en prendre un autre s'il est plus clair pour ce sujet. Chaque plan s'appuie sur le précédent et ajoute une seule idée.",
     "Mots de tous les jours : pas de sigle ni de terme de métier, sauf s'il est expliqué aussitôt dans la même phrase. Pas de slogan qui sonne bien et ne dit rien, pas d'intertitre abstrait, pas de liste de fonctions.",
     "Tu as toute liberté sur la forme : aucun modèle, aucun gabarit. Tout est dessiné et animé pour cette vidéo (objets, personnages stylisés, cartes, schémas, écrans simplifiés, gestes, chocs, transformations). Dans draw, décris une image qui se comprend sans le son, élément par élément, avec le mot de la voix qui fait entrer chacun. Un même objet peut revenir et se transformer d'un plan à l'autre. Varie les compositions : deux plans ne se ressemblent pas.",
     `Les mots à l'écran (screen) aident à comprendre d'un coup d'œil ; ils ne recopient pas la phrase de la voix. ${input.silent ? "Cette vidéo n'aura pas de voix : les mots à l'écran portent donc tout le récit, et line redit la même idée en une phrase." : "La phrase de la voix (line) est orale, courte et complète : c'est elle qui raconte."}`,
-    `Durée : ${input.seconds} secondes au plus, soit ${wordsFor(input.seconds)} mots en tout pour la voix, dernier plan compris. 4 à ${MAX_SCENES - 1} plans en comptant l'ouverture, puis le plan final. Une phrase par plan, dix secondes au plus.`,
-    input.footage
-      ? `Images filmées : chacune est payée. N'en demande que si voir une vraie scène apporte ce qu'un dessin ne donne pas, et seulement si elle sera à l'écran : zéro est une bonne réponse, une ou deux suffisent, ${MAX_SHOTS} au plus. Dans shot, en anglais : le lieu, les personnes, une seule action visible, la lumière, en commençant par le mouvement de caméra entre crochets ([Static shot], [Push in], [Tracking shot]). Une scène ordinaire, facile à reconnaître, avec des personnes fictives ; jamais de texte, de logo ni d'écran de produit dedans. Dans draw, dis alors ce qui est posé sur l'image filmée.`
+    chapter
+      ? `Durée : environ ${input.seconds} secondes, soit ${wordsFor(input.seconds)} mots en tout pour la voix. ${chapterPlans(input.seconds)} plans environ${chapter.finale ? ", puis le plan final" : ""}, de six à dix secondes chacun : une ou deux phrases par plan, vingt mots au plus.`
+      : `Durée : ${input.seconds} secondes au plus, soit ${wordsFor(input.seconds)} mots en tout pour la voix, dernier plan compris. 4 à ${MAX_SCENES - 1} plans en comptant l'ouverture, puis le plan final. Une phrase par plan, dix secondes au plus.`,
+    input.footage && most > 0
+      ? `Images filmées : chacune est payée. N'en demande que si voir une vraie scène apporte ce qu'un dessin ne donne pas, et seulement si elle sera à l'écran : zéro est une bonne réponse, ${most > 2 ? "une ou deux suffisent, " : ""}${most} au plus. Dans shot, en anglais : le lieu, les personnes, une seule action visible, la lumière, en commençant par le mouvement de caméra entre crochets ([Static shot], [Push in], [Tracking shot]). Une scène ordinaire, facile à reconnaître, avec des personnes fictives ; jamais de texte, de logo ni d'écran de produit dedans. Dans draw, dis alors ce qui est posé sur l'image filmée.`
       : "Aucune image filmée dans cette vidéo : shot est toujours vide.",
-    "Fin : le dernier plan dit quoi faire et où. Le bouton est un verbe court ; l'adresse est ajoutée par l'application, ne l'écris pas dans screen.",
+    !callsOn(chapter)
+      ? "Fin : la vidéo continue après ce chapitre. Aucun appel à l'action, aucune adresse ; le dernier plan donne envie de voir la suite."
+      : "Fin : le dernier plan dit quoi faire et où. Le bouton est un verbe court ; l'adresse est ajoutée par l'application, ne l'écris pas dans screen.",
     `Langue de tous les textes et de la voix : ${input.language}. Pas d'emoji. Ta description (draw) est en français.`,
     "Honnêteté : seuls les faits fournis peuvent être affirmés. Aucun chiffre qui n'y est pas, ni à l'écran ni dans la voix, aucun témoignage, aucune promesse de résultat. Les exemples sont fictifs et génériques.",
     ...extra,
@@ -205,9 +224,12 @@ const joined = (a: RawPlan, b: RawPlan): RawPlan => ({
  * hold at all is arranged. `notes` says each departure. Refused only when
  * there is no story in the answer. Pure.
  */
-export function filmFromRaw(raw: RawFilm, input: { url: string; seconds: number; footage: boolean }): { ok: true; title: string; promise: string; storyboard: Storyboard; /** The ways it may open, the one in the storyboard first. */ openings: Opening[] } | { ok: false; error: string } {
+export function filmFromRaw(raw: RawFilm, input: { url: string; seconds: number; footage: boolean; chapter?: FilmChapter }): { ok: true; title: string; promise: string; storyboard: Storyboard; /** The ways it may open, the one in the storyboard first. */ openings: Opening[] } | { ok: false; error: string } {
   const notes: string[] = [];
-  const limit = Math.min(MAX_TOTAL_SECONDS, input.seconds);
+  const { chapter } = input;
+  const limit = Math.min(chapter ? CHAPTER_MAX_SECONDS : MAX_TOTAL_SECONDS, input.seconds);
+  const longest = chapter ? CHAPTER_FILM_SECONDS : FILM_LIMITS.seconds;
+  const filmable = !input.footage ? 0 : chapter ? Math.min(MAX_SHOTS, chapter.shots) : MAX_SHOTS;
   const over = (where: string, what: string, text: string, asked: number, most: number, into = notes): string => {
     if (text.length <= asked) return text;
     if (text.length <= most) {
@@ -219,7 +241,7 @@ export function filmFromRaw(raw: RawFilm, input: { url: string; seconds: number;
   };
 
   // The first plan is written several ways: the strongest is mounted, the others wait for the fresh eye.
-  const ways = (raw.openings ?? []).map((o) => ({ technique: o.technique, plan: cleanPlan(o) })).filter((o) => saysSomething(o.plan));
+  const ways = (opensOn(chapter) ? raw.openings ?? [] : []).map((o) => ({ technique: o.technique, plan: cleanPlan(o) })).filter((o) => saysSomething(o.plan));
   const said = new Set(ways.map((o) => o.plan.line).filter(Boolean));
   let plans: RawPlan[] = [];
   // An opening told again as the next plan is told once.
@@ -231,7 +253,7 @@ export function filmFromRaw(raw: RawFilm, input: { url: string; seconds: number;
   }
   if (!plans.length) return { ok: false, error: "La réponse de Claude ne contient aucun plan." };
   const asked = plans.length;
-  const most = FILM_LIMITS.scenes - 1;
+  const most = chapter ? CHAPTER_MAX_SCENES - 1 : FILM_LIMITS.scenes - 1;
   if (asked === 1) {
     plans.push({ line: "", screen: one(raw.promise) || one(raw.idea) || plans[0]!.screen || plans[0]!.line, keyword: "", draw: plans[0]!.draw, shot: "" });
     notes.push("Un seul plan écrit : son message est repris dans un second.");
@@ -244,7 +266,7 @@ export function filmFromRaw(raw: RawFilm, input: { url: string; seconds: number;
     plans = [...plans.slice(0, at), joined(plans[at]!, plans[at + 1]!), ...plans.slice(at + 2)];
   }
   if (plans.length < asked) notes.push(`${asked} plans écrits, regroupés en ${plans.length}.`);
-  else if (asked > MAX_SCENES - 1) notes.push(`${asked} plans au lieu de ${MAX_SCENES - 1}, tous gardés.`);
+  else if (!chapter && asked > MAX_SCENES - 1) notes.push(`${asked} plans au lieu de ${MAX_SCENES - 1}, tous gardés.`);
 
   let shots = 0;
   const planScene = (p: RawPlan, where: string, filmed: boolean, into = notes): Scene => {
@@ -263,7 +285,7 @@ export function filmFromRaw(raw: RawFilm, input: { url: string; seconds: number;
     };
   };
   const scenes: Scene[] = plans.map((p, i) => {
-    const filmed = input.footage && Boolean(p.shot) && shots < MAX_SHOTS;
+    const filmed = Boolean(p.shot) && shots < filmable;
     if (filmed) shots++;
     return planScene(p, `Plan ${i + 1}`, filmed);
   });
@@ -271,30 +293,33 @@ export function filmFromRaw(raw: RawFilm, input: { url: string; seconds: number;
   const openings: Opening[] = ways.flatMap(({ technique, plan }, i): Opening[] => {
     if (!isOpening(technique) || ways.findIndex((o) => o.technique === technique) !== i) return [];
     const own: string[] = i === 0 ? notes.filter((n) => n.startsWith("Plan 1 :")) : [];
-    return [{ technique, scene: i === 0 ? scenes[0]! : planScene(plan, "Plan 1", input.footage && Boolean(plan.shot) && later < MAX_SHOTS, own), notes: own }];
+    return [{ technique, scene: i === 0 ? scenes[0]! : planScene(plan, "Plan 1", Boolean(plan.shot) && later < filmable, own), notes: own }];
   }).slice(0, OPENINGS_WRITTEN);
-  const endLine = over("Plan final", "phrase dite", one(raw.end?.line), ASKED.line, FILM_LIMITS.line);
-  const endScreen = one(raw.end?.screen) || one(raw.end?.line) || one(raw.promise) || one(raw.title) || scenes.at(-1)!.audio!.line || input.url;
-  const button = one(raw.end?.button);
-  if (!button) notes.push("Plan final : Claude n'a pas écrit de bouton, « → » le remplace.");
-  scenes.push({
-    type: "cta",
-    seconds: Math.min(10, Math.max(3, secondsFor(endLine))),
-    text: over("Plan final", "texte à l'écran", endScreen, ASKED.end, FILM_LIMITS.end),
-    button: over("Plan final", "bouton", button || "→", ASKED.button, FILM_LIMITS.button),
-    url: readableUrl(input.url),
-    beat: { action: "", reveal: "", see: cut(one(raw.end?.draw), SEE_MAX) },
-    audio: { line: endLine, silence: !endLine },
-  });
+  if (callsOn(chapter)) {
+    const endLine = over("Plan final", "phrase dite", one(raw.end?.line), ASKED.line, FILM_LIMITS.line);
+    const endScreen = one(raw.end?.screen) || one(raw.end?.line) || one(raw.promise) || one(raw.title) || scenes.at(-1)!.audio!.line || input.url;
+    const button = one(raw.end?.button);
+    if (!button) notes.push("Plan final : Claude n'a pas écrit de bouton, « → » le remplace.");
+    scenes.push({
+      type: "cta",
+      seconds: Math.min(10, Math.max(3, secondsFor(endLine))),
+      text: over("Plan final", "texte à l'écran", endScreen, ASKED.end, FILM_LIMITS.end),
+      button: over("Plan final", "bouton", button || "→", ASKED.button, FILM_LIMITS.button),
+      url: readableUrl(input.url),
+      beat: { action: "", reveal: "", see: cut(one(raw.end?.draw), SEE_MAX) },
+      audio: { line: endLine, silence: !endLine },
+    });
+  }
   const total = totalSeconds({ scenes });
-  if (total > limit) notes.push(`La vidéo dure environ ${Math.round(total)} s au lieu de ${limit} : acceptée.`);
+  if (total > limit) notes.push(`${chapter ? "Le chapitre" : "La vidéo"} dure environ ${Math.round(total)} s au lieu de ${limit} : ${chapter ? "accepté" : "acceptée"}.`);
   const tone = (TONE_KEYS as readonly string[]).includes(raw.tone ?? "") ? (raw.tone as (typeof TONE_KEYS)[number]) : "sobre";
   const music = (MUSIC_KEYS as readonly string[]).includes(raw.music ?? "") ? (raw.music as MusicKey) : TONE_MUSIC[tone];
   const idea = cut(one(raw.idea), 200);
   // Past what a story may last at all, every plan gives a little; the voice decides the real lengths afterwards.
-  const share = total > FILM_LIMITS.seconds ? FILM_LIMITS.seconds / total : 1;
+  const share = total > longest ? longest / total : 1;
   const parsed = storyboardSchema.safeParse({
     scenes: share < 1 ? scenes.map((s) => ({ ...s, seconds: Math.max(1, Math.floor(s.seconds * share * 10) / 10) })) : scenes,
+    ...(chapter ? { chapter: { index: chapter.index, count: chapter.count, title: chapter.title.slice(0, 80), finale: chapter.finale } } : {}),
     ...(music !== "none" ? { music } : {}),
     ...(idea ? { concept: { treatment: idea, tone } } : {}),
     ...(notes.length ? { notes: notes.slice(0, 30) } : {}),
@@ -348,9 +373,12 @@ function toldBy(s: Scene): string[] {
 }
 
 /** The figures a story tells that its sources do not hold, in digits or in words, as they are written. Pure. */
-export function strangeFigures(storyboard: Pick<Storyboard, "scenes">, source: string): string[] {
+export const strangeFigures = (storyboard: Pick<Storyboard, "scenes">, source: string): string[] => figuresNotIn(storyboard.scenes.flatMap(toldBy), source);
+
+/** The figures of these texts that a source does not hold. Pure. */
+export function figuresNotIn(texts: string[], source: string): string[] {
   const known = new Set([...(source.match(/\d+/g) ?? []), ...figuresIn(source).map(sameFigure), ...(source.toLowerCase().match(/[\p{L}-]+/gu) ?? []).flatMap((w) => (NUMBER_WORDS[w] ? [NUMBER_WORDS[w]!] : []))]);
-  const strange = storyboard.scenes.flatMap(toldBy).flatMap(figuresIn).filter((f) => !known.has(sameFigure(f)));
+  const strange = texts.flatMap(figuresIn).filter((f) => !known.has(sameFigure(f)));
   return [...new Set(strange)];
 }
 
