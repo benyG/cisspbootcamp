@@ -25,12 +25,13 @@ export function claudeFilm(input: { story: RawFilm | RawFilm[]; fix?: FigureFix 
 }
 
 /** A short story in three plans; `lines` and `screens` replace its words. */
-export const story = (over: { title?: string; screens?: string[]; lines?: string[]; end?: RawFilm["end"]; tone?: string } = {}): RawFilm => ({
+export const story = (over: { title?: string; screens?: string[]; lines?: string[]; end?: RawFilm["end"]; tone?: string; openings?: RawFilm["openings"] } = {}): RawFilm => ({
   title: over.title ?? "La question du comité",
   promise: "Ce qu'il reste à décider, pour un comité, dans l'article.",
   idea: "Un comité pose la question qui manque.",
   tone: over.tone ?? "sobre",
   music: "calme",
+  ...(over.openings ? { openings: over.openings } : {}),
   plans: [0, 1, 2].map((i) => ({ line: over.lines?.[i] ?? ["Le comité écoute les mesures.", "Puis il demande ce qui reste.", "C'est là que tout se décide."][i]!, screen: over.screens?.[i] ?? ["Et maintenant ?", "Ce qui reste", "La décision"][i]!, keyword: "", draw: "Une table de réunion.", shot: "" })),
   end: over.end ?? { line: "L'article vous l'explique.", screen: "Et votre comité, que décide-t-il ?", button: "Lire l'article", draw: "Le bouton arrive." },
 });

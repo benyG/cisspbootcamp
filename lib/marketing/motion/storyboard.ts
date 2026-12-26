@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { MUSIC_KEYS, type MusicKey } from "./music";
+import { OPENING_KEYS } from "./openings";
 import { PRODUCT_SCENE_TYPES, type ProductSceneType } from "./product-scenes";
 import { TRANSITIONS } from "./style";
 
@@ -281,6 +282,8 @@ export const storyboardSchema = z
      * drops it: the person who corrected it answers for it.
      */
     review: z.object({ clear: z.boolean(), rounds: z.number().int().min(0).max(20), understood: z.string().max(500).default(""), /** What the story had to make understood. */ promise: z.string().max(300).optional(), remarks: z.array(z.string().max(300)).max(8).default([]) }).optional(),
+    /** How a story written by Claude opens (openings.ts): its technique, whether the fresh eye stays, and the openings written with it that were not kept. */
+    opening: z.object({ technique: z.enum(OPENING_KEYS), stays: z.boolean().optional(), why: z.string().max(300).optional(), others: z.array(z.object({ technique: z.enum(OPENING_KEYS), line: z.string().max(FILM_LIMITS.line), screen: z.string().max(FILM_LIMITS.screen) })).max(3).optional() }).optional(),
     /** What the studio accepted as it was, or put right, in Claude's story (Ben, 26/12): said on the video's page, never blocking. */
     notes: z.array(z.string().max(600)).max(30).optional(),
     /** Figures its sources do not hold, still in the story after its sentences were written again: nothing is produced while one is left. */

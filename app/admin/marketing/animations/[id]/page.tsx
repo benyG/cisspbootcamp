@@ -7,7 +7,7 @@ import { SubmitButton } from "@/components/admin/SubmitButton";
 import { AnimationEditor } from "@/components/admin/marketing/AnimationEditor";
 import { prisma } from "@/lib/db";
 import { minimaxEnabled } from "@/lib/minimax";
-import { isFilm } from "@/lib/marketing/motion/film";
+import { isFilm, openingLabel } from "@/lib/marketing/motion/film";
 import { CAMERA_MOVES } from "@/lib/marketing/motion/storyboard";
 import { animationImages, animationKit, animationResearch, expireStaleRenders, getAnimation, headlessRenderEnabled } from "@/lib/marketing/motion/server";
 
@@ -39,7 +39,7 @@ export default async function AnimationPage({ params, searchParams }: { params: 
   const expiry = files ? (await expiryNotes())(files.blobPathname) : null;
   const missionVideo = animation.external && animation.brandVersionId === null;
   const film = isFilm(animation.storyboard);
-  const review = animation.storyboard.review;
+  const { review, opening } = animation.storyboard;
   const busy = animation.auto || animation.status === "rendering";
 
   return (
@@ -103,6 +103,13 @@ export default async function AnimationPage({ params, searchParams }: { params: 
               {review.understood && <p className="mt-1">Ce qu’il a compris : {review.understood}</p>}
               {review.remarks.length > 0 && <ul className="mt-1 list-disc pl-5">{review.remarks.map((r) => <li key={r}>{r}</li>)}</ul>}
               {!review.clear && <p className="mt-1">Rien n’est commandé ni dessiné pour l’instant. La production réécrit d’abord le récit.</p>}
+            </div>
+          )}
+          {opening && (
+            <div className={`mt-2 rounded-lg px-3 py-2 text-sm ${opening.stays === false ? "bg-amber-50 text-amber-900" : "bg-slate-50"}`}>
+              <p className="font-semibold">Accroche : {openingLabel(opening.technique).toLowerCase()}{opening.stays === false ? ", à renforcer" : ""}</p>
+              {opening.why && <p className="mt-1">Avis d’un regard neuf : {opening.why}</p>}
+              {opening.others?.length ? <ul className="mt-1 list-disc pl-5">{opening.others.map((o) => <li key={o.technique}>Écrite aussi, non retenue ({openingLabel(o.technique).toLowerCase()}) : {o.line || o.screen}</li>)}</ul> : null}
             </div>
           )}
           {animation.storyboard.figures?.length ? <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Chiffres absents des sources, encore dans le récit : {animation.storyboard.figures.join(", ")}. « Produire la vidéo » fait réécrire ces phrases d’abord ; vous pouvez aussi les corriger plus bas.</p> : null}
