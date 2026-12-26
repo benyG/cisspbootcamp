@@ -11,16 +11,17 @@ import {
   type PublishingMode,
   type PublishingNetwork,
   type RegistrySources,
-  type SettableMode,
   type SpgCoverage,
   deriveAccounts,
   emitDecision,
+  modeOf,
   ownerLabel,
   parseAccountRef,
   publicationTargets,
   spgCoverage,
-  spgHandoverCheck,
+  uncoveredBrands,
 } from "./registry";
+import { type PublisherSettings, loadPublisher } from "./publisher";
 import { type SpgAccount, spgClient } from "./spg";
 
 /**
@@ -77,7 +78,7 @@ export async function registry(sync = true): Promise<RegistryView[]> {
   const brandIds = (await listBrands()).map((b) => b.brandId);
   const rows = await prisma.publishingAccount.findMany({ orderBy: [{ present: "desc" }, { network: "asc" }, { owner: "asc" }], include: { grants: { orderBy: { brandId: "asc" } } } });
   return rows.map((r) => {
-    const account = { ref: r.ref, network: r.network as PublishingNetwork, owner: r.owner, mode: r.mode as PublishingMode, present: r.present };
+    const account = { ref: r.ref, network: r.network as PublishingNetwork, owner: r.owner, mode: modeOf(r.mode), present: r.present };
     const grants = r.grants.map((g) => ({ brandId: g.brandId, state: g.state as GrantState, decidedAt: g.decidedAt?.toISOString() ?? null }));
     return {
       id: r.id,
@@ -110,7 +111,7 @@ export async function decideGrant(accountId: number, brandId: string, state: "gr
 }
 
 // ---------------------------------------------------------------------------
-// Handing accounts to the SPG (Ben, 23/12/2026)
+// Who publishes, and on which accounts (Ben, 23 and 26/12/2026)
 
 /** What the SPG lists for this product right now, or why it cannot be read. Never a token. */
 export type SpgListing = { state: "inactive" } | { state: "unreachable"; error: string } | { state: "ok"; accounts: SpgAccount[] };
@@ -133,66 +134,53 @@ export type PublicationAccountView = {
   mode: PublishingMode;
   /** A local connection exists for it (LinkedIn, Meta or the brand's own). */
   local: boolean;
-  /** What the SPG lists for each brand that publishes there, when the SPG answers. */
+  /** The accounts EBOS holds for each brand that publishes there, when it answers. */
   spg: SpgCoverage | null;
-  /** Whether it can be handed to the SPG now, and why not. */
-  handover: { ok: true } | { ok: false; error: string };
+  /** The brands EBOS has no working account for on this network. */
+  uncovered: string[];
 };
-
-const NO_SPG: Record<Exclude<SpgListing["state"], "ok">, string> = {
-  inactive: "La SPG n'est pas activée sur ce déploiement (SPG_URL, SPG_TOKEN) : rien ne peut lui être confié.",
-  unreachable: "La SPG ne répond pas : rien n'est basculé tant qu'on ne peut pas lire ses comptes.",
-};
-
-function handoverOf(listing: SpgListing, network: PublishingNetwork, owner: string): Pick<PublicationAccountView, "spg" | "handover"> {
-  if (listing.state !== "ok") return { spg: null, handover: { ok: false, error: listing.state === "unreachable" ? `${NO_SPG.unreachable} (${listing.error})` : NO_SPG.inactive } };
-  const spg = spgCoverage(listing.accounts, network, owner);
-  return { spg, handover: spgHandoverCheck(spg, network) };
-}
 
 /**
- * Every account this site's publications go out on, connected here or not,
- * with its mode and what the SPG lists for it: what the administrator sets
- * in Admin › Marques and the agents read. Read only.
+ * Every account this site's publications go out on, connected here or not:
+ * who publishes (one switch for the whole site), whether each one is cut,
+ * and the accounts EBOS holds. What Admin › Marques shows and the agents
+ * read. Read only.
  */
-export async function publicationAccounts(listing?: SpgListing): Promise<{ spg: SpgListing["state"]; spgError: string | null; accounts: PublicationAccountView[] }> {
+export async function publicationAccounts(listing?: SpgListing): Promise<{ settings: PublisherSettings; spg: SpgListing["state"]; spgError: string | null; accounts: PublicationAccountView[] }> {
   await syncRegistry();
-  const spg = listing ?? (await readSpgListing());
+  const [settings, spg] = await Promise.all([loadPublisher(), listing ?? readSpgListing()]);
   const rows = await prisma.publishingAccount.findMany({ select: { ref: true, network: true, owner: true, displayName: true, mode: true, present: true } });
   const refs = [...new Set([...publicationTargets(), ...rows.map((r) => r.ref)])];
   const accounts = refs.flatMap((ref): PublicationAccountView[] => {
     const parsed = parseAccountRef(ref);
     if (!parsed) return [];
     const row = rows.find((r) => r.ref === ref);
-    return [{ ref, network: parsed.network, owner: parsed.owner, displayName: row?.present ? row.displayName : "Pas de compte connecté ici", mode: (row?.mode ?? "local") as PublishingMode, local: Boolean(row?.present), ...handoverOf(spg, parsed.network, parsed.owner) }];
+    const coverage = spg.state === "ok" ? spgCoverage(spg.accounts, parsed.network, parsed.owner) : null;
+    return [{ ref, network: parsed.network, owner: parsed.owner, displayName: row?.present ? row.displayName : "Pas de compte connecté ici", mode: modeOf(row?.mode), local: Boolean(row?.present), spg: coverage, uncovered: coverage ? uncoveredBrands(coverage) : [] }];
   });
-  return { spg: spg.state, spgError: spg.state === "unreachable" ? spg.error : null, accounts };
+  return { settings, spg: spg.state, spgError: spg.state === "unreachable" ? spg.error : null, accounts };
 }
 
 /**
- * The administrator's switch for one account: local (this site publishes),
- * delegated (the SPG publishes, never this site) or disabled (nothing goes
- * out). Handing to the SPG is refused unless the SPG lists, for every brand
- * that publishes there, one account on that network. An account with no
- * local connection is recorded so it can be handed over. Journaled.
+ * Cuts one of our accounts, or opens it again: a cut account sends nothing,
+ * whether EBOS or this site publishes. An account with no local connection
+ * is recorded so that it can be cut. Journaled.
  */
-export async function setPublishingMode(ref: string, mode: SettableMode, by: string, now = new Date(), listing?: SpgListing): Promise<OpResult> {
+export async function setPublishingMode(ref: string, mode: PublishingMode, by: string, now = new Date()): Promise<OpResult> {
   const parsed = parseAccountRef(ref);
   if (!parsed) return { ok: false, error: `Compte « ${ref} » inconnu.` };
   const existing = await prisma.publishingAccount.findUnique({ where: { ref }, select: { mode: true } });
   if (!existing && !publicationTargets().includes(ref)) return { ok: false, error: `Compte « ${ref} » inconnu : aucune publication de ce site ne part dessus.` };
-  const before = existing?.mode ?? "local";
-  if (before === mode) return { ok: true, message: `${NETWORK_NAME[parsed.network]} (${ref}) est déjà en mode ${MODE_LABEL[mode]}.` };
-  if (mode === "delegated") {
-    const { handover } = handoverOf(listing ?? (await readSpgListing()), parsed.network, parsed.owner);
-    if (!handover.ok) return { ok: false, error: handover.error };
-  }
+  const before = modeOf(existing?.mode);
+  const name = `${NETWORK_NAME[parsed.network]} (${ref})`;
+  if (before === mode) return { ok: true, message: `${name} : déjà ${MODE_LABEL[mode].toLowerCase()}.` };
+  // « local » is the stored word for an open account since the registry's first migration.
+  const stored = mode === "disabled" ? "disabled" : "local";
   await prisma.publishingAccount.upsert({
     where: { ref },
-    create: { ref, network: parsed.network, provider: PROVIDER_OF[parsed.network], owner: parsed.owner, displayName: "Pas de compte connecté ici", present: false, mode },
-    update: { mode },
+    create: { ref, network: parsed.network, provider: PROVIDER_OF[parsed.network], owner: parsed.owner, displayName: "Pas de compte connecté ici", present: false, mode: stored },
+    update: { mode: stored },
   });
   await prisma.actionLog.create({ data: { type: "publishing_mode_changed", payload: { account: ref, from: before, to: mode, by, at: now.toISOString() } } }).catch(() => undefined);
-  const effect = mode === "delegated" ? "ses publications passent désormais par la SPG d'EBOS, jamais par ce site" : mode === "local" ? "ce site publie lui-même sur ce compte" : "plus rien ne part sur ce compte";
-  return { ok: true, message: `${NETWORK_NAME[parsed.network]} (${ref}) : mode ${MODE_LABEL[mode]}, ${effect}. Appliqué dès la prochaine publication.` };
+  return { ok: true, message: mode === "disabled" ? `${name} coupé : plus rien ne part dessus. Ce qu'EBOS a déjà reçu se retire dans EBOS.` : `${name} ouvert : les publications y reprennent.` };
 }

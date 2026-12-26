@@ -33,6 +33,7 @@ vi.mock("@/lib/mcp/request-kinds", async () => ({ DOMAIN_KINDS: (await import("@
 
 import { OPS_TOOLS } from "@/lib/mcp/tools-ops";
 import { handleMessage, toolListing } from "@/lib/mcp/protocol";
+import { OPS_KINDS } from "@/lib/mcp/request-kinds/ops";
 import { decideRequest } from "@/lib/mcp/requests";
 
 const now = new Date("2026-11-09T10:00:00Z");
@@ -130,6 +131,22 @@ describe("MCP ops tools", () => {
     expect(rhythm.generateRhythmDrafts).toHaveBeenCalledWith(5, now);
     rhythm.generateRhythmDrafts.mockResolvedValueOnce({ ok: false, error: "Cohorte introuvable." });
     expect((await call("catch_up_drafts", { cohortId: 9 })).text).toBe("Cohorte introuvable.");
+  });
+
+  it("request_publishing_mode prepares the one switch: who publishes for the whole site, applied by Ben's click only if nothing changed since", async () => {
+    expect((await call("request_publishing_mode", { publisher: "ebos" })).text).toContain("Déjà réglé");
+    expect((await call("request_publishing_mode", { publisher: "site", ref: "linkedin:platform", mode: "disabled" })).error).toBe(true);
+    expect((await call("request_publishing_mode", {})).error).toBe(true);
+    expect((await call("request_publishing_mode", { publisher: "site" })).error).toBe(false);
+    expect(request()).toMatchObject({ kind: "ops_publishing_mode", payload: { publisher: "site", before: "ebos" } });
+    expect(db.siteSetting.upsert).not.toHaveBeenCalled();
+    const kind = OPS_KINDS.ops_publishing_mode!;
+    const run = kind.execute as unknown as (p: unknown, now: Date) => Promise<{ ok: boolean }>;
+    expect(await run({ publisher: "site", before: "site" }, now)).toMatchObject({ ok: false });
+    expect(await run(kind.payload.parse(request().payload), now)).toMatchObject({ ok: true });
+    expect(saved()).toEqual({ publisher: "site", hour: 12 });
+    // A request prepared before the single switch no longer reads.
+    expect(kind.payload.safeParse({ ref: "linkedin:platform", mode: "delegated", before: "local" }).success).toBe(false);
   });
 
   it("request_guardrails_change only prepares a raise, and Ben's click applies it", async () => {

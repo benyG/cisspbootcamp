@@ -1,5 +1,6 @@
 import { IA_PILLARS } from "@/lib/marketing/plan";
 
+import type { Publisher } from "./publisher";
 import { type Grant, PLATFORM_OWNER, type PublishingNetwork, type RegistryAccount, accountRef, emitDecision } from "./registry";
 
 /**
@@ -8,15 +9,13 @@ import { type Grant, PLATFORM_OWNER, type PublishingNetwork, type RegistryAccoun
  * publication asks the port, right before the connector, which account it
  * goes out on and which authority executes it. Pure.
  *
- * One authority at a time, by the account's switch:
- * - local: this product's historical connector, when the registry allows
+ * One authority at a time, by the site's one switch (publisher.ts):
+ * - EBOS: the SPG executes, never the local connector, even when it does not
+ *   answer: the publication waits, never a fallback to local;
+ * - this site (backup): the historical connector, when the registry allows
  *   the brand there (owner, grant, or proposed legacy grant), unless Ben
- *   refused it or the connector is stopped on this
- *   deployment (no active local mode for a stopped connector);
- * - delegated / hybrid: the SPG executes, never the local connector; refused
- *   while the SPG is not activated (contracts not pinned), never a fallback
- *   to local;
- * - disabled: nothing goes out.
+ *   refused it or the connector is stopped on this deployment.
+ * A cut account sends nothing either way.
  * Fail-closed: an account the registry does not hold is refused; the gate
  * first records the connected accounts and their legacy uses as proposed
  * grants (explicit migration policy, lib/publishing/gate.ts), so a legitimate
@@ -48,14 +47,11 @@ export function accountRefFor(input: { network: PublishingNetwork; brandId: stri
   return accountRef(input.network, input.brandId);
 }
 
-/** The route of one publication, from the account's switch, Ben's local decisions, the connector's state and whether the SPG is active. */
-export function routeFor(account: RegistryAccount | null, brandId: string, grants: readonly Grant[], opts: { stopped?: string | null; spgActive?: boolean } = {}): Route {
-  const mode = account?.mode ?? "local";
-  if (mode === "disabled") return { route: "refused", why: "Compte coupé." };
-  if (mode === "delegated" || mode === "hybrid") {
-    // The SPG is the only authority for this account: never a local fallback, even when it is off.
-    return opts.spgActive ? { route: "delegated", why: "Confiée à la SPG, seule à exécuter pour ce compte." } : { route: "refused", why: "Compte confié à la SPG, pas encore activée (contrats EBOS à épingler) : rien ne part en local." };
-  }
+/** The route of one publication, from the site's switch, the account's state, Ben's local decisions and the connector's state. */
+export function routeFor(account: RegistryAccount | null, brandId: string, grants: readonly Grant[], opts: { publisher: Publisher; stopped?: string | null }): Route {
+  if (account?.mode === "disabled") return { route: "refused", why: "Compte coupé." };
+  // EBOS holds its own accounts and authorisations: ours do not apply, and there is no local fallback.
+  if (opts.publisher === "ebos") return { route: "delegated", why: "EBOS publie, sur les comptes qu'il tient pour cette marque." };
   if (opts.stopped) return { route: "refused", why: opts.stopped };
   // Fail-closed: every publication is decided by the registry (the gate records legacy uses first, as proposed grants).
   if (!account) return { route: "refused", why: "Compte absent du registre des comptes." };

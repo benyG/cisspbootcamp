@@ -8,6 +8,7 @@ import { loadGuardrails } from "@/lib/guardrails-server";
 import { reportIntegrationSuccess } from "@/lib/integration-alerts-server";
 import { PILOT_HOUR_UTC } from "@/lib/pilot/rules";
 import { loadPilot } from "@/lib/pilot/server";
+import { RESCHEDULE_PREFIX } from "@/lib/publishing/spg-post-state";
 
 import { type BulletinLine, type WakeSource, type WakeState, WAKE_KEY, loopBulletin, recordWake, resolveWake } from "./loop-health";
 
@@ -57,7 +58,7 @@ export async function loadBulletin(now = new Date()): Promise<BulletinLine[]> {
       prisma.marketingAnimation.findFirst({ where: { renderedAt: { not: null } }, orderBy: { renderedAt: "desc" }, select: { renderedAt: true } }),
       prisma.marketingAnimation.findFirst({ where: { status: "failed", renderRequestedAt: { not: null } }, orderBy: { updatedAt: "desc" }, select: { updatedAt: true } }),
       prisma.marketingPost.findFirst({ where: { publishedAt: { not: null } }, orderBy: { publishedAt: "desc" }, select: { publishedAt: true } }),
-      prisma.marketingPost.count({ where: { publishError: { not: null }, publishedAt: null, scheduledFor: { not: null } } }),
+      prisma.marketingPost.count({ where: { publishError: { not: null }, NOT: { publishError: { startsWith: RESCHEDULE_PREFIX } }, publishedAt: null, scheduledFor: { not: null } } }),
       prisma.integrationIncident.findMany({ where: { resolvedAt: null, service: { in: ["motion_render", "voice", "linkedin"] } }, select: { service: true } }),
     ]);
     const open = new Set(incidents.map((i) => i.service));

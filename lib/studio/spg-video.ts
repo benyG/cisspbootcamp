@@ -1,6 +1,7 @@
 import type { Network } from "@/lib/brands/charter";
 import { type MissionDraft, type PublicationMission, type SpgAccount, type SpgClient, type SpgFormat, SpgError, buildPublicationMission, maybeHeld } from "@/lib/publishing/spg";
-import { SPG_RELAUNCH_DAYS, type SpgPostConfig, pickSpgAccount, postOutcome } from "@/lib/publishing/spg-post";
+import { SPG_RELAUNCH_DAYS, type SpgPostConfig, missionTargets, pickSpgAccounts, postOutcome, spgUnreachable } from "@/lib/publishing/spg-post";
+import { MISSION_OVER, targetStates } from "@/lib/publishing/spg-post-state";
 
 import type { NetworkResult, Publication } from "./publication";
 
@@ -11,7 +12,8 @@ import type { NetworkResult, Publication } from "./publication";
  *
  * - A video of one of this product's brands (CISSP Bootcamp, Bâtisseur IA),
  *   validated by Ben, goes to the networks the SPG serves for that brand as
- *   one publication-mission.v1 per network (each network has its own text):
+ *   one publication-mission.v1 per network (each network has its own text),
+ *   for every account EBOS holds for the brand there:
  *   submitted, then validated with Ben's decision; the direction authorises
  *   it in the SPG, which publishes and keeps the result.
  * - A video made for another brand (ExamBoot, CTF Factory) is never
@@ -38,7 +40,7 @@ export function videoMission(input: {
   target: VideoTarget;
   network: Network;
   brandId: string;
-  accountId: string;
+  accountIds: string[];
   final: NonNullable<Publication["final"]>;
   language: string;
   media: { sha256: string };
@@ -57,31 +59,36 @@ export function videoMission(input: {
     source: { production_mission_id: null, asset_ref: videoAssetRef(input.target), asset_sha256: input.media.sha256, media_type: "video/mp4", brand_kit_version: null, brand_kit_sha256: null },
     // The hashtags are already in each network's final text.
     content: { language: /^[a-z]{2}$/.test(input.language) ? input.language : "fr", text, title: input.network === "youtube" ? input.final.youtubeTitle.slice(0, 300) || null : null, link_url: null, hashtags: [], alt_text: null },
-    targets: [{ targetId: "tgt-1", accountId: input.accountId, network: input.network, format: videoFormat(input.target), scheduledFor: null }],
+    targets: missionTargets(input.accountIds, input.network, videoFormat(input.target), null),
     reviewMode: "human_review",
   };
   return buildPublicationMission(draft);
 }
 
-/** What the SPG said when it refused a mission or could not be reached, as a sure failure: resubmitting the same content is idempotent. */
-const spgFailure = (network: Network, e: unknown): NetworkResult => ({ network, ok: false, error: (e instanceof SpgError || e instanceof Error ? e.message : "SPG : erreur inconnue.").slice(0, 300) });
+/** What EBOS said when it refused a mission, as a sure failure; when it could not be reached, nothing went: the network waits. */
+export const spgFailure = (network: Network, e: unknown): NetworkResult => {
+  const why = e instanceof Error ? e.message : "erreur inconnue";
+  return spgUnreachable(e) ? { network, ok: false, waiting: true, error: `En attente : EBOS ne répond pas (${why.slice(0, 200)}). Nouvel essai au prochain passage.` } : { network, ok: false, error: why.slice(0, 300) };
+};
 
 /**
- * Hands one network of a validated video to the SPG: picks the account the
- * SPG authorises for the brand, network and format, submits, validates with
+ * Hands one network of a validated video to the SPG: every account it
+ * authorises for the brand, network and format, submits, validates with
  * Ben's decision. A network handed over is pending until the SPG publishes.
  */
-export async function handVideoToSpg(client: SpgClient, accounts: SpgAccount[], input: Omit<Parameters<typeof videoMission>[0], "accountId">): Promise<NetworkResult> {
-  const account = pickSpgAccount(accounts, input.network, input.brandId, videoFormat(input.target));
-  if (!account.ok) return { network: input.network, ok: false, error: account.error };
+export async function handVideoToSpg(client: SpgClient, accounts: SpgAccount[], input: Omit<Parameters<typeof videoMission>[0], "accountIds">): Promise<NetworkResult> {
+  const pick = pickSpgAccounts(accounts, input.network, input.brandId, [videoFormat(input.target)]);
+  if (!pick.ok) return { network: input.network, ok: false, error: pick.error };
+  const states = pick.accounts.map((a, i) => ({ id: `tgt-${i + 1}`, account: a.account_id, label: a.label, state: "waiting" as const }));
+  const left = pick.left.map((l) => ` ${l.label} : ${l.why}.`).join("");
   try {
-    const mission = videoMission({ ...input, accountId: account.account.account_id });
+    const mission = videoMission({ ...input, accountIds: pick.accounts.map((a) => a.account_id) });
     const held = await client.submit(mission);
     if (held.status === "awaiting_review" || held.status === "draft") await client.validate(held.mission_id, held.content_sha256, videoDecisionRef(input.target));
-    return { network: input.network, ok: false, spg: { missionId: held.mission_id, pending: true }, error: `Confiée à la SPG (${account.account.account_id}) : publiée quand la direction l'autorise.` };
+    return { network: input.network, ok: false, spg: { missionId: held.mission_id, pending: true, accounts: states }, error: `Confiée à EBOS (${states.map((s) => s.label).join(", ")}) : publiée quand la direction l'autorise.${left}`.slice(0, 300) };
   } catch (e) {
     // The SPG may hold it all the same: followed, never sent another way.
-    if (maybeHeld(e)) return { network: input.network, ok: false, spg: { missionId: videoMissionId(input.target, input.network), pending: true, unansweredAt: input.now.toISOString() }, error: "Envoyée à EBOS, qui n'a pas répondu : vérification au prochain passage." };
+    if (maybeHeld(e)) return { network: input.network, ok: false, spg: { missionId: videoMissionId(input.target, input.network), pending: true, unansweredAt: input.now.toISOString(), accounts: states }, error: "Envoyée à EBOS, qui n'a pas répondu : vérification au prochain passage." };
     return spgFailure(input.network, e);
   }
 }
@@ -90,14 +97,16 @@ export async function handVideoToSpg(client: SpgClient, accounts: SpgAccount[], 
 const UNANSWERED_GRACE_MS = 10 * 60_000;
 
 /**
- * Whether the SPG is still asked about this network: while it is pending,
+ * Whether the SPG is still asked about this network: while it is pending
+ * (even published, when other accounts are still to come),
  * then for SPG_RELAUNCH_DAYS after a failure (the direction may relaunch it
  * in EBOS). A failure noted before failedAt existed counts from the
  * publication's own date. Pure.
  */
 export function spgFollowed(r: NetworkResult, publicationAt: string | undefined, now: Date): boolean {
-  if (!r.spg || r.ok) return false;
+  if (!r.spg) return false;
   if (r.spg.pending) return true;
+  if (r.ok) return false;
   return now.getTime() - Date.parse(r.spg.failedAt ?? publicationAt ?? "") < SPG_RELAUNCH_DAYS * 86_400_000;
 }
 
@@ -109,7 +118,7 @@ export function spgFollowed(r: NetworkResult, publicationAt: string | undefined,
  * Only reads: nothing is submitted.
  */
 export async function followSpgResult(client: SpgClient, r: NetworkResult, now: Date): Promise<NetworkResult> {
-  if (!r.spg || r.ok) return r;
+  if (!r.spg || (r.ok && !r.spg.pending)) return r;
   let answer: [Awaited<ReturnType<SpgClient["mission"]>>, Awaited<ReturnType<SpgClient["results"]>>];
   try {
     answer = await Promise.all([client.mission(r.spg.missionId), client.results(r.spg.missionId)]);
@@ -120,12 +129,14 @@ export async function followSpgResult(client: SpgClient, r: NetworkResult, now: 
   }
   const [mission, results] = answer;
   const outcome = postOutcome(results, mission.status);
-  if (outcome.state === "pending") return r.spg.pending ? r : { network: r.network, ok: false, error: "Relancée dans EBOS : envoi en cours par la SPG.", spg: { missionId: r.spg.missionId, pending: true } };
+  const states = r.spg.accounts ? targetStates(r.spg.accounts, results, mission.status) : null;
+  const accounts = states ? { accounts: states } : {};
+  if (outcome.state === "pending") return r.spg.pending ? (states ? { ...r, spg: { ...r.spg, ...accounts } } : r) : { network: r.network, ok: false, error: "Relancée dans EBOS : envoi en cours par la SPG.", spg: { missionId: r.spg.missionId, pending: true, ...accounts } };
   if (outcome.state === "published") {
     const url = outcome.ref && /^https:\/\//.test(outcome.ref) ? outcome.ref : undefined;
-    return { network: r.network, ok: true, ...(outcome.ref ? { id: outcome.ref.slice(0, 200) } : {}), ...(url ? { url } : {}), spg: { missionId: r.spg.missionId, pending: false } };
+    return { network: r.network, ok: true, ...(outcome.ref ? { id: outcome.ref.slice(0, 200) } : {}), ...(url ? { url } : {}), spg: { missionId: r.spg.missionId, pending: !MISSION_OVER.includes(mission.status) && Boolean(states?.some((s) => s.state === "waiting")), ...accounts } };
   }
   // Already known as failed: unchanged, its first date kept.
   if (!r.spg.pending) return r;
-  return { network: r.network, ok: false, error: outcome.why, spg: { missionId: r.spg.missionId, pending: false, failedAt: now.toISOString() } };
+  return { network: r.network, ok: false, error: outcome.why, spg: { missionId: r.spg.missionId, pending: false, failedAt: now.toISOString(), ...accounts } };
 }

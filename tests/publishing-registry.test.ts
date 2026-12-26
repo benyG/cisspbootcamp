@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { type RegistryAccount, deriveAccounts, emitDecision } from "@/lib/publishing/registry";
+import { type RegistryAccount, deriveAccounts, emitDecision, modeOf } from "@/lib/publishing/registry";
 
 /**
  * Publishing account registry, step 1 (EBOS 16/12): every connected account
@@ -87,8 +87,8 @@ describe("registry derivation (pure)", () => {
 });
 
 describe("who may emit (pure)", () => {
-  const platform: RegistryAccount = { ref: "linkedin:platform", network: "linkedin", owner: "platform", mode: "local", present: true };
-  const own: RegistryAccount = { ref: "youtube:cissp", network: "youtube", owner: "cissp", mode: "local", present: true };
+  const platform: RegistryAccount = { ref: "linkedin:platform", network: "linkedin", owner: "platform", mode: "open", present: true };
+  const own: RegistryAccount = { ref: "youtube:cissp", network: "youtube", owner: "cissp", mode: "open", present: true };
 
   it("lets the owner emit, and no other brand without an explicit grant", () => {
     expect(emitDecision(own, "cissp", []).allowed).toBe(true);
@@ -102,11 +102,11 @@ describe("who may emit (pure)", () => {
     expect(emitDecision(platform, "ia", [{ brandId: "ia", state: "refused" }]).allowed).toBe(false);
   });
 
-  it("emits nothing on a disconnected or cut account, nor in a delegated mode before the EBOS contracts", () => {
+  it("emits nothing on a disconnected or cut account; any other stored mode reads as open", () => {
     expect(emitDecision({ ...own, present: false }, "cissp", []).allowed).toBe(false);
     expect(emitDecision({ ...own, mode: "disabled" }, "cissp", []).allowed).toBe(false);
-    expect(emitDecision({ ...own, mode: "delegated" }, "cissp", []).allowed).toBe(false);
-    expect(emitDecision({ ...own, mode: "hybrid" }, "cissp", []).allowed).toBe(false);
+    // The per-account modes of before 26/12 no longer decide: the site's switch does.
+    expect(["local", "delegated", "hybrid", "disabled", undefined].map((m) => modeOf(m))).toEqual(["open", "open", "open", "disabled", "open"]);
   });
 });
 
@@ -120,7 +120,7 @@ describe("registry in the database", () => {
     db.logs = [];
   });
 
-  it("mirrors the connections, all in local mode, and is idempotent", async () => {
+  it("mirrors the connections, all open, and is idempotent", async () => {
     await syncRegistry();
     await syncRegistry();
     expect(db.accounts.map((a) => [a.ref, a.mode, a.present])).toEqual([

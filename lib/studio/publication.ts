@@ -3,6 +3,7 @@ import { z } from "zod/v4";
 import type { Network } from "@/lib/brands/charter";
 import { FORMAT_RULES } from "@/lib/marketing/motion/formats";
 import { type MotionFormat, type Storyboard, totalSeconds } from "@/lib/marketing/motion/storyboard";
+import type { SpgTargetState } from "@/lib/publishing/spg-post-state";
 
 /**
  * The publication the studio prepares for a finished video (mission 2,
@@ -21,8 +22,12 @@ export const PUBLICATION_STATE_LABEL: Record<PublicationState, string> = { produ
  * failedAt: when the SPG said it failed; the direction may relaunch it there,
  * so it is read again for a while (lib/studio/spg-video.ts, spgFollowed).
  * unansweredAt: the submission got no answer; the SPG may hold it or not.
+ * accounts: each account it was handed for. ok as soon as one published it;
+ * pending then says that others are still to come.
+ * waiting: nothing was handed over yet (EBOS does not answer, general stop);
+ * the cron tries again, without counting an attempt.
  */
-export type NetworkResult = { network: Network; ok: boolean; id?: string; url?: string; error?: string; uncertain?: boolean; spg?: { missionId: string; pending: boolean; failedAt?: string; unansweredAt?: string } };
+export type NetworkResult = { network: Network; ok: boolean; id?: string; url?: string; error?: string; uncertain?: boolean; waiting?: boolean; spg?: { missionId: string; pending: boolean; failedAt?: string; unansweredAt?: string; accounts?: SpgTargetState[] } };
 export type Publication = {
   state: PublicationState;
   /** Who asked the studio for it (an agent, or Ben). */
@@ -39,6 +44,8 @@ export type Publication = {
   inflight?: Network | null;
   /** Publication runs so far (piste 14); a failed network is tried three times at most. */
   attempts?: number;
+  /** Published on every network, but EBOS still has accounts to come: read until they answer. */
+  open?: boolean;
   at?: string;
 };
 

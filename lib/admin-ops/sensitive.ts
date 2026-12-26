@@ -1,5 +1,6 @@
 import { eraseLead } from "@/lib/admin-records-server";
 import { PARTICIPANTS } from "@/lib/documents";
+import { put } from "@vercel/blob";
 import { revalidateTag } from "next/cache";
 
 import { cohortDeletionProblem } from "@/lib/cohorts";
@@ -10,10 +11,13 @@ import { env } from "@/lib/env";
 import { examBootEnabled } from "@/lib/examboot/client";
 import { firstDueUsd } from "@/lib/installments";
 import { publishOnLinkedin } from "@/lib/linkedin";
+import { brandOf, changePost, publishNowByEbos } from "@/lib/marketing/schedule";
 import { sendEmail } from "@/lib/messaging/email";
 import { readBytes } from "@/lib/minimax";
 import { sendOnboardingDocuments } from "@/lib/onboarding";
 import { recommendedProgram } from "@/lib/programs";
+import { publishingRoute } from "@/lib/publishing/gate";
+import { storedImageType } from "@/lib/publishing/spg-post";
 import { markBalancePaid, markRegistrationPaid, registerByAdmin } from "@/lib/registration";
 
 import type { OpResult } from "./leads";
@@ -148,13 +152,31 @@ export async function remindSessionBookingCore(orderId: number): Promise<OpResul
   return result.sent ? { ok: true, message: `Rappel envoyé à ${order.lead.firstName}.` } : { ok: false, error: `E-mail non envoyé : ${result.reason}` };
 }
 
-/** Publishes a kept post on Ben's LinkedIn now, with an uploaded or a generated image, or none. */
+/**
+ * Publishes a kept LinkedIn post now, with an uploaded or a generated image,
+ * or none. The site's switch decides who does (lib/publishing/publisher.ts):
+ * EBOS on every account it holds for the brand (no address to give yet:
+ * url is empty), or this site on Ben's profile when it is the backup.
+ */
 export async function publishPostNow(postId: number, image: { upload: { bytes: Uint8Array; type: string } } | { imageId: number } | null): Promise<{ ok: true; url: string; message: string } | { ok: false; error: string }> {
   const post = await prisma.marketingPost.findUnique({ where: { id: postId } });
   if (!post) return { ok: false, error: "Post introuvable." };
   if (post.linkedinUrn) return { ok: false, error: "Ce post est déjà publié sur LinkedIn." };
   if (post.channel !== "linkedin") return { ok: false, error: "Ce post n'est pas un post LinkedIn." };
+  const gate = await publishingRoute({ network: "linkedin", brandId: await brandOf(post) });
+  if (gate.route === "refused") return { ok: false, error: gate.message! };
   const brief = (() => { try { return (JSON.parse(post.visualBrief) as { onScreenText?: string }).onScreenText ?? ""; } catch { return ""; } })();
+  if (gate.route === "delegated") {
+    if (image && "imageId" in image && !(await prisma.marketingImage.findFirst({ where: { id: image.imageId, postId: post.id }, select: { id: true } }))) return { ok: false, error: "Image générée introuvable." };
+    const imageId = !image ? null : "imageId" in image ? image.imageId : await keepUpload(post.id, image.upload, brief);
+    const handed = await publishNowByEbos(post.id, imageId);
+    return handed.ok ? { ...handed, url: "" } : handed;
+  }
+  // EBOS received it before the switch: withdrawn there first, or not published here as well.
+  if (post.spgMissionId && !post.publishedAt) {
+    const withdrawn = await changePost(post.id);
+    if (!withdrawn.ok) return withdrawn;
+  }
   let picture: { bytes: Uint8Array; type: string; alt: string } | null = null;
   let visual: "photo" | "scheme" = "photo";
   if (image && "upload" in image) picture = { ...image.upload, alt: brief || "Visuel CISSP Bootcamp" };
@@ -162,7 +184,7 @@ export async function publishPostNow(postId: number, image: { upload: { bytes: U
     const row = await prisma.marketingImage.findFirst({ where: { id: image.imageId, postId: post.id } });
     const bytes = row ? await readBytes(row.imagePathname) : null;
     if (!row || !bytes) return { ok: false, error: "Image générée introuvable." };
-    picture = { bytes, type: "image/png", alt: row.headline || brief || "Visuel CISSP Bootcamp" };
+    picture = { bytes, type: storedImageType(row.imagePathname), alt: row.headline || brief || "Visuel CISSP Bootcamp" };
     if (row.model === "scene") visual = "scheme";
   }
   try {
@@ -173,6 +195,12 @@ export async function publishPostNow(postId: number, image: { upload: { bytes: U
     console.error("[linkedin] publication", error);
     return { ok: false, error: error instanceof Error ? error.message : "Publication refusée par LinkedIn." };
   }
+}
+
+/** An image Ben adds at the last moment, kept as one of the post's visuals: EBOS reads it from this site. */
+async function keepUpload(postId: number, upload: { bytes: Uint8Array; type: string }, alt: string): Promise<number> {
+  const file = await put(`marketing-images/post-${postId}-envoi.${upload.type === "image/png" ? "png" : "jpg"}`, Buffer.from(upload.bytes), { access: "private", contentType: upload.type, addRandomSuffix: true });
+  return (await prisma.marketingImage.create({ data: { postId, scene: "", headline: (alt || "Visuel").slice(0, 120), keyword: "", model: "upload", photoPathname: file.pathname, imagePathname: file.pathname } })).id;
 }
 
 /** Preparation documents to every paid participant who has not had them yet (or to one). */

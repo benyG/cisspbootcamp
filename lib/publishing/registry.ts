@@ -17,9 +17,15 @@ import type { SpgAccount } from "./spg";
 export const PUBLISHING_NETWORKS = ["linkedin", "facebook", "instagram", "youtube", "tiktok"] as const;
 export type PublishingNetwork = (typeof PUBLISHING_NETWORKS)[number];
 
-/** The execution switch of an account: local, our historical connector; delegated, the SPG; hybrid, the SPG too (local journal kept); disabled, nothing goes out. One authority at a time. */
-export const PUBLISHING_MODES = ["local", "delegated", "hybrid", "disabled"] as const;
+/**
+ * An account is open, or cut (nothing goes out on it, whoever publishes). Who
+ * publishes is one switch for the whole site (lib/publishing/publisher.ts,
+ * Ben 26/12/2026), no longer a choice made account by account.
+ */
+export const PUBLISHING_MODES = ["open", "disabled"] as const;
 export type PublishingMode = (typeof PUBLISHING_MODES)[number];
+/** The stored value: « local », « delegated » and « hybrid » date from the choice per account and all mean open. */
+export const modeOf = (stored: string | null | undefined): PublishingMode => (stored === "disabled" ? "disabled" : "open");
 
 /** This product's own connectors. Buffer is the SPG's only (one central Buffer Free client). */
 export const PROVIDERS = ["native_linkedin", "native_meta", "native_youtube", "native_tiktok"] as const;
@@ -33,7 +39,7 @@ export const GRANT_STATES = ["proposed", "granted", "refused"] as const;
 export type GrantState = (typeof GRANT_STATES)[number];
 
 export const NETWORK_NAME: Record<PublishingNetwork, string> = { linkedin: "LinkedIn", facebook: "Facebook", instagram: "Instagram", youtube: "YouTube", tiktok: "TikTok" };
-export const MODE_LABEL: Record<PublishingMode, string> = { local: "Local", delegated: "Délégué (SPG)", hybrid: "Hybride (SPG)", disabled: "Coupé" };
+export const MODE_LABEL: Record<PublishingMode, string> = { open: "Ouvert", disabled: "Coupé" };
 
 export const PROVIDER_OF: Record<PublishingNetwork, Provider> = { linkedin: "native_linkedin", facebook: "native_meta", instagram: "native_meta", youtube: "native_youtube", tiktok: "native_tiktok" };
 
@@ -95,7 +101,6 @@ export type EmitDecision = { allowed: boolean; why: string };
 export function emitDecision(account: RegistryAccount, brandId: string, grants: readonly Grant[]): EmitDecision {
   if (!account.present) return { allowed: false, why: "Compte déconnecté." };
   if (account.mode === "disabled") return { allowed: false, why: "Compte coupé." };
-  if (account.mode !== "local") return { allowed: false, why: "Compte confié à la SPG : elle seule publie, avec les autorisations qu'elle tient pour chaque marque." };
   if (account.owner === brandId) return { allowed: true, why: "Compte de la marque." };
   const g = grants.find((x) => x.brandId === brandId);
   if (g?.state === "granted") return { allowed: true, why: "Partage autorisé par Ben." };
@@ -108,14 +113,9 @@ export function emitDecision(account: RegistryAccount, brandId: string, grants: 
 export const ownerLabel = (owner: string, labels: Record<string, string>) => (owner === PLATFORM_OWNER ? "Plateforme (partagé)" : (labels[owner] ?? owner));
 
 // ---------------------------------------------------------------------------
-// Handing an account to the SPG (Ben, 23/12/2026): the administrator chooses,
-// account by account, whether this site publishes itself (local) or confies
-// the publication to EBOS's Social Platform Gateway (delegated), which knows
-// for each brand where to publish.
-
-/** The modes the administrator sets (hybrid stays a SPG-side notion). */
-export const SETTABLE_MODES = ["local", "delegated", "disabled"] as const;
-export type SettableMode = (typeof SETTABLE_MODES)[number];
+// What EBOS's Social Publishing Gateway holds for each of our networks (Ben,
+// 23 and 26/12/2026): a brand may have several accounts on one network (its
+// page, another brand's page, a personal profile), all chosen in EBOS.
 
 /** The brands that publish on the platform's shared accounts (CISSP Bootcamp and Bâtisseur IA, their uses before the registry). */
 export const PLATFORM_BRANDS = ["cissp", "ia"] as const;
@@ -134,7 +134,7 @@ export function parseAccountRef(ref: string): { network: PublishingNetwork; owne
  * The accounts this site's publications go out on (lib/publishing/port.ts,
  * accountRefFor), with or without a local connection: the platform's
  * LinkedIn, Facebook and Instagram, and each Formations brand's YouTube and
- * TikTok. An account with no local connection can still be handed to the SPG.
+ * TikTok. EBOS publishes there with or without a local connection.
  */
 export function publicationTargets(): string[] {
   return [
@@ -145,28 +145,21 @@ export function publicationTargets(): string[] {
   ];
 }
 
-/** For each brand that publishes on an account, the SPG accounts of the same network that authorise it. */
-export type SpgCoverage = { brandId: string; accounts: { id: string; label: string; formats: string[] }[] }[];
+/** The accounts of a network EBOS lists for a brand; one that is paused or to reconnect there publishes nothing for now. */
+export type SpgCoverage = { brandId: string; accounts: { id: string; label: string; formats: string[]; active: boolean }[] }[];
+
+/** Whether the SPG publishes on this account now: it refuses a whole mission that names one it does not. Pure. */
+export const spgAccountActive = (a: SpgAccount): boolean => a.mode !== "disabled" && a.status === "active";
 
 /** What the SPG lists for one of our accounts (GET /v1/accounts): read from the SPG, never stored here. Pure. */
 export function spgCoverage(spgAccounts: readonly SpgAccount[], network: PublishingNetwork, owner: string): SpgCoverage {
   return accountBrands(owner).map((brandId) => ({
     brandId,
     accounts: spgAccounts
-      .filter((a) => a.network === network && a.mode !== "disabled" && a.brands.some((b) => b.brand_id === brandId))
-      .map((a) => ({ id: a.account_id, label: a.label, formats: a.brands.find((b) => b.brand_id === brandId)!.formats })),
+      .filter((a) => a.network === network && a.brands.some((b) => b.brand_id === brandId))
+      .map((a) => ({ id: a.account_id, label: a.label, formats: a.brands.find((b) => b.brand_id === brandId)!.formats, active: spgAccountActive(a) })),
   }));
 }
 
-/**
- * May this account be handed to the SPG? Every brand that publishes on it
- * needs one SPG account on that network: otherwise its posts would fail
- * there, so nothing is switched. Pure.
- */
-export function spgHandoverCheck(coverage: SpgCoverage, network: PublishingNetwork): { ok: true } | { ok: false; error: string } {
-  const missing = coverage.filter((c) => c.accounts.length === 0).map((c) => c.brandId);
-  if (missing.length) return { ok: false, error: `La SPG ne liste aucun compte ${NETWORK_NAME[network]} pour ${missing.join(" et ")} : rien n'est basculé. Raccordez ce compte dans la SPG pour cette marque, puis recommencez.` };
-  const several = coverage.filter((c) => c.accounts.length > 1).map((c) => c.brandId);
-  if (several.length) return { ok: false, error: `La SPG liste plusieurs comptes ${NETWORK_NAME[network]} pour ${several.join(" et ")} : elle ne saurait pas lequel prendre. N'en gardez qu'un dans la SPG, puis recommencez.` };
-  return { ok: true };
-}
+/** The brands EBOS has no working account for on this network: their publications wait until one is connected there. Pure. */
+export const uncoveredBrands = (coverage: SpgCoverage): string[] => coverage.filter((c) => !c.accounts.some((a) => a.active)).map((c) => c.brandId);

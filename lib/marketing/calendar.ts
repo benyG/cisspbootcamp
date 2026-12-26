@@ -1,4 +1,6 @@
 import type { PlanAction } from "@/lib/campaign";
+import type { Publisher } from "@/lib/publishing/publisher";
+import { spgLine } from "@/lib/publishing/spg-post-state";
 
 /**
  * The communication calendar (Ben, 30/11): what a campaign plans, day by day,
@@ -87,7 +89,7 @@ export type EventKind = (typeof EVENT_KINDS)[number];
 
 export const EVENT_LABEL: Record<EventKind, string> = {
   post_published: "Publié",
-  post_failed: "Publication refusée",
+  post_failed: "À reprendre",
   post_planned: "Post programmé",
   blog_published: "Article en ligne",
   blog_planned: "Article prévu",
@@ -126,20 +128,21 @@ export function articleEvents(articles: readonly CalendarArticle[], now: Date): 
   });
 }
 
-export type CalendarPost = { id: number; channel: string; topic: string | null; text: string; scheduledFor: Date | null; publishedAt: Date | null; publishError: string | null; linkedinUrn: string | null };
+export type CalendarPost = { id: number; channel: string; topic: string | null; text: string; scheduledFor: Date | null; publishedAt: Date | null; publishError: string | null; linkedinUrn: string | null; spgMissionId?: string | null; spgState?: unknown };
 
 const CHANNEL_NAME: Record<string, string> = { linkedin: "LinkedIn", whatsapp_status: "Statut WhatsApp", whatsapp_group: "Groupe WhatsApp", tiktok: "TikTok" };
 export const channelName = (c: string): string => CHANNEL_NAME[c] ?? c;
 
 const firstLine = (text: string): string => text.split("\n").find((l) => l.trim())?.trim().slice(0, 120) ?? "";
 
-/** Posts become events: published on their day, planned on theirs; a refused one stays red on its day. Drafts have no day. */
-export function postEvents(posts: readonly CalendarPost[]): { events: CalendarEvent[]; undated: number } {
+/** Posts become events: published on their day, planned on theirs, with where each one is with EBOS; one that did not go out stays red on its day. Drafts have no day. */
+export function postEvents(posts: readonly CalendarPost[], publisher: Publisher = "site"): { events: CalendarEvent[]; undated: number } {
   const events: CalendarEvent[] = [];
   let undated = 0;
   for (const p of posts) {
     const title = p.topic?.split("\n")[0]?.trim() || firstLine(p.text);
-    const common = { postId: p.id, by: channelName(p.channel), href: "/admin/marketing?onglet=publications", detail: firstLine(p.text) !== title ? firstLine(p.text) : undefined };
+    const detail = [firstLine(p.text) !== title ? firstLine(p.text) : null, spgLine(p, publisher)].filter(Boolean).join(" · ") || undefined;
+    const common = { postId: p.id, by: channelName(p.channel), href: "/admin/marketing?onglet=publications", detail };
     if (p.publishedAt || p.linkedinUrn) {
       const when = p.publishedAt ?? p.scheduledFor;
       if (when) events.push({ key: `post-${p.id}`, day: isoDay(when), kind: "post_published", title, done: true, ...common });

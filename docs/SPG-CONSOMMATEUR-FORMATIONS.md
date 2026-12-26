@@ -10,8 +10,8 @@ Cette directive prévaut sur les parties fédérées de `docs/EBOS-PUBLICATION-A
 ## 1. Rôle de cette application
 
 - **Studio de production** : il livre le média et ses métadonnées. Il ne publie jamais une mission inter-marques : `missionBound`, dans `lib/studio/publication-server.ts`, reste inchangé, et `publishes: false` reste inscrit au catalogue EBOS.
-- **Publication locale historique** : les connecteurs de cette application (LinkedIn, Meta, YouTube et TikTok par marque) restent utilisables pour ses propres marques (cissp, ia). Cela passe par le registre local et l'interrupteur de chaque compte.
-- **Publication déléguée** : elle est exécutée par la SPG seule. Cette application choisira une destination parmi les comptes que la SPG autorise pour la marque, puis lui remettra la cible. Aucun rappel au produit n'est nécessaire pour publier. **Ce mode n'est pas activé.**
+- **EBOS publie** (réglage normal, 26/12) : la SPG publie sur tous les réseaux, pour les deux marques, sur **tous** les comptes qu'elle tient pour chacune. Cette application lui remet ses publications et lit les résultats.
+- **Ce site en secours** : ses connecteurs (LinkedIn, Meta, YouTube et TikTok par marque) ne servent que si l'administrateur le choisit. **Un seul interrupteur**, pour tout le site : Admin › Marques › « Qui publie ».
 
 ## 2. Ce qui a changé dans #207
 
@@ -19,22 +19,23 @@ Cette directive prévaut sur les parties fédérées de `docs/EBOS-PUBLICATION-A
 |---|---|
 | Registre présenté comme registre des comptes de publication | **Registre local** : connexions historiques de cette application uniquement |
 | Colonne `buffer_channel_id` (« un canal Buffer par compte physique »), fournisseur `buffer` | Supprimés : Buffer, ses emplacements et ses quotas appartiennent à la SPG (migration `20261217110000_publishing_registry_local_only`) |
-| Modes `delegated` et `hybrid` refusés « en attendant les contrats » | Interrupteur par compte : `local` (connecteur historique), `delegated` ou `hybrid` (SPG seule, **jamais de repli local**), `disabled` (rien). Une seule autorité d'exécution à la fois |
+| Modes `delegated` et `hybrid` refusés « en attendant les contrats » | Un interrupteur pour tout le site (`lib/publishing/publisher.ts`) : EBOS, ou ce site en secours, **jamais de repli de l'un à l'autre**. Chaque compte est ouvert ou coupé (`disabled`) ; les autres modes enregistrés avant le 26/12 se lisent « ouvert » |
 | — | **Connecteur arrêté** : aucune publication locale sur un réseau dont ce déploiement n'a pas la clé d'application (`lib/publishing/connectors.ts`) |
-| Autorisations des marques décidées ici pour tout compte | Ici, uniquement pour les comptes **locaux**. Celles des comptes délégués sont lues depuis la SPG, sans copie qui fasse autorité |
-| — | Client SPG consommateur (`lib/publishing/spg.ts`) : interface, client simulé, clé d'idempotence EBOS. `spgClient()` renvoie `null` : non activé |
+| Autorisations des marques décidées ici pour tout compte | Ici, uniquement pour les comptes **locaux**. Celles des comptes d'EBOS sont lues depuis la SPG, sans copie qui fasse autorité |
+| — | Client SPG consommateur (`lib/publishing/spg.ts`) : interface, client simulé, clé d'idempotence EBOS. `spgClient()` renvoie `null` sans `SPG_URL` et `SPG_TOKEN` |
 
 **Aiguillage**, dans `lib/publishing/port.ts` et `lib/publishing/gate.ts`, appelé juste avant chaque connecteur par :
 - `publishDuePosts` (`lib/marketing/schedule.ts`) ;
 - `deliverPublication` (`lib/studio/publish-server.ts`).
 
-| Interrupteur du compte | Effet |
+| Situation | Effet |
 |---|---|
-| Compte absent du registre | **Migration explicite** : la passerelle inscrit d'abord les comptes connectés et leurs usages d'avant le registre comme autorisations « proposées » (visibles, journalisées, refusables par Ben), puis décide d'après le registre. Compte toujours inconnu : refus |
-| Registre illisible (base injoignable, table absente) | **Refus certain** (fail-closed) : aucune publication sans le contrôle du registre |
-| `local` | Connecteur historique, sauf si Ben a refusé la marque, si le compte est déconnecté ou si le connecteur est arrêté |
-| `delegated`, `hybrid` | SPG seule. Tant qu'elle n'est pas activée : refus certain, rien ne part, **aucun repli local** |
-| `disabled` | Refus certain, rien ne part |
+| Compte coupé (`disabled`) | Rien ne part, quel que soit celui qui publie |
+| EBOS publie | SPG seule. Si elle ne répond pas : la publication attend, dit pourquoi, et est retentée. **Aucun repli local** |
+| Réglage illisible (base injoignable) | Rien ne part |
+| Ce site publie, compte absent du registre | **Migration explicite** : la passerelle inscrit d'abord les comptes connectés et leurs usages d'avant le registre comme autorisations « proposées » (visibles, journalisées, refusables par Ben), puis décide d'après le registre. Compte toujours inconnu : refus |
+| Ce site publie, registre illisible (base injoignable, table absente) | **Refus certain** (fail-closed) : aucune publication sans le contrôle du registre |
+| Ce site publie, compte ouvert | Connecteur historique, sauf si Ben a refusé la marque, si le compte est déconnecté ou si le connecteur est arrêté |
 
 Un refus est un échec **certain** : rien n'est envoyé, il n'est jamais noté « incertain » et la raison est notée. Seule la route `local` appelle un connecteur.
 
@@ -68,7 +69,7 @@ Ces connecteurs n'ont **aucune publication réelle observée sur 90 jours** (aud
 - **Politique de migration (17/12)** : aucun passage implicite. À la première publication sur un compte absent du registre, `syncRegistry()` l'inscrit. Les usages légitimes d'avant le registre deviennent des autorisations « proposées » (CISSP et Bâtisseur IA sur les comptes de la plateforme, y compris le repli Instagram de CISSP ; chaque marque sur ses propres comptes). Ben les voit dans Admin › Marques et peut les refuser. Un refus n'est jamais écrasé par une synchronisation.
 - **Fail-closed** : un registre illisible refuse toute publication, ce qui empêche tout contournement d'un refus ou d'une autorisation. Conséquence : si la base ne répond pas, les posts programmés passent en échec certain, avec la raison et une alerte à Ben, comme tout échec, sans jamais être notés « incertains ».
 - **Retour arrière** : revenir au commit précédent de ce port, sans changer de schéma.
-- **Bascule vers la SPG** (plus tard, autorisée par la direction) : compte par compte, `local` → `delegated`. Elle exige un rapprochement préalable des publications en cours. La SPG garde le journal et les résultats.
+- **Bascule vers la SPG** (26/12) : pour tout le site à la fois, sans migration de données (`publishing-publisher` absent = EBOS). Ce qu'EBOS a déjà reçu n'est jamais publié d'ici, même après un retour à « Ce site ».
 
 ## 5. Contrats épinglés et client réel (17/12)
 
@@ -80,20 +81,22 @@ Ces connecteurs n'ont **aucune publication réelle observée sur 90 jours** (aud
   - routes jamais appelées : ni `authorize`, ni `/v1/admin`. Le client n'a pas ces opérations, et un test le vérifie ;
   - toute réponse hors contrat est refusée ;
   - le jeton n'apparaît dans aucune erreur, même si la SPG ou le réseau le renvoyait. Un test le vérifie aussi.
-- **Activation** : `spgClient()` ne renvoie un client que si `SPG_URL` (HTTPS) et `SPG_TOKEN` sont définis. Aucun des deux n'est défini : **rien n'atteint la SPG aujourd'hui**. Aucun appelant n'est encore branché sur le client. Le brancher dans la file de publication est l'étape suivante, après l'accord de la direction.
-- **Publications locales préservées** : ce lot ne change ni l'aiguillage (`lib/publishing/port.ts`), ni le registre local, ni les connecteurs. Un compte en mode `local` continue de publier par le connecteur de Formations, avec son autorisation explicite. La bascule vers la SPG reste compte par compte (section 4).
+- **Activation** : `spgClient()` ne renvoie un client que si `SPG_URL` (HTTPS) et `SPG_TOKEN` sont définis. Sinon, les publications attendent et le disent.
 
-### Branchement de la publication (18/12)
+### Posts programmés (18/12, revu le 26/12)
 
-- Un post programmé dont le compte est servi par la SPG (route `delegated` ou `hybrid`) **n'est plus refusé**. Il est confié à la SPG (`lib/publishing/spg-post.ts`) :
-  1. mission `pub-formations-post-<id>`, au compte que la SPG autorise pour cette marque, ce réseau et ce format ;
+- Un post est remis à la SPG **dès qu'il a un jour** (`lib/marketing/schedule.ts`), pour paraître dans le calendrier d'EBOS. L'heure demandée est celle d'Admin › Marques › « Qui publie » (midi à Montréal par défaut).
+  1. mission `pub-formations-post-<id>`, avec **une cible par compte** que la SPG tient pour cette marque, ce réseau et ce format (12 au plus) ;
   2. soumission, puis validation avec la décision de programmation de Formations (`formations:post/<id>/scheduled`) ;
   3. autorisation par la direction dans la SPG.
-- Le post garde la mission (`marketing_posts.spg_mission_id`). Il est noté publié quand la SPG le dit, ou en échec explicite.
+- **Changer** le jour, le texte ou le visuel, ou déprogrammer : la mission est annulée dans EBOS, puis une nouvelle est remise (`pub-formations-post-<id>-r<n>`). Si EBOS l'a déjà mise en file, rien ne change ici et l'écran le dit : la retirer d'abord dans EBOS.
+- **Format** : la SPG ne publie pas de PDF. Un carrousel part en vidéo là où un compte prend `short_video`, sinon en image (sa première page). Si aucun format ne convient, le post attend et dit pourquoi.
+- **Résultats** : le post est publié dès qu'un compte l'a publié ; l'état de chaque compte est écrit sous le post et dans le calendrier (`marketing_posts.spg_state`).
+- **Rien ne part en retard** : un post dont l'heure est passée de plus d'un jour sans être remis devient « À reprogrammer », avec un seul e-mail pour tous.
+- **Arrêt général** : tant qu'il est en place, rien n'est remis.
 - **Médias (M1)** : `GET /api/spg/media?ref=formations:animation/<id>[/carousel]` ou `formations:image/<id>`. Ils ne sont servis qu'avec le jeton de lecture de la SPG, comparé à son empreinte `SPG_MEDIA_TOKEN_SHA256`. Le point de service est à déclarer par EBOS dans `media_sources`.
-- **Règle et campagne** : lues dans EBOS avant chaque envoi (`GET /v1/publishing-context`). Rien à recopier dans Vercel. `SPG_CAMPAIGNS` ne sert qu'à choisir quand une marque a plusieurs campagnes ouvertes. Sans campagne ouverte, ou sans `SPG_URL` et `SPG_TOKEN`, rien ne part, et la raison est notée sur le post.
-- **EBOS ne répond pas à un envoi** : le post, ou la vidéo, n'est pas noté en échec. L'application suit la mission et regarde au passage suivant si EBOS l'a reçue. Si oui, elle attend l'autorisation comme d'habitude. Sinon, le post dit « EBOS n'a pas reçu cette publication » et se reprogramme ; une vidéo est renvoyée d'elle-même, sous la même mission, donc jamais en double.
-- Les vidéos publiées directement par le studio (YouTube, TikTok) sur un compte confié à la SPG restent refusées. Elles passent par un post programmé.
+- **Règle et campagne** : lues dans EBOS avant chaque envoi (`GET /v1/publishing-context`). Rien à recopier dans Vercel. `SPG_CAMPAIGNS` ne sert qu'à choisir quand une marque a plusieurs campagnes ouvertes. Sans campagne ouverte, ou sans `SPG_URL` et `SPG_TOKEN`, le post attend, et la raison est écrite dessous.
+- **EBOS ne répond pas à un envoi** : le post, ou la vidéo, n'est pas noté en échec. L'application suit la mission et regarde au passage suivant si EBOS l'a reçue. Si oui, elle attend l'autorisation comme d'habitude. Sinon, le post ou la vidéo est renvoyé de lui-même, sous la même mission, donc jamais en double.
 
 ### Point à régler avec EBOS
 
@@ -105,17 +108,10 @@ Pour la soumission, la SPG exige que la mission cite **sa** politique (`policy_i
 
 | Élément | Niveau |
 |---|---|
-| Registre local, interrupteur, connecteur arrêté, aiguillage | codé, testé, en production (#213) |
+| Registre local, connecteur arrêté, aiguillage | en production (#213) |
+| Interrupteur unique, remise dès la programmation, plusieurs comptes par marque | codé, testé (26/12) |
 | Contrats de publication | révision 4 épinglée (EBOS `d5645d05`), empreintes et API vérifiées |
-| Client SPG | réel, testé contre un `fetch` simulé ; **non activé** (`SPG_URL` et `SPG_TOKEN` absents) |
-| Mode délégué | **non activé** |
-| Publication réelle | aucune |
-
-Prochaines actions :
-1. **EBOS** : dire comment le produit connaît la politique et les campagnes (point ci-dessus).
-2. **Direction** : autoriser l'intégration. Il faut alors créer l'identité `product` de Formations dans la SPG, puis définir `SPG_URL` et `SPG_TOKEN` dans Vercel. Le jeton se saisit directement dans Vercel, jamais dans une conversation.
-3. **Ici** : brancher la file de publication sur le client pour les comptes `delegated` et `hybrid`, et ajouter le point de service média (M1) et les prérequis F1 à F6 d'EBOS.
-4. **Direction** : bascule de chaque compte, après rapprochement.
+| Client SPG | réel ; actif quand `SPG_URL` et `SPG_TOKEN` sont définis dans Vercel |
 
 ## 7. Vidéos du studio sur la SPG (23/12)
 
@@ -123,7 +119,7 @@ Demande de Ben : vérifier en grandeur nature que la publication par la SPG (Buf
 
 | Vidéo | Ce que fait le studio | Qui publie |
 |---|---|---|
-| CISSP Bootcamp ou Bâtisseur IA (marques de Formations) | Après la validation de Ben (`content_video_publish`), chaque réseau qui n'a pas de compte local pour la marque, ou dont le compte est confié à la SPG, devient **une mission par réseau** (`pub-formations-anim-<id>-<réseau>` ou `pub-formations-long-<id>-<réseau>`). Chaque mission a le texte de son réseau, porte la vidéo par sa référence et son empreinte (`formations:animation/<id>` ou `formations:long/<id>`), et elle est validée avec `formations:video/…/validated`. | La SPG, après l'autorisation de la direction dans sa console |
+| CISSP Bootcamp ou Bâtisseur IA (marques de Formations) | Après la validation de Ben (`content_video_publish`), et tant qu'EBOS publie, chaque réseau devient **une mission**, avec une cible par compte qu'EBOS tient pour la marque (`pub-formations-anim-<id>-<réseau>` ou `pub-formations-long-<id>-<réseau>`). Chaque mission a le texte de son réseau, porte la vidéo par sa référence et son empreinte (`formations:animation/<id>` ou `formations:long/<id>`), et elle est validée avec `formations:video/…/validated`. | La SPG, après l'autorisation de la direction dans sa console |
 | ExamBoot, CTF Factory (autres marques) | **Jamais soumise d'ici** : la SPG ne prend une mission que du produit propriétaire de la marque émettrice. Le studio **déclare** la vidéo (`POST /v1/productions`, d'elle-même dès que Ben valide la livraison ou la publication de la vidéo. Si EBOS ne répond pas, nouvel essai automatique toutes les 6 heures pour une vidéo livrée. Le bouton « Déclarer à la SPG » et la demande `content_spg_declare` restent utilisables). **Le studio ne publie jamais lui-même pour ces marques**, même si un de leurs comptes est encore relié dans Admin › Marques. | Le produit de la marque, qui cite la vidéo dans sa mission, puis la SPG, après l'autorisation de la direction |
 
 - **Suivi** : la tâche de publication (cron) relit les missions en attente. Un réseau devient « publié », avec son adresse, quand la SPG le dit, ou « échec » avec sa raison. Il n'est jamais confié une seconde fois.
@@ -133,10 +129,10 @@ Demande de Ben : vérifier en grandeur nature que la publication par la SPG (Buf
   - Après 7 jours sans relance, l'échec reste affiché et la mission n'est plus relue.
   - La SPG garde un résultat par essai : tant que la mission est `queued`, `dispatching` ou `reconciling`, un ancien refus ne compte pas.
   - Les posts programmés suivent la même règle (`syncSpgPosts`). La date de l'échec est notée dans `actions_log` (`spg_post_failed`) : un post en échec avant cette version n'est pas relu.
+- **EBOS ne répond pas, ou arrêt général** : la vidéo reste validée, la raison est écrite, et la tâche réessaie sans compter d'essai.
 - **Nouvel état** : « confiée à la SPG » (`handed`) tant qu'aucun réseau n'a échoué ici.
 - **Ce qui ne change pas** :
-  - une marque qui a son propre compte local garde son connecteur local ;
-  - un partage refusé par Ben reste refusé ;
+  - si « Qui publie » est sur « Ce site (secours) », le studio publie par les comptes connectés ici ;
   - `missionBound` reste inchangé ;
   - aucune publication autonome n'est demandée (`human_review`).
 - **Médias** : `/api/spg/media` sert aussi `formations:long/<id>`.

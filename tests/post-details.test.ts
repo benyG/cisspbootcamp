@@ -45,6 +45,7 @@ describe("post details (Ben, 19/12: Claude reads a post whole to fix it)", () =>
     expect(postStatus(row({ scheduledFor: null }))).toBe("brouillon");
     expect(postStatus(row({ scheduledFor: null, autoDraft: true }))).toBe("brouillon proposé");
     expect(postStatus(row({ publishError: "Jeton LinkedIn expiré" }))).toBe("échec de publication");
+    expect(postStatus(row({ publishError: "À reprogrammer : prévu le 2026-12-20, il n'est pas parti ce jour-là." }))).toBe("à reprogrammer");
     const published = postDetails(row({ publishedAt: new Date("2026-12-15T10:00:00Z") }), app);
     expect(published.statut).toBe("publié");
     expect(published.date).toBe("2026-12-15T10:00:00.000Z");

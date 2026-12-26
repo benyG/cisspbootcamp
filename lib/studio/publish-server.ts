@@ -6,6 +6,7 @@ import { BUILTIN_BRAND_IDS, isBuiltinBrand } from "@/lib/brand-kit/builtin";
 
 import type { Network } from "@/lib/brands/charter";
 import { prisma } from "@/lib/db";
+import { loadGuardrails } from "@/lib/guardrails-server";
 import { reportIntegrationError } from "@/lib/integration-alerts-server";
 import { SocialError, brandConnections, publishOnBrandInstagram, publishOnTikTok, publishOnYouTube } from "@/lib/social/server";
 
@@ -19,14 +20,15 @@ import { type SpgAccount, spgClient } from "@/lib/publishing/spg";
 import { MAX_PUBLICATION_ATTEMPTS, noteHandover } from "@/lib/publishing/spg-media-server";
 import { type SpgPostConfig, readSpgConfig } from "@/lib/publishing/spg-post";
 
-import { followSpgResult, handVideoToSpg, spgFollowed, videoAssetRef } from "./spg-video";
+import { followSpgResult, handVideoToSpg, spgFailure, spgFollowed, videoAssetRef } from "./spg-video";
 
 /**
  * Ben's validation publishes (mission 2, pistes 13 and 14): « validation =
  * publication ». His yes marks the video validated; the video then goes,
  * as it is, to each network its publication names, on the brand's own
- * accounts (Admin › Marques). Each network's result is kept; a network
- * that failed is tried again by the cron, never one that succeeded.
+ * accounts: through EBOS, or from here when this site is the backup
+ * (Admin › Marques). Each network's result is kept; a network that failed
+ * is tried again by the cron, never one that succeeded.
  */
 type Target = { animationId: number } | { longVideoId: number };
 
@@ -57,6 +59,9 @@ export async function publishVideo(target: Target, now = new Date()): Promise<{ 
   const brandId = await brandIdOf(target);
   return { ok: true, message: isBuiltinBrand(brandId) ? `Vidéo validée : publication en cours sur ${p.networks.join(", ")}.` : `Vidéo validée : remise à EBOS, où ${brandId} la publie.` };
 }
+
+/** While the general stop is on, nothing is handed over to EBOS. Unreadable: taken as on. */
+const generalStop = () => loadGuardrails().then((g) => g.stopped, () => true);
 
 async function mp4Of(target: Target): Promise<string | null> {
   if ("longVideoId" in target) return (await prisma.longVideo.findUnique({ where: { id: target.longVideoId }, select: { blobPathname: true } }))?.blobPathname ?? null;
@@ -107,12 +112,12 @@ export async function deliverPublication(target: Target, now = new Date()): Prom
   const fresh: NetworkResult[] = [];
   for (const n of todo) {
     let r: NetworkResult;
-    // The publishing port (step 2): a brand Ben refused on this account, or an account cut, is a sure failure: nothing is sent.
+    // The publishing port (step 2): the site's switch first; an account cut, or a brand Ben refused on it, is a sure failure: nothing is sent.
     const gate = pathname ? await publishingRoute({ network: n, brandId }) : null;
-    // The SPG serves the network when the account is confié to it, or when the brand has no local account there.
-    const viaSpg = Boolean(spg) && gate !== null && (gate.route === "delegated" || !connected.includes(n));
     if (!pathname) r = { network: n, ok: false, error: "MP4 introuvable." };
-    else if (viaSpg) {
+    else if (gate?.route === "delegated" && (await generalStop())) r = { network: n, ok: false, waiting: true, error: "En attente : l'arrêt général est en place, rien n'est remis à EBOS avant sa levée." };
+    else if (gate?.route === "delegated" && !spg) r = { network: n, ok: false, waiting: true, error: "En attente : EBOS n'est pas relié à ce site (SPG_URL et SPG_TOKEN)." };
+    else if (gate?.route === "delegated") {
       try {
         if (!spgConfig) {
           const config = await readSpgConfig(spg!, brandId, now);
@@ -129,7 +134,7 @@ export async function deliverPublication(target: Target, now = new Date()): Prom
         const language = (await activeCharter(brandId).catch(() => null))?.kit.voice.languages[0] ?? "fr";
         r = await handVideoToSpg(spg!, spgAccounts, { target, network: n, brandId, final: p.final, language, media: { sha256: mediaSha }, config: spgConfig, now });
       } catch (e) {
-        r = { network: n, ok: false, error: (e instanceof Error ? e.message : "SPG injoignable.").slice(0, 300) };
+        r = spgFailure(n, e);
       }
     } else if (gate && gate.route !== "local") r = { network: n, ok: false, error: gate.message! };
     else if (!connected.includes(n)) r = { network: n, ok: false, error: "Compte non connecté pour cette marque (Admin › Marques)." };
@@ -143,6 +148,12 @@ export async function deliverPublication(target: Target, now = new Date()): Prom
     await savePublication(target, current);
   }
   const out = publicationOutcome(p.networks, carried, fresh);
+  // EBOS does not take it now: the video stays validated, the cron tries again, and no attempt is counted.
+  if (fresh.some((r) => r.waiting)) {
+    const waiting: Publication = { ...current, state: "validated", results: out.results, inflight: null, at: now.toISOString() };
+    await savePublication(target, waiting);
+    return waiting;
+  }
   const next: Publication = { ...current, state: out.state, results: out.results, inflight: null, at: now.toISOString(), attempts: (p.attempts ?? 0) + 1 };
   await savePublication(target, next);
   await prisma.actionLog.create({ data: { type: "studio_published", payload: { ...target, brand: brandId, state: out.state, results: out.results.map((r) => ({ network: r.network, ok: r.ok, uncertain: Boolean(r.uncertain), url: r.url ?? null, spg: r.spg?.missionId ?? null })) } } }).catch(() => undefined);
@@ -219,12 +230,12 @@ export async function declareDeliveredVideos(now = new Date()): Promise<number> 
  * Videos handed to the SPG: each pending network takes the SPG's answer
  * (published with its address, or failed); the others wait. A failed one is
  * read for SPG_RELAUNCH_DAYS more, in case the direction relaunches it in
- * EBOS. Never hands anything again. Returns how many videos changed.
+ * EBOS, and a published one while EBOS has other accounts to come. Never hands anything again. Returns how many videos changed.
  */
 export async function syncSpgVideos(now = new Date()): Promise<number> {
   const client = spgClient();
   if (!client) return 0;
-  const or = ["handed", "partial", "failed"].map((s) => ({ publication: { path: "$.state", equals: s } }));
+  const or = [...["handed", "validated", "partial", "failed"].map((s) => ({ publication: { path: "$.state", equals: s } })), { publication: { path: "$.open", equals: true } }];
   // Newest first: a video partial or failed for good stays in that state, and must not take the place of the recent ones.
   const [shorts, longs] = await Promise.all([
     prisma.marketingAnimation.findMany({ where: { longVideoId: null, OR: or }, select: { id: true }, orderBy: { id: "desc" }, take: 20 }),
@@ -237,7 +248,7 @@ export async function syncSpgVideos(now = new Date()): Promise<number> {
     const results = await Promise.all(p.results.map((r) => (spgFollowed(r, p.at, now) ? followSpgResult(client, r, now) : Promise.resolve(r)).catch((e: unknown) => (console.error("[spg] vidéo", t, e instanceof Error ? e.message : e), r))));
     if (JSON.stringify(results) === JSON.stringify(p.results)) continue;
     const out = publicationOutcome(p.networks, results, []);
-    const next: Publication = { ...p, state: out.state, results: out.results, at: now.toISOString() };
+    const next: Publication = { ...p, state: p.state === "validated" && results.some((r) => r.waiting) ? "validated" : out.state, results: out.results, open: results.some((r) => r.ok && r.spg?.pending), at: now.toISOString() };
     if (!(await claimPublication(t, p, next))) continue;
     changed++;
     await prisma.actionLog.create({ data: { type: "studio_published", payload: { ...t, brand: await brandIdOf(t), state: out.state, results: out.results.map((r) => ({ network: r.network, ok: r.ok, url: r.url ?? null, spg: r.spg?.missionId ?? null })) } } }).catch(() => undefined);
