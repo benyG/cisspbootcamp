@@ -78,7 +78,7 @@ import { type PublishingContext, type SpgAccount, SpgError, type SpgFormat, simu
 
 const now = new Date("2026-12-27T14:00:00Z");
 const day = (d: string) => new Date(`${d}T00:00:00Z`);
-const account = (id: string, network: SpgAccount["network"], formats: SpgFormat[], over: Partial<SpgAccount> = {}): SpgAccount => ({ account_id: id, network, label: id, status: "active", mode: "delegated", brands: [{ brand_id: "cissp", formats }], ...over });
+const account = (id: string, network: SpgAccount["network"], formats: SpgFormat[], over: Partial<SpgAccount> = {}): SpgAccount => ({ account_id: `acc-${id}`, network, label: id, status: "active", mode: "delegated", brands: [{ brand_id: "cissp", formats }], ...over });
 const LINKEDIN = [account("page-a", "linkedin", ["text", "link", "image"]), account("profil", "linkedin", ["text", "link", "image"]), account("page-b", "linkedin", ["text", "link", "image", "short_video"])];
 const context: PublishingContext = { policy: { policy_id: "pol-ebos", version: "1.0.0" }, campaigns: [{ campaign_id: "cmp-cissp", issuing_brand: "cissp", label: "CISSP", starts_on: "2026-01-01", ends_on: null }] };
 const post = (over: Partial<Row> = {}): Row => ({ id: 4, cohortId: null, pillar: null, channel: "linkedin", media: null, text: "Le budget sécurité en une question.", scheduledFor: null, scheduledImageId: null, scheduledAnimationId: null, publishedAt: null, linkedinUrn: null, publishError: null, autoDraft: false, spgMissionId: null, spgRevision: 0, spgState: null, ...over });
@@ -99,7 +99,7 @@ describe("a post is handed to EBOS when it is planned", () => {
     expect(r).toMatchObject({ ok: true, message: expect.stringContaining("Remis à EBOS") });
     const m = sim.held.get("pub-formations-post-4")!;
     expect(m).toMatchObject({ status: "awaiting_authorization", campaign_id: "cmp-cissp", source: { asset_ref: "formations:image/9", media_type: "image/png" } });
-    expect(m.targets.map((t) => [t.account_id, t.format, t.scheduled_for])).toEqual(["page-a", "profil", "page-b"].map((a) => [a, "image", "2026-12-31T17:00:00Z"]));
+    expect(m.targets.map((t) => [t.account_id, t.format, t.scheduled_for])).toEqual(["page-a", "profil", "page-b"].map((a) => [`acc-${a}`, "image", "2026-12-31T17:00:00Z"]));
     expect(p()).toMatchObject({ spgMissionId: "pub-formations-post-4", publishError: null });
     expect(state()).toMatchObject({ status: "awaiting_authorization", targets: [{ label: "page-a", state: "waiting" }, { label: "profil" }, { label: "page-b" }] });
     // The same plan again, then a pass of the cron: the mission stays the one EBOS holds.
@@ -159,7 +159,7 @@ describe("the visual EBOS takes", () => {
 
   it("a carousel goes as its video where an account takes it, and says which accounts are left out", async () => {
     await planPost(4, day("2026-12-31"), null, 12, now);
-    expect(sim.held.get("pub-formations-post-4")).toMatchObject({ source: { asset_ref: "formations:animation/12", media_type: "video/mp4" }, targets: [{ account_id: "page-b", format: "short_video" }] });
+    expect(sim.held.get("pub-formations-post-4")).toMatchObject({ source: { asset_ref: "formations:animation/12", media_type: "video/mp4" }, targets: [{ account_id: "acc-page-b", format: "short_video" }] });
     expect(state().left).toEqual([{ label: "page-a", why: expect.stringContaining("une vidéo courte") }, { label: "profil", why: expect.any(String) }]);
   });
 
