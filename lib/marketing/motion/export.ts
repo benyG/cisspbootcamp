@@ -1,6 +1,7 @@
 "use client";
 
 import type { ClipLibrary } from "./clips";
+import { notDrawnYet } from "./film";
 import { FREE_FRAME_BUDGET_MS, freeFailure, setFreeFrameBudget } from "./free-scene";
 import { type MotionKit, DISPLAY_FONT, TEXT_FONT, drawFrame } from "./draw";
 import { MUSIC_SAMPLE_RATE } from "./music";
@@ -180,6 +181,8 @@ export async function filmStills(storyboard: Storyboard, brandKit: MotionKit, fo
 export async function exportMp4(board: Storyboard, brandKit: MotionKit, format: MotionFormat, onProgress?: (share: number) => void, clips?: ClipLibrary, voiceUrl?: string): Promise<Mp4> {
   // The video lasts until its voice has finished (Ben, 11/12): never a sentence cut at the end.
   const storyboard = voiceUrl ? withVoiceRoom(board) : board;
+  const blank = notDrawnYet(storyboard);
+  if (blank) throw new Error(blank);
   const kit = await prepareKit(brandKit);
   const ids = clipIds(storyboard);
   if (clips) await clips.loadImages(imageIds(storyboard), true);

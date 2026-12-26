@@ -29,20 +29,25 @@ const LOOK_MS = 280_000;
 
 /**
  * The real pictures of a film, looked at by Claude before the mounting: the
- * plans it finds faulty come back drawn again. Whatever fails here, the
- * video is mounted with the drawings it has.
+ * plans it finds faulty come back drawn again. A look that fails holds
+ * nothing back; a drawing that stops and is not made again stops the video,
+ * rather than leave its plan to a template (Ben, 26/12).
  */
 async function lookedAt(id: number, token: string, storyboard: Storyboard, kit: MotionKit, format: MotionFormat, clips?: ClipLibrary): Promise<Storyboard> {
   if (!isFilm(storyboard)) return storyboard;
+  let stops: number[] = [];
   try {
     const { stills, broken } = await filmStills(storyboard, kit, format, clips);
+    stops = broken.map((b) => b.plan);
     const res = await fetch(`/api/marketing/animations/${id}/regard`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ t: token, stills, broken }), signal: AbortSignal.timeout(LOOK_MS) });
-    if (!res.ok) return storyboard;
-    const { codes } = (await res.json()) as { codes: Array<{ index: number; code: string }> };
+    const { codes } = res.ok ? ((await res.json()) as { codes: Array<{ index: number; code: string }> }) : { codes: [] };
     const byIndex = new Map(codes.map((c) => [c.index, c.code]));
+    stops = stops.filter((i) => !byIndex.has(i));
+    if (stops.length) throw new Error("dessin arrêté");
     return byIndex.size ? { ...storyboard, scenes: storyboard.scenes.map((s, i) => (byIndex.has(i) ? ({ ...s, code: byIndex.get(i)! } as Storyboard["scenes"][number]) : s)) } : storyboard;
   } catch (e) {
     console.warn("[render] regard", e);
+    if (stops.length) throw new Error(`Le dessin du plan ${stops.map((i) => i + 1).join(", ")} s'arrête en cours et n'a pas pu être refait. Relancez la production : seul ce dessin est redemandé.`);
     return storyboard;
   }
 }

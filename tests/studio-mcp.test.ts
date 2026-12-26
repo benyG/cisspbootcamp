@@ -97,4 +97,38 @@ describe("animations, as complete as the admin", () => {
     expect(staged.error).toBe(false);
     expect((db.marketingAnimation.create.mock.calls[0] as unknown as [{ data: { title: string; postId: number } }])[0].data).toMatchObject({ title: "Autre", postId: 9 });
   });
+
+  it("no longer mounts a treatment kept from the former model, and says what to do", async () => {
+    const former = { title: "Ancien", storyboard: JSON.parse(ANIM.storyboard as string) };
+    db.marketingPost.findUnique.mockResolvedValue({ id: 9, channel: "tiktok", cohortId: 2, cohort: { program: "cissp" }, video: JSON.stringify({ scenes: [], minimaxPrompt: "", treatments: [former] }) });
+    const r = await call({ action: "stage", postId: 9, index: 0 });
+    expect(r.error).toBe(true);
+    expect(r.text).toContain("ancien modèle");
+    expect(db.marketingAnimation.create).not.toHaveBeenCalled();
+    expect(claude.create).not.toHaveBeenCalled();
+  });
+
+  it("lets no plan of the former model into a video drawn by Claude; a former video keeps its own", async () => {
+    const drawn = { scenes: [{ type: "free", full: true, seconds: 4, text: "Un", keyword: "", code: "" }, { type: "free", full: true, seconds: 4, text: "Deux", keyword: "", code: "" }, { type: "cta", seconds: 3, text: "c", button: "d", url: "x.test" }] };
+    db.marketingAnimation.findUnique.mockResolvedValue({ ...ANIM, storyboard: JSON.stringify(drawn) });
+    const list = { type: "list", seconds: 4, title: "Le titre", items: ["Un", "Deux"] };
+    for (const args of [{ sceneIndex: 1, sceneFields: list }, { scenes: [list, ...drawn.scenes.slice(1)] }, { sceneIndex: 1, sceneFields: { full: false } }]) {
+      const r = await call({ action: "edit", id: 4, ...args });
+      expect(r.error).toBe(true);
+      expect(r.text).toContain("full: true");
+    }
+    expect(db.marketingAnimation.update).not.toHaveBeenCalled();
+    expect((await call({ action: "edit", id: 4, sceneIndex: 1, sceneFields: { text: "Deux idées" } })).error).toBe(false);
+    db.marketingAnimation.findUnique.mockResolvedValue(ANIM);
+    expect((await call({ action: "edit", id: 4, sceneIndex: 0, sceneFields: { text: "Ce qui reste à faire" } })).error).toBe(false);
+  });
+
+  it("tells agents that Claude writes and draws, not the former model", () => {
+    for (const name of ["animations", "long_videos", "studio_produce"]) {
+      const text = toolListing(WRITE_TOOLS).find((t) => t.name === name)!.description;
+      expect(text).not.toContain("ChatGPT");
+      expect(text).toContain("Claude");
+      expect(text).not.toMatch(/riskmatrix|beforeafter|dashboard/);
+    }
+  });
 });

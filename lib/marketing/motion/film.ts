@@ -29,6 +29,14 @@ export function undrawn(storyboard: Pick<Storyboard, "scenes">): number[] {
   return storyboard.scenes.flatMap((s, i) => ((s.type === "free" || s.type === "cta") && !s.code ? [i] : []));
 }
 
+/** Why a film can be neither shown nor exported as it is: some plans have no drawing yet, and their words alone look like the former templates. Null when all are drawn, and for any other video. Pure. */
+export function notDrawnYet(storyboard: Pick<Storyboard, "scenes">): string | null {
+  const left = undrawn(storyboard);
+  if (!left.length) return null;
+  if (left.length === storyboard.scenes.length) return "Les plans ne sont pas encore dessinés. Claude les dessine quand vous cliquez sur « Produire la vidéo ».";
+  return `Pas encore dessiné${left.length > 1 ? "s" : ""} : plan${left.length > 1 ? "s" : ""} ${left.map((i) => i + 1).join(", ")}. « Produire la vidéo » fait dessiner ce qui manque.`;
+}
+
 /** The figures still in a story that its sources do not hold, said with the way out. Null when there is none. Pure. */
 export function unsourcedFigures(storyboard: Pick<Storyboard, "figures">): string | null {
   const left = storyboard.figures ?? [];

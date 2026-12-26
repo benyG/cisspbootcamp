@@ -429,6 +429,8 @@ export async function postTreatments(postId: number): Promise<StoredTreatment[]>
   return treatmentsOf(post?.video);
 }
 
+export const FORMER_CUT = "Ce découpage suit l'ancien modèle : il ne se monte plus. Demandez de nouvelles mises en scène, Claude les écrit et dessine chaque plan.";
+
 /**
  * « Monter ce découpage » (Ben, 10/12): the chosen treatment becomes an
  * animation draft exactly as written, plan for plan, with its staging; no
@@ -440,6 +442,8 @@ export async function stageTreatment(input: { postId: number; index: number; for
   if (!post) return { ok: false, error: `Aucun post n°${input.postId}.` };
   const chosen = treatmentsOf(post.video)[input.index];
   if (!chosen) return { ok: false, error: "Ce découpage n'existe plus : proposez de nouvelles mises en scène." };
+  // Written before Claude drew every plan: kept to be read, never mounted any more (Ben, 26/12).
+  if (!isFilm(chosen.storyboard)) return { ok: false, error: FORMER_CUT };
   const format = input.format ?? formatForChannel(post.channel);
   const row = await prisma.marketingAnimation.create({
     data: {
@@ -659,6 +663,8 @@ export async function updateAnimation(id: number, patch: { storyboard?: unknown;
     }
     // An edit keeps the video's look unless it brings its own seed.
     const before = toView(row).storyboard;
+    // A video drawn by Claude stays one, whoever edits it (Ben, 26/12): no plan of the former model comes back in. The former videos keep their own plans.
+    if (isFilm(before) && !isFilm(parsed.data)) return { ok: false, error: "Cette vidéo est dessinée plan par plan par Claude : un plan de l'ancien modèle n'y entre plus. Un nouveau plan est de type free avec full: true ; dites dans beat.see ce qu'il montre." };
     const seed = parsed.data.seed ?? before.seed;
     // A film's drawing says the words of its plan: words changed under the same drawing, it is drawn again.
     if (isFilm(parsed.data)) parsed.data.scenes = parsed.data.scenes.map((sc, i) => (redrawnFor(before.scenes[i], sc) ? { ...sc, code: "" } : sc));
@@ -1043,8 +1049,8 @@ export async function redrawPlan(id: number, index: number, fault: string, now =
  * faulty plans are drawn again, once. The render goes on with the drawings
  * returned; a look that fails changes nothing.
  */
-export async function lookAtFilm(id: number, rawStills: unknown, broken: Array<{ plan: number; why: string }> = [], now = new Date()): Promise<{ codes: Array<{ index: number; code: string }>; faults: string[] }> {
-  const none = { codes: [], faults: [] };
+export async function lookAtFilm(id: number, rawStills: unknown, broken: Array<{ plan: number; why: string }> = [], now = new Date()): Promise<{ codes: Array<{ index: number; code: string }>; faults: string[]; lost: number[] }> {
+  const none = { codes: [], faults: [], lost: [] as number[] };
   const row = await prisma.marketingAnimation.findUnique({ where: { id } });
   if (!row) return none;
   const { storyboard, format } = toView(row);
@@ -1065,11 +1071,13 @@ export async function lookAtFilm(id: number, rawStills: unknown, broken: Array<{
     return r.ok ? { index, code: r.code } : null;
   }));
   const codes = redone.filter((c): c is { index: number; code: string } => c !== null);
-  if (codes.length) {
-    const byIndex = new Map(codes.map((c) => [c.index, c.code]));
+  // A drawing that stops and could not be made again: the plan has none, and the next production makes it. No template takes its place.
+  const lost = stopped.map((s) => s.index).filter((i) => !codes.some((c) => c.index === i));
+  if (codes.length || lost.length) {
+    const byIndex = new Map([...codes.map((c) => [c.index, c.code] as const), ...lost.map((i) => [i, ""] as const)]);
     await prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify({ ...storyboard, scenes: storyboard.scenes.map((s, i) => (byIndex.has(i) ? { ...s, code: byIndex.get(i)! } : s)) }) } });
   }
-  return { codes, faults: faults.map((f) => `plan ${f.index + 1} : ${f.what}`) };
+  return { codes, faults: faults.map((f) => `plan ${f.index + 1} : ${f.what}`), lost };
 }
 
 /** Starts the next step of a film in a call of its own (each one may last minutes); the 15-minute tick takes over when it does not start. */

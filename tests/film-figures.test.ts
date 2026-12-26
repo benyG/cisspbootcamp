@@ -25,16 +25,16 @@ const startVideo = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/minimax", async (original) => ({ ...(await original<object>()), minimaxEnabled: () => false, generateSpeech: speech, startVideo }));
 vi.mock("@/lib/brands/server", async (original) => ({ ...(await original<object>()), activeCharter: vi.fn(async () => null) }));
 const improve = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/marketing/motion/film-server", () => ({ claudeReady: () => true, FILM_ROUNDS: 4, improveFilm: improve }));
+vi.mock("@/lib/marketing/motion/film-server", () => ({ claudeReady: () => true, FILM_ROUNDS: 4, improveFilm: improve, lookAtStills: vi.fn(async () => ({ ok: true, value: [] })) }));
 
 const drawing = vi.hoisted(() => ({ drawInBatch: vi.fn(), drawingModelOf: vi.fn(async () => "claude-sonnet-5-6") }));
 vi.mock("@/lib/marketing/motion/drawing-server", () => drawing);
-const live = vi.hoisted(() => ({ ensureFreeCode: vi.fn(async () => ({ coded: 3, failed: [] })), attributionOf: vi.fn(async () => undefined) }));
+const live = vi.hoisted(() => ({ brandName: () => "x", codeFilmPlan: vi.fn(), ensureFreeCode: vi.fn(async () => ({ coded: 3, failed: [] })), attributionOf: vi.fn(async () => undefined) }));
 vi.mock("@/lib/marketing/motion/free-code-server", () => live);
 const long = vi.hoisted(() => ({ advanceLongVideo: vi.fn(async () => "rendering") }));
 vi.mock("@/lib/marketing/motion/long-server", () => long);
 
-import { advanceFinalVideo, updateAnimation } from "@/lib/marketing/motion/server";
+import { advanceFinalVideo, lookAtFilm, updateAnimation } from "@/lib/marketing/motion/server";
 import { storyboardSchema } from "@/lib/marketing/motion/storyboard";
 
 const free = (text: string) => ({ type: "free", full: true, seconds: 3, text, keyword: "", code: "", audio: { line: "" , silence: true } });
@@ -105,5 +105,14 @@ describe("the drawings", () => {
     expect(await advanceFinalVideo(5)).toMatchObject({ state: "failed", message: "2 plans sans dessin" });
     expect(store.row).toMatchObject({ status: "failed", error: "2 plans sans dessin" });
     expect(long.advanceLongVideo).toHaveBeenCalledTimes(1);
+  });
+
+  it("that stop while they run and cannot be made again are left to do, never to a template", async () => {
+    const b = board("Beaucoup ont réussi");
+    store.row.storyboard = JSON.stringify({ ...b, scenes: b.scenes.map((s) => ({ ...s, code: "api.ctx.fill();" })) });
+    live.codeFilmPlan.mockResolvedValue({ ok: false, error: "budget" });
+    const still = "data:image/jpeg;base64,AAAA";
+    expect(await lookAtFilm(5, [still, still, still], [{ plan: 1, why: "boom" }])).toMatchObject({ codes: [], lost: [1] });
+    expect(saved().scenes.map((s) => ("code" in s ? s.code : null))).toEqual(["api.ctx.fill();", "", "api.ctx.fill();"]);
   });
 });

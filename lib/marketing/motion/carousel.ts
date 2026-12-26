@@ -1,5 +1,6 @@
 import { type MotionKit, drawCarouselPage } from "./draw";
 import { prepareKit } from "./export";
+import { notDrawnYet } from "./film";
 import { jpegPdf } from "./pdf";
 import type { Storyboard } from "./storyboard";
 
@@ -12,6 +13,8 @@ export const CAROUSEL = { width: 1080, height: 1350 } as const;
  * a PDF to post as a « document » on LinkedIn.
  */
 export async function exportCarousel(storyboard: Storyboard, brandKit: MotionKit): Promise<Blob> {
+  const undone = notDrawnYet(storyboard);
+  if (undone) throw new Error(undone);
   const kit = await prepareKit(brandKit);
   const canvas = document.createElement("canvas");
   canvas.width = CAROUSEL.width;
