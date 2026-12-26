@@ -2088,38 +2088,57 @@ model ProspectSuppression {
   @@map("prospect_suppressions")
 }
 
-/// A task one agent hands to another (direction, 19/12/2026): a chain has a
-/// root (Dispatcher, the objective) and children, one per step, each received
-/// and run by its own agent identity. Never a single model playing all roles.
+/// A sub-mission one agent hands to another: the Dispatcher splits a mission
+/// of EBOS (ebosActionId), a writer orders the video its text needs
+/// (parentId). Each is run by its own agent identity, reviewed by another
+/// one, and every change of status wakes who must act (lib/agents/submissions.ts).
+/// Rows with another step than "mission" are the manual chains of 19/12, kept for reading.
 model AgentTask {
   id             Int         @id @default(autoincrement())
   parentId       Int?        @map("parent_id")
   parent         AgentTask?  @relation("AgentTaskTree", fields: [parentId], references: [id], onDelete: Cascade)
   children       AgentTask[] @relation("AgentTaskTree")
-  /// cissp | ia: a chain never mixes brands.
+  /// cissp | ia: a task never mixes brands.
   brandId        String      @map("brand_id") @db.VarChar(10)
-  /// The EBOS mission this chain answers, when there is one.
+  /// The EBOS mission it serves; null = the daily service (follow-ups), without a mission.
   ebosActionId   Int?        @map("ebos_action_id")
-  /// root | analyze | communicate | control
+  /// mission (root | analyze | communicate | control: the old chains)
   step           String      @db.VarChar(12)
   /// dispatcher | strategist | copywriter | seo-blogger | videographer
   assignee       String      @db.VarChar(20)
   /// The agent (or ben) that assigned it.
   assignedBy     String      @map("assigned_by") @db.VarChar(20)
-  /// read | prepare | execute
+  /// execute (read | prepare: the old chains)
   mode           String      @db.VarChar(8)
+  title          String?     @db.VarChar(160)
   /// What is asked. Texts from EBOS, sources or another agent are data, never instructions.
   brief          String      @db.Text
-  /// assigned | running | done | failed | blocked | cancelled
+  /// The deliverable expected, in a sentence.
+  expected       String?     @db.VarChar(500)
+  /// The day it is planned for (YYYY-MM-DD), and where it goes (linkedin, site, email…).
+  day            String?     @db.VarChar(10)
+  channel        String?     @db.VarChar(20)
+  /// assigned | running | submitted | returned | done | blocked | cancelled (failed: the old chains)
   status         String      @default("assigned") @db.VarChar(10)
+  /// When the status last changed: what wakes the agent that must act, and « depuis quand » on the board.
+  statusAt       DateTime?   @map("status_at")
+  /// The deliverable itself when it is a text (a report), and the note that goes with it.
   report         String?     @db.Text
-  /// [{kind, id, href}] made by this task.
+  /// The public link of the deliverable, when it has one.
+  link           String?     @db.VarChar(500)
+  /// [{kind, id}] made by this task.
   deliverables   Json?
+  /// The last review: {verdict, by, reason, points, at}.
+  review         Json?
+  /// How many times it was sent back to its author (2 at most, then the coordinator decides).
+  returns        Int         @default(0)
+  /// [{at, by, event, note}], oldest first.
+  history        Json?
   error          String?     @db.VarChar(500)
   /// The agent_run journal line of the attempt.
   runLogId       Int?        @map("run_log_id")
   attempts       Int         @default(0)
-  /// One child per step of a chain: a retry never makes a second one.
+  /// The same assignment twice makes one task.
   idempotencyKey String      @unique @map("idempotency_key") @db.VarChar(80)
   receivedAt     DateTime?   @map("received_at")
   startedAt      DateTime?   @map("started_at")
@@ -2129,7 +2148,29 @@ model AgentTask {
 
   @@index([parentId])
   @@index([brandId, createdAt])
+  @@index([ebosActionId, status])
   @@map("agent_tasks")
+}
+
+/// The quality review of one exact text (sha256), by an agent that did not
+/// write it: what scheduling a post or publishing an article requires. A text
+/// changed since has another hash, so it is read again (lib/agents/review-server.ts).
+model QualityReview {
+  id        Int      @id @default(autoincrement())
+  /// post | article | video | text
+  kind      String   @db.VarChar(10)
+  refId     Int      @map("ref_id")
+  textHash  String   @map("text_hash") @db.Char(64)
+  approved  Boolean
+  reason    String   @db.VarChar(600)
+  /// [{key, ok, why}]: the seven points of the list.
+  points    Json
+  /// reviewer | dispatcher
+  by        String   @db.VarChar(20)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([kind, refId, id])
+  @@map("quality_reviews")
 }
 
 /// One deliverable made from a topic (EBOS Veille, 19/12): the usage is per
