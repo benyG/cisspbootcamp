@@ -372,7 +372,7 @@ export async function changePost(postId: number, data: Prisma.MarketingPostUpdat
     const withdrawn = await cancelSpgMission(client, post.spgMissionId, scheduleDecisionRef(postId));
     if (!withdrawn.ok) return withdrawn;
   }
-  const planned = post.spgMissionId !== null || post.scheduledFor !== null;
+  const planned = Boolean(post.spgMissionId || post.scheduledFor);
   if (!planned && !Object.keys(data).length) return { ok: true };
   const r = await prisma.marketingPost.updateMany({
     where: { id: postId, spgMissionId: post.spgMissionId, spgRevision: post.spgRevision, publishedAt: null, linkedinUrn: null },

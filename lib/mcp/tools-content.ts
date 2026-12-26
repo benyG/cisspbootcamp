@@ -30,6 +30,7 @@ import { pillarsFor } from "@/lib/marketing/plan";
 import { POST_STATES, postDetails, stateWhere } from "@/lib/marketing/post-details";
 import { loadMarketingSettings } from "@/lib/marketing/settings";
 import { PROGRAM_CODES, PROGRAMS, type ProgramCode } from "@/lib/programs";
+import { loadPublisher } from "@/lib/publishing/publisher";
 import { SITE_DEFAULTS, siteSettingsSchema } from "@/lib/site-settings";
 
 import { prepare } from "./prepare";
