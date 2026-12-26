@@ -1012,6 +1012,10 @@ model MarketingPost {
   publishError     String?   @map("publish_error") @db.VarChar(300)
   /// The SPG publication mission this post was handed to (delegated or hybrid account), until the SPG reports it published (18/12).
   spgMissionId     String?   @map("spg_mission_id") @db.VarChar(64)
+  /// Which mission the next handover opens: a changed post withdraws its mission and goes under a new id (lib/publishing/spg-post.ts).
+  spgRevision      Int       @default(0) @map("spg_revision")
+  /// What EBOS says of the post, account by account, or why it waits (lib/publishing/spg-post-state.ts).
+  spgState         Json?     @map("spg_state")
   /// Proposed by the content rhythm playbook, not yet validated by Ben.
   autoDraft        Boolean   @default(false) @map("auto_draft")
   /// Lot 5a: what the autonomous publication decided for this post (lib/cycle/publish.ts AutoReview); null = never looked at.
