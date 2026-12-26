@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { type CharterMedia, brandedImagePrompt, brandedVideoPrompt } from "@/lib/marketing/brand";
-import { type FreshEye, type RawFilm, applyFigureFix, faultsOf, figureFixRequest, filmDrawingRules, filmFromRaw, filmPlanBrief, filmRules, filmZone, isFilm, readableUrl, reviewOf, sceneOfShot, strangeFigures, undrawn, unclearStory, viewerScript, withPaidClips } from "@/lib/marketing/motion/film";
+import { type FreshEye, type RawFilm, applyFigureFix, faultsOf, figureFixRequest, filmDrawingRules, filmFromRaw, filmPlanBrief, filmRules, filmZone, isFilm, notDrawnYet, readableUrl, reviewOf, sceneOfShot, strangeFigures, undrawn, unclearStory, viewerScript, withPaidClips } from "@/lib/marketing/motion/film";
 import { settleClips } from "@/lib/marketing/motion/final";
 import { type Storyboard, storyboardSchema } from "@/lib/marketing/motion/storyboard";
 
@@ -32,6 +32,11 @@ describe("the story", () => {
     expect(board.scenes[0]).toMatchObject({ type: "free", full: true, code: "", audio: { line: "Every office practises its fire drill." } });
     expect(board.scenes.at(-1)).toMatchObject({ type: "cta", url: "ctffactory.com", button: "Try it" });
     expect(undrawn(board)).toEqual([0, 1, 2, 3]);
+    // Before its drawings it is neither shown nor exported: its words alone look like the former templates (Ben, 26/12).
+    expect(notDrawnYet(board)).toContain("Produire la vidéo");
+    expect(notDrawnYet({ scenes: board.scenes.map((s, i) => (i === 2 ? s : { ...s, code: "api.text()" })) as typeof board.scenes })).toContain("plan 3.");
+    expect(notDrawnYet({ scenes: board.scenes.map((s) => ({ ...s, code: "api.text()" })) as typeof board.scenes })).toBeNull();
+    expect(notDrawnYet({ scenes: [{ type: "hook", seconds: 3, text: "Une vidéo d'avant", keyword: "" }] })).toBeNull();
     expect(isFilm(storyboardSchema.parse({ scenes: [{ type: "hook", seconds: 3, text: "a", keyword: "" }, { type: "free", seconds: 3, text: "b", keyword: "" }, { type: "cta", seconds: 3, text: "c", button: "d", url: "x" }] }))).toBe(false);
   });
 

@@ -17,7 +17,7 @@ import { saveSceneStill, sceneThumbnails } from "@/lib/marketing/motion/still";
 import { canExportMp4, exportMp4, uploadMp4 } from "@/lib/marketing/motion/export";
 import type { AnimationView, ClipView } from "@/lib/marketing/motion/server";
 import { PRODUCT_SCENE_LABELS } from "@/lib/marketing/motion/product-scenes";
-import { isFilm } from "@/lib/marketing/motion/film";
+import { isFilm, notDrawnYet, undrawn } from "@/lib/marketing/motion/film";
 import { CISSP_DOMAINS, CUT_KEYS, CUT_REASONS, type CutReason, FILM_LIMITS, MOTION_FORMATS, SCENE_MAX_SECONDS, SCENE_MIN_SECONDS, TONES, TONE_KEYS, type Tone, type MotionFormat, type Risk, SCENE_TYPES, TRENDS, TREND_LABEL, SHOT_MAX, clipIds, imageIds, type Scene, type AnySceneType, type SceneType, type Storyboard, storyboardSchema, totalSeconds } from "@/lib/marketing/motion/storyboard";
 
 const SCENE_LABEL: Record<AnySceneType, string> = { hook: "Accroche", figure: "Chiffre", list: "Liste", product: "Écran du produit", statement: "Affirmation", steps: "Parcours en étapes", messages: "Messages / notifications", beforeafter: "Avant / après", riskmatrix: "Matrice des risques", chart: "Courbe", compare: "Comparaison", timeline: "Frise", decision: "Arbre de décision", domains: "Roue des 8 domaines (CISSP)", flow: "Flux / circuit", dashboard: "Tableau de bord automatique", inbox: "Boîte de réception qui se vide", shot: "Plan filmé (premier plan)", draft: "Brouillon à valider", cta: "Appel à l'action", free: "Scène libre (dessinée par Claude)", fan: "Cartes d'exercice (autre marque)", graph: "Graphe du scénario (autre marque)", topology: "Topologie (autre marque)", terminal: "Terminal (autre marque)", scoreboard: "Classement (autre marque)", story: "Couche scénario (autre marque)", lesson: "Fiche d'apprentissage (autre marque)", badge: "Badge (autre marque)", levels: "Niveaux (autre marque)", categories: "Catégories (autre marque)", split: "Deux vues (autre marque)", outro: "Clôture (autre marque)" };
@@ -97,6 +97,10 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
     const stills = imageIds({ scenes }).filter((iid) => !clips.hasImage(iid));
     if (stills.length) clips.loadImages(stills).then(() => setLoaded((n) => n + 1)).catch(() => undefined);
   }, [scenes, known, clips]);
+  // Before its drawings, a film only has words: shown or exported, they would pass for the former templates (Ben, 26/12).
+  const missing = undrawn({ scenes });
+  const waitsDrawing = notDrawnYet({ scenes });
+  const nothingDrawn = missing.length === scenes.length;
   const waitingClips = clipIds({ scenes }).filter((cid) => !known.get(cid)?.ready || !clips.has(cid));
   const clipsPending = clipIds({ scenes }).some((cid) => { const c = known.get(cid); return !c || c.status === "queued" || c.status === "processing"; });
 
@@ -153,9 +157,10 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
   return (
     <div className="mt-4 grid gap-6 md:grid-cols-[minmax(0,20rem)_1fr]">
       <div className="flex flex-col items-center gap-3 md:sticky md:top-4 md:self-start">
-        <AnimationPlayer storyboard={animation.storyboard.voice && !noVoice ? { ...preview, voice: animation.storyboard.voice } : preview} kit={kit} format={format} clips={clips} voice={animation.storyboard.voice && !noVoice ? voiceUrl(animation.id) : undefined} />
-        <button type="button" className={`${ghost} w-full justify-center`} onClick={() => setSeed(newSeed())}><Shuffle className="size-4" aria-hidden />Changer de style (mêmes textes)</button>
-        <button type="button" disabled={pending} className={`${ghost} w-full justify-center`} onClick={() => run(async () => {
+        {waitsDrawing && <p className="w-full rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">{waitsDrawing}</p>}
+        {!nothingDrawn && <AnimationPlayer storyboard={animation.storyboard.voice && !noVoice ? { ...preview, voice: animation.storyboard.voice } : preview} kit={kit} format={format} clips={clips} voice={animation.storyboard.voice && !noVoice ? voiceUrl(animation.id) : undefined} />}
+        <button type="button" disabled={Boolean(waitsDrawing)} className={`${ghost} w-full justify-center`} onClick={() => setSeed(newSeed())}><Shuffle className="size-4" aria-hidden />Changer de style (mêmes textes)</button>
+        <button type="button" disabled={pending || Boolean(waitsDrawing)} className={`${ghost} w-full justify-center`} onClick={() => run(async () => {
           setMessage(null);
           if (dirty && !(await save())) return;
           const r = await makeAnimationVersions({ id: animation.id });
@@ -163,7 +168,7 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
         })}><Copy className="size-4" aria-hidden />3 versions (2 copies dans d’autres styles)</button>
         {!check.success && <p className="w-full rounded bg-amber-50 px-2 py-1 text-xs text-amber-900">Aperçu figé : {check.error.issues[0]?.message}</p>}
         <div className="flex w-full flex-col gap-2">
-          <button type="button" disabled={pending || !check.success || exportable === false || waitingClips.length > 0} className={primary} onClick={() => run(async () => {
+          <button type="button" disabled={pending || !check.success || Boolean(waitsDrawing) || exportable === false || waitingClips.length > 0} className={primary} onClick={() => run(async () => {
             setMessage(null);
             const saved = dirty ? await save() : animation;
             if (!saved) return;
@@ -183,7 +188,7 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
           })}>
             <Film className="size-4" aria-hidden />{progress !== null ? `Export… ${Math.round(progress * 100)} %` : "Exporter en MP4 (ce navigateur)"}
           </button>
-          <button type="button" disabled={pending || !check.success} className={ghost} onClick={() => run(async () => {
+          <button type="button" disabled={pending || !check.success || Boolean(waitsDrawing)} className={ghost} onClick={() => run(async () => {
             setMessage(null);
             try {
               const pdf = await exportCarousel(check.success ? check.data : preview, kit);
@@ -232,7 +237,7 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
               setMessage(null);
               if (!check.success) return;
               // The pictures too (rapport studio vidéo, piste 8): one small image per plan, drawn here.
-              const stills = withImages ? await sceneThumbnails(check.data, kit, format).catch(() => undefined) : undefined;
+              const stills = withImages && !waitsDrawing ? await sceneThumbnails(check.data, kit, format).catch(() => undefined) : undefined;
               const r = await auditAnimationAction({ id: animation.id, storyboard: check.data, ...(stills ? { stills } : {}) });
               if (!r.ok) { setMessage({ ok: false, text: r.error }); return; }
               setAudit(r.audit);
@@ -343,7 +348,7 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
               {!folded.has(i) && <>
               <SceneFields scene={scene} onChange={(c) => patch(i, c)} />
               <SceneStaging scene={scene} previous={i > 0 ? scenes[i - 1] : undefined} last={i === scenes.length - 1} onChange={(c) => patch(i, c)} />
-              {animation.postId && check.success && scene.type !== "shot" && (
+              {animation.postId && check.success && scene.type !== "shot" && !missing.includes(i) && (
                 <button type="button" disabled={pending} className={`${ghost} mt-2`} onClick={() => run(async () => {
                   setMessage(null);
                   try {
