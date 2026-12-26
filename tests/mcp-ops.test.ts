@@ -141,7 +141,7 @@ describe("MCP ops tools", () => {
     expect(request()).toMatchObject({ kind: "ops_publishing_mode", payload: { publisher: "site", before: "ebos" } });
     expect(db.siteSetting.upsert).not.toHaveBeenCalled();
     const kind = OPS_KINDS.ops_publishing_mode!;
-    const run = kind.execute as (p: unknown, now: Date) => Promise<{ ok: boolean }>;
+    const run = kind.execute as unknown as (p: unknown, now: Date) => Promise<{ ok: boolean }>;
     expect(await run({ publisher: "site", before: "site" }, now)).toMatchObject({ ok: false });
     expect(await run(kind.payload.parse(request().payload), now)).toMatchObject({ ok: true });
     expect(saved()).toEqual({ publisher: "site", hour: 12 });
