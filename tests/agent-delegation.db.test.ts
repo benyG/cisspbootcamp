@@ -1,86 +1,153 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 /**
- * Delegation on a real MySQL database (CI runs it after the migrations, with
- * INTEGRATION_DB=1). The model is replaced by a fake run that records which
- * agent identity ran each step: no AI call, no cost.
+ * The team's chain on a real MySQL database (CI runs it after the migrations,
+ * with INTEGRATION_DB=1): one EBOS mission, from its arrival to its delivery,
+ * with a piece sent back once, a video ordered by the writer, and EBOS
+ * sending the mission back. Only Claude is replaced: each fake run does what
+ * the agent would do with its tools. No AI call, no cost, nothing sent.
  */
 const enabled = process.env.INTEGRATION_DB === "1";
 
-describe.skipIf(!enabled)("délégation sur base réelle", async () => {
+type Run = { mode: string; context?: string; as?: { clientId: string } };
+const fake = vi.hoisted(() => ({ run: null as null | ((input: unknown) => Promise<string>), verdicts: [] as boolean[] }));
+vi.mock("@/lib/pilot/agent", () => ({
+  runPilotAgent: vi.fn(async (input: unknown) => ({ status: "done", report: await fake.run!(input), actions: [], error: null })),
+}));
+vi.mock("@/lib/mcp/validator", () => ({
+  reviewContent: vi.fn(async () => {
+    const approved = fake.verdicts.shift() ?? true;
+    return { ok: true, verdict: { approved, reason: approved ? "Les sept points sont vérifiés." : "Un appel à l’action et un lien : il manque le lien.", points: [{ key: "cta", ok: approved, why: approved ? "Lien présent." : "Pas de lien." }] } };
+  }),
+}));
+
+describe.skipIf(!enabled)("la chaîne de l’équipe sur base réelle", async () => {
   const { prisma } = await import("@/lib/db");
-  const { advanceChain, cancelChain, startChain } = await import("@/lib/agents/delegation-server");
+  const { wakeTeam } = await import("@/lib/agents/wake-server");
+  const subs = await import("@/lib/agents/submissions-server");
+  const { savePilot, loadPilot } = await import("@/lib/pilot/server");
   const { saveTeamSettings } = await import("@/lib/agents/team-server");
-  const calls: Array<{ clientId: string; mode: string; brief: string }> = [];
-  let failNext = 0;
-  const fakeRun = (async (input: { mode: string; brief: string; as?: { clientId: string; guard?: (t: string, a: unknown) => string | null }; onResult?: (t: string, text: string, ok: boolean) => void }) => {
-    calls.push({ clientId: input.as!.clientId, mode: input.mode, brief: input.brief });
-    if (failNext > 0) {
-      failNext--;
-      return { status: "failed", report: "", actions: [], error: "panne simulée" };
+  const { recordVerdict } = await import("@/lib/ebos/missions-server");
+  const { DEFAULT_GUARDRAILS } = await import("@/lib/guardrails");
+  const { saveGuardrails } = await import("@/lib/guardrails-server");
+
+  const ACTION = "act-test-chain-01";
+  const order: string[] = [];
+  let postId = 0;
+  let videoId = 0;
+  const today = () => new Date().toISOString().slice(0, 10);
+  const partOf = (assignee: string) => prisma.agentTask.findFirst({ where: { step: "mission", assignee, status: { not: "cancelled" } }, orderBy: { id: "desc" } });
+  /** Passes of the cron until nobody has anything to do. */
+  const untilQuiet = async (max = 12) => {
+    for (let i = 0; i < max; i++) {
+      const r = await wakeTeam(new Date());
+      if (!r.woken && !r.reviewed) return r;
     }
-    if (input.as!.clientId === "agent:copywriter") {
-      expect(input.as!.guard!("blog_posts", { site: "ia" })).toMatch(/seulement/);
-      input.onResult?.("generate_posts", JSON.stringify({ brouillons: [{ postId: 901 }] }), true);
-    }
-    const report = input.as!.clientId === "agent:dispatcher" ? "Verdict : conforme\nRien publié." : `Rapport de ${input.as!.clientId}`;
-    return { status: "done", report, actions: [] };
-  }) as never;
-  let missionId = 0;
+    throw new Error("the chain does not stop");
+  };
+
+  /** What each agent does with its tools, in one run. */
+  const agents: Record<string, (input: Run) => Promise<string>> = {
+    dispatcher: async () => {
+      const mission = await prisma.ebosAction.findUniqueOrThrow({ where: { actionId: ACTION } });
+      const parts = await prisma.agentTask.findMany({ where: { ebosActionId: mission.id, status: { not: "cancelled" } } });
+      if (!parts.length) {
+        const r = await subs.assignPart({ brand: "cissp", mission: ACTION, assignee: "copywriter", title: "Post : décider en manager", brief: "Un cas de décision.", expected: "Un post LinkedIn", day: today(), channel: "linkedin" }, "dispatcher", new Date());
+        expect(r).toMatchObject({ ok: true });
+        // Asked for before its parts are over, the delivery does not go through.
+        expect(await subs.finishMission({ brand: "cissp", mission: ACTION, to: "delivered", note: "Trop tôt" }, new Date())).toMatchObject({ ok: false });
+        return "Répartie.";
+      }
+      const rejected = await prisma.ebosActionEvent.findFirst({ where: { ebosActionId: mission.id, event: "rejected" }, orderBy: { id: "desc" } });
+      if (rejected && !(await prisma.agentTask.count({ where: { ebosActionId: mission.id, statusAt: { gt: rejected.at } } }))) {
+        expect(await subs.decidePart("dispatcher", parts.find((p) => p.assignee === "copywriter")!.id, { action: "return", reason: "EBOS demande un exemple chiffré." }, new Date())).toMatchObject({ ok: true });
+        return "Reprise demandée.";
+      }
+      // The real deliverable is read before the delivery.
+      expect((await subs.readDeliverable(parts.find((p) => p.assignee === "copywriter")!))!.text).toContain("Décider");
+      expect(await subs.finishMission({ brand: "cissp", mission: ACTION, to: "delivered", note: "Un post et sa vidéo." }, new Date())).toMatchObject({ ok: true });
+      return "Livrée.";
+    },
+    copywriter: async ({ context }) => {
+      expect(context).toContain("Vendre la session de janvier");
+      const mine = (await partOf("copywriter"))!;
+      if (mine.returns) expect(context).toContain("À REPRENDRE");
+      await prisma.marketingPost.update({ where: { id: postId }, data: { text: `Décider, pas réciter. Version ${mine.returns + 1}. https://www.cisspbootcamp.online` } });
+      if (!mine.returns) expect(await subs.assignPart({ brand: "cissp", parentId: mine.id, assignee: "videographer", title: "Vidéo du post", brief: "20 secondes.", expected: "Une vidéo", day: today() }, "copywriter", new Date())).toMatchObject({ ok: true });
+      expect(await subs.deliverPart("copywriter", mine.id, { kind: "post", id: postId }, new Date())).toMatchObject({ ok: true, status: "submitted" });
+      return "Rendu.";
+    },
+    videographer: async ({ context }) => {
+      // It works from the text itself, not from a status.
+      expect(context).toContain("Décider, pas réciter");
+      expect(await subs.deliverPart("videographer", (await partOf("videographer"))!.id, { kind: "video", id: videoId }, new Date())).toMatchObject({ ok: true });
+      return "Rendue.";
+    },
+  };
+
+  const clean = async () => {
+    await prisma.agentTask.deleteMany({});
+    await prisma.ebosAction.deleteMany({ where: { actionId: ACTION } });
+    await prisma.marketingPost.deleteMany({ where: { code: "test-chain-01" } });
+    await prisma.qualityReview.deleteMany({});
+    await prisma.actionLog.deleteMany({ where: { type: { in: ["agent_run", "agent_run_started", "agent_task_assigned", "agent_task_moved", "quality_review", "pilot_run"] } } });
+    await prisma.pilotRun.deleteMany({});
+    await prisma.siteSetting.deleteMany({ where: { key: { in: ["agent-team", "pilot", "agent-run:copywriter", "agent-run:videographer", "agent-run:strategist", "agent-run:seo-blogger"] } } });
+  };
 
   beforeAll(async () => {
-    await prisma.agentTask.deleteMany({});
-    for (const id of ["strategist", "copywriter"] as const) await saveTeamSettings(id, { mode: "trial", brief: "", hourUtc: 9, weekday: "" });
-    const m = await prisma.ebosAction.create({ data: { actionId: "act-test-delegation-01", planId: "plan-test", brandId: "cissp", objectiveId: "obj", title: "Mission de test", dueOn: "2026-12-31", content: {}, approvalRef: "test", approvedOn: "2026-12-19" } });
-    missionId = m.id;
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 200 })));
+    await clean();
+    await saveGuardrails({ ...DEFAULT_GUARDRAILS });
+    await subs.saveBoardSettings({ dailyBudgetUsd: 5, maxRunsPerDay: 12, minGapMinutes: 0, fromHourUtc: 0, toHourUtc: 24, maxReturns: 2 });
+    postId = (await prisma.marketingPost.create({ data: { channel: "linkedin", angle: "test", code: "test-chain-01", text: "Brouillon", visualBrief: JSON.stringify({ scene: "Une responsable devant un tableau de risques." }) } })).id;
+    videoId = (await prisma.marketingAnimation.create({ data: { postId, kind: "cert", format: "portrait", title: "Décider", storyboard: JSON.stringify({ scenes: [{ title: "Décider" }] }), status: "ready", blobPathname: "motion/test.mp4" } })).id;
+    await prisma.ebosAction.create({ data: { actionId: ACTION, planId: "plan-test", brandId: "cissp", objectiveId: "obj", title: "Vendre la session de janvier", dueOn: today(), content: { brief: "Remplir la session.", deliverable: "Un post et sa vidéo", facts: [], due_on: today() }, approvalRef: "test", approvedOn: today() } });
+    fake.run = async (input) => {
+      const id = (input as Run).as?.clientId.replace("agent:", "") ?? "dispatcher";
+      order.push(id);
+      return agents[id]!(input as Run);
+    };
   });
   afterAll(async () => {
-    await prisma.agentTask.deleteMany({});
-    await prisma.ebosAction.deleteMany({ where: { actionId: "act-test-delegation-01" } });
+    vi.unstubAllGlobals();
+    await clean();
   });
 
-  it("CISSP : Dispatcher → Strategist → Copywriter → contrôle, identités distinctes, compte rendu EBOS", async () => {
-    const s = await startChain({ brand: "cissp", objective: "Trouver l'opportunité la plus utile pour la prochaine cohorte", mode: "prepare", ebosActionId: missionId }, "ben");
-    expect(s.ok).toBe(true);
-    const rootId = (s as { rootId: number }).rootId;
-    expect(await startChain({ brand: "cissp", objective: "Une deuxième chaîne en même temps", mode: "read" }, "ben")).toMatchObject({ ok: false });
-
-    failNext = 1;
-    expect((await advanceChain(rootId, new Date(), { run: fakeRun })).outcome).toBe("failed");
-    expect((await advanceChain(rootId, new Date(), { run: fakeRun })).outcome).toBe("advanced");
-    expect((await advanceChain(rootId, new Date(), { run: fakeRun })).outcome).toBe("advanced");
-    const end = await advanceChain(rootId, new Date(), { run: fakeRun });
-    expect(end.outcome).toBe("complete");
-    expect(end.message).toMatch(/Compte rendu déposé/);
-
-    expect(calls.map((c) => c.clientId)).toEqual(["agent:strategist", "agent:strategist", "agent:copywriter", "agent:dispatcher"]);
-    expect(calls[2]!.brief).toMatch(/<<<RAPPORT ANALYZE\nRapport de agent:strategist/);
-    const tasks = await prisma.agentTask.findMany({ where: { parentId: rootId }, orderBy: { id: "asc" } });
-    expect(tasks.map((t) => `${t.step}:${t.assignee}:${t.assignedBy}:${t.status}`)).toEqual(["analyze:strategist:dispatcher:done", "communicate:copywriter:dispatcher:done", "control:dispatcher:dispatcher:done"]);
-    expect(tasks[0]!.attempts).toBe(2);
-    expect(tasks.every((t) => t.receivedAt && t.finishedAt && t.runLogId)).toBe(true);
-    expect(tasks[1]!.deliverables).toEqual([{ kind: "post", id: 901 }]);
-    const events = await prisma.ebosActionEvent.findMany({ where: { ebosActionId: missionId } });
-    expect(events).toHaveLength(1);
-    expect(events[0]).toMatchObject({ event: "deliverable", kind: "report", ref: `chain:${rootId}`, actor: "Dispatcher" });
-    expect((await prisma.ebosAction.findUnique({ where: { id: missionId } }))!.verdict).toBe("pending");
-    expect((await advanceChain(rootId, new Date(), { run: fakeRun })).outcome).toBe("complete");
-    expect(await prisma.agentTask.count({ where: { parentId: rootId } })).toBe(3);
+  it("agents arrêtés, puis arrêt général : la mission attend, rien ne tourne", async () => {
+    await savePilot({ ...(await loadPilot()), mode: "off" });
+    expect((await wakeTeam(new Date())).held).toMatchObject({ dispatcher: expect.stringContaining("arrêté") });
+    await savePilot({ ...(await loadPilot()), mode: "on" });
+    for (const id of ["copywriter", "videographer"] as const) await saveTeamSettings(id, { mode: "on", brief: "" });
+    await saveGuardrails({ ...DEFAULT_GUARDRAILS, stopped: true, stoppedAt: new Date().toISOString() });
+    expect((await wakeTeam(new Date())).state).toBe("stopped");
+    expect(order).toEqual([]);
+    await saveGuardrails({ ...DEFAULT_GUARDRAILS });
   });
 
-  it("IA : chaîne distincte ; une mission CISSP est refusée ; agent arrêté = étape bloquée", async () => {
-    expect(await startChain({ brand: "ia", objective: "Préparer une communication pour les dirigeants", mode: "read", ebosActionId: missionId }, "ben")).toMatchObject({ ok: false });
-    const s = await startChain({ brand: "ia", objective: "Préparer une communication pour les dirigeants", mode: "read" }, "ben");
-    expect(s.ok).toBe(true);
-    const rootId = (s as { rootId: number }).rootId;
-    await saveTeamSettings("strategist", { mode: "off", brief: "", hourUtc: 9, weekday: "" });
-    expect((await advanceChain(rootId, new Date(), { run: fakeRun })).outcome).toBe("blocked");
-    await saveTeamSettings("strategist", { mode: "trial", brief: "", hourUtc: 9, weekday: "" });
-    calls.length = 0;
-    expect((await advanceChain(rootId, new Date(), { run: fakeRun })).outcome).toBe("advanced");
-    expect(calls[0]).toMatchObject({ clientId: "agent:strategist", mode: "trial" });
-    expect(calls[0]!.brief).toMatch(/Bâtisseur IA \(ia\) uniquement/);
-    expect(await cancelChain(rootId)).toBe(true);
-    expect((await prisma.agentTask.findUnique({ where: { id: rootId } }))!.status).toBe("cancelled");
+  it("remise en marche : la mission reçue entre-temps va seule jusqu’à sa livraison", async () => {
+    // The post is sent back once; the corrected post and the video pass.
+    fake.verdicts = [false, true, true];
+    await untilQuiet();
+    expect(order[0]).toBe("dispatcher");
+    expect(order.at(-1)).toBe("dispatcher");
+    expect(order.filter((a) => a === "copywriter")).toHaveLength(2);
+    expect(order.filter((a) => a === "videographer")).toHaveLength(1);
+    const post = (await partOf("copywriter"))!;
+    expect(post).toMatchObject({ status: "done", returns: 1 });
+    expect((post.history as Array<{ event: string }>).map((h) => h.event)).toEqual(expect.arrayContaining(["Prise en charge", "Rendue", "À reprendre (Relecture)", "Validée (Relecture)"].map((e) => expect.stringContaining(e.split(" (")[0]!))));
+    expect((await prisma.ebosAction.findUniqueOrThrow({ where: { actionId: ACTION } })).status).toBe("delivered");
+    // EBOS reads what was made, by reference.
+    const events = await prisma.ebosActionEvent.findMany({ where: { ebosAction: { actionId: ACTION }, kind: { not: null } } });
+    expect(events.map((e) => e.ref)).toEqual(expect.arrayContaining([`marketing_post:${postId}`, `marketing_animation:${videoId}`]));
+  });
+
+  it("EBOS la renvoie avec sa raison : le Dispatcher est réveillé, la partie reprise, la mission rendue de nouveau", async () => {
+    order.length = 0;
+    fake.verdicts = [];
+    expect(await recordVerdict({ actionId: ACTION, brandId: "cissp", verdict: "rejected", decisionRef: "dec-1", reason: "Il manque un exemple chiffré." })).toMatchObject({ ok: true, reopened: true });
+    await untilQuiet();
+    expect(order).toEqual(["dispatcher", "copywriter", "dispatcher"]);
+    expect((await prisma.ebosAction.findUniqueOrThrow({ where: { actionId: ACTION } })).status).toBe("delivered");
   });
 });

@@ -413,8 +413,8 @@ export async function coordinatorBrief(now = new Date()): Promise<string> {
   const blocks = missions.map((m) => {
     const own = parts.filter((p) => p.ebosActionId === m.id && p.status !== "cancelled");
     const rejected = m.events.find((e) => e.event === "rejected");
-    const todo = m.status === "blocked" ? "BLOQUÉE" : !own.length ? "À RÉPARTIR" : own.every((p) => p.status === "done") ? (rejected && (own.every((p) => (p.statusAt ?? p.createdAt) <= rejected.at)) ? "REFUSÉE PAR EBOS, à reprendre" : "TOUTES LES PARTIES SONT VALIDÉES : lisez-les (team_board, part) puis weekly_mission_finish") : "EN COURS";
-    return [`## Mission ${m.actionId} — ${BRAND_LABEL[m.brandId as SubBrand] ?? m.brandId} — échéance ${m.dueOn} — ${todo}`, fence("mission EBOS", `${m.title}\n${missionBrief(m.content)}`, 5000), rejected ? fence("verdict d’EBOS", `Refusée le ${rejected.at.toISOString().slice(0, 10)} : ${rejected.note ?? "sans raison donnée"}`, 700) : "", own.length ? own.map(line).join("\n") : ""].filter(Boolean).join("\n");
+    const todo = m.status === "blocked" ? "BLOQUÉE" : !own.length ? "À RÉPARTIR" : own.every((p) => p.status === "done") ? (rejected && (own.every((p) => (p.statusAt ?? p.createdAt) <= rejected.at)) ? "RENVOYÉE PAR EBOS, à reprendre" : "TOUTES LES PARTIES SONT VALIDÉES : lisez-les (team_board, part) puis weekly_mission_finish") : "EN COURS";
+    return [`## Mission ${m.actionId} — ${BRAND_LABEL[m.brandId as SubBrand] ?? m.brandId} — échéance ${m.dueOn} — ${todo}`, fence("mission EBOS", `${m.title}\n${missionBrief(m.content)}`, 5000), rejected ? fence("verdict d’EBOS", `Renvoyée le ${rejected.at.toISOString().slice(0, 10)} : ${rejected.note ?? "sans raison donnée"}`, 700) : "", own.length ? own.map(line).join("\n") : ""].filter(Boolean).join("\n");
   });
   return [
     missions.length ? `TON TABLEAU (${now.toISOString().slice(0, 16).replace("T", " ")} UTC) : ${missions.length} mission(s) d'EBOS. ${DATA_RULE}` : `TON TABLEAU : aucune mission d'EBOS en cours. Ne fais que le service du jour (prospects chauds, inscriptions en attente) et dis dans ton rapport que tu n'as pas de mission. ${DATA_RULE}`,

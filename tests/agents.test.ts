@@ -8,6 +8,7 @@ import { agentNameSchema, portraitProblem, portraitType } from "@/lib/agents/pro
 import { SKILLS } from "@/lib/agents/skill-download";
 import { AI_FEATURES } from "@/lib/ai-usage";
 import { ALL_TOOLS } from "@/lib/mcp/catalog";
+import { TEAM_TOOLS } from "@/lib/mcp/tools-team";
 
 import { buildAll } from "../scripts/package-agent-skills.mjs";
 
@@ -18,6 +19,8 @@ import { buildAll } from "../scripts/package-agent-skills.mjs";
  * name and portrait that stay on the admin screens.
  */
 const TOOL_NAMES = new Set(ALL_TOOLS.map((t) => t.name));
+/** How the agents work together: inside the platform only, several agents may hold the same one. */
+const TEAM_NAMES = new Set(TEAM_TOOLS.map((t) => t.name));
 
 describe("registry", () => {
   it("has the five system names Ben validated, never CTFFactory's", () => {
@@ -29,6 +32,10 @@ describe("registry", () => {
     const seen = new Map<string, string>();
     for (const id of AGENT_IDS) {
       for (const tool of AGENTS[id].tools) {
+        if (TEAM_NAMES.has(tool)) {
+          expect(TOOL_NAMES.has(tool), `${tool} is reachable from outside`).toBe(false);
+          continue;
+        }
         expect(TOOL_NAMES.has(tool), `${id}: ${tool}`).toBe(true);
         expect(seen.get(tool), `${tool} owned twice`).toBeUndefined();
         seen.set(tool, id);
