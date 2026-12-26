@@ -1,11 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { auth } from "@/auth";
 import { LIMITS_INPUT, setAutomationOn, setGuardrailLimits, setGuardrailsStopped } from "@/lib/admin-ops/ops";
 import { AUTOMATION_KEYS, type AutomationKey } from "@/lib/guardrails";
+import { clearRestart } from "@/lib/restart-server";
 
 async function admin(): Promise<void> {
   const session = await auth();
@@ -22,7 +24,15 @@ export async function setStopped(formData: FormData): Promise<void> {
   await admin();
   const parsed = z.object({ stopped: z.enum(["1", "0"]) }).safeParse({ stopped: formData.get("stopped") });
   if (!parsed.success) return;
-  await setGuardrailsStopped(parsed.data.stopped === "1");
+  const r = await setGuardrailsStopped(parsed.data.stopped === "1");
+  refresh();
+  if (!r.ok) redirect(`/admin/garde-fous?erreur=${encodeURIComponent(r.error)}`);
+}
+
+/** Ben looked at what the general stop had left late. */
+export async function clearRestartAction(): Promise<void> {
+  await admin();
+  await clearRestart();
   refresh();
 }
 

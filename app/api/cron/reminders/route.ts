@@ -62,8 +62,8 @@ export async function GET(request: NextRequest) {
     sweepPendingTests(),
     guarded(g, "resultReminders", () => sendResultReminders()),
     guarded(g, "sessionReminders", () => sendSessionReminders()),
-    // Clips first, then the final videos waiting for them (« Produire la vidéo finale »).
-    syncPendingVideos().then(async (n) => { await advancePendingFinalVideos().catch(() => 0); await advancePendingLongVideos().catch(() => 0); await publishValidatedVideos().catch(() => 0); return n; }),
+    // Clips first, then the final videos waiting for them (« Produire la vidéo finale »). Publishing them stops with the planned posts.
+    syncPendingVideos().then(async (n) => { await advancePendingFinalVideos().catch(() => 0); await advancePendingLongVideos().catch(() => 0); if (automationRuns(g, "scheduledPosts")) await publishValidatedVideos().catch(() => 0); return n; }),
     syncCohortStatuses(new Date(), { revalidate: true }),
     guarded(g, "personalReminders", () => sendPersonalReminders()),
     guarded(g, "replays", () => syncReplays()),

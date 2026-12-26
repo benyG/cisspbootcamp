@@ -152,15 +152,18 @@ export async function syncIaInvites(now = new Date()): Promise<number> {
   return invited;
 }
 
-/** Reminder the day before each journée: no clock time (Ben), the Meet link. */
-export async function sendIaReminders(now = new Date()): Promise<number> {
+/** The seats whose journée is tomorrow and who were not told yet. */
+export async function dueIaReminders(now: Date) {
   const from = new Date(now.getTime() + 12 * 3_600_000), to = new Date(now.getTime() + 36 * 3_600_000);
   const dates = [from, to].map((d) => d.toISOString().slice(0, 10));
   const seats = await prisma.iaSeat.findMany({ where: { remindedAt: null, day: { date: { in: [...new Set(dates)] } } }, include: { day: true, lead: { select: { email: true, firstName: true } } } });
+  return seats.map((seat) => ({ seat, startsAt: journeeSlot(seat.day.date, seat.day.start).startsAt })).filter((s) => s.startsAt >= from && s.startsAt <= to);
+}
+
+/** Reminder the day before each journée: no clock time (Ben), the Meet link. */
+export async function sendIaReminders(now = new Date()): Promise<number> {
   let sent = 0;
-  for (const seat of seats) {
-    const { startsAt } = journeeSlot(seat.day.date, seat.day.start);
-    if (startsAt < from || startsAt > to) continue;
+  for (const { seat } of await dueIaReminders(now)) {
     const j = JOURNEES[seat.journee - 1]!;
     const plan = await prisma.iaPlan.findUnique({ where: { leadId_cohortId: { leadId: seat.leadId, cohortId: seat.cohortId } }, select: { token: true } });
     const result = await sendEmail({

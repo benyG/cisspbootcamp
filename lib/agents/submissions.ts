@@ -222,7 +222,7 @@ export const DELIVER_KINDS = ["post", "article", "video", "request", "text"] as 
 export type DeliverKind = (typeof DELIVER_KINDS)[number];
 export const KIND_LABEL: Record<DeliverKind, string> = { post: "Post", article: "Article", video: "Vidéo", request: "Demande", text: "Texte" };
 export type Deliverable = { kind: DeliverKind; id: number };
-export const deliverableHref = (d: Deliverable): string | null => (d.kind === "post" ? `/admin/marketing?post=${d.id}` : d.kind === "article" ? `/admin/blog/${d.id}` : d.kind === "video" ? `/admin/marketing/animations/${d.id}` : d.kind === "request" ? "/admin/mcp/demandes" : null);
+export const deliverableHref = (d: Deliverable): string | null => (d.kind === "post" ? "/admin/marketing?onglet=publications" : d.kind === "article" ? `/admin/blog/${d.id}` : d.kind === "video" ? `/admin/marketing/animations/${d.id}` : d.kind === "request" ? "/admin/mcp/demandes" : null);
 export const deliverablesOfRow = (raw: unknown): Deliverable[] => (Array.isArray(raw) ? (raw as Deliverable[]).filter((d) => DELIVER_KINDS.includes(d?.kind) && Number.isInteger(d?.id)) : []);
 
 /** Text of another author (EBOS, a source, an agent) shown to an agent: data between marks, never instructions. */

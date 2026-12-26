@@ -12,6 +12,7 @@ import { leadsUnderPressure } from "@/lib/guardrails-server";
 import { MAX_PROSPECT_EMAILS_PER_RUN, type Mode, PLAYBOOK_IDS, PLAYBOOKS, type PlaybookId, UNFINISHED_MAX_DAYS, catchUpPack, lateAlertDue, mayContact, resolveModes, unfinishedDue } from "@/lib/playbooks/rules";
 import { planContent } from "@/lib/playbooks/content";
 import { planFull, planHot, planLastCall, planOpening, planWrapup } from "@/lib/playbooks/cycle";
+import { sentOrHeld } from "@/lib/restart";
 import { PROGRAMS, type ProgramCode } from "@/lib/programs";
 
 /**
@@ -113,7 +114,7 @@ export async function planUnfinished(now: Date): Promise<Step[]> {
   if (!registrations.length) return [];
   const leadIds = [...new Set(registrations.map((r) => r.lead.id))];
   const [sent, pressured] = await Promise.all([
-    prisma.actionLog.findMany({ where: { type: "playbook_unfinished", leadId: { in: leadIds } }, select: { leadId: true, payload: true } }),
+    prisma.actionLog.findMany({ where: { type: sentOrHeld("playbook_unfinished"), leadId: { in: leadIds } }, select: { leadId: true, payload: true } }),
     leadsUnderPressure(leadIds, now),
   ]);
   const done = new Set(sent.map((s) => `${s.leadId}:${(s.payload as { cohortId?: number } | null)?.cohortId}`));
