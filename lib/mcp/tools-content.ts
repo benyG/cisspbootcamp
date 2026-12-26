@@ -111,7 +111,7 @@ export const siteContent = defineTool({
 
 const POST_DETAILS_SELECT = {
   id: true, cohortId: true, channel: true, destination: true, code: true, topic: true, pillar: true, format: true, text: true, autoDraft: true, createdAt: true,
-  scheduledFor: true, publishedAt: true, publishError: true, linkedinUrn: true, media: true, scheduledImageId: true, scheduledAnimationId: true,
+  scheduledFor: true, publishedAt: true, publishError: true, linkedinUrn: true, media: true, scheduledImageId: true, scheduledAnimationId: true, spgMissionId: true, spgState: true,
 } as const;
 
 /** Programmed posts first, by day, then the drafts, newest first. */
@@ -122,7 +122,7 @@ export const postDetailsTool = defineTool({
   name: "post_details",
   title: "Posts : texte complet et lien suivi",
   description: [
-    "Lecture seule. Le texte complet d'un post (postId) ou des posts d'une cohorte (cohortId), avec son identifiant, son statut, son canal, sa date (programmée ou de publication), son lien suivi tel qu'écrit dans le texte (lienSuivi, lienDansLeTexte) et son visuel (imageId ou animationId programmés, support, titres des visuels générés).",
+    "Lecture seule. Le texte complet d'un post (postId) ou des posts d'une cohorte (cohortId), avec son identifiant, son statut, son canal, sa date (programmée ou de publication), son lien suivi tel qu'écrit dans le texte (lienSuivi, lienDansLeTexte) son visuel (imageId ou animationId programmés, support, titres des visuels générés) et où il en est chez EBOS, compte par compte (ebos, comptes).",
     "state (avec cohortId) : a_publier (brouillons et programmés, par défaut), brouillons, programmes, publies ou tous ; limit 1 à 50 (20 par défaut).",
     "Pour corriger un post non publié : edit_post avec le nouveau texte entier, lienSuivi gardé tel quel.",
   ].join(" "),
@@ -145,15 +145,15 @@ export const postDetailsTool = defineTool({
     if (postId) {
       const post = await prisma.marketingPost.findUnique({ where: { id: postId }, select: POST_DETAILS_SELECT });
       if (!post) throw new ToolError(`Aucun post n°${postId}.`);
-      return postDetails(post, base(), (await headlines([post.id])).get(post.id));
+      return postDetails(post, base(), (await headlines([post.id])).get(post.id), (await loadPublisher()).publisher);
     }
     const rows = await prisma.marketingPost.findMany({ where: { cohortId, ...stateWhere(state) }, select: POST_DETAILS_SELECT, orderBy: { createdAt: "desc" }, take: limit + 1 });
     const posts = rows.slice(0, limit).sort(byDayThenNewest);
-    const images = await headlines(posts.map((p) => p.id));
+    const [images, { publisher }] = await Promise.all([headlines(posts.map((p) => p.id)), loadPublisher()]);
     return {
       cohortId,
       state,
-      posts: posts.map((p) => postDetails(p, base(), images.get(p.id))),
+      posts: posts.map((p) => postDetails(p, base(), images.get(p.id), publisher)),
       plus: rows.length > limit ? `D'autres posts existent : augmentez limit (50 au plus) ou précisez state.` : null,
     };
   },

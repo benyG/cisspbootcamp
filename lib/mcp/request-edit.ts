@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { sha256 } from "@/lib/mcp/oauth";
 import type { OpResult } from "@/lib/admin-ops/leads";
 import { KIND_LABEL, REQUEST_REGISTRY, type RequestAuthor, requestAuthors } from "@/lib/mcp/requests";
+import { changePost, handNow } from "@/lib/marketing/schedule";
 import { isRequestSupervisor } from "@/lib/mcp/request-supervisors";
 import { dossierSchema, writingProblems, type ProspectBrand } from "@/lib/prospects/rules";
 import { prospectEmailLines } from "@/lib/prospects/server";
@@ -117,6 +118,11 @@ export async function editRequest(requestId: number, values: Record<string, stri
   const note = editor.by === "ben"
     ? `Modifiée par Ben le ${stamp} UTC : la délégation ne s’applique plus.`
     : `Texte corrigé par ${editor.clientName} le ${stamp} UTC${lock ? " : validation de Ben obligatoire (ni code, ni délégation)." : "."}`;
+  // A planned post EBOS already holds: withdrawn first, handed again with the new text below.
+  if (row.kind === "linkedin") {
+    const free = await changePost(Number(payload.postId));
+    if (!free.ok) return free;
+  }
   const ok = await prisma.$transaction(async (tx) => {
     // Compare-and-set on the version read: an agent's amendment in between is not overwritten blind.
     const changed = await tx.mcpRequest.updateMany({
@@ -136,6 +142,7 @@ export async function editRequest(requestId: number, values: Record<string, stri
     if (error instanceof Error && error.message === "prospect_changed") return false;
     throw error;
   });
+  if (row.kind === "linkedin") await handNow(Number(payload.postId), now);
   if (!ok) return { ok: false, error: "La demande a changé ou a été traitée pendant votre modification : relisez-la, rien n'a été enregistré." };
   await prisma.actionLog.create({ data: { type: "mcp_request_edited", payload: { requestId, kind: row.kind, by: editor.by === "ben" ? "ben" : editor.clientName, ...(editor.by === "agent" ? { clientId: editor.clientId } : {}), before, after } } }).catch(() => undefined);
   return { ok: true, message: "Modification enregistrée.", revisions: row.revisions + 1 };
