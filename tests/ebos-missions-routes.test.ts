@@ -160,11 +160,10 @@ describe("POST /actions/{id}/validation", () => {
     expect(store.events).toHaveLength(events);
   });
 
-  it("lets a refused delivery be taken up again; the new one waits for a new verdict", async () => {
+  it("a rejected delivery is reopened with its reason and wakes the Dispatcher; the new one waits for a new verdict", async () => {
     await deposit(planBody("cissp"));
     await moveMission({ id: 1, to: "delivered", note: "Première version" });
-    expect((await judge(CISSP, verdict("cissp", "rejected"))).body.actions[0]).toMatchObject({ status: "delivered", validation: { verdict: "rejected" } });
-    expect(await moveMission({ id: 1, to: "started" })).toMatchObject({ ok: true });
+    expect((await judge(CISSP, verdict("cissp", "rejected"))).body.actions[0]).toMatchObject({ status: "started", validation: { verdict: "rejected" } });
     await moveMission({ id: 1, to: "delivered", note: "Seconde version" });
     expect((await account("cissp")).body.actions[0]!.validation).toEqual({ verdict: "pending", decision_ref: null, at: null });
     expect((await judge(CISSP, verdict("cissp"))).body.actions[0]!.validation.verdict).toBe("validated");

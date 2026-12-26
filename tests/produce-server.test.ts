@@ -12,13 +12,11 @@ const db = vi.hoisted(() => ({
 vi.mock("@/lib/db", () => ({ prisma: db }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_APP_URL: "https://x.test", ADMIN_EMAIL: "ben@x.test" } }));
 const settings = vi.hoisted(() => ({ value: { mode: "on", maxPerWeek: 3, cert: true, ia: true, voice: true } as Record<string, unknown> }));
-const visual = vi.hoisted(() => ({ pickVisual: vi.fn(), loadPublishSettings: vi.fn(async () => settings.value) }));
+const visual = vi.hoisted(() => ({ pickVisual: vi.fn(), loadPublishSettings: vi.fn(async () => settings.value), connectedChannels: vi.fn(async () => ({ linkedin: true, facebook: true, instagram: true }) as Record<string, boolean>) }));
 vi.mock("@/lib/cycle/publish-server", () => visual);
 vi.mock("@/lib/guardrails-server", () => ({ loadGuardrails: vi.fn(async () => ({ stopped: false, stoppedAt: null, off: [], aiBudgetUsd: 30, pressurePerWeek: 2 })) }));
-vi.mock("@/lib/linkedin", () => ({ linkedinStatus: vi.fn(async () => ({ state: "connected" })) }));
-vi.mock("@/lib/meta", () => ({ metaStatus: vi.fn(async () => ({ state: "connected", instagram: "ig" })) }));
-const validator = vi.hoisted(() => ({ reviewRequest: vi.fn(async () => ({ decision: "approve", reason: "Clair et exact." })) }));
-vi.mock("@/lib/mcp/validator", () => validator);
+const reviewer = vi.hoisted(() => ({ ensureReview: vi.fn(async (): Promise<unknown> => ({ ok: true, approved: true, reason: "Clair et exact." })) }));
+vi.mock("@/lib/agents/review-server", () => reviewer);
 const schedule = vi.hoisted(() => ({ planPost: vi.fn(async () => ({ ok: true, message: "ok" })) }));
 vi.mock("@/lib/marketing/schedule", () => schedule);
 const mail = vi.hoisted(() => ({ sendEmail: vi.fn(async () => ({ sent: true, id: null })) }));
@@ -40,22 +38,22 @@ beforeEach(() => {
 });
 
 describe("produce_and_schedule: one post from its text to its publication (10/12)", () => {
-  it("within Ben's autonomy: Claude reads it, the photo is made, the post is scheduled with it, Ben is told", async () => {
+  it("within Ben's autonomy: it is reviewed, the photo is made, the post is scheduled with it, Ben is told", async () => {
     const r = await produceAndSchedule({ postId: 7, day, clientName: "mcp:Claude" }, now);
     expect(r).toMatchObject({ ok: true, state: "scheduled", media: "photo", imageId: 41 });
-    expect(validator.reviewRequest).toHaveBeenCalledTimes(1);
+    expect(reviewer.ensureReview).toHaveBeenCalledWith("post", 7, { now });
     expect(schedule.planPost).toHaveBeenCalledWith(7, day, 41, null);
     expect(db.actionLog.create).toHaveBeenCalledWith({ data: expect.objectContaining({ type: "mcp_autopublish" }) });
     expect(mail.sendEmail).toHaveBeenCalledWith(expect.objectContaining({ subject: expect.stringContaining("Post programmé par un agent") }));
     expect(post.current).toMatchObject({ media: "photo", autoReview: expect.objectContaining({ decision: "scheduled" }) });
   });
 
-  it("without it: the post is made complete but waits for Ben, and Claude is not even asked", async () => {
+  it("without it: the post is made complete but waits for Ben, and the review is not even asked", async () => {
     settings.value = { ...settings.value, mode: "off" };
     const r = await produceAndSchedule({ postId: 7, day, clientName: "mcp:Claude" }, now);
     expect(r).toMatchObject({ ok: true, state: "made", imageId: 41 });
     expect((r as { message: string }).message).toContain("Pilotage › Aujourd");
-    expect(validator.reviewRequest).not.toHaveBeenCalled();
+    expect(reviewer.ensureReview).not.toHaveBeenCalled();
     expect(schedule.planPost).not.toHaveBeenCalled();
   });
 
@@ -70,7 +68,7 @@ describe("produce_and_schedule: one post from its text to its publication (10/12
     expect(schedule.planPost).not.toHaveBeenCalled();
   });
 
-  it("makes a video in two calls: rendering first, then scheduled with it, Claude read once", async () => {
+  it("makes a video in two calls: rendering first, then scheduled with it", async () => {
     visual.pickVisual.mockResolvedValueOnce({ ok: true, kind: "rendering", pick: { media: "animation", why: "Un raisonnement en étapes.", test: false }, animationId: 12 });
     const first = await produceAndSchedule({ postId: 7, day, media: "animation", clientName: "a" }, now);
     expect(first).toMatchObject({ ok: true, state: "rendering", animationId: 12 });
@@ -79,7 +77,8 @@ describe("produce_and_schedule: one post from its text to its publication (10/12
     const second = await produceAndSchedule({ postId: 7, day, media: "animation", clientName: "a" }, now);
     expect(second).toMatchObject({ ok: true, state: "scheduled", animationId: 12 });
     expect(schedule.planPost).toHaveBeenCalledWith(7, day, null, 12);
-    expect(validator.reviewRequest).toHaveBeenCalledTimes(1);
+    // The second call finds the verdict already given for this exact text (lib/agents/review-server.ts).
+    expect(reviewer.ensureReview).toHaveBeenCalledTimes(2);
   });
 
   it("waits for a render already under way rather than starting another", async () => {
@@ -88,8 +87,8 @@ describe("produce_and_schedule: one post from its text to its publication (10/12
     expect(visual.pickVisual).not.toHaveBeenCalled();
   });
 
-  it("stops when Claude does not approve, before spending on the visual", async () => {
-    validator.reviewRequest.mockResolvedValueOnce({ decision: "escalate", reason: "Promesse de réussite." });
+  it("stops when the review does not approve, before spending on the visual", async () => {
+    reviewer.ensureReview.mockResolvedValueOnce({ ok: true, approved: false, reason: "Promesse de réussite." });
     const r = await produceAndSchedule({ postId: 7, day, clientName: "a" }, now);
     expect(r).toMatchObject({ ok: false, error: expect.stringContaining("Promesse de réussite.") });
     expect(visual.pickVisual).not.toHaveBeenCalled();

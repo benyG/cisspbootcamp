@@ -54,7 +54,7 @@ export function resumeBrief(previous: { error: string | null; actions: PilotActi
  * A lease keeps runs from overlapping and a once-only mark per day keeps
  * two ticks from both starting the day's run. The report goes to Ben by
  * e-mail and stays on the Pilote page; a run cut by a ceiling is reported
- * as incomplete. « wake » (26/12) is a run asked by the chain
+ * as such. « wake » (26/12) is a run asked by the chain, beside the day's own
  * (lib/agents/wake-server.ts, which counts the runs of the day and the
  * budget): a mission to split, a part to decide; no e-mail for those, the
  * board shows them.
@@ -69,7 +69,7 @@ export async function runPilot(opts: { now?: Date; trigger?: "cron" | "admin" | 
   await prisma.pilotRun.updateMany({ where: { status: "running", startedAt: { lt: new Date(now.getTime() - PILOT_STALE_MINUTES * 60_000) } }, data: { status: "failed", error: "Interrompu (délai dépassé).", finishedAt: now } });
   const day = now.toISOString().slice(0, 10);
   const today = await prisma.pilotRun.findMany({ where: { startedAt: { gte: new Date(`${day}T00:00:00Z`) } }, orderBy: { startedAt: "asc" }, select: { id: true, trigger: true, status: true, actions: true, error: true } });
-  const plan = opts.trigger === "wake" ? wakePlan(today, settings.maxToolCalls) : pilotPlan(now, today.map((r) => ({ trigger: r.trigger, status: r.status, actions: Array.isArray(r.actions) ? r.actions.length : 0 })), opts.force, settings.maxToolCalls);
+  const plan = opts.trigger === "wake" ? wakePlan(today, settings.maxToolCalls) : pilotPlan(now, today.filter((r) => r.trigger !== "wake" || r.status === "running").map((r) => ({ trigger: r.trigger, status: r.status, actions: Array.isArray(r.actions) ? r.actions.length : 0 })), opts.force, settings.maxToolCalls);
   if (plan.kind === "none") return { outcome: plan.reason === "running" ? "running" : "not_due" };
 
   const holder = `${plan.kind}:${now.getTime()}:${Math.random().toString(36).slice(2, 8)}`;
@@ -128,12 +128,12 @@ async function execute(settings: PilotSettings, trigger: "cron" | "resume" | "ad
   const { sendEmail } = await import("@/lib/messaging/email");
   await sendEmail({
     to: env.ADMIN_EMAIL,
-    subject: `Pilote automatique (${PILOT_MODE_LABEL[settings.mode].toLowerCase()}) · ${trigger === "resume" ? "reprise · " : ""}${incomplete ? "passage incomplet" : "rapport du jour"}`,
+    subject: `Pilote automatique (${PILOT_MODE_LABEL[settings.mode].toLowerCase()}) · ${trigger === "resume" ? "reprise · " : ""}${result.status === "failed" ? "passage interrompu" : incomplete ? "la suite reprend demain" : "rapport du jour"}`,
     text: [
       "Bonjour Ben,",
       "",
       // A cut run says so before its report, even when the report reads as finished.
-      ...(incomplete && result.report ? [`Passage incomplet : ${result.error ?? "arrêté avant la fin"}. Le plan n'est pas terminé.`, ""] : []),
+      ...(incomplete && result.report ? [`${(result.error ?? "Arrêté avant la fin.").replace(/\.?$/, ".")} Ce qui reste attend au tableau et reprend au prochain passage.`, ""] : []),
       result.report || `Le passage n'a pas pu se terminer : ${result.error ?? "raison inconnue"}.`,
       "",
       `${result.actions.length} action(s) d'outil sur ${maxToolCalls} au plus, dont ${result.actions.filter((a) => !a.ok).length} en échec. Le détail et les réglages : ${link}`,

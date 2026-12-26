@@ -29,6 +29,9 @@ const ANIM = vi.hoisted(() => ({
   ] }),
 }));
 
+const review = vi.hoisted(() => ({ ensureReview: vi.fn(async (): Promise<unknown> => ({ ok: true, approved: true, reason: "Conforme.", points: [], by: "reviewer", fresh: false })) }));
+vi.mock("@/lib/agents/review-server", () => review);
+
 import { WRITE_TOOLS } from "@/lib/mcp/tools-write";
 import { renderToken, verifyRenderToken } from "@/lib/marketing/motion/server";
 import { handleMessage, toolListing } from "@/lib/mcp/protocol";
@@ -112,6 +115,29 @@ describe("MCP write tools", () => {
     db.marketingPost.findUnique.mockResolvedValueOnce(FREE).mockResolvedValueOnce(FREE);
     expect((await call("schedule_post", { postId: 1, day: "2026-11-12" })).error).toBe(false);
     expect(db.marketingPost.updateMany).toHaveBeenCalledWith({ where: expect.objectContaining({ id: 1, publishedAt: null }), data: { scheduledFor: new Date("2026-11-12T00:00:00Z"), scheduledImageId: null, scheduledAnimationId: null, publishError: null, autoDraft: false } });
+  });
+
+  it("schedule_post asks the review of that exact text, and schedules nothing it does not approve (26/12)", async () => {
+    review.ensureReview.mockResolvedValueOnce({ ok: true, approved: false, reason: "Le chiffre n'est dans aucune source.", points: [], by: "reviewer", fresh: true });
+    expect((await call("schedule_post", { postId: 1, day: "2026-11-12" })).text).toContain("Le chiffre n'est dans aucune source.");
+    review.ensureReview.mockResolvedValueOnce({ ok: false, error: "La relecture n'a pas pu se faire." });
+    expect((await call("schedule_post", { postId: 1, day: "2026-11-12" })).error).toBe(true);
+    expect(db.marketingPost.updateMany).not.toHaveBeenCalled();
+    expect(review.ensureReview).toHaveBeenCalledWith("post", 1, { now });
+  });
+
+  it("edit_post on a planned post puts it back on its day only once the new text is approved (26/12)", async () => {
+    const planned = { ...FREE, code: "li-abc123", scheduledFor: new Date("2026-11-12T00:00:00Z") };
+    db.marketingPost.findUnique.mockResolvedValue(planned);
+    review.ensureReview.mockResolvedValueOnce({ ok: true, approved: false, reason: "Ton trop vendeur.", points: [], by: "reviewer", fresh: true });
+    const r = await call("edit_post", { postId: 1, text: "Texte avec li-abc123 dedans" });
+    expect(r.text).toContain("retiré du planning : Ton trop vendeur.");
+    const days = () => (db.marketingPost.updateMany.mock.calls as unknown as Array<[{ data: { scheduledFor?: Date | null } }]>).flatMap(([c]) => ("scheduledFor" in c.data ? [c.data.scheduledFor] : []));
+    expect(days()).toEqual([null]);
+    await call("edit_post", { postId: 1, text: "Texte avec li-abc123 dedans" });
+    expect(days()).toEqual([null, null, planned.scheduledFor]);
+    db.marketingPost.findUnique.mockReset();
+    db.marketingPost.findUnique.mockResolvedValue(null);
   });
 
   it("promo_codes only switches a code off; creating or activating one is a request for Ben", async () => {

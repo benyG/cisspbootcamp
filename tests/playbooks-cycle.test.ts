@@ -48,7 +48,7 @@ describe("Ouverture", () => {
   it("writes to consenting prospects of the programme only, once per cohort", async () => {
     db.cohort.findMany.mockResolvedValue([cohort()]);
     db.lead.findMany.mockResolvedValue([lead(), lead({ id: 6, readiness: "not_yet" }), lead({ id: 7, consentAt: null }), lead({ id: 8, registrations: [{ status: "paid", cohortId: 1, cohort: { program: "cissp" } }] }), lead({ id: 9 })]);
-    db.actionLog.findMany.mockImplementation(async (args?: unknown) => ((args as { where: { type: unknown } }).where.type === "playbook_opening" ? [{ leadId: 9, payload: { cohortId: 3 } }] : []));
+    db.actionLog.findMany.mockImplementation(async (args?: unknown) => ((args as { where: { type: { in?: string[] } } }).where.type.in?.[0] === "playbook_opening" ? [{ leadId: 9, payload: { cohortId: 3 } }] : []));
     const steps = await planOpening(now);
     expect(steps.map((s) => s.log.leadId)).toEqual([5]);
     expect(steps[0]!.email.subject).toBe("Les inscriptions sont ouvertes · CISSP Bootcamp");

@@ -9,7 +9,6 @@ const healthy: BulletinInput = {
   now,
   wake: { ...EMPTY_WAKE, lastAt: "2026-12-09T06:00:00Z", lastGithubAt: "2026-12-09T06:00:00Z", lastVercelAt: "2026-12-08T07:05:00Z" },
   cycle: { mode: "on", writtenThisWeek: true, hourUtc: 6 },
-  review: { mode: "auto", lastDay: "2026-12-08", hourUtc: 6 },
   pilot: { mode: "on", last: { startedAt: at("2026-12-08T07:00:00Z"), status: "done" }, hourUtc: 7 },
   video: { configured: true, incident: false, lastRenderedAt: at("2026-12-08T12:00:00Z"), lastFailedAt: null },
   publish: { mode: "on", incident: false, lastPublishedAt: at("2026-12-08T09:00:00Z"), failedPending: 0 },
@@ -37,7 +36,7 @@ describe("e-mail du matin avec le bulletin de la boucle", () => {
     const lines = d.text.split("\n");
     expect(lines[2]).toBe("Santé de la boucle :");
     expect(lines[3]).toMatch(/^🟢 Réveil automatique/);
-    expect(d.text).toContain("🔴 Pilote automatique : jamais passé");
+    expect(d.text).toContain("🔴 Dispatcher : jamais passé");
     expect(d.text).toContain("Corriger : https://x.test/admin/sante");
   });
 

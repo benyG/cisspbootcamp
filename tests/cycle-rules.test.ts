@@ -1,18 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { CYCLE_JSON_SCHEMA, type CycleOutput, MAX_PLAN_ITEMS, cycleDay, cycleOutputSchema, cycleWeekKey, fitCycleOutput, latest, normalizeCycle, progressOf, resolveCycleSettings, resolveStrategy, schemaIssues } from "@/lib/cycle/rules";
+import { type CycleOutput, cycleDay, cycleOutputSchema, cycleWeekKey, latest, progressOf, resolveCycleSettings, resolveStrategy } from "@/lib/cycle/rules";
 
 const item = (over: Partial<CycleOutput["plan"][number]>): CycleOutput["plan"][number] => ({ day: 0, title: "Post", kind: "post", audience: "cert", channel: "linkedin", objectiveKeys: ["a1"], autonomy: "agent", priority: 2, details: "", topic: "Le réflexe du manager", media: "photo", cta: "", kpi: "", costUsd: 0, missionId: "", ...over });
-const output = (plan: CycleOutput["plan"], objectives: CycleOutput["objectives"] = [{ key: "a1", title: "Analyses", metric: "analyses", target: 12, why: "Remplir janvier" }]): CycleOutput => ({
-  summary: "La semaine",
-  objectives,
-  strategy: { diagnosis: "d", priorities: [], channels: [], contentMix: "", budget: "0", risks: [] },
-  communication: { keyMessage: "k", themes: [] },
-  sources: [],
-  baseline: [],
-  hypotheses: [],
-  plan,
-});
 
 describe("the week's cycle (Ben, 08/12)", () => {
   it("works on the Monday of the current week, day 0 to 6", () => {
@@ -31,33 +21,6 @@ describe("the week's cycle (Ben, 08/12)", () => {
     expect(frame.goals).toContain("10 inscrits par cohorte");
     expect(frame.constraints).toContain("Jamais de message non sollicité");
     expect(frame.adsBudgetUsd).toBe(0);
-  });
-
-  it("asks Claude for every field it reads", () => {
-    const keys = (s: { required: readonly string[]; properties: Record<string, unknown> }) => [s.required.slice().sort(), Object.keys(s.properties).sort()];
-    const [req, props] = keys(CYCLE_JSON_SCHEMA);
-    expect(req).toEqual(props);
-    const [preq, pprops] = keys(CYCLE_JSON_SCHEMA.properties.plan.items);
-    expect(preq).toEqual(pprops);
-    expect(Object.keys(cycleOutputSchema.shape).sort()).toEqual(props);
-  });
-
-  it("cleans the plan: known objectives only, money always to Ben, sorted, with an id and a status", () => {
-    const { output: out, plan } = normalizeCycle(output([
-      item({ day: 2, title: "Code promo de relance", kind: "post", autonomy: "agent", objectiveKeys: ["A1", "zz"] }),
-      item({ day: 0, title: "Pub LinkedIn", kind: "ads", autonomy: "agent", priority: 1 }),
-      item({ day: 0, title: "Post du lundi", priority: 2 }),
-    ], [
-      { key: "A1", title: "Analyses", metric: "analyses", target: 12, why: "" },
-      { key: "a1", title: "Doublon", metric: "calls", target: 3, why: "" },
-    ]));
-    expect(out.objectives.map((o) => o.key)).toEqual(["a1"]);
-    expect(plan.map((p) => [p.id, p.title, p.autonomy, p.status])).toEqual([
-      ["p1", "Pub LinkedIn", "ben", "waiting_ben"],
-      ["p2", "Post du lundi", "agent", "planned"],
-      ["p3", "Code promo de relance", "ben", "waiting_ben"],
-    ]);
-    expect(plan[2]!.objectiveKeys).toEqual(["a1"]);
   });
 
   it("reads progress against a straight line over the week", () => {
@@ -137,71 +100,36 @@ describe("each cohort's curve in the cycle (audit, 10/12)", () => {
     expect(countOf({ paid: 4, "cohort_paid:9": 1 }, o)).toBe(1);
     expect(countOf({ paid: 4 }, { metric: "paid" })).toBe(4);
   });
+});
 
-  it("keeps the code's curve objectives first and drops the model's own cohort targets", () => {
-    const base = cycleOutputSchema.parse({
-      summary: "s", objectives: [{ key: "A1", title: "Analyses", metric: "analyses", target: 5, why: "w" }, { key: "c", title: "Places", metric: "cohort_paid", target: 9, why: "w" }],
-      strategy: { diagnosis: "d", priorities: [], channels: [], contentMix: "", budget: "", risks: [] },
-      communication: { keyMessage: "k", themes: [] },
-      plan: [{ day: 1, title: "Relancer", kind: "followups", audience: "cert", channel: "email", objectiveKeys: ["curve9", "a1", "c"], autonomy: "agent", priority: 1, details: "", topic: "" }],
+describe("a cycle stored before 26/12", () => {
+  it("still reads, with the fields it did not have", () => {
+    const old = cycleOutputSchema.parse({
+      summary: "s", objectives: [{ key: "a1", title: "Analyses", metric: "analyses", target: 10, why: "w" }],
+      strategy: { diagnosis: "d", priorities: [], channels: [], contentMix: "", budget: "0", risks: [] }, communication: { keyMessage: "k", themes: [] },
+      plan: [{ day: 0, title: "Post", kind: "post", audience: "cert", channel: "linkedin", objectiveKeys: ["a1"], autonomy: "agent", priority: 1, details: "", topic: "t" }],
     });
-    const { output, plan } = normalizeCycle(base, curveObjectives([late]));
-    expect(output.objectives.map((o) => o.key)).toEqual(["curve9", "a1"]);
-    expect(plan[0]!.objectiveKeys).toEqual(["curve9", "a1"]);
-    expect(CYCLE_JSON_SCHEMA.properties.objectives.items.properties.metric.enum).not.toContain("cohort_paid");
+    expect(old).toMatchObject({ sources: [], baseline: [], hypotheses: [] });
+    expect(old.plan[0]).toMatchObject({ cta: "", kpi: "", costUsd: 0, missionId: "" });
   });
 });
 
-describe("a long answer from Claude (EBOS #188, 14/12)", () => {
-  const long = (n: number) => Array.from({ length: n }, (_, i) => `mot${i}`).join(" ");
-  const oversized = () => ({
-    ...output(Array.from({ length: MAX_PLAN_ITEMS + 6 }, (_, i) => item({ day: i % 9, title: long(60), priority: i < 6 ? 3 : (i % 2) + 1, details: long(400), topic: long(80), objectiveKeys: ["a1", "a2", "a3", "a4", "a5", "a6"] }))),
-    summary: long(500),
-    objectives: Array.from({ length: 7 }, (_, i) => ({ key: `objectif-tres-long-numero-${i}`, title: long(50), metric: "analyses" as const, target: 99_999, why: long(120) })),
-    strategy: { diagnosis: long(600), priorities: [long(80), "b", "c", "d", "e", "f"], channels: ["linkedin"], contentMix: long(200), budget: "0", risks: [] },
+import { type PlanPart, REPLACED_NOTE, planFromParts } from "@/lib/cycle/rules";
+
+describe("the plan is the distribution of the missions (26/12)", () => {
+  const now = new Date("2026-12-09T09:00:00Z"); // Wednesday
+  const part = (over: Partial<PlanPart>): PlanPart => ({ id: 12, brandId: "cissp", missionId: "act-1", assignee: "copywriter", title: "Post : décider en manager", brief: "Un post", reason: null, post: null, status: "assigned", day: "2026-12-10", channel: "linkedin", ...over }) as PlanPart;
+
+  it("ties each action to its mission, its agent's day and its channel", () => {
+    const [i] = planFromParts([], [part({})], "2026-12-07", now);
+    expect(i).toMatchObject({ id: "t12", day: 3, title: "Post : décider en manager", kind: "post", audience: "cert", channel: "linkedin", missionId: "act-1", autonomy: "agent", status: "planned" });
   });
 
-  it("was refused whole before: one long field failed the paid cycle", () => {
-    expect(cycleOutputSchema.safeParse(oversized()).success).toBe(false);
-  });
-
-  it("fits every limit of the schema, then passes it", () => {
-    const parsed = cycleOutputSchema.safeParse(fitCycleOutput(oversized()));
-    expect(parsed.success).toBe(true);
-    const out = parsed.data!;
-    expect(out.plan).toHaveLength(MAX_PLAN_ITEMS);
-    expect(out.objectives).toHaveLength(5);
-    expect(out.summary.length).toBeLessThanOrEqual(1200);
-    expect(out.summary.endsWith("…")).toBe(true);
-    expect(out.plan.every((p) => p.details.length <= 800 && p.day >= 0 && p.day <= 6 && p.objectiveKeys.length <= 5)).toBe(true);
-    expect(out.objectives.every((o) => o.key.length <= 24 && o.target === 10_000)).toBe(true);
-  });
-
-  it("keeps the most urgent plan items when there are too many", () => {
-    const out = cycleOutputSchema.parse(fitCycleOutput(oversized()));
-    // The six priority-3 items come first in the answer; they are the ones dropped.
-    expect(out.plan.filter((p) => p.priority === 3)).toHaveLength(0);
-  });
-
-  it("leaves an answer within its limits unchanged", () => {
-    const fine = output([item({ day: 1, details: "Court." })]);
-    expect(fitCycleOutput(fine)).toEqual(fine);
-  });
-
-  it("preserves human approval when a financial instruction is in the truncated tail", () => {
-    const raw = output([item({ autonomy: "agent", details: "x ".repeat(500) + "Appliquer une remise." })]);
-    const fitted = cycleOutputSchema.parse(fitCycleOutput(raw));
-    expect(fitted.plan[0]?.details).not.toContain("remise");
-    expect(normalizeCycle(fitted).plan[0]?.autonomy).toBe("ben");
-    expect(normalizeCycle(fitted).plan[0]?.status).toBe("waiting_ben");
-  });
-
-  it("logs where an answer still fails, never its text", () => {
-    const bad = { ...oversized(), plan: [{ ...item({}), kind: "inconnu", title: "Texte confidentiel" }] };
-    const parsed = cycleOutputSchema.safeParse(fitCycleOutput(bad));
-    expect(parsed.success).toBe(false);
-    const issues = schemaIssues(parsed.error!);
-    expect(issues).toContain("plan.0.kind invalid_enum_value");
-    expect(issues).not.toContain("confidentiel");
+  it("brings a late part to today, and keeps what Ben closed", () => {
+    const plan = planFromParts([planItem({ id: "p9", autonomy: "ben", kind: "call", status: "done" }), planItem({ id: "p1", status: "planned" })], [part({ day: "2026-12-07" })], "2026-12-07", now);
+    expect(plan.find((p) => p.id === "t12")!.day).toBeGreaterThanOrEqual(2);
+    expect(plan.find((p) => p.id === "p9")).toMatchObject({ status: "done" });
+    // What an earlier cycle had invented gives way to the missions.
+    expect(plan.find((p) => p.id === "p1")).toMatchObject({ status: "skipped", note: REPLACED_NOTE });
   });
 });

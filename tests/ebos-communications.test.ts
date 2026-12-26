@@ -79,7 +79,8 @@ describe("droits : catalogue, lecture seule, pilote", () => {
   });
 
   it("le pilote en essai n'a que la lecture ; il n'est jamais superviseur (pas d'application connectée)", async () => {
-    expect(pilotAllows("trial", tool("get_pending_email"))).toBe(true);
+    // The Dispatcher coordinates: a pending e-mail is read by the application Ben authorized (26/12).
+    expect(pilotAllows("on", tool("get_pending_email"))).toBe(false);
     expect(pilotAllows("trial", tool("edit_pending_email"))).toBe(false);
     expect(pilotAllows("trial", tool("request_email"))).toBe(false);
     expect(pilotAllows("off", tool("get_pending_email"))).toBe(false);

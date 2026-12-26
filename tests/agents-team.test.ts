@@ -5,12 +5,12 @@ import { COPYWRITER_QUOTAS, INTERNAL_NOTE, TEAM_RUNNERS, copywriterGuard, intern
 
 /**
  * The internal agents besides the Dispatcher (Ben, 15/12): off by default,
- * one run a day after their hour, the read tools and their own only, and
- * for the Videographer no spending without Ben (« avant toute action qui
- * coûte de l'argent, demande-moi »).
+ * the tools their part needs and nothing else, no publication by the author.
+ * The writers are woken by their parts (tests/team-chain.test.ts); the
+ * Strategist writes its note on Thursday, before EBOS plans on Friday.
  */
 describe("internal agents", () => {
-  it("are off by default and run once a day after their hour", () => {
+  it("are off by default; the Strategist runs once, on Thursday, after its hour", () => {
     expect(TEAM_RUNNERS).toEqual(["videographer", "copywriter", "strategist", "seo-blogger"]);
     for (const id of TEAM_RUNNERS) expect(AGENTS[id].internal).toBe(true);
     expect(AGENTS.dispatcher.internal).toBe(true);
@@ -18,14 +18,15 @@ describe("internal agents", () => {
     expect(s).toEqual({ mode: "off", brief: "", hourUtc: 9, weekday: null, paidImages: false, maxToolCalls: 12 });
     expect(teamRunDue(s, new Date("2026-12-16T10:00:00Z"), false)).toBe(false);
     const on = { ...s, mode: "on" as const };
-    expect(teamRunDue(on, new Date("2026-12-16T08:59:00Z"), false)).toBe(false);
-    expect(teamRunDue(on, new Date("2026-12-16T09:00:00Z"), false)).toBe(true);
-    expect(teamRunDue(on, new Date("2026-12-16T15:00:00Z"), true)).toBe(false);
+    expect(teamRunDue(on, new Date("2026-12-16T10:00:00Z"), false)).toBe(false);
+    expect(teamRunDue(on, new Date("2026-12-17T08:59:00Z"), false)).toBe(false);
+    expect(teamRunDue(on, new Date("2026-12-17T09:00:00Z"), false)).toBe(true);
+    expect(teamRunDue(on, new Date("2026-12-17T15:00:00Z"), true)).toBe(false);
     expect(resolveTeamSettings({ mode: "loud" }).mode).toBe("off");
   });
 
-  it("call the read tools and their own tools only, never another agent's nor the excluded ones", () => {
-    expect(teamAllows("videographer", { name: "communication_calendar", level: "read" })).toBe(true);
+  it("call only what their part needs, never another agent's tools nor the excluded ones", () => {
+    expect(teamAllows("videographer", { name: "post_details", level: "read" })).toBe(true);
     expect(teamAllows("videographer", { name: "animations", level: "write" })).toBe(true);
     expect(teamAllows("videographer", { name: "generate_posts", level: "write" })).toBe(false);
     expect(teamAllows("videographer", { name: "blog_publish", level: "write" })).toBe(false);
@@ -67,8 +68,9 @@ describe("internal agents", () => {
     expect(on("request_email", { leadId: 1 })).toBeNull();
     expect(on("request_linkedin_publish", { postId: 1 })).toBeNull();
     expect(on("marketing_posts", { action: "results" })).toBeNull();
-    expect(on("schedule_post", { postId: 1, day: "2026-12-20" })).toContain("Ben relit et programme");
-    expect(on("edit_post", { postId: 1, text: "x".repeat(20) })).toContain("écrits par ChatGPT");
+    expect(on("schedule_post", { postId: 1, day: "2026-12-20" })).toContain("rendez le post");
+    expect(on("edit_post", { postId: 1, text: "x".repeat(20) })).toContain("que la relecture vous a renvoyé");
+    expect(copywriterGuard("on", "edit_post", { postId: 1 }, {}, [1])).toBeNull();
     expect(on("editorial_line", { action: "save" })).toContain("ligne éditoriale");
     expect(on("testimonial_draft", {})).toContain("vraie personne");
     for (const action of ["mark_published", "set_media", "set_test_threshold", "generate_visual", "generate_video"]) expect(on("marketing_posts", { action }), action).toContain("réservé");
@@ -87,8 +89,9 @@ describe("internal agents", () => {
   });
 
   it("each agent gets its own note, with the shared ones", () => {
-    expect(internalNote("copywriter")).toContain("ne programmes ni ne publies");
-    expect(internalNote("copywriter")).toContain("list_requests");
+    expect(internalNote("copywriter")).toContain("Tu ne programmes ni ne publies rien");
+    for (const id of ["copywriter", "seo-blogger", "videographer"] as const) expect(internalNote(id)).toContain("submission_deliver");
+    expect(internalNote("strategist")).toContain("strategist_note");
     expect(internalNote("copywriter")).not.toContain("animations list");
     expect(internalNote("videographer")).toContain("animations list");
   });
@@ -99,7 +102,7 @@ describe("internal agents", () => {
     expect(teamAllows("strategist", { name: "analyst_report", level: "read" })).toBe(true);
     expect(teamAllows("strategist", { name: "generate_posts", level: "write" })).toBe(false);
     expect(teamAllows("strategist", { name: "cycle_plan", level: "write" })).toBe(false);
-    expect(internalNote("strategist")).toContain("au plus trois ajustements");
+    expect(internalNote("strategist")).toContain("Tu ne fixes rien");
     const monday = resolveTeamSettings({ mode: "on", hourUtc: 6, weekday: "1" });
     expect(monday.weekday).toBe(1);
     expect(teamRunDue(monday, new Date("2026-12-21T07:00:00Z"), false)).toBe(true);
@@ -107,11 +110,11 @@ describe("internal agents", () => {
     expect(resolveTeamSettings({ mode: "on", weekday: "" }).weekday).toBeNull();
   });
 
-  it("the SEO blogger drafts and checks, publishes only within Ben's grants, and needs his switch for a billed image", () => {
+  it("the SEO blogger drafts and checks, never publishes itself, and needs his switch for a billed image", () => {
     const on = (tool: string, paid = false) => seoBloggerGuard("on", tool, {}, paid);
     expect(on("blog_draft")).toBeNull();
     expect(on("blog_check")).toBeNull();
-    expect(on("blog_publish")).toBeNull();
+    expect(on("blog_publish")).toContain("Vous ne publiez pas");
     expect(on("blog_image")).toContain("payante");
     expect(on("blog_image", true)).toBeNull();
     expect(on("blog_unpublish")).toContain("décision de Ben");
@@ -122,9 +125,6 @@ describe("internal agents", () => {
     const guard = teamGuard("seo-blogger", "on", { paidImages: true });
     expect(guard("blog_image", {})).toBeNull();
     expect(guard("blog_image", {})).toContain("quota du passage");
-    expect(guard("blog_publish", {})).toBeNull();
-    expect(guard("blog_publish", {})).toContain("quota du passage");
     expect(resolveTeamSettings({ mode: "on", paidImages: "on" }).paidImages).toBe(true);
-    expect(internalNote("seo-blogger")).toContain("blog:publish");
   });
 });

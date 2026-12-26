@@ -231,15 +231,23 @@ export const generatePosts = defineTool({
 export const editPost = defineTool({
   name: "edit_post",
   title: "Modifier un post",
-  description: "Remplace tout le texte d'un post pas encore publié. Lisez-le d'abord avec post_details (texte complet et lienSuivi) : le lien suivi doit rester dans le nouveau texte (sinon ses visites ne sont plus comptées). Un post programmé déjà remis à EBOS en est retiré, puis y est remis avec le nouveau texte ; si EBOS l'a déjà pris en charge, rien ne change et la réponse le dit.",
+  description: "Remplace tout le texte d'un post pas encore publié. Lisez-le d'abord avec post_details (texte complet et lienSuivi) : le lien suivi doit rester dans le nouveau texte (sinon ses visites ne sont plus comptées). Un post programmé déjà remis à EBOS en est retiré, puis y est remis avec le nouveau texte ; si EBOS l'a déjà pris en charge, rien ne change et la réponse le dit. Le nouveau texte est relu : non approuvé, le post sort du planning.",
   level: "write",
   input: z.object({ postId: z.number().int().positive(), text: z.string().trim().min(10).max(6000) }),
   run: async ({ postId, text }, { now }) => {
-    const post = await prisma.marketingPost.findUnique({ where: { id: postId }, select: { code: true, publishedAt: true, linkedinUrn: true } });
+    const post = await prisma.marketingPost.findUnique({ where: { id: postId }, select: { code: true, publishedAt: true, linkedinUrn: true, scheduledFor: true, scheduledImageId: true, scheduledAnimationId: true } });
     if (!post) throw new ToolError(`Aucun post n°${postId}.`);
     if (post.publishedAt || post.linkedinUrn) throw new ToolError("Ce post est déjà publié : il ne se modifie plus ici.");
     if (!text.includes(post.code)) throw new ToolError(`Gardez le lien suivi du post dans le texte (il contient « ${post.code} »).`);
-    return done(await rewritePost(postId, text, now));
+    if (!post.scheduledFor) return done(await rewritePost(postId, text, now));
+    // Planned: off the plan first, back on its day only once the review approves the new text.
+    const off = await planPost(postId, null, null, null, now);
+    if (!off.ok) throw new ToolError(off.error);
+    const written = await rewritePost(postId, text, now);
+    if (!written.ok) throw new ToolError(written.error);
+    const review = await ensureReview("post", postId, { now });
+    if (!review.ok || !review.approved) return { ok: true, message: `Texte mis à jour. Le post est retiré du planning : ${review.ok ? review.reason : review.error} Reprogrammez-le une fois corrigé.` };
+    return done(await planPost(postId, post.scheduledFor, post.scheduledImageId, post.scheduledAnimationId, now));
   },
 });
 

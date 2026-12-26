@@ -19,6 +19,7 @@ export const store = {
   clients: new Map<string, { name: string; readOnly: boolean }>(),
   tokens: new Map<string, { clientId: string }>(),
   failSettings: false,
+  openParts: 0,
 };
 
 type Where = Record<string, unknown>;
@@ -70,6 +71,11 @@ export const db = {
     create: vi.fn(async ({ data }: { data: Partial<EventRow> }) => addEvent(data)),
     count: vi.fn(async ({ where }: { where: Where }) => store.events.filter((e) => matches(e, where)).length),
   },
+  // The team's parts of each mission: how many are still open is what holds a delivery.
+  agentTask: {
+    findMany: vi.fn(async (): Promise<unknown[]> => []),
+    count: vi.fn(async () => store.openParts),
+  },
   actionLog: {
     create: vi.fn(async ({ data }: { data: { type: string; payload: Record<string, unknown> } }) => {
       store.logs.push({ ...data, createdAt: new Date() });
@@ -116,6 +122,7 @@ export function reset() {
   store.clients.clear();
   store.tokens.clear();
   store.failSettings = false;
+  store.openParts = 0;
 }
 
 type PlanAction = Record<string, unknown> & { action_id: string; kind: string };
