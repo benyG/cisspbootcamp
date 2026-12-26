@@ -2,6 +2,7 @@ import { z } from "zod/v4";
 
 import type { ChapterInput } from "./ai";
 import { chapterPlans } from "./film";
+import { DRAWING_LABEL, type DrawingModel, planPrice } from "./drawing";
 import { CHAPTER_MAX_SECONDS, MAX_SHOTS } from "./storyboard";
 
 /**
@@ -130,22 +131,22 @@ export type LongEstimate = { parts: EstimatePart[]; knownUsd: number; complete: 
  * MiniMax prices (pay as you go, MiniMax's public grid): a 6 s 768P plan, a
  * picture, a million characters read. Claude's parts are estimates from its
  * price per token: the plan, a chapter's story (about 0.20 USD for a hundred
- * seconds, from what a short's cost on 26/12), and one plan drawn and looked
- * at; the last one is replaced by what the drawings really cost once enough
- * have been made (long-server.ts drawingPrice).
+ * seconds, from what a short's cost on 26/12). A drawn plan's price follows
+ * who draws and the batch (drawing.ts), then what the drawings really cost
+ * once enough have been made (long-server.ts drawingPrice).
  */
-export const PRICES = { clip: 0.28, image: 0.0035, speechPerMillionChars: 100, plan: 0.06, writingPerChapter: 0.2, drawing: 0.15, look: 0.1, research: 0.15 } as const;
+export const PRICES = { clip: 0.28, image: 0.0035, speechPerMillionChars: 100, plan: 0.06, writingPerChapter: 0.2, look: 0.1, research: 0.15 } as const;
 /** Characters read per second of French voice-over (about 2.3 words a second). */
 const CHARS_PER_SECOND = 14;
 const cents = (n: number) => Math.round(n * 100) / 100;
 
-/** `plans`: the plans to draw, once the chapters are written; before, from the length. `drawing`: what a drawn plan really costs, when it is known. */
-export function estimateLong(input: { seconds: number; chapters: number; clips: number; images: number; voice: boolean; research: boolean; plans?: number; drawing?: number | null }): LongEstimate {
+/** `plans`: the plans to draw, once the chapters are written; before, from the length. `model`: who draws, in a batch. `asked`: what a drawing really cost lately (drawing.ts measuredPrice), when it is known. */
+export function estimateLong(input: { model: string; seconds: number; chapters: number; clips: number; images: number; voice: boolean; research: boolean; plans?: number; asked?: number | null }): LongEstimate {
   const plans = input.plans ?? input.chapters * chapterPlans(input.seconds / Math.max(1, input.chapters)) + 1;
   const parts: EstimatePart[] = [
     ...(input.research ? [{ what: "Recherche sourcée (Claude, recherche web)", usd: PRICES.research }] : []),
     { what: `Plan et récits de ${input.chapters} chapitres (Claude)`, usd: cents(PRICES.plan + PRICES.writingPerChapter * input.chapters) },
-    { what: `Dessin ${input.plans === undefined ? "d'environ " : "de "}${plans} plans par Claude (${input.drawing ? "au prix des derniers dessins" : "estimation, pas encore mesuré"})`, usd: cents((input.drawing ?? PRICES.drawing) * plans) },
+    { what: `Dessin ${input.plans === undefined ? "d'environ " : "de "}${plans} plans par ${DRAWING_LABEL[input.model as DrawingModel] ?? "Claude"}, en différé à moitié prix (${input.asked ? "au prix des derniers dessins" : "estimation, pas encore mesuré"})`, usd: cents(planPrice(input.model, true, input.asked) * plans) },
     { what: "Contrôle des images avant le montage (Claude)", usd: cents(PRICES.look * input.chapters) },
     ...(input.voice ? [{ what: `Voix off (MiniMax, environ ${Math.round((input.seconds * CHARS_PER_SECOND) / 100) * 100} caractères)`, usd: cents(((input.seconds * CHARS_PER_SECOND) / 1_000_000) * PRICES.speechPerMillionChars) }] : []),
     ...(input.clips ? [{ what: `${input.clips} plans filmés MiniMax (6 s, 768P)`, usd: cents(input.clips * PRICES.clip) }] : []),

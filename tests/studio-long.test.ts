@@ -71,16 +71,16 @@ describe("the plan and its estimate", () => {
   });
 
   it("says each cost before anything is launched, the unmeasured ones as unknown, never zero", () => {
-    const e = estimateLong({ seconds: 600, chapters: 6, clips: 4, images: 0, voice: true, research: true });
+    const e = estimateLong({ model: "claude-opus-5-5", seconds: 600, chapters: 6, clips: 4, images: 0, voice: true, research: true });
     expect(e.parts.find((p) => p.what.startsWith("Voix off"))?.usd).toBe(0.84);
     expect(e.parts.find((p) => p.what.startsWith("4 plans"))?.usd).toBe(1.12);
     expect(e.parts.filter((p) => p.usd === null)).toHaveLength(2);
     expect(e.complete).toBe(false);
     // 6 chapters of 100 s: 13 plans each, and the call to action.
-    expect(e.parts.find((p) => p.what.startsWith("Dessin"))).toEqual({ what: "Dessin d'environ 79 plans par Claude (estimation, pas encore mesuré)", usd: 11.85 });
-    expect(e.knownUsd).toBe(15.82);
-    const measured = estimateLong({ seconds: 600, chapters: 6, clips: 4, images: 0, voice: true, research: true, plans: 70, drawing: 0.1 });
-    expect(measured.parts.find((p) => p.what.startsWith("Dessin"))).toEqual({ what: "Dessin de 70 plans par Claude (au prix des derniers dessins)", usd: 7 });
+    expect(e.parts.find((p) => p.what.startsWith("Dessin"))).toEqual({ what: "Dessin d'environ 79 plans par Claude Opus, en différé à moitié prix (estimation, pas encore mesuré)", usd: 6.42 });
+    expect(e.knownUsd).toBe(10.39);
+    const measured = estimateLong({ model: "claude-sonnet-5-6", seconds: 600, chapters: 6, clips: 4, images: 0, voice: true, research: true, plans: 70, asked: 0.1 });
+    expect(measured.parts.find((p) => p.what.startsWith("Dessin"))).toEqual({ what: "Dessin de 70 plans par Claude Sonnet, en différé à moitié prix (au prix des derniers dessins)", usd: 2.28 });
   });
 
   it("finds the plans that repeat the previous one's type", () => {

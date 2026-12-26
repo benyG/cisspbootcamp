@@ -930,6 +930,8 @@ model MarketingAnimation {
   longVideoId       Int?             @map("long_video_id")
   longVideo         LongVideo?       @relation(fields: [longVideoId], references: [id], onDelete: Cascade)
   chapterIndex      Int?             @map("chapter_index")
+  /// The drawings of a chapter asked for in one batch at Anthropic (lib/marketing/motion/drawing.ts DrawingBatch), until they are all in.
+  drawingBatch      Json?            @map("drawing_batch")
   /// The publication prepared by the studio (mission 2, piste 13): texts per network, credits, checks, validation and its result.
   publication       Json?
 

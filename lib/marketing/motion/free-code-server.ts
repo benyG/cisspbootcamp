@@ -7,6 +7,8 @@ import { prisma } from "@/lib/db";
 import { reportIntegrationError } from "@/lib/integration-alerts-server";
 import { MARKETING_MODEL } from "@/lib/marketing/ai";
 
+import type { DrawingBatch } from "./drawing";
+import { drawingModelOf } from "./drawing-server";
 import { freeIndex, freeLoopGuard, guardFreeCode } from "./free-guard";
 import { filmDrawingRules, filmPlanBrief, isFilm } from "./film";
 import { FREE_CODE_SYSTEM, type WordTime, freeCodeProblems, wordTimes } from "./free-scene";
@@ -22,7 +24,7 @@ import { MOTION_FORMATS, type MotionFormat, type Scene, type Storyboard, storybo
  * the plan keeps its template.
  */
 
-/** The model that writes the drawing code: Claude, the most capable for code (Ben, 16/12). */
+/** The model that writes the code of a free plan among templates (the former videos). A film's plans: drawing.ts. */
 export const FREE_CODE_MODEL = MARKETING_MODEL;
 const DRY_RUN_MS = 150;
 
@@ -132,47 +134,60 @@ export async function attributionOf(id: number, row: { kind: string; brandVersio
   return v ? { brand: v.brand.brandId, mission: `brand-${v.brand.brandId}` } : undefined;
 }
 
+/** What a film's plan is asked with: the same live and in a batch. `previous` and `fault`: its drawing is made again because of what was seen. */
+export function drawingParams(input: { storyboard: Storyboard; index: number; format: MotionFormat; brand: string; model: string; previous?: string; fault?: string }): Anthropic.MessageCreateParamsNonStreaming {
+  const scene = input.storyboard.scenes[input.index]!;
+  const brief = filmPlanBrief(input.storyboard, input.index, input.brand, Boolean(scene.clip || scene.image));
+  return {
+    model: input.model,
+    max_tokens: 14_000,
+    system: `${FREE_CODE_SYSTEM}\n\n${filmDrawingRules(input.format)}`,
+    output_config: { effort: "medium", format: { type: "json_schema", schema: { type: "object", additionalProperties: false, required: ["code"], properties: { code: { type: "string" } } } } },
+    messages: [{ role: "user", content: input.fault ? `${brief}\n\nTON DESSIN PRÉCÉDENT :\n${input.previous || "(aucun)"}\n\nCe qui ne va pas : ${input.fault}\nCorrige-le et rends le code entier.` : brief }],
+  };
+}
+
+/** The drawing in Claude's answer, once it has run dry; otherwise what to tell the next try, with the code to correct. */
+export function readDrawing(response: Pick<Anthropic.Message, "stop_reason" | "content">, storyboard: Storyboard, index: number, format: MotionFormat): { ok: true; code: string } | { ok: false; code: string; error: string; refused?: true } {
+  const scene = storyboard.scenes[index]!;
+  if (response.stop_reason === "refusal") return { ok: false, code: "", error: "Claude n'a pas dessiné ce plan.", refused: true };
+  if (response.stop_reason === "max_tokens") return { ok: false, code: "", error: "Le code était trop long et s'est arrêté avant la fin : fais plus court." };
+  let code: string;
+  try {
+    code = String((JSON.parse(response.content.filter((b): b is Anthropic.TextBlock => b.type === "text").map((b) => b.text).join("")) as { code?: unknown }).code ?? "");
+  } catch {
+    return { ok: false, code: "", error: "Ta réponse était illisible : rends seulement le code." };
+  }
+  const line = storyboard.noVoice ? "" : scene.audio?.line ?? "";
+  const words = line ? wordTimes(line, storyboard.voice?.lines?.[index]?.seconds ?? Math.max(1, scene.seconds - 0.6)) : [];
+  const { width, height } = MOTION_FORMATS[format];
+  const problems = freeCodeProblems(code);
+  const failed = problems.length ? problems.join(" ") : dryRun(code, { seconds: scene.seconds, text: "text" in scene ? scene.text : "", keyword: scene.type === "cta" ? scene.button : "keyword" in scene ? String(scene.keyword ?? "") : "", words }, { w: width, h: height });
+  return failed ? { ok: false, code, error: failed } : { ok: true, code };
+}
+
 /**
  * One plan of a film: drawn on the whole frame, with what the plans around
  * it show, the real length of its line and whether its clip is there.
- * `previous` and `fault`: its drawing is made again because of what was seen.
+ * Asked live, twice at most.
  */
-export async function codeFilmPlan(input: { storyboard: Storyboard; index: number; format: MotionFormat; brand: string; attribution?: AiAttribution; previous?: string; fault?: string }, now = new Date()): Promise<{ ok: true; code: string } | { ok: false; error: string }> {
+export async function codeFilmPlan(input: { storyboard: Storyboard; index: number; format: MotionFormat; brand: string; model: string; attribution?: AiAttribution; previous?: string; fault?: string }, now = new Date()): Promise<{ ok: true; code: string } | { ok: false; error: string }> {
   const gate = await aiBudgetGate("free_scenes", now);
   if (!gate.ok) return gate;
   const { storyboard, index, format } = input;
   const scene = storyboard.scenes[index]!;
   if (scene.type !== "free" && scene.type !== "cta") return { ok: false, error: "Ce plan n'est pas dessiné par Claude." };
-  const { width, height } = MOTION_FORMATS[format];
-  const line = storyboard.noVoice ? "" : scene.audio?.line ?? "";
-  const words = line ? wordTimes(line, storyboard.voice?.lines?.[index]?.seconds ?? Math.max(1, scene.seconds - 0.6)) : [];
-  const brief = filmPlanBrief(storyboard, index, input.brand, Boolean(scene.clip || scene.image));
   let code = input.previous ?? "";
   let error = input.fault ?? "";
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const response = await new Anthropic().messages.create(
-        {
-          model: FREE_CODE_MODEL,
-          max_tokens: 14_000,
-          system: `${FREE_CODE_SYSTEM}\n\n${filmDrawingRules(format)}`,
-          output_config: { effort: "medium", format: { type: "json_schema", schema: { type: "object", additionalProperties: false, required: ["code"], properties: { code: { type: "string" } } } } },
-          messages: [{ role: "user", content: error ? `${brief}\n\nTON DESSIN PRÉCÉDENT :\n${code || "(aucun)"}\n\nCe qui ne va pas : ${error}\nCorrige-le et rends le code entier.` : brief }],
-        },
-        { timeout: 130_000, maxRetries: 0 },
-      );
+      const response = await new Anthropic().messages.create(drawingParams({ ...input, previous: code, fault: error }), { timeout: 130_000, maxRetries: 0 });
       await recordAiUsage("free_scenes", response, now, input.attribution);
-      if (response.stop_reason === "refusal") return { ok: false, error: "Claude n'a pas dessiné ce plan." };
-      if (response.stop_reason === "max_tokens") {
-        error = "Le code était trop long et s'est arrêté avant la fin : fais plus court.";
-        continue;
-      }
-      const text = response.content.filter((b): b is Anthropic.TextBlock => b.type === "text").map((b) => b.text).join("");
-      code = String((JSON.parse(text) as { code?: unknown }).code ?? "");
-      const problems = freeCodeProblems(code);
-      const failed = problems.length ? problems.join(" ") : dryRun(code, { seconds: scene.seconds, text: scene.text, keyword: scene.type === "cta" ? scene.button : scene.keyword, words }, { w: width, h: height });
-      if (!failed) return { ok: true, code };
-      error = failed;
+      const r = readDrawing(response, storyboard, index, format);
+      if (r.ok) return r;
+      if (r.refused) return { ok: false, error: r.error };
+      code = r.code || code;
+      error = r.error;
     } catch (e) {
       await reportIntegrationError("anthropic", e);
       return { ok: false, error: "Claude n'a pas répondu pour ce plan." };
@@ -185,10 +200,10 @@ export async function codeFilmPlan(input: { storyboard: Storyboard; index: numbe
 export const brandName = (row: { kind: string; title: string }) => (row.kind === "ia" ? "Bâtisseur IA" : row.kind === "cert" ? "CISSP Bootcamp" : row.title.split(" · ")[0] ?? "la marque");
 
 /** The plans of a film that have no drawing yet, all at once, `most` of them at most. Each drawing is kept as soon as the pass is over. */
-async function ensureFilmCode(id: number, storyboard: Storyboard, format: MotionFormat, brand: string, attribution: AiAttribution | undefined, now: Date, most: number): Promise<{ coded: number; failed: string[] }> {
+async function ensureFilmCode(id: number, storyboard: Storyboard, format: MotionFormat, brand: string, model: string, attribution: AiAttribution | undefined, now: Date, most: number): Promise<{ coded: number; failed: string[] }> {
   const todo = storyboard.scenes.flatMap((s, i) => ((s.type === "free" || s.type === "cta") && !s.code ? [i] : [])).slice(0, most);
   if (!todo.length) return { coded: 0, failed: [] };
-  const drawn = await Promise.all(todo.map(async (index) => ({ index, r: await codeFilmPlan({ storyboard, index, format, brand, ...(attribution ? { attribution } : {}) }, now) })));
+  const drawn = await Promise.all(todo.map(async (index) => ({ index, r: await codeFilmPlan({ storyboard, index, format, brand, model, ...(attribution ? { attribution } : {}) }, now) })));
   const codes = new Map(drawn.flatMap(({ index, r }) => (r.ok ? [[index, r.code] as const] : [])));
   if (codes.size) await prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify({ ...storyboard, scenes: storyboard.scenes.map((s, i) => (codes.has(i) ? { ...s, code: codes.get(i)! } : s)) }) } });
   return { coded: codes.size, failed: drawn.flatMap(({ index, r }) => (r.ok ? [] : [`plan ${index + 1} : ${r.error}`])) };
@@ -196,14 +211,18 @@ async function ensureFilmCode(id: number, storyboard: Storyboard, format: Motion
 
 /** Writes the code of every free plan of a video that has none yet; the others keep theirs. A plan without code is drawn by its template. */
 export async function ensureFreeCode(id: number, now = new Date(), most = Infinity): Promise<{ coded: number; failed: string[] }> {
-  const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { storyboard: true, format: true, kind: true, title: true, brandVersionId: true } });
+  const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { storyboard: true, format: true, kind: true, title: true, brandVersionId: true, longVideoId: true, drawingBatch: true } });
   if (!row) return { coded: 0, failed: [] };
   const attribution = await attributionOf(id, row);
   const parsed = storyboardSchema.safeParse(JSON.parse(row.storyboard));
   if (!parsed.success) return { coded: 0, failed: [] };
   const format = (row.format in MOTION_FORMATS ? row.format : "vertical") as MotionFormat;
   const brand = brandName(row);
-  if (isFilm(parsed.data)) return ensureFilmCode(id, parsed.data, format, brand, attribution, now, most);
+  if (isFilm(parsed.data)) {
+    // Already asked for in a batch: asking again would pay for them twice.
+    if ((row.drawingBatch as DrawingBatch | null)?.id) return { coded: 0, failed: ["les dessins sont déjà demandés à Claude en différé : ils arrivent seuls"] };
+    return ensureFilmCode(id, parsed.data, format, brand, await drawingModelOf(row), attribution, now, most);
+  }
   const scenes = [...parsed.data.scenes];
   let coded = 0;
   const failed: string[] = [];

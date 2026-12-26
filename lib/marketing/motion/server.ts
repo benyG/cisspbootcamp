@@ -2,7 +2,7 @@ import { UNREADABLE_SOURCE_NOTE, researchSource } from "@/lib/veille/topics";
 import { cohortCampaign, recordTopicUse, topicBrandMismatch } from "@/lib/veille/usage";
 import { createHmac } from "node:crypto";
 
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 
 import { put } from "@vercel/blob";
 
@@ -1029,7 +1029,8 @@ export async function redrawPlan(id: number, index: number, fault: string, now =
   if (!fault.trim()) return { ok: false, error: "Dites ce qui ne va pas dans ce plan." };
   const { attributionOf, brandName, codeFilmPlan } = await import("./free-code-server");
   const attribution = await attributionOf(id, row);
-  const r = await codeFilmPlan({ storyboard, index, format, brand: brandName(row), previous: scene.code ?? "", fault: fault.trim().slice(0, 1000), ...(attribution ? { attribution } : {}) }, now);
+  const model = await (await import("./drawing-server")).drawingModelOf(row);
+  const r = await codeFilmPlan({ storyboard, index, format, model, brand: brandName(row), previous: scene.code ?? "", fault: fault.trim().slice(0, 1000), ...(attribution ? { attribution } : {}) }, now);
   if (!r.ok) return { ok: false, error: `Plan ${index + 1} non refait : ${r.error}` };
   const scenes = storyboard.scenes.map((s, i) => (i === index ? { ...s, code: r.code } : s));
   const updated = await prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify({ ...storyboard, scenes }), status: "draft", error: null, blobPathname: null, renderedAt: null } });
@@ -1057,9 +1058,10 @@ export async function lookAtFilm(id: number, rawStills: unknown, broken: Array<{
   const stopped = broken.filter((b) => Number.isInteger(b.plan) && b.plan >= 0 && b.plan < storyboard.scenes.length).map((b) => ({ index: b.plan, what: `Le code s'arrête en cours de dessin : ${b.why.slice(0, 200)}` }));
   const faults = [...stopped, ...(seen.ok ? seen.value.filter((f) => !stopped.some((b) => b.index === f.index)) : [])];
   if (!faults.length) return none;
+  const model = await (await import("./drawing-server")).drawingModelOf(row);
   const redone = await Promise.all(faults.map(async ({ index, what }) => {
     const scene = storyboard.scenes[index]!;
-    const r = await codeFilmPlan({ storyboard, index, format, brand: brandName(row), previous: "code" in scene ? scene.code ?? "" : "", fault: what, ...(attribution ? { attribution } : {}) }, now);
+    const r = await codeFilmPlan({ storyboard, index, format, model, brand: brandName(row), previous: "code" in scene ? scene.code ?? "" : "", fault: what, ...(attribution ? { attribution } : {}) }, now);
     return r.ok ? { index, code: r.code } : null;
   }));
   const codes = redone.filter((c): c is { index: number; code: string } => c !== null);
@@ -1154,6 +1156,16 @@ async function advanceFilm(row: Row, now: Date): Promise<{ state: FinalState; me
       board = settled;
       await prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify(board) } });
     }
+    if (row.longVideoId && (undrawn(board).length || (row.drawingBatch as { id?: string | null } | null)?.id)) {
+      // A chapter is not waited for: its drawings are asked for in one batch, at half the price.
+      const step = await (await import("./drawing-server")).drawInBatch(id, now);
+      if (step.state === "stopped") return stop(step.message);
+      if (step.state === "drawn") return next("drawing", step.message);
+      await prisma.marketingAnimation.update({ where: { id }, data: { autoRender: mode } });
+      // Its place goes to the next chapter while it waits.
+      if (step.state === "sent") await tellLong();
+      return { state: "drawing", message: step.message };
+    }
     if (undrawn(board).length) {
       const code = await (await import("./free-code-server")).ensureFreeCode(id, now, DRAWINGS_PER_STEP);
       // Nothing drawn in a whole pass: another one would not do better.
@@ -1247,9 +1259,9 @@ export async function advanceFinalVideo(id: number, now = new Date()): Promise<{
   return { state: "rendering", message: "Montage final lancé : la vidéo MP4 sera prête dans 2 à 5 minutes." };
 }
 
-/** Every 15 minutes: the final videos still waiting for their clips (the last 6 hours). */
+/** Every 15 minutes: the final videos still waiting for their clips (the last 6 hours), and those whose drawings are being made (a day at most). */
 export async function advancePendingFinalVideos(now = new Date()): Promise<number> {
-  const rows = await prisma.marketingAnimation.findMany({ where: { autoRender: { in: FILM_WAITING }, status: "draft", createdAt: { gt: new Date(now.getTime() - 6 * 3_600_000) } }, select: { id: true, storyboard: true }, take: 10 });
+  const rows = await prisma.marketingAnimation.findMany({ where: { autoRender: { in: FILM_WAITING }, status: "draft", OR: [{ createdAt: { gt: new Date(now.getTime() - 6 * 3_600_000) } }, { drawingBatch: { not: Prisma.DbNull } }] }, select: { id: true, storyboard: true }, take: 20 });
   for (const r of rows) {
     const board = storyboardSchema.safeParse(JSON.parse(r.storyboard ?? "null"));
     // A film's step may last minutes, longer than this tick: it runs in its own call.

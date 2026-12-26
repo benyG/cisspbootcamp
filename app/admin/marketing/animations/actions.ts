@@ -6,6 +6,9 @@ import { z } from "zod";
 
 import { auth } from "@/auth";
 import { CAMERA_MOVES, type CameraMove, CHAPTER_MAX_SCENES, MOTION_FORMAT_KEYS } from "@/lib/marketing/motion/storyboard";
+import type { SettingResult } from "@/components/admin/Setting";
+import { DRAWING_MODELS } from "@/lib/marketing/motion/drawing";
+import { loadDrawing, saveDrawing } from "@/lib/marketing/motion/drawing-server";
 import { type AnimationView, addSceneImage, createFromRequest, updateResearch, animationVersions, auditAnimation, ensureVoice, createAnimation, deleteAnimation, produceFinalVideo, generateShots, getAnimation, listAnimations, proposeTreatments, produceFilm, redrawPlan, launchRender, rewriteFilm, tickVideo, stageTreatment, updateAnimation } from "@/lib/marketing/motion/server";
 import type { StoredTreatment } from "@/lib/marketing/motion/staging";
 import { parseNoteLines } from "@/lib/research/research";
@@ -27,6 +30,16 @@ export async function saveRetentionAction(formData: FormData): Promise<void> {
   await requireAdmin();
   const r = await saveRetention({ unusedDays: formData.get("unusedDays"), postedDays: formData.get("postedDays") });
   redirect(`/admin/marketing/animations?${r.ok ? `ok=${encodeURIComponent("Durées de conservation enregistrées.")}` : `erreur=${encodeURIComponent(r.error)}`}#conservation`);
+}
+
+/** Who draws the plans of the short and the long videos (Ben, 26/12): one of the two changes at a time, the next drawings follow. */
+export async function saveDrawingAction(formData: FormData): Promise<SettingResult> {
+  await requireAdmin();
+  const next = z.object({ short: z.enum(DRAWING_MODELS), long: z.enum(DRAWING_MODELS) }).partial().safeParse(Object.fromEntries(formData));
+  if (!next.success) return { ok: false, message: "Choix inconnu : rechargez la page." };
+  await saveDrawing({ ...(await loadDrawing()), ...next.data });
+  revalidatePath("/admin/marketing/animations");
+  return { ok: true, message: "Enregistré" };
 }
 
 /** Claude writes the storyboard of a post's animation; it opens as a draft. */

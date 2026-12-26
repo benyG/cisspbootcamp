@@ -7,6 +7,7 @@ import { SubmitButton } from "@/components/admin/SubmitButton";
 import { AnimationEditor } from "@/components/admin/marketing/AnimationEditor";
 import { prisma } from "@/lib/db";
 import { minimaxEnabled } from "@/lib/minimax";
+import { type DrawingBatch, waitingWords } from "@/lib/marketing/motion/drawing";
 import { isFilm, openingLabel } from "@/lib/marketing/motion/film";
 import { CAMERA_MOVES } from "@/lib/marketing/motion/storyboard";
 import { animationImages, animationKit, animationResearch, expireStaleRenders, getAnimation, headlessRenderEnabled } from "@/lib/marketing/motion/server";
@@ -41,6 +42,7 @@ export default async function AnimationPage({ params, searchParams }: { params: 
   const film = isFilm(animation.storyboard);
   const { review, opening } = animation.storyboard;
   const busy = animation.auto || animation.status === "rendering";
+  const batch = busy && film ? ((await prisma.marketingAnimation.findUnique({ where: { id: animation.id }, select: { drawingBatch: true } }))?.drawingBatch as DrawingBatch | null) : null;
 
   return (
     <main className="mx-auto w-full max-w-5xl flex-1 px-5 py-8">
@@ -112,6 +114,7 @@ export default async function AnimationPage({ params, searchParams }: { params: 
               {opening.others?.length ? <ul className="mt-1 list-disc pl-5">{opening.others.map((o) => <li key={o.technique}>Écrite aussi, non retenue ({openingLabel(o.technique).toLowerCase()}) : {o.line || o.screen}</li>)}</ul> : null}
             </div>
           )}
+          {batch?.id && <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-sm">{waitingWords(batch)}, en différé à moitié prix : une heure le plus souvent, un jour au plus. La suite part toute seule.</p>}
           {animation.storyboard.figures?.length ? <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Chiffres absents des sources, encore dans le récit : {animation.storyboard.figures.join(", ")}. « Produire la vidéo » fait réécrire ces phrases d’abord ; vous pouvez aussi les corriger plus bas.</p> : null}
           {animation.storyboard.notes?.length ? (
             <div className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-sm">

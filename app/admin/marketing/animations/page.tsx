@@ -2,6 +2,7 @@ import { Clapperboard } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { ChoiceSetting } from "@/components/admin/Setting";
 import { SubmitButton } from "@/components/admin/SubmitButton";
 import { SeeAlso } from "@/components/admin/SeeAlso";
 import { listBrands } from "@/lib/brands/server";
@@ -9,7 +10,9 @@ import { listAnimations } from "@/lib/marketing/motion/server";
 import { MOTION_FORMATS, MOTION_FORMAT_KEYS } from "@/lib/marketing/motion/storyboard";
 import { ORIENTATIONS, ORIENTATION_LABEL } from "@/lib/topics/topics";
 
-import { createFromRequestAction, planLongAction, produceAction, saveRetentionAction } from "./actions";
+import { createFromRequestAction, planLongAction, produceAction, saveDrawingAction, saveRetentionAction } from "./actions";
+import { DRAWING_LABEL, DRAWING_MODELS } from "@/lib/marketing/motion/drawing";
+import { loadDrawing } from "@/lib/marketing/motion/drawing-server";
 import { LONG_STATE_LABEL, minutes } from "@/lib/marketing/motion/long";
 import { listLongVideos } from "@/lib/marketing/motion/long-server";
 import { RETENTION_DAYS_MAX, RETENTION_DEFAULTS } from "@/lib/studio/media-retention";
@@ -29,7 +32,7 @@ const STATUS: Record<string, string> = { draft: "Brouillon", rendering: "Rendu e
  */
 export default async function StudioPage({ searchParams }: { searchParams: Promise<{ ok?: string; erreur?: string; sujet?: string; marque?: string }> }) {
   const { ok, erreur, sujet, marque } = await searchParams;
-  const [brands, videos, longs, retention] = await Promise.all([listBrands(), listAnimations({ take: 30 }), listLongVideos(10), loadRetention().catch(() => RETENTION_DEFAULTS)]);
+  const [brands, videos, longs, retention, drawing] = await Promise.all([listBrands(), listAnimations({ take: 30 }), listLongVideos(10), loadRetention().catch(() => RETENTION_DEFAULTS), loadDrawing()]);
   const usable = brands.filter((b) => b.active);
 
   return (
@@ -111,6 +114,16 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
           </li>
         ))}
       </ul>
+
+      <section id="dessins" className="mt-8 rounded-xl border border-line bg-white p-4">
+        <h2 className="font-semibold">Qui dessine les plans</h2>
+        <p className="mt-1 text-sm text-muted">Claude Opus écrit toujours le récit. Pour les dessins, Sonnet coûte la moitié d’Opus.</p>
+        <div className="mt-3 flex flex-wrap gap-6">
+          {([["short", "Vidéos courtes, en direct"], ["long", "Vidéos longues, en différé"]] as const).map(([key, label]) => (
+            <div key={key} className="text-sm"><p className="mb-1">{label}</p><ChoiceSetting action={saveDrawingAction} name={key} value={drawing[key]} options={DRAWING_MODELS.map((m) => ({ value: m, label: DRAWING_LABEL[m] }))} label={label} /></div>
+          ))}
+        </div>
+      </section>
 
       <section id="conservation" className="mt-8 rounded-xl border border-line bg-white p-4">
         <h2 className="font-semibold">Durée de conservation des fichiers</h2>

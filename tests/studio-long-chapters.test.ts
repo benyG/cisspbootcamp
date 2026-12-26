@@ -6,10 +6,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * missing is paid again, and the chapters are produced two at a time.
  * Over a simulated database, Claude and production: no call leaves the machine.
  */
-const store = vi.hoisted(() => ({ longs: [] as Array<Record<string, unknown>>, anims: [] as Array<Record<string, unknown>>, logs: [] as Array<{ type: string; payload: Record<string, unknown> }> }));
+const store = vi.hoisted(() => ({ drawing: null as unknown, longs: [] as Array<Record<string, unknown>>, anims: [] as Array<Record<string, unknown>>, logs: [] as Array<{ type: string; payload: Record<string, unknown> }> }));
 const db = vi.hoisted(() => {
   const withChapters = (l: Record<string, unknown> | undefined) => (l ? { ...l, chapters: store.anims.filter((a) => a.longVideoId === l.id).sort((a, b) => Number(a.chapterIndex) - Number(b.chapterIndex)).map((a) => ({ ...a })) } : null);
   return {
+    siteSetting: { findUnique: vi.fn(async () => (store.drawing ? { value: store.drawing } : null)) },
     actionLog: {
       create: vi.fn(async ({ data }: { data: { type: string; payload: Record<string, unknown> } }) => { store.logs.push(data); return data; }),
       findMany: vi.fn(async () => [] as Array<{ payload: unknown }>),
@@ -65,7 +66,7 @@ process.env.ANTHROPIC_API_KEY = "test";
 import type { RawFilm } from "@/lib/marketing/motion/film";
 import { FIGURE_FIX_SYSTEM, FRESH_EYE_SYSTEM, filmFromRaw, filmRules } from "@/lib/marketing/motion/film";
 import { PLAN_SYSTEM } from "@/lib/marketing/motion/long";
-import { advanceLongVideo, assemblyToken, attachAssembled, budgetShort, getLongVideo, planLongVideo, renderLongVideo, updateLongPlan, verifyAssemblyToken, writeLongChapters } from "@/lib/marketing/motion/long-server";
+import { advanceLongVideo, assemblyToken, attachAssembled, budgetShort, getLongVideo, planLongVideo, renderLongVideo, requote, updateLongPlan, verifyAssemblyToken, writeLongChapters } from "@/lib/marketing/motion/long-server";
 import { storyboardSchema, totalSeconds } from "@/lib/marketing/motion/storyboard";
 
 import { CLEAR_EYE, askedOf, reply } from "./helpers/claude-film";
@@ -101,6 +102,7 @@ const three = (n: number) => chapterStory({ ...(n === 1 ? { openings: [way("susp
 
 beforeEach(() => {
   vi.clearAllMocks();
+  store.drawing = null;
   store.longs = [];
   store.anims = [];
   store.logs = [];
@@ -113,7 +115,7 @@ describe("the plan of a long video", () => {
   it("is Claude's, kept in the Journal, with a quote that says the drawings", async () => {
     const v = await planned();
     expect(v).toMatchObject({ status: "planned", title: PLAN.title });
-    expect(v.estimate.parts.some((p) => /Dessin d'environ \d+ plans par Claude \(estimation/.test(p.what))).toBe(true);
+    expect(v.estimate.parts.some((p) => /Dessin d'environ \d+ plans par Claude Sonnet, en différé à moitié prix \(estimation/.test(p.what))).toBe(true);
     expect(store.logs.filter((l) => l.type === "film_writing")).toHaveLength(1);
     expect(writer.writeText).not.toHaveBeenCalled();
   });
@@ -226,9 +228,9 @@ describe("the production", () => {
 
   it("says its cost first, and when the month's AI budget cannot hold it", async () => {
     await ready();
-    Object.assign(spend, { spentUsd: 18, budgetUsd: 20 });
+    Object.assign(spend, { spentUsd: 19.5, budgetUsd: 20 });
     const r = await renderLongVideo(1, { acceptCost: false, by: "mcp:x" });
-    expect(r).toMatchObject({ ok: true, launched: false, message: expect.stringContaining("n'a plus que 2 USD") });
+    expect(r).toMatchObject({ ok: true, launched: false, message: expect.stringContaining("n'a plus que 0.5 USD") });
     expect(motion.produceFilm).not.toHaveBeenCalled();
     Object.assign(spend, { spentUsd: 0, budgetUsd: 100 });
     expect(await budgetShort((await getLongVideo(1))!.estimate)).toBeNull();
@@ -256,6 +258,31 @@ describe("the production", () => {
     // The machine, thrown away, says it failed: the video stays ready.
     await attachAssembled(1, { error: "Assemblage : fetch failed" });
     expect(store.longs[0]).toMatchObject({ status: "ready", youtubeChapters: expect.stringMatching(/^00:00 Accroche\n/) });
+  });
+
+  it("does not hold the next chapters back while drawings are awaited, and says since when", async () => {
+    await ready();
+    await renderLongVideo(1, { acceptCost: true, by: "admin" });
+    const batch = { id: "b1", model: "claude-sonnet-5-6", at: new Date().toISOString(), round: 1, usd: 0.5, plans: [{ index: 0, key: "k" }, { index: 1, key: "k" }] };
+    Object.assign(states()[0]!, { drawingBatch: batch });
+    expect(await advanceLongVideo(1)).toBe("rendering");
+    expect(states().map((a) => a.autoRender)).toEqual(["voice", "voice", "voice"]);
+    expect((await getLongVideo(1))!.chapters.map((c) => c.awaited)).toEqual(["2 dessins demandés à Claude à l'instant", null, null]);
+  });
+
+  it("is quoted again when Ben changes who draws, and never launched on the former quote", async () => {
+    await ready();
+    const before = (await getLongVideo(1))!.estimate.knownUsd;
+    store.drawing = { long: "claude-opus-5-5" };
+    expect(await renderLongVideo(1, { acceptCost: true, by: "admin" })).toMatchObject({ ok: false, error: expect.stringContaining("vient d'être refait") });
+    expect(motion.produceFilm).not.toHaveBeenCalled();
+    const v = (await getLongVideo(1))!;
+    expect(v.estimate.knownUsd).toBeGreaterThan(before);
+    expect(v.plan.drawing).toBe("claude-opus-5-5");
+    expect(await renderLongVideo(1, { acceptCost: true, by: "admin" })).toMatchObject({ ok: true, launched: true });
+    // Under way, the accepted quote holds.
+    store.drawing = { long: "claude-sonnet-5-6" };
+    expect(await requote(1)).toBe(false);
   });
 
   it("asked again after a failure, makes only what is missing", async () => {
