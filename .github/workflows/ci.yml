@@ -75,6 +75,10 @@ jobs:
       - name: Database integration tests
         run: INTEGRATION_DB=1 pnpm exec vitest run tests/agent-delegation.db.test.ts
 
+      # On its own: it empties the cohorts, then puts them back.
+      - name: Seed integration test (deleted rows stay deleted)
+        run: INTEGRATION_DB=1 pnpm exec vitest run tests/starting-data.db.test.ts
+
       - name: Build
         run: pnpm build
 

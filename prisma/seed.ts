@@ -1,7 +1,8 @@
-import { CohortStatus, MessageChannel, PrismaClient } from "@prisma/client";
+import { MessageChannel, PrismaClient } from "@prisma/client";
 
 import { PROGRAM_INSTALLMENTS, PROGRAM_PRICES } from "../lib/programs";
 import { SERVICE_CATALOGUE } from "../lib/services";
+import { seedAvailability, seedCohorts, seedConsulting } from "./starting-data";
 
 const prisma = new PrismaClient();
 
@@ -183,56 +184,18 @@ async function main() {
   }
   console.log(`Gabarits de messages : ${MESSAGE_TEMPLATES.length}`);
 
-  // First commercial milestone (CADRAGE §10): cohort 1, January 2027.
-  const cohortName = "Cohorte janvier 2027";
-  const existing = await prisma.cohort.findFirst({ where: { name: cohortName } });
-  if (!existing) {
-    await prisma.cohort.create({
-      data: {
-        name: cohortName,
-        startsAt: new Date("2027-01-11T18:00:00.000Z"),
-        endsAt: new Date("2027-02-19T20:00:00.000Z"),
-        capacity: 10,
-        status: CohortStatus.open,
-      },
-    });
-    console.log(`Cohorte créée : ${cohortName}`);
-  } else {
-    console.log(`Cohorte déjà présente : ${cohortName}`);
-  }
+  // Cohorts: once, on an empty base. Ben then manages them in /admin/cohortes.
+  console.log((await seedCohorts(prisma)) ? "Cohortes de départ créées : CISSP et CC" : "Cohortes : gérées dans l'admin, rien à créer");
 
-  // Entry-level programme (docs/OFFRES.md §3): prices per tier, and a first
-  // CC cohort so /demarrer sells from day one. Ben moves the dates in
-  // /admin/cohortes; existing rows are never overwritten.
+  // Programme prices per tier (docs/OFFRES.md §3); existing rows are never overwritten.
   for (const [program, prices] of Object.entries(PROGRAM_PRICES) as Array<[keyof typeof PROGRAM_PRICES, Record<string, number>]>) {
     for (const [tier, amountUsd] of Object.entries(prices)) {
       await prisma.programPrice.upsert({ where: { program_tier: { program, tier } }, update: {}, create: { program, tier, amountUsd, installmentUsd: PROGRAM_INSTALLMENTS[program]?.[tier as "africa" | "international"] ?? null } });
     }
   }
-  // Dated from today (first Monday at least 4 weeks out) so admissions are
-  // open whenever the seed runs: a fixed date closed them in CI on 9/11/2026.
-  if (!(await prisma.cohort.findFirst({ where: { program: "cc" } }))) {
-    const startsAt = new Date();
-    startsAt.setUTCDate(startsAt.getUTCDate() + 28);
-    startsAt.setUTCDate(startsAt.getUTCDate() + ((8 - startsAt.getUTCDay()) % 7));
-    startsAt.setUTCHours(18, 0, 0, 0);
-    const endsAt = new Date(startsAt.getTime() + 14 * 24 * 3600_000 + 2 * 3600_000);
-    const ccCohortName = `Session CC ${startsAt.toLocaleDateString("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" })}`;
-    await prisma.cohort.create({
-      data: { program: "cc", name: ccCohortName, startsAt, endsAt, capacity: 15, status: CohortStatus.open },
-    });
-    console.log(`Cohorte CC créée : ${ccCohortName}`);
-  }
 
-  // Default availability (SPECS A3 example): weekday evenings, four slots.
-  // Ben adjusts it from /admin/parametres; seed only if nothing is set.
-  const rules = await prisma.availabilityRule.count();
-  if (rules === 0) {
-    await prisma.availabilityRule.createMany({
-      data: [1, 2, 3, 4, 5].map((weekday) => ({ weekday, start: "18:00", end: "19:00" })),
-    });
-    console.log("Disponibilités par défaut : lundi–vendredi 18:00–19:00");
-  }
+  // Discovery-call hours: once. Ben adjusts them from /admin/parametres.
+  if (await seedAvailability(prisma)) console.log("Disponibilités par défaut : lundi–vendredi 18:00–19:00");
 
   // Consulting catalogue (docs/OFFRES.md §2). Copy and prices are only a
   // starting point: Ben edits them from /admin/conseil, so existing rows keep
@@ -250,16 +213,8 @@ async function main() {
   }
   console.log(`Services de conseil : ${SERVICE_CATALOGUE.length}`);
 
-  // Consulting window: Wednesday, two hours (Ben, 24/09/2026). Seeded once;
-  // Ben adjusts the hours from /admin/parametres/google.
-  const consultingSeeded = await prisma.siteSetting.findUnique({ where: { key: "seed.consulting_rules" } });
-  if (!consultingSeeded) {
-    if ((await prisma.availabilityRule.count({ where: { kind: "consulting" } })) === 0) {
-      await prisma.availabilityRule.create({ data: { kind: "consulting", weekday: 3, start: "18:00", end: "20:00" } });
-      console.log("Plage conseil par défaut : mercredi 18:00–20:00");
-    }
-    await prisma.siteSetting.create({ data: { key: "seed.consulting_rules", value: { at: new Date().toISOString() } } });
-  }
+  // Consulting hours: once. Ben adjusts them from /admin/parametres/google.
+  if (await seedConsulting(prisma)) console.log("Plage conseil par défaut : mercredi 18:00–20:00");
 
   // Starting exchange rates so local prices show before the first cron run.
   // Refreshed daily by /api/cron/rates; XAF/XOF follow the EUR peg.
