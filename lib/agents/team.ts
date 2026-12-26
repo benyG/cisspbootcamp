@@ -16,6 +16,8 @@ export const TEAM_RUNNERS = ["videographer", "copywriter", "strategist", "seo-bl
 export type TeamRunner = (typeof TEAM_RUNNERS)[number];
 export const isTeamRunner = (id: string): id is TeamRunner => (TEAM_RUNNERS as readonly string[]).includes(id);
 
+/** Site setting holding an internal agent's own settings. */
+export const teamSettingKey = (id: string) => `agent-run:${id}`;
 export const TEAM_MODES = ["off", "trial", "on"] as const;
 export type TeamMode = (typeof TEAM_MODES)[number];
 export const TEAM_MODE_LABEL: Record<TeamMode, string> = { off: "Arrêté", trial: "Essai (lecture seule)", on: "Actif" };

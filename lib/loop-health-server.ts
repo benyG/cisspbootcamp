@@ -1,7 +1,6 @@
 import { CYCLE_HOUR_UTC, cycleWeekKey } from "@/lib/cycle/rules";
 import { loadPublishSettings } from "@/lib/cycle/publish-server";
 import { loadCycleSettings } from "@/lib/cycle/server";
-import { loadAdjustSettings } from "@/lib/cycle/adjust-server";
 import { prisma } from "@/lib/db";
 import { automationRuns } from "@/lib/guardrails";
 import { loadGuardrails } from "@/lib/guardrails-server";
@@ -46,14 +45,13 @@ export async function loadBulletin(now = new Date()): Promise<BulletinLine[]> {
   try {
     // Loaded lazily: the motion server pulls in the whole Studio (and its clients) for one boolean.
     const { headlessRenderEnabled } = await import("@/lib/marketing/motion/server");
-    const [wake, g, cycleSettings, adjust, publish, pilot, cycles, lastPilot, lastRender, lastFailed, lastPost, failedPending, incidents] = await Promise.all([
+    const [wake, g, cycleSettings, publish, pilot, cycles, lastPilot, lastRender, lastFailed, lastPost, failedPending, incidents] = await Promise.all([
       loadWake(),
       loadGuardrails(),
       loadCycleSettings(),
-      loadAdjustSettings(),
       loadPublishSettings(),
       loadPilot(),
-      prisma.weeklyCycle.findMany({ orderBy: { weekKey: "desc" }, take: 2, select: { weekKey: true, reviews: true } }),
+      prisma.weeklyCycle.findMany({ orderBy: { weekKey: "desc" }, take: 2, select: { weekKey: true } }),
       prisma.pilotRun.findFirst({ orderBy: { startedAt: "desc" }, select: { startedAt: true, status: true } }),
       prisma.marketingAnimation.findFirst({ where: { renderedAt: { not: null } }, orderBy: { renderedAt: "desc" }, select: { renderedAt: true } }),
       prisma.marketingAnimation.findFirst({ where: { status: "failed", renderRequestedAt: { not: null } }, orderBy: { updatedAt: "desc" }, select: { updatedAt: true } }),
@@ -63,12 +61,10 @@ export async function loadBulletin(now = new Date()): Promise<BulletinLine[]> {
     ]);
     const open = new Set(incidents.map((i) => i.service));
     const weekKey = cycleWeekKey(now);
-    const reviewDays = cycles.flatMap((c) => Object.keys((c.reviews as Record<string, unknown> | null) ?? {})).sort();
     return loopBulletin({
       now,
       wake,
       cycle: { mode: automationRuns(g, "cycle") ? cycleSettings.mode : "off", writtenThisWeek: cycles.some((c) => c.weekKey === weekKey), hourUtc: CYCLE_HOUR_UTC },
-      review: { mode: adjust.mode, lastDay: reviewDays.pop() ?? null, hourUtc: CYCLE_HOUR_UTC },
       pilot: { mode: automationRuns(g, "pilot") ? pilot.mode : "off", last: lastPilot, hourUtc: PILOT_HOUR_UTC },
       video: { configured: headlessRenderEnabled(), incident: open.has("motion_render") || open.has("voice"), lastRenderedAt: lastRender?.renderedAt ?? null, lastFailedAt: lastFailed?.updatedAt ?? null },
       publish: { mode: automationRuns(g, "autoPublish") ? publish.mode : "off", incident: open.has("linkedin"), lastPublishedAt: lastPost?.publishedAt ?? null, failedPending },

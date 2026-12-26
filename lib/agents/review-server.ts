@@ -118,7 +118,7 @@ async function alreadySaid(piece: Piece): Promise<string[]> {
     const rows = await prisma.blogPost.findMany({ where: { site: piece.brand, id: { not: piece.id }, status: { in: ["published", "scheduled", "review"] } }, orderBy: { id: "desc" }, take: 60, select: { title: true, description: true } });
     return rows.map((r) => `${r.title} — ${r.description}`);
   }
-  const brand = piece.brand === "ia" ? { cohort: { program: "ia" } } : { OR: [{ cohortId: null }, { cohort: { program: { in: ["cissp", "cc"] } } }] };
+  const brand: Prisma.MarketingPostWhereInput = piece.brand === "ia" ? { cohort: { program: "ia" } } : { OR: [{ cohortId: null }, { cohort: { program: { in: ["cissp", "cc"] } } }] };
   const rows = await prisma.marketingPost.findMany({
     where: { AND: [brand, { OR: [{ publishedAt: { not: null } }, { linkedinUrn: { not: null } }, { scheduledFor: { not: null } }] }], ...(piece.kind === "post" ? { id: { not: piece.id } } : {}) },
     orderBy: { id: "desc" }, take: 30, select: { text: true, topic: true, channel: true },

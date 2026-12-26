@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 
 import type { AgentTask, Prisma } from "@prisma/client";
 
+import { publishAsAgent } from "@/lib/blog-agent-server";
 import { prisma } from "@/lib/db";
 import { type MissionBrand, type MissionStatus, missionBrief } from "@/lib/ebos/missions";
 import { attachDeliverable, moveMission } from "@/lib/ebos/missions-server";
@@ -47,7 +48,7 @@ import {
  */
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
-export type Review = { verdict: "approved" | "returned" | "escalated"; by: string; reason: string; points: PointAnswer[]; at: string };
+export type Review = { verdict: "pending" | "approved" | "returned" | "escalated"; by: string; reason: string; points: PointAnswer[]; at: string };
 
 const no = (error: string) => ({ ok: false as const, error });
 const journal = (type: string, payload: Prisma.InputJsonObject) => prisma.actionLog.create({ data: { type, payload } }).then(() => undefined, () => undefined);
@@ -236,7 +237,27 @@ async function settle(part: AgentTask, review: Review, now: Date): Promise<void>
   const status: SubStatus | undefined = review.verdict === "approved" ? "done" : review.verdict === "returned" ? "returned" : undefined;
   const event = review.verdict === "approved" ? `Validée (${nameOf(review.by)})` : review.verdict === "returned" ? `À reprendre (${nameOf(review.by)})` : "Laissée au Dispatcher";
   const moved = await change(part, review.by, { status, event, note: review.reason, data: { review: review as unknown as Prisma.InputJsonValue, ...(status === "returned" ? { returns: { increment: 1 } } : {}), ...(status ? {} : { statusAt: now }) } }, now);
-  if (moved && status === "done") await tellEbos(part, now);
+  if (moved && status === "done") {
+    await publishArticle(part, now);
+    await tellEbos(part, now);
+  }
+}
+
+/**
+ * An approved article goes online on its day, within what Ben granted the
+ * blogger on that blog (Prise MCP › Blog et SEO), the publication pace and
+ * the guardrails. Otherwise it stays ready, and the part says why.
+ */
+async function publishArticle(part: AgentTask, now: Date): Promise<void> {
+  const ref = pieceOf(part);
+  if (ref?.kind !== "article") return;
+  const day = part.day && part.day > now.toISOString().slice(0, 10) ? new Date(`${part.day}T07:00:00Z`) : undefined;
+  const event = await publishAsAgent({ id: `agent:${part.assignee}`, name: nameOf(part.assignee) }, ref.id, { at: day, now }).then(
+    () => ({ event: day ? `Article programmé pour le ${part.day}` : "Article mis en ligne", note: undefined }),
+    (e: unknown) => ({ event: "Article prêt, à publier par Ben", note: e instanceof Error ? e.message : "Publication impossible." }),
+  );
+  const row = await getPart(part.id);
+  if (row) await change(row, "circuit", event, now);
 }
 
 /** The approved piece, joined to its EBOS mission: a reference, never its text. */

@@ -6,18 +6,16 @@
  * Tested.
  */
 
-export type Activity = { written: number; adjusted: number; proposed: number; scheduled: number; ready: number; escalated: number; drafted: number; pilotRuns: number; reports: number };
+export type Activity = { written: number; parts: number; scheduled: number; ready: number; escalated: number; pilotRuns: number; reports: number };
 
 /** What the system did on its own, from the journal rows of the period. */
 export function activityOf(rows: ReadonlyArray<{ type: string; payload: unknown }>): Activity {
-  const a: Activity = { written: 0, adjusted: 0, proposed: 0, scheduled: 0, ready: 0, escalated: 0, drafted: 0, pilotRuns: 0, reports: 0 };
+  const a: Activity = { written: 0, parts: 0, scheduled: 0, ready: 0, escalated: 0, pilotRuns: 0, reports: 0 };
   for (const { type, payload } of rows) {
     const p = (payload && typeof payload === "object" ? payload : {}) as Record<string, unknown>;
-    const n = (k: string) => (typeof p[k] === "number" ? (p[k] as number) : 0);
     if (type === "cycle_written") a.written++;
-    else if (type === "cycle_adjusted") { a.adjusted += n("applied"); a.proposed += n("proposed"); }
+    else if (type === "agent_task_moved") { if (p.to === "done") a.parts++; }
     else if (type === "cycle_autopublish") { if (p.decision === "scheduled") a.scheduled++; else if (p.decision === "ready") a.ready++; else a.escalated++; }
-    else if (type === "cycle_content") a.drafted += n("drafted");
     else if (type === "pilot_run") a.pilotRuns++;
     else if (type === "cycle_closed") a.reports++;
   }
@@ -32,11 +30,10 @@ export function activityOf(rows: ReadonlyArray<{ type: string; payload: unknown 
  * the level and link here.
  */
 export const DOMAINS = {
-  content: { label: "Cycle et contenus", hint: "Claude écrit le cycle ; ChatGPT écrit les posts du plan", guardrail: "cycle", levels: { off: "Arrêté", trial: "Essai (réfléchit, ne produit rien)", on: "Actif (produit les brouillons)" } },
-  adjust: { label: "Ajustements du plan", hint: "Le point de chaque matin ; tourne avec le cycle", guardrail: null, levels: { off: "Arrêtés", propose: "Proposés à vous", auto: "Appliqués dans le périmètre" } },
+  content: { label: "Plan de la semaine", hint: "Les missions d’EBOS rangées par jour, avec les places à tenir par cohorte", guardrail: "cycle", levels: { off: "Arrêté", trial: "Essai (range et mesure, ne programme rien)", on: "Actif (les posts validés peuvent être programmés)" } },
   publish: { label: "Publication", hint: "Visuel produit ; LinkedIn, Facebook et Instagram programmés seuls, WhatsApp prêt à publier", guardrail: "autoPublish", levels: { off: "Arrêtée", on: "Active" } },
-  pilot: { label: "Pilote automatique", hint: "Exécute chaque matin les actions du plan", guardrail: "pilot", levels: { off: "Arrêté", trial: "Essai (lecture seule)", on: "Actif" } },
-  rhythm: { label: "Rythme de contenu (secours)", hint: "3 brouillons LinkedIn quand une cohorte publie peu ; se met en pause tant que le cycle produit les contenus", guardrail: "content", levels: { off: "Arrêté", trial: "Essai (montre, n’écrit rien)", on: "Actif" } },
+  pilot: { label: "Dispatcher", hint: "Répartit les missions d’EBOS, décide, rend compte ; chaque matin, le service du jour", guardrail: "pilot", levels: { off: "Arrêté", trial: "Essai (lecture seule)", on: "Actif" } },
+  rhythm: { label: "Rythme de contenu (secours)", hint: "3 brouillons LinkedIn quand une cohorte publie peu ; se met en pause tant que le Copywriter est actif", guardrail: "content", levels: { off: "Arrêté", trial: "Essai (montre, n’écrit rien)", on: "Actif" } },
 } as const;
 export type Domain = keyof typeof DOMAINS;
 export const DOMAIN_KEYS = Object.keys(DOMAINS) as Domain[];
@@ -44,7 +41,7 @@ export const isLevel = (domain: Domain, level: string): boolean => level in DOMA
 
 /**
  * What each domain really does: its mode, unless its guardrail switch is
- * off (then « off »). The adjustments run with the cycle: off when it is.
+ * off (then « off »).
  */
 export function effectiveLevels(modes: Record<Domain, string>, off: readonly string[]): Record<Domain, string> {
   const out = { ...modes };
@@ -52,7 +49,6 @@ export function effectiveLevels(modes: Record<Domain, string>, off: readonly str
     const g = DOMAINS[d].guardrail;
     if (g && off.includes(g)) out[d] = "off";
   }
-  if (out.content === "off") out.adjust = "off";
   return out;
 }
 

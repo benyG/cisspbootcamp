@@ -6,8 +6,8 @@ import { SeeAlso } from "@/components/admin/SeeAlso";
 import { loadAdBudget } from "@/lib/ads-server";
 import { automationState } from "@/lib/guardrails";
 import { loadGuardrails } from "@/lib/guardrails-server";
-import { ADJUSTMENT_TYPES, ADJUST_MODE_LABEL } from "@/lib/cycle/adjust";
-import { cycleReviews, listAdjustments, loadAdjustSettings } from "@/lib/cycle/adjust-server";
+import { ADJUSTMENT_TYPES } from "@/lib/cycle/adjust";
+import { cycleReviews, listAdjustments } from "@/lib/cycle/adjust-server";
 import { loadMemory } from "@/lib/cycle/memory-server";
 import { PUBLISH_MODE_LABEL } from "@/lib/cycle/publish";
 import { autoPublished, loadPublishSettings } from "@/lib/cycle/publish-server";
@@ -16,10 +16,10 @@ import { CONFIDENCE_LABEL } from "@/lib/cycle/report";
 import { CYCLE_MODE_LABEL, METRICS, PLAN_KINDS, PLAN_STATUS_LABEL, PROGRESS_LABEL, type PlanStatus, type ProgressState, cycleWeekKey, isOpen } from "@/lib/cycle/rules";
 import { cycleProgress, getCycle, listCycles, loadCycleSettings, loadStrategy } from "@/lib/cycle/server";
 
-import { adjustmentAction, closePlanItemAction, lessonAction, publishNowAction, savePublishSettingsAction, writeReportAction, draftContentNowAction, reviewNowAction, saveAdjustSettingsAction, saveFrameAction, writeCycleNowAction } from "./actions";
+import { adjustmentAction, closePlanItemAction, lessonAction, publishNowAction, savePublishSettingsAction, writeReportAction, saveFrameAction, writeCycleNowAction } from "./actions";
 
 export const dynamic = "force-dynamic";
-// Writing the cycle calls Claude, and drafting its posts calls ChatGPT.
+// The week's report calls Claude; scheduling reviews the posts and makes their visuals.
 export const maxDuration = 300;
 
 const DAYS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
@@ -39,14 +39,14 @@ const small = "rounded-lg border border-line bg-white px-2.5 py-1 text-xs font-s
 const dayFmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
 
 /**
- * The week's cycle (Ben, 08/12, lot 4): Ben's frame on top, then what the
- * system set for the week (objectives and their progress, strategy,
- * communication, plan day by day). Claude writes it on Monday; the code
- * measures it every hour; ChatGPT drafts the plan's posts.
+ * The week (Ben, 08/12, lot 4; 26/12: one strategy): Ben's frame on top,
+ * then EBOS's missions as the week's priorities, the seats each cohort
+ * must sell, and the plan day by day, which is the missions' parts. The
+ * code measures it every hour; no model writes an objective here.
  */
 export default async function CyclePage({ searchParams }: { searchParams: Promise<{ s?: string; ok?: string; erreur?: string }> }) {
   const { s, ok, erreur } = await searchParams;
-  const [frame, settings, weeks, guardrails, adjust] = await Promise.all([loadStrategy(), loadCycleSettings(), listCycles(), loadGuardrails(), loadAdjustSettings()]);
+  const [frame, settings, weeks, guardrails] = await Promise.all([loadStrategy(), loadCycleSettings(), listCycles(), loadGuardrails()]);
   const [memory, publish, linkedin, ads] = await Promise.all([loadMemory(), loadPublishSettings(), linkedinStatus(), loadAdBudget()]);
   const publishing = automationState(guardrails, "autoPublish");
   const thisWeek = cycleWeekKey(new Date());
@@ -61,10 +61,10 @@ export default async function CyclePage({ searchParams }: { searchParams: Promis
     <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-8">
       <PilotageHeader current="week" />
       <SeeAlso links={[{ href: "/admin/marketing/calendrier", label: "Calendrier de communication" }]} className="mt-3" />
-      <p className="mt-1 text-sm text-muted">Chaque lundi, Claude fixe les objectifs de la semaine à partir de votre cadre, choisit la stratégie et écrit le plan ; ChatGPT écrit les contenus du plan ; chaque matin, le pilote automatique exécute les actions du système et rend compte de chacune ; les indicateurs sont mesurés chaque heure. Vous gardez le cadre, les arbitrages et les décisions sensibles.</p>
+      <p className="mt-1 text-sm text-muted">EBOS fixe les objectifs et donne les missions ; le Dispatcher les répartit entre les agents, et le plan ci-dessous est cette répartition, jour par jour. Les places à tenir par cohorte sont calculées et mesurées chaque heure. Vous gardez le cadre, les arbitrages et les décisions sensibles. Qui fait quoi : <Link href="/admin/equipe" className="underline">Équipe</Link>.</p>
       {ok && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{ok}</p>}
       {erreur && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{erreur}</p>}
-      {automation !== "on" && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Garde-fous : {automation === "stopped" ? "l’arrêt général est en place" : "le cycle y est éteint"}. Rien ne tourne seul ; vous pouvez toujours écrire le cycle à la main. <Link href="/admin/controle" className="underline">Onglet Aujourd’hui</Link></p>}
+      {automation !== "on" && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Garde-fous : {automation === "stopped" ? "l’arrêt général est en place" : "le plan de la semaine y est éteint"}. Rien ne tourne seul. <Link href="/admin/controle" className="underline">Onglet Aujourd’hui</Link></p>}
 
       {/* Ben's frame */}
       <details className="mt-5 rounded-xl border border-line bg-white p-4" open={!cycle}>
@@ -85,8 +85,7 @@ export default async function CyclePage({ searchParams }: { searchParams: Promis
       </details>
 
       <div className="mt-4 flex flex-wrap gap-2">
-        <form action={writeCycleNowAction}><SubmitButton className={button}>{cycle && weekKey === thisWeek ? "Réécrire le cycle de cette semaine" : "Écrire le cycle de cette semaine"}</SubmitButton></form>
-        {cycle && weekKey === thisWeek && <form action={draftContentNowAction}><SubmitButton className={button}>Produire les posts du plan (ChatGPT)</SubmitButton></form>}
+        <form action={writeCycleNowAction}><SubmitButton className={button}>Mettre à jour la semaine</SubmitButton></form>
       </div>
 
       {weeks.length > 1 && (
@@ -96,7 +95,7 @@ export default async function CyclePage({ searchParams }: { searchParams: Promis
       )}
 
       {!cycle ? (
-        <p className="mt-5 rounded-xl border border-line bg-white p-4 text-sm">Pas encore de cycle cette semaine. {settings.mode === "off" ? "Le cycle est arrêté : choisissez Essai ou Actif dans votre cadre." : "Il s’écrit lundi matin ; vous pouvez aussi l’écrire maintenant."}</p>
+        <p className="mt-5 rounded-xl border border-line bg-white p-4 text-sm">Pas encore de plan cette semaine. {settings.mode === "off" ? "Il est arrêté : choisissez Essai ou Actif dans l’onglet Aujourd’hui." : "Il s’ouvre lundi matin ; vous pouvez aussi le mettre à jour maintenant."}</p>
       ) : (
         <>
           <section className="mt-5 rounded-xl border border-line bg-white p-4">
@@ -105,7 +104,8 @@ export default async function CyclePage({ searchParams }: { searchParams: Promis
           </section>
 
           <section className="mt-4 rounded-xl border border-line bg-white p-4">
-            <h2 className={h2}>Objectifs de la semaine</h2>
+            <h2 className={h2}>{cycle.model === "EBOS" ? "Places à tenir par cohorte" : "Objectifs de la semaine"}</h2>
+            {!progress.length && <p className="mt-2 text-sm text-muted">Aucune cohorte n’a de place à rattraper cette semaine.</p>}
             <ul className="mt-2 grid gap-2">
               {progress.map((o) => (
                 <li key={o.key} className="rounded-lg border border-line p-3 text-sm">
@@ -121,6 +121,13 @@ export default async function CyclePage({ searchParams }: { searchParams: Promis
             </ul>
           </section>
 
+          {cycle.model === "EBOS" ? (cycle.output.strategy.priorities.length > 0 && (
+            <section className="mt-4 rounded-xl border border-line bg-white p-4 text-sm">
+              <h2 className={h2}>Missions d’EBOS</h2>
+              <ol className="mt-2 list-decimal pl-5">{cycle.output.strategy.priorities.map((p) => <li key={p}>{p}</li>)}</ol>
+              <p className="mt-2"><Link href="/admin/missions" className="font-semibold underline">Toutes les missions</Link></p>
+            </section>
+          )) : (
           <section className="mt-4 rounded-xl border border-line bg-white p-4 text-sm">
             <h2 className={h2}>Stratégie</h2>
             <p className="mt-2">{cycle.output.strategy.diagnosis}</p>
@@ -131,6 +138,7 @@ export default async function CyclePage({ searchParams }: { searchParams: Promis
             <p className="mt-1"><b>Budget :</b> {cycle.output.strategy.budget}</p>
             {cycle.output.strategy.risks.length > 0 && <p className="mt-1"><b>Risques :</b> {cycle.output.strategy.risks.join(" · ")}</p>}
           </section>
+          )}
 
           {(cycle.output.sources?.length || cycle.output.baseline?.length || cycle.output.hypotheses?.length || cycle.output.brands) ? (
             <section className="mt-4 rounded-xl border border-line bg-white p-4 text-sm">
@@ -163,14 +171,17 @@ export default async function CyclePage({ searchParams }: { searchParams: Promis
             </section>
           ) : null}
 
-          <section className="mt-4 rounded-xl border border-line bg-white p-4 text-sm">
-            <h2 className={h2}>Communication</h2>
-            <p className="mt-2 font-semibold">{cycle.output.communication.keyMessage}</p>
-            <p className="mt-1 text-muted">{cycle.output.communication.themes.join(" · ")}</p>
-          </section>
+          {cycle.output.communication.keyMessage && (
+            <section className="mt-4 rounded-xl border border-line bg-white p-4 text-sm">
+              <h2 className={h2}>Communication</h2>
+              <p className="mt-2 font-semibold">{cycle.output.communication.keyMessage}</p>
+              <p className="mt-1 text-muted">{cycle.output.communication.themes.join(" · ")}</p>
+            </section>
+          )}
 
           <section className="mt-4 rounded-xl border border-line bg-white p-4">
             <h2 className={h2}>Plan d’action</h2>
+            {!cycle.plan.length && <p className="mt-2 text-sm text-muted">Rien de réparti pour l’instant. Le plan se remplit dès que le Dispatcher a découpé une mission.</p>}
             <div className="mt-2 grid gap-3">
               {DAYS.map((label, day) => {
                 const items = cycle.plan.filter((p) => p.day === day);
@@ -219,14 +230,14 @@ export default async function CyclePage({ searchParams }: { searchParams: Promis
                 ))}
                 <p className="mt-2 text-xs text-muted">Écrit le {new Date(cycle.report.writtenAt).toLocaleString("fr-FR", { timeZone: "UTC" })} UTC.</p>
               </>
-            ) : <p className="mt-2 text-muted">Le bilan s’écrit dimanche à partir de 18 h UTC : Claude compare les résultats aux objectifs, en tire des leçons pour la mémoire du système ; vous le recevez lundi matin dans le rapport du lundi, avec le nouveau cycle.</p>}
+            ) : <p className="mt-2 text-muted">Le bilan s’écrit dimanche à partir de 18 h UTC : Claude compare les résultats aux objectifs, en tire des leçons pour la mémoire du système ; vous le recevez lundi matin dans le rapport du lundi, avec la nouvelle semaine.</p>}
             <form action={writeReportAction} className="mt-3"><input type="hidden" name="weekKey" value={cycle.weekKey} /><SubmitButton className={button}>{cycle.report ? "Réécrire le bilan" : "Écrire le bilan maintenant"}</SubmitButton></form>
           </section>
 
+          {(adjustments.length > 0 || reviews.length > 0) && (
           <section className="mt-4 rounded-xl border border-line bg-white p-4" id="ajustements">
-            <h2 className={h2}>Ajustements · {ADJUST_MODE_LABEL[adjust.mode].split(" :")[0]}</h2>
-            <p className="mt-1 text-sm text-muted">Chaque matin du mardi au samedi, si un objectif est en retard ou une action en échec, Claude fait le point et ajuste le plan. Le système applique seul ce qui est dans son périmètre (ses propres actions, ajouter un post, une vidéo ou un point de mesure) ; les objectifs, vos actions et tout ce qui touche à l’argent vous sont proposés. Tout ajustement appliqué s’annule en un clic.</p>
-            {weekKey === thisWeek && <form action={reviewNowAction} className="mt-3"><SubmitButton className={button}>Faire le point maintenant (Claude)</SubmitButton></form>}
+            <h2 className={h2}>Ajustements d’avant le 26 décembre 2026</h2>
+            <p className="mt-1 text-sm text-muted">Le point du matin est remplacé par le travail du Dispatcher, qui déplace, annule ou fait reprendre les parties. Ceux d’avant restent à décider ou à annuler ici.</p>
             {reviews.length > 0 && (
               <ul className="mt-3 grid gap-1.5 text-sm">
                 {reviews.map((r) => <li key={r.day} className="rounded-lg bg-slate-50 px-3 py-2"><b>{dayFmt.format(new Date(`${r.day}T12:00:00Z`))}</b> · {r.diagnosis}{r.reasons.length > 0 && <span className="block text-xs text-muted">{r.reasons.join(" · ")}</span>}</li>)}
@@ -257,26 +268,14 @@ export default async function CyclePage({ searchParams }: { searchParams: Promis
                   </li>
                 ))}
               </ul>
-            ) : <p className="mt-3 text-sm text-muted">Aucun ajustement cette semaine.</p>}
-            <details className="mt-3 text-sm">
-              <summary className="cursor-pointer font-semibold">Périmètre du système</summary>
-              <form action={saveAdjustSettingsAction} className="mt-2 grid gap-3">
-                <input type="hidden" name="mode" value={adjust.mode} />
-                <p>Mode : <b>{ADJUST_MODE_LABEL[adjust.mode]}</b>. Il se règle dans l’onglet <Link href="/admin/controle" className="font-semibold underline">Aujourd’hui</Link> ; ici, les limites.</p>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="grid gap-1"><span className="font-medium">Ajustements appliqués seuls, par jour</span><input name="maxPerDay" type="number" min={0} max={10} defaultValue={adjust.maxPerDay} className={field} /></label>
-                  <label className="grid gap-1"><span className="font-medium">Actions ajoutées seules, par semaine</span><input name="maxAddedPerWeek" type="number" min={0} max={10} defaultValue={adjust.maxAddedPerWeek} className={field} /></label>
-                </div>
-                <p className="text-xs text-muted">En mode Autonome, le cycle doit aussi être « Actif » : en Essai, tout vous est proposé.</p>
-                <SubmitButton className={`${button} justify-self-start`}>Enregistrer</SubmitButton>
-              </form>
-            </details>
+            ) : null}
           </section>
+          )}
           <section className="mt-4 rounded-xl border border-line bg-white p-4" id="publication">
             <h2 className={h2}>Publication autonome · {PUBLISH_MODE_LABEL[publish.mode].split(" :")[0]}</h2>
-            <p className="mt-1 text-sm text-muted">Les posts du plan écrits par ChatGPT passent des contrôles fixes (jamais de prix, d’urgence, de promesse de réussite, ni de nom de Ben côté Bâtisseur IA), puis la relecture de Claude. S’ils passent, le système produit leur visuel (jamais de post sans visuel) : sur LinkedIn, ils sont programmés pour leur jour, au moins la veille, et vous pouvez les déprogrammer ; sur WhatsApp, qui n’a pas de publication automatique, le post complet arrive dans votre file, prêt à publier. Vous recevez un e-mail à chaque fois. Sinon, ils attendent votre relecture.</p>
+            <p className="mt-1 text-sm text-muted">Les posts du plan passent la relecture de l’équipe (sept points, sur ce texte exact), puis des contrôles fixes (jamais de prix, d’urgence, de promesse de réussite, ni de nom de Ben côté Bâtisseur IA). S’ils passent, le système produit leur visuel (jamais de post sans visuel) : sur LinkedIn, Facebook et Instagram, ils sont programmés pour leur jour, au moins la veille, et vous pouvez les déprogrammer ; sur WhatsApp, qui n’a pas de publication automatique, le post complet arrive dans votre file, prêt à publier. Vous recevez un e-mail à chaque fois. Sinon, ils attendent votre relecture.</p>
             {publish.mode === "on" && (publishing !== "on" || cycle.mode !== "on") && (
-              <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">En pause : {publishing !== "on" ? <>coupée dans l’onglet <Link href="/admin/controle" className="underline">Aujourd’hui</Link>.</> : "le cycle est en Essai : passez-le en Actif."}</p>
+              <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">En pause : {publishing !== "on" ? <>coupée dans l’onglet <Link href="/admin/controle" className="underline">Aujourd’hui</Link>.</> : "le plan de la semaine est en Essai : passez-le en Actif."}</p>
             )}
             {publish.mode === "on" && linkedin.state !== "connected" && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">LinkedIn n’est pas connecté : ses posts attendent (<Link href="/admin/parametres/linkedin" className="underline">connecter LinkedIn</Link>). Les posts WhatsApp sont toujours préparés.</p>}
             {published.length > 0 && (
@@ -309,7 +308,7 @@ export default async function CyclePage({ searchParams }: { searchParams: Promis
 
           <section className="mt-4 rounded-xl border border-line bg-white p-4" id="memoire">
             <h2 className={h2}>Mémoire du système</h2>
-            <p className="mt-1 text-sm text-muted">Les leçons tirées des semaines passées. Claude s’en sert pour écrire chaque cycle et faire le point du jour ; chaque bilan les confirme, les précise ou les oublie. Épinglez celles qui doivent rester telles quelles.</p>
+            <p className="mt-1 text-sm text-muted">Les leçons tirées des semaines passées. Les agents s’en servent ; la note du jeudi du Strategist en ajoute, chaque bilan les confirme, les précise ou les oublie. Épinglez celles qui doivent rester telles quelles.</p>
             {memory.length ? (
               <ul className="mt-3 grid gap-1.5">
                 {memory.map((l) => (
@@ -325,7 +324,7 @@ export default async function CyclePage({ searchParams }: { searchParams: Promis
               </ul>
             ) : <p className="mt-3 text-sm text-muted">Vide pour l’instant : elle se remplit au premier bilan.</p>}
           </section>
-          <p className="mt-3 text-xs text-muted">Écrit par {cycle.model} le {cycle.createdAt.toLocaleString("fr-FR", { timeZone: "UTC" })} UTC · mesuré pour la dernière fois le {Object.keys(cycle.measurements).sort().at(-1) ?? "—"}.</p>
+          <p className="mt-3 text-xs text-muted">{cycle.model === "EBOS" ? "Ouvert" : `Écrit par ${cycle.model}`} le {cycle.createdAt.toLocaleString("fr-FR", { timeZone: "UTC" })} UTC · mesuré pour la dernière fois le {Object.keys(cycle.measurements).sort().at(-1) ?? "—"}.</p>
         </>
       )}
     </main>

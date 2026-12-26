@@ -9,7 +9,7 @@ import { BUDGET_REASON, SUB_STEP, deliverablesOfRow, isWorker } from "./submissi
 import { AGENTS, displayName } from "./registry";
 import { effectiveSkill } from "./skill-store-server";
 import { skillInstructions } from "./skills";
-import { TEAM_FEATURE, internalNote, TRIAL_NOTE, type TeamRunner, type TeamSettings, resolveTeamSettings, teamAllows, teamGuard, teamRunDue, teamSettingsSchema } from "./team";
+import { TEAM_FEATURE, internalNote, TRIAL_NOTE, teamSettingKey, type TeamRunner, type TeamSettings, resolveTeamSettings, teamAllows, teamGuard, teamRunDue, teamSettingsSchema } from "./team";
 
 /**
  * The internal agents' runs (Ben, 15/12): settings in site settings
@@ -20,17 +20,16 @@ import { TEAM_FEATURE, internalNote, TRIAL_NOTE, type TeamRunner, type TeamSetti
  * journal lines: `agent_run_started`, then `agent_run` with its report.
  */
 
-const KEY = (id: TeamRunner) => `agent-run:${id}`;
 const STALE_MS = 15 * 60_000;
 
 export async function loadTeamSettings(id: TeamRunner): Promise<TeamSettings> {
-  const row = await prisma.siteSetting.findUnique({ where: { key: KEY(id) } });
+  const row = await prisma.siteSetting.findUnique({ where: { key: teamSettingKey(id) } });
   return resolveTeamSettings(row?.value);
 }
 
 export async function saveTeamSettings(id: TeamRunner, raw: unknown): Promise<TeamSettings> {
   const next = teamSettingsSchema.parse(raw);
-  await prisma.siteSetting.upsert({ where: { key: KEY(id) }, create: { key: KEY(id), value: next }, update: { value: next } });
+  await prisma.siteSetting.upsert({ where: { key: teamSettingKey(id) }, create: { key: teamSettingKey(id), value: next }, update: { value: next } });
   await prisma.actionLog.create({ data: { type: "agent_run_settings_saved", payload: { agent: id, mode: next.mode, hourUtc: next.hourUtc, weekday: next.weekday, paidImages: next.paidImages, by: "ben" } } });
   return next;
 }

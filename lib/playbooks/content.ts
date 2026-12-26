@@ -20,7 +20,7 @@ import type { Step } from "@/lib/playbooks/server";
 const DAY_MS = 86_400_000;
 
 export async function planContent(now: Date): Promise<Step[]> {
-  // The cycle drafts the week's posts itself: the rhythm is only its fallback.
+  // The Copywriter writes the posts of the missions: the rhythm is only its fallback.
   if (await cycleProducesContent()) return [];
   const cohorts = await prisma.cohort.findMany({
     where: { startsAt: { gt: now }, status: { in: ["open", "planned"] }, campaign: { not: Prisma.DbNull } },
