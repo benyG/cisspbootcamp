@@ -3,6 +3,7 @@ import { formatAdmissionDeadline, formatCohortMonth, selectRegistrationCohort } 
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { sendEmail } from "@/lib/messaging/email";
+import { sentOrHeld } from "@/lib/restart";
 import { loadOpenCohorts } from "@/lib/registration";
 
 /**
@@ -54,10 +55,11 @@ export const RESULT_REMINDER_UNTIL_HOURS = 96;
  * is wide because the cron may run once a day, and the log guard makes it
  * send once whatever the cadence.
  */
-export async function sendResultReminders(now = new Date()): Promise<number> {
+/** The people this reminder is due for now, under the pressure cap or not. */
+export async function dueResultReminders(now: Date, take = 50) {
   const since = new Date(now.getTime() - RESULT_REMINDER_UNTIL_HOURS * 3_600_000);
   const until = new Date(now.getTime() - RESULT_REMINDER_AFTER_HOURS * 3_600_000);
-  const responses = await prisma.scannerResponse.findMany({
+  return prisma.scannerResponse.findMany({
     where: {
       createdAt: { gte: since, lte: until },
       lead: {
@@ -65,13 +67,17 @@ export async function sendResultReminders(now = new Date()): Promise<number> {
         status: { in: ["new", "contacted"] },
         bookings: { none: { status: { in: ["scheduled", "done"] } } },
         registrations: { none: {} },
-        actions: { none: { type: "result_reminder" } },
+        actions: { none: { type: sentOrHeld("result_reminder") } },
       },
     },
     include: { lead: true },
     orderBy: { createdAt: "asc" },
-    take: 50,
+    take,
   });
+}
+
+export async function sendResultReminders(now = new Date()): Promise<number> {
+  const responses = await dueResultReminders(now);
 
   // Pressure cap (Garde-fous): never more automatic messages a week than allowed.
   const pressured = await leadsUnderPressure([...new Set(responses.map((r) => r.lead.id))], now);

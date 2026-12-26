@@ -2071,7 +2071,7 @@
       "side_effects": [
         {
           "kind": "publication",
-          "detail": "Programme un post : la tâche quotidienne le publie le jour J sur son réseau (LinkedIn, Facebook, Instagram) sans autre validation. produce_and_schedule fait relire par Claude et respecte l'autonomie réglée dans la Tour de contrôle."
+          "detail": "Programme un post dont ce texte exact a été approuvé en relecture : il est publié le jour J sur son réseau (LinkedIn, Facebook, Instagram) sans autre validation. produce_and_schedule respecte l'autonomie réglée dans la Tour de contrôle."
         }
       ],
       "idempotency": "unknown",
@@ -2365,10 +2365,10 @@
       "side_effects": [
         {
           "kind": "mutation",
-          "detail": "Rend compte d'une action du plan (done, requested, waiting_ben, skipped, failed, drafted) ou fait écrire par ChatGPT le post prévu (brouillon). Rien n'est publié."
+          "detail": "Rend compte d'une action du plan (done, requested, waiting_ben, skipped, failed, drafted). Rien n'est écrit ni publié."
         }
       ],
-      "idempotency": "Mise à jour d'état sur l'item du plan (applyPlanPatch) : rejouer le même statut est sans effet supplémentaire ; draft refuse un item déjà rédigé.",
+      "idempotency": "Mise à jour d'état sur l'item du plan (applyPlanPatch) : rejouer le même statut est sans effet supplémentaire.",
       "rate_limit": "Aucune limite de débit connue dans le code.",
       "approval_required": false,
       "evidence": [

@@ -23,7 +23,7 @@ const db = vi.hoisted(() => ({
     deleteMany: vi.fn(async ({ where }: { where: { key: string } }) => ({ count: store.rows.delete(where.key) ? 1 : 0 })),
   },
   pilotRun: { updateMany: vi.fn(async () => ({ count: 0 })), findMany: vi.fn(async () => [] as unknown[]), create: vi.fn(async () => ({ id: 3 })), update: vi.fn(async () => ({})) },
-  actionLog: { create: vi.fn(async () => ({})) },
+  actionLog: { create: vi.fn(async () => ({})), findMany: vi.fn(async () => [] as unknown[]) },
 }));
 vi.mock("@/lib/db", () => ({ prisma: db }));
 vi.mock("@/lib/ai-usage-server", () => ({ aiBudgetGate: vi.fn(async () => ({ ok: true })), recordAiUsage: vi.fn(async () => undefined) }));
@@ -38,8 +38,8 @@ vi.mock("@/lib/mcp/catalog", async () => {
   const { defineTool } = await import("@/lib/mcp/protocol");
   return {
     ALL_TOOLS: [
-      defineTool({ name: "look", title: "Lire", description: "Lit.", level: "read", input: z.object({}), run: async () => { calls.read++; return { cohortes: 2 }; } }),
-      defineTool({ name: "act", title: "Agir", description: "Agit.", level: "write", input: z.object({ n: z.number() }), run: async () => { calls.act++; return { ok: true }; } }),
+      defineTool({ name: "weekly_cycle", title: "Lire", description: "Lit.", level: "read", input: z.object({}), run: async () => { calls.read++; return { cohortes: 2 }; } }),
+      defineTool({ name: "cycle_plan", title: "Agir", description: "Agit.", level: "write", input: z.object({ n: z.number() }), run: async () => { calls.act++; return { ok: true }; } }),
     ],
   };
 });
@@ -58,19 +58,21 @@ import { ACTION_ERROR_MAX, AGENT_CAP_MAX, AGENT_CAP_MIN, PILOT_MAX_TOOL_CALLS, c
 import { runPilot } from "@/lib/pilot/server";
 
 const now = new Date("2026-11-28T08:00:00Z");
-const toolTurn = { stop_reason: "tool_use", content: [{ type: "tool_use", id: "t1", name: "look", input: {} }, { type: "tool_use", id: "t2", name: "act", input: { n: 1 } }] };
+const toolTurn = { stop_reason: "tool_use", content: [{ type: "tool_use", id: "t1", name: "weekly_cycle", input: {} }, { type: "tool_use", id: "t2", name: "cycle_plan", input: { n: 1 } }] };
 const reportTurn = { stop_reason: "end_turn", content: [{ type: "text", text: "Fait : rien de grave.\nEn attente de vous : rien.\nPour demain : la suite." }] };
 
 describe("pilot rules", () => {
   it("is off by default; trial reads only; on may act; some tools never", () => {
     expect(resolvePilot(null)).toEqual({ mode: "off", brief: "", maxToolCalls: PILOT_MAX_TOOL_CALLS });
-    expect(pilotAllows("trial", { name: "look", level: "read" })).toBe(true);
-    expect(pilotAllows("trial", { name: "act", level: "write" })).toBe(false);
+    expect(pilotAllows("trial", { name: "weekly_cycle", level: "read" })).toBe(true);
+    expect(pilotAllows("trial", { name: "cycle_plan", level: "write" })).toBe(false);
     expect(pilotAllows("trial", { name: "request_email", level: "request" })).toBe(false);
-    expect(pilotAllows("on", { name: "request_email", level: "request" })).toBe(true);
+    // The Dispatcher coordinates: it writes no text, schedules nothing unreviewed and switches no playbook on (26/12).
+    for (const name of ["request_email", "generate_posts", "schedule_post", "set_playbook_mode"]) expect(pilotAllows("on", { name, level: "write" }), name).toBe(false);
+    for (const name of ["submission_assign", "submission_decide", "weekly_mission_finish", "produce_and_schedule"]) expect(pilotAllows("on", { name, level: "write" }), name).toBe(true);
     expect(pilotAllows("on", { name: "send_test_email", level: "write" })).toBe(false);
     expect(pilotAllows("on", { name: "record_call_outcome", level: "write" })).toBe(false);
-    expect(pilotAllows("off", { name: "look", level: "read" })).toBe(false);
+    expect(pilotAllows("off", { name: "weekly_cycle", level: "read" })).toBe(false);
   });
 
   it("runs once a day, after its hour", () => {
@@ -94,14 +96,14 @@ describe("the same loop for another agent of the team", () => {
     model.create.mockResolvedValueOnce(toolTurn).mockResolvedValueOnce(reportTurn);
     const r = await runPilotAgent({
       mode: "on", brief: "", now, instructions: "Consignes du Videographer.",
-      as: { clientId: "agent:videographer", clientName: "Videographer", feature: "agent_videographer", allow: () => true, guard: (tool) => (tool === "act" ? "Dépense à faire valider par Ben." : null), maxToolCalls: 5 },
+      as: { clientId: "agent:videographer", clientName: "Videographer", feature: "agent_videographer", allow: () => true, guard: (tool) => (tool === "cycle_plan" ? "Dépense à faire valider par Ben." : null), maxToolCalls: 5 },
     });
     expect(calls.read).toBe(1);
     // Refused by its guard before the tool runs.
     expect(calls.act).toBe(0);
     // A refusal keeps its reason in the journal (16/12).
-    expect(r.actions).toEqual([{ tool: "look", ok: true, args: "{}" }, { tool: "act", ok: false, args: "{\"n\":1}", error: "Dépense à faire valider par Ben." }]);
-    expect(db.actionLog.create).toHaveBeenCalledWith({ data: { type: "mcp_call", payload: { tool: "look", ok: true, client: "Videographer", clientId: "agent:videographer" } } });
+    expect(r.actions).toEqual([{ tool: "weekly_cycle", ok: true, args: "{}" }, { tool: "cycle_plan", ok: false, args: "{\"n\":1}", error: "Dépense à faire valider par Ben." }]);
+    expect(db.actionLog.create).toHaveBeenCalledWith({ data: { type: "mcp_call", payload: { tool: "weekly_cycle", ok: true, client: "Videographer", clientId: "agent:videographer" } } });
     expect(aiBudgetGate).toHaveBeenCalledWith("agent_videographer");
     expect(recordAiUsage).toHaveBeenCalledWith("agent_videographer", expect.anything());
     const second = model.create.mock.calls[1]![0] as { messages: Array<{ content: unknown }> };
@@ -125,11 +127,11 @@ describe("pilot agent", () => {
     expect(calls.read).toBe(1);
     expect(calls.act).toBe(0);
     // A failed call keeps the tool's message as its reason (16/12).
-    expect(r.actions).toEqual([{ tool: "look", ok: true, args: "{}" }, { tool: "act", ok: false, args: "{\"n\":1}", error: expect.stringMatching(/.+/) }]);
+    expect(r.actions).toEqual([{ tool: "weekly_cycle", ok: true, args: "{}" }, { tool: "cycle_plan", ok: false, args: "{\"n\":1}", error: expect.stringMatching(/.+/) }]);
     expect(r.actions[1]!.error!.length).toBeLessThanOrEqual(ACTION_ERROR_MAX);
     expect(r.report).toContain("Pour demain");
     const first = model.create.mock.calls[0]![0] as { tools: Array<{ name: string }> };
-    expect(first.tools.map((t) => t.name)).toEqual(["look"]);
+    expect(first.tools.map((t) => t.name)).toEqual(["weekly_cycle", "team_board"]);
   });
 
   it("in « actif », it acts through the tools, journaled as the pilot", async () => {
@@ -137,7 +139,7 @@ describe("pilot agent", () => {
     const r = await runPilotAgent({ mode: "on", brief: "Priorité janvier", now });
     expect(calls.act).toBe(1);
     expect(r.actions.every((a) => a.ok)).toBe(true);
-    expect(db.actionLog.create).toHaveBeenCalledWith({ data: { type: "mcp_call", payload: { tool: "act", ok: true, client: "Pilote automatique", clientId: "pilot" } } });
+    expect(db.actionLog.create).toHaveBeenCalledWith({ data: { type: "mcp_call", payload: { tool: "cycle_plan", ok: true, client: "Pilote automatique", clientId: "pilot" } } });
     const first = model.create.mock.calls[0]![0] as { messages: Array<{ content: string }>; system: Array<{ text: string }> };
     expect(first.messages[0]!.content).toContain("Priorité janvier");
     // Lot 4c: the week's plan is the pilot's roadmap, and it reports on each item.
@@ -170,12 +172,12 @@ describe("pilot agent", () => {
 
   it("a resumed run only gets the calls the day has left, and reads what was already done", async () => {
     model.create.mockImplementation(async (args: { tool_choice: { type: string } }) => (args.tool_choice.type === "none" ? reportTurn : toolTurn));
-    const r = await runPilotAgent({ mode: "on", brief: "", now, maxToolCalls: 3, resume: "REPRISE : déjà fait : act" });
+    const r = await runPilotAgent({ mode: "on", brief: "", now, maxToolCalls: 3, resume: "REPRISE : déjà fait : cycle_plan" });
     expect(r.actions.length).toBeLessThanOrEqual(3);
     expect(r.status).toBe("incomplete");
     const first = model.create.mock.calls[0]![0] as { messages: Array<{ content: string }> };
     expect(first.messages[0]!.content).toContain("Reprise du passage du jour");
-    expect(first.messages[0]!.content).toContain("REPRISE : déjà fait : act");
+    expect(first.messages[0]!.content).toContain("REPRISE : déjà fait : cycle_plan");
   });
 });
 
@@ -210,10 +212,10 @@ describe("the ceiling and the reasons of failures (16/12)", () => {
   });
 
   it("writes the report of a cut run: ceiling, calls used and failed, each failure's reason", () => {
-    const report = ceilingReport({ cap: 3, reason: "Plafond d'actions du jour atteint avant la fin du plan.", actions: [{ tool: "look", ok: true }, { tool: "act", ok: false, error: "Refusé par la délégation." }, { tool: "act", ok: false }] });
+    const report = ceilingReport({ cap: 3, reason: "Plafond d'actions du jour atteint avant la fin du plan.", actions: [{ tool: "weekly_cycle", ok: true }, { tool: "cycle_plan", ok: false, error: "Refusé par la délégation." }, { tool: "cycle_plan", ok: false }] });
     expect(report).toContain("Plafond : 3 appels d'outils. Utilisés : 3 (1 réussis, 2 en échec).");
-    expect(report).toContain("- act : Refusé par la délégation.");
-    expect(report).toContain("- act : raison non transmise");
+    expect(report).toContain("- cycle_plan : Refusé par la délégation.");
+    expect(report).toContain("- cycle_plan : raison non transmise");
     expect(report).toContain("ne sont pas listées");
   });
 });
@@ -223,6 +225,7 @@ describe("runPilot", () => {
     vi.clearAllMocks();
     store.rows.clear();
     store.pilot = null;
+    calls.act = 0;
     guard.value = { stopped: false, stoppedAt: null, off: [], aiBudgetUsd: 30, pressurePerWeek: 2 };
     model.create.mockReset();
     db.pilotRun.findMany.mockResolvedValue([]);
@@ -270,19 +273,40 @@ describe("runPilot", () => {
 
   it("resumes a crashed run once, with what it already did and only the calls left; says so", async () => {
     store.pilot = { mode: "on", brief: "" };
-    db.pilotRun.findMany.mockResolvedValue([{ id: 1, trigger: "cron", status: "failed", error: "Interrompu (délai dépassé).", actions: Array.from({ length: 20 }, () => ({ tool: "act", ok: true, args: "{\"n\":1}" })) }]);
+    db.pilotRun.findMany.mockResolvedValue([{ id: 1, trigger: "cron", status: "failed", error: "Interrompu (délai dépassé).", actions: Array.from({ length: 20 }, () => ({ tool: "cycle_plan", ok: true, args: "{\"n\":1}" })) }]);
     model.create.mockImplementation(async (args: { tool_choice: { type: string } }) => (args.tool_choice.type === "none" ? reportTurn : toolTurn));
     expect((await runPilot({ now })).outcome).toBe("incomplete");
     expect(db.pilotRun.create).toHaveBeenCalledWith({ data: expect.objectContaining({ trigger: "resume" }) });
     const first = model.create.mock.calls[0]![0] as { messages: Array<{ content: string }> };
     expect(first.messages[0]!.content).toContain("Interrompu (délai dépassé)");
-    expect(first.messages[0]!.content).toContain("act {\"n\":1}");
+    expect(first.messages[0]!.content).toContain("cycle_plan {\"n\":1}");
     // 24 a day: 20 used before the crash, 4 left.
     const stored = (db.pilotRun.update.mock.calls.at(-1) as unknown as [{ data: { actions: unknown[]; status: string } }])[0];
     expect(stored.data.actions.length).toBeLessThanOrEqual(4);
-    expect(mail.sendEmail).toHaveBeenCalledWith(expect.objectContaining({ subject: expect.stringContaining("reprise · passage incomplet"), text: expect.stringContaining("Passage incomplet") }));
+    expect(mail.sendEmail).toHaveBeenCalledWith(expect.objectContaining({ subject: expect.stringContaining("reprise · la suite reprend demain"), text: expect.stringContaining("reprend au prochain passage") }));
     // The resume happens once.
     expect((await runPilot({ now })).outcome).toBe("not_due");
+  });
+
+  it("a wake of the chain does not replace the day's run (26/12)", async () => {
+    store.pilot = { mode: "on", brief: "" };
+    db.pilotRun.findMany.mockResolvedValue([{ id: 1, trigger: "wake", status: "done", actions: [], error: null }]);
+    model.create.mockResolvedValue(reportTurn);
+    expect((await runPilot({ now })).outcome).toBe("done");
+    expect(db.pilotRun.create).toHaveBeenCalledWith({ data: expect.objectContaining({ trigger: "cron" }) });
+  });
+
+  it("stops when the team's budget of the day is spent, keeps what waits for tomorrow, and says so", async () => {
+    store.pilot = { mode: "on", brief: "" };
+    db.actionLog.findMany.mockResolvedValue([{ payload: { feature: "pilot", usd: 0.6 } }]);
+    model.create.mockImplementation(async (args: { tool_choice: { type: string } }) => (args.tool_choice.type === "none" ? reportTurn : toolTurn));
+    const r = await runPilot({ now, trigger: "wake" });
+    expect(r.outcome).toBe("incomplete");
+    // The turn already paid for is used, then the run closes with its report.
+    expect(calls.act).toBe(1);
+    // A wake writes no e-mail: the board shows it.
+    expect(mail.sendEmail).not.toHaveBeenCalled();
+    db.actionLog.findMany.mockResolvedValue([]);
   });
 
   it("a held lease (another run, even Ben's) keeps the tick out", async () => {

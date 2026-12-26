@@ -62,8 +62,8 @@ Les outils appellent les mêmes fonctions que l'admin, avec la même validation 
 | `suggest_post_topics` | Dix fiches de sujet (IA) : public, scène d’ouverture, idée à retenir, offre, appel à l’action, canal, format, lien ; actualité en option | Studio |
 | `generate_posts` | Trois variantes (IA) écrites d’après la fiche du sujet (champ `sheet`), rangées en brouillons à valider | Studio |
 | `edit_post` | Modifier un post non publié (le lien suivi reste ; le lire d'abord avec `post_details`) | Studio |
-| `schedule_post` | Programmer ou déprogrammer un post (LinkedIn, Facebook ou Instagram, selon son canal) avec son visuel : `imageId` (photo), `animationId` (vidéo) ou `carousel` (le PDF de la vidéo, LinkedIn) | Studio › Programmer |
-| `produce_and_schedule` | Le circuit complet d'un post, comme l'agent interne du cycle : contrôles, relecture par Claude, visuel choisi et fabriqué (photo, vidéo avec voix off et musique, carrousel), programmation. Programme seul seulement dans l'autonomie réglée dans la Tour de contrôle ; sinon le post est rendu complet et attend Ben. Vidéo : rappeler l'outil quand le rendu est prêt | Cycle › Publication autonome |
+| `schedule_post` | Programmer ou déprogrammer un post (LinkedIn, Facebook ou Instagram, selon son canal) avec son visuel : `imageId` (photo), `animationId` (vidéo) ou `carousel` (le PDF de la vidéo, LinkedIn). Le texte exact du post est relu par un autre agent d'abord ; s'il manque quelque chose, rien n'est programmé et la raison est donnée | Studio › Programmer |
+| `produce_and_schedule` | Le circuit complet d'un post, comme l'agent interne du cycle : contrôles, relecture par un autre agent, visuel choisi et fabriqué (photo, vidéo avec voix off et musique, carrousel), programmation. Programme seul seulement dans l'autonomie réglée dans la Tour de contrôle ; sinon le post est rendu complet et attend Ben. Vidéo : rappeler l'outil quand le rendu est prêt | Cycle › Publication autonome |
 | `promo_codes` | Désactiver un code (créer ou activer un code passe par `request_promo_code`, 16/12) | Codes promo |
 | `ad_campaigns` | Créer une campagne suivie, dépense, terminer / réactiver | Pub payante |
 | `cohorts` | Créer, modifier, cocher une étape de campagne | Cohortes |
@@ -251,12 +251,12 @@ Le site ne voit que l'appel de l'agent : un « oui » relayé ne prouve rien, et
 - **Traçabilité** : `mcp_requests.approved_via` (`admin` ou `code`), `approval_client_id` (l'agent qui a demandé la validation), `approval_summary_sha` (le résumé approuvé). Admin › Demandes affiche « Validée par Ben avec son code dans l'admin, à la demande de <agent> ».
 - Le pilote automatique, les agents internes et le validateur n'ont aucun de ces outils.
 
-### Pilote automatique (28/11)
+### Le Dispatcher et son équipe (28/11, revu le 26/12)
 
-Admin › Piloter la journée › Pilote automatique. Une fois par jour (après 7 h UTC, au premier passage de la tâche planifiée), un agent Claude (`lib/pilot/agent.ts`) appelle les outils de la prise MCP en interne, exactement comme l'agent de Ben : même validation, même code, même journal (client « Pilote automatique »). Il situe la journée, choisit 3 à 5 actions qui rapportent des places, les fait, puis envoie son rapport à Ben (« Fait », « En attente de vous », « Pour demain »).
+Admin › Équipe IA. Le Dispatcher (`lib/pilot/agent.ts`) coordonne l'équipe à partir des missions d'EBOS : il est réveillé par leur arrivée, les confie aux agents, lit ce qui est rendu et livre (`docs/DELEGATION-AGENTS.md`). Une fois par jour (après 7 h UTC), il fait aussi le service du jour et envoie son rapport à Ben (« Fait », « En attente de vous », « Pour demain »). Il appelle les outils de la prise MCP en interne, avec la même validation, le même code et le même journal que l'agent de Ben.
 
 - **Arrêté** (par défaut), **Essai** (outils de lecture seulement : il écrit ce qu'il ferait), **Actif** (lecture, actions réversibles, et demandes, que la Délégation décide).
-- 16 actions d'outil au plus par passage ; budget IA, arrêt général et interrupteur « Pilote automatique » des garde-fous s'appliquent ; la pression par prospect et le consentement sont vérifiés par les outils eux-mêmes.
+- 24 actions d'outil au plus par passage (réglable) ; budget IA du mois et du jour, arrêt général et interrupteur « Dispatcher » des garde-fous s'appliquent ; la pression par prospect et le consentement sont vérifiés par les outils eux-mêmes.
 - Les consignes de Ben (priorités du mois) sont lues à chaque passage. Les passages et leurs rapports se lisent dans l'admin et par l'outil `pilot_runs`. Seul Ben règle le pilote.
 
 ### Restent dans l'admin seulement

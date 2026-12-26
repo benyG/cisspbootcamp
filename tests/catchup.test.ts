@@ -20,7 +20,11 @@ const now = new Date("2026-11-10T06:00:00Z");
 const inDays = (d: number) => new Date(now.getTime() + d * DAY);
 const cohort = (over: Record<string, unknown> = {}) => ({ id: 3, program: "cissp", name: "Cohorte de janvier", startsAt: inDays(30), capacity: 10, status: "open", campaign: null, _count: { registrations: 2, seatHolds: 1 }, ...over });
 const lead = (over: Record<string, unknown> = {}) => ({ id: 5, firstName: "Awa", email: "awa@x.test", consentAt: inDays(-30), unsubscribedAt: null, unsubscribeToken: "u".repeat(24), readiness: "ready", scannerResponses: [{ resultToken: "tok123456789" }], iaDiagnostics: [], registrations: [], ...over });
-const byType = (rows: Record<string, unknown[]>) => async (args?: unknown) => rows[String((args as { where: { type: unknown } }).where.type)] ?? [];
+const byType = (rows: Record<string, unknown[]>) => async (args?: unknown) => {
+  const type = (args as { where: { type: unknown } }).where.type;
+  // Sent, or held back after a general stop: both count as handled.
+  return rows[String((type as { in?: string[] }).in?.[0] ?? type)] ?? [];
+};
 
 describe("Rattrapage en un clic", () => {
   beforeEach(() => { vi.clearAllMocks(); db.actionLog.findMany.mockResolvedValue([]); db.lead.findMany.mockResolvedValue([]); });

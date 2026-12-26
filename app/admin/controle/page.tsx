@@ -18,7 +18,6 @@ const card = "rounded-xl border border-line bg-white p-4";
 const h2 = "text-xs font-extrabold tracking-[.06em] text-muted uppercase";
 const DOT: Record<LineState, string> = { ok: "bg-emerald-500", warn: "bg-amber-500", fail: "bg-red-600", idle: "bg-slate-300" };
 const WORST: Record<LineState, string> = { ok: "Tout tourne", warn: "À surveiller", fail: "Maillon cassé", idle: "Boucle arrêtée" };
-const dayFmt = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
 /**
  * The control tower (Ben, 08/12, lot 5c): the autonomous loop on one
@@ -77,7 +76,7 @@ export default async function ControlPage() {
             <>
               <p className="mt-2 text-sm"><b>{reached}</b> objectif(s) atteint(s), <b className={behind ? "text-amber-900" : ""}>{behind}</b> en retard sur {c.progress.length}.</p>
               <ul className="mt-1 text-xs text-muted">{c.progress.map((o) => <li key={o.key}>{o.title} : {o.actual}/{o.target} · {PROGRESS_LABEL[o.state]}</li>)}</ul>
-              {c.lastReview && <p className="mt-2 text-xs"><b>Point du {dayFmt.format(new Date(`${c.lastReview.day}T12:00:00Z`))} :</b> {c.lastReview.diagnosis}</p>}
+              <p className="mt-2 text-xs">{c.cycle.output.summary}</p>
             </>
           ) : <p className="mt-2 text-sm text-muted">Pas encore de cycle cette semaine.</p>}
           <Link href="/admin/cycle" className="mt-2 inline-block text-sm font-semibold underline">Cycle de la semaine</Link>
@@ -93,11 +92,10 @@ export default async function ControlPage() {
         <section className={card}>
           <h2 className={h2}>Fait seul, 7 derniers jours</h2>
           <ul className="mt-2 grid gap-0.5 text-sm">
-            <li>{a.written} cycle(s) écrit(s) · {a.reports} bilan(s)</li>
-            <li>{a.drafted} post(s) écrit(s) par ChatGPT</li>
+            <li>{a.written} semaine(s) ouverte(s) · {a.reports} bilan(s)</li>
+            <li>{a.parts} partie(s) de mission validée(s) par l’équipe</li>
             <li>{a.scheduled} post(s) programmé(s) · {a.ready} prêt(s) pour WhatsApp · {a.escalated} laissé(s) à vous</li>
-            <li>{a.adjusted} ajustement(s) appliqué(s) · {a.proposed} proposé(s)</li>
-            <li>{a.pilotRuns} passage(s) du pilote{c.lastPilot ? ` · dernier : ${c.lastPilot.status === "done" ? "terminé" : c.lastPilot.status}` : ""}</li>
+            <li>{a.pilotRuns} passage(s) du Dispatcher{c.lastPilot ? ` · dernier : ${c.lastPilot.status === "done" ? "terminé" : c.lastPilot.status}` : ""}</li>
           </ul>
           <Link href="/admin/journal" className="mt-2 inline-block text-sm font-semibold underline">Journal</Link>
         </section>

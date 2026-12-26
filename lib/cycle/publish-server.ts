@@ -5,8 +5,11 @@ import { splitHeadline } from "@/lib/marketing/headline";
 import { imageGeneratorReady } from "@/lib/media/image-generator";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
+import { ensureReview } from "@/lib/agents/review-server";
+import { OPEN_SUBS } from "@/lib/agents/submissions";
 import { linkedinStatus } from "@/lib/linkedin";
 import { metaStatus } from "@/lib/meta";
+import { loadPublisher } from "@/lib/publishing/publisher";
 import { counted, resultsBy } from "@/lib/marketing/attribution";
 import { CHANNELS, type Channel } from "@/lib/marketing/plan";
 import { HEADLINE_MAX } from "@/lib/marketing/brand";
@@ -16,7 +19,6 @@ import { RENDER_GIVE_UP_MINUTES, headlessRenderEnabled, produceFinalVideo } from
 import { formatForChannel } from "@/lib/marketing/motion/storyboard";
 import { minimaxEnabled } from "@/lib/minimax";
 import { sendEmail } from "@/lib/messaging/email";
-import { reviewRequest } from "@/lib/mcp/validator";
 
 import { type AutoMedia, MEDIA_WORD, type MediaPick, chooseMedia } from "./media";
 import { type AutoReview, AUTO_PUBLISH_CHANNELS, PUBLISH_KEY, type PublishSettings, planDate, publishCandidates, publishSettingsSchema, resolvePublishSettings, screenPost } from "./publish";
@@ -24,11 +26,11 @@ import { type PlanItem, cycleDay, cycleWeekKey } from "./rules";
 import { type CycleView, getCycle } from "./server";
 
 /**
- * Autonomous publication (lot 5a), server side. Once a day, after the
- * morning review: the plan's written LinkedIn posts due later this week
- * pass the fixed checks, then Claude's validator (it reads, it never
- * writes); approved, they are scheduled for their day and the existing
- * daily publication sends them. Ben gets one e-mail listing them and can
+ * Autonomous publication (lot 5a), server side. Every hour: the plan's
+ * written posts due later this week pass the fixed checks, then the review
+ * of that exact text (lib/agents/review-server.ts, already done for a post
+ * of the team's circuit); approved, they are scheduled for their day
+ * through planPost, the single door. Ben gets one e-mail listing them and can
  * take any off the plan until its day. A post it looked at once is never
  * looked at again: Ben's « Déprogrammer » stays his decision.
  */
@@ -48,6 +50,26 @@ const dayFmt = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric
 
 export type PublishRun = { ok: true; skipped?: string; scheduled: number; ready?: number; producing?: number; escalated: number } | { ok: false; error: string };
 
+/**
+ * The networks a post can go out on now. While EBOS publishes, all of them:
+ * this site's own connections are only its backup (lib/publishing/publisher.ts).
+ */
+export async function connectedChannels(now: Date): Promise<Record<string, boolean>> {
+  if ((await loadPublisher()).publisher === "ebos") return { linkedin: true, facebook: true, instagram: true };
+  const [li, meta] = await Promise.all([linkedinStatus(now), metaStatus()]);
+  return { linkedin: li.state === "connected", facebook: meta.state === "connected", instagram: meta.state === "connected" && Boolean(meta.instagram) };
+}
+
+/** A video ordered for a post is waited for this long; past it, the post goes with a photo. */
+const VIDEO_WAIT_MS = 3 * 86_400_000;
+/** The parts (item « t12 ») whose post still waits for the video its author ordered. */
+async function waitingForVideo(items: readonly PlanItem[], now: Date): Promise<Set<string>> {
+  const ids = items.flatMap((i) => (/^t\d+$/.test(i.id) ? [Number(i.id.slice(1))] : []));
+  if (!ids.length) return new Set();
+  const open = await prisma.agentTask.findMany({ where: { parentId: { in: ids }, assignee: "videographer", status: { in: [...OPEN_SUBS] }, createdAt: { gte: new Date(now.getTime() - VIDEO_WAIT_MS) } }, select: { parentId: true } });
+  return new Set(open.map((o) => `t${o.parentId}`));
+}
+
 export async function runAutoPublish(now = new Date()): Promise<PublishRun> {
   const settings = await loadPublishSettings();
   if (settings.mode !== "on") return { ok: true, skipped: "Publication autonome arrêtée.", scheduled: 0, escalated: 0 };
@@ -55,12 +77,11 @@ export async function runAutoPublish(now = new Date()): Promise<PublishRun> {
   const cycle = await getCycle(weekKey);
   if (!cycle) return { ok: true, skipped: "Pas de cycle cette semaine.", scheduled: 0, escalated: 0 };
   if (cycle.mode !== "on") return { ok: true, skipped: "Cycle en essai : rien ne se publie seul.", scheduled: 0, escalated: 0 };
-  // Which publishing channels are connected now (lot 8: Facebook and Instagram too).
-  const [li, meta] = await Promise.all([linkedinStatus(now), metaStatus()]);
-  const up: Record<string, boolean> = { linkedin: li.state === "connected", facebook: meta.state === "connected", instagram: meta.state === "connected" && Boolean(meta.instagram) };
+  const up = await connectedChannels(now);
 
   const scheduledThisWeek = (await autoPublished(weekKey, cycle)).filter((p) => p.review.decision !== "escalated").length;
   const candidates = publishCandidates(cycle.plan, cycleDay(now), settings, scheduledThisWeek);
+  const waiting = await waitingForVideo(candidates, now);
 
   const notes = new Map<string, string>();
   const scheduled: Array<{ day: Date; text: string; media: AutoMedia; channel: string }> = [];
@@ -78,8 +99,17 @@ export async function runAutoPublish(now = new Date()): Promise<PublishRun> {
     if (!(AUTO_PUBLISH_CHANNELS as readonly string[]).includes(post.channel)) {
       await prisma.marketingPost.update({ where: { id: post.id }, data: { media: pick.media } });
       ready.push({ day, text: post.text, media: pick.media, channel: post.channel });
-      notes.set(item.id, `Prêt à publier par vous sur ${CHANNELS[post.channel as Channel]?.label ?? post.channel} le ${dayFmt.format(day)}, avec ${what} : dans votre file (relu par Claude : ${reason})`);
+      notes.set(item.id, `Prêt à publier par vous sur ${CHANNELS[post.channel as Channel]?.label ?? post.channel} le ${dayFmt.format(day)}, avec ${what} : dans votre file (relu : ${reason})`);
       await decide({ decision: "ready", ...base });
+      return;
+    }
+    // The text as it reads now: changed since it was approved, it is read again.
+    const review = await ensureReview("post", post.id, { now });
+    if (!review.ok) return;
+    if (!review.approved) {
+      escalated++;
+      notes.set(item.id, `À relire par vous : ${review.reason}`);
+      await decide({ decision: "escalated", reason: review.reason, at: now.toISOString() });
       return;
     }
     const planned = await planPost(post.id, day, visual.imageId, visual.animationId);
@@ -91,7 +121,7 @@ export async function runAutoPublish(now = new Date()): Promise<PublishRun> {
     }
     await prisma.marketingPost.update({ where: { id: post.id }, data: { media: pick.media } });
     scheduled.push({ day, text: post.text, media: pick.media, channel: post.channel });
-    notes.set(item.id, `Programmé par le système pour ${dayFmt.format(day)}, avec ${what} (relu par Claude : ${reason})`);
+    notes.set(item.id, `Programmé par le système pour ${dayFmt.format(day)}, avec ${what} (relu : ${reason})`);
     await decide({ decision: "scheduled", ...base });
   };
   const decider = (item: PlanItem, postId: number) => async (review: AutoReview) => {
@@ -128,7 +158,7 @@ export async function runAutoPublish(now = new Date()): Promise<PublishRun> {
     await finish(item, post, decide, r.reason, { media: "photo", why: "La vidéo n’a pas pu être produite à temps : photo de marque à la place.", test: false }, { imageId: photo.imageId, animationId: null });
   }
 
-  // 2. New posts of the plan: checks, Claude's reading, then the visual.
+  // 2. New posts of the plan: checks, the review of their text, then the visual.
   for (const item of candidates) {
     const postId = item.postIds!.at(-1)!;
     const post = await prisma.marketingPost.findUnique({ where: { id: postId }, select });
@@ -138,6 +168,7 @@ export async function runAutoPublish(now = new Date()): Promise<PublishRun> {
     const auto = (AUTO_PUBLISH_CHANNELS as readonly string[]).includes(post.channel);
     // A channel disconnected: its posts wait (the integration alert tells Ben); WhatsApp ones are still made.
     if (auto && !up[post.channel]) continue;
+    if (waiting.has(item.id)) continue;
     const decide = decider(item, post.id);
 
     const stops = screenPost(post.text, item.audience);
@@ -147,15 +178,12 @@ export async function runAutoPublish(now = new Date()): Promise<PublishRun> {
       await decide({ decision: "escalated", reason: stops.join(" "), at: now.toISOString() });
       continue;
     }
-    const review = await reviewRequest({
-      kindLabel: auto ? `Publication ${CHANNELS[post.channel as Channel]?.label ?? post.channel} autonome` : "Post WhatsApp préparé pour Ben",
-      summary: `${auto ? `Publier sur ${CHANNELS[post.channel as Channel]?.label ?? post.channel}` : `Préparer pour ${CHANNELS[post.channel as Channel]?.label ?? post.channel}`} le ${dayFmt.format(day)}, sans relecture de Ben, ce post écrit pour ${item.audience === "ia" ? "le Bâtisseur IA (Ben n'est jamais nommé)" : "les bootcamps CISSP et CC de Ben"}, action « ${item.title} » du plan de la semaine.`,
-      payload: { texte: post.text, jour: day.toISOString().slice(0, 10), public: item.audience, sujet: item.topic, canal: post.channel },
-      clientName: "Cycle de la semaine",
-    });
-    if (review.decision !== "approve") {
+    const review = await ensureReview("post", post.id, { now });
+    // The reviewer cannot answer (budget, outage): read again at the next pass.
+    if (!review.ok) continue;
+    if (!review.approved) {
       escalated++;
-      notes.set(item.id, `À relire par vous (Claude) : ${review.reason}`);
+      notes.set(item.id, `À relire par vous : ${review.reason}`);
       await decide({ decision: "escalated", reason: review.reason, at: now.toISOString() });
       continue;
     }
@@ -190,7 +218,7 @@ export async function runAutoPublish(now = new Date()): Promise<PublishRun> {
       text: [
         "Bonjour Ben,",
         "",
-        "Ces posts du plan de la semaine ont passé les contrôles et la relecture de Claude ; chacun a son visuel.",
+        "Ces posts du plan de la semaine ont passé les contrôles et la relecture ; chacun a son visuel.",
         ...(scheduled.length ? ["", "Programmés (ils partent seuls) :", ...scheduled.map((r) => `${line(r)} (${CHANNELS[r.channel as Channel]?.label ?? r.channel})`), `Pour en retirer un avant son jour : ${base}/admin/marketing (« Déprogrammer »).`] : []),
         ...(ready.length ? ["", "Prêts à publier par vous (WhatsApp n’a pas de publication automatique) :", ...ready.map((r) => `${line(r)} (${CHANNELS[r.channel as Channel]?.label ?? r.channel})`), `Ils sont dans votre file d’actions : ${base}/admin`] : []),
         "",

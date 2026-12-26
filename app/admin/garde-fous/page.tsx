@@ -11,7 +11,10 @@ import { DOMAINS } from "@/lib/control";
 import { AUTOMATION_KEYS, AUTOMATIONS, automationState } from "@/lib/guardrails";
 import { loadGuardrails } from "@/lib/guardrails-server";
 
-import { setAutomation, setLimits, setStopped } from "./actions";
+import { HELD_KINDS, type HeldKind } from "@/lib/restart";
+import { loadRestart } from "@/lib/restart-server";
+
+import { clearRestartAction, setAutomation, setLimits, setStopped } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -26,8 +29,9 @@ const TOWER_KEYS = new Set<string>(Object.values(DOMAINS).flatMap((d) => (d.guar
  * pilot. One general stop, one switch per automation, the pressure cap and
  * the AI budget. Payments, seat holds and statuses never stop.
  */
-export default async function GuardrailsPage() {
-  const [g, spend] = await Promise.all([loadGuardrails(), aiSpendThisMonth()]);
+export default async function GuardrailsPage({ searchParams }: { searchParams: Promise<{ erreur?: string }> }) {
+  const { erreur } = await searchParams;
+  const [g, spend, restart] = await Promise.all([loadGuardrails(), aiSpendThisMonth(), loadRestart()]);
   const pct = spend.budgetUsd > 0 ? Math.min(100, Math.round((spend.spentUsd / spend.budgetUsd) * 100)) : 100;
   const features = Object.entries(spend.byFeature).sort((a, b) => b[1] - a[1]);
 
@@ -35,6 +39,7 @@ export default async function GuardrailsPage() {
     <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-8">
       <PilotageHeader current="rules" />
       <p className="mt-1 text-sm text-muted">Ce qui tourne seul, ce qui peut s’arrêter, et jusqu’où.</p>
+      {erreur && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{erreur}</p>}
 
       <section className={"mt-6 rounded-xl border p-4 " + (g.stopped ? "border-red-300 bg-red-50" : "border-line bg-white")}>
         <h2 className="font-bold">Arrêt général</h2>
@@ -47,7 +52,26 @@ export default async function GuardrailsPage() {
           <input type="hidden" name="stopped" value={g.stopped ? "0" : "1"} />
           <SubmitButton className={"rounded-lg px-4 py-2 text-sm font-bold text-white " + (g.stopped ? "bg-ink" : "bg-red-700")}>{g.stopped ? "Tout relancer" : "Tout arrêter"}</SubmitButton>
         </form>
+        {g.stopped && <p className="mt-2 text-xs text-red-900">À la reprise, ce qui devait partir pendant l’arrêt n’est pas envoyé : c’est mis de côté et listé ici.</p>}
       </section>
+
+      {restart && restart.items.length > 0 && (
+        <section id="reprise" className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm">
+          <h2 className="font-bold">À revoir depuis la reprise · {restart.items.length}</h2>
+          <p className="mt-1">Ces envois devaient partir pendant l’arrêt, levé le {at.format(new Date(restart.liftedAt))}. Aucun n’est parti.</p>
+          {(Object.keys(HELD_KINDS) as HeldKind[]).map((kind) => {
+            const items = restart.items.filter((i) => i.kind === kind);
+            if (!items.length) return null;
+            return (
+              <details key={kind} className="mt-2">
+                <summary className="cursor-pointer"><b>{HELD_KINDS[kind].label} · {items.length}</b> <span className="text-xs">{HELD_KINDS[kind].what}</span></summary>
+                <ul className="mt-1 grid gap-0.5 pl-4 text-xs">{items.map((i, n) => <li key={n}><Link href={i.href} className="underline">{i.label}</Link></li>)}</ul>
+              </details>
+            );
+          })}
+          <form action={clearRestartAction} className="mt-3"><SubmitButton className="rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold">J’ai vu, vider la liste</SubmitButton></form>
+        </section>
+      )}
 
       <section className="mt-4 rounded-xl border border-line bg-white p-4">
         <h2 className="font-bold">Budget IA · {spend.month.split("-").reverse().join("/")}</h2>

@@ -72,6 +72,8 @@ const db = vi.hoisted(() => ({
     findFirst: vi.fn(async () => null as { id: number } | null),
     findUnique: vi.fn(async ({ where }: { where: { id: number } }) => store.animations[where.id] ?? null),
   },
+  // The videos the Copywriter ordered for its posts, not finished yet.
+  agentTask: { findMany: vi.fn(async () => [] as Array<{ parentId: number }>) },
   actionLog: { create: vi.fn(async () => ({})) },
 }));
 vi.mock("@/lib/db", () => ({ prisma: db }));
@@ -92,8 +94,10 @@ const planPost = vi.hoisted(() => vi.fn(async (id: number, day: Date) => { store
 vi.mock("@/lib/marketing/schedule", () => ({ planPost }));
 const sendEmail = vi.hoisted(() => vi.fn(async () => ({ sent: true, id: "e" })));
 vi.mock("@/lib/messaging/email", () => ({ sendEmail }));
-const reviewRequest = vi.hoisted(() => vi.fn(async () => ({ decision: "approve" as "approve" | "escalate", reason: "Conforme." })));
-vi.mock("@/lib/mcp/validator", () => ({ reviewRequest }));
+const ensureReview = vi.hoisted(() => vi.fn(async (kind: string, id: number): Promise<unknown> => (void kind, void id, { ok: true, approved: true, reason: "Conforme." })));
+vi.mock("@/lib/agents/review-server", () => ({ ensureReview }));
+const publisher = vi.hoisted(() => ({ value: "site" }));
+vi.mock("@/lib/publishing/publisher", () => ({ loadPublisher: vi.fn(async () => ({ publisher: publisher.value, hour: 9 })) }));
 
 import { runAutoPublish } from "@/lib/cycle/publish-server";
 
@@ -104,6 +108,8 @@ const post = (id: number, text: string, channel = "linkedin") => ({ id, text, ch
 
 beforeEach(() => {
   vi.clearAllMocks();
+  publisher.value = "site";
+  ensureReview.mockImplementation(async () => ({ ok: true, approved: true, reason: "Conforme." }));
   minimaxEnabled.mockReturnValue(true);
   headlessRenderEnabled.mockReturnValue(false);
   db.marketingAnimation.findFirst.mockResolvedValue(null);
@@ -121,14 +127,14 @@ beforeEach(() => {
 
 describe("runAutoPublish", () => {
   it("schedules what passes, leaves the rest to Ben, notes the plan and e-mails him once", async () => {
-    reviewRequest.mockResolvedValueOnce({ decision: "approve", reason: "Conforme." }).mockResolvedValueOnce({ decision: "escalate", reason: "Ton trop vendeur." });
+    ensureReview.mockImplementation(async (_kind, id) => ({ ok: true, approved: id !== 9, reason: id === 9 ? "Ton trop vendeur." : "Conforme." }));
     const r = await runAutoPublish(NOW);
     expect(r).toEqual({ ok: true, scheduled: 1, ready: 0, producing: 0, escalated: 2 });
     expect(store.posts[7]!.media).toBe("photo");
     expect(planPost).toHaveBeenCalledTimes(1);
     expect(planPost).toHaveBeenCalledWith(7, new Date("2026-12-09T00:00:00Z"), 41, null);
-    // The urgency post never reached Claude; today's post (p4) was not a candidate.
-    expect(reviewRequest).toHaveBeenCalledTimes(2);
+    // The urgency post never reached the reviewer; today's post (p4) was not a candidate.
+    expect([...new Set(ensureReview.mock.calls.map((c) => c[1]))]).toEqual([7, 9]);
     expect(store.posts[8]!.autoReview).toMatchObject({ decision: "escalated" });
     expect(store.posts[9]!.autoReview).toMatchObject({ decision: "escalated", reason: "Ton trop vendeur." });
     expect(store.posts[10]!.autoReview).toBeNull();
@@ -137,9 +143,9 @@ describe("runAutoPublish", () => {
     expect(notes[1]).toContain("Urgence");
     expect(sendEmail).toHaveBeenCalledTimes(1);
     // A second run looks at nothing again.
-    reviewRequest.mockClear();
+    ensureReview.mockClear();
     expect(await runAutoPublish(NOW)).toMatchObject({ scheduled: 0 });
-    expect(reviewRequest).not.toHaveBeenCalled();
+    expect(ensureReview).not.toHaveBeenCalled();
   });
 
   it("makes the visual when there is none, and never sends a post without one", async () => {
@@ -228,6 +234,26 @@ describe("runAutoPublish", () => {
     metaStatus.mockResolvedValueOnce({ state: "connected", page: "CISSP Bootcamp", instagram: "cisspbootcamp" });
     expect(await runAutoPublish(NOW)).toMatchObject({ scheduled: 1 });
     expect(planPost).toHaveBeenCalledWith(12, new Date("2026-12-10T00:00:00Z"), 41, null);
+  });
+
+  it("while EBOS publishes, needs no connection of this site (26/12)", async () => {
+    publisher.value = "ebos";
+    linkedinStatus.mockResolvedValue({ state: "expired", name: "Ben", expiresAt: new Date(), expiresSoon: false });
+    store.cycle!.plan = [item({ id: "p1", day: 2, postIds: [7] }), item({ id: "i1", day: 3, postIds: [12], channel: "instagram" })];
+    store.posts[12] = post(12, "Le risque d’abord, avant l’outil.", "instagram");
+    expect(await runAutoPublish(NOW)).toMatchObject({ scheduled: 2 });
+    expect(linkedinStatus).not.toHaveBeenCalled();
+    expect(metaStatus).not.toHaveBeenCalled();
+  });
+
+  it("waits for the video its author ordered, and reads again a post the reviewer could not answer for", async () => {
+    store.cycle!.plan = [item({ id: "t12", day: 2, postIds: [7] })];
+    db.agentTask.findMany.mockResolvedValueOnce([{ parentId: 12 }]);
+    expect(await runAutoPublish(NOW)).toMatchObject({ scheduled: 0, escalated: 0 });
+    ensureReview.mockResolvedValueOnce({ ok: false, error: "Budget IA atteint." });
+    expect(await runAutoPublish(NOW)).toMatchObject({ scheduled: 0, escalated: 0 });
+    expect(store.posts[7]!.autoReview).toBeNull();
+    expect(await runAutoPublish(NOW)).toMatchObject({ scheduled: 1 });
   });
 
   it("does nothing when off or in trial", async () => {

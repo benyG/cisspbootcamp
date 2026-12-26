@@ -1,6 +1,6 @@
 /**
  * Loop reliability (Ben, 09/12, lot 7). The autonomous loop (week's cycle,
- * daily review, autonomous publication, pilot, morning e-mail) once stood
+ * autonomous publication, pilot, morning e-mail) once stood
  * still for days and nobody saw it: the GitHub workflow that wakes the site
  * every 15 minutes was failing, and only Vercel's daily cron ran.
  *
@@ -106,7 +106,6 @@ export type BulletinInput = {
   now: Date;
   wake: WakeState;
   cycle: { mode: string; writtenThisWeek: boolean; hourUtc: number };
-  review: { mode: string; lastDay: string | null; hourUtc: number };
   pilot: { mode: string; last: { startedAt: Date; status: string } | null; hourUtc: number };
   video: { configured: boolean; incident: boolean; lastRenderedAt: Date | null; lastFailedAt: Date | null };
   publish: { mode: string; incident: boolean; lastPublishedAt: Date | null; failedPending: number };
@@ -147,37 +146,30 @@ export function loopBulletin(i: BulletinInput): BulletinLine[] {
 
   // 2. The week's cycle, written on Monday.
   const monday = (now.getUTCDay() + 6) % 7 === 0;
-  if (i.cycle.mode === "off") lines.push({ key: "cycle", label: "Cycle de la semaine", state: "idle", detail: "arrêté" });
-  else if (i.cycle.writtenThisWeek) lines.push({ key: "cycle", label: "Cycle de la semaine", state: "ok", detail: "écrit" });
-  else if (monday && now.getUTCHours() < i.cycle.hourUtc + DAILY_GRACE_HOURS + 1) lines.push({ key: "cycle", label: "Cycle de la semaine", state: "idle", detail: "s’écrit ce matin" });
-  else lines.push({ key: "cycle", label: "Cycle de la semaine", state: monday ? "warn" : "fail", detail: "pas encore écrit cette semaine" });
+  if (i.cycle.mode === "off") lines.push({ key: "cycle", label: "Plan de la semaine", state: "idle", detail: "arrêté" });
+  else if (i.cycle.writtenThisWeek) lines.push({ key: "cycle", label: "Plan de la semaine", state: "ok", detail: "écrit" });
+  else if (monday && now.getUTCHours() < i.cycle.hourUtc + DAILY_GRACE_HOURS + 1) lines.push({ key: "cycle", label: "Plan de la semaine", state: "idle", detail: "s’écrit ce matin" });
+  else lines.push({ key: "cycle", label: "Plan de la semaine", state: monday ? "warn" : "fail", detail: "pas encore écrit cette semaine" });
 
-  // 3. The daily review (point du jour).
-  const reviewDay = expectedDay(now, i.review.hourUtc);
-  if (i.review.mode === "off" || i.cycle.mode === "off") lines.push({ key: "review", label: "Point du jour", state: "idle", detail: "arrêté" });
-  else if (!i.cycle.writtenThisWeek) lines.push({ key: "review", label: "Point du jour", state: "idle", detail: "attend le cycle de la semaine" });
-  else if (i.review.lastDay && i.review.lastDay >= reviewDay) lines.push({ key: "review", label: "Point du jour", state: "ok", detail: i.review.lastDay === dayKey(now) ? "fait aujourd’hui" : "fait hier, celui d’aujourd’hui suit" });
-  else lines.push({ key: "review", label: "Point du jour", state: "fail", detail: i.review.lastDay ? `dernier le ${i.review.lastDay}` : "jamais fait" });
-
-  // 4. The pilot's daily run.
+  // 3. The Dispatcher's daily run.
   const pilotDay = expectedDay(now, i.pilot.hourUtc);
   const last = i.pilot.last;
-  if (i.pilot.mode === "off") lines.push({ key: "pilot", label: "Pilote automatique", state: "idle", detail: "arrêté" });
-  else if (!last || dayKey(last.startedAt) < pilotDay) lines.push({ key: "pilot", label: "Pilote automatique", state: "fail", detail: last ? `dernier passage ${ago(last.startedAt, now)}` : "jamais passé" });
+  if (i.pilot.mode === "off") lines.push({ key: "pilot", label: "Dispatcher", state: "idle", detail: "arrêté" });
+  else if (!last || dayKey(last.startedAt) < pilotDay) lines.push({ key: "pilot", label: "Dispatcher", state: "fail", detail: last ? `dernier passage ${ago(last.startedAt, now)}` : "jamais passé" });
   else {
     const when = dayKey(last.startedAt) === dayKey(now) ? "aujourd’hui" : "hier";
     const state: LineState = last.status === "done" ? "ok" : last.status === "running" ? "ok" : last.status === "stopped" ? "warn" : "fail";
-    lines.push({ key: "pilot", label: "Pilote automatique", state, detail: `passé ${when}, ${STATUS_FR[last.status] ?? last.status}` });
+    lines.push({ key: "pilot", label: "Dispatcher", state, detail: `passé ${when}, ${STATUS_FR[last.status] ?? last.status}` });
   }
 
-  // 5. Video production (headless render).
+  // 4. Video production (headless render).
   const v = i.video;
   if (!v.configured) lines.push({ key: "video", label: "Production vidéo", state: "warn", detail: "rendu automatique non configuré : les MP4 se font à la main" });
   else if (v.incident || (v.lastFailedAt && (!v.lastRenderedAt || v.lastFailedAt > v.lastRenderedAt))) lines.push({ key: "video", label: "Production vidéo", state: "fail", detail: v.incident ? "rendu ou voix en erreur (voir Santé)" : `dernier rendu en échec ${ago(v.lastFailedAt, now)}` });
   else if (v.lastRenderedAt && now.getTime() - v.lastRenderedAt.getTime() <= VIDEO_STALE_DAYS * DAY) lines.push({ key: "video", label: "Production vidéo", state: "ok", detail: `dernière vidéo ${ago(v.lastRenderedAt, now)}` });
   else lines.push({ key: "video", label: "Production vidéo", state: "warn", detail: v.lastRenderedAt ? `aucune vidéo depuis ${ago(v.lastRenderedAt, now).replace("il y a ", "")}` : "aucune vidéo rendue pour l’instant" });
 
-  // 6. Publication.
+  // 5. Publication.
   const p = i.publish;
   const sincePost = p.lastPublishedAt ? now.getTime() - p.lastPublishedAt.getTime() : Infinity;
   if (p.mode === "off") lines.push({ key: "publish", label: "Publication", state: "idle", detail: "arrêtée" });

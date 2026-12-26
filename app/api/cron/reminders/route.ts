@@ -62,8 +62,8 @@ export async function GET(request: NextRequest) {
     sweepPendingTests(),
     guarded(g, "resultReminders", () => sendResultReminders()),
     guarded(g, "sessionReminders", () => sendSessionReminders()),
-    // Clips first, then the final videos waiting for them (« Produire la vidéo finale »).
-    syncPendingVideos().then(async (n) => { await advancePendingFinalVideos().catch(() => 0); await advancePendingLongVideos().catch(() => 0); await publishValidatedVideos().catch(() => 0); return n; }),
+    // Clips first, then the final videos waiting for them (« Produire la vidéo finale »). Publishing them stops with the planned posts.
+    syncPendingVideos().then(async (n) => { await advancePendingFinalVideos().catch(() => 0); await advancePendingLongVideos().catch(() => 0); if (automationRuns(g, "scheduledPosts")) await publishValidatedVideos().catch(() => 0); return n; }),
     syncCohortStatuses(new Date(), { revalidate: true }),
     guarded(g, "personalReminders", () => sendPersonalReminders()),
     guarded(g, "replays", () => syncReplays()),
@@ -94,8 +94,8 @@ export async function GET(request: NextRequest) {
   if (new Date().getUTCDay() === 1 && automationRuns(g, "topics")) after(() => kickCron(`${base}/api/cron/topics`, env.CRON_SECRET));
   // The automatic pilot (AI agent, several minutes) in its own function; it decides itself whether today's run is due.
   if (automationRuns(g, "pilot") && new Date().getUTCHours() >= PILOT_HOUR_UTC) after(() => kickCron(`${base}/api/cron/pilot`, env.CRON_SECRET));
-  // The internal agents of the AI team: each checks its own hour (lib/agents/team.ts).
-  if (automationRuns(g, "team")) after(() => kickCron(`${base}/api/cron/team`, env.CRON_SECRET));
+  // The team's chain: what was handed in is reviewed, whoever has something to do is woken (lib/agents/wake-server.ts).
+  if (automationRuns(g, "team") || automationRuns(g, "pilot")) after(() => kickCron(`${base}/api/cron/team`, env.CRON_SECRET));
   // Once an hour, on the first tick of the hour whatever its minute (EBOS P0-1): GitHub's 15-minute schedule runs late,
   // and a « minute < 15 » window lost whole hours (no cycle written or measured, no health check).
   const hourly = async (name: string) => (await acquireLease(`hourly:${name}`, "tick", HOURLY_MS).catch(() => ({ ok: false as const }))).ok;

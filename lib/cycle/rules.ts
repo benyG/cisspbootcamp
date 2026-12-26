@@ -1,12 +1,12 @@
 import { z } from "zod";
 
 /**
- * The week's cycle (Ben, 08/12, lot 4): a closed loop that sets the week's
- * objectives from Ben's strategic goals, the context and last week's
- * results, chooses a strategy, writes a dated plan with its communication,
- * then (later lots) executes, measures, adjusts and reports. Strategy is
- * Claude's (lib/cycle/server.ts); the plan's content is ChatGPT's (the
- * writer). Pure: the frame, the metrics, the model's answer and how
+ * The week's cycle (Ben, 08/12, lot 4; 26/12/2026: one strategy). EBOS sets
+ * the objectives and gives the missions; the cycle is their distribution
+ * over the days: each plan item is one part of a mission, given to an
+ * agent, for a day and a channel. The code adds what it measures: the seats
+ * each cohort must sell to stand on its curve. Nothing here invents an
+ * objective or a strategy. Pure: the frame, the metrics, the plan and how
  * progress reads. Tested.
  */
 
@@ -36,10 +36,10 @@ export function resolveStrategy(raw: unknown): Strategy {
 // --- The cycle's mode ------------------------------------------------------------
 
 export const CYCLE_KEY = "cycle";
-/** off: nothing; trial: the cycle is written and measured, nothing is produced or done; on: its content is drafted too. */
+/** off: nothing; trial: the plan is kept and measured, nothing is scheduled; on: its approved posts may be scheduled too. */
 export const CYCLE_MODES = ["off", "trial", "on"] as const;
 export type CycleMode = (typeof CYCLE_MODES)[number];
-export const CYCLE_MODE_LABEL: Record<CycleMode, string> = { off: "Arrêté", trial: "Essai : il réfléchit et mesure, ne produit rien", on: "Actif : il produit les contenus du plan (brouillons)" };
+export const CYCLE_MODE_LABEL: Record<CycleMode, string> = { off: "Arrêté", trial: "Essai : il range les missions par jour et mesure, ne programme rien", on: "Actif : les posts validés du plan peuvent être programmés" };
 
 export const cycleSettingsSchema = z.object({ mode: z.enum(CYCLE_MODES).default("trial") });
 export type CycleSettings = z.infer<typeof cycleSettingsSchema>;
@@ -48,7 +48,7 @@ export function resolveCycleSettings(raw: unknown): CycleSettings {
   return parsed.success ? parsed.data : cycleSettingsSchema.parse({});
 }
 
-/** A cycle is written on Monday from this hour (UTC), after the Sunday analyst. */
+/** A cycle is opened on Monday from this hour (UTC), after the Sunday analyst. */
 export const CYCLE_HOUR_UTC = 6;
 
 /** The Monday (UTC) of the week `now` falls in, as YYYY-MM-DD. */
@@ -75,9 +75,6 @@ export const METRICS = {
 export type Metric = keyof typeof METRICS;
 export const METRIC_KEYS = Object.keys(METRICS) as [Metric, ...Metric[]];
 
-/** The metrics the model may target: a cohort's seats are set by the code (curveObjectives). */
-export const MODEL_METRIC_KEYS = METRIC_KEYS.filter((k) => k !== "cohort_paid");
-
 /**
  * Where an objective's count is stored in the measurements: the metric, or
  * for a cohort's seats (audit, 10/12) the metric and the cohort.
@@ -99,7 +96,7 @@ export type CurveCohort = { id: number; title: string; goal: number; paid: numbe
 export const curveKey = (cohortId: number) => `curve${cohortId}`;
 
 /**
- * The objectives the code sets itself, whatever the model writes: for each
+ * The measures the code sets itself, beside EBOS's objectives: for each
  * cohort in campaign, the seats it must sell by Sunday to stand on its
  * curve. A global count of paid seats could call a week a success while
  * one cohort falls behind; this one cannot.
@@ -120,7 +117,7 @@ export function curveObjectives(cohorts: readonly CurveCohort[]): CycleOutput["o
   });
 }
 
-// --- What Claude answers --------------------------------------------------------
+// --- A cycle as stored ----------------------------------------------------------
 
 export const PLAN_KINDS = {
   post: "Post (texte, visuel ou carrousel)",
@@ -210,41 +207,6 @@ export const PLAN_STATUSES = ["planned", "drafted", "requested", "done", "waitin
 export type PlanStatus = (typeof PLAN_STATUSES)[number];
 export const PLAN_STATUS_LABEL: Record<PlanStatus, string> = { planned: "Prévu", drafted: "Contenu prêt (brouillon)", requested: "Demande faite (en validation)", done: "Fait", waiting_ben: "À vous", skipped: "Abandonné", failed: "Échec" };
 
-/**
- * Fits the model's answer to the limits of cycleOutputSchema before it is
- * validated (EBOS #188, 14/12). The JSON schema given to Claude cannot carry
- * lengths or counts, so a long answer (a 21st plan item, a « details » over
- * 800 characters) failed the whole cycle, paid, every hour. Strings are cut
- * at their limit, lists keep their first items (the plan keeps its most
- * urgent ones), integers are rounded into their range. Unknown shapes are
- * left as they are: cycleOutputSchema still decides.
- */
-export function fitCycleOutput(raw: unknown): unknown {
-  if (raw && typeof raw === "object" && Array.isArray((raw as { plan?: unknown }).plan)) {
-    const plan = (raw as { plan: unknown[] }).plan;
-    if (plan.length > MAX_PLAN_ITEMS) {
-      const rank = (i: unknown) => (typeof (i as { priority?: unknown })?.priority === "number" ? (i as { priority: number }).priority : 3);
-      const kept = new Set(plan.map((item, index) => ({ item, index })).sort((a, b) => rank(a.item) - rank(b.item) || a.index - b.index).slice(0, MAX_PLAN_ITEMS).map((e) => e.index));
-      raw = { ...(raw as object), plan: plan.filter((_, index) => kept.has(index)) };
-    }
-  }
-  // Preserve the human approval boundary before cutting any model text.
-  // normalizeCycle also checks the shortened text, but a financial instruction
-  // may be present only in the discarded tail of a title or details.
-  if (raw && typeof raw === "object" && Array.isArray((raw as { plan?: unknown }).plan)) {
-    const plan = (raw as { plan: unknown[] }).plan.map((item) => {
-      if (!item || typeof item !== "object" || Array.isArray(item)) return item;
-      const p = item as Record<string, unknown>;
-      const text = [p.title, p.details].filter((v): v is string => typeof v === "string").join(" ");
-      return p.kind === "ads" || /prix|tarif|promo|remise|réduction|paiement|rembours/i.test(text)
-        ? { ...p, autonomy: "ben" }
-        : item;
-    });
-    raw = { ...(raw as object), plan };
-  }
-  return fitTo(cycleOutputSchema, raw);
-}
-
 export function cut(text: string, max: number): string {
   if (text.length <= max) return text;
   const head = text.slice(0, max - 1);
@@ -252,7 +214,7 @@ export function cut(text: string, max: number): string {
   return `${space > max - 40 ? head.slice(0, space) : head}…`;
 }
 
-/** Fits a value to a zod schema's lengths, counts and ranges (see fitCycleOutput). Validation stays with the schema. */
+/** Fits a value to a zod schema's lengths, counts and ranges: the JSON schema given to Claude cannot carry them (EBOS #188). Validation stays with the schema. */
 export function fitTo(schema: z.ZodTypeAny, value: unknown): unknown {
   if (schema instanceof z.ZodOptional || schema instanceof z.ZodDefault) return value === undefined ? value : fitTo(schema._def.innerType, value);
   if (schema instanceof z.ZodObject && value && typeof value === "object" && !Array.isArray(value)) {
@@ -274,123 +236,6 @@ export function fitTo(schema: z.ZodTypeAny, value: unknown): unknown {
 /** Where a parsed answer still fails, without any of its text (for the logs). */
 export function schemaIssues(error: z.ZodError): string {
   return error.issues.slice(0, 8).map((i) => `${i.path.join(".") || "(racine)"} ${i.code}`).join(" ; ");
-}
-
-/** The JSON schema given to Claude (strict: every property required). */
-export const CYCLE_JSON_SCHEMA = {
-  type: "object",
-  additionalProperties: false,
-  required: ["summary", "objectives", "strategy", "communication", "sources", "baseline", "hypotheses", "brands", "plan"],
-  properties: {
-    summary: { type: "string" },
-    objectives: {
-      type: "array",
-      items: {
-        type: "object",
-        additionalProperties: false,
-        required: ["key", "title", "metric", "target", "why"],
-        properties: { key: { type: "string" }, title: { type: "string" }, metric: { type: "string", enum: MODEL_METRIC_KEYS }, target: { type: "integer" }, why: { type: "string" } },
-      },
-    },
-    strategy: {
-      type: "object",
-      additionalProperties: false,
-      required: ["diagnosis", "priorities", "channels", "contentMix", "budget", "risks"],
-      properties: { diagnosis: { type: "string" }, priorities: { type: "array", items: { type: "string" } }, channels: { type: "array", items: { type: "string" } }, contentMix: { type: "string" }, budget: { type: "string" }, risks: { type: "array", items: { type: "string" } } },
-    },
-    communication: {
-      type: "object",
-      additionalProperties: false,
-      required: ["keyMessage", "themes"],
-      properties: { keyMessage: { type: "string" }, themes: { type: "array", items: { type: "string" } } },
-    },
-    sources: { type: "array", items: { type: "string" } },
-    baseline: {
-      type: "array",
-      items: { type: "object", additionalProperties: false, required: ["metric", "value", "source"], properties: { metric: { type: "string" }, value: { type: "number" }, source: { type: "string" } } },
-    },
-    hypotheses: {
-      type: "array",
-      items: { type: "object", additionalProperties: false, required: ["text", "test", "metric"], properties: { text: { type: "string" }, test: { type: "string" }, metric: { type: "string" } } },
-    },
-    brands: {
-      type: "object",
-      additionalProperties: false,
-      required: ["cert", "ia"],
-      properties: Object.fromEntries((["cert", "ia"] as const).map((b) => [b, { type: "object", additionalProperties: false, required: ["goal", "audience", "message"], properties: { goal: { type: "string" }, audience: { type: "string" }, message: { type: "string" } } }])),
-    },
-    plan: {
-      type: "array",
-      items: {
-        type: "object",
-        additionalProperties: false,
-        required: ["day", "title", "kind", "audience", "channel", "objectiveKeys", "autonomy", "priority", "details", "topic", "media", "cta", "kpi", "costUsd", "missionId"],
-        properties: {
-          day: { type: "integer" },
-          title: { type: "string" },
-          kind: { type: "string", enum: PLAN_KIND_KEYS },
-          audience: { type: "string", enum: AUDIENCES },
-          channel: { type: "string", enum: CHANNELS },
-          objectiveKeys: { type: "array", items: { type: "string" } },
-          autonomy: { type: "string", enum: ["agent", "ben"] },
-          priority: { type: "integer" },
-          details: { type: "string" },
-          topic: { type: "string" },
-          media: { type: "string", enum: PLAN_MEDIA },
-          cta: { type: "string" },
-          kpi: { type: "string" },
-          costUsd: { type: "integer" },
-          missionId: { type: "string" },
-        },
-      },
-    },
-  },
-} as const;
-
-/**
- * Cleans the model's answer: unique objective keys, plan items tied to
- * known objectives only, sorted by day then priority, each with an id and
- * a starting status. Anything that touches money or a price is Ben's,
- * whatever the model said.
- */
-export type CycleContext = {
-  /** The names of the SOURCES given to the model that held data: anything else is dropped. */
-  sources?: readonly string[];
-  /** The open EBOS missions per audience: a plan item may only serve one of its own brand. */
-  missions?: Partial<Record<(typeof AUDIENCES)[number], readonly string[]>>;
-};
-
-export function normalizeCycle(output: CycleOutput, curve: CycleOutput["objectives"] = [], ctx: CycleContext = {}): { output: CycleOutput; plan: PlanItem[] } {
-  const seen = new Set<string>(curve.map((o) => o.key));
-  // The cohorts' seats are the code's objectives (curveObjectives): the model's own are dropped, the code's come first.
-  const objectives = [
-    ...curve,
-    ...output.objectives
-      .filter((o) => o.metric !== "cohort_paid")
-      .map((o, i) => ({ ...o, key: (o.key.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "") || `o${i + 1}`).slice(0, 24) }))
-      .filter((o) => (seen.has(o.key) ? false : (seen.add(o.key), true)))
-      .slice(0, MAX_OBJECTIVES),
-  ];
-  const keys = new Set(objectives.map((o) => o.key));
-  const money = /prix|tarif|promo|remise|réduction|paiement|rembours/i;
-  const items: CycleOutput["plan"] = output.plan
-    .slice(0, MAX_PLAN_ITEMS)
-    .map((p) => ({
-      ...p,
-      objectiveKeys: p.objectiveKeys.map((k) => k.trim().toLowerCase()).filter((k) => keys.has(k)),
-      autonomy: p.kind === "ads" || (p.costUsd ?? 0) > 0 || money.test(`${p.title} ${p.details}`) ? ("ben" as const) : p.autonomy,
-      // A mission of the other brand, or one EBOS never sent, is not claimed.
-      missionId: p.missionId && ctx.missions?.[p.audience]?.includes(p.missionId) ? p.missionId : "",
-      // Every post is illustrated (Ben, 08/12): a post without a chosen visual gets a photo; an animation item is a video.
-      media: p.kind === "animation" ? ("animation" as const) : p.kind === "post" ? (p.media === "none" ? ("photo" as const) : p.media) : ("none" as const),
-    }))
-    .sort((a, b) => a.day - b.day || a.priority - b.priority);
-  const plan: PlanItem[] = items.map((p, i) => ({ ...p, id: `p${i + 1}`, status: p.autonomy === "ben" ? "waiting_ben" : "planned" }));
-  // Only the sources that were really given, with data, are cited; a baseline value without one is dropped.
-  const known = ctx.sources ? new Set(ctx.sources) : null;
-  const sources = [...new Set(output.sources ?? [])].filter((s) => !known || known.has(s));
-  const baseline = (output.baseline ?? []).filter((b) => Number.isFinite(b.value) && (!known || known.has(b.source)));
-  return { output: { ...output, objectives, plan: items, sources, baseline, hypotheses: output.hypotheses ?? [] }, plan };
 }
 
 // --- Progress --------------------------------------------------------------------
@@ -472,4 +317,82 @@ export function syncWithPosts(plan: readonly PlanItem[], published: ReadonlySet<
     return { ...p, status: "done" as const, note: p.note ?? "Publié." };
   });
   return { plan: next, changed };
+}
+
+// --- The plan, from the missions' parts (26/12/2026) ------------------------------------
+
+/** A part of a mission (lib/agents/submissions.ts), as the plan reads it. */
+export type PlanPart = {
+  id: number;
+  brandId: string;
+  assignee: string;
+  title: string;
+  brief: string;
+  status: string;
+  /** YYYY-MM-DD. */
+  day: string;
+  channel: string | null;
+  /** The EBOS mission's own id; null for the daily service. */
+  missionId: string | null;
+  reason: string | null;
+  post: { id: number; topic: string; /** free: nobody dealt with it yet; held: scheduled, or waiting for Ben; out: published. */ state: "free" | "held" | "out" } | null;
+};
+
+const DAY_MS = 86_400_000;
+export const REPLACED_NOTE = "Remplacée par les missions d’EBOS de la semaine.";
+const isPart = (p: PlanItem) => /^t\d+$/.test(p.id);
+const PART_OPEN = ["assigned", "running", "submitted", "returned"];
+
+const statusOfPart = (part: PlanPart): PlanStatus =>
+  part.status === "done" ? (part.post && part.post.state !== "out" ? "drafted" : "done")
+  : part.status === "blocked" ? "failed"
+  : part.status === "cancelled" ? "skipped"
+  : "planned";
+
+/**
+ * The week's plan: one item per part, on its day, tied to its mission. A
+ * part late, or approved after its day, moves to tomorrow: it is never
+ * lost, nor sent on a day already gone. What Ben closed stays closed, and
+ * his own items stay his. The items an earlier version of the cycle wrote
+ * alone give way as soon as the week has parts.
+ */
+export function planFromParts(plan: readonly PlanItem[], parts: readonly PlanPart[], weekKey: string, now: Date): PlanItem[] {
+  const monday = new Date(`${weekKey}T00:00:00Z`).getTime();
+  const today = Math.floor((now.getTime() - monday) / DAY_MS);
+  const before = new Map(plan.map((p) => [p.id, p]));
+  const items = parts.flatMap((part): PlanItem[] => {
+    const id = `t${part.id}`;
+    const known = before.get(id);
+    const day = Math.floor((new Date(`${part.day}T00:00:00Z`).getTime() - monday) / DAY_MS);
+    const waits = PART_OPEN.includes(part.status) || (part.status === "done" && part.post?.state === "free");
+    if (!known && (day > 6 || (day < 0 && !waits))) return [];
+    if (known?.status === "skipped") return [known];
+    const first = part.status === "done" && part.post?.state === "free" ? today + 1 : today;
+    const placed = Math.min(6, Math.max(0, waits ? Math.max(day, first) : (known?.day ?? day)));
+    const kind: PlanKind = part.assignee === "videographer" ? "animation" : part.assignee === "seo-blogger" ? "site" : part.post || (part.channel && part.channel !== "email") ? "post" : "followups";
+    const status = statusOfPart(part);
+    return [{
+      id,
+      day: placed,
+      title: cut(part.title, 200),
+      kind,
+      audience: part.brandId === "ia" ? "ia" : "cert",
+      channel: (CHANNELS as readonly string[]).includes(part.channel ?? "") ? (part.channel as (typeof CHANNELS)[number]) : kind === "site" ? "site" : "none",
+      objectiveKeys: [],
+      autonomy: "agent",
+      priority: known?.priority ?? 2,
+      details: cut(part.brief, 800),
+      topic: cut(part.post?.topic || part.title, 240),
+      media: kind === "animation" ? "animation" : "none",
+      ...(part.missionId ? { missionId: part.missionId } : {}),
+      status: known?.status === "done" && status === "drafted" ? "done" : status,
+      ...(part.post ? { postIds: [part.post.id] } : {}),
+      ...(status === "failed" ? { note: part.reason?.slice(0, 300) || undefined } : known?.note && known.status === status ? { note: known.note } : {}),
+    }];
+  });
+  const ids = new Set(items.map((i) => i.id));
+  const others = plan
+    .filter((p) => !ids.has(p.id))
+    .map((p) => (parts.length && !isPart(p) && p.autonomy === "agent" && p.status === "planned" ? { ...p, status: "skipped" as const, note: REPLACED_NOTE } : p));
+  return [...others, ...items].sort((a, b) => a.day - b.day || a.priority - b.priority || a.id.localeCompare(b.id, "fr", { numeric: true }));
 }

@@ -2,13 +2,15 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 
 import { auth } from "@/auth";
 import { agentIdSchema } from "@/lib/agents/profiles";
 import { removeAgentPortrait, saveAgentName, saveAgentPortrait } from "@/lib/agents/profiles-server";
 import { importAgentSkill, restoreAgentSkill } from "@/lib/agents/skill-store-server";
 import { TEAM_MODE_LABEL, isTeamRunner } from "@/lib/agents/team";
-import { advanceChain, cancelChain, startChain } from "@/lib/agents/delegation-server";
+import { decidePart, saveBoardSettings } from "@/lib/agents/submissions-server";
+import { wakeSoon } from "@/lib/agents/wake";
 import { runTeamAgent, saveTeamSettings } from "@/lib/agents/team-server";
 
 async function requireAdmin() {
@@ -75,7 +77,7 @@ export async function saveTeamSettingsAction(formData: FormData) {
     message = `Réglages enregistrés : ${TEAM_MODE_LABEL[next.mode]}.`;
   } catch {
     ok = false;
-    message = "Réglages refusés.";
+    message = "Vérifiez les valeurs : elles n’ont pas été enregistrées.";
   }
   revalidatePath("/admin/equipe");
   return back(message, ok);
@@ -92,26 +94,24 @@ export async function runTeamNowAction(formData: FormData) {
   return back(label[r.outcome] ?? r.outcome, r.outcome === "done" || r.outcome === "incomplete");
 }
 
-/** Starts a delegation chain (Dispatcher → Strategist → Copywriter → control). Nothing runs yet. */
-export async function startChainAction(formData: FormData) {
+/** Ben decides on one part: accept, send back, move or drop it. The team goes on by itself after. */
+export async function decidePartAction(formData: FormData) {
   await requireAdmin();
-  const ebos = Number(formData.get("ebosActionId") ?? 0);
-  const r = await startChain({ brand: formData.get("brand"), objective: formData.get("objective"), mode: formData.get("mode"), ebosActionId: ebos > 0 ? ebos : null }, "ben");
+  const parsed = z.object({ part: z.coerce.number().int().positive(), action: z.enum(["accept", "return", "cancel", "move"]), reason: z.string().trim().max(1000), day: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/) })
+    .safeParse({ part: formData.get("part"), action: formData.get("action"), reason: formData.get("reason") ?? "", day: formData.get("day") ?? "" });
+  if (!parsed.success) return back("Décision illisible.", false);
+  const { part, action, reason, day } = parsed.data;
+  const r = await decidePart("ben", part, { action, reason: reason || null, day: action === "move" ? day || null : null });
+  if (r.ok) wakeSoon();
   revalidatePath("/admin/equipe");
-  return back(r.ok ? `Chaîne n°${r.rootId} lancée : Dispatcher a confié l’analyse à Strategist. Cliquez « Étape suivante ».` : r.error, r.ok);
+  return back(r.ok ? "Décision enregistrée : l’équipe continue seule." : r.error, r.ok);
 }
 
-/** Runs the chain's next step now (one agent, a few minutes). */
-export async function advanceChainAction(formData: FormData) {
+/** The team's hours, budget of the day and ceilings. */
+export async function saveBoardSettingsAction(formData: FormData) {
   await requireAdmin();
-  const r = await advanceChain(Number(formData.get("chain") ?? 0)).catch(() => ({ outcome: "failed" as const, message: "L’étape a échoué côté serveur." }));
+  const keys = ["dailyBudgetUsd", "maxRunsPerDay", "minGapMinutes", "fromHourUtc", "toHourUtc", "maxReturns"] as const;
+  const ok = await saveBoardSettings(Object.fromEntries(keys.map((k) => [k, formData.get(k)]))).then(() => true, () => false);
   revalidatePath("/admin/equipe");
-  return back(r.message, r.outcome === "advanced" || r.outcome === "complete");
-}
-
-export async function cancelChainAction(formData: FormData) {
-  await requireAdmin();
-  const done = await cancelChain(Number(formData.get("chain") ?? 0));
-  revalidatePath("/admin/equipe");
-  return back(done ? "Chaîne annulée." : "Rien à annuler.", done);
+  return back(ok ? "Réglages de l’équipe enregistrés." : "Vérifiez les valeurs : l’heure de fin suit l’heure de début, le budget va de 0 à 100 USD.", ok);
 }

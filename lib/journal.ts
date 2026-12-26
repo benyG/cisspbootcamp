@@ -1,3 +1,5 @@
+import { heldType } from "@/lib/restart";
+
 /**
  * The single journal (lot D): every action the business took, by hand or
  * on its own, in Ben's words and grouped so he can read a day in seconds.
@@ -18,6 +20,7 @@ export const JOURNAL_LABELS: Record<string, string> = {
   invited_to_book: "Invité à réserver un appel",
   after_call_email: "Lien de paiement envoyé après l’appel",
   result_reminder: "Rappel après l’analyse envoyé",
+  ...Object.fromEntries(["result_reminder", "playbook_unfinished", "playbook_opening", "playbook_hot", "playbook_last_call"].map((t) => [heldType(t), "Message non envoyé (dû pendant l’arrêt général)"])),
   marketing_followup_sent: "Relance marketing envoyée",
   unsubscribed: "Désinscription",
   marked_lost: "Marqué perdu",

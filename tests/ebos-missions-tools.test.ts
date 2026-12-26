@@ -48,17 +48,18 @@ describe("weekly_missions", () => {
     expect(await run(weeklyMissions, { brand: "cissp", all: true })).toMatchObject({ missions: [{ mission: CISSP, etat: "Annulée" }] });
   });
 
-  it("belongs to the Dispatcher; the other agents read it, none of them writes on it", () => {
+  it("belongs to the Dispatcher; no other agent writes on it", () => {
     for (const t of MISSIONS_TOOLS) expect(AGENTS.dispatcher.tools).toContain(t.name);
-    expect(teamAllows("copywriter", weeklyMissions)).toBe(true);
-    expect(teamAllows("copywriter", weeklyMissionDeliver)).toBe(false);
+    // A writer reads its mission in its own part; the Strategist reads them all for its note.
+    expect(teamAllows("strategist", weeklyMissions)).toBe(true);
+    for (const id of ["copywriter", "seo-blogger", "videographer", "strategist"] as const) expect(teamAllows(id, weeklyMissionDeliver), id).toBe(false);
   });
 });
 
 describe("weekly_mission_deliver", () => {
   const deliver = (args: object) => run(weeklyMissionDeliver, { brand: "cissp", mission: CISSP, kind: "post", ...args });
 
-  it("attaches what was made and starts the mission; saying it is delivered stays Ben's", async () => {
+  it("attaches what was made and starts the mission; it is not delivered by that alone", async () => {
     expect(await deliver({ ref: "marketing_post:12" })).toMatchObject({ etat: "Commencée" });
     expect(store.actions[0]).toMatchObject({ status: "started", verdict: "pending" });
     await deliver({ note: "Second post écrit" });
@@ -76,6 +77,17 @@ describe("weekly_mission_deliver", () => {
     await moveMission({ id: 1, to: "cancelled" }, now);
     await expect(deliver({ ref: "marketing_post:12" })).rejects.toThrow("terminée");
     expect(store.events.filter((e) => e.kind)).toHaveLength(0);
+  });
+});
+
+describe("a mission whose parts are not all finished", () => {
+  it("cannot be delivered, by the Dispatcher nor by Ben", async () => {
+    await run(weeklyMissionDeliver, { brand: "cissp", mission: CISSP, kind: "post", ref: "marketing_post:12" });
+    store.openParts = 1;
+    expect(await moveMission({ id: 1, to: "delivered" }, now)).toMatchObject({ ok: false, error: expect.stringContaining("partie") });
+    expect(store.actions[0]!.status).toBe("started");
+    store.openParts = 0;
+    expect(await moveMission({ id: 1, to: "delivered" }, now)).toMatchObject({ ok: true });
   });
 });
 

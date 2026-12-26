@@ -5,6 +5,8 @@ import { PRIVACY_KINDS, type PrivacyKind, RECURRENCES, type Recurrence, privacyD
 import { completeDeadline, eraseLead, retentionCandidates, saveBusiness } from "@/lib/admin-records-server";
 import { COHORTS_CACHE_TAG } from "@/lib/cohorts-admin";
 import { prisma } from "@/lib/db";
+import { type HeldItem } from "@/lib/restart";
+import { saveRestart, setAsideOverdue } from "@/lib/restart-server";
 import { AUTOMATIONS, type AutomationKey } from "@/lib/guardrails";
 import { loadGuardrails, saveGuardrails } from "@/lib/guardrails-server";
 import { PRICED_PROGRAMS, type PricedProgram } from "@/lib/programs";
@@ -19,11 +21,26 @@ import type { OpResult } from "./leads";
 
 // ── Guardrails ──────────────────────────────────────────────────────────────
 
-/** The general stop: everything that writes to people pauses at once. */
+/**
+ * The general stop: everything that writes to people pauses at once. Lifting
+ * it never sends what is late: it is set aside and listed in Garde-fous.
+ */
 export async function setGuardrailsStopped(stopped: boolean, now = new Date()): Promise<OpResult> {
   const g = await loadGuardrails();
-  await saveGuardrails({ ...g, stopped, stoppedAt: stopped ? now.toISOString() : null });
-  return { ok: true, message: stopped ? "Arrêt général : plus aucun envoi automatique (le rapport du lundi continue)." : "Arrêt général levé : les automatisations allumées reprennent." };
+  // Lifted: what fell due meanwhile is set aside first (lib/restart-server.ts), while nothing can leave yet.
+  let held: HeldItem[] = [];
+  if (g.stopped && !stopped) {
+    try {
+      held = await setAsideOverdue(g.stoppedAt ? new Date(g.stoppedAt) : null, now);
+      if (held.length) await saveRestart({ stoppedAt: g.stoppedAt, liftedAt: now.toISOString(), items: held });
+    } catch (error) {
+      console.error("[garde-fous] reprise", error);
+      return { ok: false, error: "L’arrêt général reste en place : les envois en retard n’ont pas pu être mis de côté. Réessayez dans un instant." };
+    }
+  }
+  await saveGuardrails({ ...g, stopped, stoppedAt: stopped ? (g.stopped && g.stoppedAt ? g.stoppedAt : now.toISOString()) : null });
+  if (stopped) return { ok: true, message: "Arrêt général : plus aucun envoi automatique (le rapport du lundi continue)." };
+  return { ok: true, message: `Arrêt général levé : les automatisations allumées reprennent.${held.length ? ` ${held.length} envoi(s) en retard mis de côté, à revoir dans Garde-fous.` : ""}` };
 }
 
 /** One automation on or off. */

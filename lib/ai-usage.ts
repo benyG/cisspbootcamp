@@ -82,11 +82,12 @@ export const AI_FEATURES = {
   invoice: "Lecture de factures",
   motion: "Scénarios d’animation",
   validator: "Agent validateur (délégation)",
-  pilot: "Pilote automatique",
-  cycle: "Cycle de la semaine (stratégie)",
+  pilot: "Dispatcher",
+  cycle: "Cycle de la semaine (avant le 26/12)",
   agent_videographer: "Videographer (agent interne)",
   agent_copywriter: "Copywriter (agent interne)",
   agent_strategist: "Strategist (agent interne)",
   agent_seo_blogger: "SEO blogger (agent interne)",
+  team_review: "Relecture des livrables de l’équipe",
 } as const;
 export type AiFeature = keyof typeof AI_FEATURES;

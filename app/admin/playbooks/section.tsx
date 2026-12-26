@@ -80,7 +80,7 @@ export async function PlaybooksSection() {
                 <ChoiceSetting action={setPlaybookMode} fields={{ id }} name="mode" value={modes[id]} label={`Mode du playbook ${p.title}`} options={MODES.map((m) => ({ value: m, label: MODE_LABEL[m], tone: m }))} />
                 )}
               </div>
-              {id === "content" && cycleWrites && <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-sm text-ink-2">En pause : le <Link href="/admin/cycle" className="underline">cycle de la semaine</Link> est en Actif et écrit lui-même les posts de son plan. Un seul générateur de contenu à la fois.</p>}
+              {id === "content" && cycleWrites && <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-sm text-ink-2">En pause : le Copywriter est actif (<Link href="/admin/equipe" className="underline">Équipe</Link>) et écrit tous les posts. Un seul rédacteur à la fois.</p>}
               <div className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
                 <div>
                   <h3 className="text-xs font-extrabold tracking-[.06em] text-muted uppercase">{modes[id] === "on" ? "Au prochain passage" : modes[id] === "trial" ? "Ce qu’il ferait maintenant" : "S’il était actif"}</h3>

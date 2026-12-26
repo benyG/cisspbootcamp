@@ -79,7 +79,6 @@ const healthy: BulletinInput = {
   now,
   wake: { ...EMPTY_WAKE, lastAt: hoursBefore(now, 0.1), lastGithubAt: hoursBefore(now, 0.1), lastVercelAt: hoursBefore(now, 3) },
   cycle: { mode: "on", writtenThisWeek: true, hourUtc: 6 },
-  review: { mode: "auto", lastDay: "2026-12-09", hourUtc: 6 },
   pilot: { mode: "on", last: { startedAt: at("2026-12-09T07:00:00Z"), status: "done" }, hourUtc: 7 },
   video: { configured: true, incident: false, lastRenderedAt: at("2026-12-08T12:00:00Z"), lastFailedAt: null },
   publish: { mode: "on", incident: false, lastPublishedAt: at("2026-12-08T09:00:00Z"), failedPending: 0 },
@@ -88,36 +87,35 @@ const state = (i: BulletinInput) => Object.fromEntries(loopBulletin(i).map((l) =
 
 describe("bulletin de santé de la boucle", () => {
   it("is all green when every link ran", () => {
-    expect(state(healthy)).toEqual({ wake: "ok", cycle: "ok", review: "ok", pilot: "ok", video: "ok", publish: "ok" });
+    expect(state(healthy)).toEqual({ wake: "ok", cycle: "ok", pilot: "ok", video: "ok", publish: "ok" });
     expect(bulletinWorst(loopBulletin(healthy))).toBe("ok");
   });
 
   it("judges daily steps on yesterday until their hour has passed", () => {
     expect(expectedDay(at("2026-12-09T06:30:00Z"), 6)).toBe("2026-12-08");
     expect(expectedDay(at("2026-12-09T07:00:00Z"), 6)).toBe("2026-12-09");
-    // At 06:15 (morning e-mail), yesterday's review and pilot are what count.
-    const early = { ...healthy, now: at("2026-12-09T06:15:00Z"), review: { ...healthy.review, lastDay: "2026-12-08" }, pilot: { ...healthy.pilot, last: { startedAt: at("2026-12-08T07:01:00Z"), status: "done" } } };
-    expect(state(early)).toMatchObject({ review: "ok", pilot: "ok" });
+    // At 06:15 (morning e-mail), yesterday's pilot is what count.
+    const early = { ...healthy, now: at("2026-12-09T06:15:00Z"), pilot: { ...healthy.pilot, last: { startedAt: at("2026-12-08T07:01:00Z"), status: "done" } } };
+    expect(state(early)).toMatchObject({ pilot: "ok" });
     // At 10:00 the same dates are late.
-    expect(state({ ...early, now })).toMatchObject({ review: "fail", pilot: "fail" });
+    expect(state({ ...early, now })).toMatchObject({ pilot: "fail" });
   });
 
-  it("shows the December stall: daily pass only, no review, no pilot", () => {
+  it("shows the December stall: daily pass only, no pilot", () => {
     const stalled: BulletinInput = {
       ...healthy,
       wake: { ...EMPTY_WAKE, lastAt: hoursBefore(now, 3), lastVercelAt: hoursBefore(now, 3), lastGithubAt: hoursBefore(now, 24 * 5) },
-      review: { ...healthy.review, lastDay: "2026-12-04" },
       pilot: { ...healthy.pilot, last: { startedAt: at("2026-12-04T07:00:00Z"), status: "done" } },
     };
     const lines = loopBulletin(stalled);
-    expect(state(stalled)).toMatchObject({ wake: "warn", review: "fail", pilot: "fail" });
+    expect(state(stalled)).toMatchObject({ wake: "warn", pilot: "fail" });
     expect(bulletinText(lines)[0]).toMatch(/^🟠 Réveil automatique : seul le passage quotidien de Vercel arrive/);
     expect(bulletinWorst(lines)).toBe("fail");
   });
 
   it("greys out what Ben switched off, never an alarm", () => {
     const off = { ...healthy, cycle: { ...healthy.cycle, mode: "off" }, pilot: { ...healthy.pilot, mode: "off", last: null }, publish: { ...healthy.publish, mode: "off", lastPublishedAt: null } };
-    expect(state(off)).toMatchObject({ cycle: "idle", review: "idle", pilot: "idle", publish: "idle" });
+    expect(state(off)).toMatchObject({ cycle: "idle", pilot: "idle", publish: "idle" });
   });
 
   it("waits for Monday morning's cycle, then flags it", () => {

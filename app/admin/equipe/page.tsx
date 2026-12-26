@@ -16,7 +16,7 @@ import { TEAM_MAX_TOOL_CALLS, TEAM_MODES, TEAM_MODE_LABEL, TEAM_RUNNERS, WEEKDAY
 import { lastTeamRuns, loadTeamSettings } from "@/lib/agents/team-server";
 import { prisma } from "@/lib/db";
 
-import { ChainsSection } from "./chains";
+import { BoardSection } from "./board";
 import { runTeamNowAction, saveAgentProfileAction, saveAgentSkillAction, saveTeamSettingsAction } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -55,6 +55,8 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
       <p className="mt-2 text-sm text-muted">Cinq agents IA se partagent le pilotage. Chacun a son métier, ses outils, ses limites et sa skill à importer dans Claude ou ChatGPT. Le prénom et le visage que vous leur donnez ne servent qu’ici : ni les prospects ni les participants ne les voient.</p>
       {ok && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{ok}</p>}
       {erreur && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-900">{erreur}</p>}
+
+      <BoardSection />
 
       <ul className="mt-5 grid gap-4 sm:grid-cols-2">
         {AGENT_IDS.map((id) => {
@@ -102,7 +104,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                 return (
                   <details className="mt-2 text-xs">
                     <summary className="cursor-pointer font-semibold">Travail dans la plateforme</summary>
-                    <p className="mt-1 text-muted">Un passage par jour (ou le jour choisi) après son heure, {settings.maxToolCalls} appels d’outils au plus, avec sa skill et ses seuls outils. Il ne lance aucune dépense (plans, voix, rendus) : il vous la liste dans son rapport.</p>
+                    <p className="mt-1 text-muted">{id === "strategist" ? "Un passage par semaine, le jour de sa note" : "Réveillé tout seul quand une partie l’attend"}, {settings.maxToolCalls} appels d’outils au plus, avec sa skill et ses seuls outils.</p>
                     <form action={saveTeamSettingsAction} className="mt-2 grid gap-2">
                       <input type="hidden" name="agent" value={id} />
                       <label className="grid gap-1">Mode
@@ -110,15 +112,17 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                           {TEAM_MODES.map((m) => <option key={m} value={m}>{TEAM_MODE_LABEL[m]}</option>)}
                         </select>
                       </label>
-                      <label className="grid gap-1">Heure du passage (UTC)
+                      {id === "strategist" ? <>
+                      <label className="grid gap-1">Heure de sa note (UTC)
                         <input type="number" name="hourUtc" min={0} max={23} defaultValue={settings.hourUtc} className="w-24 rounded-lg border border-line px-2 py-1.5" />
                       </label>
                       <label className="grid gap-1">Jour
                         <select key={String(settings.weekday ?? "")} name="weekday" defaultValue={settings.weekday ?? ""} className="rounded-lg border border-line px-2 py-1.5">
-                          <option value="">Tous les jours</option>
+                          <option value="">Le jeudi, avant le plan du vendredi (conseillé)</option>
                           {WEEKDAY_LABEL.map((d, i) => <option key={d} value={i}>Le {d} seulement</option>)}
                         </select>
                       </label>
+                      </> : <><input type="hidden" name="hourUtc" value={settings.hourUtc} /><input type="hidden" name="weekday" value={settings.weekday ?? ""} /></>}
                       {id === "seo-blogger" && (
                         <label className="flex items-center gap-2"><input type="checkbox" name="paidImages" defaultChecked={settings.paidImages} />Il peut générer l’image d’un article (MiniMax, facturée), une par passage au plus</label>
                       )}
@@ -190,8 +194,6 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
       </ul>
 
       <PilotSection />
-
-      <ChainsSection />
 
       <section className="mt-6 rounded-xl border border-line bg-white p-4 text-sm">
         <h2 className="font-bold">Installer un agent dans Claude</h2>

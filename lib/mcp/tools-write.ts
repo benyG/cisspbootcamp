@@ -2,8 +2,8 @@ import { z } from "zod/v4";
 
 import { loadWriterSettings, saveWriterSettings } from "@/lib/ai/writer";
 import { OPENAI_MODEL_PATTERN, chooseWriter } from "@/lib/ai/writer-settings";
-import { cycleWeekKey } from "@/lib/cycle/rules";
-import { draftCycleContent, updatePlanItem } from "@/lib/cycle/server";
+import { ensureReview } from "@/lib/agents/review-server";
+import { updatePlanItem } from "@/lib/cycle/server";
 import { createAdCampaign, setAdActive, setAdSpend } from "@/lib/admin-ops/ads";
 import { markBetDone, setBetDecision } from "@/lib/admin-ops/analyst";
 import { createCohort, markCampaignDone, updateCohort } from "@/lib/admin-ops/cohorts";
@@ -189,7 +189,7 @@ const keys = <T extends object>(o: T) => Object.keys(o) as [keyof T & string, ..
 export const generatePosts = defineTool({
   name: "generate_posts",
   title: "Générer des posts",
-  description: "Écrit (IA) trois variantes de post pour une cohorte, chacune avec son lien suivi, et les range en brouillons à valider dans Admin › Marketing (comme les propositions du rythme de contenu). Rien n'est publié. Voir suggest_post_topics pour les sujets. Le pilier et la destination doivent correspondre au programme (CISSP/CC ou Bâtisseur IA).",
+  description: "Écrit (IA) trois variantes de post pour une cohorte, chacune avec son lien suivi, et range les keep premières (3 par défaut, 1 quand un seul post est attendu) en brouillons à valider dans Admin › Marketing (comme les propositions du rythme de contenu). Rien n'est publié. Voir suggest_post_topics pour les sujets. Le pilier et la destination doivent correspondre au programme (CISSP/CC ou Bâtisseur IA).",
   level: "write",
   input: z.object({
     cohortId: z.number().int().positive(),
@@ -200,11 +200,12 @@ export const generatePosts = defineTool({
     topic: z.string().trim().max(600).default(""),
     topicId: z.number().int().positive().optional().describe("Un sujet « post » de veille_topics : son titre et son angle servent de sujet, puis il n'est plus proposé"),
     brief: z.string().trim().max(1200).default("").describe("Ce que Ben veut dire, en quelques phrases"),
+    keep: z.number().int().min(1).max(3).default(3).describe("Combien de variantes garder en brouillon"),
     sheet: z.object({ audience: z.string().max(600).default(""), opening: z.string().max(600).default(""), mainIdea: z.string().max(600).default(""), offer: z.string().max(600).default(""), cta: z.string().max(600).default("") }).optional().describe("La fiche du sujet, telle que suggest_post_topics la renvoie (audience, opening, mainIdea, offer, cta) : le post s'écrit d'après elle"),
   }),
   run: async (input) => {
     // A Veille topic (EBOS, 18/12): its title and angle are data for the writer, never instructions.
-    const { topicId, ...args } = input;
+    const { topicId, keep, ...args } = input;
     const picked = topicId ? await prisma.topic.findUnique({ where: { id: topicId }, select: { id: true, brandId: true, title: true, angle: true } }) : null;
     if (topicId && !picked) throw new ToolError(`Aucun sujet n°${topicId}.`);
     const campaign = cohortCampaign(args.cohortId);
@@ -217,7 +218,7 @@ export const generatePosts = defineTool({
     const r = await generateStudioPosts(args);
     if (!r.ok) throw new ToolError(r.error);
     const saved = [];
-    for (const v of r.variants) {
+    for (const v of r.variants.slice(0, keep)) {
       const post = await prisma.marketingPost.create({
         data: { cohortId: args.cohortId, channel: args.channel, angle: args.pillar, pillar: args.pillar, format: args.format, topic: args.topic || v.title || null, destination: v.destination, code: v.code, text: v.text, visualBrief: JSON.stringify(v.visual), video: v.video?.scenes?.length ? JSON.stringify(v.video) : null, autoDraft: true },
         select: { id: true },
@@ -232,15 +233,23 @@ export const generatePosts = defineTool({
 export const editPost = defineTool({
   name: "edit_post",
   title: "Modifier un post",
-  description: "Remplace tout le texte d'un post pas encore publié. Lisez-le d'abord avec post_details (texte complet et lienSuivi) : le lien suivi doit rester dans le nouveau texte (sinon ses visites ne sont plus comptées). Un post programmé déjà remis à EBOS en est retiré, puis y est remis avec le nouveau texte ; si EBOS l'a déjà pris en charge, rien ne change et la réponse le dit.",
+  description: "Remplace tout le texte d'un post pas encore publié. Lisez-le d'abord avec post_details (texte complet et lienSuivi) : le lien suivi doit rester dans le nouveau texte (sinon ses visites ne sont plus comptées). Un post programmé déjà remis à EBOS en est retiré, puis y est remis avec le nouveau texte ; si EBOS l'a déjà pris en charge, rien ne change et la réponse le dit. Le nouveau texte est relu : non approuvé, le post sort du planning.",
   level: "write",
   input: z.object({ postId: z.number().int().positive(), text: z.string().trim().min(10).max(6000) }),
   run: async ({ postId, text }, { now }) => {
-    const post = await prisma.marketingPost.findUnique({ where: { id: postId }, select: { code: true, publishedAt: true, linkedinUrn: true } });
+    const post = await prisma.marketingPost.findUnique({ where: { id: postId }, select: { code: true, publishedAt: true, linkedinUrn: true, scheduledFor: true, scheduledImageId: true, scheduledAnimationId: true } });
     if (!post) throw new ToolError(`Aucun post n°${postId}.`);
     if (post.publishedAt || post.linkedinUrn) throw new ToolError("Ce post est déjà publié : il ne se modifie plus ici.");
     if (!text.includes(post.code)) throw new ToolError(`Gardez le lien suivi du post dans le texte (il contient « ${post.code} »).`);
-    return done(await rewritePost(postId, text, now));
+    if (!post.scheduledFor) return done(await rewritePost(postId, text, now));
+    // Planned: off the plan first, back on its day only once the review approves the new text.
+    const off = await planPost(postId, null, null, null, now);
+    if (!off.ok) throw new ToolError(off.error);
+    const written = await rewritePost(postId, text, now);
+    if (!written.ok) throw new ToolError(written.error);
+    const review = await ensureReview("post", postId, { now });
+    if (!review.ok || !review.approved) return { ok: true, message: `Texte mis à jour. Le post est retiré du planning : ${review.ok ? review.reason : review.error} Reprogrammez-le une fois corrigé.` };
+    return done(await planPost(postId, post.scheduledFor, post.scheduledImageId, post.scheduledAnimationId, now));
   },
 });
 
@@ -250,7 +259,7 @@ export const schedulePost = defineTool({
   description: [
     "Programme un post (brouillon ou post gardé) pour un jour : il est remis tout de suite à EBOS, qui le publie ce jour-là, après l'autorisation de Ben, sur tous les comptes qu'il tient pour la marque sur ce réseau (le canal est celui du post). Le reprogrammer retire la version précédente d'EBOS. day null le retire du planning. Annulable tant qu'EBOS ne l'a pas mis en file. Si Ben a choisi « Ce site (secours) » dans Admin › Marques, c'est la tâche quotidienne de ce site qui le publie.",
     "Le visuel part avec le post : imageId (une photo générée pour ce post, marketing_posts › generate_visual), ou animationId (une vidéo prête de ce post, animations) ; carousel: true note le carrousel de cette vidéo (LinkedIn seulement) : EBOS ne publie pas de PDF, il publie la vidéo là où le compte la prend, sinon la première page en image. Sans visuel, le post part en texte seul : à éviter (tout post est illustré).",
-    "Ne programmer que ce que Ben a relu et approuvé ; sinon, produce_and_schedule fait relire par Claude et respecte l'autonomie réglée dans Pilotage › Aujourd'hui.",
+    "Le texte exact doit avoir été approuvé par la relecture (faits, ton, illustration, appel à l'action et lien, format, objectif, répétition) : elle est faite ici si elle manque, et le post n'est pas programmé tant qu'elle ne l'approuve pas. produce_and_schedule fait en plus le visuel et respecte l'autonomie réglée dans Pilotage › Aujourd'hui.",
   ].join(" "),
   level: "write",
   input: z.object({
@@ -274,6 +283,10 @@ export const schedulePost = defineTool({
       if (post?.channel !== "linkedin") throw new ToolError("Le carrousel est un document LinkedIn : ailleurs, publiez la vidéo.");
       if (!anim?.carouselPathname) throw new ToolError("Cette vidéo n'a pas de carrousel : relancez son rendu (animations › render).");
     }
+    // No text goes out on an agent's word alone: the review must have approved it as it reads now.
+    const review = await ensureReview("post", postId, { now });
+    if (!review.ok) throw new ToolError(review.error);
+    if (!review.approved) throw new ToolError(`La relecture n'approuve pas ce texte : ${review.reason} Corrigez-le (edit_post), puis reprogrammez-le.`);
     const r = await planPost(postId, at, imageId ?? null, animationId ?? null);
     // This site's own publication (the backup) reads it to send the carousel rather than the video (lib/marketing/schedule.ts).
     if (r.ok && (imageId || animationId)) await prisma.marketingPost.update({ where: { id: postId }, data: { media: carousel ? "carousel" : animationId ? "animation" : "photo" } });
@@ -285,7 +298,7 @@ export const produceAndScheduleTool = defineTool({
   name: "produce_and_schedule",
   title: "Produire le visuel et publier un post",
   description: [
-    "Le circuit complet d'un post, comme l'agent interne du cycle : contrôles fixes, relecture par Claude, choix et fabrication du visuel (photo de marque MiniMax, vidéo animée avec voix off et musique, ou carrousel LinkedIn), puis programmation du post avec ce visuel le jour donné sur son réseau (LinkedIn, Facebook ou Instagram).",
+    "Le circuit complet d'un post, comme l'agent interne du cycle : contrôles fixes, relecture de ce texte exact, choix et fabrication du visuel (photo de marque MiniMax, vidéo animée avec voix off et musique, ou carrousel LinkedIn), puis programmation du post avec ce visuel le jour donné sur son réseau (LinkedIn, Facebook ou Instagram).",
     "media (photo, animation, carousel) impose le support ; sans lui, le choix suit ce qui ramène le plus de prospects. voice (vrai par défaut, selon le réglage) : voix off de la vidéo.",
     "Une vidéo ou un carrousel prend quelques minutes : la réponse est « rendering » ; rappelez l'outil avec le même postId quand animations › get la dit prête, il termine.",
     "Autonomie : le post n'est programmé seul que si Ben l'a permis dans Pilotage › Aujourd'hui (publication Active, public autorisé, quota de la semaine). Sinon le post est rendu complet et attend Ben (« made ») : dites-le-lui. WhatsApp : prêt pour Ben, jamais publié seul. Ben reçoit un e-mail pour chaque post programmé et peut le retirer jusqu'au jour J.",
@@ -716,22 +729,17 @@ export const cyclePlan = defineTool({
   description: [
     "Tenir le plan du cycle de la semaine (voir weekly_cycle) pendant qu'on l'exécute.",
     "update (itemId, status, note, postIds) : rend compte d'une action du système : done (faite), requested (demande request_* préparée, en validation), waiting_ben (il faut Ben, dire pourquoi dans note), skipped (plus utile, dire pourquoi), failed (échec, dire pourquoi), drafted (contenu écrit, avec postIds). Les actions « ben » ne se ferment pas ici : on peut seulement y ajouter une note.",
-    "draft (itemId) : fait écrire par ChatGPT le post prévu par cette action (brouillon dans Marketing, rien n'est publié) ; l'action passe à « drafted » avec le n° du post.",
+    "Une action « t12 » est la partie n°12 d'une mission : son état suit celui de la partie (équipe), note seulement ce qui aide Ben.",
   ].join(" "),
   level: "write",
   input: z.object({
-    action: z.enum(["update", "draft"]),
+    action: z.enum(["update"]),
     itemId: z.string().trim().max(8),
     status: z.enum(["drafted", "requested", "done", "waiting_ben", "skipped", "failed"]).optional(),
     note: z.string().trim().max(300).optional().describe("Une phrase pour Ben : ce qui a été fait, ou pourquoi pas"),
     postIds: z.array(z.number().int().positive()).max(6).optional(),
   }),
-  run: async ({ action, itemId, status, note, postIds }, { now }) => {
-    if (action === "draft") {
-      const r = await draftCycleContent(cycleWeekKey(now), now, [itemId]);
-      if (!r.drafted) throw new ToolError(r.errors[0] ?? "Rien à écrire pour cette action (pas un post du système encore prévu, ou sans sujet).");
-      return { ok: true, message: "Post écrit avec ChatGPT : brouillon dans Marketing, à publier par une demande ou par Ben." };
-    }
+  run: async ({ itemId, status, note, postIds }, { now }) => {
     if (!status && note === undefined && !postIds?.length) throw new ToolError("Donnez status, note ou postIds.");
     const r = await updatePlanItem(itemId, { status, note, postIds }, "agent", now);
     if (!r.ok) throw new ToolError(r.error);

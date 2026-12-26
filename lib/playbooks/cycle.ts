@@ -11,6 +11,7 @@ import { leadsUnderPressure } from "@/lib/guardrails-server";
 import { HOT_MAX_DAYS, HOT_MIN_DAYS, LAST_CALL_LOOKBACK_DAYS, MAX_PROSPECT_EMAILS_PER_RUN, OPENING_LOOKBACK_DAYS, WRAPUP_AFTER_DAYS, lastCallDue, mayContact, openingDue, programOfReadiness } from "@/lib/playbooks/rules";
 import type { Step } from "@/lib/playbooks/server";
 import { admissionDeadline, resumeUrl } from "@/lib/playbooks/server";
+import { sentOrHeld } from "@/lib/restart";
 import { PROGRAMS, type ProgramCode } from "@/lib/programs";
 
 /**
@@ -60,7 +61,7 @@ export async function prospectsFor(program: string, since: Date, cohortId: numbe
   if (!candidates.length) return [];
   const ids = candidates.map((l) => l.id);
   const [done, pressured] = await Promise.all([
-    prisma.actionLog.findMany({ where: { type, leadId: { in: ids } }, select: { leadId: true, payload: true } }),
+    prisma.actionLog.findMany({ where: { type: sentOrHeld(type), leadId: { in: ids } }, select: { leadId: true, payload: true } }),
     leadsUnderPressure(ids, now),
   ]);
   const reached = new Set(done.filter((d) => (d.payload as { cohortId?: number } | null)?.cohortId === cohortId || type === "playbook_hot").map((d) => d.leadId));

@@ -1,25 +1,23 @@
 import type { Prisma } from "@prisma/client";
 
+import { ensureReview } from "@/lib/agents/review-server";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { automationRuns } from "@/lib/guardrails";
 import { loadGuardrails } from "@/lib/guardrails-server";
-import { linkedinStatus } from "@/lib/linkedin";
 import { CHANNELS, type Channel } from "@/lib/marketing/plan";
 import { planPost } from "@/lib/marketing/schedule";
-import { reviewRequest } from "@/lib/mcp/validator";
 import { sendEmail } from "@/lib/messaging/email";
-import { metaStatus } from "@/lib/meta";
 
 import { type AutoMedia, MEDIA_WORD } from "./media";
 import { AUTO_PUBLISH_CHANNELS, type AutoReview, screenPost } from "./publish";
-import { loadPublishSettings, pickVisual } from "./publish-server";
+import { connectedChannels, loadPublishSettings, pickVisual } from "./publish-server";
 
 /**
  * One post, from its text to its publication, for an agent (MCP
  * produce_and_schedule, 10/12): the same circuit as the autonomous
- * publication of the weekly cycle. The fixed checks, then Claude's
- * reading; the visual (photo, video with voice-over and music, or
+ * publication of the weekly cycle. The fixed checks, then the
+ * review of that exact text; the visual (photo, video with voice-over and music, or
  * carousel) chosen and made; then the post is scheduled with it.
  *
  * Scheduling alone happens only within the autonomy Ben set in the control
@@ -67,19 +65,15 @@ export async function produceAndSchedule(input: ProduceInput, now = new Date()):
     : null;
   const mayPublish = why === null;
 
-  // Fixed checks, then Claude's reading, before anything is spent on the visual.
+  // Fixed checks, then the review of the text, before anything is spent on the visual.
   const stops = screenPost(post.text, audience);
   if (stops.length) return { ok: false, error: `À relire par Ben : ${stops.join(" ")}` };
-  const earlier = post.autoReview as AutoReview | null;
-  let reason = earlier?.decision === "producing" ? earlier.reason : "";
-  if (mayPublish && !reason) {
-    const review = await reviewRequest({
-      kindLabel: auto ? `Publication ${channelLabel} par un agent` : "Post WhatsApp préparé pour Ben",
-      summary: `${auto ? `Publier sur ${channelLabel}` : `Préparer pour ${channelLabel}`} le ${dayFmt.format(input.day)}, sans relecture de Ben, ce post écrit pour ${audience === "ia" ? "le Bâtisseur IA (Ben n'est jamais nommé)" : "les bootcamps CISSP et CC de Ben"}, à la demande de l'agent ${input.clientName}.`,
-      payload: { texte: post.text, jour: input.day.toISOString().slice(0, 10), public: audience, canal: post.channel },
-      clientName: input.clientName,
-    });
-    if (review.decision !== "approve") return { ok: false, error: `Claude ne valide pas cette publication : ${review.reason} Le post attend Ben.` };
+  let reason = "";
+  if (mayPublish) {
+    // Free when this exact text was already approved (the team's circuit).
+    const review = await ensureReview("post", post.id, { now });
+    if (!review.ok) return { ok: false, error: review.error };
+    if (!review.approved) return { ok: false, error: `La relecture n'approuve pas ce texte : ${review.reason}` };
     reason = review.reason;
   }
 
@@ -105,8 +99,7 @@ export async function produceAndSchedule(input: ProduceInput, now = new Date()):
     await prisma.marketingPost.update({ where: { id: post.id }, data: { autoReview: review("ready") } });
     return { ok: true, state: "ready", media, ...chosen, message: `${channelLabel} n'a pas de publication automatique : le post complet, avec ${MEDIA_WORD[media]}, est prêt pour Ben dans Marketing.` };
   }
-  const [li, meta] = await Promise.all([linkedinStatus(now), metaStatus()]);
-  const up = post.channel === "linkedin" ? li.state === "connected" : post.channel === "facebook" ? meta.state === "connected" : meta.state === "connected" && Boolean(meta.instagram);
+  const up = (await connectedChannels(now))[post.channel];
   if (!up) return { ok: true, state: "made", media, ...chosen, message: `Post complet, avec ${MEDIA_WORD[media]}, mais ${channelLabel} n'est pas connecté : rien n'est programmé.` };
 
   const planned = await planPost(post.id, input.day, "imageId" in chosen ? chosen.imageId : null, "animationId" in chosen ? chosen.animationId : null);
@@ -117,7 +110,7 @@ export async function produceAndSchedule(input: ProduceInput, now = new Date()):
   await sendEmail({
     to: env.ADMIN_EMAIL,
     subject: `Post programmé par un agent : ${channelLabel}, ${dayFmt.format(input.day)}`,
-    text: ["Bonjour Ben,", "", `L'agent ${input.clientName} a programmé ce post pour ${dayFmt.format(input.day)} sur ${channelLabel}, avec ${MEDIA_WORD[media]}. Claude l'a relu : ${reason}`, "", `« ${post.text.split("\n")[0]!.slice(0, 160)} »`, "", `Pour le retirer avant son jour : ${base}/admin/marketing (« Déprogrammer »).`].join("\n"),
+    text: ["Bonjour Ben,", "", `L'agent ${input.clientName} a programmé ce post pour ${dayFmt.format(input.day)} sur ${channelLabel}, avec ${MEDIA_WORD[media]}. Relecture : ${reason}`, "", `« ${post.text.split("\n")[0]!.slice(0, 160)} »`, "", `Pour le retirer avant son jour : ${base}/admin/marketing (« Déprogrammer »).`].join("\n"),
   }).catch(() => undefined);
-  return { ok: true, state: "scheduled", media, ...chosen, message: `Programmé pour ${dayFmt.format(input.day)} sur ${channelLabel}, avec ${MEDIA_WORD[media]} (relu par Claude : ${reason}).` };
+  return { ok: true, state: "scheduled", media, ...chosen, message: `Programmé pour ${dayFmt.format(input.day)} sur ${channelLabel}, avec ${MEDIA_WORD[media]} (relu : ${reason}).` };
 }

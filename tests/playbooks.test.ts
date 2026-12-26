@@ -74,6 +74,9 @@ const reg = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+/** This playbook's own line (sent, or held back after a general stop), not the pressure cap's list. */
+const isOwn = (type: unknown) => JSON.stringify(type) === JSON.stringify({ in: ["playbook_unfinished", "playbook_unfinished_held"] });
+
 describe("Inscription non finalisée", () => {
   beforeEach(() => { vi.clearAllMocks(); db.actionLog.findMany.mockResolvedValue([]); });
 
@@ -100,10 +103,10 @@ describe("Inscription non finalisée", () => {
 
   it("skips: already e-mailed, too soon, under pressure, admissions closed, already paid", async () => {
     db.registration.findMany.mockResolvedValue([reg()]);
-    db.actionLog.findMany.mockImplementation(async (args: { where: { type: unknown } }) => (args.where.type === "playbook_unfinished" ? [{ leadId: 5, payload: { cohortId: 3 } }] : []));
+    db.actionLog.findMany.mockImplementation(async (args: { where: { type: unknown } }) => (isOwn(args.where.type) ? [{ leadId: 5, payload: { cohortId: 3 } }] : []));
     expect(await planUnfinished(now)).toEqual([]);
 
-    db.actionLog.findMany.mockImplementation(async (args: { where: { type: unknown } }) => (args.where.type === "playbook_unfinished" ? [] : [{ leadId: 5, createdAt: ago(1) }, { leadId: 5, createdAt: ago(3) }]));
+    db.actionLog.findMany.mockImplementation(async (args: { where: { type: unknown } }) => (isOwn(args.where.type) ? [] : [{ leadId: 5, createdAt: ago(1) }, { leadId: 5, createdAt: ago(3) }]));
     expect(await planUnfinished(now)).toEqual([]);
 
     db.actionLog.findMany.mockResolvedValue([]);

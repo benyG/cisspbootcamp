@@ -5,13 +5,15 @@ import { env } from "@/lib/env";
 import { automationRuns } from "@/lib/guardrails";
 import { loadGuardrails } from "@/lib/guardrails-server";
 
+import { dayBudgetGate } from "@/lib/agents/team-server";
 import { effectiveSkill } from "@/lib/agents/skill-store-server";
 import { skillInstructions } from "@/lib/agents/skills";
+import { chainState, coordinatorBrief } from "@/lib/agents/submissions-server";
 
 import { type PilotAction, runPilotAgent } from "./agent";
 import { acquireLease, markOnce, releaseLease } from "@/lib/leases";
 
-import { PILOT_KEY, PILOT_MODE_LABEL, PILOT_STALE_MINUTES, type PilotSettings, pilotPlan, resolvePilot } from "./rules";
+import { PILOT_KEY, PILOT_MODE_LABEL, PILOT_SERVICE_TOOL_CALLS, PILOT_STALE_MINUTES, type PilotSettings, pilotPlan, resolvePilot } from "./rules";
 
 /** Ben's pilot settings; « Arrêté » when nothing is stored or the database is unreachable. */
 export async function loadPilot(): Promise<PilotSettings> {
@@ -52,9 +54,12 @@ export function resumeBrief(previous: { error: string | null; actions: PilotActi
  * A lease keeps runs from overlapping and a once-only mark per day keeps
  * two ticks from both starting the day's run. The report goes to Ben by
  * e-mail and stays on the Pilote page; a run cut by a ceiling is reported
- * as incomplete.
+ * as such. « wake » (26/12) is a run asked by the chain, beside the day's own
+ * (lib/agents/wake-server.ts, which counts the runs of the day and the
+ * budget): a mission to split, a part to decide; no e-mail for those, the
+ * board shows them.
  */
-export async function runPilot(opts: { now?: Date; trigger?: "cron" | "admin"; force?: boolean } = {}): Promise<{ outcome: RunOutcome; runId?: number }> {
+export async function runPilot(opts: { now?: Date; trigger?: "cron" | "admin" | "wake"; force?: boolean } = {}): Promise<{ outcome: RunOutcome; runId?: number }> {
   const now = opts.now ?? new Date();
   const [settings, guardrails] = await Promise.all([loadPilot(), loadGuardrails()]);
   if (settings.mode === "off") return { outcome: "off" };
@@ -64,7 +69,7 @@ export async function runPilot(opts: { now?: Date; trigger?: "cron" | "admin"; f
   await prisma.pilotRun.updateMany({ where: { status: "running", startedAt: { lt: new Date(now.getTime() - PILOT_STALE_MINUTES * 60_000) } }, data: { status: "failed", error: "Interrompu (délai dépassé).", finishedAt: now } });
   const day = now.toISOString().slice(0, 10);
   const today = await prisma.pilotRun.findMany({ where: { startedAt: { gte: new Date(`${day}T00:00:00Z`) } }, orderBy: { startedAt: "asc" }, select: { id: true, trigger: true, status: true, actions: true, error: true } });
-  const plan = pilotPlan(now, today.map((r) => ({ trigger: r.trigger, status: r.status, actions: Array.isArray(r.actions) ? r.actions.length : 0 })), opts.force, settings.maxToolCalls);
+  const plan = opts.trigger === "wake" ? wakePlan(today, settings.maxToolCalls) : pilotPlan(now, today.filter((r) => r.trigger !== "wake" || r.status === "running").map((r) => ({ trigger: r.trigger, status: r.status, actions: Array.isArray(r.actions) ? r.actions.length : 0 })), opts.force, settings.maxToolCalls);
   if (plan.kind === "none") return { outcome: plan.reason === "running" ? "running" : "not_due" };
 
   const holder = `${plan.kind}:${now.getTime()}:${Math.random().toString(36).slice(2, 8)}`;
@@ -72,7 +77,7 @@ export async function runPilot(opts: { now?: Date; trigger?: "cron" | "admin"; f
   if (!lease.ok) return { outcome: "running" };
   try {
     // The day's run and its single resume start once, even if two ticks got here together.
-    if (plan.kind !== "admin" && !(await markOnce(`pilot:${day}:${plan.kind}`, { at: now.toISOString(), holder }))) return { outcome: "not_due" };
+    if (plan.kind !== "admin" && plan.kind !== "wake" && !(await markOnce(`pilot:${day}:${plan.kind}`, { at: now.toISOString(), holder }))) return { outcome: "not_due" };
     const previous = plan.kind === "resume" ? today[today.length - 1] : undefined;
     const resume = previous ? resumeBrief({ error: previous.error, actions: (previous.actions as unknown as PilotAction[]) ?? [] }) : undefined;
     return await execute(settings, plan.kind === "new" ? "cron" : plan.kind, plan.maxToolCalls, now, resume);
@@ -81,9 +86,14 @@ export async function runPilot(opts: { now?: Date; trigger?: "cron" | "admin"; f
   }
 }
 
-async function execute(settings: PilotSettings, trigger: "cron" | "resume" | "admin", maxToolCalls: number, now: Date, resume?: string): Promise<{ outcome: RunOutcome; runId: number }> {
+const wakePlan = (today: Array<{ status: string }>, cap: number) => (today.at(-1)?.status === "running" ? { kind: "none" as const, reason: "running" } : { kind: "wake" as const, maxToolCalls: cap });
+
+async function execute(settings: PilotSettings, trigger: "cron" | "resume" | "admin" | "wake", calls: number, now: Date, resume?: string): Promise<{ outcome: RunOutcome; runId: number }> {
   const run = await prisma.pilotRun.create({ data: { mode: settings.mode, trigger, startedAt: now } });
   const actions: PilotAction[] = [];
+  // Its board, given with the first message; with nothing on it, the day is the service alone: a short run.
+  const [state, context] = await Promise.all([chainState().catch(() => null), coordinatorBrief(now).catch(() => "TON TABLEAU n'a pas pu être lu : commence par team_board.")]);
+  const maxToolCalls = state && !state.missions.length && !state.subs.length ? Math.min(calls, PILOT_SERVICE_TOOL_CALLS) : calls;
   // The Dispatcher's skill (imported by Ben, or the repository's): the pilot's instructions.
   const skill = await effectiveSkill("dispatcher");
   const result = await runPilotAgent({
@@ -93,6 +103,9 @@ async function execute(settings: PilotSettings, trigger: "cron" | "resume" | "ad
     now,
     maxToolCalls,
     resume,
+    context,
+    // Ben's own click is not held by the day's budget; the month's always is.
+    ...(trigger === "admin" ? {} : { gate: () => dayBudgetGate() }),
     onAction: async (a) => {
       actions.push(a);
       // The journal is the checkpoint: a resume reads what this run already did.
@@ -109,17 +122,18 @@ async function execute(settings: PilotSettings, trigger: "cron" | "resume" | "ad
   });
   await prisma.actionLog.create({ data: { type: "pilot_run", payload: { runId: run.id, mode: settings.mode, trigger, status: result.status, actions: result.actions.length, skill: { origin: skill.origin, sha256: skill.sha256.slice(0, 12) } } } }).catch(() => undefined);
 
+  if (trigger === "wake") return { outcome: result.status, runId: run.id };
   const link = `${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/admin/equipe#pilote`;
   const incomplete = result.status !== "done";
   const { sendEmail } = await import("@/lib/messaging/email");
   await sendEmail({
     to: env.ADMIN_EMAIL,
-    subject: `Pilote automatique (${PILOT_MODE_LABEL[settings.mode].toLowerCase()}) · ${trigger === "resume" ? "reprise · " : ""}${incomplete ? "passage incomplet" : "rapport du jour"}`,
+    subject: `Pilote automatique (${PILOT_MODE_LABEL[settings.mode].toLowerCase()}) · ${trigger === "resume" ? "reprise · " : ""}${result.status === "failed" ? "passage interrompu" : incomplete ? "la suite reprend demain" : "rapport du jour"}`,
     text: [
       "Bonjour Ben,",
       "",
       // A cut run says so before its report, even when the report reads as finished.
-      ...(incomplete && result.report ? [`Passage incomplet : ${result.error ?? "arrêté avant la fin"}. Le plan n'est pas terminé.`, ""] : []),
+      ...(incomplete && result.report ? [`${(result.error ?? "Arrêté avant la fin.").replace(/\.?$/, ".")} Ce qui reste attend au tableau et reprend au prochain passage.`, ""] : []),
       result.report || `Le passage n'a pas pu se terminer : ${result.error ?? "raison inconnue"}.`,
       "",
       `${result.actions.length} action(s) d'outil sur ${maxToolCalls} au plus, dont ${result.actions.filter((a) => !a.ok).length} en échec. Le détail et les réglages : ${link}`,

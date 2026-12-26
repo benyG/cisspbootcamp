@@ -33,12 +33,10 @@ describe("one autonomy setting per domain (audit, 10/12)", () => {
     expect((await loadGuardrails()).off).toEqual(["content"]);
   });
 
-  it("turning the adjustments on turns the cycle's switch back on; turning them off leaves the cycle running", async () => {
+  it("the week's plan is one domain, with its own switch", async () => {
     await setDomainLevel("content", "off");
     expect((await loadGuardrails()).off).toEqual(["cycle"]);
-    await setDomainLevel("adjust", "propose");
-    expect((await loadGuardrails()).off).toEqual([]);
-    await setDomainLevel("adjust", "off");
+    await setDomainLevel("content", "on");
     expect((await loadGuardrails()).off).toEqual([]);
   });
 

@@ -1,3 +1,4 @@
+import { heldType } from "@/lib/restart";
 import { Bot, ClipboardCheck, FileText, FlaskConical, History, UserCheck } from "lucide-react";
 import Link from "next/link";
 import { SubmitButton } from "@/components/admin/SubmitButton";
@@ -39,7 +40,7 @@ const LOG: Record<string, string> = {
   followup_sent: "Relance envoyée", followup_postponed: "Relance reportée", invited_to_book: "Invité à réserver",
   registration_started: "Inscription commencée", registration_manual_opened: "Inscription manuelle ouverte", registered_by_admin: "Inscrit directement par Ben", moved_to_cohort: "Déplacé vers une autre cohorte", payment_confirmed: "Paiement confirmé", payment_confirmed_manually: "Paiement confirmé à la main", payment_amount_mismatch: "Montant inattendu",
   unsubscribed: "Désinscrit", marked_lost: "Marqué perdu",
-  after_call_email: "Lien de paiement envoyé après l'appel", result_reminder: "Rappel J+1 envoyé", onboarding_sent: "Documents de préparation envoyés", onboarding_failed: "Documents de préparation : e-mail non parti",
+  after_call_email: "Lien de paiement envoyé après l'appel", result_reminder: "Rappel J+1 envoyé", ...Object.fromEntries(["result_reminder", "playbook_unfinished", "playbook_opening", "playbook_hot", "playbook_last_call"].map((t) => [heldType(t), "Message non envoyé (dû pendant l’arrêt général)"])), onboarding_sent: "Documents de préparation envoyés", onboarding_failed: "Documents de préparation : e-mail non parti",
   evaluation_sent: "Évaluation envoyée", evaluation_reminded: "Évaluation : relance envoyée", evaluation_completed: "Évaluation terminée",
   service_order_started: "Commande de conseil ouverte", service_paid: "Séance de conseil payée", session_booked: "Séance réservée", session_cancelled: "Séance annulée", session_outcome: "Séance faite / absent", session_booking_reminded: "Lien de réservation renvoyé",
 };

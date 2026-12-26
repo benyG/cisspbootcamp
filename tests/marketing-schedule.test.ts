@@ -171,14 +171,14 @@ describe("content rhythm playbook (lot 7)", () => {
     expect(await planContent(now)).toEqual([]);
   });
 
-  it("stands aside while the cycle drafts the week's posts itself (audit, 10/12)", async () => {
+  it("stands aside while the Copywriter is the writer (audit, 10/12; 26/12)", async () => {
     db.cohort.findMany.mockResolvedValue([cohort()]);
-    db.siteSetting.findUnique.mockImplementation((async ({ where }: { where: { key: string } }) => (where.key === "cycle" ? { value: { mode: "on" } } : null)) as never);
+    db.siteSetting.findUnique.mockImplementation((async ({ where }: { where: { key: string } }) => (where.key === "agent-run:copywriter" ? { value: { mode: "on" } } : null)) as never);
     expect(await planContent(now)).toEqual([]);
     expect(await runContent(now, "on")).toBe("nothing");
     expect(rhythm.generateRhythmDrafts).not.toHaveBeenCalled();
-    // The cycle switched off in the guardrails: the rhythm is back as the fallback.
-    db.siteSetting.findUnique.mockImplementation((async ({ where }: { where: { key: string } }) => (where.key === "cycle" ? { value: { mode: "on" } } : where.key === "guardrails" ? { value: { off: ["cycle"] } } : null)) as never);
+    // The team switched off in the guardrails: the rhythm is back as the fallback.
+    db.siteSetting.findUnique.mockImplementation((async ({ where }: { where: { key: string } }) => (where.key === "agent-run:copywriter" ? { value: { mode: "on" } } : where.key === "guardrails" ? { value: { off: ["team"] } } : null)) as never);
     expect((await planContent(now)).map((s) => s.generate?.cohortId)).toEqual([3]);
     db.siteSetting.findUnique.mockReset();
     db.siteSetting.findUnique.mockResolvedValue(null);
