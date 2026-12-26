@@ -168,7 +168,7 @@ export async function runAutoPublish(now = new Date()): Promise<PublishRun> {
     }
     if (visual.kind === "rendering") {
       producing++;
-      notes.set(item.id, visual.pick.media === "carousel" ? "Carrousel en production (pages écrites par ChatGPT, rendu en quelques minutes) ; le post suivra seul." : `Vidéo en production (storyboard par ChatGPT${settings.voice ? ", voix off" : ""}, musique ; le rendu prend quelques minutes) ; le post suivra seul.`);
+      notes.set(item.id, visual.pick.media === "carousel" ? "Carrousel en production (pages écrites et dessinées par Claude, rendu en quelques minutes) ; le post suivra seul." : `Vidéo en production (écrite et dessinée par Claude${settings.voice ? ", voix off" : ""}, musique ; le rendu prend quelques minutes) ; le post suivra seul.`);
       await decide({ decision: "producing", reason: review.reason, at: now.toISOString(), day: day.toISOString().slice(0, 10), media: visual.pick.media, mediaWhy: visual.pick.why, test: visual.pick.test, animationId: visual.animationId });
       continue;
     }
@@ -216,8 +216,8 @@ export type Visual =
  * The visual a post goes out with (lot 5b, lot 6): the one Ben already
  * made if any; otherwise the plan's editorial choice, or the medium that
  * brings more prospects, or the week's test. A photo is drawn at once by
- * MiniMax from the scene ChatGPT described; a video is written as a
- * storyboard by ChatGPT and rendered by the headless browser (a few
+ * MiniMax from the scene ChatGPT described; a video is written
+ * and drawn by Claude, then rendered by the headless browser (a few
  * minutes: « rendering », the next run finishes it). Never text alone.
  */
 export async function pickVisual(postId: number, brief: string, item: Pick<PlanItem, "audience" | "media">, channel: string, index: number, cache: Map<"cert" | "ia", Awaited<ReturnType<typeof mediaRows>>>, opts: { photoOnly?: boolean; voice?: boolean } = {}): Promise<Visual> {

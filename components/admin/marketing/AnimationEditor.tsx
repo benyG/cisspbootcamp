@@ -17,6 +17,7 @@ import { saveSceneStill, sceneThumbnails } from "@/lib/marketing/motion/still";
 import { canExportMp4, exportMp4, uploadMp4 } from "@/lib/marketing/motion/export";
 import type { AnimationView, ClipView } from "@/lib/marketing/motion/server";
 import { PRODUCT_SCENE_LABELS } from "@/lib/marketing/motion/product-scenes";
+import { isFilm } from "@/lib/marketing/motion/film";
 import { CISSP_DOMAINS, CUT_KEYS, CUT_REASONS, type CutReason, FILM_LIMITS, MOTION_FORMATS, SCENE_MAX_SECONDS, SCENE_MIN_SECONDS, TONES, TONE_KEYS, type Tone, type MotionFormat, type Risk, SCENE_TYPES, TRENDS, TREND_LABEL, SHOT_MAX, clipIds, imageIds, type Scene, type AnySceneType, type SceneType, type Storyboard, storyboardSchema, totalSeconds } from "@/lib/marketing/motion/storyboard";
 
 const SCENE_LABEL: Record<AnySceneType, string> = { hook: "Accroche", figure: "Chiffre", list: "Liste", product: "Écran du produit", statement: "Affirmation", steps: "Parcours en étapes", messages: "Messages / notifications", beforeafter: "Avant / après", riskmatrix: "Matrice des risques", chart: "Courbe", compare: "Comparaison", timeline: "Frise", decision: "Arbre de décision", domains: "Roue des 8 domaines (CISSP)", flow: "Flux / circuit", dashboard: "Tableau de bord automatique", inbox: "Boîte de réception qui se vide", shot: "Plan filmé (premier plan)", draft: "Brouillon à valider", cta: "Appel à l'action", free: "Scène libre (dessinée par Claude)", fan: "Cartes d'exercice (autre marque)", graph: "Graphe du scénario (autre marque)", topology: "Topologie (autre marque)", terminal: "Terminal (autre marque)", scoreboard: "Classement (autre marque)", story: "Couche scénario (autre marque)", lesson: "Fiche d'apprentissage (autre marque)", badge: "Badge (autre marque)", levels: "Niveaux (autre marque)", categories: "Catégories (autre marque)", split: "Deux vues (autre marque)", outro: "Clôture (autre marque)" };
@@ -59,6 +60,7 @@ const lines = (v: string) => v.split("\n").map((l) => l.trim()).filter(Boolean);
  */
 export function AnimationEditor({ initial, kit, headless, footage }: { initial: AnimationView; kit: MotionKit; headless: boolean; footage: boolean }) {
   const [animation, setAnimation] = useState(initial);
+  const film = isFilm(animation.storyboard);
   const [title, setTitle] = useState(initial.title);
   const [format, setFormat] = useState<MotionFormat>(initial.format);
   const [music, setMusic] = useState<MusicKey>(initial.storyboard.music ?? "none");
@@ -367,15 +369,16 @@ export function AnimationEditor({ initial, kit, headless, footage }: { initial: 
           ))}
         </ol>
         <div className="flex flex-wrap items-center gap-2">
-          <select id="add-scene" defaultValue="hook" className={`${input} bg-white text-sm`} aria-label="Type de scène à ajouter">
+          {!film && <select id="add-scene" defaultValue="hook" className={`${input} bg-white text-sm`} aria-label="Type de scène à ajouter">
             {(Object.keys(SCENE_TYPES) as SceneType[]).filter((t) => t !== "cta").map((t) => <option key={t} value={t}>{SCENE_LABEL[t]}</option>)}
-          </select>
+          </select>}
           <button type="button" className={ghost} onClick={() => {
-            const type = (document.getElementById("add-scene") as HTMLSelectElement).value as SceneType;
-            setScenes((all) => [...all.slice(0, -1), blank(type), ...all.slice(-1)]);
+            // A video drawn by Claude only takes plans that Claude draws.
+            const plan: Scene = film ? { type: "free", full: true, seconds: 5, text: "Les mots à l’écran", keyword: "", code: "" } : blank((document.getElementById("add-scene") as HTMLSelectElement).value as SceneType);
+            setScenes((all) => [...all.slice(0, -1), plan, ...all.slice(-1)]);
             // The new plan goes before the call to action, which moves down one place (folded or not).
             setFolded((f) => new Set([...f].map((j) => (j === scenes.length - 1 ? j + 1 : j))));
-          }}><Plus className="size-4" aria-hidden />Ajouter une scène</button>
+          }}><Plus className="size-4" aria-hidden />{film ? "Ajouter un plan dessiné par Claude" : "Ajouter une scène"}</button>
           <button type="button" disabled={pending || !dirty} className={primary} onClick={() => run(async () => { await save(); })}><Save className="size-4" aria-hidden />Enregistrer</button>
         </div>
         {!check.success && <p className="rounded bg-amber-50 px-2 py-1 text-sm text-amber-900">À corriger avant d&apos;enregistrer : {check.error.issues.map((x) => `${x.path.length ? `scène ${Number(x.path[1]) + 1}, ` : ""}${x.message}`).slice(0, 3).join(" · ")}</p>}

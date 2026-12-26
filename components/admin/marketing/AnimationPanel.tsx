@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { createPostAnimation, mountTreatment, produceFinalPostVideo, proposePostTreatments } from "@/app/admin/marketing/animations/actions";
+import { isFilm } from "@/lib/marketing/motion/film";
 import { type StoredTreatment, stagingWarnings, treatmentPlans } from "@/lib/marketing/motion/staging";
 import { CUT_REASONS, TONES, totalSeconds } from "@/lib/marketing/motion/storyboard";
 import { MOTION_FORMATS, type MotionFormat } from "@/lib/marketing/motion/storyboard";
@@ -98,14 +99,14 @@ export function AnimationPanel({ postId, defaultFormat, initial, footageAvailabl
                 </li>
               ))}
             </ol>
-            <button type="button" disabled={pending} onClick={() => run(async () => {
+            {!isFilm(t.storyboard) ? <p className="mt-2 rounded bg-slate-50 px-2 py-1.5 text-xs text-muted">Écrit avec l’ancien modèle : il ne se monte plus. « Proposer d’autres mises en scène » en demande de nouvelles à Claude, qui dessine chaque plan.</p> : <button type="button" disabled={pending} onClick={() => run(async () => {
               setError(null);
               const r = await mountTreatment({ postId, index: ti, format });
               if (r.ok) router.push(`/admin/marketing/animations/${r.id}`);
               else setError(r.error);
             })} className="mt-2 inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 font-semibold text-white disabled:opacity-60">
               <Clapperboard className="size-4" aria-hidden />Monter ce découpage
-            </button>
+            </button>}
           </div>
         ))}
       </div>

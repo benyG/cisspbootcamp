@@ -31,7 +31,7 @@ export function WriterPicker({ initial, openaiKey, openaiEnvModel }: { initial: 
       {!openaiKey && <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-1.5 text-sm text-amber-900">La clé OPENAI_API_KEY n’est pas encore ajoutée sur Vercel : tant qu’elle manque, la rédaction refusera de partir.</p>}
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <button type="button" onClick={save} disabled={pending} className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-1.5 text-sm font-semibold">{pending ? "Enregistrement…" : "Enregistrer"}</button>
-        <p className="text-xs text-muted">Toutes les communications (posts, fiches de sujet, relances, animations, brouillons de la semaine) s’écrivent avec ChatGPT. L’analyse stratégique (cycle, analyste, pilote) et la veille restent sur Claude.</p>
+        <p className="text-xs text-muted">Toutes les communications (posts, fiches de sujet, relances, brouillons de la semaine) s’écrivent avec ChatGPT. Les vidéos sont écrites et dessinées par Claude, comme l’analyse stratégique (cycle, analyste, pilote) et la veille.</p>
       </div>
       {note && <p className={"mt-2 rounded-lg px-2.5 py-1.5 text-sm " + (note.ok ? "bg-accent-soft text-accent-ink" : "bg-red-50 text-red-800")}>{note.text}</p>}
     </div>
