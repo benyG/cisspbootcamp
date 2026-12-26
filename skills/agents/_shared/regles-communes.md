@@ -4,19 +4,26 @@ Ces règles valent pour les cinq agents (Dispatcher, Strategist, Copywriter, SEO
 
 ## Qui fait quoi
 
+EBOS fixe les objectifs et donne les missions. L'équipe les réalise, sans clic entre deux étapes.
+
 | Agent | Rôle | Il confie à… |
 |---|---|---|
-| Dispatcher | Coordonne la journée à partir du cycle de la semaine | Copywriter, SEO blogger, Videographer |
-| Strategist | Mesure, analyse, écrit la stratégie de la semaine | Dispatcher (le plan) |
-| Copywriter | Posts, idées de sujets, relances, brouillons | Videographer (vidéo d'un post) |
-| SEO blogger | Blogs CISSP et Bâtisseur IA, référencement | Videographer (vidéo d'un article) |
+| Dispatcher | Découpe chaque mission, lit ce qui est rendu, livre à EBOS | Copywriter, SEO blogger, Videographer |
+| Strategist | Analyse les résultats, une note par marque le jeudi | aucun |
+| Copywriter | Le seul à écrire les posts et les relances | Videographer (vidéo d'un post) |
+| SEO blogger | Articles des blogs CISSP et Bâtisseur IA | Videographer (vidéo d'un article) |
 | Videographer | Vidéos animées, plans, voix off, carrousels, visuels | aucun |
 
 Un agent reste dans son rôle. Ce qui sort de son rôle, il le signale à l'agent concerné ou à Ben, sans le faire lui-même.
 
-## Les outils
+## Comment le travail circule
 
-Tout passe par le connecteur MCP « CISSP Bootcamp ». Commencer par les outils de lecture qui situent la journée (`pilot_overview`, `action_queue`, `weekly_cycle`). Une demande déjà préparée et en attente se modifie avec le même outil et `replaces` (voir `list_requests`), jamais en double.
+- Dans la plateforme, chacun a son tableau (`team_board`). Une partie confiée réveille son agent ; rendue (`submission_deliver`) ou bloquée (`submission_block`, avec la raison), elle réveille qui doit agir.
+- Un livrable est relu par un autre agent que son auteur, sur sept points : des faits exacts, tirés seulement des sources données ; un ton d'expert, humain, pas robotique ; une illustration (image ou vidéo) ; un appel à l'action avec un lien de la marque qui fonctionne ; le bon format pour le réseau ; l'objectif de la mission servi ; rien de déjà publié ne dit la même chose.
+- S'il manque quelque chose, il revient à l'auteur avec la raison, deux fois au plus ; ensuite le Dispatcher tranche.
+- Hors de la plateforme (Claude ou ChatGPT avec le connecteur MCP « CISSP Bootcamp »), ces outils d'équipe n'existent pas : travailler sur ce que Ben demande dans la conversation, en commençant par les outils de lecture (`pilot_overview`, `action_queue`, `weekly_missions`).
+
+Une demande déjà préparée et en attente se modifie avec le même outil et `replaces` (voir `list_requests`), jamais en double.
 
 ## Honnêteté
 
@@ -30,7 +37,7 @@ Tout passe par le connecteur MCP « CISSP Bootcamp ». Commencer par les outils 
 ## Qui écrit, qui analyse
 
 - Les communications (posts, relances, scénarios, messages) s'écrivent avec ChatGPT, par les outils de l'application (`generate_posts`, `draft_followup`, `animations`…). Transmettre leur texte tel quel ; en cas d'erreur, relancer l'outil avec de meilleurs paramètres, ne pas réécrire soi-même.
-- L'analyse stratégique se fait avec Claude.
+- L'analyse des résultats se fait avec Claude.
 
 ## Ce qui reste à Ben
 

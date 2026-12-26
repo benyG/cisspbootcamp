@@ -120,7 +120,7 @@ describe("skills", () => {
       // Every tool named in backquotes exists (actions of a tool, like `animations` get, are words after it).
       for (const m of md.matchAll(/`([a-z][a-z0-9_]+)`/g)) {
         const word = m[1]!;
-        if (word.includes("_") || TOOL_NAMES.has(word)) expect(TOOL_NAMES.has(word) || ["accept_cost", "mission_render", "mission_get", "replaces", "idempotency_key", "brand_kit"].includes(word), `${id}: ${word}`).toBe(true);
+        if (word.includes("_") || TOOL_NAMES.has(word)) expect(TOOL_NAMES.has(word) || TEAM_NAMES.has(word) || ["accept_cost", "mission_render", "mission_get", "replaces", "idempotency_key", "brand_kit"].includes(word), `${id}: ${word}`).toBe(true);
       }
     }
   });

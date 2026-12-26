@@ -10,8 +10,8 @@ import { pack } from "../training/ia-v2/presentations/render.mjs";
 
 /**
  * Internal agents run with their skill (Ben, 15/12, as in CTFFactory): the
- * Dispatcher's skill is the pilot's instructions, word for word what the
- * pilot ran with before; Ben may import another version, read safely.
+ * Dispatcher's skill is the pilot's instructions; Ben may import another
+ * version, read safely.
  */
 const enc = (s: string) => new TextEncoder().encode(s);
 const skillMd = (name: string, body = "Consignes.") => `---\nname: ${name}\ndescription: Une skill de test.\n---\n${body}\n`;
@@ -37,9 +37,10 @@ function deflatedZip(entries: Array<[string, string]>): Uint8Array {
 }
 
 describe("the Dispatcher runs with its skill", () => {
-  it("gives the pilot exactly the instructions it ran with before the skills", () => {
-    const before = readFileSync("tests/fixtures/agents/pilot-mission-2026-12-15.txt", "utf8");
-    expect(skillInstructions(bundledSkill("dispatcher"))).toBe(before);
+  it("gives the pilot the repository's skill, or the one Ben imported", () => {
+    const before = skillInstructions(bundledSkill("dispatcher"));
+    // 26/12: it coordinates the missions of EBOS, and writes nothing itself.
+    for (const said of ["EBOS fixe les objectifs", "submission_assign", "weekly_mission_finish", "ni objectif ni stratégie"]) expect(before).toContain(said);
     expect(pilotInstructions()).toBe(before);
     expect(pilotInstructions("Autres consignes importées.")).toBe("Autres consignes importées.");
     expect(pilotInstructions("   ")).toBe(before);
