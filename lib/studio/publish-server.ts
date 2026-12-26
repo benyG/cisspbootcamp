@@ -266,11 +266,12 @@ export async function syncSpgVideos(now = new Date()): Promise<number> {
  * Nothing is published from here. Done when Ben validates the delivery or
  * the publication of the video, or by his gesture (admin, content_spg_declare).
  */
-export async function declareVideoToSpg(target: Target, now = new Date()): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
+export async function declareVideoToSpg(target: Target, now = new Date(), { ordered = false } = {}): Promise<{ ok: true; message: string; assetRef: string; sha256: string } | { ok: false; error: string }> {
   const client = spgClient();
   if (!client) return { ok: false, error: "La SPG n'est pas activée sur ce déploiement (SPG_URL, SPG_TOKEN)." };
   const brandId = await brandIdOf(target);
-  if (isBuiltinBrand(brandId)) return { ok: false, error: "Vidéo d'une marque de Formations : elle se publie par la validation (Demandes), pas par une déclaration." };
+  // An order is delivered by a declaration whatever its brand.
+  if (!ordered && isBuiltinBrand(brandId)) return { ok: false, error: "Vidéo d'une marque de Formations : elle se publie par la validation (Demandes), pas par une déclaration." };
   const row =
     "longVideoId" in target
       ? await prisma.longVideo.findUnique({ where: { id: target.longVideoId }, select: { title: true, blobPathname: true } })
@@ -295,7 +296,7 @@ export async function declareVideoToSpg(target: Target, now = new Date()): Promi
       view_url: /^https:\/\/[a-z0-9.-]+\/[A-Za-z0-9._/-]*$/.test(view) ? view : null,
     });
     await prisma.actionLog.create({ data: { type: DECLARED, payload: { ...target, brand: brandId, assetRef: declared.asset_ref, sha256: sha, at: now.toISOString() } } }).catch(() => undefined);
-    return { ok: true, message: `Vidéo déclarée à la SPG pour ${brandId} (${declared.asset_ref}) : ce produit peut maintenant la citer dans sa mission de publication.` };
+    return { ok: true, message: `Vidéo déclarée à la SPG pour ${brandId} (${declared.asset_ref}) : ce produit peut maintenant la citer dans sa mission de publication.`, assetRef: videoAssetRef(target), sha256: sha };
   } catch (e) {
     const reason = (e instanceof Error ? e.message : "SPG injoignable.").slice(0, 300);
     await prisma.actionLog.create({ data: { type: DECLARE_FAILED, payload: { ...target, brand: brandId, reason } } }).catch(() => undefined);

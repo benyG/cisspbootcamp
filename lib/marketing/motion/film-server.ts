@@ -13,6 +13,7 @@ import {
   FIGURE_FIX_SCHEMA, FIGURE_FIX_SYSTEM, type FigureFix, type Opening, FRESH_EYE_SCHEMA, FRESH_EYE_SYSTEM, type FreshEye, LOOK_SCHEMA, LOOK_SYSTEM, MATCH_SCHEMA, MATCH_SYSTEM, PHOTO_CHECK_SCHEMA, PHOTO_CHECK_SYSTEM, type RawFilm,
   applyFigureFix, faultsOf, figureFixRequest, figuresNotIn, filmSchema, withOpening, isFilm, withPaidClips, filmFromRaw, filmRules, reviewOf, strangeFigures, tellsFigure, viewerScript,
 } from "./film";
+import { inBrandWords } from "@/lib/studio/brand-rules";
 import { type ChapterPlan, PLAN_JSON_SCHEMA, PLAN_SYSTEM, writtenPlan } from "./long";
 import { type OpeningKey, freshOpenings, sharedOpenings } from "./openings";
 import { CHAPTER_MAX_SECONDS, MAX_TOTAL_SECONDS, type MotionFormat, type Storyboard, totalSeconds } from "./storyboard";
@@ -160,7 +161,9 @@ async function writeOnce(c: FilmContext, subject: string, sources: Sources, now:
   const about = { brand: c.brand?.kit.brand_id ?? c.kind, ...(c.brand ? { mission: c.brand.missionId } : {}) };
   const r = await ask<RawFilm>({ system: rulesFor(c), content: subject, schema: filmSchema(c.openings, c.chapter), maxTokens: c.chapter ? 20_000 : 12_000, effort: "medium", timeoutMs: c.chapter ? 200_000 : 130_000, attribution: c.attribution, deadline: c.deadline, unread: (text) => keepWriting({ ...about, unread: text.slice(0, 40_000) }) }, now);
   if (!r.ok) return r;
-  const film = filmFromRaw(r.value, { url: c.url, seconds: c.seconds, footage: c.footage, ...(c.chapter ? { chapter: c.chapter } : {}) });
+  // Another brand's own words are put right by code before anything is measured or drawn from them.
+  const raw = c.brand ? inBrandWords(c.brand.kit.brand_id, c.brand.language ?? c.brand.kit.voice.languages[0] ?? "fr", r.value) : r.value;
+  const film = filmFromRaw(raw, { url: c.url, seconds: c.seconds, footage: c.footage, ...(c.chapter ? { chapter: c.chapter } : {}) });
   // An opening whose figure no source holds is left aside for one that is clean: nothing to pay.
   const clean = film.ok ? film.openings.filter((o) => !figuresOutside({ scenes: [o.scene] }, sources).length) : [];
   const story = film.ok ? (clean.length ? withOpening(film.storyboard, clean, 0) : film.storyboard) : null;
@@ -224,6 +227,7 @@ const contextOf = (input: StoryboardInput): FilmContext => ({
   url: input.destination.url,
   kind: input.kind,
   ...(input.brand ? { brand: input.brand, attribution: { brand: input.brand.kit.brand_id, mission: input.brand.missionId } } : {}),
+  ...(input.attribution ? { attribution: input.attribution } : {}),
 });
 
 /** The story of a video, for any brand: written by Claude, read by a fresh eye, rewritten with its remarks. Nothing is ordered nor drawn. */

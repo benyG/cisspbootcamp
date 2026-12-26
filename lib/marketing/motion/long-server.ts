@@ -8,8 +8,9 @@ import { aiSpendThisMonth } from "@/lib/ai-usage-server";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { notesForWriter } from "@/lib/research/research";
-import { runResearch } from "@/lib/research/server";
+import { inBrandWords } from "@/lib/studio/brand-rules";
 import { gateSpend } from "@/lib/studio/budget-server";
+import { type VideoOrder, orderMatter } from "@/lib/studio/orders";
 import { safeEquals } from "@/lib/tokens";
 import { getTopic } from "@/lib/topics/server";
 import type { Orientation } from "@/lib/topics/topics";
@@ -21,7 +22,7 @@ import { loadDrawing } from "./drawing-server";
 import { isFilm } from "./film";
 import { CHAPTERS_MAX, type ChapterPlan, LONG_MAX_SECONDS, LONG_MIN_SECONDS, type LongEstimate, type LongState, chapterInput, checkPlan, estimateLong, youtubeChapters } from "./long";
 import { releaseMachine, sandboxRunnerEnabled, startOnSandbox } from "./runner";
-import { EXTERNAL_KIND, type ResearchRecord, continueFilm, generateShots, produceFilm, requestRender, scriptFromResearch, writingFor } from "./server";
+import { EXTERNAL_KIND, type ResearchRecord, continueFilm, generateShots, produceFilm, requestRender, researchFor, scriptFromResearch, writingFor } from "./server";
 import { newSeed } from "./style";
 import { type Storyboard, totalSeconds } from "./storyboard";
 
@@ -91,7 +92,7 @@ export async function listLongVideos(take = 20): Promise<LongVideoView[]> {
 }
 
 /** What a drawing really cost lately (drawing.ts measuredPrice); null while too few have been made to tell. */
-async function drawingPrice(): Promise<number | null> {
+export async function drawingPrice(): Promise<number | null> {
   try {
     const rows = await prisma.actionLog.findMany({ where: { type: "ai_usage", payload: { path: "$.feature", equals: "free_scenes" } }, orderBy: { id: "desc" }, take: 60, select: { payload: true } });
     return measuredPrice(rows.map((r) => r.payload as { usd?: unknown } | null));
@@ -132,7 +133,7 @@ export async function requote(id: number): Promise<boolean> {
  * The research and the chapter plan, with the estimate. Costs the research
  * and the plan's writing (a few dimes); nothing else is launched.
  */
-export async function planLongVideo(input: { request?: string; link?: string; topicId?: number; brand?: string; cohortId?: number; minutes: number; orientation?: Orientation; clips?: number; createdBy: string }, now = new Date()): Promise<Result<{ video: LongVideoView; warning?: string }>> {
+export async function planLongVideo(input: { request?: string; link?: string; topicId?: number; brand?: string; cohortId?: number; minutes: number; orientation?: Orientation; clips?: number; order?: VideoOrder; createdBy: string }, now = new Date()): Promise<Result<{ video: LongVideoView; warning?: string }>> {
   const topic = input.topicId ? await getTopic(input.topicId) : null;
   if (input.topicId && !topic) return { ok: false, error: `Aucun sujet n°${input.topicId}.` };
   const mismatch = topic ? await topicBrandMismatch(topic.brandId, { brand: input.brand, cohortId: input.cohortId }) : null;
@@ -141,13 +142,13 @@ export async function planLongVideo(input: { request?: string; link?: string; to
   const request = (input.request?.trim() || (topic ? `${topic.title}. ${topic.angle}` : "")).slice(0, 1200);
   if (!request && !input.link) return { ok: false, error: "Donnez une phrase, un lien ou un sujet de la banque." };
   const seconds = Math.min(LONG_MAX_SECONDS, Math.max(LONG_MIN_SECONDS, Math.round(input.minutes * 60)));
-  const prepared = await writingFor(brandId, input.cohortId ?? null);
+  const prepared = await writingFor(brandId, input.cohortId ?? null, input.order);
   if (!prepared.ok) return prepared;
   const w = prepared.w;
   // A topic's source page goes to the research too (EBOS Veille, 18/12), when the page reader can take it.
   const source = !input.link && topic ? researchSource(topic.sources) : { link: null, mention: null, note: null };
   const asked = [request, source.mention].filter(Boolean).join(" ").slice(0, 1200);
-  const research = (link: string | null) => runResearch({ request: asked || `Le sujet de la page ${link}`, link, language: w.language, brand: w.signature, ...(w.brand ? { attribution: { brand: brandId, mission: `brand-${brandId}` } } : {}) }, now);
+  const research = (link: string | null) => researchFor(input.order, { request: asked || `Le sujet de la page ${link}`, link, language: w.language, brand: w.signature, ...(w.attribution ? { attribution: w.attribution } : {}) }, now);
   let researched = await research(input.link ?? source.link);
   let sourceNote = source.note;
   if (!researched.ok && source.link) {
@@ -158,20 +159,26 @@ export async function planLongVideo(input: { request?: string; link?: string; to
   const orientation = input.orientation ?? topic?.orientation ?? "light";
   const { claudeReady, writeLongPlan } = await import("./film-server");
   if (!claudeReady()) return { ok: false, error: "Claude n'est pas configuré ici (ANTHROPIC_API_KEY) : aucune vidéo longue n'est écrite." };
-  const notes = notesForWriter(researched.research.notes);
+  const notes = notesForWriter(researched.research.notes) || "Aucune.";
+  const order = input.order ? [orderMatter(input.order.doc)] : [];
   const parsed = await writeLongPlan({
-    prompt: [`Marque : ${w.signature}.`, `Langue : ${w.brand ? brandLanguage(w.brand) : "français"}.`, `LA DEMANDE : ${request}`, `Durée totale : ${seconds} secondes.`, orientationRule(orientation), "", "NOTES DE RECHERCHE :", notes].join("\n"),
-    source: [request, notes, w.facts].join("\n"),
+    prompt: [`Marque : ${w.signature}.`, `Langue : ${w.brand ? brandLanguage(w.brand) : "français"}.`, `LA DEMANDE : ${request}`, `Durée totale : ${seconds} secondes.`, orientationRule(orientation), "", "NOTES DE RECHERCHE :", notes, ...order].join("\n"),
+    source: [request, notes, w.facts, ...order].join("\n"),
     seconds,
-    ...(w.brand ? { attribution: { brand: brandId, mission: `brand-${brandId}` } } : {}),
+    ...(w.attribution ? { attribution: w.attribution } : {}),
   }, now);
   if (!parsed.ok) return { ok: false, error: `Plan des chapitres : ${parsed.error} Réessayez.` };
+  if (w.brand) {
+    const said = inBrandWords(brandId, w.language, { title: parsed.title, chapters: parsed.chapters });
+    parsed.title = said.title.slice(0, 120);
+    parsed.chapters = said.chapters;
+  }
   const clips = Math.max(0, Math.min(3 * CHAPTERS_MAX, Math.round(input.clips ?? 0)));
   const model = (await loadDrawing()).long;
   const plan: LongPlan = { request, orientation, seconds, cohortId: input.cohortId ?? null, clips, chapters: parsed.chapters, drawing: model, ...(parsed.figures.length ? { figures: parsed.figures.slice(0, 20) } : {}) };
   const estimate = await quoteOf(plan, model);
   const row = await prisma.longVideo.create({
-    data: { brandId, title: parsed.title, plan: plan as unknown as Prisma.InputJsonValue, research: { ...researched.research, orientation, seconds, cohortId: plan.cohortId } as unknown as Prisma.InputJsonValue, estimate: estimate as unknown as Prisma.InputJsonValue, createdBy: input.createdBy.slice(0, 80) },
+    data: { brandId, title: parsed.title, plan: plan as unknown as Prisma.InputJsonValue, research: { ...researched.research, orientation, seconds, cohortId: plan.cohortId, ...(input.order ? { order: input.order } : {}) } as unknown as Prisma.InputJsonValue, estimate: estimate as unknown as Prisma.InputJsonValue, createdBy: input.createdBy.slice(0, 80) },
   });
   if (topic) await recordTopicUse({ topicId: topic.id, brandId: topic.brandId, format: "video", campaign: cohortCampaign(input.cohortId), kind: "long_video", refId: row.id }, now).catch(() => undefined);
   return { ok: true, video: (await view(row.id))!, ...(sourceNote ? { warning: sourceNote } : {}) };
@@ -206,7 +213,7 @@ export async function writeLongChapters(id: number, now = new Date()): Promise<R
   if (row.status !== "planned" && row.status !== "writing") return { ok: false, error: "Les chapitres sont déjà écrits." };
   const plan = row.plan as unknown as LongPlan;
   const record = row.research as unknown as ResearchRecord;
-  const prepared = await writingFor(row.brandId, plan.cohortId);
+  const prepared = await writingFor(row.brandId, plan.cohortId, record?.order);
   if (!prepared.ok) return prepared;
   const w = prepared.w;
   const claimed = await prisma.longVideo.updateMany({ where: { id, OR: [{ status: "planned" }, { status: "writing", updatedAt: { lt: new Date(now.getTime() - WRITING_MINUTES * 60_000) } }] }, data: { status: "writing", error: null } });

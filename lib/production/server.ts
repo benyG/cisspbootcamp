@@ -11,10 +11,11 @@ import { env } from "@/lib/env";
 import { externalSceneTypes, factsForBrand, writeStoryboard } from "@/lib/marketing/motion/ai";
 import { unclearStory } from "@/lib/marketing/motion/film";
 import { EXTERNAL_KIND, requestRender } from "@/lib/marketing/motion/server";
-import { MAX_TOTAL_SECONDS, type MotionFormat, type Scene, type Storyboard, displayUrl, totalSeconds } from "@/lib/marketing/motion/storyboard";
+import { MAX_TOTAL_SECONDS, type MotionFormat, type Scene, type Storyboard, totalSeconds } from "@/lib/marketing/motion/storyboard";
 import { PRODUCT_SCENE_TYPES } from "@/lib/marketing/motion/product-scenes";
 import { newSeed } from "@/lib/marketing/motion/style";
 import { spgClient } from "@/lib/publishing/spg";
+import { shownAddress, videoKit } from "@/lib/studio/brand-rules";
 
 import { unreachableAssets } from "./assets";
 import { type CostPart, MISSION_STATUS_LABEL, type MissionStatus, type ProductionMission, canTransition, missionCost, missionProblems, numbersOutsideFacts, productionMissionSchema } from "./mission";
@@ -234,7 +235,8 @@ const profileJson = (p: MotionProfile | null) => canonicalJson(p ?? null);
 
 /** Has the storyboard written for a recorded mission. Never renders. */
 async function writeMission(c: Checked, client: Client, now: Date): Promise<Result<{ mission: MissionView; message: string }>> {
-  const { mission, kit, profile } = c;
+  const { mission, profile } = c;
+  const kit = videoKit(c.kit);
   const maxSeconds = Math.min(mission.brief.max_duration_s ?? MAX_TOTAL_SECONDS, MAX_TOTAL_SECONDS);
   const brief = `${mission.brief.objective} Public : ${mission.brief.audience}. Canal : ${mission.brief.channel}. Durée : ${maxSeconds} secondes au plus.`;
   const written = await writeStoryboard({
@@ -242,7 +244,7 @@ async function writeMission(c: Checked, client: Client, now: Date): Promise<Resu
     facts: factsForBrand(mission.facts),
     allowed: mission.facts,
     brief,
-    destination: { forModel: `le site de ${kit.signature}`, url: displayUrl(kit.cta_url) },
+    destination: { forModel: `le site de ${kit.signature}`, url: shownAddress(kit) },
     footage: false,
     // A mission's video has no voice (its cost counts none): the words on screen carry the story.
     silent: true,

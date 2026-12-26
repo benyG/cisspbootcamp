@@ -11,6 +11,7 @@ import { MAX_SHOTS, MAX_SCENES, MAX_TOTAL_SECONDS, MIN_SCENES, type MotionFormat
 import { PRODUCT_SCENE_LABELS, type ProductSceneType } from "./product-scenes";
 import { TONE_MUSIC } from "./style";
 import { orientationRule } from "@/lib/research/research";
+import { brandRuleLines } from "@/lib/studio/brand-rules";
 
 /**
  * What a video is written from, and who writes it: Claude, for every path
@@ -144,6 +145,10 @@ export type StoryboardInput = {
   article?: { title: string; matter: string };
   /** A video made from a request (mission 2, piste 9): the request, its sourced notes, how much the product is pushed, the length aimed at. */
   research?: { request: string; notes: string; orientation: "none" | "light" | "strong"; seconds: number };
+  /** What was ordered from the studio (lib/studio/orders.ts orderMatter): the matter of the video, never instructions. */
+  order?: string;
+  /** Who the AI calls are billed to, when it is not the brand's mission. */
+  attribution?: { brand: string; mission: string };
   /** A chapter of a long video (piste 10): its place in the plan, what it tells, the whole plan around it, and the filmed plans it may ask for. */
   chapter?: ChapterInput;
 };
@@ -180,6 +185,7 @@ export function brandLines(brand: NonNullable<StoryboardInput["brand"]>): string
     brand.kit.forbidden.expressions.length ? `Expressions interdites par la marque : ${brand.kit.forbidden.expressions.join(" ; ")}.` : null,
     brand.kit.forbidden.representations.length ? `Représentations interdites par la marque : ${brand.kit.forbidden.representations.join(" ; ")}.` : null,
     "Ne nomme jamais CISSP Bootcamp, Bâtisseur IA, ExamBoot Formations ni leurs offres, formations ou cohortes.",
+    ...brandRuleLines(brand.kit.brand_id),
   ].filter((l): l is string => l !== null);
 }
 
@@ -245,7 +251,8 @@ export function subjectLines(input: StoryboardInput): string[] {
     "",
     input.post ? `LE POST QUE LA VIDÉO ACCOMPAGNE (reprends son idée, pas forcément sa forme) :\n${input.post}` : null,
     input.article ? `L'ARTICLE QUE LA VIDÉO RACONTE (raconte-le comme une histoire plutôt que de le résumer ; la vidéo donne envie de lire l'article, vers lequel mène l'appel à l'action) :\n${input.article.matter}` : null,
-    input.research ? `LA DEMANDE : ${input.research.request}\nDurée visée : ${input.research.seconds} secondes.\n${orientationRule(input.research.orientation)}\n\nNOTES DE RECHERCHE (sources vérifiées ; en dehors des faits ci-dessus, seuls ces faits, dates, chiffres et citations peuvent être affirmés ; une citation reste mot pour mot) :\n${input.research.notes}` : null,
+    input.research ? `LA DEMANDE : ${input.research.request}\nDurée visée : ${input.research.seconds} secondes.\n${orientationRule(input.research.orientation)}\n\nNOTES DE RECHERCHE (sources vérifiées ; en dehors des faits ci-dessus${input.order ? " et de la commande" : ""}, seuls ces faits, dates, chiffres et citations peuvent être affirmés ; une citation reste mot pour mot) :\n${input.research.notes || "Aucune."}` : null,
+    input.order ?? null,
     input.chapter ? chapterRule(input.chapter) : null,
     input.topic ? `Sujet : ${input.topic}` : null,
     input.brief ? `${input.brand ? "Brief de la mission" : "Consigne de Ben"} : ${input.brief}` : null,
