@@ -251,7 +251,7 @@ export function subjectLines(input: StoryboardInput): string[] {
     "",
     input.post ? `LE POST QUE LA VIDÉO ACCOMPAGNE (reprends son idée, pas forcément sa forme) :\n${input.post}` : null,
     input.article ? `L'ARTICLE QUE LA VIDÉO RACONTE (raconte-le comme une histoire plutôt que de le résumer ; la vidéo donne envie de lire l'article, vers lequel mène l'appel à l'action) :\n${input.article.matter}` : null,
-    input.research ? `LA DEMANDE : ${input.research.request}\nDurée visée : ${input.research.seconds} secondes.\n${orientationRule(input.research.orientation)}\n\nNOTES DE RECHERCHE (sources vérifiées ; en dehors des faits ci-dessus${input.order ? " et de la commande" : ""}, seuls ces faits, dates, chiffres et citations peuvent être affirmés ; une citation reste mot pour mot) :\n${input.research.notes || "Aucune."}` : null,
+    input.research ? `LA DEMANDE : ${input.order ? "la vidéo commandée, décrite plus bas" : input.research.request}\nDurée visée : ${input.research.seconds} secondes.\n${orientationRule(input.research.orientation)}\n\nNOTES DE RECHERCHE (sources vérifiées ; en dehors des faits ci-dessus${input.order ? " et de la commande" : ""}, seuls ces faits, dates, chiffres et citations peuvent être affirmés ; une citation reste mot pour mot) :\n${input.research.notes || "Aucune."}` : null,
     input.order ?? null,
     input.chapter ? chapterRule(input.chapter) : null,
     input.topic ? `Sujet : ${input.topic}` : null,

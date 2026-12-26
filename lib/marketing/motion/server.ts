@@ -1466,7 +1466,7 @@ export type Writing = { kind: MarketingKind; facts: string; numberFacts: Array<{
 export async function researchFor(order: VideoOrder | undefined, input: Parameters<typeof runResearch>[0], now: Date): ReturnType<typeof runResearch> {
   const none = { ok: true as const, research: { request: input.request, link: input.link ?? null, notes: [], at: now.toISOString() } };
   if (order?.doc.source_text) return none;
-  const found = await runResearch(input, now);
+  const found = await runResearch({ ...input, ...(order ? { ordered: true } : {}) }, now);
   return found.ok || !order ? found : none;
 }
 

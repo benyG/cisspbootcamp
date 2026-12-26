@@ -162,7 +162,7 @@ export async function planLongVideo(input: { request?: string; link?: string; to
   const notes = notesForWriter(researched.research.notes) || "Aucune.";
   const order = input.order ? [orderMatter(input.order.doc)] : [];
   const parsed = await writeLongPlan({
-    prompt: [`Marque : ${w.signature}.`, `Langue : ${w.brand ? brandLanguage(w.brand) : "français"}.`, `LA DEMANDE : ${request}`, `Durée totale : ${seconds} secondes.`, orientationRule(orientation), "", "NOTES DE RECHERCHE :", notes, ...order].join("\n"),
+    prompt: [`Marque : ${w.signature}.`, `Langue : ${w.brand ? brandLanguage(w.brand) : "français"}.`, `LA DEMANDE : ${input.order ? "la vidéo commandée, décrite plus bas" : request}`, `Durée totale : ${seconds} secondes.`, orientationRule(orientation), "", "NOTES DE RECHERCHE :", notes, ...order].join("\n"),
     source: [request, notes, w.facts, ...order].join("\n"),
     seconds,
     ...(w.attribution ? { attribution: w.attribution } : {}),
