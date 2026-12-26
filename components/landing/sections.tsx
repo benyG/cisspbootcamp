@@ -53,15 +53,16 @@ export function seatsLine(gauge: Gauge): string {
   return gauge.label;
 }
 
+/** On narrow phones the button says "Rendez-vous"; "gratuit" comes back at 430 px and is always read aloud. */
 export function Topbar() {
   return (
     <header className={shell}>
-      <div className="flex items-center justify-between py-5">
-        <Link href="/" className="display flex items-center gap-2 text-[1.18rem] font-black tracking-[-.04em]"><Image src="/images/logo.svg" alt="" width={30} height={30} unoptimized className="size-[30px]" />CISSP <span className="-ml-1.5 text-accent">Bootcamp</span></Link>
+      <div className="flex items-center justify-between gap-2 py-5">
+        <Link href="/" className="display flex shrink-0 items-center gap-2 text-[1.05rem] font-black whitespace-nowrap min-[375px]:text-[1.18rem] tracking-[-.04em]"><Image src="/images/logo.svg" alt="" width={30} height={30} unoptimized className="size-[30px]" />CISSP <span className="-ml-1.5 text-accent">Bootcamp</span></Link>
         <nav className="flex items-center gap-2 sm:gap-3">
           <TrackLink href="/entreprises" label="topbar-entreprises" className="hidden items-center gap-1.5 px-2 py-2.5 text-[.92rem] font-bold text-ink-2 underline-offset-4 hover:underline md:inline-flex"><Building2 className="size-4 text-accent" aria-hidden />Entreprises</TrackLink>
           <TrackLink href="/conseil" label="topbar-conseil" className="hidden items-center gap-1.5 px-2 py-2.5 text-[.92rem] font-bold text-ink-2 underline-offset-4 hover:underline sm:inline-flex"><Briefcase className="size-4 text-accent" aria-hidden />Conseil carrière</TrackLink>
-          <TrackLink href="/rdv" label="topbar-rdv" className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-4 py-2.5 text-[.92rem] font-bold"><CalendarCheck className="size-4 text-accent" aria-hidden />Rendez-vous gratuit</TrackLink>
+          <TrackLink href="/rdv" label="topbar-rdv" className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-2 py-2.5 text-[.92rem] font-bold whitespace-nowrap min-[344px]:px-3 min-[430px]:px-4"><CalendarCheck className="hidden size-4 text-accent min-[360px]:block" aria-hidden /><span>Rendez-vous<span className="sr-only min-[430px]:not-sr-only"> gratuit</span></span></TrackLink>
         </nav>
       </div>
     </header>
