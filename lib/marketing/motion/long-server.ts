@@ -170,7 +170,7 @@ export async function updateLongPlan(id: number, chapters: ChapterPlan[]): Promi
  * One writing at a time: a second click never pays twice. Costs the writing.
  */
 export async function writeLongChapters(id: number, now = new Date()): Promise<Result<{ video: LongVideoView; message: string }>> {
-  const row = await prisma.longVideo.findUnique({ where: { id }, include: { chapters: { select: { id: true, chapterIndex: true } } } });
+  const row = await prisma.longVideo.findUnique({ where: { id } });
   if (!row) return { ok: false, error: `Aucune vidéo longue n°${id}.` };
   if (row.status !== "planned" && row.status !== "writing") return { ok: false, error: "Les chapitres sont déjà écrits." };
   const plan = row.plan as unknown as LongPlan;
@@ -180,7 +180,8 @@ export async function writeLongChapters(id: number, now = new Date()): Promise<R
   const w = prepared.w;
   const claimed = await prisma.longVideo.updateMany({ where: { id, OR: [{ status: "planned" }, { status: "writing", updatedAt: { lt: new Date(now.getTime() - WRITING_MINUTES * 60_000) } }] }, data: { status: "writing", error: null } });
   if (!claimed.count) return { ok: false, error: "Les chapitres sont en cours d'écriture : revenez dans quelques minutes." };
-  const there = new Set(row.chapters.map((c) => c.chapterIndex));
+  // Read once the writing is ours: another one may have just ended.
+  const there = new Set((await prisma.marketingAnimation.findMany({ where: { longVideoId: id }, select: { chapterIndex: true } })).map((c) => c.chapterIndex));
   const missing = plan.chapters.flatMap((_, i) => (there.has(i) ? [] : [i]));
   const write = async (index: number): Promise<string | null> => {
     const c = plan.chapters[index]!;
