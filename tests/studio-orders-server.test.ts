@@ -66,6 +66,8 @@ vi.mock("@/lib/publishing/spg-media-server", () => ({ noteHandover: vi.fn(async 
 vi.mock("@/lib/studio/budget-server", () => ({ gateSpend: vi.fn(async () => ({ ok: true })) }));
 const spgState = vi.hoisted(() => ({ client: null as unknown, declare: vi.fn() }));
 vi.mock("@/lib/publishing/spg", async (orig) => ({ ...(await orig<typeof import("@/lib/publishing/spg")>()), spgClient: () => spgState.client }));
+const texts = vi.hoisted(() => ({ preparePublication: vi.fn(async (): Promise<unknown> => ({ ok: true })) }));
+vi.mock("@/lib/studio/publication-server", () => texts);
 vi.mock("@/lib/studio/publish-server", () => ({ declareVideoToSpg: spgState.declare }));
 
 import { SpgError, type SpgOrder, simulatedSpg } from "@/lib/publishing/spg";
@@ -266,8 +268,12 @@ describe("an order of this site's writers", () => {
     expect((await advanceOrders(NOW)).produce).toEqual([1]);
     await produceOrder(1, NOW);
     expect(studio.produceVideo.mock.calls[0]![0]).toMatchObject({ brand: "cissp", networks: ["youtube"], by: "auto:commande:1" });
-    Object.assign(store.videos[0]!, { status: "ready", blobPathname: "marketing/v.mp4" });
+    Object.assign(store.videos[0]!, { status: "ready", blobPathname: "marketing/v.mp4", renderedAt: NOW, publication: { state: "producing" } });
+    // Its texts could not be written when it arrived: they are asked for again before it is closed.
+    texts.preparePublication.mockResolvedValueOnce({ ok: false, error: "Textes inexploitables." });
     await advanceOrders(later(15));
+    expect(store.orders[0]).toMatchObject({ status: "in_production" });
+    await advanceOrders(later(30));
     expect(store.orders[0]).toMatchObject({ status: "delivered" });
     expect(spgState.declare).not.toHaveBeenCalled();
   });

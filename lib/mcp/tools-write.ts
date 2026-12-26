@@ -944,12 +944,12 @@ export const studioProduce = defineTool({
     networks: z.array(z.enum(["youtube", "tiktok", "instagram"])).max(3).optional(),
     order: z.object({ format: z.enum(ORDER_FORMATS), title: z.string().trim().min(1).max(120), objective: z.string().trim().min(1).max(300), audience: z.string().trim().min(1).max(300), brief: z.string().trim().min(1).max(6000), source_text: z.string().trim().max(12_000).optional() }).optional(),
   }),
-  run: async (args, { clientId, clientName, now }) => {
+  run: async ({ order: ordered, ...args }, { clientId, clientName, now }) => {
     const refusal = await otherBrandRefusal(clientId, args.brand, args.topicId);
     if (refusal) throw new ToolError(refusal);
     const by = `mcp:${clientName}`;
-    if (args.order) {
-      const { source_text, ...order } = args.order;
+    if (ordered) {
+      const { source_text, ...order } = ordered;
       const r = await placeOrder({ ...order, brandId: args.brand ?? "cissp", sourceUrl: args.link ?? null, sourceText: source_text ?? null, networks: args.networks, by }, now);
       if (!r.ok) throw new ToolError(r.error);
       return { commande: r.id, dejaCommandee: r.already, suite: r.message };

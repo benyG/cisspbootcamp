@@ -25,6 +25,7 @@ import { MEDIA_PRICES } from "./budget";
 import { gateSpend } from "./budget-server";
 import { brandSettings } from "./order-settings";
 import { MAX_OPEN_ORDERS, OPEN_ORDERS, ORDER_FORMAT_LABEL, type OrderDoc, type OrderFormat, type OrderOption, decideOrder, docOf, orderBy, orderDocSchema, orderIdOf, orderMission } from "./orders";
+import { preparePublication } from "./publication-server";
 import { declareVideoToSpg } from "./publish-server";
 
 /**
@@ -370,12 +371,20 @@ async function follow(client: SpgClient | null, row: StudioOrder, now: Date): Pr
   if (row.imageId) return (await deliver(client, row, now)) ? "done" : null;
   const video = row.longVideoId
     ? await prisma.longVideo.findUnique({ where: { id: row.longVideoId }, select: { status: true, error: true, blobPathname: true, plan: true } })
-    : await prisma.marketingAnimation.findUnique({ where: { id: row.animationId! }, select: { status: true, error: true, blobPathname: true, autoRender: true } });
+    : await prisma.marketingAnimation.findUnique({ where: { id: row.animationId! }, select: { status: true, error: true, blobPathname: true, autoRender: true, publication: true, renderedAt: true } });
   if (!video) {
     await close(client, row, "La vidéo de cette commande a été supprimée du studio.", now);
     return "done";
   }
-  if (video.status === "ready" && video.blobPathname) return (await deliver(client, row, now)) ? "done" : null;
+  const overdue = Boolean(row.startedAt && now.getTime() - row.startedAt.getTime() > GIVE_UP_DAYS * 86_400_000);
+  if (video.status === "ready" && video.blobPathname) {
+    // A video this site publishes: its texts are written when the MP4 arrives, and again here when they could not be.
+    if ("publication" in video && (video.publication as { state?: string } | null)?.state === "producing" && !overdue) {
+      if (video.renderedAt && now.getTime() - video.renderedAt.getTime() < PRODUCING_STALE_MINUTES * 60_000) return null;
+      if (!(await preparePublication({ animationId: row.animationId! }, { by: orderBy(row.id) }, now)).ok) return null;
+    }
+    return (await deliver(client, row, now)) ? "done" : null;
+  }
   // The writings that did not hold, or a quote above the ceiling: the studio stopped there and says why.
   const stuck = "plan" in video && Boolean(video.error) && ((video.status === "planned" && ((video.plan as { attempts?: number } | null)?.attempts ?? 0) >= 3) || (video.status === "written" && /^Devis de .* par vidéo/.test(video.error!)));
   // Written, and nobody carries it on.
@@ -395,7 +404,7 @@ async function follow(client: SpgClient | null, row: StudioOrder, now: Date): Pr
     else await produceFilm(row.animationId!);
     return null;
   }
-  if (row.startedAt && now.getTime() - row.startedAt.getTime() > GIVE_UP_DAYS * 86_400_000) {
+  if (overdue) {
     await close(client, row, `La production n'a pas abouti en ${GIVE_UP_DAYS} jours : ${video.error ?? video.status}`, now);
     return "done";
   }
