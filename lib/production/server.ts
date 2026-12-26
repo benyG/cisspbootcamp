@@ -240,6 +240,7 @@ async function writeMission(c: Checked, client: Client, now: Date): Promise<Resu
   const written = await writeStoryboard({
     kind: "cert",
     facts: factsForBrand(mission.facts),
+    allowed: mission.facts,
     brief,
     destination: { forModel: `le site de ${kit.signature}`, url: displayUrl(kit.cta_url) },
     footage: false,
@@ -250,10 +251,8 @@ async function writeMission(c: Checked, client: Client, now: Date): Promise<Resu
     brand: { kit, profile, language: mission.brief.language, missionId: mission.mission_id },
   });
   if (!written.ok) return failWriting(mission.mission_id, written.error);
-  const unclear = unclearStory(written.storyboard);
-  if (unclear) return failWriting(mission.mission_id, unclear);
-  const outside = numbersOutsideFacts(sceneTexts(written.storyboard), mission.facts);
-  if (outside.length) return failWriting(mission.mission_id, `Chiffres absents des faits de la marque : ${outside.slice(0, 6).join(", ")}.`);
+  // The story is kept even when it still needs a correction (Ben, 26/12): it is said, and its render waits for it.
+  const held = unclearStory(written.storyboard);
   const storyboard = fitDuration({ ...written.storyboard, seed: newSeed(), sfx: true, noVoice: true }, maxSeconds);
   const animation = await prisma.marketingAnimation.create({
     data: {
@@ -265,10 +264,33 @@ async function writeMission(c: Checked, client: Client, now: Date): Promise<Resu
       createdBy: `mcp:${client.clientName}`.slice(0, 80),
     },
   });
-  await prisma.productionMission.update({ where: { missionId: mission.mission_id }, data: { animationId: animation.id, error: null } });
+  await prisma.productionMission.update({ where: { missionId: mission.mission_id }, data: { animationId: animation.id, error: held ? held.slice(0, 300) : null } });
   await saveCost(mission.mission_id);
   const row = await prisma.productionMission.findUniqueOrThrow({ where: { missionId: mission.mission_id } });
-  return { ok: true, mission: await missionView(row, now), message: `Scénario n°${animation.id} écrit à la charte ${kit.brand_id} ${kit.version}. Rien n'est rendu : mission_render donne le coût du rendu, puis le lance avec accept_cost: true.` };
+  return { ok: true, mission: await missionView(row, now), message: `Scénario n°${animation.id} écrit à la charte ${kit.brand_id} ${kit.version}. ${held ? `À corriger avant le rendu : ${held} Renvoyez la même mission pour que ce récit soit repris.` : "Rien n'est rendu : mission_render donne le coût du rendu, puis le lance avec accept_cost: true."}` };
+}
+
+/** The kept story of a mission put right by Claude (its unsourced figures, or what a newcomer did not follow). Null when nothing holds it back. */
+async function takeStoryAgain(row: Row, mission: ProductionMission, now: Date): Promise<Result<{ mission: MissionView; message: string }> | null> {
+  const id = row.animationId!;
+  const stored = await prisma.marketingAnimation.findUnique({ where: { id }, select: { storyboard: true } });
+  const board = stored ? (JSON.parse(stored.storyboard) as Storyboard) : null;
+  if (!board || !unclearStory(board)) return null;
+  const claim = await prisma.productionMission.updateMany({ where: { id: row.id, error: row.error }, data: { error: null } });
+  if (!claim.count) return null;
+  const { rewriteFilm } = await import("@/lib/marketing/motion/server");
+  const again = await rewriteFilm(id, "", now, { mission: true });
+  let held = unclearStory(board);
+  if (again.ok) {
+    const fitted = fitDuration(again.animation.storyboard, Math.min(mission.brief.max_duration_s ?? MAX_TOTAL_SECONDS, MAX_TOTAL_SECONDS));
+    await prisma.marketingAnimation.update({ where: { id }, data: { storyboard: JSON.stringify(fitted) } });
+    held = unclearStory(fitted);
+  }
+  await prisma.productionMission.update({ where: { id: row.id }, data: { error: held ? held.slice(0, 300) : null } });
+  await saveCost(row.missionId);
+  if (!again.ok) return { ok: false, error: `${again.error} Le scénario n°${id} est gardé : renvoyez la même mission pour le reprendre.` };
+  const after = await prisma.productionMission.findUniqueOrThrow({ where: { id: row.id } });
+  return { ok: true, mission: await missionView(after, now), message: held ? `Scénario n°${id} repris, encore à corriger : ${held}` : `Scénario n°${id} repris. mission_render donne le coût du rendu.` };
 }
 
 /** The stored charter a mission names by its brand and fingerprint, when it came without its kit. */
@@ -305,6 +327,11 @@ export async function receiveMission(input: { mission: unknown; brandKit?: unkno
     if (existing.status === "requested" && !existing.animationId && existing.error) {
       const claim = await prisma.productionMission.updateMany({ where: { id: existing.id, animationId: null, error: existing.error }, data: { error: null } });
       if (claim.count) return writeMission(checked, input.client, now);
+    }
+    // Same mission whose story was kept but still needs a correction: that story is taken again, never written from scratch.
+    if (existing.status === "requested" && existing.animationId && existing.error) {
+      const taken = await takeStoryAgain(existing, mission, now);
+      if (taken) return taken;
     }
     return { ok: true, duplicate: true, mission: await missionView(existing, now), message: "Mission déjà reçue : elle n'est pas produite une seconde fois." };
   };
@@ -378,6 +405,8 @@ export async function renderMission(input: { missionId: string; acceptCost: bool
   }
   const outside = numbersOutsideFacts(sceneTexts(storyboard), (row.mission as ProductionMission).facts);
   if (outside.length) return { ok: false, error: `Chiffres absents des faits de la marque : ${outside.slice(0, 6).join(", ")}. Rien n'est rendu.` };
+  const held = unclearStory(storyboard);
+  if (held) return { ok: false, error: `${held} Rien n'est rendu : renvoyez la même mission pour que ce récit soit repris.` };
   // One acceptance renders once: two calls at the same moment cannot both pass (optimistic claim on the row).
   const claim = await prisma.productionMission.updateMany({ where: { id: row.id, status: "requested", updatedAt: row.updatedAt }, data: { error: "Rendu en cours de lancement." } });
   if (!claim.count) return { ok: false, error: "Une autre demande de rendu de cette mission est en cours : rien n'est relancé." };

@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/ai/writer", () => ({ writeText: vi.fn() }));
 
 import { writeText } from "@/lib/ai/writer";
-import { parseTreatments, stagingRules, writeStoryboard } from "@/lib/marketing/motion/ai";
+import { parseTreatments, stagingRules, writeStoryboard, writeTreatments } from "@/lib/marketing/motion/ai";
 
 /**
  * Rapport studio vidéo, piste 1 : every production goes through the staging
@@ -34,10 +34,26 @@ const input = { kind: "cert" as const, facts: "Cohorte de janvier.", destination
 
 beforeEach(() => vi.mocked(writeText).mockReset());
 
-describe("writeStoryboard goes through the staging writer", () => {
+/** The former writer, which only the chapters of a long video still use (Ben, 26/12). */
+const former = async (i: Parameters<typeof writeStoryboard>[0]) => {
+  const r = await writeTreatments({ ...i, count: 1 });
+  return r.ok ? { ok: true as const, ...r.treatments[0]! } : r;
+};
+
+describe("writeStoryboard", () => {
+  it("never falls back on the former model: without Claude, nothing is written and it is said", async () => {
+    const key = process.env.ANTHROPIC_API_KEY;
+    delete process.env.ANTHROPIC_API_KEY;
+    expect(await writeStoryboard(input)).toMatchObject({ ok: false, error: expect.stringContaining("l'ancien modèle n'est plus utilisé") });
+    expect(writeText).not.toHaveBeenCalled();
+    if (key) process.env.ANTHROPIC_API_KEY = key;
+  });
+});
+
+describe("the staging writer", () => {
   it("returns one staged storyboard: concept, voice line per plan, filmed plan kept when footage is allowed", async () => {
     vi.mocked(writeText).mockResolvedValue({ ok: true, text: ANSWER, provider: "openai", model: "test" });
-    const r = await writeStoryboard({ ...input, footage: true, format: "portrait" });
+    const r = await former({ ...input, footage: true, format: "portrait" });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.title).toBe("La pièce manquante");
@@ -53,7 +69,7 @@ describe("writeStoryboard goes through the staging writer", () => {
 
   it("films nothing without footage: the prompt says so, a filmed plan keeps its moment as a line on screen", async () => {
     vi.mocked(writeText).mockResolvedValue({ ok: true, text: ANSWER, provider: "openai", model: "test" });
-    const r = await writeStoryboard({ ...input, footage: false });
+    const r = await former({ ...input, footage: false });
     expect(vi.mocked(writeText).mock.calls[0]![0].prompt).toContain("Pas de plan filmé");
     expect(r.ok && r.storyboard.scenes.map((s) => s.type)).toEqual(["statement", "hook", "cta"]);
     expect(r.ok && r.storyboard.scenes[0]).toMatchObject({ text: "Tout est joint." });
@@ -62,7 +78,7 @@ describe("writeStoryboard goes through the staging writer", () => {
 
   it("passes the writer's failure on", async () => {
     vi.mocked(writeText).mockResolvedValue({ ok: false, kind: "api", error: "Panne." });
-    expect(await writeStoryboard(input)).toEqual({ ok: false, error: "Panne." });
+    expect(await former(input)).toEqual({ ok: false, error: "Panne." });
   });
 });
 
@@ -97,7 +113,7 @@ describe("the staging writer for another brand (production-mission.v1, #193)", (
     const parsed = parseTreatments(answer, { ...input, footage: false, brand });
     expect(parsed[0]!.storyboard.scenes.map((s) => s.type)).toEqual(["hook", "steps", "cta"]);
     vi.mocked(writeText).mockResolvedValue({ ok: true, text: answer, provider: "openai", model: "test" });
-    await writeStoryboard({ ...input, footage: false, brand });
+    await former({ ...input, footage: false, brand });
     const call = vi.mocked(writeText).mock.calls[0]![0] as unknown as { attribution?: unknown; json: { schema: { properties: { treatments: { items: { properties: { scenes: { items: { properties: { type: { enum: string[] } } } } } } } } } } };
     expect(call.attribution).toEqual({ brand: "ctffactory", mission: "ebos-mission-test-0001" });
     expect(call.json.schema.properties.treatments.items.properties.scenes.items.properties.type.enum).not.toContain("domains");

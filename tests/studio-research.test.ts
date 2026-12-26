@@ -54,6 +54,7 @@ const db = vi.hoisted(() => ({
     findUnique: vi.fn(async ({ where }: { where: { id: number } }) => store.rows.find((r) => r.id === where.id) ?? null),
     update: vi.fn(async ({ where, data }: { where: { id: number }; data: Record<string, unknown> }) => Object.assign(store.rows.find((r) => r.id === where.id)!, data)),
   },
+  actionLog: { create: vi.fn(async () => ({ id: 1 })) },
   marketingVideo: { findMany: vi.fn(async () => []) },
   productionMission: { findUnique: vi.fn(async () => null) },
 }));
@@ -62,7 +63,10 @@ vi.mock("@vercel/blob", () => ({ put: vi.fn() }));
 vi.mock("@/lib/minimax", () => ({ minimaxEnabled: () => false, startVideo: vi.fn(), syncVideo: vi.fn(), generateSpeech: vi.fn(), generatePhoto: vi.fn(), readBytes: vi.fn() }));
 vi.mock("@/lib/marketing/editorial", () => ({ loadEditorial: vi.fn(async () => ({})), editorialForModel: () => "LIGNE" }));
 vi.mock("@/lib/marketing/data", () => ({ cohortFacts: vi.fn(async () => null), factsForModel: () => "" }));
-vi.mock("@/lib/ai/writer", async (original) => ({ ...(await original<typeof import("@/lib/ai/writer")>()), writeText: vi.fn() }));
+const claude = vi.hoisted(() => ({ create: vi.fn() }));
+vi.mock("@anthropic-ai/sdk", () => ({ default: class { messages = { create: claude.create }; } }));
+vi.mock("@/lib/ai-usage-server", () => ({ aiBudgetGate: vi.fn(async () => ({ ok: true })), recordAiUsage: vi.fn(async () => undefined) }));
+process.env.ANTHROPIC_API_KEY = "test";
 const research = vi.hoisted(() => ({ runResearch: vi.fn() }));
 vi.mock("@/lib/research/server", () => research);
 const topics = vi.hoisted(() => ({ getTopic: vi.fn(async () => null as unknown), markTopicUsed: vi.fn(async () => ({ ok: true })) }));
@@ -71,11 +75,11 @@ const usage = vi.hoisted(() => ({ recordTopicUse: vi.fn(async () => undefined), 
 vi.mock("@/lib/veille/usage", () => usage);
 vi.mock("@/lib/brands/server", () => ({ activeCharter: vi.fn(async () => null), charterByVersionId: vi.fn(async () => null), brandFacts: vi.fn(async () => []) }));
 
-import { writeText } from "@/lib/ai/writer";
 import { createFromRequest, updateResearch } from "@/lib/marketing/motion/server";
 
-const scene = (over: Record<string, unknown>) => ({ type: "hook", seconds: 4, text: "", keyword: "", value: "", label: "", title: "", items: [], caption: "", heading: "", rows: [], button: "", url: "", cells: [], trend: "up", answer: 0, shot: "", see: "", action: "", reveal: "", cut: "", voice: "", silence: false, transition: "", mood: "", ...over });
-const answer = (figure: string) => JSON.stringify({ treatments: [{ title: "Le piège du lundi", treatment: "Un courriel, un clic.", tone: "", music: "calme", scenes: [scene({ text: "Un clic suffit" }), scene({ type: "statement", text: `${figure} des PME touchées`, voice: "Presque trois sur quatre." }), scene({ type: "cta", text: "Suivez-nous", button: "Suivre" })] }] });
+import { askedOf, claudeFilm, isStory, story } from "./helpers/claude-film";
+
+const told = (figure: string) => story({ screens: ["Un clic suffit", `${figure} des PME touchées`, "Le réflexe"] });
 const notes: ResearchNote[] = [{ kind: "figure", text: "En 2025, 72 % des PME ont subi un hameçonnage.", source: { title: "OMS", url: "https://www.who.int/news/item/1" } }];
 
 beforeEach(() => {
@@ -86,10 +90,10 @@ beforeEach(() => {
 
 describe("a video from a request", () => {
   it("researches, then writes from the notes only, with the orientation asked, and keeps the notes with the video", async () => {
-    vi.mocked(writeText).mockResolvedValue({ ok: true, text: answer("72 %"), provider: "openai", model: "t" });
+    claude.create.mockImplementation(claudeFilm({ story: told("72 %") }));
     const r = await createFromRequest({ request: "Le hameçonnage des PME", orientation: "none", seconds: 20, createdBy: "admin" });
     expect(r.ok ? "" : r.error).toBe("");
-    const prompt = vi.mocked(writeText).mock.calls[0]![0].prompt;
+    const { prompt } = askedOf(claude.create.mock.calls[0]!);
     expect(prompt).toContain("LA DEMANDE : Le hameçonnage des PME");
     expect(prompt).toContain("Durée visée : 20 secondes.");
     expect(prompt).toContain("ne parle ni de l'offre ni du produit");
@@ -97,16 +101,21 @@ describe("a video from a request", () => {
     expect(store.rows[0]).toMatchObject({ kind: "cert", research: { request: "Le hameçonnage des PME", orientation: "none", seconds: 20, notes } });
   });
 
-  it("refuses a script with a figure the notes do not give, and creates nothing", async () => {
-    vi.mocked(writeText).mockResolvedValue({ ok: true, text: answer("85 %"), provider: "openai", model: "t" });
+  it("keeps the script and has only the sentence rewritten when it gives a figure the notes do not hold", async () => {
+    claude.create.mockImplementation(claudeFilm({ story: told("85 %"), fix: { plans: [{ plan: 2, line: "", screen: "Beaucoup de PME touchées", button: "", draw: "" }] } }));
     const r = await createFromRequest({ request: "Le hameçonnage des PME", createdBy: "admin" });
-    expect(r).toMatchObject({ ok: false, error: expect.stringContaining("85") });
-    expect(store.rows).toEqual([]);
+    expect(r).toMatchObject({ ok: true, warning: expect.stringContaining("1 écart") });
+    const board = JSON.parse(String(store.rows[0]!.storyboard));
+    expect(board.scenes[0].text).toBe("Un clic suffit");
+    expect(board.scenes[1].text).toBe("Beaucoup de PME touchées");
+    expect(board.figures).toBeUndefined();
+    expect(board.notes.join(" ")).toContain("85 %");
+    expect(claude.create.mock.calls.filter(isStory)).toHaveLength(1);
   });
 
   it("takes a topic of the bank as the request, its orientation by default, and records the video on it", async () => {
     topics.getTopic.mockResolvedValue({ id: 4, brandId: "ia", title: "Les agents IA en PME", angle: "Ce qu'ils changent au quotidien.", orientation: "strong" });
-    vi.mocked(writeText).mockResolvedValue({ ok: true, text: answer("72 %"), provider: "openai", model: "t" });
+    claude.create.mockImplementation(claudeFilm({ story: told("72 %") }));
     const r = await createFromRequest({ topicId: 4, createdBy: "admin" });
     expect(r.ok).toBe(true);
     expect(research.runResearch).toHaveBeenCalledWith(expect.objectContaining({ request: "Les agents IA en PME. Ce qu'ils changent au quotidien.", brand: "Bâtisseur IA" }), expect.any(Date));
@@ -125,16 +134,16 @@ describe("a video from a request", () => {
     expect(await createFromRequest({ createdBy: "admin" })).toMatchObject({ ok: false });
     research.runResearch.mockResolvedValue({ ok: false, error: "Aucune note sourcée" });
     expect(await createFromRequest({ request: "Un sujet assez long", createdBy: "admin" })).toMatchObject({ ok: false, error: "Aucune note sourcée" });
-    expect(writeText).not.toHaveBeenCalled();
+    expect(claude.create).not.toHaveBeenCalled();
   });
 
   it("keeps Ben's corrected notes, and writes the script again from them when asked", async () => {
-    vi.mocked(writeText).mockResolvedValue({ ok: true, text: answer("72 %"), provider: "openai", model: "t" });
+    claude.create.mockImplementation(claudeFilm({ story: told("72 %") }));
     await createFromRequest({ request: "Le hameçonnage des PME", createdBy: "admin" });
     const edited = [{ ...notes[0]!, text: "En 2025, 64 % des PME ont subi un hameçonnage." }];
     expect(await updateResearch(60, edited)).toMatchObject({ ok: true, research: { notes: edited } });
-    expect(writeText).toHaveBeenCalledTimes(1);
-    vi.mocked(writeText).mockResolvedValue({ ok: true, text: answer("64 %"), provider: "openai", model: "t" });
+    expect(claude.create.mock.calls.filter(isStory)).toHaveLength(1);
+    claude.create.mockImplementation(claudeFilm({ story: told("64 %") }));
     const r = await updateResearch(60, edited, { rewrite: true });
     expect(r).toMatchObject({ ok: true, animation: { id: 60 } });
     expect(String(store.rows[0]!.storyboard)).toContain("64 %");

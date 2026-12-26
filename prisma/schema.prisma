@@ -900,7 +900,7 @@ model MarketingAnimation {
   format            String           @db.VarChar(12)
   title             String           @db.VarChar(120)
   /// JSON, lib/marketing/motion/storyboard.ts storyboardSchema.
-  storyboard        String           @db.Text
+  storyboard        String           @db.MediumText
   /// draft | rendering | ready | failed
   status            String           @default("draft") @db.VarChar(16)
   error             String?          @db.VarChar(300)

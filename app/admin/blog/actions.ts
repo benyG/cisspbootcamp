@@ -81,5 +81,5 @@ export async function createShortAction(formData: FormData) {
   if (!parsed.success) redirect("/admin/blog");
   const r = await createAnimation({ blogPostId: parsed.data.id, format: parsed.data.format, footage: parsed.data.footage === "on", brief: parsed.data.brief || undefined, createdBy: "admin" });
   if (!r.ok) redirect(`/admin/blog/${parsed.data.id}?short=${encodeURIComponent(r.error)}`);
-  redirect(`/admin/marketing/animations/${r.animation.id}`);
+  redirect(`/admin/marketing/animations/${r.animation.id}?ok=${encodeURIComponent("Récit écrit par Claude. Relisez-le, puis lancez la production.")}`);
 }

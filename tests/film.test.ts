@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { type CharterMedia, brandedImagePrompt, brandedVideoPrompt } from "@/lib/marketing/brand";
-import { type FreshEye, type RawFilm, faultsOf, filmDrawingRules, filmFromRaw, filmPlanBrief, filmRules, filmZone, isFilm, reviewOf, sceneOfShot, undrawn, unclearStory, viewerScript, withPaidClips } from "@/lib/marketing/motion/film";
+import { type FreshEye, type RawFilm, applyFigureFix, faultsOf, figureFixRequest, filmDrawingRules, filmFromRaw, filmPlanBrief, filmRules, filmZone, isFilm, readableUrl, reviewOf, sceneOfShot, strangeFigures, undrawn, unclearStory, viewerScript, withPaidClips } from "@/lib/marketing/motion/film";
 import { settleClips } from "@/lib/marketing/motion/final";
 import { type Storyboard, storyboardSchema } from "@/lib/marketing/motion/storyboard";
 
@@ -20,7 +20,7 @@ const raw = (over: Partial<RawFilm> = {}): RawFilm => ({
 const input = { url: "ctffactory.com", seconds: 30, footage: true };
 const made = (r: RawFilm = raw(), i = input): Storyboard => {
   const f = filmFromRaw(r, i);
-  if (!f.ok) throw new Error(f.problems.join(" "));
+  if (!f.ok) throw new Error(f.error);
   return f.storyboard;
 };
 
@@ -35,11 +35,37 @@ describe("the story", () => {
     expect(isFilm(storyboardSchema.parse({ scenes: [{ type: "hook", seconds: 3, text: "a", keyword: "" }, { type: "free", seconds: 3, text: "b", keyword: "" }, { type: "cta", seconds: 3, text: "c", button: "d", url: "x" }] }))).toBe(false);
   });
 
-  it("sends back what does not hold instead of cutting it in silence", () => {
-    const long = filmFromRaw(raw({ plans: [plan("x".repeat(240)), plan("b"), plan("c")] }), input);
-    expect(long).toMatchObject({ ok: false, problems: expect.arrayContaining([expect.stringContaining("Plan 1")]) });
-    expect(filmFromRaw(raw({ plans: [plan("a")] }), input).ok).toBe(false);
-    expect(filmFromRaw(raw({ end: { line: "x", screen: "", button: "", draw: "" } }), input).ok).toBe(false);
+  it("keeps a story a little over what was asked, whole, and says each departure", () => {
+    const screen = "x".repeat(150);
+    const line = Array.from({ length: 30 }, () => "bonjour").join(" ");
+    const board = made(raw({ plans: [plan(line, { screen }), plan(line), plan(line), plan(line)], end: { line: "Lisez l'article.", screen: "Dans l'article, confrontez votre parcours au marché et au coût réel du titre.", button: "Lire l'article complet du blog", draw: "" } }));
+    expect(board.scenes[0]).toMatchObject({ text: screen, audio: { line } });
+    expect(board.scenes.at(-1)).toMatchObject({ text: "Dans l'article, confrontez votre parcours au marché et au coût réel du titre.", button: "Lire l'article complet du blog" });
+    expect(JSON.stringify(board)).not.toContain("…");
+    const seconds = board.scenes.reduce((n, s) => n + s.seconds, 0);
+    expect(seconds).toBeGreaterThan(40);
+    expect(board.notes!.join(" ")).toMatch(/150 caractères au lieu de 110, gardé en entier/);
+    expect(board.notes!.join(" ")).toMatch(/au lieu de 30 : acceptée/);
+    expect(made().notes).toBeUndefined();
+  });
+
+  it("arranges what cannot hold at all rather than losing it", () => {
+    // A line no plan can say goes on in the next one; every word is still there.
+    const long = Array.from({ length: 90 }, (_, i) => `mot${i}`).join(" ");
+    const board = made(raw({ plans: [plan(long), plan("b"), plan("c")] }));
+    expect(board.scenes.flatMap((s) => s.audio?.line.split(" ") ?? []).filter((w) => w.startsWith("mot"))).toHaveLength(90);
+    // Too many plans: neighbours are told together, no line is dropped.
+    const many = made(raw({ plans: Array.from({ length: 22 }, (_, i) => plan(`Ligne${i}.`)) }));
+    expect(many.scenes).toHaveLength(16);
+    for (let i = 0; i < 22; i++) expect(many.scenes.some((s) => s.audio?.line.includes(`Ligne${i}.`))).toBe(true);
+    // One plan, no button, no drawing: still a video.
+    expect(isFilm(made(raw({ plans: [plan("Une seule idée.", { draw: "", screen: "" })], end: { line: "", screen: "", button: "", draw: "" } })))).toBe(true);
+    expect(filmFromRaw(raw({ plans: [] }), input).ok).toBe(false);
+  });
+
+  it("never cuts an address in the middle", () => {
+    expect(readableUrl("cisspbootcamp.online/blog/faut-il-passer-le-cissp-a-l-ere-de-l-ia")).toBe("cisspbootcamp.online/blog");
+    expect(readableUrl("cisspbootcamp.online/scanner")).toBe("cisspbootcamp.online/scanner");
   });
 
   it("keeps filmed plans only when they are asked for, three at most", () => {
@@ -62,6 +88,37 @@ describe("the story", () => {
     expect(rules).toContain("zéro est une bonne réponse");
     expect(rules).toContain("RÈGLE DE MARQUE");
     expect(filmRules({ format: "portrait", seconds: 30, footage: false, silent: true, language: "anglais" })).toContain("n'aura pas de voix");
+  });
+});
+
+describe("the figures", () => {
+  const source = "Trois assistants ont répondu à 150 questions. L'examen coûte 1 100 $ ; 74,8 % des offres n'en parlent pas. En avril 2026.";
+  const telling = (...screens: string[]) => made(raw({ plans: ["a", "b", "c"].map((l, i) => plan(l, { screen: screens[i] ?? "Rien" })) }));
+
+  it("are known in digits or in words, whatever their separators", () => {
+    expect(strangeFigures(telling("3 assistants, 150 questions", "1100 $ en 2026", "74.8 % des offres"), source)).toEqual([]);
+    expect(strangeFigures(telling("87 % réussissent", "1 200 $"), source)).toEqual(["87", "1 200"]);
+  });
+
+  it("without a source, only their sentence is sent and written again", () => {
+    const board = telling("Rien", "87 % réussissent");
+    const asked = figureFixRequest(board, ["87"]);
+    expect(asked).toContain("87 % réussissent");
+    expect(asked).not.toContain("Try the first exercise");
+    const fixed = applyFigureFix(board, { plans: [{ plan: 2, line: "Une autre phrase", screen: "Beaucoup réussissent" }, { plan: 1, screen: "Touché à tort" }] }, ["87"]);
+    expect(fixed.scenes.map((s) => ("text" in s ? s.text : ""))).toEqual(["Rien", "Beaucoup réussissent", "Rien", "Try the first exercise"]);
+    expect(fixed.scenes[1]!.audio!.line).toBe("b");
+    expect(fixed.figures).toBeUndefined();
+    expect(fixed.notes!.at(-1)).toContain("87 % réussissent");
+  });
+
+  it("a rewriting that keeps the figure or brings another is not taken, and holds the production", () => {
+    const board = telling("87 % réussissent");
+    for (const screen of ["Près de 87 % réussissent", "90 % réussissent", ""]) {
+      const r = applyFigureFix(board, { plans: [{ plan: 1, screen }] }, ["87"]);
+      expect(r.figures).toEqual(["87"]);
+      expect(unclearStory(r)).toContain("87");
+    }
   });
 });
 
