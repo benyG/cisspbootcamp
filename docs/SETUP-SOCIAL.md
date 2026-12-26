@@ -30,6 +30,8 @@ Ce document liste ce qu'il faut configurer côté serveur. La configuration dét
 
 ## Ce qui se passe à la validation
 
+Admin › Marques › « Qui publie » décide pour tout le site. **EBOS (SPG)**, le réglage normal : la vidéo lui est remise, il la publie sur tous les comptes qu'il tient pour la marque, après votre autorisation, et l'état de chaque compte revient sur la page de la vidéo. S'il ne répond pas, la vidéo attend et la raison est écrite. **Ce site (secours)** : ce qui suit.
+
 - La vidéo passe à « validée », puis « publication en cours ».
 - Chaque réseau reçoit la vidéo et son texte (titre et description YouTube, légende Instagram, légende TikTok, crédits des images, chapitres d'une vidéo longue).
 - Résultat par réseau, visible sur la page de la vidéo : publiée (avec le lien quand le réseau le donne), ou l'erreur.
@@ -37,9 +39,9 @@ Ce document liste ce qu'il faut configurer côté serveur. La configuration dét
 
 ## Registre des comptes locaux (16/12, aligné sur la SPG le 17/12)
 
-Admin › Marques › Registre des comptes de publication liste les **comptes locaux** de cette application (ses connexions historiques), avec leur marque propriétaire ou « Plateforme », leur mode (local pour tous) et les autres marques autorisées à y publier en local.
+Admin › Marques › Registre des comptes de publication liste les **comptes locaux** de cette application (ses connexions historiques), avec leur marque propriétaire ou « Plateforme », ouverts ou coupés, et les autres marques autorisées à y publier d'ici. Il ne sert que lorsque « Qui publie » est sur « Ce site (secours) ».
 
-- **Comptes délégués** : ils sont gérés dans la passerelle centrale d'EBOS (SPG), avec leurs autorisations, Buffer et les quotas. Cette application les lira depuis la SPG, sans en garder de copie qui fasse autorité. Le mode délégué n'est pas activé (voir `docs/SPG-CONSOMMATEUR-FORMATIONS.md`).
+- **Comptes d'EBOS** : ils sont gérés dans sa passerelle (SPG), avec leurs autorisations, Buffer et les quotas. Admin › Marques les liste par marque, tels qu'EBOS les donne (voir `docs/SPG-CONSOMMATEUR-FORMATIONS.md`).
 - **Connecteur arrêté** : si ce déploiement n'a pas la clé d'application d'un réseau (par exemple Meta ou TikTok), rien ne part en local sur ce réseau.
 - **Registre obligatoire** : chaque publication est décidée par le registre. Un compte nouvellement connecté y est inscrit automatiquement à la première publication, avec ses usages d'avant le registre en « à confirmer ». Si la base ne répond pas, rien ne part : la publication passe en échec, avec la raison, et vous êtes prévenu.
 
