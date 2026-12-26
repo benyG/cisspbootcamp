@@ -6,6 +6,8 @@ import { type AiAttribution, aiBudgetGate, recordAiUsage } from "@/lib/ai-usage-
 import { prisma } from "@/lib/db";
 import { reportIntegrationError } from "@/lib/integration-alerts-server";
 import { MARKETING_MODEL } from "@/lib/marketing/ai";
+import { orderMission } from "@/lib/studio/orders";
+import { orderOf } from "@/lib/studio/orders-store";
 
 import type { DrawingBatch } from "./drawing";
 import { drawingModelOf } from "./drawing-server";
@@ -125,7 +127,10 @@ export async function codeFreeScene(input: { scene: Extract<Scene, { type: "free
  * its mission (cost of production-mission.v1), a stored brand's video its
  * brand, as the other AI calls made for them; our own videos, nobody.
  */
-export async function attributionOf(id: number, row: { kind: string; brandVersionId: number | null }): Promise<AiAttribution | undefined> {
+export async function attributionOf(id: number, row: { kind: string; brandVersionId: number | null; createdBy?: string }): Promise<AiAttribution | undefined> {
+  // Made for an order: its cost is told to whoever ordered it.
+  const order = await orderOf(row.createdBy);
+  if (order) return { brand: order.brandId, mission: orderMission(order.id) };
   if (row.kind !== "ext") return undefined;
   const mission = await prisma.productionMission.findUnique({ where: { animationId: id }, select: { missionId: true, targetBrand: true } });
   if (mission) return { brand: mission.targetBrand, mission: mission.missionId };

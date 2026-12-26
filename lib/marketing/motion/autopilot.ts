@@ -7,6 +7,7 @@ import { minimaxEnabled } from "@/lib/minimax";
 import { gateSpend } from "@/lib/studio/budget-server";
 import { type Publication, qualityChecks } from "@/lib/studio/publication";
 import { preparePublication } from "@/lib/studio/publication-server";
+import { type VideoOrder, orderIdOf } from "@/lib/studio/orders";
 import type { Orientation } from "@/lib/topics/topics";
 
 import { isFilm } from "./film";
@@ -39,13 +40,15 @@ export type ProduceInput = {
   /** MiniMax filmed plans (within the budget). */
   footage?: boolean;
   networks?: Network[];
+  /** Made for an order: without a network here, it is delivered and never published by the studio. */
+  order?: VideoOrder;
   by: string;
 };
 
 /** A short video, from the request to the render; its publication is prepared when the MP4 arrives. */
 export async function produceVideo(input: ProduceInput, now = new Date()): Promise<Result<{ animation: AnimationView; steps: string[] }>> {
   const steps: string[] = [];
-  const created = await createFromRequest({ request: input.request, link: input.link, topicId: input.topicId, brand: input.brand, cohortId: input.cohortId, format: input.format, seconds: input.seconds, orientation: input.orientation, footage: Boolean(input.footage) && minimaxEnabled(), producing: true, createdBy: input.by }, now);
+  const created = await createFromRequest({ request: input.request, link: input.link, topicId: input.topicId, brand: input.brand, cohortId: input.cohortId, format: input.format, seconds: input.seconds, orientation: input.orientation, footage: Boolean(input.footage) && minimaxEnabled(), producing: true, ...(input.order ? { order: input.order } : {}), createdBy: input.by }, now);
   if (!created.ok) return created;
   const id = created.animation.id;
   steps.push(`Recherche : ${created.research.notes.length} notes sourcées ; scénario écrit.`);
@@ -55,7 +58,7 @@ export async function produceVideo(input: ProduceInput, now = new Date()): Promi
   // A film goes on by itself, one step per call, and pays only for what it uses (server.ts advanceFilm).
   if (created.animation.storyboard && isFilm(created.animation.storyboard)) {
     const publication: Publication = { state: "producing", by: input.by, networks };
-    await prisma.marketingAnimation.update({ where: { id }, data: { publication: publication as unknown as Prisma.InputJsonValue } });
+    if (!input.order || networks.length) await prisma.marketingAnimation.update({ where: { id }, data: { publication: publication as unknown as Prisma.InputJsonValue } });
     const going = await produceFilm(id);
     if (!going.ok) return going;
     steps.push(going.message);
@@ -104,7 +107,7 @@ export async function onAutopilotRendered(id: number, now = new Date()): Promise
 
 /** A long video, on autopilot: planned now; the cron writes, renders (within the budget), assembles, and asks the validation. */
 export async function produceLongVideo(input: ProduceInput & { minutes: number; clips?: number }, now = new Date()): Promise<Result<{ id: number; steps: string[] }>> {
-  const r = await planLongVideo({ request: input.request, link: input.link, topicId: input.topicId, brand: input.brand, cohortId: input.cohortId, minutes: input.minutes, orientation: input.orientation, clips: input.clips, createdBy: input.by }, now);
+  const r = await planLongVideo({ request: input.request, link: input.link, topicId: input.topicId, brand: input.brand, cohortId: input.cohortId, minutes: input.minutes, orientation: input.orientation, clips: input.clips, ...(input.order ? { order: input.order } : {}), createdBy: input.by }, now);
   if (!r.ok) return r;
   const plan = { ...r.video.plan, autopilot: { by: input.by, networks: input.networks ?? null } };
   await prisma.longVideo.update({ where: { id: r.video.id }, data: { plan: plan as unknown as Prisma.InputJsonValue } });
@@ -139,7 +142,8 @@ export async function advanceAutopilotLongVideos(now = new Date()): Promise<numb
       if (((row.plan as unknown as LongPlan).attempts ?? 0) >= LONG_ATTEMPTS) continue;
       await continueLong(row.id, now);
     } else if (row.status === "written") await renderLongVideo(row.id, { acceptCost: true, by: auto.by }, now).catch(() => null);
-    else if (!row.publication) await preparePublication({ longVideoId: row.id }, { by: auto.by }, now).catch(() => null);
+    // Made for an order that names no network of the studio: it is delivered (lib/studio/orders-server.ts), not published from here.
+    else if (!row.publication && !(orderIdOf(auto.by) && !auto.networks?.length)) await preparePublication({ longVideoId: row.id }, { by: auto.by, networks: auto.networks }, now).catch(() => null);
     else continue;
     moved++;
   }

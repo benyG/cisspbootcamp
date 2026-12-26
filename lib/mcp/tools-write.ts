@@ -27,6 +27,8 @@ import { brandMediaOpen } from "@/lib/studio/brand-media";
 import { brandOfAnimation } from "@/lib/studio/budget-server";
 import { PUBLICATION_STATE_LABEL, type Publication } from "@/lib/studio/publication";
 import { publicationOf } from "@/lib/studio/publication-server";
+import { ORDER_FORMATS } from "@/lib/studio/orders";
+import { placeOrder } from "@/lib/studio/orders-server";
 import { planPost, rewritePost, scheduleDay } from "@/lib/marketing/schedule";
 import { producerRefusal } from "@/lib/production/permission";
 import { isBuiltinBrand } from "@/lib/brand-kit/builtin";
@@ -924,6 +926,7 @@ export const studioProduce = defineTool({
   description: [
     "Une instruction, une vidéo prête à publier (Ben, 16/12) : à partir d'une phrase (request), d'une page (link) ou d'un sujet de la banque (topicId), le studio enchaîne seul la recherche sourcée, le récit écrit par Claude (avec plusieurs ouvertures de techniques différentes, jamais celles des dernières vidéos de la marque ; un regard neuf garde la plus forte), les dessins (Claude), les plans filmés MiniMax si footage (dans le budget), la voix de la marque, les contrôles gratuits (sous-titres, appel à l'action, voix, plans vides), le rendu, puis les textes de publication de chaque réseau (titre et description YouTube, légendes Instagram et TikTok, hashtags, crédits des images) et UNE demande de validation à Ben (Demandes). La validation de Ben publie (rien n'est publié avant).",
     "Budget : un agent dépense sans demander dans le budget de la marque (2 $ par vidéo courte, 5 $ par vidéo longue, 25 $ par mois, sauf réglage de sa charte) ; au-delà, l'étape est refusée et dite. Avec minutes (5 à 15), une vidéo longue 16:9 : le plan maintenant, puis chapitres, rendu, assemblage et validation s'enchaînent seuls (toutes les 15 minutes).",
+    "Avec order, pour cissp ou ia : la demande devient une commande au studio (format, titre, objectif, public, brief, et source_text pour tirer la vidéo d'un texte déjà écrit). Elle attend son tour, reste dans les plafonds de la marque (Marques), et la même commande envoyée deux fois n'en fait qu'une.",
   ].join(" "),
   level: "write",
   input: z.object({
@@ -939,11 +942,18 @@ export const studioProduce = defineTool({
     footage: z.boolean().optional(),
     clips: z.number().int().min(0).max(36).optional(),
     networks: z.array(z.enum(["youtube", "tiktok", "instagram"])).max(3).optional(),
+    order: z.object({ format: z.enum(ORDER_FORMATS), title: z.string().trim().min(1).max(120), objective: z.string().trim().min(1).max(300), audience: z.string().trim().min(1).max(300), brief: z.string().trim().min(1).max(6000), source_text: z.string().trim().max(12_000).optional() }).optional(),
   }),
-  run: async (args, { clientId, clientName, now }) => {
+  run: async ({ order: ordered, ...args }, { clientId, clientName, now }) => {
     const refusal = await otherBrandRefusal(clientId, args.brand, args.topicId);
     if (refusal) throw new ToolError(refusal);
     const by = `mcp:${clientName}`;
+    if (ordered) {
+      const { source_text, ...order } = ordered;
+      const r = await placeOrder({ ...order, brandId: args.brand ?? "cissp", sourceUrl: args.link ?? null, sourceText: source_text ?? null, networks: args.networks, by }, now);
+      if (!r.ok) throw new ToolError(r.error);
+      return { commande: r.id, dejaCommandee: r.already, suite: r.message };
+    }
     if (args.minutes) {
       const r = await produceLongVideo({ ...args, minutes: args.minutes, by }, now);
       if (!r.ok) throw new ToolError(r.error);

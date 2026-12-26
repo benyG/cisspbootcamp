@@ -84,6 +84,8 @@ export async function GET(request: NextRequest) {
   ]);
   const base = env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "");
   if (automationRuns(g, "scheduledPosts")) after(() => kickCron(`${base}/api/cron/posts`, env.CRON_SECRET));
+  // The studio's orders (production-order.v1): taken, followed and delivered, each production in a call of its own.
+  if (automationRuns(g, "studioOrders")) after(() => kickCron(`${base}/api/cron/commandes`, env.CRON_SECRET));
   // The content rhythm (AI) runs in its own function, so it gets its own minute.
   if (automationRuns(g, "content")) after(() => kickCron(`${base}/api/cron/content`, env.CRON_SECRET));
   // On Sundays, the market watch (AI, web search) for the same report.

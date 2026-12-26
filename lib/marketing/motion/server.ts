@@ -14,7 +14,10 @@ import { cohortFacts, factsForModel } from "@/lib/marketing/data";
 import { editorialForModel, loadEditorial } from "@/lib/marketing/editorial";
 import { ALL_DESTINATIONS, type Destination, type MarketingKind, destinationsFor, marketingKind } from "@/lib/marketing/plan";
 import { MEDIA_PRICES, speechCost } from "@/lib/studio/budget";
+import { orderAddress, shownAddress, signsWithLogoOnly, videoKit } from "@/lib/studio/brand-rules";
 import { brandOfAnimation, gateSpend } from "@/lib/studio/budget-server";
+import { type VideoOrder, orderMatter, orderMission } from "@/lib/studio/orders";
+import { orderOf, researchFor } from "@/lib/studio/orders-store";
 import { type VoiceChoice, generatePhoto, generateSpeech, minimaxEnabled, readBytes, startVideo, syncVideo } from "@/lib/minimax";
 import { type FreeImage, commonsSearchUrl, creditLine, openverseSearchUrl, pickImage, readCommons, readOpenverse } from "@/lib/media/free-images";
 import { fetchPublic } from "@/lib/production/safe-fetch";
@@ -32,7 +35,6 @@ import { freeCodeProblems } from "./free-scene";
 import { motionKitFromBrand } from "./kit";
 import { type StoryboardInput, auditStoryboard, factsForBrand, writeProposals, writeStoryboard } from "./ai";
 import { NOTES_MAX, type Research, type ResearchNote, notesAsFacts, notesForWriter, numberTokens } from "@/lib/research/research";
-import { runResearch } from "@/lib/research/server";
 import { getTopic } from "@/lib/topics/server";
 import type { Orientation } from "@/lib/topics/topics";
 import { type MissionFact, numbersOutsideFacts } from "@/lib/production/mission";
@@ -90,11 +92,11 @@ export async function externalCharter(id: number): Promise<{ kit: BrandKit; prof
     const kit = brandKitSchema.safeParse(mission.brandKit);
     if (!kit.success) return null;
     const profile = mission.motionProfile ? motionProfileSchema.safeParse(mission.motionProfile) : null;
-    return { kit: kit.data, profile: profile?.success ? profile.data : null, missionId: mission.missionId, versionId: null };
+    return { kit: videoKit(kit.data), profile: profile?.success ? profile.data : null, missionId: mission.missionId, versionId: null };
   }
-  const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { brandVersionId: true } });
+  const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { brandVersionId: true, createdBy: true } });
   const charter = row?.brandVersionId ? await charterByVersionId(row.brandVersionId) : null;
-  return charter ? { kit: charter.kit, profile: motionProfileOf(charter.profile), missionId: null, versionId: charter.versionId } : null;
+  return charter ? { kit: videoKit(charter.kit, (await orderOf(row?.createdBy))?.language), profile: motionProfileOf(charter.profile), missionId: null, versionId: charter.versionId } : null;
 }
 
 /**
@@ -105,7 +107,9 @@ export async function animationKit(view: AnimationView, renderToken?: string): P
   if (!view.external) return ownedMotionKit(view.kind);
   const brand = await externalCharter(view.id);
   if (!brand) throw new Error(`Charte de marque introuvable pour l'animation n°${view.id}.`);
-  const motion = motionKitFromBrand(brand.kit, { external: true, profile: brand.profile });
+  const own = motionKitFromBrand(brand.kit, { external: true, profile: brand.profile, domain: shownAddress(brand.kit) });
+  // A brand that signs with its logo and its site alone has no signature text.
+  const motion = signsWithLogoOnly(brand.kit.brand_id) ? { ...own, signature: "", ...(own.world ? { world: { ...own.world, signature: false } } : {}) } : own;
   // The brand's files come through this site (app/api/marketing/animations/[id]/marque): no other origin is needed.
   const relay = (asset: string) => `/api/marketing/animations/${view.id}/marque/${asset}${renderToken ? `?t=${encodeURIComponent(renderToken)}` : ""}`;
   const world = motion.world;
@@ -142,11 +146,13 @@ const COPIES_REFUSED = "Vidéo d'une autre marque : pas de copies ni de nouveau 
  * its brand (pictures, film, voice), or the platform's own rules when
  * CISSP Bootcamp or Bâtisseur IA has no stored charter.
  */
-export async function mediaFor(row: { id: number; kind: string; brandVersionId: number | null }): Promise<{ brand: MediaBrand; voice: VoiceChoice }> {
+export async function mediaFor(row: { id: number; kind: string; brandVersionId: number | null; createdBy?: string }): Promise<{ brand: MediaBrand; voice: VoiceChoice }> {
   const charter = row.kind === EXTERNAL_KIND ? (row.brandVersionId ? await charterByVersionId(row.brandVersionId) : null) : await activeCharter(row.kind === "ia" ? "ia" : "cissp").catch(() => null);
   if (!charter || charter.source === "code") return { brand: row.kind === "ia" ? "ia" : "cert", voice: {} };
   const v = charter.profile?.voice;
-  return { brand: { kit: charter.kit, profile: charter.profile }, voice: { ...(v?.voice_id ? { voiceId: v.voice_id } : {}), ...(v?.speed ? { speed: v.speed } : {}), language: charter.kit.voice.languages[0] ?? "fr" } };
+  // The voice reads in the language ordered.
+  const { voice } = row.kind === EXTERNAL_KIND ? videoKit(charter.kit, (await orderOf(row.createdBy))?.language) : charter.kit;
+  return { brand: { kit: charter.kit, profile: charter.profile }, voice: { ...(v?.voice_id ? { voiceId: v.voice_id } : {}), ...(v?.speed ? { speed: v.speed } : {}), language: voice.languages[0] ?? "fr" } };
 }
 /** A mission's video (EBOS): no MiniMax until the mission's cost counts it. */
 const missionBound = (row: { kind: string; brandVersionId: number | null }) => row.kind === EXTERNAL_KIND && row.brandVersionId === null;
@@ -324,7 +330,7 @@ async function createForBrand(input: CreateInput & { brand: string }): Promise<R
   const charter = await activeCharter(input.brand);
   if (!charter?.versionId) return { ok: false, error: `Pas de charte enregistrée pour « ${input.brand} » : importez-la dans Admin › Marques.` };
   if (!input.brief?.trim()) return { ok: false, error: "Donnez une consigne (brief) pour cette marque." };
-  const { kit } = charter;
+  const kit = videoKit(charter.kit);
   const facts = (await brandFacts(input.brand)).map((f) => ({ ...f, source_product: input.brand, source_tool: "studio_brand" }));
   const format = input.format ?? "vertical";
   const written = await writeStoryboard({
@@ -332,7 +338,7 @@ async function createForBrand(input: CreateInput & { brand: string }): Promise<R
     facts: factsForBrand(facts),
     allowed: facts,
     brief: input.brief.trim(),
-    destination: { forModel: `le site de ${kit.signature}`, url: displayUrl(kit.cta_url) },
+    destination: { forModel: `le site de ${kit.signature}`, url: shownAddress(kit) },
     footage: Boolean(input.footage),
     format,
     brand: { kit, profile: motionProfileOf(charter.profile), language: kit.voice.languages[0], missionId: `brand-${kit.brand_id}` },
@@ -478,7 +484,7 @@ type ShotOwner = { id: number; longVideoId: number | null };
  */
 async function openingPhoto(row: ShotOwner, plan: number, shot: string, format: MotionFormat, brand: MediaBrand, brandId: string, by: string): Promise<{ ok: true; imageId: number; bytes: Uint8Array; type: string } | { ok: false; error: string }> {
   const [{ checkScenePhoto }, { attributionOf }] = await Promise.all([import("./film-server"), import("./free-code-server")]);
-  const owner = await prisma.marketingAnimation.findUnique({ where: { id: row.id }, select: { kind: true, brandVersionId: true } });
+  const owner = await prisma.marketingAnimation.findUnique({ where: { id: row.id }, select: { kind: true, brandVersionId: true, createdBy: true } });
   const attribution = owner ? await attributionOf(row.id, owner) : undefined;
   const scene = sceneOfShot(shot);
   let asked = scene;
@@ -1426,7 +1432,7 @@ export async function addSceneImage(id: number, sceneIndex: number, input: { sou
 /* From a simple request, with research (mission 2, piste 9). */
 
 /** What a video made from a request keeps: the research, and how it was asked (so it can be written again from edited notes). */
-export type ResearchRecord = Research & { orientation: Orientation; seconds: number; cohortId: number | null };
+export type ResearchRecord = Research & { orientation: Orientation; seconds: number; cohortId: number | null; /** What was ordered from the studio, when it was. */ order?: VideoOrder };
 
 export type RequestInput = {
   /** A free sentence, or nothing when a topic of the bank is given. */
@@ -1446,35 +1452,41 @@ export type RequestInput = {
   footage?: boolean;
   /** The filmed plans are only written here: the production that follows orders them. */
   producing?: boolean;
+  /** Made for an order (lib/studio/orders.ts): its texts are the matter, its language is the video's. */
+  order?: VideoOrder;
   createdBy: string;
 };
 
-export type Writing = { kind: MarketingKind; facts: string; numberFacts: Array<{ value: string | number }>; destination: { forModel: string; url: string }; editorial?: string; brand?: StoryboardInput["brand"]; brandVersionId: number | null; signature: string; language: string };
+export type Writing = { kind: MarketingKind; facts: string; numberFacts: Array<{ value: string | number }>; destination: { forModel: string; url: string }; editorial?: string; brand?: StoryboardInput["brand"]; brandVersionId: number | null; signature: string; language: string; attribution?: { brand: string; mission: string } };
 
 /** What the writer needs for a brand: its facts, its destination, its rules (its charter for another brand). */
-export async function writingFor(brandId: string, cohortId: number | null): Promise<Result<{ w: Writing }>> {
+export async function writingFor(brandId: string, cohortId: number | null, order?: VideoOrder): Promise<Result<{ w: Writing }>> {
+  const billed = order ? { attribution: { brand: brandId, mission: orderMission(order.row) } } : {};
   if (brandId === "cissp" || brandId === "ia") {
     const kind: MarketingKind = brandId === "ia" ? "ia" : "cert";
     const cohort = cohortId ? await cohortFacts(cohortId) : null;
     if (cohortId && !cohort) return { ok: false, error: `Aucune cohorte n°${cohortId}.` };
     const facts = cohort ? factsForModel(cohort) : "Aucun fait sur l'offre fourni : n'affiche ni prix, ni date de cohorte, ni nombre de places.";
     const destination: Destination = kind === "ia" ? "ia_page" : "cohorte";
-    return { ok: true, w: { kind, facts, numberFacts: numberTokens(facts).map((value) => ({ value })), destination: { forModel: ALL_DESTINATIONS[destination].forModel, url: displayUrl(destinationUrl(destination)) }, editorial: editorialForModel(await loadEditorial(kind)), brandVersionId: null, signature: kind === "ia" ? "Bâtisseur IA" : "CISSP Bootcamp", language: "fr" } };
+    return { ok: true, w: { kind, facts, numberFacts: numberTokens(facts).map((value) => ({ value })), destination: { forModel: ALL_DESTINATIONS[destination].forModel, url: displayUrl(destinationUrl(destination)) }, editorial: editorialForModel(await loadEditorial(kind)), brandVersionId: null, signature: kind === "ia" ? "Bâtisseur IA" : "CISSP Bootcamp", language: "fr", ...billed } };
   }
   const charter = await activeCharter(brandId);
   if (!charter?.versionId) return { ok: false, error: `Pas de charte enregistrée pour « ${brandId} » : importez-la dans Admin › Marques.` };
   const stored = (await brandFacts(brandId)).map((f) => ({ ...f, source_product: brandId, source_tool: "studio_brand" }));
-  const language = charter.kit.voice.languages[0] ?? "fr";
+  const kit = videoKit(charter.kit, order?.doc.language);
+  const language = kit.voice.languages[0] ?? "fr";
+  const attribution = billed.attribution ?? { brand: brandId, mission: `brand-${brandId}` };
   return {
     ok: true,
-    w: { kind: "cert", facts: factsForBrand(stored), numberFacts: stored, destination: { forModel: `le site de ${charter.kit.signature}`, url: displayUrl(charter.kit.cta_url) }, brand: { kit: charter.kit, profile: motionProfileOf(charter.profile), language, missionId: `brand-${brandId}` }, brandVersionId: charter.versionId, signature: charter.kit.signature, language },
+    w: { kind: "cert", facts: factsForBrand(stored), numberFacts: stored, destination: { forModel: `le site de ${kit.signature}`, url: order ? orderAddress(kit, order.doc.call_to_action.url) : shownAddress(kit) }, brand: { kit, profile: motionProfileOf(charter.profile), language, missionId: attribution.mission }, brandVersionId: charter.versionId, signature: kit.signature, language, attribution },
   };
 }
 
 /** Writes the script from the notes, kept to the notes' and the offer's figures, at the length asked. */
 export async function scriptFromResearch(w: Writing, record: ResearchRecord, format: MotionFormat, footage: boolean, chapter?: StoryboardInput["chapter"]): Promise<Result<{ title: string; storyboard: Storyboard }>> {
   const seconds = chapter?.seconds ?? record.seconds;
-  const allowed = [...w.numberFacts, ...notesAsFacts(record.notes)] as unknown as MissionFact[];
+  const order = record.order ? orderMatter(record.order.doc) : null;
+  const allowed = [...w.numberFacts, ...notesAsFacts(record.notes), ...numberTokens(order ?? "").map((value) => ({ value }))] as unknown as MissionFact[];
   const written = await writeStoryboard({
     ...(chapter ? { chapter } : {}),
     kind: w.kind,
@@ -1485,6 +1497,8 @@ export async function scriptFromResearch(w: Writing, record: ResearchRecord, for
     footage,
     format,
     ...(w.brand ? { brand: w.brand } : {}),
+    ...(w.attribution ? { attribution: w.attribution } : {}),
+    ...(order ? { order } : {}),
     research: { request: record.request, notes: notesForWriter(record.notes), orientation: record.orientation, seconds },
   });
   if (!written.ok) return written;
@@ -1508,7 +1522,7 @@ export async function createFromRequest(input: RequestInput, now = new Date()): 
   const brandId = input.brand ?? topic?.brandId ?? "cissp";
   const request = (input.request?.trim() || (topic ? `${topic.title}. ${topic.angle}` : "")).slice(0, 1200);
   if (!request && !input.link) return { ok: false, error: "Donnez une phrase, un lien ou un sujet de la banque." };
-  const prepared = await writingFor(brandId, input.cohortId ?? null);
+  const prepared = await writingFor(brandId, input.cohortId ?? null, input.order);
   if (!prepared.ok) return prepared;
   const w = prepared.w;
   const format = input.format ?? "vertical";
@@ -1516,7 +1530,7 @@ export async function createFromRequest(input: RequestInput, now = new Date()): 
   // A topic's source page goes to the research too (EBOS Veille, 18/12), when the page reader can take it.
   const source = !input.link && topic ? researchSource(topic.sources) : { link: null, mention: null, note: null };
   const asked = [request, source.mention].filter(Boolean).join(" ").slice(0, 1200);
-  const research = (link: string | null) => runResearch({ request: asked || `Le sujet de la page ${link}`, link, language: w.language, brand: w.signature, ...(w.brand ? { attribution: { brand: brandId, mission: `brand-${brandId}` } } : {}) }, now);
+  const research = (link: string | null) => researchFor(input.order, { request: asked || `Le sujet de la page ${link}`, link, language: w.language, brand: w.signature, ...(w.attribution ? { attribution: w.attribution } : {}) }, now);
   let researched = await research(input.link ?? source.link);
   let sourceNote = source.note;
   if (!researched.ok && source.link) {
@@ -1524,7 +1538,7 @@ export async function createFromRequest(input: RequestInput, now = new Date()): 
     sourceNote = UNREADABLE_SOURCE_NOTE;
   }
   if (!researched.ok) return researched;
-  const record: ResearchRecord = { ...researched.research, orientation: input.orientation ?? topic?.orientation ?? "light", seconds, cohortId: input.cohortId ?? null };
+  const record: ResearchRecord = { ...researched.research, orientation: input.orientation ?? topic?.orientation ?? "light", seconds, cohortId: input.cohortId ?? null, ...(input.order ? { order: input.order } : {}) };
   const script = await scriptFromResearch(w, record, format, Boolean(input.footage));
   if (!script.ok) return script;
   const row = await prisma.marketingAnimation.create({
@@ -1565,7 +1579,7 @@ export async function updateResearch(id: number, notes: ResearchNote[], opts: { 
   }
   const brandId = row.kind === EXTERNAL_KIND ? (await externalCharter(id))?.kit.brand_id : row.kind === "ia" ? "ia" : "cissp";
   if (!brandId) return { ok: false, error: "Charte de la marque introuvable." };
-  const prepared = await writingFor(brandId, research.cohortId);
+  const prepared = await writingFor(brandId, research.cohortId, research.order);
   if (!prepared.ok) return prepared;
   const view = toView(row);
   const script = await scriptFromResearch(prepared.w, research, view.format, view.storyboard.scenes.some((sc) => sc.shot));

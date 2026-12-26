@@ -208,12 +208,12 @@ export function mediaTokenOk(header: string | null, expectedSha256: string | und
   return timingSafeEqual(got, Buffer.from(expectedSha256, "hex"));
 }
 
-/** A media reference this site serves to the SPG: formations:animation/<id>[/carousel], formations:long/<id> or formations:image/<id>. Pure. */
-export function parseMediaRef(ref: string): { kind: "animation" | "carousel" | "image" | "long"; id: number } | null {
-  const m = /^formations:(animation|image|long)\/(\d{1,9})(\/carousel)?$/.exec(ref);
+/** A media reference this site serves to the SPG: formations:animation/<id>[/carousel], formations:long/<id>, formations:image/<id>, or formations:still/<id> for a picture the studio made to order. Pure. */
+export function parseMediaRef(ref: string): { kind: "animation" | "carousel" | "image" | "long" | "still"; id: number } | null {
+  const m = /^formations:(animation|image|long|still)\/(\d{1,9})(\/carousel)?$/.exec(ref);
   if (!m) return null;
   if (m[1] !== "animation" && m[3]) return null;
-  return { kind: m[1] === "image" ? "image" : m[1] === "long" ? "long" : m[3] ? "carousel" : "animation", id: Number(m[2]) };
+  return { kind: m[3] ? "carousel" : (m[1] as "animation" | "image" | "long" | "still"), id: Number(m[2]) };
 }
 
 /** A stored visual is a PNG, except an image given as JPEG (an upload, a carousel's first page): its name says which. Pure. */

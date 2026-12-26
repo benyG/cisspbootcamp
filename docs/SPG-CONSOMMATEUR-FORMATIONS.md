@@ -122,6 +122,8 @@ Demande de Ben : vérifier en grandeur nature que la publication par la SPG (Buf
 | CISSP Bootcamp ou Bâtisseur IA (marques de Formations) | Après la validation de Ben (`content_video_publish`), et tant qu'EBOS publie, chaque réseau devient **une mission**, avec une cible par compte qu'EBOS tient pour la marque (`pub-formations-anim-<id>-<réseau>` ou `pub-formations-long-<id>-<réseau>`). Chaque mission a le texte de son réseau, porte la vidéo par sa référence et son empreinte (`formations:animation/<id>` ou `formations:long/<id>`), et elle est validée avec `formations:video/…/validated`. | La SPG, après l'autorisation de la direction dans sa console |
 | ExamBoot, CTF Factory (autres marques) | **Jamais soumise d'ici** : la SPG ne prend une mission que du produit propriétaire de la marque émettrice. Le studio **déclare** la vidéo (`POST /v1/productions`, d'elle-même dès que Ben valide la livraison ou la publication de la vidéo. Si EBOS ne répond pas, nouvel essai automatique toutes les 6 heures pour une vidéo livrée. Le bouton « Déclarer à la SPG » et la demande `content_spg_declare` restent utilisables). **Le studio ne publie jamais lui-même pour ces marques**, même si un de leurs comptes est encore relié dans Admin › Marques. | Le produit de la marque, qui cite la vidéo dans sa mission, puis la SPG, après l'autorisation de la direction |
 
+**Commandes au studio (`production-order.v1`, 26/12)** : toutes les 15 minutes, `/api/cron/commandes` lit `GET /v1/orders`, annonce `in_production` avant toute dépense, produit, déclare, puis livre avec le coût (`/v1/orders/{id}/progress`). Personne ne valide au studio une vidéo commandée : la direction décide une fois, dans EBOS. Une commande au-dessus des plafonds de la marque est `declined` avec sa raison ; si seul le mois est plein, elle attend le mois suivant. Pour cissp et ia, la vidéo commandée part aussi à la publication par EBOS sans demande au studio. Code : `lib/studio/orders.ts`, `lib/studio/orders-server.ts`.
+
 - **Suivi** : la tâche de publication (cron) relit les missions en attente. Un réseau devient « publié », avec son adresse, quand la SPG le dit, ou « échec » avec sa raison. Il n'est jamais confié une seconde fois.
 - **Envoi relancé dans EBOS** : la direction peut y relancer un envoi refusé par un réseau. Rien n'est à faire ici.
   - Pendant 7 jours après l'échec, la tâche continue de relire la mission, au même rythme que les missions en attente.
@@ -135,7 +137,7 @@ Demande de Ben : vérifier en grandeur nature que la publication par la SPG (Buf
   - si « Qui publie » est sur « Ce site (secours) », le studio publie par les comptes connectés ici ;
   - `missionBound` reste inchangé ;
   - aucune publication autonome n'est demandée (`human_review`).
-- **Médias** : `/api/spg/media` sert aussi `formations:long/<id>`.
+- **Médias** : `/api/spg/media` sert aussi `formations:long/<id>`, et `formations:still/<id>` pour une image commandée au studio.
 - **Retrait** : voir la section 8.
 - **Code** :
   - `lib/studio/spg-video.ts` (mission, remise, suivi) ;

@@ -1,12 +1,15 @@
 import type { Prisma } from "@prisma/client";
 
 import { writeText } from "@/lib/ai/writer";
-import { networksOf } from "@/lib/brands/charter";
+import { type Network, networksOf } from "@/lib/brands/charter";
 import { activeCharter } from "@/lib/brands/server";
 import { prisma } from "@/lib/db";
 import { createRequest } from "@/lib/mcp/requests";
 import { storyboardSchema } from "@/lib/marketing/motion/storyboard";
 
+import { loadPublisher } from "@/lib/publishing/publisher";
+
+import { orderIdOf } from "./orders";
 import { PUBLICATION_JSON_SCHEMA, PUBLICATION_SYSTEM, type Publication, checkTexts, finalTexts } from "./publication";
 
 /**
@@ -76,7 +79,7 @@ export async function publicationOf(target: Target): Promise<Publication | null>
  * The texts, the credits, then the validation request. A video already
  * awaiting or published is left as it is.
  */
-export async function preparePublication(target: Target, opts: { by?: string } = {}, now = new Date()): Promise<Result<{ publication: Publication }>> {
+export async function preparePublication(target: Target, opts: { by?: string; networks?: Network[] | null } = {}, now = new Date()): Promise<Result<{ publication: Publication }>> {
   if (await missionBound(target)) return { ok: false, error: "Vidéo d'une mission EBOS : elle est livrée au client, jamais publiée sur nos réseaux." };
   const m = await matter(target);
   if (!m) return { ok: false, error: "Vidéo introuvable." };
@@ -84,7 +87,7 @@ export async function preparePublication(target: Target, opts: { by?: string } =
   const brandId = await brandIdOf(target);
   const charter = await activeCharter(brandId);
   const by = opts.by ?? m.publication?.by ?? "admin";
-  const networks = m.publication?.networks?.length ? m.publication.networks : networksOf(charter?.profile);
+  const networks = m.publication?.networks?.length ? m.publication.networks : opts.networks?.length ? opts.networks : networksOf(charter?.profile);
   const out = await writeText({
     feature: "motion",
     system: PUBLICATION_SYSTEM,
@@ -104,6 +107,12 @@ export async function preparePublication(target: Target, opts: { by?: string } =
   }
   if (!texts) return { ok: false, error: "Textes de publication inexploitables." };
   const final = finalTexts(texts, { credits: m.credits, chapters: m.chapters });
+  // Ordered, and published by EBOS: the direction decides once, there. Nothing is asked here a first time.
+  if (orderIdOf(by) && (await loadPublisher()).publisher === "ebos") {
+    const decided: Publication = { ...(m.publication ?? {}), state: "validated", by, networks, texts, final, credits: m.credits, at: now.toISOString() };
+    await save(target, decided);
+    return { ok: true, publication: decided };
+  }
   const label = "longVideoId" in target ? `vidéo longue n°${target.longVideoId}` : `vidéo n°${target.animationId}`;
   const request = await createRequest("content_video_publish", target, `Publier la ${label} « ${m.title} » sur ${networks.join(", ")} (textes et crédits prêts).`, { clientId: "studio", clientName: by.replace(/^mcp:/, "") || "studio" }, now, "studio_produce");
   const publication: Publication = { ...(m.publication ?? {}), state: "awaiting", by, networks, texts, final, credits: m.credits, requestId: request.id, at: now.toISOString() };

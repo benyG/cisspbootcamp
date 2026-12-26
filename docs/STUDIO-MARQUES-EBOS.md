@@ -37,7 +37,9 @@ Note du 17/12/2026, mission EBOS « chartes et marques ». Elle décrit l'état 
    - Une identité « Agrégats seulement » ne peut pas la recevoir (`lib/production/permission.ts`).
    - Rien n'est à changer pour une nouvelle marque.
 6. **Argent.**
-   - Une marque cliente de missions EBOS ne se dépense pas par un agent du studio (`gateSpend`, `lib/studio/budget-server.ts`), sauf si Ben a ouvert « Voix et plans filmés (MiniMax) » pour elle dans Admin › Marques. Ouvert, ses vidéos faites hors mission ont la voix et les plans filmés, dans les plafonds de sa charte (2 $ par vidéo et 25 $ par mois sans autre réglage).
+   - Une marque cliente de missions EBOS ne se dépense pas par un agent du studio (`gateSpend`, `lib/studio/budget-server.ts`), sauf si Ben a ouvert « Voix et plans filmés (MiniMax) » pour elle dans Admin › Marques. Ouvert, ses vidéos faites hors mission ont la voix et les plans filmés, dans les plafonds de la marque.
+   - Les plafonds (par vidéo courte, par vidéo longue, par mois) se règlent dans Admin › Marques ; sans réglage, ceux du profil studio, sinon 2, 5 et 25 $.
+   - Une commande reçue d'EBOS (`production-order.v1`) est produite dans ces mêmes plafonds, sans autre accord : l'interrupteur « Commandes au studio » de la marque suffit.
    - Ses rendus passent par la mission : coût annoncé, puis `accept_cost`.
    - Le code des scènes libres est imputé à la mission (#203).
 7. **Faits.** Les seuls chiffres qu'une vidéo de la marque peut afficher hors mission sont ses faits publiables (`brands facts`). Pour une mission, ce sont les faits joints à la mission.

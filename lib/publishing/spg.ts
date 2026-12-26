@@ -174,6 +174,35 @@ export type ProductionDeclaration = z.infer<typeof productionDeclarationSchema>;
 export const productionSchema = z.object({ asset_ref: z.string(), asset_sha256: z.string(), media_type: z.string(), brand_id: z.string(), title: z.string(), declared_at: z.string() });
 export type SpgProduction = z.infer<typeof productionSchema>;
 
+/**
+ * An order to the studio (production-order.v1, GET /v1/orders): what a
+ * product asks to have made for its brand. The studio reads everyone's, says
+ * where it stands, and delivers a production it has already declared.
+ */
+export const SPG_ORDER_STATUSES = ["requested", "accepted", "in_production", "delivered", "declined", "cancelled"] as const;
+export type SpgOrderStatus = (typeof SPG_ORDER_STATUSES)[number];
+export const spgOrderSchema = z.object({
+  contract: z.literal("production-order.v1"),
+  order_id: z.string().regex(/^ord-[a-z0-9-]{4,76}$/),
+  brand_id: z.string().regex(/^[a-z][a-z0-9_-]{1,39}$/),
+  format: z.enum(["short_video", "long_video", "image"]),
+  language: z.enum(["en", "fr"]),
+  title: z.string().min(1).max(120),
+  objective: z.string().min(1).max(300),
+  audience: z.string().min(1).max(300),
+  brief: z.string().min(1).max(6000),
+  source_url: httpsUrl.nullable(),
+  source_text: z.string().max(12_000).nullable(),
+  call_to_action: z.object({ label: z.string().min(1).max(80), url: httpsUrl }),
+  networks: z.array(z.enum(SPG_NETWORKS)).max(6),
+  due_on: z.string().max(10).nullable(),
+  requested_by: z.string().max(80),
+  status: z.enum(SPG_ORDER_STATUSES),
+  note: z.string().nullable(),
+});
+export type SpgOrder = z.infer<typeof spgOrderSchema>;
+export type OrderProgress = { status: "accepted" | "in_production" | "delivered" | "declined"; note?: string; asset_ref?: string; asset_sha256?: string; cost_usd?: number };
+
 export const missionSummarySchema = z.object({ mission_id: z.string(), issuing_brand: z.string(), status: z.string(), updated_at: z.string(), note: z.string().nullable() });
 export type SpgMissionSummary = z.infer<typeof missionSummarySchema>;
 
@@ -315,6 +344,12 @@ export interface SpgClient {
   results(missionId: string): Promise<PublicationResult[]>;
   /** POST /v1/productions: the studio declares a deliverable made for a brand (reference and fingerprint, never the file). */
   declareProduction(doc: ProductionDeclaration): Promise<SpgProduction>;
+  /** GET /v1/orders?status=: every brand's orders, the oldest first. One that cannot be read is left out, never the others. */
+  orders(status: SpgOrderStatus): Promise<SpgOrder[]>;
+  /** GET /v1/orders/{id}: read again before starting, the order may have been cancelled. */
+  order(orderId: string): Promise<SpgOrder>;
+  /** POST /v1/orders/{id}/progress: where the studio stands; delivered names a production already declared. */
+  orderProgress(orderId: string, body: OrderProgress): Promise<SpgOrder>;
 }
 
 export type SpgFetch = (input: string, init: { method: string; headers: Record<string, string>; body?: string; signal?: AbortSignal }) => Promise<{ status: number; text(): Promise<string> }>;
@@ -370,6 +405,11 @@ export function httpSpgClient(options: { baseUrl: string; token: string; fetchIm
     return value;
   };
 
+  const order = (value: string) => {
+    if (!spgOrderSchema.shape.order_id.safeParse(value).success) throw new Error("Numéro de commande invalide.");
+    return value;
+  };
+
   return {
     accounts: () => call("GET", "/v1/accounts", z.array(spgAccountSchema)),
     publishingContext: () => call("GET", "/v1/publishing-context", publishingContextSchema),
@@ -394,6 +434,14 @@ export function httpSpgClient(options: { baseUrl: string; token: string; fetchIm
       if (!parsed.success) throw new Error(`Déclaration non conforme : ${parsed.error.issues.map((i) => `${i.path.join(".")} ${i.message}`).join(" ; ")}`);
       return call("POST", "/v1/productions", productionSchema, parsed.data);
     },
+    async orders(status) {
+      return (await call("GET", `/v1/orders?status=${status}`, z.array(z.unknown()))).flatMap((o) => {
+        const parsed = spgOrderSchema.safeParse(o);
+        return parsed.success ? [parsed.data] : [];
+      });
+    },
+    order: async (value) => call("GET", `/v1/orders/${order(value)}`, spgOrderSchema),
+    orderProgress: async (value, body) => call("POST", `/v1/orders/${order(value)}/progress`, spgOrderSchema, body),
   };
 }
 
@@ -418,9 +466,11 @@ export function spgClient(env: Record<string, string | undefined> = process.env)
  * account, recomputes the fingerprints, accepts the same content twice
  * (idempotent) and refuses a changed content under the same mission id.
  */
-export function simulatedSpg(accounts: SpgAccount[], routes: Record<string, PublicationMission["targets"][number]["route"]> = {}, opts: { brands?: string[]; context?: PublishingContext } = {}): SpgClient & { held: Map<string, PublicationMission>; productions: Map<string, SpgProduction> } {
+export function simulatedSpg(accounts: SpgAccount[], routes: Record<string, PublicationMission["targets"][number]["route"]> = {}, opts: { brands?: string[]; context?: PublishingContext; orders?: SpgOrder[] } = {}): SpgClient & { held: Map<string, PublicationMission>; productions: Map<string, SpgProduction>; asked: Map<string, SpgOrder & OrderProgress>; told: string[] } {
   const held = new Map<string, PublicationMission>();
   const productions = new Map<string, SpgProduction>();
+  const asked = new Map<string, SpgOrder & OrderProgress>((opts.orders ?? []).map((o) => [o.order_id, { ...o } as SpgOrder & OrderProgress]));
+  const told: string[] = [];
   // The brands this product owns at the SPG: a mission is submitted only for one of them (service.submit).
   const own = new Set(opts.brands ?? ["cissp", "ia"]);
   const get = (mid: string) => {
@@ -431,6 +481,34 @@ export function simulatedSpg(accounts: SpgAccount[], routes: Record<string, Publ
   return {
     held,
     productions,
+    asked,
+    told,
+    async orders(status) {
+      // As an SPG older than this route, unless the test gives orders.
+      if (!opts.orders) throw new SpgError(404, "introuvable");
+      return [...asked.values()].filter((o) => o.status === status);
+    },
+    async order(id) {
+      const o = asked.get(id);
+      if (!o) throw new SpgError(404, "commande inconnue");
+      return { ...o };
+    },
+    async orderProgress(id, body) {
+      const o = asked.get(id);
+      if (!o) throw new SpgError(404, "commande inconnue");
+      if (body.status === "declined" && !body.note) throw new SpgError(422, "declined : note attendue");
+      if (body.status !== "delivered" && (body.asset_ref || body.cost_usd !== undefined)) throw new SpgError(422, "livrable : seulement avec delivered");
+      if (o.status === body.status) return { ...o };
+      const next: Record<string, string[]> = { requested: ["accepted", "in_production", "delivered", "declined"], accepted: ["in_production", "delivered", "declined"], in_production: ["delivered", "declined"] };
+      if (!next[o.status]?.includes(body.status)) throw new SpgError(409, `commande ${o.status}`);
+      if (body.status === "delivered") {
+        const made = productions.get(body.asset_ref ?? "");
+        if (!made || made.brand_id !== o.brand_id || made.asset_sha256 !== body.asset_sha256 || made.media_type.startsWith("video/") !== o.format.endsWith("_video")) throw new SpgError(422, "livrable non déclaré pour cette commande");
+      }
+      told.push(`${id}:${body.status}`);
+      Object.assign(o, body);
+      return { ...o };
+    },
     async accounts() {
       return accounts;
     },
