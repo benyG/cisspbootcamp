@@ -2,12 +2,13 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { lookAtFilm, verifyRenderToken } from "@/lib/marketing/motion/server";
+import { CHAPTER_MAX_SCENES } from "@/lib/marketing/motion/storyboard";
 
 export const dynamic = "force-dynamic";
 // Claude looks at the pictures, then draws the faulty plans again.
 export const maxDuration = 300;
 
-const body = z.object({ t: z.string().max(200), stills: z.array(z.string().max(400_000)).min(1).max(10), broken: z.array(z.object({ plan: z.number().int().min(0), why: z.string().max(400) })).max(10).default([]) });
+const body = z.object({ t: z.string().max(200), stills: z.array(z.string().max(400_000)).min(1).max(CHAPTER_MAX_SCENES), broken: z.array(z.object({ plan: z.number().int().min(0), why: z.string().max(400) })).max(CHAPTER_MAX_SCENES).default([]) });
 
 /** The real pictures of a film, one per plan, looked at before it is mounted. The render token only. */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {

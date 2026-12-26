@@ -10,9 +10,10 @@ import { numbersOutsideFacts } from "@/lib/production/mission";
 
 import { type StoryboardInput, brandLanguage, brandLines, subjectLines } from "./ai";
 import {
-  FIGURE_FIX_SCHEMA, FIGURE_FIX_SYSTEM, FILM_SCHEMA, type FigureFix, FRESH_EYE_SCHEMA, FRESH_EYE_SYSTEM, type FreshEye, LOOK_SCHEMA, LOOK_SYSTEM, MATCH_SCHEMA, MATCH_SYSTEM, PHOTO_CHECK_SCHEMA, PHOTO_CHECK_SYSTEM, type RawFilm,
-  applyFigureFix, faultsOf, figureFixRequest, withPaidClips, filmFromRaw, filmRules, reviewOf, strangeFigures, tellsFigure, viewerScript,
+  FIGURE_FIX_SCHEMA, FIGURE_FIX_SYSTEM, type FigureFix, type Opening, FRESH_EYE_SCHEMA, FRESH_EYE_SYSTEM, type FreshEye, LOOK_SCHEMA, LOOK_SYSTEM, MATCH_SCHEMA, MATCH_SYSTEM, PHOTO_CHECK_SCHEMA, PHOTO_CHECK_SYSTEM, type RawFilm,
+  applyFigureFix, faultsOf, figureFixRequest, filmSchema, withOpening, isFilm, withPaidClips, filmFromRaw, filmRules, reviewOf, strangeFigures, tellsFigure, viewerScript,
 } from "./film";
+import { type OpeningKey, freshOpenings, sharedOpenings } from "./openings";
 import { MAX_TOTAL_SECONDS, type MotionFormat, type Storyboard, totalSeconds } from "./storyboard";
 
 /**
@@ -80,12 +81,43 @@ export type FilmContext = {
   kind: "cert" | "ia";
   brand?: StoryboardInput["brand"];
   attribution?: AiAttribution;
+  /** The opening techniques this story may use (openings.ts); all of them when absent. */
+  openings?: OpeningKey[];
   /** When this pass must be over: a server call lasts 5 minutes at most. */
   deadline?: number;
 };
 
 const rulesFor = (c: FilmContext) =>
-  filmRules({ format: c.format, seconds: c.seconds, footage: c.footage, silent: c.silent, language: c.brand ? brandLanguage(c.brand) : "français, vouvoiement" }, c.brand ? brandLines(c.brand) : [OWN_RULES[c.kind]]);
+  filmRules({ format: c.format, seconds: c.seconds, footage: c.footage, silent: c.silent, ...(c.openings ? { openings: c.openings } : {}), language: c.brand ? brandLanguage(c.brand) : "français, vouvoiement" }, c.brand ? brandLines(c.brand) : [OWN_RULES[c.kind]]);
+
+/**
+ * How the brand's latest videos open, the newest first: a new one opens
+ * differently. A story from before the techniques opened on a familiar
+ * situation, the only recipe there was. Unreadable: no technique is held back.
+ */
+async function recentOpenings(c: Pick<FilmContext, "kind" | "brand">): Promise<OpeningKey[]> {
+  const brandId = c.brand?.kit.brand_id;
+  try {
+    const rows = await prisma.marketingAnimation.findMany({
+      where: {
+        AND: [
+          brandId ? { kind: "ext", OR: [{ brandVersion: { brand: { brandId } } }, { mission: { targetBrand: brandId } }] } : { kind: c.kind },
+          // A long video opens once: with its first chapter.
+          { OR: [{ chapterIndex: null }, { chapterIndex: 0 }] },
+        ],
+      },
+      orderBy: { id: "desc" },
+      take: 6,
+      select: { storyboard: true },
+    });
+    return rows.flatMap((r) => {
+      const board = JSON.parse(r.storyboard) as Storyboard;
+      return board.opening ? [board.opening.technique] : isFilm(board) ? ["situation" as const] : [];
+    });
+  } catch {
+    return [];
+  }
+}
 
 /** What Claude wrote, kept as it answered (Journal), whatever becomes of the video: a writing that is paid is never lost. */
 async function keepWriting(payload: Record<string, unknown>): Promise<void> {
@@ -98,7 +130,7 @@ type Sources = {
   /** The only figures allowed on screen, when they are listed one by one (a brand's facts, sourced notes). */
   allowed?: StoryboardInput["allowed"];
 };
-function figuresOutside(storyboard: Storyboard, sources: Sources): string[] {
+function figuresOutside(storyboard: Pick<Storyboard, "scenes">, sources: Sources): string[] {
   const screen = storyboard.scenes.flatMap((s) => [("text" in s ? s.text : ""), s.type === "cta" ? s.button : ""]).filter(Boolean);
   return [...new Set([...strangeFigures(storyboard, sources.text), ...(sources.allowed ? numbersOutsideFacts(screen, sources.allowed) : [])])];
 }
@@ -118,33 +150,43 @@ async function fixFigures(storyboard: Storyboard, figures: string[], { attributi
   return board;
 }
 
-type Written = { ok: true; title: string; promise: string; storyboard: Storyboard } | { ok: false; error: string };
+type Written = { ok: true; title: string; promise: string; storyboard: Storyboard; openings: Opening[] } | { ok: false; error: string };
 
 /** One writing of the story: one call, always kept; its departures are accepted and said, its unsourced figures taken out. */
 async function writeOnce(c: FilmContext, subject: string, sources: Sources, now: Date): Promise<Written> {
   const about = { brand: c.brand?.kit.brand_id ?? c.kind, ...(c.brand ? { mission: c.brand.missionId } : {}) };
-  const r = await ask<RawFilm>({ system: rulesFor(c), content: subject, schema: FILM_SCHEMA, maxTokens: 12_000, effort: "medium", timeoutMs: 130_000, attribution: c.attribution, deadline: c.deadline, unread: (text) => keepWriting({ ...about, unread: text.slice(0, 40_000) }) }, now);
+  const r = await ask<RawFilm>({ system: rulesFor(c), content: subject, schema: filmSchema(c.openings), maxTokens: 12_000, effort: "medium", timeoutMs: 130_000, attribution: c.attribution, deadline: c.deadline, unread: (text) => keepWriting({ ...about, unread: text.slice(0, 40_000) }) }, now);
   if (!r.ok) return r;
   const film = filmFromRaw(r.value, { url: c.url, seconds: c.seconds, footage: c.footage });
-  const figures = film.ok ? figuresOutside(film.storyboard, sources) : [];
+  // An opening whose figure no source holds is left aside for one that is clean: nothing to pay.
+  const clean = film.ok ? film.openings.filter((o) => !figuresOutside({ scenes: [o.scene] }, sources).length) : [];
+  const story = film.ok ? (clean.length ? withOpening(film.storyboard, clean, 0) : film.storyboard) : null;
+  const figures = story ? figuresOutside(story, sources) : [];
   await keepWriting({ ...about, title: r.value.title ?? "", film: r.value, ...(film.ok ? { notes: film.storyboard.notes ?? [], figures } : { error: film.error }) });
-  if (!film.ok) return { ok: false, error: `Récit de Claude inutilisable (gardé dans le Journal) : ${film.error}` };
-  const board = figures.length ? await fixFigures(film.storyboard, figures, c, now) : film.storyboard;
-  return { ...film, storyboard: { ...board, ...(c.silent ? { noVoice: true } : { subtitles: true }) } };
+  if (!film.ok || !story) return { ok: false, error: `Récit de Claude inutilisable (gardé dans le Journal) : ${film.ok ? "" : film.error}` };
+  const board = figures.length ? await fixFigures(story, figures, c, now) : story;
+  return { ...film, openings: clean, storyboard: { ...board, ...(c.silent ? { noVoice: true } : { subtitles: true }) } };
 }
 
-/** The story read by someone who knows nothing of it. A reading that fails leaves the story unread: nothing is ordered. */
-async function freshEye(storyboard: Storyboard, promise: string, rounds: number, { attribution, deadline }: Pick<FilmContext, "attribution" | "deadline">, now: Date): Promise<NonNullable<Storyboard["review"]>> {
+/**
+ * The story read by someone who knows nothing of it: which opening makes him
+ * stay, and what he understands. A reading that fails leaves the story
+ * unread: nothing is ordered. An opening that does not hold him is said on
+ * the video's page and to the next rewriting; it never pays for one.
+ */
+async function freshEye(storyboard: Storyboard, promise: string, rounds: number, { attribution, deadline }: Pick<FilmContext, "attribution" | "deadline">, now: Date, openings: readonly Opening[] = []): Promise<Storyboard> {
   const kept = promise ? { promise: promise.slice(0, 300) } : {};
-  const eye = await ask<FreshEye>({ system: FRESH_EYE_SYSTEM, content: viewerScript(storyboard), schema: FRESH_EYE_SCHEMA, maxTokens: 3000, effort: "low", timeoutMs: 45_000, attribution, deadline }, now);
-  if (!eye.ok) return { clear: false, rounds, understood: "", remarks: [`Relecture à refaire : ${eye.error}`], ...kept };
+  const eye = await ask<FreshEye>({ system: FRESH_EYE_SYSTEM, content: viewerScript(storyboard, openings), schema: FRESH_EYE_SCHEMA, maxTokens: 3000, effort: "low", timeoutMs: 45_000, attribution, deadline }, now);
+  if (!eye.ok) return { ...storyboard, review: { clear: false, rounds, understood: "", remarks: [`Relecture à refaire : ${eye.error}`], ...kept } };
+  const { opening = 1, stays, opening_why: why = "" } = eye.value;
+  const opened = stays === undefined ? storyboard : withOpening(storyboard, openings, openings[opening - 1] ? opening - 1 : 0, { stays, why });
   let gap: string | null = null;
   if (eye.value.clear && promise) {
     const understood = [eye.value.about, eye.value.for_whom, eye.value.next_step].join(" · ");
     const m = await ask<{ same: boolean; gap: string }>({ system: MATCH_SYSTEM, content: `CE QUE LA VIDÉO VOULAIT FAIRE COMPRENDRE : ${promise}\n\nCE QUE LE SPECTATEUR A COMPRIS : ${understood}`, schema: MATCH_SCHEMA, maxTokens: 1000, effort: "low", timeoutMs: 30_000, attribution, deadline }, now);
     if (m.ok && !m.value.same) gap = m.value.gap || "l'essentiel n'est pas passé.";
   }
-  return { ...reviewOf(eye.value, rounds, gap), ...kept };
+  return { ...opened, review: { ...reviewOf(eye.value, rounds, gap), ...kept } };
 }
 
 const rewriteNote = (storyboard: Storyboard, remarks: string[]) =>
@@ -152,6 +194,7 @@ const rewriteNote = (storyboard: Storyboard, remarks: string[]) =>
     "LA VERSION PRÉCÉDENTE, TELLE QU'UN SPECTATEUR LA REÇOIT :",
     viewerScript(storyboard),
     "",
+    ...(storyboard.opening?.stays === false ? [`Son ouverture ne retient pas : ${storyboard.opening.why || "on ne voit pas ce qui se joue."} Trouves-en de plus fortes.`, ""] : []),
     ...(remarks.length
       ? [
           "Un spectateur qui découvre tout n'a pas suivi. Ses remarques :",
@@ -185,6 +228,7 @@ export async function writeFilm(input: StoryboardInput, now = new Date()): Promi
   const c = contextOf(input);
   const subject = subjectLines(input).join("\n");
   const sources: Sources = { text: subject, ...(input.allowed ? { allowed: input.allowed } : {}) };
+  c.openings = freshOpenings(await recentOpenings(c));
   const started = Date.now();
   c.deadline = started + WRITE_MS;
   let best: Extract<Written, { ok: true }> | null = null;
@@ -192,18 +236,17 @@ export async function writeFilm(input: StoryboardInput, now = new Date()): Promi
     const again = best ? `${subject}\n\n${rewriteNote(best.storyboard, best.storyboard.review?.remarks ?? [])}` : subject;
     const w: Written = await writeOnce(c, again, sources, now);
     if (!w.ok) return best ? { ok: true, title: best.title, storyboard: best.storyboard } : w;
-    const review = await freshEye(w.storyboard, w.promise, round, c, now);
-    best = { ...w, storyboard: { ...w.storyboard, review } };
-    if (review.clear || Date.now() - started > REWRITE_BEFORE_MS) break;
+    best = { ...w, storyboard: await freshEye(w.storyboard, w.promise, round, c, now, w.openings) };
+    if (best.storyboard.review?.clear || Date.now() - started > REWRITE_BEFORE_MS) break;
   }
   return { ok: true, title: best!.title, storyboard: best!.storyboard };
 }
 
-/** How each proposal of a same subject starts, so that they differ by their construction and not only by their words. */
+/** How each proposal of a same subject is built after its opening, so that they differ by their construction and not only by their words. */
 const APPROACHES = [
-  "Pour cette proposition, pars d'une situation vécue, jouée du début à la fin.",
-  "Pour cette proposition, commence par le résultat, puis montre comment on y arrive.",
-  "Pour cette proposition, pose un choix à celui qui regarde, puis montre la conséquence de chaque option.",
+  "Pour cette proposition, le récit est une situation vécue, jouée du début à la fin.",
+  "Pour cette proposition, le récit démontre : il montre pas à pas comment on arrive au résultat.",
+  "Pour cette proposition, le récit compare : il montre la conséquence de chaque option, puis ce qui les départage.",
 ] as const;
 
 /** The Studio's proposals (« Mise en scène »): 1 to 3 stories of the same subject, each written by Claude and read once. One that fails does not lose the others. */
@@ -212,9 +255,11 @@ export async function writeFilmProposals(input: StoryboardInput & { count: numbe
   const subject = subjectLines(input).join("\n");
   const sources: Sources = { text: subject, ...(input.allowed ? { allowed: input.allowed } : {}) };
   const c: FilmContext = { ...contextOf(input), deadline: Date.now() + IMPROVE_MS };
-  const written = await Promise.all(APPROACHES.slice(0, count).map(async (approach) => {
-    const w = await writeOnce(c, count > 1 ? `${subject}\n\n${approach}` : subject, sources, now);
-    return w.ok ? { ok: true as const, title: w.title, storyboard: { ...w.storyboard, review: await freshEye(w.storyboard, w.promise, 1, c, now) } } : w;
+  // Each proposal opens in its own ways: no two of them start alike.
+  const ways = sharedOpenings(freshOpenings(await recentOpenings(c)), count);
+  const written = await Promise.all(APPROACHES.slice(0, count).map(async (approach, i) => {
+    const w = await writeOnce({ ...c, openings: ways[i]! }, count > 1 ? `${subject}\n\n${approach}` : subject, sources, now);
+    return w.ok ? { ok: true as const, title: w.title, storyboard: await freshEye(w.storyboard, w.promise, 1, c, now, w.openings) } : w;
   }));
   const treatments = written.flatMap((w) => (w.ok ? [{ title: w.title, storyboard: w.storyboard }] : []));
   return treatments.length ? { ok: true, treatments } : { ok: false, error: written.find((w) => !w.ok)!.error };
@@ -233,7 +278,7 @@ export async function improveFilm(storyboard: Storyboard, context: FilmContext, 
   // A figure its sources do not hold goes first, sentence by sentence; the rest of the story does not move.
   if (!wish && storyboard.figures?.length) return { ok: true, storyboard: await fixFigures(storyboard, storyboard.figures, c, now) };
   // Only its reading failed: it is read again as it is.
-  if (!wish && review && !review.understood) return { ok: true, storyboard: { ...storyboard, review: await freshEye(storyboard, promise, rounds, c, now) } };
+  if (!wish && review && !review.understood) return { ok: true, storyboard: await freshEye(storyboard, promise, rounds, c, now) };
   // What it already says may be said again, except a figure that no source holds.
   const source = viewerScript(storyboard).split("\n").map((l) => (tellsFigure(l, storyboard.figures ?? []) ? l.replace(/\d+/g, "") : l)).join("\n");
   const paid = storyboard.scenes.filter((s) => s.clip && s.shot);
@@ -244,11 +289,13 @@ export async function improveFilm(storyboard: Storyboard, context: FilmContext, 
     wish ? `Ce que la direction demande de changer : ${wish}` : null,
     rewriteNote(storyboard, review?.remarks ?? []),
   ].filter((l): l is string => l !== null).join("\n\n");
-  const w = await writeOnce({ ...c, seconds: Math.max(c.seconds, Math.min(MAX_TOTAL_SECONDS, Math.ceil(totalSeconds(storyboard)))) }, subject, { text: `${source} ${wish}` }, now);
+  const openings = freshOpenings(await recentOpenings(c), storyboard.opening?.technique ?? "situation");
+  const w = await writeOnce({ ...c, openings, seconds: Math.max(c.seconds, Math.min(MAX_TOTAL_SECONDS, Math.ceil(totalSeconds(storyboard)))) }, subject, { text: `${source} ${wish}` }, now);
   if (!w.ok) return w;
   const { music, seed, sfx, subtitles, noVoice } = storyboard;
   const kept = { ...(music ? { music } : {}), ...(seed !== undefined ? { seed } : {}), ...(sfx ? { sfx } : {}), ...(subtitles ? { subtitles } : {}), ...(noVoice ? { noVoice } : {}) };
-  return { ok: true, storyboard: { ...w.storyboard, ...kept, scenes: withPaidClips(w.storyboard.scenes, paid), review: await freshEye(w.storyboard, w.promise || promise, rounds, c, now) } };
+  const read = await freshEye(w.storyboard, w.promise || promise, rounds, c, now, w.openings);
+  return { ok: true, storyboard: { ...read, ...kept, scenes: withPaidClips(read.scenes, paid) } };
 }
 
 const image = (bytes: Uint8Array, type: string): Anthropic.ImageBlockParam => ({ type: "image", source: { type: "base64", media_type: type as "image/jpeg" | "image/png" | "image/webp", data: Buffer.from(bytes).toString("base64") } });
