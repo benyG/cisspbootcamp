@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { auth } from "@/auth";
@@ -13,7 +14,7 @@ import { MEDIA_KEYS } from "@/lib/marketing/attribution";
 import { type ImageRow, type VideoRow, deletePostCore, generatePostVisual, refreshPostVideos, setPostMedia, setPostPublished, setTestThreshold, startPostVideo } from "@/lib/admin-ops/content";
 import { MAX_IMAGE_BYTES } from "@/lib/linkedin";
 import { publishPostNow, sendLeadEmail } from "@/lib/admin-ops/sensitive";
-import { planPost, scheduleDay } from "@/lib/marketing/schedule";
+import { planPost, rewritePost, scheduleDay } from "@/lib/marketing/schedule";
 import { draftLeadFollowup, generateStudioPosts, saveStudioPost, topicIdeas } from "@/lib/marketing/studio";
 
 async function requireAdmin() {
@@ -70,7 +71,7 @@ export async function savePost(input: Parameters<typeof saveStudioPost>[0]) {
 }
 
 /** Edit an unpublished library post, retaining its tracked link. */
-export async function editLibraryPost(input: { postId: number; text: string }): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function editLibraryPost(input: { postId: number; text: string }): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
   await requireAdmin();
   const parsed = z.object({ postId: id, text: z.string().trim().min(10).max(6000) }).safeParse(input);
   if (!parsed.success) return { ok: false, error: "Le texte doit contenir entre 10 et 6 000 caractères." };
@@ -79,10 +80,9 @@ export async function editLibraryPost(input: { postId: number; text: string }): 
   if (!post) return { ok: false, error: "Publication introuvable." };
   if (post.publishedAt || post.linkedinUrn) return { ok: false, error: "Cette publication est déjà publiée." };
   if (!text.includes(post.code)) return { ok: false, error: `Conservez le lien suivi contenant « ${post.code} ».` };
-  const updated = await prisma.marketingPost.updateMany({ where: { id: postId, publishedAt: null, linkedinUrn: null }, data: { text } });
-  if (!updated.count) return { ok: false, error: "La publication a changé. Actualisez la page." };
+  const result = await rewritePost(postId, text);
   revalidatePath("/admin/marketing");
-  return { ok: true };
+  return result;
 }
 
 /** A personal follow-up for one consenting prospect. Nothing is sent here. */
@@ -91,10 +91,19 @@ export async function draftFollowupFor(input: Parameters<typeof draftLeadFollowu
   return draftLeadFollowup(input);
 }
 
+/** Back to the publications with what was not done, and why (a post EBOS already holds, for example). */
+async function explain(postId: number, result: { ok: boolean; error?: string }): Promise<void> {
+  if (result.ok) return;
+  const post = await prisma.marketingPost.findUnique({ where: { id: postId }, select: { cohortId: true } });
+  redirect(`/admin/marketing?onglet=publications${post?.cohortId ? `&cohorte=${post.cohortId}` : ""}&erreur=${encodeURIComponent(result.error ?? "Rien n’a changé.")}`);
+}
+
 export async function togglePublished(formData: FormData): Promise<void> {
   await requireAdmin();
-  await setPostPublished(id.parse(formData.get("postId")));
+  const postId = id.parse(formData.get("postId"));
+  const result = await setPostPublished(postId);
   revalidatePath("/admin/marketing");
+  await explain(postId, result);
 }
 
 /** « Publié avec »: what the post went out with. */
@@ -108,8 +117,10 @@ export async function savePostMedia(input: { postId: number; media: string | nul
 
 export async function deletePost(formData: FormData): Promise<void> {
   await requireAdmin();
-  await deletePostCore(id.parse(formData.get("postId"))).catch(() => undefined);
+  const postId = id.parse(formData.get("postId"));
+  const result = await deletePostCore(postId).catch(() => ({ ok: true as const }));
   revalidatePath("/admin/marketing");
+  await explain(postId, result);
 }
 
 /** Ben's score threshold for the "test réussi" and "test à consolider" segments. */
@@ -138,11 +149,11 @@ export async function markFollowupSent(input: { leadId: number }): Promise<void>
 }
 
 /**
- * Publishes a kept post on Ben's LinkedIn profile (Ben, 03/10), with an
- * optional image (the visual made from the brief). The post is marked
- * published and keeps its tracked link.
+ * Publishes a kept LinkedIn post now (Ben, 03/10), with an optional image
+ * (the visual made from the brief): through EBOS, or on Ben's profile when
+ * this site is the backup. The post keeps its tracked link.
  */
-export async function publishPostOnLinkedin(formData: FormData): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
+export async function publishPostOnLinkedin(formData: FormData): Promise<{ ok: true; url: string; message: string } | { ok: false; error: string }> {
   await requireAdmin();
   const postId = id.safeParse(formData.get("postId"));
   if (!postId.success) return { ok: false, error: "Post introuvable." };
@@ -156,7 +167,7 @@ export async function publishPostOnLinkedin(formData: FormData): Promise<{ ok: t
   } else if (generated.success) image = { imageId: generated.data };
   const result = await publishPostNow(postId.data, image);
   revalidatePath("/admin/marketing");
-  return result.ok ? { ok: true, url: result.url } : result;
+  return result;
 }
 
 export type { ImageRow, VideoRow } from "@/lib/admin-ops/content";
@@ -185,8 +196,9 @@ export async function generateVisual(input: { postId: number; scene: string; hea
 }
 
 /**
- * Lot 7: Ben validates a LinkedIn post by giving it a day (and an image);
- * the daily cron publishes it. Also clears a previous failure.
+ * Lot 7: Ben validates a post by giving it a day (and an image). EBOS gets
+ * it at once; with this site as the backup, the cron publishes it. Also
+ * clears a previous failure.
  */
 export async function schedulePost(formData: FormData): Promise<void> {
   await requireAdmin();
@@ -194,13 +206,16 @@ export async function schedulePost(formData: FormData): Promise<void> {
   const day = scheduleDay(String(formData.get("day") ?? ""), new Date());
   const imageId = id.safeParse(formData.get("imageId"));
   if (!day) return;
-  await planPost(postId, day, imageId.success ? imageId.data : null);
+  const result = await planPost(postId, day, imageId.success ? imageId.data : null);
   revalidatePath("/admin/marketing");
   revalidatePath("/admin");
+  await explain(postId, result);
 }
 
 export async function unschedulePost(formData: FormData): Promise<void> {
   await requireAdmin();
-  await planPost(id.parse(formData.get("postId")), null).catch(() => undefined);
+  const postId = id.parse(formData.get("postId"));
+  const result = await planPost(postId, null).catch(() => ({ ok: true as const }));
   revalidatePath("/admin/marketing");
+  await explain(postId, result);
 }

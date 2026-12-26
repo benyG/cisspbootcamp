@@ -109,6 +109,8 @@ export async function mediaState(now = new Date()): Promise<MediaState> {
       chosen({ state: "posted", at: p.publishedAt });
       continue;
     }
+    // EBOS may hold the still of a video (its first page, or another visual of the post): the post's images stay as well.
+    if (p.spgMissionId && !p.publishError && p.scheduledAnimationId) add(byPost, p.id, kept("demande en cours à la SPG"));
     if (p.spgMissionId && !p.publishError) chosen(kept("demande en cours à la SPG"));
     else if (p.spgMissionId && relaunchable.has(p.id)) chosen(kept(RELAUNCHABLE));
     else if (p.scheduledFor && !p.linkedinUrn && !p.publishError) chosen(kept("post programmé"));

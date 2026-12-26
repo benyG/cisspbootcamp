@@ -1,3 +1,6 @@
+import type { Publisher } from "@/lib/publishing/publisher";
+import { RESCHEDULE_PREFIX, type SpgPostState, readSpgState, spgLine } from "@/lib/publishing/spg-post-state";
+
 import { ALL_DESTINATIONS, CHANNELS, type Channel, type Destination, trackedLink } from "./plan";
 
 /**
@@ -26,16 +29,18 @@ export type PostDetailsRow = {
   media: string | null;
   scheduledImageId: number | null;
   scheduledAnimationId: number | null;
+  spgMissionId?: string | null;
+  spgState?: unknown;
 };
 
 export const POST_STATES = ["a_publier", "brouillons", "programmes", "publies", "tous"] as const;
 export type PostState = (typeof POST_STATES)[number];
 
-export type PostStatus = "brouillon" | "brouillon proposé" | "programmé" | "échec de publication" | "publié";
+export type PostStatus = "brouillon" | "brouillon proposé" | "programmé" | "à reprogrammer" | "échec de publication" | "publié";
 
 export function postStatus(p: Pick<PostDetailsRow, "publishedAt" | "linkedinUrn" | "scheduledFor" | "publishError" | "autoDraft">): PostStatus {
   if (p.publishedAt || p.linkedinUrn) return "publié";
-  if (p.scheduledFor) return p.publishError ? "échec de publication" : "programmé";
+  if (p.scheduledFor) return !p.publishError ? "programmé" : p.publishError.startsWith(RESCHEDULE_PREFIX) ? "à reprogrammer" : "échec de publication";
   return p.autoDraft ? "brouillon proposé" : "brouillon";
 }
 
@@ -67,9 +72,11 @@ export function rebuiltLink(appUrl: string, p: Pick<PostDetailsRow, "channel" | 
   return trackedLink(appUrl, p.channel as Channel, p.cohortId, p.code, p.destination as Destination);
 }
 
+const ACCOUNT_STATE: Record<NonNullable<SpgPostState["targets"]>[number]["state"], string> = { waiting: "à venir", published: "publié", failed: "pas publié" };
+
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
 
-export function postDetails(p: PostDetailsRow, appUrl: string, images: ReadonlyArray<{ id: number; headline: string }> = []) {
+export function postDetails(p: PostDetailsRow, appUrl: string, images: ReadonlyArray<{ id: number; headline: string }> = [], publisher: Publisher = "site") {
   const inText = linkInText(p.text, p.code);
   const status = postStatus(p);
   const editable = status !== "publié";
@@ -82,6 +89,8 @@ export function postDetails(p: PostDetailsRow, appUrl: string, images: ReadonlyA
     programmePour: iso(p.scheduledFor),
     publieLe: iso(p.publishedAt),
     erreurDePublication: p.publishError,
+    ebos: spgLine(p, publisher),
+    comptes: (readSpgState(p.spgState).targets ?? []).map((t) => ({ compte: t.label, etat: ACCOUNT_STATE[t.state], adresse: t.url ?? null })),
     creeLe: iso(p.createdAt),
     sujet: p.topic,
     pilier: p.pillar,

@@ -8,7 +8,7 @@ import { type Publication, pendingNetworks, publicationOutcome } from "@/lib/stu
  * accounts; Ben's validation sends the video to each network, keeps each
  * result, and tries a failed network again without touching the others.
  */
-const store = vi.hoisted(() => ({ publication: null as Publication | null, logs: [] as unknown[], account: null as unknown, stopped: null as string | null }));
+const store = vi.hoisted(() => ({ publication: null as Publication | null, logs: [] as unknown[], account: null as unknown, stopped: null as string | null, publisher: "site" }));
 vi.mock("@/lib/publishing/connectors", () => ({ stoppedConnector: (network: string) => (store.stopped === network ? `Connecteur ${network} arrêté sur ce déploiement.` : null) }));
 const social = vi.hoisted(() => ({ youtube: vi.fn(), tiktok: vi.fn(), instagram: vi.fn(), connected: ["youtube", "tiktok", "instagram"] as string[] }));
 
@@ -18,6 +18,8 @@ vi.mock("@/lib/db", () => ({
     marketingAnimation: { findUnique: vi.fn(async () => ({ blobPathname: "motion/7.mp4" })), findMany: vi.fn(async () => [{ id: 7 }]) },
     longVideo: { findUnique: vi.fn(async () => null), findMany: vi.fn(async () => []) },
     actionLog: { create: vi.fn(async (a: unknown) => store.logs.push(a)) },
+    // Who publishes: this site here, the backup, unless a test says EBOS.
+    siteSetting: { findUnique: vi.fn(async ({ where }: { where: { key: string } }) => (where.key === "publishing-publisher" ? { value: { publisher: store.publisher } } : null)) },
     // The brand connected its own accounts (Admin › Marques), Instagram included.
     socialConnection: { findUnique: vi.fn(async () => ({ id: 1 })) },
     // The registry as the explicit migration leaves it: each brand's own accounts; a test may set one account otherwise.
@@ -159,7 +161,7 @@ describe("the publishing port before each network (step 2)", () => {
     expect(store.publication?.results?.find((r) => r.network === "tiktok")).toEqual({ network: "tiktok", ok: false, error: expect.stringContaining("Rien n'a été envoyé sur tiktok") });
   });
 
-  it("a connector stopped on this deployment never publishes locally (SPG directive 16/12), and an account confided to the SPG never falls back to local", async () => {
+  it("a connector stopped on this deployment never publishes locally (SPG directive 16/12), and while EBOS publishes nothing falls back to local", async () => {
     social.connected = ["youtube", "tiktok"];
     social.youtube.mockReset().mockResolvedValue({ id: "yt1", url: "https://youtu.be/yt1" });
     social.tiktok.mockReset();
@@ -171,12 +173,13 @@ describe("the publishing port before each network (step 2)", () => {
     expect(social.tiktok).not.toHaveBeenCalled();
     expect(store.publication?.results?.find((r) => r.network === "tiktok")).toMatchObject({ ok: false, error: expect.stringContaining("arrêté") });
     social.youtube.mockReset();
-    store.account = { ref: "youtube:ia", network: "youtube", owner: "ia", mode: "delegated", present: true, grants: [] };
+    store.publisher = "ebos";
     store.publication = { ...store.publication!, state: "validated", networks: ["youtube"], results: [], at: "2026-12-16T11:00:00.000Z" };
     await deliverPublication({ animationId: 7 });
-    store.account = null;
+    store.publisher = "site";
     expect(social.youtube).not.toHaveBeenCalled();
-    expect(store.publication?.results?.[0]).toMatchObject({ network: "youtube", ok: false, error: expect.stringContaining("SPG") });
+    // It waits, validated, without counting an attempt.
+    expect(store.publication).toMatchObject({ state: "validated", results: [{ network: "youtube", ok: false, waiting: true, error: expect.stringContaining("EBOS n'est pas relié") }] });
   });
 });
 

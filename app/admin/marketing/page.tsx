@@ -34,6 +34,9 @@ import { ImageGeneratorPicker } from "@/components/admin/marketing/ImageGenerato
 import { loadMarketingSettings } from "@/lib/marketing/settings";
 import { activePillars, loadEditorial } from "@/lib/marketing/editorial";
 import { PROGRAMS } from "@/lib/programs";
+import { SCHEDULABLE_CHANNELS } from "@/lib/marketing/schedule";
+import { loadPublisher } from "@/lib/publishing/publisher";
+import { RESCHEDULE_PREFIX, spgLine } from "@/lib/publishing/spg-post-state";
 
 import { deletePost, saveTestThreshold, schedulePost, togglePublished, unschedulePost } from "./actions";
 
@@ -45,8 +48,8 @@ export const maxDuration = 300;
 const TABS = ["cohorte", "creer", "publications", "relances"] as const;
 type MarketingTab = (typeof TABS)[number];
 
-export default async function MarketingPage({ searchParams }: { searchParams: Promise<{ cohorte?: string; onglet?: string }> }) {
-  const { cohorte, onglet } = await searchParams;
+export default async function MarketingPage({ searchParams }: { searchParams: Promise<{ cohorte?: string; onglet?: string; erreur?: string }> }) {
+  const { cohorte, onglet, erreur } = await searchParams;
   const tab: MarketingTab = pickTab(TABS, onglet);
   const cohorts = await marketingCohorts();
   const selected = cohorts.find((c) => String(c.id) === cohorte) ?? cohorts.find((c) => c.status === "open") ?? cohorts[0];
@@ -74,14 +77,16 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
   const destinations = destinationsFor(kind);
   // Only the open tab's data is read: the page stays quick however much it holds.
   const onPublications = tab === "publications";
-  const [cp, segments, library, recent, linkedin, results] = await Promise.all([
+  const [cp, segments, library, recent, linkedin, results, publisher] = await Promise.all([
     tab === "cohorte" ? cockpit(facts, threshold) : null,
     tab === "relances" ? followupSegments(facts.program, threshold) : null,
     onPublications ? libraryWithResults(facts.id) : null,
     onPublications ? recentPosts(new Date(), kind) : null,
     onPublications ? linkedinStatus() : null,
     onPublications ? postResults(kind) : null,
+    loadPublisher().then((s) => s.publisher),
   ]);
+  const byEbos = publisher === "ebos";
   const expiry = library ? await expiryNotes() : () => null;
   const balance = recent ? editorialBalance(recent, kind, line.pillars) : null;
   const tabHref = (t: MarketingTab) => `/admin/marketing?cohorte=${selected.id}${t === "cohorte" ? "" : `&onglet=${t}`}`;
@@ -161,7 +166,10 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
       {/* 3. Library and results */}
       {onPublications && library && recent && linkedin && results && balance && (<section className="mt-6 rounded-xl border border-line bg-white p-4">
         <h2 className={h2}><BookMarked className="size-4 text-accent" aria-hidden />Bibliothèque et résultats</h2>
-        {linkedin.state !== "connected" ? (
+        {erreur && <p role="alert" className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">{erreur}</p>}
+        {byEbos ? (
+          <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-sm">EBOS publie ces posts : chacun lui est remis dès qu’il a un jour, et son état chez EBOS est écrit dessous. <Link href="/admin/marques#publication" className="underline">Changer qui publie</Link></p>
+        ) : linkedin.state !== "connected" ? (
           <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-sm">Publication LinkedIn directe : {linkedin.state === "expired" ? "connexion expirée, " : ""}<Link href="/admin/parametres/linkedin" className="underline">{linkedin.state === "not_configured" ? "à configurer" : "connecter LinkedIn"}</Link>.</p>
         ) : linkedin.expiresSoon ? (
           <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">La connexion LinkedIn expire le {linkedin.expiresAt.toLocaleDateString("fr-FR")} : <Link href="/admin/parametres/linkedin" className="underline">reconnecter</Link>.</p>
@@ -180,10 +188,12 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
         </details>
         <div className="mt-4">
           <MarketingWorkspace key={facts.id} title="Publications" empty="Gardez une variante du studio pour l’afficher ici."
-            groups={[{value:"draft", label:"Brouillons"}, {value:"scheduled", label:"Programmées"}, {value:"published", label:"Publiées"}, {value:"error", label:"En erreur"}]}
+            groups={[{value:"draft", label:"Brouillons"}, {value:"scheduled", label:"Programmées"}, {value:"published", label:"Publiées"}, {value:"error", label:"À reprendre"}]}
             items={library.map((p) => {
               const group = p.publishedAt || p.linkedinUrn ? "published" : p.publishError ? "error" : p.scheduledFor ? "scheduled" : "draft";
-              const status = {draft:"Brouillon", scheduled:"Programmée", published:"Publiée", error:"En erreur"}[group];
+              const late = p.publishError?.startsWith(RESCHEDULE_PREFIX) ?? false;
+              const status = {draft:"Brouillon", scheduled:"Programmée", published:"Publiée", error: late ? "À reprogrammer" : "En erreur"}[group];
+              const ebos = spgLine(p, publisher);
               return { id: p.id, title: p.topic || p.text.split("\n").find(Boolean)?.slice(0, 100) || p.code, subtitle: `${CHANNELS[p.channel as keyof typeof CHANNELS]?.label ?? p.channel} · ${status}`, group, searchText: p.text,
                 detail: <div className={detailGrid}>
                   <article className={workspacePanel}>
@@ -192,15 +202,16 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
                   <span className="text-muted">{p.visitors} visiteur{p.visitors > 1 ? "s" : ""} · {p.destination === "test" || p.tests > 0 ? `${p.tests} test${p.tests > 1 ? "s" : ""} ouvert${p.tests > 1 ? "s" : ""} (${p.testsDone} fait${p.testsDone > 1 ? "s" : ""}) · ` : ""}{p.leads} {ia ? "contact" : "analyse"}{p.leads > 1 ? "s" : ""} · {p.paid} inscription{p.paid > 1 ? "s" : ""} · {p.code}</span>
                 </div>
                 {p.autoDraft && !p.publishedAt && <p className="mt-1 inline-block rounded-full bg-[#e6eef8] px-2 py-0.5 text-xs font-semibold text-[#2f6fb5]">Proposé automatiquement : à relire, puis à programmer ou à supprimer</p>}
-                {p.publishError && <p className="mt-1 rounded-lg bg-red-50 px-2.5 py-1.5 text-xs text-red-800">Publication programmée refusée : {p.publishError}</p>}
+                {p.publishError && <p className={`mt-1 rounded-lg px-2.5 py-1.5 text-xs ${late ? "bg-amber-50 text-amber-900" : "bg-red-50 text-red-800"}`}>{late ? "" : "Publication non partie : "}{p.publishError}</p>}
+                {ebos && <p className="mt-1 rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs">{ebos}</p>}
                 {p.topic && <p className="mt-1 text-xs text-muted">Sujet : {p.topic}</p>}
                 <PostEditor postId={p.id} initial={p.text} editable={!p.publishedAt && !p.linkedinUrn} />
                   </article>
                   <aside className={workspaceAside}>
                     <h3 className="font-bold">Actions et médias</h3>
                 <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-                  {p.channel === "linkedin" && linkedin.state === "connected" && !p.linkedinUrn && <LinkedinPublish postId={p.id} images={p.images.map((i) => ({ id: i.id, headline: i.headline }))} />}
-                  {p.channel === "linkedin" && !p.linkedinUrn && !p.publishedAt && (p.scheduledFor && !p.publishError ? (
+                  {p.channel === "linkedin" && (byEbos || linkedin.state === "connected") && !p.linkedinUrn && !p.publishedAt && <LinkedinPublish postId={p.id} byEbos={byEbos} images={p.images.map((i) => ({ id: i.id, headline: i.headline }))} />}
+                  {(SCHEDULABLE_CHANNELS as readonly string[]).includes(p.channel) && !p.linkedinUrn && !p.publishedAt && (p.scheduledFor && !p.publishError ? (
                     <form action={unschedulePost} className="flex flex-wrap items-center gap-2"><input type="hidden" name="postId" value={p.id} /><span className="rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent-ink">Programmé le {p.scheduledFor.toLocaleDateString("fr-FR", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" })}{(p.autoReview as { decision?: string } | null)?.decision === "scheduled" ? " par le système" : ""}</span><SubmitButton className={ghost}>Déprogrammer</SubmitButton></form>
                   ) : (
                     <form action={schedulePost} className="flex flex-wrap items-center gap-1.5"><input type="hidden" name="postId" value={p.id} />
@@ -209,7 +220,7 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
                       <SubmitButton className={ghost}>Programmer</SubmitButton>
                     </form>
                   ))}
-                  {p.linkedinUrn && <a href={`https://www.linkedin.com/feed/update/${p.linkedinUrn}/`} target="_blank" rel="noopener" className={ghost}>Voir sur LinkedIn</a>}
+                  {p.linkedinUrn && (p.linkedinUrn.startsWith("https://") || p.channel === "linkedin") && <a href={p.linkedinUrn.startsWith("https://") ? p.linkedinUrn : `https://www.linkedin.com/feed/update/${p.linkedinUrn}/`} target="_blank" rel="noopener" className={ghost}>Voir la publication</a>}
                   <form action={togglePublished}><input type="hidden" name="postId" value={p.id} /><SubmitButton className={ghost}>{p.publishedAt ? `Publié le ${p.publishedAt.toLocaleDateString("fr-FR")}` : "Marquer publié"}</SubmitButton></form>
                   {(p.publishedAt || p.linkedinUrn) && <MediaPicker postId={p.id} initial={(p.media as Media | null) ?? null} />}
                   <form action={deletePost}><input type="hidden" name="postId" value={p.id} /><SubmitButton className={ghost} aria-label="Supprimer"><Trash2 className="size-4" aria-hidden />Supprimer</SubmitButton></form>

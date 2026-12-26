@@ -5,7 +5,7 @@ const db = vi.hoisted(() => ({
   registration: { count: vi.fn(async () => 0), findUnique: vi.fn(async () => null as unknown) },
   actionLog: { create: vi.fn(async () => ({})) },
   booking: { findUnique: vi.fn(async () => null as unknown), update: vi.fn(async () => ({})) },
-  marketingPost: { findUnique: vi.fn(async () => null as unknown), update: vi.fn(async () => ({})), create: vi.fn(async () => ({ id: 77 })) },
+  marketingPost: { findUnique: vi.fn(async () => null as unknown), updateMany: vi.fn(async () => ({ count: 1 })), update: vi.fn(async () => ({})), create: vi.fn(async () => ({ id: 77 })) },
   marketingImage: { findFirst: vi.fn(async () => null as unknown) },
   promoCode: { findUnique: vi.fn(async () => null as unknown), update: vi.fn(async () => ({})), create: vi.fn(async () => ({})) },
   cohort: { findUnique: vi.fn(async () => null as unknown), update: vi.fn(async () => ({})), create: vi.fn(async () => ({ id: 5 })) },
@@ -40,6 +40,9 @@ const call = async (name: string, args: object) => {
   const r = res?.result as { content: Array<{ text: string }>; isError?: boolean };
   return { error: !!r.isError, text: r.content[0]!.text };
 };
+
+/** A LinkedIn post not planned yet, nothing of it at EBOS. */
+const FREE = { channel: "linkedin", linkedinUrn: null, publishedAt: null, publishError: null, spgMissionId: null, spgRevision: 0, scheduledFor: null, scheduledImageId: null, scheduledAnimationId: null };
 
 describe("MCP write tools", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -88,7 +91,7 @@ describe("MCP write tools", () => {
     expect((await call("edit_post", { postId: 1, text: "Nouveau texte sans le lien" })).text).toContain("li-abc123");
     db.marketingPost.findUnique.mockResolvedValueOnce({ code: "li-abc123", publishedAt: now, linkedinUrn: null });
     expect((await call("edit_post", { postId: 1, text: "Texte avec li-abc123 dedans" })).error).toBe(true);
-    db.marketingPost.findUnique.mockResolvedValueOnce({ code: "li-abc123", publishedAt: null, linkedinUrn: null });
+    db.marketingPost.findUnique.mockResolvedValueOnce({ code: "li-abc123", publishedAt: null, linkedinUrn: null }).mockResolvedValueOnce({ publishedAt: null, linkedinUrn: null, spgMissionId: null, spgRevision: 0, scheduledFor: null });
     expect((await call("edit_post", { postId: 1, text: "Texte avec li-abc123 dedans" })).error).toBe(false);
   });
 
@@ -97,18 +100,18 @@ describe("MCP write tools", () => {
     db.marketingPost.findUnique.mockResolvedValueOnce({ channel: "facebook" });
     db.marketingAnimation.findFirst.mockResolvedValueOnce({ carouselPathname: "c.pdf" });
     expect((await call("schedule_post", { postId: 1, day: "2026-11-12", animationId: 4, carousel: true })).text).toContain("document LinkedIn");
-    db.marketingPost.findUnique.mockResolvedValueOnce({ channel: "linkedin" }).mockResolvedValueOnce({ channel: "linkedin", linkedinUrn: null, publishedAt: null });
+    db.marketingPost.findUnique.mockResolvedValueOnce({ channel: "linkedin" }).mockResolvedValueOnce(FREE).mockResolvedValueOnce(FREE);
     db.marketingAnimation.findFirst.mockResolvedValueOnce({ carouselPathname: "c.pdf" }).mockResolvedValueOnce({ id: 4 });
     expect((await call("schedule_post", { postId: 1, day: "2026-11-12", animationId: 4, carousel: true })).error).toBe(false);
-    expect(db.marketingPost.update).toHaveBeenCalledWith({ where: { id: 1 }, data: expect.objectContaining({ scheduledAnimationId: 4, scheduledImageId: null }) });
+    expect(db.marketingPost.updateMany).toHaveBeenCalledWith({ where: expect.objectContaining({ id: 1 }), data: expect.objectContaining({ scheduledAnimationId: 4, scheduledImageId: null }) });
     expect(db.marketingPost.update).toHaveBeenCalledWith({ where: { id: 1 }, data: { media: "carousel" } });
   });
 
   it("schedule_post refuses a past day and plans a LinkedIn post", async () => {
     expect((await call("schedule_post", { postId: 1, day: "2026-11-01" })).text).toBe("Date passée ou invalide.");
-    db.marketingPost.findUnique.mockResolvedValueOnce({ channel: "linkedin", linkedinUrn: null, publishedAt: null });
+    db.marketingPost.findUnique.mockResolvedValueOnce(FREE).mockResolvedValueOnce(FREE);
     expect((await call("schedule_post", { postId: 1, day: "2026-11-12" })).error).toBe(false);
-    expect(db.marketingPost.update).toHaveBeenCalledWith({ where: { id: 1 }, data: { scheduledFor: new Date("2026-11-12T00:00:00Z"), scheduledImageId: null, scheduledAnimationId: null, publishError: null, autoDraft: false } });
+    expect(db.marketingPost.updateMany).toHaveBeenCalledWith({ where: expect.objectContaining({ id: 1, publishedAt: null }), data: { scheduledFor: new Date("2026-11-12T00:00:00Z"), scheduledImageId: null, scheduledAnimationId: null, publishError: null, autoDraft: false } });
   });
 
   it("promo_codes only switches a code off; creating or activating one is a request for Ben", async () => {

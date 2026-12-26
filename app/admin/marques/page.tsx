@@ -100,7 +100,7 @@ export default async function BrandsPage({ searchParams }: { searchParams: Promi
               )}
 
               <div className="mt-3">
-                <p className="text-sm font-semibold">Comptes de publication</p>
+                <p className="text-sm font-semibold">Comptes connectés à ce site (secours)</p>
                 <ul className="mt-1 grid gap-1 text-sm">
                   {networksOf(charter?.profile).map((n) => {
                     const c = connections.find((x) => x.network === n);

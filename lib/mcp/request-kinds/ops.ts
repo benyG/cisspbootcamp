@@ -7,7 +7,8 @@ import { prisma } from "@/lib/db";
 import { AUTOMATION_KEYS, type AutomationKey } from "@/lib/guardrails";
 import { loadGuardrails } from "@/lib/guardrails-server";
 import { sha256 } from "@/lib/mcp/oauth";
-import { SETTABLE_MODES } from "@/lib/publishing/registry";
+import { PUBLISHERS, loadPublisher, savePublisher } from "@/lib/publishing/publisher";
+import { PUBLISHING_MODES, modeOf } from "@/lib/publishing/registry";
 
 import { defineKind, type RequestKindDef } from "../request-kind";
 
@@ -92,12 +93,13 @@ export const OPS_KINDS: Record<string, RequestKindDef> = {
     execute: async (p) => addAvailabilityRuleCore(p),
   }),
   ops_publishing_mode: defineKind({
-    label: "Qui publie sur un compte (ce site ou la SPG d’EBOS)",
-    // The mode Ben read in the request: changed since, nothing is done.
-    payload: z.object({ ref: z.string().min(3).max(80), mode: z.enum(SETTABLE_MODES), before: z.string().max(10) }),
+    label: "Qui publie : EBOS ou ce site, ou un compte coupé",
+    // The value Ben read in the request: changed since, nothing is done. A request made before the single switch no longer reads: it is prepared again.
+    payload: z.union([z.object({ publisher: z.enum(PUBLISHERS), before: z.enum(PUBLISHERS) }), z.object({ ref: z.string().min(3).max(80), mode: z.enum(PUBLISHING_MODES), before: z.enum(PUBLISHING_MODES) })]),
     execute: async (p, now) => {
+      if ("publisher" in p) return (await loadPublisher()).publisher === p.before ? savePublisher({ publisher: p.publisher }, "mcp:demande validée", now) : STALE;
       const current = await prisma.publishingAccount.findUnique({ where: { ref: p.ref }, select: { mode: true } });
-      if ((current?.mode ?? "local") !== p.before) return STALE;
+      if (modeOf(current?.mode) !== p.before) return STALE;
       const { setPublishingMode } = await import("@/lib/publishing/server");
       return setPublishingMode(p.ref, p.mode, "mcp:demande validée", now);
     },

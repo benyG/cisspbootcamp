@@ -3,7 +3,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { readStoredSized } from "@/lib/minimax";
 import { removeHandedMedia } from "@/lib/publishing/spg-media-server";
-import { mediaTokenOk, parseMediaRef } from "@/lib/publishing/spg-post";
+import { mediaTokenOk, parseMediaRef, storedImageType } from "@/lib/publishing/spg-post";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +24,7 @@ export async function GET(request: NextRequest) {
   let type = "image/png";
   if (ref.kind === "image") {
     pathname = (await prisma.marketingImage.findUnique({ where: { id: ref.id }, select: { imagePathname: true } }))?.imagePathname ?? null;
+    if (pathname) type = storedImageType(pathname);
   } else if (ref.kind === "long") {
     pathname = (await prisma.longVideo.findUnique({ where: { id: ref.id }, select: { blobPathname: true } }))?.blobPathname ?? null;
     type = "video/mp4";

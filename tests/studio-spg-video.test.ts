@@ -26,7 +26,7 @@ const ACCOUNTS: SpgAccount[] = [
 
 describe("a studio video as a publication mission (pure)", () => {
   it("one mission per network, with that network's text, the MP4 by reference and fingerprint, fingerprints as the SPG recomputes them", () => {
-    const yt = videoMission({ target: { animationId: 42 }, network: "youtube", brandId: "cissp", accountId: "acc-yt-services-examboot", final: FINAL, language: "en", media: { sha256: SHA }, config: CONFIG, now: NOW });
+    const yt = videoMission({ target: { animationId: 42 }, network: "youtube", brandId: "cissp", accountIds: ["acc-yt-services-examboot"], final: FINAL, language: "en", media: { sha256: SHA }, config: CONFIG, now: NOW });
     expect(yt.mission_id).toBe("pub-formations-anim-42-youtube");
     expect(yt.issuing_brand).toBe("cissp");
     expect(yt.owner_product).toBe("formations");
@@ -37,12 +37,12 @@ describe("a studio video as a publication mission (pure)", () => {
     expect(yt.targets[0]).toMatchObject({ account_id: "acc-yt-services-examboot", network: "youtube", format: "short_video", scheduled_for: null });
     expect(yt.review_mode).toBe("human_review");
     expect(missionFingerprintProblems(yt)).toEqual([]);
-    const tt = videoMission({ target: { animationId: 42 }, network: "tiktok", brandId: "cissp", accountId: "acc-tt-pilote", final: FINAL, language: "fr", media: { sha256: SHA }, config: CONFIG, now: NOW });
+    const tt = videoMission({ target: { animationId: 42 }, network: "tiktok", brandId: "cissp", accountIds: ["acc-tt-pilote"], final: FINAL, language: "fr", media: { sha256: SHA }, config: CONFIG, now: NOW });
     expect(tt.content).toMatchObject({ text: FINAL.tiktok, title: null });
   });
 
   it("a long video is a long_video read by its own reference", () => {
-    const m = videoMission({ target: { longVideoId: 7 }, network: "youtube", brandId: "ia", accountId: "acc-yt-services-examboot", final: FINAL, language: "fr", media: { sha256: SHA }, config: CONFIG, now: NOW });
+    const m = videoMission({ target: { longVideoId: 7 }, network: "youtube", brandId: "ia", accountIds: ["acc-yt-services-examboot"], final: FINAL, language: "fr", media: { sha256: SHA }, config: CONFIG, now: NOW });
     expect(m.mission_id).toBe("pub-formations-long-7-youtube");
     expect(m.source.asset_ref).toBe("formations:long/7");
     expect(m.targets[0]!.format).toBe("long_video");
@@ -52,8 +52,8 @@ describe("a studio video as a publication mission (pure)", () => {
   });
 
   it("refuses a brand without an SPG campaign, and keeps an invalid language out of the contract", () => {
-    expect(() => videoMission({ target: { animationId: 1 }, network: "youtube", brandId: "examboot", accountId: "acc-yt-services-examboot", final: FINAL, language: "en", media: { sha256: SHA }, config: CONFIG, now: NOW })).toThrow(/Pas de campagne SPG pour examboot/);
-    expect(videoMission({ target: { animationId: 1 }, network: "youtube", brandId: "cissp", accountId: "acc-yt-services-examboot", final: FINAL, language: "english", media: { sha256: SHA }, config: CONFIG, now: NOW }).content.language).toBe("fr");
+    expect(() => videoMission({ target: { animationId: 1 }, network: "youtube", brandId: "examboot", accountIds: ["acc-yt-services-examboot"], final: FINAL, language: "en", media: { sha256: SHA }, config: CONFIG, now: NOW })).toThrow(/Pas de campagne SPG pour examboot/);
+    expect(videoMission({ target: { animationId: 1 }, network: "youtube", brandId: "cissp", accountIds: ["acc-yt-services-examboot"], final: FINAL, language: "english", media: { sha256: SHA }, config: CONFIG, now: NOW }).content.language).toBe("fr");
   });
 });
 
@@ -69,8 +69,8 @@ describe("handing a video to the (simulated) SPG", () => {
 
   it("says why when the SPG authorises no account for the brand, network and format", async () => {
     const spg = simulatedSpg(ACCOUNTS);
-    expect(await handVideoToSpg(spg, ACCOUNTS, { target: { animationId: 42 }, network: "tiktok", brandId: "cissp", final: FINAL, language: "fr", media: { sha256: SHA }, config: CONFIG, now: NOW })).toEqual({ network: "tiktok", ok: false, error: "Aucun compte tiktok de la SPG n'autorise cissp en short_video." });
-    expect((await handVideoToSpg(spg, ACCOUNTS, { target: { longVideoId: 3 }, network: "instagram", brandId: "cissp", final: FINAL, language: "fr", media: { sha256: SHA }, config: CONFIG, now: NOW })).error).toMatch(/instagram.*long_video/);
+    expect(await handVideoToSpg(spg, ACCOUNTS, { target: { animationId: 42 }, network: "tiktok", brandId: "cissp", final: FINAL, language: "fr", media: { sha256: SHA }, config: CONFIG, now: NOW })).toEqual({ network: "tiktok", ok: false, error: "EBOS n'a pas de compte TikTok pour cissp : reliez-en un dans EBOS." });
+    expect((await handVideoToSpg(spg, ACCOUNTS, { target: { longVideoId: 3 }, network: "instagram", brandId: "cissp", final: FINAL, language: "fr", media: { sha256: SHA }, config: CONFIG, now: NOW })).error).toMatch(/Instagram.*vidéo longue/);
     expect(spg.held.size).toBe(0);
   });
 
@@ -123,7 +123,7 @@ describe("handing a video to the (simulated) SPG", () => {
     const spg = simulatedSpg(ACCOUNTS);
     await expect(spg.declareProduction({ asset_ref: "formations:animation/9", asset_sha256: SHA, media_type: "video/mp4", brand_id: "examboot", title: "ExamBoot en 30 secondes", description: null, production_mission_id: null, view_url: "https://www.cisspbootcamp.online/admin/marketing/animations/9" })).resolves.toMatchObject({ asset_ref: "formations:animation/9", brand_id: "examboot" });
     await expect(spg.declareProduction({ asset_ref: "examboot:video/1", asset_sha256: SHA, media_type: "video/mp4", brand_id: "examboot", title: "x", description: null, production_mission_id: null, view_url: null })).rejects.toThrow();
-    const m = videoMission({ target: { animationId: 9 }, network: "youtube", brandId: "examboot", accountId: "acc-yt-services-examboot", final: FINAL, language: "en", media: { sha256: SHA }, config: { ...CONFIG, campaigns: { examboot: "cmp-examboot-2027" } }, now: NOW });
+    const m = videoMission({ target: { animationId: 9 }, network: "youtube", brandId: "examboot", accountIds: ["acc-yt-services-examboot"], final: FINAL, language: "en", media: { sha256: SHA }, config: { ...CONFIG, campaigns: { examboot: "cmp-examboot-2027" } }, now: NOW });
     await expect(spg.submit(m)).rejects.toThrow(/propriétaire de sa marque émettrice/);
   });
 });
@@ -147,7 +147,7 @@ describe("a publication handed to the SPG (pure)", () => {
 // ---------------------------------------------------------------------------
 // The publication run, end to end with the database and the networks mocked
 
-const store = vi.hoisted(() => ({ publication: null as Publication | null, logs: [] as unknown[], brand: "cissp", connected: [] as string[], declared: [] as unknown[] }));
+const store = vi.hoisted(() => ({ publication: null as Publication | null, logs: [] as unknown[], brand: "cissp", connected: [] as string[], declared: [] as unknown[], stopped: false }));
 const spgState = vi.hoisted(() => ({ client: null as unknown }));
 
 vi.mock("next/server", () => ({ after: (task: () => Promise<unknown>) => void task() }));
@@ -155,6 +155,7 @@ vi.mock("@/lib/db", () => ({
   prisma: {
     marketingAnimation: { findUnique: vi.fn(async () => ({ blobPathname: "motion/42.mp4", title: "Le domaine 1 du CISSP" })), findMany: vi.fn(async () => [{ id: 42 }]) },
     longVideo: { findUnique: vi.fn(async () => null), findMany: vi.fn(async () => []) },
+    siteSetting: { findUnique: vi.fn(async ({ where }: { where: { key: string } }) => (where.key === "guardrails" ? { value: { stopped: store.stopped } } : null)) },
     productionMission: { findFirst: vi.fn(async () => null), findMany: vi.fn(async (_a?: unknown) => [] as Array<{ animationId: number | null }>) },
     actionLog: { create: vi.fn(async (a: unknown) => void store.logs.push(a)), findMany: vi.fn(async () => [] as Array<{ payload: unknown }>) },
   },
@@ -162,7 +163,7 @@ vi.mock("@/lib/db", () => ({
 vi.mock("@/lib/minimax", () => ({ readBytes: vi.fn(async () => new Uint8Array([1, 2, 3])) }));
 vi.mock("@/lib/brands/server", () => ({ activeCharter: vi.fn(async () => ({ kit: { voice: { languages: ["en"] } } })) }));
 vi.mock("@/lib/integration-alerts-server", () => ({ reportIntegrationError: vi.fn(async () => undefined) }));
-vi.mock("@/lib/publishing/gate", () => ({ publishingRoute: vi.fn(async () => ({ route: "refused", why: "Compte absent du registre des comptes.", ref: "youtube:cissp", message: "Non publié par le registre." })) }));
+vi.mock("@/lib/publishing/gate", () => ({ publishingRoute: vi.fn(async () => ({ route: "delegated", why: "EBOS publie.", ref: "youtube:cissp", message: "EBOS publie." })) }));
 vi.mock("@/lib/publishing/spg", async (orig) => ({ ...(await orig<typeof import("@/lib/publishing/spg")>()), spgClient: () => spgState.client }));
 vi.mock("@/lib/studio/publication-server", () => ({
   publicationOf: vi.fn(async () => (store.publication ? structuredClone(store.publication) : null)),
@@ -199,13 +200,14 @@ describe("the publication run with the SPG", () => {
     vi.mocked(social.publishOnYouTube).mockClear();
   });
 
-  it("Ben's validation hands each network without a local account to the SPG, nothing goes out locally", async () => {
+  it("while EBOS publishes, Ben's validation hands each network to it, and nothing goes out locally even with an account connected", async () => {
+    store.connected = ["youtube", "instagram", "tiktok"];
     expect((await publishVideo({ animationId: 42 }, NOW)).ok).toBe(true);
     await new Promise((r) => setTimeout(r, 0));
     const p = store.publication!;
     expect(p.state).toBe("partial");
     expect(p.results!.map((r) => [r.network, r.spg?.pending ?? false])).toEqual([["youtube", true], ["instagram", true], ["tiktok", false]]);
-    expect(p.results!.find((r) => r.network === "tiktok")!.error).toBe("Aucun compte tiktok de la SPG n'autorise cissp en short_video.");
+    expect(p.results!.find((r) => r.network === "tiktok")!.error).toBe("EBOS n'a pas de compte TikTok pour cissp : reliez-en un dans EBOS.");
     expect(social.publishOnYouTube).not.toHaveBeenCalled();
     const held = (spgState.client as ReturnType<typeof simulatedSpg>).held;
     expect([...held.keys()].sort()).toEqual(["pub-formations-anim-42-instagram", "pub-formations-anim-42-youtube"]);
@@ -223,7 +225,7 @@ describe("the publication run with the SPG", () => {
     expect(store.publication!.results!.filter((r) => r.spg?.pending).map((r) => r.network)).toEqual(["youtube", "instagram"]);
   });
 
-  it("a brand with its own local account keeps its local connector", async () => {
+  it("this site as the backup: the local connector, and never EBOS for a network not connected here", async () => {
     store.connected = ["youtube"];
     const gate = await import("@/lib/publishing/gate");
     vi.mocked(gate.publishingRoute).mockImplementation(async ({ network }) => (network === "youtube" ? { route: "local", why: "Compte de la marque.", ref: "youtube:cissp", message: null } : { route: "refused", why: "absent", ref: `${network}:cissp`, message: "refusé" }));
@@ -231,7 +233,46 @@ describe("the publication run with the SPG", () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(social.publishOnYouTube).toHaveBeenCalledTimes(1);
     expect(store.publication!.results!.find((r) => r.network === "youtube")).toMatchObject({ ok: true, url: "https://youtube.com/local" });
-    vi.mocked(gate.publishingRoute).mockImplementation(async () => ({ route: "refused", why: "Compte absent du registre des comptes.", ref: "x", message: "Non publié par le registre." }));
+    expect((spgState.client as ReturnType<typeof simulatedSpg>).held.size).toBe(0);
+    vi.mocked(gate.publishingRoute).mockImplementation(async () => ({ route: "delegated", why: "EBOS publie.", ref: "x", message: "EBOS publie." }));
+  });
+
+  it("goes to every account EBOS holds for the brand; published on one, it is published, and the others are read until they answer", async () => {
+    const yt = ACCOUNTS[0]!;
+    const sim = simulatedSpg([yt, { ...yt, account_id: "acc-yt-cissp", label: "Chaîne CISSP" }]);
+    spgState.client = sim;
+    store.publication = { ...store.publication!, networks: ["youtube"] };
+    await publishVideo({ animationId: 42 }, NOW);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(sim.held.get("pub-formations-anim-42-youtube")!.targets.map((t) => t.account_id)).toEqual(["acc-yt-services-examboot", "acc-yt-cissp"]);
+    const one = { target_id: "tgt-1", outcome: "published", public_url: "https://example.test/1", provider_post_ref: "1" };
+    spgState.client = { ...sim, mission: vi.fn(async () => ({ status: "dispatching" })), results: vi.fn(async () => [one]) };
+    expect(await syncSpgVideos(new Date("2026-12-23T12:00:00Z"))).toBe(1);
+    expect(store.publication).toMatchObject({ state: "published", open: true, results: [{ ok: true, spg: { pending: true, accounts: [{ state: "published" }, { state: "waiting" }] } }] });
+    spgState.client = { ...sim, mission: vi.fn(async () => ({ status: "partially_published" })), results: vi.fn(async () => [one, { ...one, target_id: "tgt-2", outcome: "failed_permanent", public_url: null }]) };
+    expect(await syncSpgVideos(new Date("2026-12-23T13:00:00Z"))).toBe(1);
+    expect(store.publication).toMatchObject({ state: "published", open: false, results: [{ ok: true, spg: { pending: false, accounts: [{ state: "published" }, { label: "Chaîne CISSP", state: "failed" }] } }] });
+  });
+
+  it("waits, without counting an attempt nor an alert, while the general stop is on or EBOS does not answer", async () => {
+    const { reportIntegrationError } = await import("@/lib/integration-alerts-server");
+    vi.mocked(reportIntegrationError).mockClear();
+    const sim = spgState.client as ReturnType<typeof simulatedSpg>;
+    store.publication = { ...store.publication!, state: "validated", networks: ["youtube"] };
+    store.stopped = true;
+    await deliverPublication({ animationId: 42 }, NOW);
+    expect(store.publication).toMatchObject({ state: "validated", results: [{ waiting: true, error: expect.stringContaining("arrêt général") }] });
+    store.stopped = false;
+    spgState.client = { ...sim, accounts: async () => { throw new SpgError(503, "indisponible"); } };
+    for (const n of [1, 2, 3, 4]) await deliverPublication({ animationId: 42 }, new Date(NOW.getTime() + n * 900_000));
+    expect(store.publication).toMatchObject({ state: "validated", results: [{ waiting: true, error: expect.stringContaining("EBOS ne répond pas") }] });
+    expect(store.publication!.attempts).toBeUndefined();
+    expect(reportIntegrationError).not.toHaveBeenCalled();
+    expect(sim.held.size).toBe(0);
+    spgState.client = sim;
+    await deliverPublication({ animationId: 42 }, new Date(NOW.getTime() + 3_600_000 * 2));
+    expect(store.publication).toMatchObject({ state: "handed" });
+    expect(sim.held.size).toBe(1);
   });
 
   it("another brand's video, once validated, is declared to EBOS and never sent to a network from here, even with an account connected", async () => {
@@ -246,7 +287,7 @@ describe("the publication run with the SPG", () => {
     expect(sim.productions.get("formations:animation/42")).toMatchObject({ brand_id: "examboot" });
     expect(social.publishOnYouTube).not.toHaveBeenCalled();
     expect(store.publication!.state).toBe("handed");
-    vi.mocked(gate.publishingRoute).mockImplementation(async () => ({ route: "refused", why: "Compte absent du registre des comptes.", ref: "x", message: "Non publié par le registre." }));
+    vi.mocked(gate.publishingRoute).mockImplementation(async () => ({ route: "delegated", why: "EBOS publie.", ref: "x", message: "EBOS publie." }));
   });
 
   it("another brand's video the studio had already sent somewhere is not declared by itself", async () => {

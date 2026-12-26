@@ -20,6 +20,8 @@ import { forecastSentence, stateLabel } from "@/lib/pilotage";
 import { cohortTitle, loadPilotCohorts, topPosts } from "@/lib/pilotage-server";
 import { PILOT_KEY, resolvePilot } from "@/lib/pilot/rules";
 import { PROGRAMS, type ProgramCode } from "@/lib/programs";
+import { loadPublisher } from "@/lib/publishing/publisher";
+import { spgLine } from "@/lib/publishing/spg-post-state";
 import { tunnelReport } from "@/lib/tracking/report";
 
 import { type ToolDef, ToolError, defineTool } from "./protocol";
@@ -240,14 +242,15 @@ export const marketingOverview = defineTool({
   input: z.object({ days: z.number().int().min(1).max(90).default(14) }),
   run: async ({ days }, { now }) => {
     const since = new Date(now.getTime() - days * DAY_MS);
-    const select = { id: true, channel: true, topic: true, pillar: true, destination: true, text: true, scheduledFor: true, publishedAt: true, publishError: true, autoDraft: true, createdAt: true, cohort: { select: { program: true, name: true } } } as const;
-    const [scheduled, published, drafts, best] = await Promise.all([
+    const select = { id: true, channel: true, topic: true, pillar: true, destination: true, text: true, scheduledFor: true, publishedAt: true, publishError: true, spgMissionId: true, spgState: true, autoDraft: true, createdAt: true, cohort: { select: { program: true, name: true } } } as const;
+    const [scheduled, published, drafts, best, { publisher }] = await Promise.all([
       prisma.marketingPost.findMany({ where: { scheduledFor: { not: null }, publishedAt: null }, orderBy: { scheduledFor: "asc" }, take: 20, select }),
       prisma.marketingPost.findMany({ where: { publishedAt: { gte: since } }, orderBy: { publishedAt: "desc" }, take: 20, select }),
       prisma.marketingPost.findMany({ where: { autoDraft: true, publishedAt: null, scheduledFor: null }, orderBy: { createdAt: "desc" }, take: 10, select }),
       topPosts(since, now, 5),
+      loadPublisher(),
     ]);
-    const post = (p: (typeof scheduled)[number]) => ({ postId: p.id, canal: p.channel, sujet: p.topic, pilier: p.pillar, destination: p.destination, cohorte: p.cohort ? `${programName(p.cohort.program)} — ${p.cohort.name}` : null, programmeLe: p.scheduledFor, publieLe: p.publishedAt, erreur: p.publishError, debut: p.text.slice(0, 280) });
+    const post = (p: (typeof scheduled)[number]) => ({ postId: p.id, canal: p.channel, sujet: p.topic, pilier: p.pillar, destination: p.destination, cohorte: p.cohort ? `${programName(p.cohort.program)} — ${p.cohort.name}` : null, programmeLe: p.scheduledFor, publieLe: p.publishedAt, erreur: p.publishError, ebos: spgLine(p, publisher), debut: p.text.slice(0, 280) });
     return { programmees: scheduled.map(post), publiees: published.map(post), brouillonsAValider: drafts.map(post), quiOntAmeneLePlus: best };
   },
 });

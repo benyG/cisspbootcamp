@@ -27,7 +27,7 @@ import { brandMediaOpen } from "@/lib/studio/brand-media";
 import { brandOfAnimation } from "@/lib/studio/budget-server";
 import { PUBLICATION_STATE_LABEL, type Publication } from "@/lib/studio/publication";
 import { publicationOf } from "@/lib/studio/publication-server";
-import { planPost, scheduleDay } from "@/lib/marketing/schedule";
+import { planPost, rewritePost, scheduleDay } from "@/lib/marketing/schedule";
 import { producerRefusal } from "@/lib/production/permission";
 import { isBuiltinBrand } from "@/lib/brand-kit/builtin";
 import { brandFactsSchema, charterFile } from "@/lib/brands/charter";
@@ -230,16 +230,15 @@ export const generatePosts = defineTool({
 export const editPost = defineTool({
   name: "edit_post",
   title: "Modifier un post",
-  description: "Remplace tout le texte d'un post pas encore publié. Lisez-le d'abord avec post_details (texte complet et lienSuivi) : le lien suivi doit rester dans le nouveau texte (sinon ses visites ne sont plus comptées).",
+  description: "Remplace tout le texte d'un post pas encore publié. Lisez-le d'abord avec post_details (texte complet et lienSuivi) : le lien suivi doit rester dans le nouveau texte (sinon ses visites ne sont plus comptées). Un post programmé déjà remis à EBOS en est retiré, puis y est remis avec le nouveau texte ; si EBOS l'a déjà pris en charge, rien ne change et la réponse le dit.",
   level: "write",
   input: z.object({ postId: z.number().int().positive(), text: z.string().trim().min(10).max(6000) }),
-  run: async ({ postId, text }) => {
+  run: async ({ postId, text }, { now }) => {
     const post = await prisma.marketingPost.findUnique({ where: { id: postId }, select: { code: true, publishedAt: true, linkedinUrn: true } });
     if (!post) throw new ToolError(`Aucun post n°${postId}.`);
     if (post.publishedAt || post.linkedinUrn) throw new ToolError("Ce post est déjà publié : il ne se modifie plus ici.");
     if (!text.includes(post.code)) throw new ToolError(`Gardez le lien suivi du post dans le texte (il contient « ${post.code} »).`);
-    await prisma.marketingPost.update({ where: { id: postId }, data: { text } });
-    return { ok: true, message: "Texte du post mis à jour." };
+    return done(await rewritePost(postId, text, now));
   },
 });
 
@@ -247,8 +246,8 @@ export const schedulePost = defineTool({
   name: "schedule_post",
   title: "Programmer un post, avec son visuel",
   description: [
-    "Programme un post (brouillon ou post gardé) pour un jour : la tâche quotidienne le publie ce jour-là sur son réseau (LinkedIn sur le profil de Ben, Facebook sur la Page, Instagram sur le compte lié ; le canal est celui du post). day null le retire du planning. Annulable jusqu'au jour J.",
-    "Le visuel part avec le post : imageId (une photo générée pour ce post, marketing_posts › generate_visual), ou animationId (une vidéo prête de ce post, animations) ; carousel: true publie le carrousel PDF de cette vidéo au lieu de la vidéo (LinkedIn seulement). Sans visuel, le post part en texte seul : à éviter (tout post est illustré).",
+    "Programme un post (brouillon ou post gardé) pour un jour : il est remis tout de suite à EBOS, qui le publie ce jour-là, après l'autorisation de Ben, sur tous les comptes qu'il tient pour la marque sur ce réseau (le canal est celui du post). Le reprogrammer retire la version précédente d'EBOS. day null le retire du planning. Annulable tant qu'EBOS ne l'a pas mis en file. Si Ben a choisi « Ce site (secours) » dans Admin › Marques, c'est la tâche quotidienne de ce site qui le publie.",
+    "Le visuel part avec le post : imageId (une photo générée pour ce post, marketing_posts › generate_visual), ou animationId (une vidéo prête de ce post, animations) ; carousel: true note le carrousel de cette vidéo (LinkedIn seulement) : EBOS ne publie pas de PDF, il publie la vidéo là où le compte la prend, sinon la première page en image. Sans visuel, le post part en texte seul : à éviter (tout post est illustré).",
     "Ne programmer que ce que Ben a relu et approuvé ; sinon, produce_and_schedule fait relire par Claude et respecte l'autonomie réglée dans Pilotage › Aujourd'hui.",
   ].join(" "),
   level: "write",
@@ -274,7 +273,7 @@ export const schedulePost = defineTool({
       if (!anim?.carouselPathname) throw new ToolError("Cette vidéo n'a pas de carrousel : relancez son rendu (animations › render).");
     }
     const r = await planPost(postId, at, imageId ?? null, animationId ?? null);
-    // The publication reads the post's medium to send the carousel rather than the video (lib/marketing/schedule.ts).
+    // This site's own publication (the backup) reads it to send the carousel rather than the video (lib/marketing/schedule.ts).
     if (r.ok && (imageId || animationId)) await prisma.marketingPost.update({ where: { id: postId }, data: { media: carousel ? "carousel" : animationId ? "animation" : "photo" } });
     return done(r);
   },
@@ -745,7 +744,7 @@ export const brands = defineTool({
     "Les marques pour lesquelles le studio produit (Admin › Marques) : CISSP Bootcamp et Bâtisseur IA, et toute autre marque dont la charte est enregistrée. Une charte = la charte canonique brand-kit.v1 de la marque, telle quelle (son empreinte sha256 est celle de la marque), et à côté le profil studio (couleurs produit, mascotte, scènes produit, sols ; consignes d'image en anglais : people, look, avoid ; voix MiniMax : voice_id, speed ; budget : short_usd, long_usd, month_usd ; networks : youtube, tiktok, instagram).",
     "list : les marques, la version en service et les versions en attente. get (brand) : le fichier de la charte en service (studio-charter.v1 : brand_kit et studio_profile), ses versions et ses faits publiables. import (charter : le fichier studio-charter.v1 ou une charte brand-kit.v1 seule) : enregistre une nouvelle version, qui attend toujours la validation de Ben (Admin › Marques), même la première d'une marque ; la même charte importée deux fois reste une seule version. facts (brand, facts : [{label, value, unit, as_of}], 40 au plus) : les seuls chiffres qu'une vidéo de la marque hors mission peut afficher.",
     "Une mission (animations mission) peut ne plus joindre brand_kit : la version enregistrée dont l'empreinte est celle de la mission est utilisée. animations create (brand, brief) produit une vidéo pour la marque hors mission, avec sa charte en service et ses faits.",
-    "accounts : le registre des comptes de publication (lecture seule) : chaque compte connecté (réseau, nom, marque propriétaire ou plateforme, mode local, délégué, hybride ou coupé), les partages entre marques (proposé, autorisé ou refusé par Ben) et, pour chaque marque, si elle peut y publier et pourquoi ; et qui_publie : chaque compte où partent les publications du site, son mode (ce site ou la SPG d'EBOS) et les comptes que la SPG liste pour chaque marque. Jamais de jeton. Seul Ben autorise ou refuse un partage (Admin › Marques) ; changer qui publie : request_publishing_mode.",
+    "accounts : le registre des comptes de publication (lecture seule) : chaque compte connecté à ce site (réseau, nom, marque propriétaire ou plateforme, ouvert ou coupé), les partages entre marques (proposé, autorisé ou refusé par Ben), qui ne servent que si ce site publie en secours ; et qui_publie : qui publie pour tout le site (EBOS, ou ce site en secours) et, pour chaque réseau, les comptes qu'EBOS tient pour chaque marque (il publie sur tous). Jamais de jeton. Seul Ben autorise ou refuse un partage (Admin › Marques) ; changer qui publie : request_publishing_mode.",
   ].join(" "),
   level: "write",
   input: z.object({
@@ -761,8 +760,8 @@ export const brands = defineTool({
       const routes = await publicationAccounts();
       return {
         comptes: (await registry(false)).map((a) => ({ ref: a.ref, reseau: a.network, fournisseur: a.provider, proprietaire: a.owner, nom: a.displayName, mode: a.mode, connecte: a.present, partages: a.grants, marques: a.brands })),
-        qui_publie: { spg: routes.spg, erreur_spg: routes.spgError, comptes: routes.accounts.map((a) => ({ ref: a.ref, reseau: a.network, proprietaire: a.owner, mode: a.mode, connecte_ici: a.local, spg: a.spg, confiable_a_la_spg: a.handover.ok ? true : a.handover.error })) },
-        etape: "Chaque compte a un mode : local (ce site publie, selon les partages ci-dessus), délégué (la SPG d'EBOS publie, jamais ce site) ou coupé. qui_publie liste tous les comptes où partent les publications du site, connectés ici ou non, et ce que la SPG liste pour chacun. Changer un mode : Admin › Marques › Qui publie, ou request_publishing_mode (Ben valide).",
+        qui_publie: { qui: routes.settings.publisher, heure_montreal: routes.settings.hour, ebos: routes.spg, erreur_ebos: routes.spgError, comptes: routes.accounts.map((a) => ({ ref: a.ref, reseau: a.network, proprietaire: a.owner, mode: a.mode, connecte_ici: a.local, comptes_ebos: a.spg, marques_sans_compte_ebos: a.uncovered })) },
+        etape: "Un seul réglage pour tout le site : qui = ebos (EBOS publie sur tous ses comptes de la marque ; s'il ne répond pas, la publication attend) ou site (ce site, en secours, selon les partages ci-dessus). Un compte coupé n'envoie rien dans les deux cas. Changer : Admin › Marques › Qui publie, ou request_publishing_mode (Ben valide).",
       };
     }
     if (action === "import" || action === "facts") {

@@ -25,7 +25,8 @@ import { loadGuardrails } from "@/lib/guardrails-server";
 import { JOURNAL_CATEGORIES, type JournalCategory, QUIET_TYPES, journalLabel, typesOf } from "@/lib/journal";
 import { generateRhythmDrafts } from "@/lib/marketing/rhythm";
 import { PRICED_PROGRAMS, PROGRAMS, type PricedProgram } from "@/lib/programs";
-import { MODE_LABEL, NETWORK_NAME, SETTABLE_MODES } from "@/lib/publishing/registry";
+import { PUBLISHERS, PUBLISHER_LABEL, loadPublisher } from "@/lib/publishing/publisher";
+import { MODE_LABEL, NETWORK_NAME, PUBLISHING_MODES } from "@/lib/publishing/registry";
 import { publicationAccounts } from "@/lib/publishing/server";
 
 import { fullName, prepare } from "./prepare";
@@ -307,19 +308,24 @@ export const requestGuardrailsChange = defineTool({
 
 export const requestPublishingMode = defineTool({
   name: "request_publishing_mode",
-  title: "Préparer le changement de qui publie sur un compte",
+  title: "Préparer le changement de qui publie",
   description:
-    "Prépare, pour validation par Ben (même réglage qu'Admin › Marques › Qui publie) : pour un compte de publication (ref, lu dans brands action accounts, ex. linkedin:platform), mode local (ce site publie lui-même), delegated (confié à la SPG d'EBOS, qui choisit la page de chaque marque ; ce site ne publie plus jamais sur ce compte) ou disabled (rien ne part). delegated est refusé si la SPG ne liste pas un compte de ce réseau pour chaque marque qui y publie. Rien n'est publié.",
+    "Prépare, pour validation par Ben, l'un des deux réglages d'Admin › Marques › Qui publie. publisher : qui publie pour tout le site, tous réseaux et toutes marques, ebos (EBOS, sur tous les comptes qu'il tient pour chaque marque ; le réglage normal) ou site (les connecteurs de ce site, en secours). Ou ref et mode : couper un compte (disabled : rien n'y part, quel que soit celui qui publie) ou le rouvrir (open) ; ref se lit dans brands action accounts, ex. linkedin:platform. Rien n'est publié par ce changement, et ce qu'EBOS a déjà reçu n'est jamais publié une seconde fois.",
   level: "request",
-  input: z.object({ ref: z.string().trim().min(3).max(80), mode: z.enum(SETTABLE_MODES) }),
-  run: async ({ ref, mode }, ctx) => {
+  input: z.object({ publisher: z.enum(PUBLISHERS).optional(), ref: z.string().trim().min(3).max(80).optional(), mode: z.enum(PUBLISHING_MODES).optional() }),
+  run: async ({ publisher, ref, mode }, ctx) => {
+    if (publisher && (ref || mode)) throw new ToolError("Un seul réglage à la fois : publisher, ou ref et mode.");
+    if (publisher) {
+      const before = (await loadPublisher()).publisher;
+      if (before === publisher) throw new ToolError(`Déjà réglé : ${PUBLISHER_LABEL[publisher]} publie.`);
+      return prepare("ops_publishing_mode", { publisher, before }, [`Qui publie, pour tout le site : ${PUBLISHER_LABEL[before]} → ${PUBLISHER_LABEL[publisher]}.`, publisher === "site" ? "Les prochaines publications partiront des comptes connectés à ce site." : "Les posts programmés seront remis à EBOS aux prochains passages.", "Rien n'est publié par ce changement."], ctx);
+    }
+    if (!ref || !mode) throw new ToolError("Donnez publisher (ebos ou site), ou ref et mode (open ou disabled).");
     const view = await publicationAccounts();
     const a = view.accounts.find((x) => x.ref === ref);
     if (!a) throw new ToolError(`Compte « ${ref} » inconnu : voir brands action accounts.`);
-    if (a.mode === mode) throw new ToolError(`${ref} est déjà en mode ${MODE_LABEL[mode]}.`);
-    if (mode === "delegated" && !a.handover.ok) throw new ToolError(a.handover.error);
-    const spg = a.spg?.map((c) => `${c.brandId} → ${c.accounts.map((x) => x.label).join(", ") || "aucun compte"}`).join(" ; ");
-    return prepare("ops_publishing_mode", { ref, mode, before: a.mode }, [`${NETWORK_NAME[a.network]} (${ref}) : ${MODE_LABEL[a.mode]} → ${MODE_LABEL[mode]}.`, ...(mode === "delegated" && spg ? [`Comptes que la SPG utilisera : ${spg}.`] : []), "Rien n'est publié par ce changement."], ctx);
+    if (a.mode === mode) throw new ToolError(`${ref} est déjà ${MODE_LABEL[mode].toLowerCase()}.`);
+    return prepare("ops_publishing_mode", { ref, mode, before: a.mode }, [`${NETWORK_NAME[a.network]} (${ref}) : ${MODE_LABEL[a.mode]} → ${MODE_LABEL[mode]}.`, "Rien n'est publié par ce changement."], ctx);
   },
 });
 

@@ -10,6 +10,7 @@ import type { RegistryAccount } from "@/lib/publishing/registry";
  * except where Ben refused a brand or cut an account.
  */
 const db = vi.hoisted(() => ({
+  siteSetting: { findUnique: vi.fn(async () => null as unknown) },
   socialConnection: { findUnique: vi.fn(async () => null as unknown) },
   publishingAccount: { findUnique: vi.fn<(args?: unknown) => Promise<unknown>>(async () => null) },
 }));
@@ -27,7 +28,9 @@ vi.mock("@/lib/publishing/server", () => ({
 
 import { publishingRoute } from "@/lib/publishing/gate";
 
-const account = (over: Partial<RegistryAccount> = {}): RegistryAccount => ({ ref: "linkedin:platform", network: "linkedin", owner: "platform", mode: "local", present: true, ...over });
+const account = (over: Partial<RegistryAccount> = {}): RegistryAccount => ({ ref: "linkedin:platform", network: "linkedin", owner: "platform", mode: "open", present: true, ...over });
+
+const site = { publisher: "site" as const };
 
 describe("the port, pure", () => {
   it("knows which brand a post speaks for", () => {
@@ -48,33 +51,31 @@ describe("the port, pure", () => {
   });
 
   it("is fail-closed: an account the registry does not hold is refused; a use that predates the registry goes on as a proposed grant", () => {
-    expect(routeFor(null, "cissp", [])).toMatchObject({ route: "refused", why: expect.stringContaining("absent du registre") });
-    expect(routeFor(account(), "cissp", [{ brandId: "cissp", state: "proposed" }])).toMatchObject({ route: "local" });
-    expect(routeFor(account(), "ia", [{ brandId: "ia", state: "granted" }])).toMatchObject({ route: "local" });
-    expect(routeFor(account({ ref: "youtube:ctffactory", network: "youtube", owner: "ctffactory" }), "ctffactory", [])).toMatchObject({ route: "local" });
+    expect(routeFor(null, "cissp", [], site)).toMatchObject({ route: "refused", why: expect.stringContaining("absent du registre") });
+    expect(routeFor(account(), "cissp", [{ brandId: "cissp", state: "proposed" }], site)).toMatchObject({ route: "local" });
+    expect(routeFor(account(), "ia", [{ brandId: "ia", state: "granted" }], site)).toMatchObject({ route: "local" });
+    expect(routeFor(account({ ref: "youtube:ctffactory", network: "youtube", owner: "ctffactory" }), "ctffactory", [], site)).toMatchObject({ route: "local" });
   });
 
   it("refuses only what Ben refused or cut, a gone account, another brand's account without grant", () => {
-    expect(routeFor(account(), "cissp", [{ brandId: "cissp", state: "refused" }])).toMatchObject({ route: "refused", why: expect.stringContaining("refusé par Ben") });
-    expect(routeFor(account({ mode: "disabled" }), "cissp", [{ brandId: "cissp", state: "granted" }])).toMatchObject({ route: "refused" });
-    expect(routeFor(account({ present: false }), "cissp", [{ brandId: "cissp", state: "granted" }])).toMatchObject({ route: "refused" });
-    expect(routeFor(account({ ref: "youtube:ctffactory", network: "youtube", owner: "ctffactory" }), "cissp", [])).toMatchObject({ route: "refused" });
+    expect(routeFor(account(), "cissp", [{ brandId: "cissp", state: "refused" }], site)).toMatchObject({ route: "refused", why: expect.stringContaining("refusé par Ben") });
+    expect(routeFor(account({ mode: "disabled" }), "cissp", [{ brandId: "cissp", state: "granted" }], site)).toMatchObject({ route: "refused" });
+    expect(routeFor(account({ present: false }), "cissp", [{ brandId: "cissp", state: "granted" }], site)).toMatchObject({ route: "refused" });
+    expect(routeFor(account({ ref: "youtube:ctffactory", network: "youtube", owner: "ctffactory" }), "cissp", [], site)).toMatchObject({ route: "refused" });
   });
 
-  it("one authority per account (SPG directive 16/12): delegated and hybrid go to the SPG only, refused while it is off, never local", () => {
-    for (const mode of ["delegated", "hybrid"] as const) {
-      expect(routeFor(account({ mode }), "cissp", [{ brandId: "cissp", state: "granted" }])).toMatchObject({ route: "refused", why: expect.stringContaining("SPG") });
-      expect(routeFor(account({ mode }), "cissp", [{ brandId: "cissp", state: "granted" }], { spgActive: true })).toMatchObject({ route: "delegated" });
-      // Local grants do not apply there: the SPG holds the delegated authorisations.
-      expect(routeFor(account({ mode }), "cissp", [{ brandId: "cissp", state: "refused" }], { spgActive: true })).toMatchObject({ route: "delegated" });
-    }
-    expect(routeFor(account({ mode: "disabled" }), "cissp", [], { spgActive: true })).toMatchObject({ route: "refused" });
+  it("EBOS publishes: everything goes there, whatever our own accounts and shares say, never here; a cut account sends nothing", () => {
+    const ebos = { publisher: "ebos" as const, stopped: "Connecteur arrêté." };
+    expect(routeFor(account(), "cissp", [{ brandId: "cissp", state: "granted" }], ebos)).toMatchObject({ route: "delegated" });
+    expect(routeFor(account({ present: false }), "cissp", [{ brandId: "cissp", state: "refused" }], ebos)).toMatchObject({ route: "delegated" });
+    expect(routeFor(null, "ia", [], ebos)).toMatchObject({ route: "delegated" });
+    expect(routeFor(account({ mode: "disabled" }), "cissp", [], ebos)).toEqual({ route: "refused", why: "Compte coupé." });
   });
 
   it("no active local mode for a stopped connector, registered or not", () => {
     const stopped = "Connecteur Meta arrêté sur ce déploiement (META_APP_ID absent) : pas de publication locale.";
-    expect(routeFor(null, "cissp", [], { stopped })).toEqual({ route: "refused", why: stopped });
-    expect(routeFor(account({ ref: "instagram:platform", network: "instagram" }), "cissp", [{ brandId: "cissp", state: "granted" }], { stopped })).toEqual({ route: "refused", why: stopped });
+    expect(routeFor(null, "cissp", [], { publisher: "site", stopped })).toEqual({ route: "refused", why: stopped });
+    expect(routeFor(account({ ref: "instagram:platform", network: "instagram" }), "cissp", [{ brandId: "cissp", state: "granted" }], { publisher: "site", stopped })).toEqual({ route: "refused", why: stopped });
   });
 
   it("says what was not sent, and where Ben decides, without any token", () => {
@@ -84,11 +85,12 @@ describe("the port, pure", () => {
   });
 });
 
-describe("the port's gate, on the registry", () => {
+describe("the port's gate, on the registry, this site as the backup", () => {
   beforeEach(() => {
     conn.stopped = null;
     sync.rows = new Map();
     sync.fail = false;
+    db.siteSetting.findUnique.mockReset().mockResolvedValue({ value: { publisher: "site" } });
     db.socialConnection.findUnique.mockReset().mockResolvedValue(null);
     db.publishingAccount.findUnique.mockReset().mockResolvedValue(null);
   });
@@ -133,8 +135,18 @@ describe("the port's gate, on the registry", () => {
     expect(await publishingRoute({ network: "instagram", brandId: "cissp" })).toMatchObject({ route: "refused" });
   });
 
-  it("an account confided to the SPG is not published locally while the SPG is off (spgClient() is null)", async () => {
-    db.publishingAccount.findUnique.mockResolvedValue({ ref: "linkedin:platform", network: "linkedin", owner: "platform", mode: "hybrid", present: true, grants: [] });
-    expect(await publishingRoute({ network: "linkedin", brandId: "ia" })).toMatchObject({ route: "refused", message: expect.stringContaining("SPG") });
+  it("the switch comes first: never set, EBOS publishes on every network, even for an account stored as local; unreadable, nothing goes out", async () => {
+    db.publishingAccount.findUnique.mockResolvedValue({ ref: "linkedin:platform", network: "linkedin", owner: "platform", mode: "local", present: true, grants: [{ brandId: "ia", state: "granted" }] });
+    db.siteSetting.findUnique.mockResolvedValue(null);
+    for (const network of ["linkedin", "facebook", "instagram", "youtube", "tiktok"] as const) for (const brandId of ["cissp", "ia"]) expect(await publishingRoute({ network, brandId })).toMatchObject({ route: "delegated" });
+    db.siteSetting.findUnique.mockRejectedValue(new Error("base injoignable"));
+    expect(await publishingRoute({ network: "linkedin", brandId: "ia" })).toMatchObject({ route: "refused" });
+  });
+
+  it("this site publishes again when it is chosen, whatever mode an account had before the switch", async () => {
+    for (const mode of ["local", "delegated", "hybrid"]) {
+      db.publishingAccount.findUnique.mockResolvedValue({ ref: "linkedin:platform", network: "linkedin", owner: "platform", mode, present: true, grants: [{ brandId: "ia", state: "granted" }] });
+      expect(await publishingRoute({ network: "linkedin", brandId: "ia" })).toMatchObject({ route: "local" });
+    }
   });
 });

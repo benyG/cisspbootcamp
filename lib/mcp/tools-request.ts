@@ -131,7 +131,7 @@ export const requestCatchUp = defineTool({
 export const requestLinkedin = defineTool({
   name: "request_linkedin_publish",
   title: "Préparer une publication LinkedIn",
-  description: "Prépare la publication immédiate d'un post sur le profil LinkedIn de Ben (postId, et imageId d'un visuel généré pour ce post). Pour publier un autre jour sans validation supplémentaire, utilisez plutôt schedule_post.",
+  description: "Prépare la publication immédiate d'un post LinkedIn (postId, et imageId d'un visuel généré pour ce post) : à la validation, il est remis à EBOS, qui le publie sur les comptes LinkedIn de la marque (ou publié par ce site si Ben l'a choisi dans Admin › Marques). Pour publier un autre jour sans validation supplémentaire, utilisez plutôt schedule_post.",
   level: "request",
   input: z.object({ postId: z.number().int().positive(), imageId: z.number().int().positive().optional() }),
   run: async (args, ctx) => {

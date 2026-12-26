@@ -3,14 +3,16 @@ import { prisma } from "@/lib/db";
 
 import { stoppedConnector } from "./connectors";
 import { type Route, accountRefFor, refusalMessage, routeFor } from "./port";
-import type { GrantState, PublishingMode, PublishingNetwork } from "./registry";
+import { loadPublisher } from "./publisher";
+import { type GrantState, type PublishingNetwork, modeOf } from "./registry";
 import { syncRegistry } from "./server";
-import { spgClient } from "./spg";
 
 /**
  * The port's gate, called by each publication right before its connector
- * (lib/marketing/schedule.ts, lib/studio/publish-server.ts). Reads the
- * registry only: no token, no connection id, no call to any network.
+ * (lib/marketing/schedule.ts, lib/admin-ops/sensitive.ts,
+ * lib/studio/publish-server.ts). It reads the site's switch first (EBOS, or
+ * this site as a backup: publisher.ts), then the registry: no token, no
+ * connection id, no call to any network.
  *
  * Fail-closed (direction 17/12): the registry decides every publication, so
  * a registry that cannot be read never lets one through.
@@ -33,19 +35,20 @@ const readAccount = (ref: string): Promise<AccountRow | null> => prisma.publishi
 
 export async function publishingRoute(input: { network: PublishingNetwork; brandId: string }): Promise<Route & { ref: string; message: string | null }> {
   let ref = accountRefFor({ ...input, ownInstagram: false });
-  const out = (route: Route) => ({ ...route, ref, message: route.route === "local" ? null : route.route === "refused" ? refusalMessage(input.network, ref, route.why) : `Confiée à la SPG (${ref}) : pas de publication locale.` });
+  const out = (route: Route) => ({ ...route, ref, message: route.route === "local" ? null : route.route === "refused" ? refusalMessage(input.network, ref, route.why) : "EBOS publie : rien ne part de ce site." });
   if (!isBuiltinBrand(input.brandId)) return out({ route: "refused", why: "Cette marque publie par EBOS : son produit y envoie la publication." });
   try {
+    const { publisher } = await loadPublisher();
     const ownInstagram = input.network === "instagram" ? Boolean(await prisma.socialConnection.findUnique({ where: { brandId_network: { brandId: input.brandId, network: "instagram" } }, select: { id: true } })) : false;
     ref = accountRefFor({ ...input, ownInstagram });
     let row = await readAccount(ref);
-    if (!row) {
+    if (!row && publisher === "site") {
       // Explicit migration: record the connected accounts and their legacy uses (proposed grants), then decide from the registry.
       await syncRegistry();
       row = await readAccount(ref);
     }
-    const account = row ? { ref: row.ref, network: row.network as PublishingNetwork, owner: row.owner, mode: row.mode as PublishingMode, present: row.present } : null;
-    return out(routeFor(account, input.brandId, (row?.grants ?? []).map((g) => ({ brandId: g.brandId, state: g.state as GrantState })), { stopped: stoppedConnector(input.network), spgActive: spgClient() !== null }));
+    const account = row ? { ref: row.ref, network: row.network as PublishingNetwork, owner: row.owner, mode: modeOf(row.mode), present: row.present } : null;
+    return out(routeFor(account, input.brandId, (row?.grants ?? []).map((g) => ({ brandId: g.brandId, state: g.state as GrantState })), { publisher, stopped: stoppedConnector(input.network) }));
   } catch {
     // Fail-closed: without the registry, no publication goes out, whatever was decided before.
     return out({ route: "refused", why: "Registre des comptes illisible : aucune publication sans son contrôle. Réessayez quand la base répond." });

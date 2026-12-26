@@ -19,6 +19,8 @@ import { splitHeadline } from "@/lib/marketing/headline";
 import { readBytes, startVideo, syncVideo } from "@/lib/minimax";
 import { SITE_CACHE_TAG, SITE_DEFAULTS, type SiteSectionKey, type SiteSettings, saveSiteSection, siteSettingsSchema } from "@/lib/site-settings";
 
+import { changePost } from "@/lib/marketing/schedule";
+
 import type { OpResult } from "./leads";
 
 /**
@@ -32,9 +34,14 @@ import type { OpResult } from "./leads";
 
 /** "Marquer publié": Ben published the post himself. `published` omitted flips it, as the admin button does. */
 export async function setPostPublished(postId: number, published?: boolean, now = new Date(), media?: Media | null): Promise<OpResult> {
-  const post = await prisma.marketingPost.findUnique({ where: { id: postId }, select: { publishedAt: true } });
+  const post = await prisma.marketingPost.findUnique({ where: { id: postId }, select: { publishedAt: true, spgMissionId: true } });
   if (!post) return { ok: false, error: `Aucun post n°${postId}.` };
   const next = published ?? !post.publishedAt;
+  // Published by hand: EBOS must not publish it as well.
+  if (next && !post.publishedAt && post.spgMissionId) {
+    const withdrawn = await changePost(postId);
+    if (!withdrawn.ok) return withdrawn;
+  }
   await prisma.marketingPost.update({ where: { id: postId }, data: { publishedAt: next ? post.publishedAt ?? now : null, ...(media !== undefined ? { media } : {}) } });
   return { ok: true, message: next ? "Post marqué publié." : "Post remis en non publié." };
 }
@@ -48,8 +55,13 @@ export async function setPostMedia(postId: number, media: Media | null): Promise
 }
 
 export async function deletePostCore(postId: number): Promise<OpResult> {
-  const post = await prisma.marketingPost.findUnique({ where: { id: postId }, select: { id: true } });
+  const post = await prisma.marketingPost.findUnique({ where: { id: postId }, select: { id: true, publishedAt: true, linkedinUrn: true, spgMissionId: true } });
   if (!post) return { ok: false, error: `Aucun post n°${postId}.` };
+  // Deleted here, it must not go out from EBOS.
+  if (post.spgMissionId && !post.publishedAt && !post.linkedinUrn) {
+    const withdrawn = await changePost(postId);
+    if (!withdrawn.ok) return withdrawn;
+  }
   await prisma.marketingPost.delete({ where: { id: postId } });
   return { ok: true, message: `Post n°${postId} supprimé, avec ses visuels et clips.` };
 }
