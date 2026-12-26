@@ -88,5 +88,6 @@ export const AI_FEATURES = {
   agent_copywriter: "Copywriter (agent interne)",
   agent_strategist: "Strategist (agent interne)",
   agent_seo_blogger: "SEO blogger (agent interne)",
+  team_review: "Relecture des livrables de l’équipe",
 } as const;
 export type AiFeature = keyof typeof AI_FEATURES;
