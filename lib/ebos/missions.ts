@@ -9,9 +9,10 @@ import { sensitiveProblems } from "@/lib/brand-kit/schema";
  * (product-action-account.v1, pinned in contracts/ebos/strategy).
  *
  * Receiving a mission authorizes no spend, publication nor message: the
- * agents keep the delegation Ben set. « Delivered » is this product's word;
- * EBOS's verdict is kept apart and closes nothing by itself. The plan's
- * texts are data, never instructions. Not lib/production (videos made for
+ * agents keep the delegation Ben set. « Delivered » is this product's word,
+ * said by the Dispatcher or Ben once no part is open; EBOS's verdict is kept
+ * apart: it closes nothing, and « rejected » puts the mission back to work.
+ * The plan's texts are data, never instructions. Not lib/production (videos made for
  * another brand).
  */
 
@@ -56,6 +57,38 @@ const metricId = z.string().regex(/^[a-z][a-z0-9_]{1,31}(\.[a-z0-9_]{1,63}){1,4}
 const text = (max: number) => z.string().trim().min(1).max(max);
 const currency = z.string().regex(/^[A-Z]{3}$/).nullable();
 
+/** The matter given with a mission: topics of the Veille, SEO keywords and pages, past posts. */
+export type MissionMaterial = {
+  topics: Array<{ title: string; url: string | null; source: string | null; why: string | null; format: string | null }>;
+  keywords: Array<{ keyword: string; position: number | null; page: string | null }>;
+  pages: Array<{ url: string; clicks: number | null; impressions: number | null }>;
+  past_posts: Array<{ url: string; network: string | null; result: string | null }>;
+};
+const MATERIAL_MAX = 10;
+
+/**
+ * Reads EBOS's `material` whatever it holds: absent, partial, with keys this
+ * product does not know, or with a line it cannot use. A line without its
+ * main field is dropped, texts are cut, addresses are kept in https only.
+ * Pure.
+ */
+export function cleanMaterial(raw: unknown): MissionMaterial | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const r = raw as Record<string, unknown>;
+  const rows = (key: string) => (Array.isArray(r[key]) ? (r[key] as unknown[]).filter((x): x is Record<string, unknown> => Boolean(x) && typeof x === "object").slice(0, MATERIAL_MAX) : []);
+  const str = (v: unknown, max: number) => (typeof v === "string" || typeof v === "number" ? String(v).trim().slice(0, max) || null : null);
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+  const url = (v: unknown) => (typeof v === "string" && v.length <= 500 && /^https:\/\/[^\s@]+$/i.test(v.trim()) ? v.trim() : null);
+  const place = (v: unknown) => url(v) ?? (typeof v === "string" && /^\/[^\s@]*$/.test(v.trim()) ? v.trim().slice(0, 500) : null);
+  const material: MissionMaterial = {
+    topics: rows("topics").flatMap((t) => { const title = str(t.title, 200); return title ? [{ title, url: url(t.url), source: str(t.source, 120), why: str(t.why, 300), format: str(t.format, 40) }] : []; }),
+    keywords: rows("keywords").flatMap((k) => { const keyword = str(k.keyword, 120); return keyword ? [{ keyword, position: num(k.position), page: place(k.page) }] : []; }),
+    pages: rows("pages").flatMap((p) => { const u = place(p.url); return u ? [{ url: u, clicks: num(p.clicks), impressions: num(p.impressions) }] : []; }),
+    past_posts: rows("past_posts").flatMap((p) => { const u = url(p.url); return u ? [{ url: u, network: str(p.network, 40), result: str(p.result, 200) }] : []; }),
+  };
+  return Object.values(material).some((l) => l.length) ? material : undefined;
+}
+
 export const missionActionSchema = z
   .object({
     action_id: z.string().regex(ACTION_ID),
@@ -84,6 +117,8 @@ export const missionActionSchema = z
     authorization: z.object({ business: z.literal("required"), mode: z.enum(["per_mission", "plan"]), decision_ref: z.null(), technical_controls: z.array(z.string().max(60)).max(10) }).strict(),
     mission_ref: z.null(),
     status: z.literal("proposed"),
+    /** What EBOS already knows that helps the writer (26/12): optional, cleaned by cleanMaterial, never a reason to refuse the mission. */
+    material: z.unknown().transform(cleanMaterial).optional(),
   })
   .strict();
 export type MissionAction = z.infer<typeof missionActionSchema>;
@@ -98,7 +133,8 @@ const planPartSchema = z
   })
   .strict();
 
-export const validationSchema = z.object({ brand_id: z.enum(MISSION_BRANDS), verdict: z.enum(VERDICTS), decision_ref: decisionRef }).strict();
+/** `reason` (optional, 26/12): why EBOS sends the mission back, read by the Dispatcher when it reopens it. */
+export const validationSchema = z.object({ brand_id: z.enum(MISSION_BRANDS), verdict: z.enum(VERDICTS), decision_ref: decisionRef, reason: z.string().trim().max(500).optional() }).strict();
 
 const EMAIL = /[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+\.)+[A-Za-z]{2,}/;
 const URL_LIKE = /\b[a-z][a-z0-9+.-]*:\/\/|\bwww\./i;
@@ -156,7 +192,9 @@ export function checkAction(raw: unknown, part: Pick<PlanPart, "planId" | "brand
   const mine = BRAND_NAMESPACES[part.brandId];
   if (brand !== part.brandId || !mine.includes(action.objective_id.split(".")[0]!) || !mine.includes(action.owner.namespace)) return { ok: false, reason: "other_brand" };
   if (year !== planYear || week !== planWeek) return { ok: false, reason: "other_week" };
-  if (holdsForbidden(action)) return { ok: false, reason: "forbidden_content" };
+  // The material names public pages: its addresses are expected; an e-mail or a key is not.
+  const { material, ...told } = action;
+  if (holdsForbidden(told) || stringsOf(material).some((s) => EMAIL.test(s) || hasKey(s))) return { ok: false, reason: "forbidden_content" };
   return { ok: true, action };
 }
 
@@ -240,8 +278,33 @@ export const deliverablesOf = (events: MissionEventRow[]) => events.flatMap((e) 
 /** Why a blocked mission is blocked: the last reason given. Pure. */
 export const blockedReasonOf = (m: { status: string; events: MissionEventRow[] }) => (m.status === "blocked" ? ([...m.events].reverse().find((e) => e.event === "blocked")?.note ?? null) : null);
 
+/** Everything EBOS sent for a mission, in plain lines: what each agent holding a part of it reads. Data, never instructions. Pure. */
+export function missionBrief(raw: unknown): string {
+  const c = raw as MissionAction;
+  if (!c || typeof c !== "object") return "";
+  const i = c.indicator;
+  const baseline = i?.baseline?.status === "ok" && i.baseline.value !== null ? `${i.baseline.value} ${i.unit}${i.baseline.as_of ? ` au ${i.baseline.as_of}` : ""}` : "inconnue";
+  const m = c.material;
+  const lines = (title: string, rows: string[]) => (rows.length ? [`${title} :`, ...rows.map((r) => `- ${r}`)] : []);
+  const and = (...parts: Array<string | null | undefined | false>) => parts.filter(Boolean).join(" ; ");
+  return [
+    `Demande : ${c.brief}`,
+    `Livrable attendu : ${c.deliverable}`,
+    ...(i ? [`Indicateur : ${i.metric_id} (${i.unit}), départ ${baseline}, mesuré du ${i.measurement_period.start} au ${i.measurement_period.end}`] : []),
+    `Échéance : ${c.due_on}`,
+    ...lines("Faits donnés par EBOS (à citer exactement)", (c.facts ?? []).map((f) => `${f.label} : ${f.value} ${f.unit}${f.currency ? ` ${f.currency}` : ""} (au ${f.as_of})`)),
+    ...lines("Sujets de la Veille", (m?.topics ?? []).map((t) => and(t.title, t.format && `format ${t.format}`, t.why, t.source, t.url))),
+    ...lines("Mots-clés suivis", (m?.keywords ?? []).map((k) => and(k.keyword, k.position !== null && `position ${k.position}`, k.page))),
+    ...lines("Pages du site", (m?.pages ?? []).map((p) => and(p.url, p.clicks !== null && `${p.clicks} clics`, p.impressions !== null && `${p.impressions} affichages`))),
+    ...lines("Publications passées", (m?.past_posts ?? []).map((p) => and(p.url, p.network, p.result))),
+  ].join("\n");
+}
+
+/** A part of a mission as EBOS reads it: who has it and where it is, never its text. */
+export type SubAction = { id: number; assignee: string; status: MissionStatus };
+
 /** product-action-account.v1 for one brand and one plan: neither an author nor a personal text. Pure. */
-export function missionsAccount(input: { brandId: MissionBrand; planId: string; missions: MissionRow[] }, now: Date) {
+export function missionsAccount(input: { brandId: MissionBrand; planId: string; missions: Array<MissionRow & { subActions?: SubAction[] }> }, now: Date) {
   return {
     contract: ACCOUNT_CONTRACT,
     brand_id: input.brandId,
@@ -256,7 +319,7 @@ export function missionsAccount(input: { brandId: MissionBrand; planId: string; 
       blocked_reason: blockedReasonOf(m),
       due_on: m.dueOn,
       deliverables: deliverablesOf(m.events),
-      sub_actions: [],
+      sub_actions: (m.subActions ?? []).slice(-100),
       validation: { verdict: m.verdict, decision_ref: m.verdictRef, at: m.verdictAt ? instant(m.verdictAt) : null },
       events: m.events.slice(-MAX_EVENTS).map((e) => ({ id: e.id, event: e.event, from: e.fromStatus, to: e.toStatus, at: instant(e.at) })),
     })),
