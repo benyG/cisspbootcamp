@@ -17,7 +17,7 @@ import { MEDIA_PRICES, speechCost } from "@/lib/studio/budget";
 import { orderAddress, shownAddress, signsWithLogoOnly, videoKit } from "@/lib/studio/brand-rules";
 import { brandOfAnimation, gateSpend } from "@/lib/studio/budget-server";
 import { type VideoOrder, orderMatter, orderMission } from "@/lib/studio/orders";
-import { orderOf } from "@/lib/studio/orders-store";
+import { orderOf, researchFor } from "@/lib/studio/orders-store";
 import { type VoiceChoice, generatePhoto, generateSpeech, minimaxEnabled, readBytes, startVideo, syncVideo } from "@/lib/minimax";
 import { type FreeImage, commonsSearchUrl, creditLine, openverseSearchUrl, pickImage, readCommons, readOpenverse } from "@/lib/media/free-images";
 import { fetchPublic } from "@/lib/production/safe-fetch";
@@ -35,7 +35,6 @@ import { freeCodeProblems } from "./free-scene";
 import { motionKitFromBrand } from "./kit";
 import { type StoryboardInput, auditStoryboard, factsForBrand, writeProposals, writeStoryboard } from "./ai";
 import { NOTES_MAX, type Research, type ResearchNote, notesAsFacts, notesForWriter, numberTokens } from "@/lib/research/research";
-import { runResearch } from "@/lib/research/server";
 import { getTopic } from "@/lib/topics/server";
 import type { Orientation } from "@/lib/topics/topics";
 import { type MissionFact, numbersOutsideFacts } from "@/lib/production/mission";
@@ -151,8 +150,9 @@ export async function mediaFor(row: { id: number; kind: string; brandVersionId: 
   const charter = row.kind === EXTERNAL_KIND ? (row.brandVersionId ? await charterByVersionId(row.brandVersionId) : null) : await activeCharter(row.kind === "ia" ? "ia" : "cissp").catch(() => null);
   if (!charter || charter.source === "code") return { brand: row.kind === "ia" ? "ia" : "cert", voice: {} };
   const v = charter.profile?.voice;
-  const kit = row.kind === EXTERNAL_KIND ? videoKit(charter.kit, (await orderOf(row.createdBy))?.language) : charter.kit;
-  return { brand: { kit, profile: charter.profile }, voice: { ...(v?.voice_id ? { voiceId: v.voice_id } : {}), ...(v?.speed ? { speed: v.speed } : {}), language: kit.voice.languages[0] ?? "fr" } };
+  // The voice reads in the language ordered.
+  const { voice } = row.kind === EXTERNAL_KIND ? videoKit(charter.kit, (await orderOf(row.createdBy))?.language) : charter.kit;
+  return { brand: { kit: charter.kit, profile: charter.profile }, voice: { ...(v?.voice_id ? { voiceId: v.voice_id } : {}), ...(v?.speed ? { speed: v.speed } : {}), language: voice.languages[0] ?? "fr" } };
 }
 /** A mission's video (EBOS): no MiniMax until the mission's cost counts it. */
 const missionBound = (row: { kind: string; brandVersionId: number | null }) => row.kind === EXTERNAL_KIND && row.brandVersionId === null;
@@ -1458,17 +1458,6 @@ export type RequestInput = {
 };
 
 export type Writing = { kind: MarketingKind; facts: string; numberFacts: Array<{ value: string | number }>; destination: { forModel: string; url: string }; editorial?: string; brand?: StoryboardInput["brand"]; brandVersionId: number | null; signature: string; language: string; attribution?: { brand: string; mission: string } };
-
-/**
- * The notes of an order: none are looked for when it brings its own text,
- * and a search that finds nothing does not stop it, its brief is enough.
- */
-export async function researchFor(order: VideoOrder | undefined, input: Parameters<typeof runResearch>[0], now: Date): ReturnType<typeof runResearch> {
-  const none = { ok: true as const, research: { request: input.request, link: input.link ?? null, notes: [], at: now.toISOString() } };
-  if (order?.doc.source_text) return none;
-  const found = await runResearch({ ...input, ...(order ? { ordered: true } : {}) }, now);
-  return found.ok || !order ? found : none;
-}
 
 /** What the writer needs for a brand: its facts, its destination, its rules (its charter for another brand). */
 export async function writingFor(brandId: string, cohortId: number | null, order?: VideoOrder): Promise<Result<{ w: Writing }>> {

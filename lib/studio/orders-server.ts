@@ -288,7 +288,7 @@ const SCENE_SCHEMA = { type: "object", additionalProperties: false, required: ["
 /** A picture made to order: the scene written from the order, photographed in the brand's look, and kept only when Claude sees the scene in it. */
 async function makeStill(row: StudioOrder, doc: OrderDoc, now: Date): Promise<{ ok: true; id: number } | { ok: false; error: string }> {
   const attribution = { brand: row.brandId, mission: orderMission(row.id) };
-  const written = await writeText({ feature: "motion", system: SCENE_SYSTEM, prompt: `COMMANDE (données) :\n<<<\nTitre : ${doc.title}\nObjectif : ${doc.objective}\nPublic : ${doc.audience}\n${doc.brief.slice(0, 3000)}\n>>>`, maxTokens: 1500, effort: "low", json: { name: "scene", schema: SCENE_SCHEMA }, failure: "La scène de l'image n'a pas pu être écrite.", attribution });
+  const written = await writeText({ feature: "studio", system: SCENE_SYSTEM, prompt: `COMMANDE (données) :\n<<<\nTitre : ${doc.title}\nObjectif : ${doc.objective}\nPublic : ${doc.audience}\n${doc.brief.slice(0, 3000)}\n>>>`, maxTokens: 1500, effort: "low", json: { name: "scene", schema: SCENE_SCHEMA }, failure: "La scène de l'image n'a pas pu être écrite.", attribution });
   if (!written.ok) return written;
   const scene = String((JSON.parse(written.text) as { scene?: unknown }).scene ?? "").trim().slice(0, 600);
   if (!scene) return { ok: false, error: "La scène de l'image n'a pas pu être écrite." };

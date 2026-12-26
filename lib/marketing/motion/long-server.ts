@@ -11,6 +11,7 @@ import { notesForWriter } from "@/lib/research/research";
 import { inBrandWords } from "@/lib/studio/brand-rules";
 import { gateSpend } from "@/lib/studio/budget-server";
 import { type VideoOrder, orderMatter } from "@/lib/studio/orders";
+import { researchFor } from "@/lib/studio/orders-store";
 import { safeEquals } from "@/lib/tokens";
 import { getTopic } from "@/lib/topics/server";
 import type { Orientation } from "@/lib/topics/topics";
@@ -22,7 +23,7 @@ import { loadDrawing } from "./drawing-server";
 import { isFilm } from "./film";
 import { CHAPTERS_MAX, type ChapterPlan, LONG_MAX_SECONDS, LONG_MIN_SECONDS, type LongEstimate, type LongState, chapterInput, checkPlan, estimateLong, youtubeChapters } from "./long";
 import { releaseMachine, sandboxRunnerEnabled, startOnSandbox } from "./runner";
-import { EXTERNAL_KIND, type ResearchRecord, continueFilm, generateShots, produceFilm, requestRender, researchFor, scriptFromResearch, writingFor } from "./server";
+import { EXTERNAL_KIND, type ResearchRecord, continueFilm, generateShots, produceFilm, requestRender, scriptFromResearch, writingFor } from "./server";
 import { newSeed } from "./style";
 import { type Storyboard, totalSeconds } from "./storyboard";
 
