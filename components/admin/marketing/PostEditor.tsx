@@ -18,7 +18,7 @@ export function PostEditor({ postId, initial, editable }: { postId: number; init
         <CopyButton value={editable ? text : initial} label="Copier le texte" />
         {editable && <button type="button" disabled={pending || text === baseline} onClick={() => start(async () => {
           const result = await editLibraryPost({ postId, text });
-          setStatus(result.ok ? "Texte enregistré." : result.error);
+          setStatus(result.ok ? result.message : result.error);
           if (result.ok) setBaseline(text);
         })} className="rounded-lg bg-accent px-3 py-2 font-semibold text-white disabled:opacity-50">{pending ? "Enregistrement…" : "Enregistrer le texte"}</button>}
         {!editable && <span className="text-muted">Publication déjà effectuée</span>}

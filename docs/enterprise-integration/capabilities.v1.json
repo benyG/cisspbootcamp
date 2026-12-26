@@ -2621,7 +2621,7 @@
       "side_effects": [
         {
           "kind": "proposal",
-          "detail": "Prépare le changement de qui publie sur un compte (ce site, la SPG d'EBOS, ou personne) ; appliqué quand Ben valide (Admin › Prise MCP › Demandes, ou son code dans la conversation). Rien n'est publié."
+          "detail": "Prépare le changement de qui publie pour tout le site (EBOS, ou ce site en secours), ou la coupure d'un compte ; appliqué quand Ben valide (Admin › Prise MCP › Demandes, ou son code dans la conversation). Rien n'est publié."
         }
       ],
       "idempotency": "unknown",
@@ -2636,11 +2636,11 @@
       "evidence": [
         "lib/mcp/tools-ops.ts",
         "lib/publishing/server.ts",
-        "lib/publishing/registry.ts",
+        "lib/publishing/publisher.ts",
         "tests/publishing-modes.test.ts"
       ],
       "known_limits": [
-        "Confier un compte à la SPG est refusé si la SPG ne liste pas, pour chaque marque qui y publie, un compte de ce réseau.",
+        "Un seul réglage pour tout le site : quand EBOS publie et ne répond pas, les publications attendent, jamais de repli sur ce site.",
         "Le même réglage existe pour l'administrateur dans Admin › Marques › Qui publie.",
         "Chaque appel est journalisé (actions_log type mcp_call : outil, client, succès)."
       ]

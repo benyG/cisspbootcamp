@@ -6,8 +6,8 @@ import { useState, useTransition } from "react";
 
 import { publishPostOnLinkedin } from "@/app/admin/marketing/actions";
 
-/** "Publier sur LinkedIn", with an optional image and a confirmation (Ben, 03/10). */
-export function LinkedinPublish({ postId, images = [] }: { postId: number; images?: Array<{ id: number; headline: string }> }) {
+/** "Publier sur LinkedIn", with an optional image and a confirmation (Ben, 03/10). byEbos: on the accounts EBOS holds, not on Ben's profile from here. */
+export function LinkedinPublish({ postId, byEbos, images = [] }: { postId: number; byEbos: boolean; images?: Array<{ id: number; headline: string }> }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: string; url?: string } | null>(null);
@@ -23,7 +23,7 @@ export function LinkedinPublish({ postId, images = [] }: { postId: number; image
         const data = new FormData(e.currentTarget);
         run(async () => {
           const r = await publishPostOnLinkedin(data);
-          setResult(r.ok ? { ok: true, text: "Publié sur votre profil LinkedIn.", url: r.url } : { ok: false, text: r.error });
+          setResult(r.ok ? { ok: true, text: r.url ? "Publié sur votre profil LinkedIn." : r.message, url: r.url || undefined } : { ok: false, text: r.error });
           if (r.ok) router.refresh();
         });
       }}
@@ -38,7 +38,7 @@ export function LinkedinPublish({ postId, images = [] }: { postId: number; image
       )}
       <label className="flex flex-col gap-1">{images.length > 0 ? "Ou votre propre image (elle remplace le visuel généré)" : "Image, facultative"} (JPG ou PNG, 4 Mo au plus)
         <input type="file" name="image" accept="image/jpeg,image/png" className="text-sm" /></label>
-      <p className="text-muted">Le texte part tel qu&apos;il est dans la bibliothèque, avec son lien suivi, sur votre profil, en public.</p>
+      <p className="text-muted">Le texte part tel qu&apos;il est dans la bibliothèque, avec son lien suivi, {byEbos ? "sur les comptes LinkedIn qu’EBOS tient pour cette marque, dès votre autorisation dans EBOS" : "sur votre profil, en public"}.</p>
       <div className="flex flex-wrap gap-2">
         <button type="submit" disabled={pending || result?.ok} className={primary}><Share2 className="size-4" aria-hidden />{pending ? "Publication…" : "Oui, publier"}</button>
         <button type="button" disabled={pending} onClick={() => { setOpen(false); setResult(null); }} className={ghost}>Annuler</button>

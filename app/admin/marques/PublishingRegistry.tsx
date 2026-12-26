@@ -10,7 +10,7 @@ const STATE: Record<string, string> = { proposed: "déjà utilisé, à confirmer
 /**
  * Registry of publishing accounts (EBOS 16/12, step 1): every connected
  * account, its owner, its mode, and which other brands may emit on it.
- * Ben's decisions are applied before each local publication (lib/publishing/port.ts). The mode of each account is set in PublishingModes.tsx.
+ * Ben's decisions are applied before each publication from this site, when it is the backup (lib/publishing/port.ts). Who publishes is set in PublishingModes.tsx.
  */
 export async function PublishingRegistry() {
   let accounts: RegistryView[] = [];
@@ -27,7 +27,7 @@ export async function PublishingRegistry() {
   return (
     <section id="registre" className="mt-6 rounded-xl border border-line bg-white p-4">
       <h2 className="font-semibold">Registre des comptes de publication</h2>
-      <p className="mt-1 text-sm text-muted">Comptes locaux de cette application (connexions historiques) : marque propriétaire et autres marques autorisées à y publier en local. Vos choix s’appliquent avant chaque publication : un partage refusé n’envoie rien. Ces partages ne valent que pour les comptes en mode local ; un compte confié à la SPG suit les autorisations de la SPG (section « Qui publie » ci-dessus).</p>
+      <p className="mt-1 text-sm text-muted">Les comptes connectés à ce site, gardés en secours : marque propriétaire et autres marques autorisées à y publier d’ici. Ces partages ne servent que si « Qui publie » est sur « Ce site (secours) » ; quand EBOS publie, ce sont ses propres comptes et autorisations qui comptent.</p>
       {failed && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-900">Registre illisible pour le moment.</p>}
       {!failed && accounts.length === 0 && <p className="mt-3 text-sm text-muted">Aucun compte connecté.</p>}
       <ul className="mt-3 grid gap-3">
@@ -39,7 +39,7 @@ export async function PublishingRegistry() {
                 <span className="font-semibold">{NETWORK_NAME[a.network]}</span> · {a.displayName}
                 {!a.present && <span className="ml-1 text-xs text-muted">(déconnecté)</span>}
               </p>
-              <p className="mt-0.5 text-xs text-muted">Propriétaire : {ownerLabel(a.owner, labels)} · Mode : {MODE_LABEL[a.mode]}</p>
+              <p className="mt-0.5 text-xs text-muted">Propriétaire : {ownerLabel(a.owner, labels)} · {MODE_LABEL[a.mode]}</p>
               {others.length > 0 && (
                 <ul className="mt-2 grid gap-1">
                   {others.map((b) => {
