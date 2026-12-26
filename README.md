@@ -204,6 +204,9 @@ automatiquement la prochaine cohorte ouverte et sa jauge. Quand elle est
 pleine, les inscriptions basculent sur la suivante ; s'il n'y en a pas, le
 prospect est mis en liste d'attente et Ben prévenu.
 
+Une cohorte supprimée ou renommée le reste : le jeu de données de départ ne
+crée de cohortes que sur une base vide (`prisma/starting-data.ts`).
+
 ### Tarifs : `/admin/parametres/prix`
 
 Deux paliers : Afrique francophone 625 USD, international 1 200 USD, plus
