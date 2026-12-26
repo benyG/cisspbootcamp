@@ -64,6 +64,7 @@ export const JOURNAL_LABELS: Record<string, string> = {
   campaign_done: "Étape de campagne faite",
   analyst_done: "Pari de l’analyste fait",
   ai_usage: "Appel IA",
+  film_writing: "Récit de vidéo écrit par Claude (gardé tel quel)",
   ai_budget_alert: "Alerte de budget IA",
   ai_writer_changed: "IA de rédaction changée (Claude ou ChatGPT)",
   market_watch: "Veille du marché faite",
@@ -106,7 +107,7 @@ export const JOURNAL_CATEGORIES = {
   messages: { label: "Messages", match: (t: string) => /(sent|reminder|reminded|email|followup|invited|unsubscribed|marked_lost|drafted)$/.test(t) && !t.startsWith("admin_") },
   sales: { label: "Ventes", match: (t: string) => /^(registration|registered|payment|balance|seat|service|moved|call_|scanner)/.test(t) },
   playbooks: { label: "Playbooks", match: (t: string) => t.startsWith("playbook_") || t === "campaign_done" },
-  ai: { label: "IA", match: (t: string) => t.startsWith("ai_") || t === "market_watch" || t === "analyst_done" },
+  ai: { label: "IA", match: (t: string) => t.startsWith("ai_") || t === "film_writing" || t === "market_watch" || t === "analyst_done" },
   mcp: { label: "Claude (MCP)", match: (t: string) => t.startsWith("mcp_") || t.startsWith("pilot_") || t.startsWith("cycle_") || t.startsWith("ebos_") },
   admin: { label: "Administratif", match: (t: string) => t.startsWith("admin_") || t.startsWith("integration_") || t === "morning_digest" },
 } as const;

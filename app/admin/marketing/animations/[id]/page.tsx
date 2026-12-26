@@ -105,6 +105,13 @@ export default async function AnimationPage({ params, searchParams }: { params: 
               {!review.clear && <p className="mt-1">Rien n’est commandé ni dessiné pour l’instant. La production réécrit d’abord le récit.</p>}
             </div>
           )}
+          {animation.storyboard.figures?.length ? <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Chiffres absents des sources, encore dans le récit : {animation.storyboard.figures.join(", ")}. « Produire la vidéo » fait réécrire ces phrases d’abord ; vous pouvez aussi les corriger plus bas.</p> : null}
+          {animation.storyboard.notes?.length ? (
+            <div className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-sm">
+              <p className="font-semibold">Ce que le studio a accepté ou corrigé</p>
+              <ul className="mt-1 list-disc pl-5">{animation.storyboard.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
+            </div>
+          ) : null}
           <ol className="mt-3 grid gap-1 text-sm">
             {animation.storyboard.scenes.map((s, i) => <li key={i}><span className="font-semibold">Plan {i + 1}</span> · {s.audio?.line || ("text" in s ? s.text : "")}{s.shot || s.clip ? " (plan filmé)" : ""}</li>)}
           </ol>

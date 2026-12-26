@@ -30,12 +30,27 @@ export const MAX_TOTAL_SECONDS = 40;
 export const CHAPTER_MAX_SCENES = 30;
 export const CHAPTER_MAX_SECONDS = 150;
 
-/** The plan and time limits of a storyboard: a chapter's, or a short's. Pure. */
-export function scenesLimit(storyboard: { chapter?: unknown }): number {
-  return storyboard.chapter ? CHAPTER_MAX_SCENES : MAX_SCENES;
+/**
+ * What a story written by Claude (film.ts) may really hold. The writer still
+ * aims at the short limits above; a story that runs a little over is kept as
+ * it is (Ben, 26/12: small departures are accepted, nothing paid is lost).
+ */
+export const FILM_LIMITS = { scenes: 16, seconds: 75, screen: 220, end: 140, button: 40, line: 400 } as const;
+
+type Limited = { chapter?: unknown; scenes?: ReadonlyArray<{ type: string; full?: boolean }> };
+
+/** Whether every plan before the call to action is drawn on the whole frame: a story written by Claude (film.ts). Pure. */
+export function isDrawnStory(storyboard: Pick<Limited, "scenes">): boolean {
+  const body = (storyboard.scenes ?? []).filter((s) => s.type !== "cta");
+  return body.length > 0 && body.every((s) => s.type === "free" && s.full === true);
 }
-export function secondsLimit(storyboard: { chapter?: unknown }): number {
-  return storyboard.chapter ? CHAPTER_MAX_SECONDS : MAX_TOTAL_SECONDS;
+
+/** The plan and time limits of a storyboard: a chapter's, a story's written by Claude, or a short's. Pure. */
+export function scenesLimit(storyboard: Limited): number {
+  return storyboard.chapter ? CHAPTER_MAX_SCENES : isDrawnStory(storyboard) ? FILM_LIMITS.scenes : MAX_SCENES;
+}
+export function secondsLimit(storyboard: Limited): number {
+  return storyboard.chapter ? CHAPTER_MAX_SECONDS : isDrawnStory(storyboard) ? FILM_LIMITS.seconds : MAX_TOTAL_SECONDS;
 }
 
 /** Output sizes: vertical for TikTok and statuses, square for groups, portrait for LinkedIn. */
@@ -149,7 +164,7 @@ export type Beat = z.infer<typeof beatSchema>;
 
 /** What the viewer hears over a plan: the voice's line, or a true silence (no voice, music lowered). */
 export const audioSchema = z.object({
-  line: z.string().trim().max(200).default(""),
+  line: z.string().trim().max(FILM_LIMITS.line).default(""),
   silence: z.boolean().default(false),
 });
 export type PlanAudio = z.infer<typeof audioSchema>;
@@ -205,9 +220,9 @@ export const sceneSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("draft"), ...base, title: text(45), text: text(160), label: text(24), caption: z.string().trim().max(80).default("") }),
   z.object({ type: z.literal("shot"), ...base, caption: z.string().trim().max(60).default("") }),
   // Its drawing may be coded too; the words stay, and the template draws them if the code fails.
-  z.object({ type: z.literal("cta"), ...base, text: text(70), button: text(26), url: text(48), code: z.string().max(8000).optional() }),
+  z.object({ type: z.literal("cta"), ...base, text: text(FILM_LIMITS.end), button: text(FILM_LIMITS.button), url: text(48), code: z.string().max(8000).optional() }),
   // A plan whose drawing Claude codes (mission 2, piste 12); without its code, or if it fails, a template draws it.
-  z.object({ type: z.literal("free"), ...base, text: text(110), keyword: z.string().trim().max(40).default(""), /** The plan draws the whole frame: no veil, no camera, only the brand's logo and address at the bottom. */ full: z.boolean().optional(), code: z.string().max(8000).default("") }),
+  z.object({ type: z.literal("free"), ...base, text: text(FILM_LIMITS.screen), keyword: z.string().trim().max(40).default(""), /** The plan draws the whole frame: no veil, no camera, only the brand's logo and address at the bottom. */ full: z.boolean().optional(), code: z.string().max(8000).default("") }),
   // The product scenes (product-scenes.ts): only for a brand whose kit lists them.
   z.object({ type: z.literal("fan"), ...base, title: text(45), items: z.array(text(30)).min(2).max(3), rows: z.array(text(16)).min(2).max(3), caption: z.string().trim().max(50).default(""), label: z.string().trim().max(18).default("") }),
   z.object({ type: z.literal("graph"), ...base, title: text(45), label: text(18), items: z.array(text(26)).min(3).max(4), caption: z.string().trim().max(80).default("") }),
@@ -266,12 +281,16 @@ export const storyboardSchema = z
      * drops it: the person who corrected it answers for it.
      */
     review: z.object({ clear: z.boolean(), rounds: z.number().int().min(0).max(20), understood: z.string().max(500).default(""), /** What the story had to make understood. */ promise: z.string().max(300).optional(), remarks: z.array(z.string().max(300)).max(8).default([]) }).optional(),
+    /** What the studio accepted as it was, or put right, in Claude's story (Ben, 26/12): said on the video's page, never blocking. */
+    notes: z.array(z.string().max(600)).max(30).optional(),
+    /** Figures its sources do not hold, still in the story after its sentences were written again: nothing is produced while one is left. */
+    figures: z.array(z.string().max(40)).max(20).optional(),
   })
-  .refine((s) => s.scenes.length <= scenesLimit(s), { message: `${MAX_SCENES} scènes au plus (${CHAPTER_MAX_SCENES} pour un chapitre de vidéo longue).` })
+  .refine((s) => s.scenes.length <= scenesLimit(s), { message: `${MAX_SCENES} scènes au plus (${FILM_LIMITS.scenes} pour un récit dessiné par Claude, ${CHAPTER_MAX_SCENES} pour un chapitre de vidéo longue).` })
   // A chapter of a long video ends on the call to action only when it is the last one.
   .refine((s) => (s.chapter && !s.chapter.finale ? true : s.scenes[s.scenes.length - 1]?.type === "cta"), { message: "La dernière scène est toujours l'appel à l'action." })
   .refine((s) => s.scenes.filter((x) => x.type === "cta").length === (s.chapter && !s.chapter.finale ? 0 : 1), { message: "Un seul appel à l'action, à la fin (aucun dans un chapitre qui n'est pas le dernier)." })
-  .refine((s) => totalSeconds(s) <= secondsLimit(s), { message: `${MAX_TOTAL_SECONDS} secondes au plus en tout (${CHAPTER_MAX_SECONDS} pour un chapitre).` });
+  .refine((s) => totalSeconds(s) <= secondsLimit(s), { message: `${MAX_TOTAL_SECONDS} secondes au plus en tout (${FILM_LIMITS.seconds} pour un récit dessiné par Claude, ${CHAPTER_MAX_SECONDS} pour un chapitre).` });
 export type Storyboard = z.infer<typeof storyboardSchema>;
 
 export function totalSeconds(storyboard: { scenes: Array<{ seconds: number }> }): number {

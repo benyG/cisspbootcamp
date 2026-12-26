@@ -17,7 +17,7 @@ import { saveSceneStill, sceneThumbnails } from "@/lib/marketing/motion/still";
 import { canExportMp4, exportMp4, uploadMp4 } from "@/lib/marketing/motion/export";
 import type { AnimationView, ClipView } from "@/lib/marketing/motion/server";
 import { PRODUCT_SCENE_LABELS } from "@/lib/marketing/motion/product-scenes";
-import { CISSP_DOMAINS, CUT_KEYS, CUT_REASONS, type CutReason, MOTION_FORMATS, SCENE_MAX_SECONDS, SCENE_MIN_SECONDS, TONES, TONE_KEYS, type Tone, type MotionFormat, type Risk, SCENE_TYPES, TRENDS, TREND_LABEL, SHOT_MAX, clipIds, imageIds, type Scene, type AnySceneType, type SceneType, type Storyboard, storyboardSchema, totalSeconds } from "@/lib/marketing/motion/storyboard";
+import { CISSP_DOMAINS, CUT_KEYS, CUT_REASONS, type CutReason, FILM_LIMITS, MOTION_FORMATS, SCENE_MAX_SECONDS, SCENE_MIN_SECONDS, TONES, TONE_KEYS, type Tone, type MotionFormat, type Risk, SCENE_TYPES, TRENDS, TREND_LABEL, SHOT_MAX, clipIds, imageIds, type Scene, type AnySceneType, type SceneType, type Storyboard, storyboardSchema, totalSeconds } from "@/lib/marketing/motion/storyboard";
 
 const SCENE_LABEL: Record<AnySceneType, string> = { hook: "Accroche", figure: "Chiffre", list: "Liste", product: "Écran du produit", statement: "Affirmation", steps: "Parcours en étapes", messages: "Messages / notifications", beforeafter: "Avant / après", riskmatrix: "Matrice des risques", chart: "Courbe", compare: "Comparaison", timeline: "Frise", decision: "Arbre de décision", domains: "Roue des 8 domaines (CISSP)", flow: "Flux / circuit", dashboard: "Tableau de bord automatique", inbox: "Boîte de réception qui se vide", shot: "Plan filmé (premier plan)", draft: "Brouillon à valider", cta: "Appel à l'action", free: "Scène libre (dessinée par Claude)", fan: "Cartes d'exercice (autre marque)", graph: "Graphe du scénario (autre marque)", topology: "Topologie (autre marque)", terminal: "Terminal (autre marque)", scoreboard: "Classement (autre marque)", story: "Couche scénario (autre marque)", lesson: "Fiche d'apprentissage (autre marque)", badge: "Badge (autre marque)", levels: "Niveaux (autre marque)", categories: "Catégories (autre marque)", split: "Deux vues (autre marque)", outro: "Clôture (autre marque)" };
 const input = "rounded-lg border border-line px-3 py-2 text-base";
@@ -421,6 +421,7 @@ function SceneFields({ scene, onChange }: { scene: Scene; onChange: (c: Partial<
   return (
     <div className="mt-2 grid gap-2">
       {(scene.type === "hook" || scene.type === "statement") && <>{field("Texte", scene.text, "text", scene.type === "hook" ? 70 : 110)}{field("Mot ou chiffre en vert (tiré du texte)", scene.keyword, "keyword", 40)}</>}
+      {scene.type === "free" && <>{field("Texte à l'écran (le plan est redessiné s'il change)", scene.text, "text", FILM_LIMITS.screen)}{field("Mot fort (tiré du texte)", scene.keyword, "keyword", 40)}</>}
       {scene.type === "figure" && <>{field("Chiffre (des faits uniquement)", scene.value, "value", 12)}{field("Légende", scene.label, "label", 70)}</>}
       {scene.type === "list" && <>{field("Titre", scene.title, "title", 45)}{area("Points", scene.items, "items")}</>}
       {scene.type === "product" && <>{field("Titre", scene.title, "title", 45)}{field("Titre de l'écran", scene.heading, "heading", 32)}{area("Lignes de l'écran", scene.rows, "rows")}{field("Bouton de l'écran", scene.button, "button", 22)}{field("Légende sous l'écran", scene.caption, "caption", 80)}</>}
@@ -438,7 +439,7 @@ function SceneFields({ scene, onChange }: { scene: Scene; onChange: (c: Partial<
       {scene.type === "inbox" && <>{field("Titre", scene.title, "title", 45)}{area("Objets des messages", scene.items, "items", "3 à 5")}{field("Légende", scene.caption, "caption", 80)}</>}
       {scene.type === "draft" && <>{field("De quoi il s’agit (titre)", scene.title, "title", 45)}<label className="flex flex-col gap-1">Le brouillon (une seule réponse, lisible)<textarea rows={3} maxLength={160} value={scene.text} onChange={(e) => onChange({ text: e.target.value } as Partial<Scene>)} className={`${input} text-sm`} /></label>{field("État (badge, ex. « À valider »)", scene.label, "label", 24)}{field("Légende (facultative)", scene.caption, "caption", 80)}</>}
       {scene.type === "shot" && <>{field("Ligne à l’écran pendant le plan (facultatif, 60 caractères)", scene.caption, "caption", 60)}<p className="text-xs text-muted">Le plan filmé occupe tout l’écran. Choisissez son plan MiniMax ou décrivez-le ci-dessous ; sans plan, l’aperçu montre un cadre « plan à générer ».</p></>}
-      {scene.type === "cta" && <>{field("Phrase", scene.text, "text", 70)}{field("Bouton", scene.button, "button", 26)}{field("Adresse affichée", scene.url, "url", 48)}</>}
+      {scene.type === "cta" && <>{field("Phrase", scene.text, "text", FILM_LIMITS.end)}{field("Bouton", scene.button, "button", FILM_LIMITS.button)}{field("Adresse affichée", scene.url, "url", 48)}</>}
       {scene.type in PRODUCT_LABELS && <p className="text-xs text-muted">Scène produit d’une autre marque : ses textes se modifient par l’outil MCP (mission de production).</p>}
     </div>
   );
@@ -486,11 +487,11 @@ function SceneStaging({ scene, previous, last, onChange }: { scene: Scene; previ
     <details className="mt-2 rounded-lg bg-slate-50 p-2.5" open={Boolean(scene.beat || scene.audio)}>
       <summary className="cursor-pointer font-semibold">Mise en scène de ce plan</summary>
       <div className="mt-2 grid gap-2">
-        <label className="flex flex-col gap-1">Ce qu’on doit voir à ce moment, et pourquoi<textarea rows={2} maxLength={200} value={beat.see ?? ""} onChange={(e) => setBeat({ see: e.target.value || undefined })} className={`${input} text-sm`} placeholder="L’intention de l’image, écrite par le réalisateur" /></label>
+        <label className="flex flex-col gap-1">Ce qu’on doit voir à ce moment, et pourquoi<textarea rows={2} maxLength={600} value={beat.see ?? ""} onChange={(e) => setBeat({ see: e.target.value || undefined })} className={`${input} text-sm`} placeholder="L’intention de l’image, écrite par le réalisateur" /></label>
         <label className="flex flex-col gap-1">Ce qui se passe à l’image<textarea rows={2} maxLength={200} value={beat.action} onChange={(e) => setBeat({ action: e.target.value })} className={`${input} text-sm`} /></label>
         <label className="flex flex-col gap-1">Ce que le spectateur découvre<input maxLength={160} value={beat.reveal} onChange={(e) => setBeat({ reveal: e.target.value })} className={input} /></label>
         <label className="flex flex-col gap-1">Ce qu’il entend (la phrase de la voix sur ce plan)
-          <input maxLength={200} disabled={audio?.silence} value={audio?.line ?? ""} onChange={(e) => onChange({ audio: { line: e.target.value, silence: false } } as Partial<Scene>)} className={`${input} disabled:bg-slate-100`} placeholder="Vide : la voix lit le texte à l’écran" /></label>
+          <input maxLength={FILM_LIMITS.line} disabled={audio?.silence} value={audio?.line ?? ""} onChange={(e) => onChange({ audio: { line: e.target.value, silence: false } } as Partial<Scene>)} className={`${input} disabled:bg-slate-100`} placeholder="Vide : la voix lit le texte à l’écran" /></label>
         <label className="flex items-center gap-2"><input type="checkbox" checked={Boolean(audio?.silence)} onChange={(e) => onChange({ audio: { line: e.target.checked ? "" : audio?.line ?? "", silence: e.target.checked } } as Partial<Scene>)} className="size-4 accent-[#17B890]" />Temps sans voix : la voix se tait, la musique baisse, aucun bruitage</label>
         <div className="grid gap-2 sm:grid-cols-2">
           {!last && (

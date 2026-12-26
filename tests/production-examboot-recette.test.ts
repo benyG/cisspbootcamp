@@ -3,7 +3,10 @@ import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { brandKitSha256 } from "@/lib/brand-kit/fingerprint";
+import type { RawFilm } from "@/lib/marketing/motion/film";
 import { productionMissionSchema } from "@/lib/production/mission";
+
+import { claudeFilm } from "./helpers/claude-film";
 
 
 /**
@@ -46,6 +49,7 @@ const db = vi.hoisted(() => ({
       return row;
     }),
     findUnique: vi.fn(async ({ where }: { where: { id: number } }) => store.animations.find((a) => a.id === where.id) ?? null),
+    update: vi.fn(async ({ where, data }: { where: { id: number }; data: Record<string, unknown> }) => Object.assign(store.animations.find((a) => a.id === where.id)!, data)),
   },
   actionLog: {
     create: vi.fn(async ({ data }: { data: { type: string; payload: Record<string, unknown> } }) => { store.logs.push(data); return data; }),
@@ -55,8 +59,10 @@ const db = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/db", () => ({ prisma: db }));
 
-const writer = vi.hoisted(() => ({ writeText: vi.fn() }));
-vi.mock("@/lib/ai/writer", () => writer);
+const claude = vi.hoisted(() => ({ create: vi.fn(), record: vi.fn() }));
+vi.mock("@anthropic-ai/sdk", () => ({ default: class { messages = { create: claude.create }; } }));
+vi.mock("@/lib/ai-usage-server", () => ({ aiBudgetGate: vi.fn(async () => ({ ok: true })), recordAiUsage: claude.record }));
+process.env.ANTHROPIC_API_KEY = "test";
 const motion = vi.hoisted(() => ({ EXTERNAL_KIND: "ext", requestRender: vi.fn(async (id: number) => { const a = store.animations.find((x) => x.id === id)!; a.status = "rendering"; return { ok: true, message: "Rendu lancé." }; }) }));
 vi.mock("@/lib/marketing/motion/server", () => motion);
 const requests = vi.hoisted(() => ({ createRequest: vi.fn(async () => ({ id: 501, expiresAt: new Date("2026-12-22") })) }));
@@ -89,35 +95,22 @@ const mission = (over: Record<string, unknown> = {}) => ({
   cost: { amount: null, currency: null, unknown: true },
   ...over,
 });
-const raw = (over: Record<string, unknown>) => ({ type: "hook", seconds: 4, text: "", keyword: "", value: "", label: "", title: "", items: [], caption: "", heading: "", rows: [], button: "", url: "", cells: [], trend: "up", answer: 0, shot: "", ...over });
-const treatments = (unsourced = false) =>
-  JSON.stringify({
-    treatments: [
-      {
-        title: "Train for the exam",
-        treatment: "Un candidat s'entraîne.",
-        tone: "",
-        music: "dynamique",
-        scenes: [
-          raw({ type: "hook", text: "Ready for exam day?", keyword: "ready" }),
-          raw({ type: "figure", value: "1000+", label: "practice questions" }),
-          ...(unsourced ? [raw({ type: "figure", value: "98%", label: "pass rate" })] : []),
-          raw({ type: "steps", title: "How it works", items: ["Pick an exam", "Practise", "Review"] }),
-          raw({ type: "cta", text: "Start practising", button: "Try it", url: "examboot.example.test" }),
-        ].map((sc) => ({ ...sc, action: "", reveal: "", cut: "", voice: "", silence: true, transition: "" })),
-      },
-    ],
-  });
+const told = (unsourced = false): RawFilm => ({
+  title: "Train for the exam", promise: "S'entraîner avant l'examen, pour les candidats, essayer.", idea: "Un candidat s'entraîne.", tone: "sobre", music: "dynamique",
+  plans: ["Ready for exam day?", "1000+ practice questions", unsourced ? "98% pass rate" : "Pick an exam, then practise"].map((screen) => ({ line: "On s'entraîne avant le jour J.", screen, keyword: "", draw: "Un candidat devant son écran.", shot: "" })),
+  end: { line: "Commencez aujourd'hui.", screen: "Start practising", button: "Try it", draw: "Le bouton." },
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
   store.missions = [];
   store.animations = [];
   store.logs = [];
-  writer.writeText.mockImplementation(async (input: { attribution?: { mission: string } }) => {
-    store.logs.push({ type: "ai_usage", payload: { feature: "motion", usd: 0.0042, mission: input.attribution?.mission } });
-    return { ok: true, text: treatments(), provider: "openai", model: "gpt-test" };
+  // Each call is billed to the mission; one story costs what this test says, its reading nothing.
+  claude.record.mockImplementation(async (_feature: string, _response: unknown, _now: Date, attribution?: { mission: string }) => {
+    store.logs.push({ type: "ai_usage", payload: { feature: "film", usd: store.logs.some((l) => l.type === "ai_usage") ? 0 : 0.0042, mission: attribution?.mission } });
   });
+  claude.create.mockImplementation(claudeFilm({ story: told() }));
   // The charter ExamBoot published to the EBOS registry, imported in Admin › Marques: the mission names it by fingerprint only.
   brands.charterBySha.mockImplementation(async (...args: unknown[]) => (args[0] === "examboot" && args[1] === sha ? { rawKit: kit, profile: null } : null));
   brands.brandFacts.mockResolvedValue([]);
@@ -125,13 +118,8 @@ beforeEach(() => {
 
 describe("first ExamBoot video mission, end to end, nothing spent (recette 17/12)", () => {
   it("reception → charter → facts → brief → production → delivery → fingerprint → cost → validation", async () => {
-    // 3a. Facts: a scenario showing a figure ExamBoot's facts do not supply is refused at reception; EBOS sends the mission again.
-    writer.writeText.mockImplementationOnce(async (input: { attribution?: { mission: string } }) => {
-      store.logs.push({ type: "ai_usage", payload: { feature: "motion", usd: 0.0042, mission: input.attribution?.mission } });
-      return { ok: true, text: treatments(true), provider: "openai", model: "gpt-test" };
-    });
-    expect(await receiveMission({ mission: mission(), client }, now)).toMatchObject({ ok: false, error: expect.stringContaining("Chiffres absents des faits de la marque : 98") });
-    expect(motion.requestRender).not.toHaveBeenCalled();
+    // 3a. Facts: a sentence showing a figure ExamBoot's facts do not supply is written again before the scenario is kept.
+    claude.create.mockImplementation(claudeFilm({ story: told(true), fix: { plans: [{ plan: 3, line: "", screen: "Practise until you are ready", button: "", draw: "" }] } }));
     // 1. Reception: the catalogue 1.1.0 serves examboot; the charter is the stored version named by its fingerprint.
     const received = await receiveMission({ mission: mission(), client }, now);
     expect(received).toMatchObject({ ok: true });
@@ -142,7 +130,7 @@ describe("first ExamBoot video mission, end to end, nothing spent (recette 17/12
     // 3b. Facts: only ExamBoot's reach the screen.
     const written = JSON.stringify(store.animations.at(-1)?.storyboard ?? "");
     expect(written).toContain("1000");
-    expect(written).not.toContain("98%");
+    expect(JSON.parse(String(store.animations.at(-1)!.storyboard)).scenes.map((sc: { text: string }) => sc.text)).toEqual(["Ready for exam day?", "1000+ practice questions", "Practise until you are ready", "Start practising"]);
     // 4. Brief: within the duration the brief allows.
     const scenes = (JSON.parse(String(store.animations.at(-1)!.storyboard)) as { scenes: Array<{ seconds: number }> }).scenes;
     expect(scenes.reduce((s, sc) => s + sc.seconds, 0)).toBeLessThanOrEqual(30);
@@ -178,13 +166,13 @@ describe("first ExamBoot video mission, end to end, nothing spent (recette 17/12
   it("refuses an ExamBoot mission whose charter fingerprint is not a stored version, before any paid call", async () => {
     const r = await receiveMission({ mission: mission({ brand_kit_sha256: "0".repeat(64) }), client }, now);
     expect(r).toMatchObject({ ok: false });
-    expect(writer.writeText).not.toHaveBeenCalled();
+    expect(claude.create).not.toHaveBeenCalled();
     expect(store.missions).toEqual([]);
   });
 
   it("refuses facts from another product for ExamBoot, before any paid call", async () => {
     const r = await receiveMission({ mission: mission({ facts: [{ label: "Learners", value: 10, unit: null, as_of: "2026-12-16", source_product: "formations", source_tool: "ebos_leads" }] }), client }, now);
     expect(r).toMatchObject({ ok: false, error: expect.anything() });
-    expect(writer.writeText).not.toHaveBeenCalled();
+    expect(claude.create).not.toHaveBeenCalled();
   });
 });

@@ -5,6 +5,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { brandKitSha256 } from "@/lib/brand-kit/fingerprint";
 import { productionMissionSchema } from "@/lib/production/mission";
 
+import type { RawFilm } from "@/lib/marketing/motion/film";
+
+import { askedOf, claudeFilm, isStory } from "./helpers/claude-film";
 import { syntheticMission } from "./helpers/production-fixtures";
 
 /**
@@ -47,6 +50,7 @@ const db = vi.hoisted(() => ({
       return row;
     }),
     findUnique: vi.fn(async ({ where }: { where: { id: number } }) => store.animations.find((a) => a.id === where.id) ?? null),
+    update: vi.fn(async ({ where, data }: { where: { id: number }; data: Record<string, unknown> }) => Object.assign(store.animations.find((a) => a.id === where.id)!, data)),
   },
   actionLog: {
     create: vi.fn(async ({ data }: { data: { type: string; payload: Record<string, unknown> } }) => { store.logs.push(data); return data; }),
@@ -56,9 +60,11 @@ const db = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/db", () => ({ prisma: db }));
 
-const writer = vi.hoisted(() => ({ writeText: vi.fn() }));
-vi.mock("@/lib/ai/writer", () => writer);
-const motion = vi.hoisted(() => ({ EXTERNAL_KIND: "ext", requestRender: vi.fn(async (id: number) => { const a = store.animations.find((x) => x.id === id)!; a.status = "rendering"; return { ok: true, message: "Rendu lancé." }; }) }));
+const claude = vi.hoisted(() => ({ create: vi.fn(), record: vi.fn() }));
+vi.mock("@anthropic-ai/sdk", () => ({ default: class { messages = { create: claude.create }; } }));
+vi.mock("@/lib/ai-usage-server", () => ({ aiBudgetGate: vi.fn(async () => ({ ok: true })), recordAiUsage: claude.record }));
+process.env.ANTHROPIC_API_KEY = "test";
+const motion = vi.hoisted(() => ({ EXTERNAL_KIND: "ext", rewriteFilm: vi.fn(async (...args: unknown[]): Promise<unknown> => ({ ok: false, error: `inattendu ${args.length}` })), requestRender: vi.fn(async (id: number) => { const a = store.animations.find((x) => x.id === id)!; a.status = "rendering"; return { ok: true, message: "Rendu lancé." }; }) }));
 vi.mock("@/lib/marketing/motion/server", () => motion);
 const requests = vi.hoisted(() => ({ createRequest: vi.fn(async () => ({ id: 501, expiresAt: new Date("2026-12-22") })) }));
 const brands = vi.hoisted(() => ({ charterBySha: vi.fn(async () => null as unknown), recordMissionCharter: vi.fn(async () => undefined), brandFacts: vi.fn(async () => []), charterByVersionId: vi.fn(async () => null) }));
@@ -77,23 +83,11 @@ const sha = brandKitSha256(kit);
 const client = { clientId: "client-prod", clientName: "Agent de production" };
 const now = new Date("2026-12-15T10:00:00Z");
 const MID = "ebos-mission-test-0001";
-const raw = (over: Record<string, unknown>) => ({ type: "hook", seconds: 4, text: "", keyword: "", value: "", label: "", title: "", items: [], caption: "", heading: "", rows: [], button: "", url: "", cells: [], trend: "up", answer: 0, shot: "", ...over });
-const storyboard = (hook = "Your team, ready for the next CTF") => JSON.stringify({
-  title: "Practise on real challenges",
-  music: "dynamique",
-  scenes: [
-    raw({ type: "hook", text: hook, keyword: "ready" }),
-    raw({ type: "figure", value: "250+", label: "teams already practise" }),
-    raw({ type: "domains", title: "CISSP wheel", answer: 3, caption: "x" }),
-    raw({ type: "steps", title: "How it works", items: ["Pick a theme", "Generate", "Play"] }),
-    raw({ type: "cta", text: "Ready to train your team?", button: "Try it", url: "ctffactory.example.test" }),
-  ],
+const told = (hook = "Your team, ready for the next CTF"): RawFilm => ({
+  title: "Practise on real challenges", promise: "Practise before the real thing, for teams, try it.", idea: "Une équipe se prépare.", tone: "sobre", music: "dynamique",
+  plans: [hook, "250+ teams already practise", "Pick a theme, then play"].map((screen) => ({ line: "Teams practise together.", screen, keyword: "", draw: "Une équipe devant ses écrans.", shot: "" })),
+  end: { line: "Try it today.", screen: "Ready to train your team?", button: "Try it", draw: "Le bouton." },
 });
-/** What the staging writer answers (piste 1: every storyboard is a staged treatment). */
-const treatments = (hook?: string) => {
-  const sb = JSON.parse(storyboard(hook)) as { title: string; music: string; scenes: Array<Record<string, unknown>> };
-  return JSON.stringify({ treatments: [{ title: sb.title, treatment: "Une équipe se prépare.", tone: "", music: sb.music, scenes: sb.scenes.map((sc) => ({ ...sc, action: "", reveal: "", cut: "", voice: "", silence: true, transition: "" })) }] });
-};
 const receive = (over: Record<string, unknown> = {}, extra: { motionProfile?: unknown; brandKit?: unknown } = {}) => receiveMission({ mission: { ...syntheticMission(sha), ...over }, brandKit: "brandKit" in extra ? extra.brandKit : kit, motionProfile: extra.motionProfile, client }, now);
 
 beforeEach(() => {
@@ -101,10 +95,11 @@ beforeEach(() => {
   store.missions = [];
   store.animations = [];
   store.logs = [];
-  writer.writeText.mockImplementation(async (input: { attribution?: { mission: string } }) => {
-    store.logs.push({ type: "ai_usage", payload: { feature: "motion", usd: 0.0042, mission: input.attribution?.mission } });
-    return { ok: true, text: treatments(), provider: "openai", model: "gpt-test" };
+  // Each call is billed to the mission; one story costs what this test says, its reading nothing.
+  claude.record.mockImplementation(async (_feature: string, _response: unknown, _now: Date, attribution?: { mission: string }) => {
+    store.logs.push({ type: "ai_usage", payload: { feature: "film", usd: store.logs.some((l) => l.type === "ai_usage") ? 0 : 0.0042, mission: attribution?.mission } });
   });
+  claude.create.mockImplementation(claudeFilm({ story: told() }));
 });
 
 describe("checkMission", () => {
@@ -134,7 +129,7 @@ describe("receiveMission", () => {
   it("refuses an incoherent mission before any paid call, and stores nothing", async () => {
     const r = await receive({ brand_kit_sha256: "f".repeat(64) });
     expect(r).toMatchObject({ ok: false, error: expect.stringContaining("incohérente") });
-    expect(writer.writeText).not.toHaveBeenCalled();
+    expect(claude.create).not.toHaveBeenCalled();
     expect(store.missions).toHaveLength(0);
     expect(store.logs.map((l) => l.type)).toEqual(["production_mission_refused"]);
   });
@@ -142,9 +137,9 @@ describe("receiveMission", () => {
   it("writes the storyboard with the brand's kit and facts, and renders nothing on receipt", async () => {
     const r = await receive();
     expect(r.ok).toBe(true);
-    const call = writer.writeText.mock.calls[0]![0] as { system: string; prompt: string; attribution: unknown };
-    expect(call.attribution).toEqual({ brand: "ctffactory", mission: MID });
-    expect(call.system).toContain("Textes à l'écran en anglais");
+    const call = askedOf(claude.create.mock.calls[0]!);
+    expect(claude.record.mock.calls[0]![3]).toEqual({ brand: "ctffactory", mission: MID });
+    expect(call.system).toContain("Langue de tous les textes et de la voix : anglais");
     expect(call.prompt).toContain("FAITS PUBLIABLES DE LA MARQUE");
     expect(call.prompt).not.toMatch(/cohorte|CISSP Bootcamp/i);
     const animation = store.animations[0]!;
@@ -163,16 +158,28 @@ describe("receiveMission", () => {
     expect(r.mission.suivi.cout_detail.some((p) => p.usd === null)).toBe(true);
   });
 
-  it("keeps a figure the facts do not supply off screen, and the same mission sent again retries the writing", async () => {
-    writer.writeText.mockResolvedValueOnce({ ok: true, text: treatments("98 % of teams finish faster"), provider: "openai", model: "gpt-test" });
+  it("keeps the story when a figure the facts do not supply resists, holds its render, and takes that same story again when the mission comes back", async () => {
+    claude.create.mockImplementation(claudeFilm({ story: told("98 % of teams finish faster") }));
     const r = await receive();
-    expect(r).toMatchObject({ ok: false, error: expect.stringContaining("98") });
-    expect(store.animations).toHaveLength(0);
-    expect(store.missions[0]).toMatchObject({ status: "requested", error: expect.stringContaining("98") });
-    const again = await receive();
-    expect(again.ok).toBe(true);
-    expect(writer.writeText).toHaveBeenCalledTimes(2);
+    expect(r).toMatchObject({ ok: true, message: expect.stringContaining("98") });
     expect(store.animations).toHaveLength(1);
+    expect(store.missions[0]).toMatchObject({ status: "requested", animationId: 70, error: expect.stringContaining("98") });
+    expect(await renderMission({ missionId: MID, acceptCost: true, client }, now)).toMatchObject({ ok: false, error: expect.stringContaining("98") });
+    expect(motion.requestRender).not.toHaveBeenCalled();
+    // The kept story put right (server.ts rewriteFilm), never a new one.
+    motion.rewriteFilm.mockImplementationOnce(async () => {
+      const board = JSON.parse(String(store.animations[0]!.storyboard));
+      board.scenes[0].text = "Teams finish faster";
+      delete board.figures;
+      return { ok: true, animation: { storyboard: board } };
+    });
+    expect(await receive()).toMatchObject({ ok: true, message: expect.stringContaining("repris") });
+    expect(motion.rewriteFilm).toHaveBeenCalledWith(70, "", now, { mission: true });
+    expect(claude.create.mock.calls.filter(isStory)).toHaveLength(1);
+    expect(store.animations).toHaveLength(1);
+    expect(store.animations[0]!.storyboard).toContain("Teams finish faster");
+    expect(store.missions[0]).toMatchObject({ error: null });
+    expect(await receive()).toMatchObject({ ok: true, duplicate: true });
   });
 
   it("is idempotent: same content once, other content refused, a status change alone is the same mission", async () => {
@@ -181,18 +188,17 @@ describe("receiveMission", () => {
     expect(await receive({ status: "draft" })).toMatchObject({ ok: true, duplicate: true });
     expect(await receive({ brief: { ...syntheticMission(sha).brief, objective: "Something else." } })).toMatchObject({ ok: false, error: expect.stringContaining("autre contenu") });
     expect(await receive({}, { motionProfile: profile })).toMatchObject({ ok: false, error: expect.stringContaining("autre contenu") });
-    expect(writer.writeText).toHaveBeenCalledTimes(1);
+    expect(claude.create.mock.calls.filter(isStory)).toHaveLength(1);
     expect(store.animations).toHaveLength(1);
     expect(missionContentSha256({ ...syntheticMission(sha), status: "draft", cost: { amount: 1, currency: "USD", unknown: false } })).toBe(missionContentSha256(syntheticMission(sha)));
   });
 
-  it("stores the motion profile beside the kit and offers its product scenes", async () => {
+  it("stores the motion profile beside the kit; the story is drawn, never set in the former scenes", async () => {
     const worldSha = brandKitSha256(worldKit);
     const r = await receive({ brand_kit_sha256: worldSha }, { brandKit: worldKit, motionProfile: profile });
     expect(r.ok).toBe(true);
     expect(store.missions[0]!.motionProfile).toEqual(profile);
-    const call = writer.writeText.mock.calls[0]![0] as { system: string };
-    expect(call.system).toContain("- terminal :");
+    expect(JSON.parse(String(store.animations[0]!.storyboard)).scenes.map((x: { type: string }) => x.type)).toEqual(["free", "free", "free", "cta"]);
   });
 });
 
@@ -239,7 +245,7 @@ describe("validation and delivery", () => {
     expect(waiting.suivi.validation_request_id).toBe(501);
 
     // Edits stop once the deliverable waits for validation (no way back to requested in EBOS).
-    expect(await onExternalAnimationEdited(animation.id as number, JSON.parse(storyboard()) as never)).toContain("ne se modifie plus");
+    expect(await onExternalAnimationEdited(animation.id as number, JSON.parse(String(animation.storyboard)) as never)).toContain("ne se modifie plus");
 
     // Re-rendered after the request: the old request cannot deliver the new file.
     Object.assign(animation, { blobPathname: "marketing/animations/70-b.mp4" });

@@ -170,6 +170,8 @@ export type StoryboardInput = {
   brief?: string;
   /** Where the call to action leads: what the page offers, and its display address. */
   destination: { forModel: string; url: string };
+  /** The only figures allowed on screen, when they are listed one by one (a brand's facts, sourced notes). */
+  allowed?: MissionFact[];
   /** Whether MiniMax shots may be described (filmed plans, calm moving backgrounds); false: animated scenes only. Absent: allowed. */
   footage?: boolean;
   /** The video's format: the staging speaks of that screen, not always of a vertical one. */
@@ -193,24 +195,30 @@ export type StoryboardInput = {
 /**
  * One storyboard for a request, a post, a brief, an article or a mission,
  * whatever the brand (Ben, 24/12): Claude writes the story and a fresh eye
- * reads it (film-server.ts). The previous writer (ChatGPT, the templates)
- * stays for the chapters of a long video, and as the way out when Claude
- * cannot write: `warning` then says it, never in silence.
+ * reads it (film-server.ts). The templates write no short video any more
+ * (Ben, 26/12: « je ne veux plus utiliser l'ancien modèle »): when Claude
+ * does not answer, nothing is created and why is said. The previous writer
+ * stays only for the chapters of a long video.
  */
-export async function writeStoryboard(input: StoryboardInput): Promise<{ ok: true; title: string; storyboard: Storyboard; warning?: string } | { ok: false; error: string }> {
-  let warning: string | undefined;
+export async function writeStoryboard(input: StoryboardInput): Promise<{ ok: true; title: string; storyboard: Storyboard } | { ok: false; error: string }> {
   if (!input.chapter) {
     const film = await import("./film-server");
-    if (film.claudeReady()) {
-      const made = await film.writeFilm(input);
-      if (made.ok) return made;
-      warning = `Vidéo écrite avec les anciens gabarits, en secours : ${made.error}`;
-    }
+    if (!film.claudeReady()) return { ok: false, error: NO_CLAUDE };
+    const made = await film.writeFilm(input);
+    return made.ok ? made : { ok: false, error: `${made.error} Rien n'est créé : relancez.` };
   }
   const r = await writeTreatments({ ...input, count: 1 });
   if (!r.ok) return r;
   const first = r.treatments[0]!;
-  return { ok: true, title: first.title, storyboard: first.storyboard, ...(warning ? { warning } : {}) };
+  return { ok: true, title: first.title, storyboard: first.storyboard };
+}
+
+const NO_CLAUDE = "Claude n'est pas configuré ici (ANTHROPIC_API_KEY) : aucune vidéo n'est écrite, l'ancien modèle n'est plus utilisé.";
+
+/** The Studio's proposals for a post, written by Claude (film-server.ts). Nothing is saved here. */
+export async function writeProposals(input: TreatmentsInput): Promise<{ ok: true; treatments: Treatment[] } | { ok: false; error: string }> {
+  const film = await import("./film-server");
+  return film.claudeReady() ? film.writeFilmProposals(input) : { ok: false, error: NO_CLAUDE };
 }
 
 // --- Staging (Ben, 10/12) ----------------------------------------------------

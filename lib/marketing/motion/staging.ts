@@ -62,8 +62,8 @@ export function treatmentPlans(storyboard: Storyboard): Array<{ n: number; secon
   return storyboard.scenes.map((s, i) => ({
     n: i + 1,
     seconds: s.seconds,
-    source: s.type === "shot" ? "filmé" : "animé",
-    action: s.beat?.action ?? "",
+    source: s.type === "shot" || s.shot ? "filmé" : "animé",
+    action: s.beat?.action || (s.type === "free" || s.type === "cta" ? s.beat?.see ?? "" : ""),
     reveal: s.beat?.reveal ?? "",
     hears: s.audio ? (s.audio.silence ? "Silence" : s.audio.line || "—") : "Voix sur le texte",
     reads: onScreen(s),
@@ -75,6 +75,7 @@ function onScreen(s: Storyboard["scenes"][number]): string {
   switch (s.type) {
     case "hook":
     case "statement":
+    case "free":
     case "cta":
     case "outro":
       return s.text;
@@ -123,7 +124,8 @@ export function stagingWarnings(storyboard: Storyboard): string[] {
     const spoken = s.audio && !s.audio.silence ? s.audio.line.trim() : "";
     // Plans are lengthened for their lines up to 10 s (fitPlansToVoice); only a longer line is worth a word.
     if (spoken && secondsFor(spoken) > SCENE_MAX_SECONDS) warnings.push(`Plan ${i + 1} : la réplique demande environ ${secondsFor(spoken)} s, plus que les 10 s d'un plan : la voix continuera sur le plan suivant.`);
-    if (s.beat && !s.beat.reveal.trim()) warnings.push(`Plan ${i + 1} : ce que le spectateur découvre n'est pas dit.`);
+    // A plan drawn by Claude says what is seen, not what is revealed (film.ts).
+    if (s.beat && !s.beat.reveal.trim() && !(s.type === "free" && s.full)) warnings.push(`Plan ${i + 1} : ce que le spectateur découvre n'est pas dit.`);
     const prev = i > 0 ? storyboard.scenes[i - 1]?.beat?.reveal : undefined;
     if (prev && s.beat?.reveal && norm(prev) === norm(s.beat.reveal)) warnings.push(`Plans ${i} et ${i + 1} : ils font découvrir la même chose.`);
   });

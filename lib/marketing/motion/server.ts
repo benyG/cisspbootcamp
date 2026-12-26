@@ -30,7 +30,7 @@ import { type MotionProfile, motionProfileSchema } from "@/lib/production/motion
 import { PROGRESS_DOTS } from "../brand";
 import { freeCodeProblems } from "./free-scene";
 import { motionKitFromBrand } from "./kit";
-import { type StoryboardInput, auditStoryboard, factsForBrand, writeStoryboard, writeTreatments } from "./ai";
+import { type StoryboardInput, auditStoryboard, factsForBrand, writeProposals, writeStoryboard } from "./ai";
 import { NOTES_MAX, type Research, type ResearchNote, notesAsFacts, notesForWriter, numberTokens } from "@/lib/research/research";
 import { runResearch } from "@/lib/research/server";
 import { getTopic } from "@/lib/topics/server";
@@ -44,7 +44,7 @@ import { releaseMachine, sandboxRunnerEnabled, startOnSandbox } from "./runner";
 import { distinctSeeds, newSeed, seedOf } from "./style";
 import { fitPlansToLines, fitPlansToVoice, lengthenLastPlan, planLines, secondsFor, voiceDue, voiceEnd, voiceKey } from "./voice";
 import { clipsStillComing, settleClips } from "./final";
-import { PHOTO_TRIES, isFilm, sceneOfShot, unclearStory, undrawn } from "./film";
+import { PHOTO_TRIES, figuresLeft, isFilm, sceneOfShot, unclearStory, undrawn, unsourcedFigures } from "./film";
 import { studioCut, treatmentsOf, type StoredTreatment, withTreatments } from "./staging";
 import { CAMERA_MOVES, type CameraMove, MAX_SHOTS, MAX_TOTAL_SECONDS, MOTION_FORMATS, type MotionFormat, type Storyboard, clipIds, displayUrl, formatForChannel, storyboardSchema, hasProductScene } from "./storyboard";
 
@@ -303,9 +303,11 @@ export async function createAnimation(input: CreateInput): Promise<Result<{ anim
  * production, once its story is clear and its voice read: nothing is paid
  * here. The previous writer's are ordered at once, as before.
  */
-async function orderShots(row: Row, input: { footage?: boolean; createdBy: string }, written: { storyboard: Storyboard; warning?: string }): Promise<{ animation: AnimationView; warning?: string }> {
+async function orderShots(row: Row, input: { footage?: boolean; createdBy: string }, written: { storyboard: Storyboard }): Promise<{ animation: AnimationView; warning?: string }> {
   const shots = input.footage && !isFilm(written.storyboard) ? await generateShots(row.id, undefined, input.createdBy) : null;
-  const warning = [written.warning, unclearStory(written.storyboard), shots && !shots.ok ? shots.error : null].filter(Boolean).join(" ");
+  const notes = written.storyboard.notes?.length ?? 0;
+  const said = notes ? `${notes} écart${notes > 1 ? "s" : ""} accepté${notes > 1 ? "s" : ""} ou corrigé${notes > 1 ? "s" : ""} dans le récit : le détail est sur la page de la vidéo.` : null;
+  const warning = [said, unclearStory(written.storyboard), shots && !shots.ok ? shots.error : null].filter(Boolean).join(" ");
   return { animation: shots ? (await getAnimation(row.id))! : await withClips(row), ...(warning ? { warning } : {}) };
 }
 
@@ -327,6 +329,7 @@ async function createForBrand(input: CreateInput & { brand: string }): Promise<R
   const written = await writeStoryboard({
     kind: "cert",
     facts: factsForBrand(facts),
+    allowed: facts,
     brief: input.brief.trim(),
     destination: { forModel: `le site de ${kit.signature}`, url: displayUrl(kit.cta_url) },
     footage: Boolean(input.footage),
@@ -334,9 +337,6 @@ async function createForBrand(input: CreateInput & { brand: string }): Promise<R
     brand: { kit, profile: motionProfileOf(charter.profile), language: kit.voice.languages[0], missionId: `brand-${kit.brand_id}` },
   });
   if (!written.ok) return written;
-  const { sceneTexts } = await import("@/lib/production/server");
-  const outside = numbersOutsideFacts(sceneTexts(written.storyboard), facts);
-  if (outside.length) return { ok: false, error: `Chiffres absents des faits de la marque : ${outside.slice(0, 6).join(", ")}. Ajoutez-les aux faits de la marque (Admin › Marques) ou relancez.` };
   const row = await prisma.marketingAnimation.create({
     data: {
       postId: null,
@@ -403,7 +403,7 @@ export async function proposeTreatments(input: { postId: number; count?: number;
   const ctx = await postContext(input.postId);
   if (!ctx.ok) return ctx;
   const line = await loadEditorial(ctx.kind);
-  const written = await writeTreatments({
+  const written = await writeProposals({
     kind: ctx.kind,
     facts: factsForModel(ctx.facts),
     editorial: editorialForModel(line),
@@ -412,6 +412,8 @@ export async function proposeTreatments(input: { postId: number; count?: number;
     brief: input.brief?.trim() || undefined,
     cut: studioCut(ctx.post.video) ?? undefined,
     destination: { forModel: ALL_DESTINATIONS[ctx.destination].forModel, url: displayUrl(destinationUrl(ctx.destination)) },
+    // Written only: a filmed plan is ordered, and paid, by the production of the proposal Ben mounts.
+    footage: minimaxEnabled(),
     format: formatForChannel(ctx.post.channel),
     count: input.count ?? 3,
   });
@@ -659,6 +661,9 @@ export async function updateAnimation(id: number, patch: { storyboard?: unknown;
     const seed = parsed.data.seed ?? before.seed;
     // A film's drawing says the words of its plan: words changed under the same drawing, it is drawn again.
     if (isFilm(parsed.data)) parsed.data.scenes = parsed.data.scenes.map((sc, i) => (redrawnFor(before.scenes[i], sc) ? { ...sc, code: "" } : sc));
+    // A figure without a source stays marked until it is no longer told: an edit elsewhere does not clear it.
+    const figures = figuresLeft(parsed.data, before.figures ?? []);
+    parsed.data.figures = figures.length ? figures : undefined;
     // « Sans voix off »: the old reading is dropped, so neither the preview nor the MP4 plays it.
     storyboard = JSON.stringify({ ...parsed.data, ...(seed !== undefined ? { seed } : {}), ...(parsed.data.noVoice ? { voice: undefined } : {}) });
   }
@@ -986,11 +991,13 @@ async function filmContext(row: Row, storyboard: Storyboard): Promise<import("./
 /**
  * The story of a film taken again by Claude, then read again by a fresh eye:
  * with its remarks, or with what the direction asks to change (`wish`).
+ * `mission`: called by the mission itself (lib/production), which alone may
+ * take the story of its video again.
  */
-export async function rewriteFilm(id: number, wish = "", now = new Date()): Promise<Result<{ animation: AnimationView }>> {
+export async function rewriteFilm(id: number, wish = "", now = new Date(), { mission = false } = {}): Promise<Result<{ animation: AnimationView }>> {
   const row = await prisma.marketingAnimation.findUnique({ where: { id } });
   if (!row) return { ok: false, error: `Aucune animation n°${id}.` };
-  if (missionBound(row)) return { ok: false, error: EXTERNAL_REFUSED };
+  if (!mission && missionBound(row)) return { ok: false, error: EXTERNAL_REFUSED };
   const { storyboard } = toView(row);
   if (!isFilm(storyboard)) return { ok: false, error: "Cette vidéo suit les anciens gabarits : modifiez ses plans dans l'éditeur, ou refaites-la à partir d'une demande." };
   const context = await filmContext(row, storyboard);
@@ -1089,6 +1096,13 @@ async function advanceFilm(row: Row, now: Date): Promise<{ state: FinalState; me
   try {
     const view = await withClips((await prisma.marketingAnimation.findUnique({ where: { id } }))!, true);
     let board = view.storyboard;
+    if (board.figures?.length) {
+      // Only the sentences concerned are written again; a figure that resists stops here, it is never asked for ever.
+      const again = await rewriteFilm(id, "", now);
+      if (!again.ok) return stop(`Récit : ${again.error}`);
+      const left = unsourcedFigures(again.animation.storyboard);
+      return left ? stop(left) : next("writing", "Phrases aux chiffres sans source réécrites.");
+    }
     if (unclearStory(board)) {
       const { FILM_ROUNDS } = await import("./film-server");
       if ((board.review?.rounds ?? 0) >= FILM_ROUNDS + 2) return stop(unclearStory(board)!);
@@ -1422,12 +1436,14 @@ export async function writingFor(brandId: string, cohortId: number | null): Prom
 }
 
 /** Writes the script from the notes, kept to the notes' and the offer's figures, at the length asked. */
-export async function scriptFromResearch(w: Writing, record: ResearchRecord, format: MotionFormat, footage: boolean, chapter?: StoryboardInput["chapter"]): Promise<Result<{ title: string; storyboard: Storyboard; warning?: string }>> {
+export async function scriptFromResearch(w: Writing, record: ResearchRecord, format: MotionFormat, footage: boolean, chapter?: StoryboardInput["chapter"]): Promise<Result<{ title: string; storyboard: Storyboard }>> {
   const seconds = chapter?.seconds ?? record.seconds;
+  const allowed = [...w.numberFacts, ...notesAsFacts(record.notes)] as unknown as MissionFact[];
   const written = await writeStoryboard({
     ...(chapter ? { chapter } : {}),
     kind: w.kind,
     facts: w.facts,
+    allowed,
     editorial: w.editorial,
     destination: w.destination,
     footage,
@@ -1437,9 +1453,10 @@ export async function scriptFromResearch(w: Writing, record: ResearchRecord, for
   });
   if (!written.ok) return written;
   const { sceneTexts, fitDuration } = await import("@/lib/production/server");
-  const outside = numbersOutsideFacts(sceneTexts(written.storyboard), [...w.numberFacts, ...notesAsFacts(record.notes)] as unknown as MissionFact[]);
+  // Claude's story is kept: its sentences are put right one by one (film-server.ts). Only a chapter, written the former way, starts again.
+  const outside = chapter ? numbersOutsideFacts(sceneTexts(written.storyboard), allowed) : [];
   if (outside.length) return { ok: false, error: `Le scénario affichait des chiffres absents des notes et des faits (${outside.slice(0, 5).join(", ")}) : rien n'est créé. Relancez ou complétez les notes.` };
-  return { ok: true, title: written.title, storyboard: fitDuration(written.storyboard, seconds), ...(written.warning ? { warning: written.warning } : {}) };
+  return { ok: true, title: written.title, storyboard: fitDuration(written.storyboard, seconds) };
 }
 
 /**
