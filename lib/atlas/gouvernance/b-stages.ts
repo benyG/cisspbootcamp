@@ -26,12 +26,12 @@ export const PICTURES: Record<string, Illustration> = {
       frames: [
         { title: "Une très bonne affaire", text: "Un revendeur inconnu propose le même matériel, moitié prix. Le carton a l’air parfait.", set: { c: { say: "Moitié prix !" } } },
         { title: "Dedans, une copie", text: "La puce porte la bonne marque. Elle n’a jamais vu l’usine du constructeur.", set: { p: { x: 130 }, ch: { hidden: false, state: "bad" }, l: { hidden: false, x: 245, y: 190 }, k: { say: "Ce n’est pas la vraie" } } },
-        { title: "Retour à la source", text: "Achat par le circuit autorisé, avec un numéro de série que le constructeur reconnaît.", set: { c: { x: 440 }, l: gone, p: { state: "ok" }, ch: { state: "ok" }, s: { hidden: false, state: "ok" }, k: { say: "Numéro reconnu" } }, wires: [{ from: "s", to: "ch", tone: "ok" }] },
+        { title: "Retour à la source", text: "L’équipe compare le numéro du produit aux informations du constructeur et vérifie la provenance par le circuit d’achat autorisé.", set: { c: { x: 440 }, l: gone, p: { state: "ok" }, ch: { state: "ok" }, s: { hidden: false, state: "ok" }, k: { say: "Numéro reconnu" } }, wires: [{ from: "s", to: "ch", tone: "ok" }] },
       ] },
     { name: "L’ajout en route", lesson: "Le trajet fait partie du produit : on le suit, et l’on vérifie à l’arrivée.",
       items: [thing("u", "building", 50, FLOOR, { label: "Usine" }), thing("t", "truck", 135), thing("p", "parcel", 210, 203, { hidden: true }), person("x", "thief", 440, { flip: true }), thing("b", "bug", 285, 150, { hidden: true }), person("k", "koffi", 350, { flip: true, hidden: true }), thing("sh", "sheet", 295, 200, { hidden: true, state: "0" })],
       frames: [
-        { title: "Le vrai produit part", text: "Il sort de la bonne usine, avec de bonnes pièces. Tout est normal.", set: { t: { x: 150 } } },
+        { title: "Le vrai produit part", text: "Le circuit vérifié relie la commande au fabricant attendu. À la réception, l’équipe devra encore confirmer l’identifiant du produit et contrôler son état.", set: { t: { x: 150 } } },
         { title: "Un arrêt imprévu", text: "Dans un entrepôt, quelqu’un ouvre le carton et ajoute un petit composant.", set: { t: { x: 130 }, p: { hidden: false }, x: { x: 290, say: "Juste une minute" }, b: { hidden: false, x: 245, y: 160 } }, wires: [{ from: "x", to: "p", tone: "bad" }] },
         { title: "Le carton est refermé", text: "Le scellé est imité. À l’œil, rien ne se voit.", set: { x: { x: 440 }, b: { hidden: true, x: 210, y: 190 } } },
         { title: "La liste signée sert de repère", text: "Koffi compare les pièces à la liste signée par l’usine : il y en a une de trop. Un ajout mieux caché demanderait un examen plus poussé.", set: { k: { hidden: false, say: "Une pièce de trop" }, sh: { hidden: false, state: "3" }, p: { state: "bad" } }, wires: [{ from: "sh", to: "p", tone: "bad" }] },

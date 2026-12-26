@@ -7,6 +7,7 @@ const SLSA = { name: "SLSA, version 1.2", url: "https://slsa.dev/spec/v1.2/" };
 export const DETAILS_END: Record<string, Details> = {
   "langages-memoire": {
     points: [
+      { title: "Identifier les frontières qui perdent les garanties", text: "Une interface avec du code natif ou une section explicitement non sûre peut nécessiter des vérifications supplémentaires. Documentez ces frontières et testez la validation des tailles et des références." },
       { title: "Compilé, interprété, entre les deux", text: "C et Rust sont traduits d’avance en instructions du processeur. Un langage interprété, comme le shell, est lu au fur et à mesure. Java et C# passent par un code intermédiaire (bytecode) qu’une machine virtuelle vérifie et exécute. Livrer un programme compilé ne cache pas ses secrets : il se désassemble." },
       { title: "Erreur dans l’espace, erreur dans le temps", text: "Dans l’espace : lire ou écrire à côté de la zone prévue. Dans le temps : utiliser une zone déjà rendue, ou la rendre deux fois. Les langages à mémoire sûre traitent les deux. Un débordement y provoque en principe une erreur, pas une prise de contrôle. Si rien ne la traite, le programme s’arrête : cela reste une panne." },
       { title: "Les portes de service", text: "Rust a le mot « unsafe », pour ce que le compilateur ne sait pas vérifier. Python, Java et les autres appellent souvent des bibliothèques écrites en C : la garantie s’arrête à cette frontière. En Go, deux tâches qui écrivent la même donnée sans se coordonner peuvent corrompre la mémoire." },
@@ -29,6 +30,7 @@ export const DETAILS_END: Record<string, Details> = {
   },
   "environnement-developpement": {
     points: [
+      { title: "Éviter les droits permanents sur la production", text: "Séparez les identités et les configurations de développement de celles de livraison. Vérifiez la révocation des secrets, la protection du poste et la possibilité de reconstruire un environnement fiable." },
       { title: "Ce que voit une extension", text: "Dans VS Code, une extension a les mêmes droits que l’éditeur : lire les fichiers, ouvrir une connexion, lancer un programme. Une extension honnête peut changer de main après son rachat. On limite donc la liste à des extensions choisies, et une nouvelle version n’est pas installée le jour même partout." },
       { title: "Ouvrir un projet, c’est déjà exécuter", text: "Un dossier reçu peut contenir des tâches qui se lancent toutes seules. Les éditeurs récents l’ouvrent en mode restreint tant que l’on ne lui fait pas confiance. Pour un code inconnu, on préfère une machine jetable, sans clés ni accès au réseau interne." },
       { title: "L’assistant qui invente", text: "Une étude de 2024 a fait écrire 576 000 morceaux de code à 16 modèles. En moyenne, au moins 5 % des paquets conseillés par les modèles commerciaux n’existaient pas, et près de 22 % pour les modèles ouverts. Un attaquant peut publier un paquet sous ce nom inventé. On vérifie donc avant d’installer." },
@@ -53,6 +55,7 @@ export const DETAILS_END: Record<string, Details> = {
   },
   "depot-code": {
     points: [
+      { title: "Attribuer les droits sur les branches et les règles", text: "Protégez les branches utilisées pour livrer et vérifiez aussi qui peut modifier leurs règles ou la configuration de la chaîne. L’approbation d’une modification doit être reliée à la version effectivement fusionnée." },
       { title: "Dépôt, SCM, versions", text: "Un outil comme Git garde l’historique. La gestion de configuration logicielle (SCM) va plus loin, en quatre activités : identifier les éléments suivis (identification), maîtriser leurs changements (control), savoir quelle version est où (status accounting), vérifier que le réel correspond (audit). Le dépôt en est l’outil principal, pas la totalité." },
       { title: "Qui a vraiment écrit ?", text: "Dans Git, le nom et l’adresse de l’auteur sont un simple réglage local. N’importe qui peut taper ceux de Koffi. Un commit signé relie la modification à une clé. La signature ne dit pas que le code est bon, et une clé volée signe aussi bien que son propriétaire." },
       { title: "Les trous d’une règle de branche", text: "Trois oublis fréquents. Les administrateurs en sont dispensés par défaut chez certains hébergeurs. L’approbation reste valable alors que l’auteur a ajouté du code après. Le fichier qui décrit la chaîne de livraison se modifie sans relecture particulière. Chacun a son réglage." },
@@ -77,6 +80,7 @@ export const DETAILS_END: Record<string, Details> = {
   },
   "chaine-livraison": {
     points: [
+      { title: "Vérifier la provenance de l’artefact", text: "Rattachez l’artefact à une version du code et à un processus de construction autorisé. Vérifiez les informations de provenance au déploiement et conservez la preuve de la version réellement installée." },
       { title: "Lire les niveaux de SLSA", text: "Build L1 aide contre les erreurs : la provenance existe, mais on peut la falsifier. L2 révèle une modification faite après la construction. L3 rend difficile une modification pendant la construction : chaque exécution est isolée et ne peut pas atteindre la clé de signature. Ce sont des niveaux par paquet." },
       { title: "Une seconde piste, pour le code", text: "Depuis la version 1.2, SLSA a aussi une piste Source. L1 : le code est sous gestion de versions. L2 : l’historique est conservé, avec une preuve. L3 : des contrôles techniques s’appliquent en continu. L4 : deux personnes de confiance approuvent, l’auteur et un relecteur par exemple. Les anciens niveaux uniques de 1 à 4 ne sont plus en vigueur." },
       { title: "La recette empoisonnée", text: "La chaîne exécute un fichier rangé dans le dépôt. Si un inconnu propose une modification de ce fichier, et que la chaîne l’exécute avec ses secrets, il a gagné. On sépare donc : les propositions extérieures tournent sans secret, et la recette elle-même exige une relecture." },
@@ -102,6 +106,7 @@ export const DETAILS_END: Record<string, Details> = {
   },
   "tests-applicatifs": {
     points: [
+      { title: "Traiter chaque résultat selon sa source", text: "Un résultat dans le code se confirme différemment d’un résultat observé à l’exécution ou d’un avis sur une dépendance. Identifiez la version concernée et demandez la preuve appropriée avant de fermer le constat." },
       { title: "Comment SAST trouve", text: "Il suit une donnée depuis son entrée, la source, jusqu’à un point dangereux, le puits (sink). Si rien ne la nettoie en chemin, il alerte. D’où ses faux positifs : il ne reconnaît pas toujours un nettoyage écrit par vos soins. On le règle, on écarte ce qui ne s’applique pas, on garde la raison." },
       { title: "DAST a besoin d’un guide", text: "Sans compte, il s’arrête à la page de connexion et rend un rapport rassurant. On lui donne un compte d’essai, la description de l’API, la liste des pages. Il envoie de vraies requêtes : on le lance sur la recette, pas sur la production, car il peut créer des données ou bloquer des comptes." },
       { title: "SCA et la question de l’usage", text: "Une bibliothèque vulnérable n’est pas forcément appelée au mauvais endroit. Certains outils cherchent si la fonction en cause est atteignable. Cela aide à classer, pas à ignorer. SCA surveille aussi après la livraison : une faille publiée demain touche la version installée hier." },
@@ -125,6 +130,7 @@ export const DETAILS_END: Record<string, Details> = {
   },
   "fuzzing": {
     points: [
+      { title: "Reproduire une défaillance de façon défensive", text: "Pour les logiciels maintenus, transformez les échecs de robustesse en cas de régression autorisés. Le test doit préciser quel comportement sûr l’application doit adopter, par exemple rejeter proprement une entrée invalide." },
       { title: "D’où vient l’idée", text: "Barton Miller en fait un sujet de cours à l’université du Wisconsin fin 1988 : envoyer des caractères au hasard à des commandes Unix. L’article paraît en 1990 : 24 à 33 % des commandes tombent ou se figent. OSS-Fuzz, lancé par Google en 2016, teste des logiciels libres : plus de 13 000 vulnérabilités dans 1 000 projets en mai 2025." },
       { title: "Voir une erreur silencieuse", text: "Écrire un octet trop loin ne fait pas toujours tomber le programme. On compile donc une version d’essai avec des détecteurs (sanitizers). AddressSanitizer s’arrête au premier accès mémoire fautif qu’il détecte. Sans eux, le fuzzer passe à côté d’une partie de ce qu’il provoque." },
       { title: "Un bon point d’entrée", text: "On écrit une petite fonction, le harnais, qui donne l’entrée au code à tester et rien d’autre. Rapide, sans réseau, sans état gardé d’un essai à l’autre. Lancer toute l’application pour chaque essai donne dix essais par seconde au lieu de dix mille." },
@@ -149,6 +155,7 @@ export const DETAILS_END: Record<string, Details> = {
   },
   "efficacite-logicielle": {
     points: [
+      { title: "Comparer les résultats aux exigences de sécurité", text: "Rattachez les constats et leurs corrections aux garanties attendues. Conservez les limites du périmètre testé pour que l’acceptation du risque couvre explicitement ce qui reste à vérifier." },
       { title: "Trois questions pour un contrôle", text: "Est-il mis en place correctement ? Fonctionne-t-il comme prévu ? Produit-il le résultat attendu ? Un filtre de saisie peut être installé, marcher, et laisser passer l’attaque qu’il devait arrêter. La troisième question est la plus oubliée, et c’est elle qui mesure l’efficacité." },
       { title: "Qui évalue ?", text: "Plus l’enjeu est fort, plus l’évaluateur doit être indépendant de l’équipe qui a construit. L’auto-évaluation sert au quotidien. Pour une décision d’ouverture, on demande un regard extérieur au projet, qui n’est pas payé à la réussite du calendrier." },
       { title: "Du sigle C&A à l’autorisation", text: "« Certification and accreditation » est l’ancien vocabulaire fédéral américain. Depuis 2010, le NIST parle d’évaluation puis d’autorisation d’exploiter (authorization to operate, ATO). La décision peut être oui, oui sous conditions, ou non. Une agence fédérale y est tenue ; ailleurs, la direction prend la même décision, sous le nom qu’elle veut." },
@@ -174,6 +181,7 @@ export const DETAILS_END: Record<string, Details> = {
   },
   "programmation-objet": {
     points: [
+      { title: "Mettre les invariants au point de modification", text: "Quand une opération change l’état d’un objet, vérifiez les conditions qui doivent toujours tenir. Placez ces contrôles dans la méthode autorisée pour les appliquer à chaque appel." },
       { title: "L’appel se décide au dernier moment", text: "Le programme demande « autoriser ». La méthode exécutée dépend de l’objet présent à cet instant, pas du nom écrit dans le code. C’est pratique pour ajouter un type de contrat. C’est dangereux pour un contrôle d’accès. Le guide de Java conseille de concevoir une classe pour l’héritage, ou de la déclarer finale." },
       { title: "Quand la mère change, la fille s’ouvre", text: "Cas réel, dans Java 1.2. Une classe protégeait sa liste en vérifiant chaque retrait. Sa classe mère a reçu une nouvelle méthode, qui permettait aussi de retirer. La fille ne l’avait pas prévue : le contrôle était contourné sans qu’une ligne de la fille ait changé." },
       { title: "Contenir plutôt qu’hériter", text: "La leçon de ce cas : on n’hérite que si l’on « est » vraiment la même chose. Sinon, on garde l’autre objet à l’intérieur et l’on n’expose que quelques méthodes. Les données et leur contrôle restent alors dans la même classe, et une nouveauté chez l’autre n’ouvre rien." },

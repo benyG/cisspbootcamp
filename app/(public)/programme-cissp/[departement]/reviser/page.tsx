@@ -25,7 +25,7 @@ export default async function DeckPage({ params }: { params: Params }) {
   return (
     <>
       <Crumbs path={[{ name: d.office, href: departmentPath(d.id) }, { name: "Réviser", href: `${departmentPath(d.id)}/reviser` }]} />
-      <header className="at-head"><h1>Réviser : {d.office.charAt(0).toLowerCase() + d.office.slice(1)}</h1></header>
+      <header className="at-head"><h1>Réviser le domaine {d.number} avec les cartes</h1><p>{d.name}. Essayez de répondre à voix haute avant de retourner la carte. Vous retrouverez ensuite l’essentiel et le lien vers la fiche.</p></header>
       <Deck cards={notions(d.id).map((n) => ({ id: n.id, room: names.get(n.room)!, front: n.front, name: n.name, short: n.short, keep: n.keep, href: notionPath(d.id, n.id) }))} />
     </>
   );

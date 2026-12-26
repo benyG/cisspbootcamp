@@ -4,6 +4,7 @@ import type { Details } from "../types";
 export const RULES: Record<string, Details> = {
   "validation-entrees": {
     points: [
+      { title: "Vérifier l’entrée après son interprétation", text: "Décodez les données selon le format attendu et vérifiez la représentation que le programme utilisera. Appliquez des limites de taille, de type et de domaine de valeurs pour éviter des interprétations incohérentes." },
       { title: "Écarter ou réparer", text: "Valider, c’est répondre oui ou non. Nettoyer (sanitization), c’est modifier la valeur pour la rendre acceptable. Le nettoyage surprend : en retirant « ../ » de « ....// », on fabrique un « ../ ». Quand c’est possible, on écarte la valeur et l’on dit à l’utilisateur ce qui est attendu." },
       { title: "Une seule écriture", text: "Un même signe s’écrit de plusieurs façons : code %27, apostrophe pleine chasse, double encodage. On décode une fois, on normalise si besoin (Unicode NFC ou NFKC), puis on valide. Décoder encore après la vérification rouvre la porte. L’ASVS 5.0 le demande à l’exigence 1.1.1." },
       { title: "Un nom de fichier n’est pas un chemin", text: "Avec « ../ », une demande remonte dans l’arborescence (path traversal, 7e du CWE Top 25 de 2026). Le plus simple est de ne pas accepter de nom : le visiteur donne un numéro, le serveur sait où est le fichier. Sinon, on calcule le chemin final et l’on vérifie qu’il reste dans le bon dossier." },
@@ -28,6 +29,7 @@ export const RULES: Record<string, Details> = {
   },
   "securite-api": {
     points: [
+      { title: "Tester les décisions pour chaque ressource", text: "Vérifiez les accès avec plusieurs profils et objets, la validation du format et la gestion des volumes. Comparez les traces de la passerelle et du service pour confirmer la décision prise à chaque niveau." },
       { title: "Les dix risques de 2023", text: "Dans l’ordre : accès à l’objet, authentification, accès aux propriétés de l’objet, consommation de ressources, accès à la fonction, parcours métier sensibles, SSRF, mauvais réglages, inventaire, API tierces crues sur parole. Quatre des cinq premiers parlent de droits ou d’identité. L’injection n’a plus sa propre ligne." },
       { title: "Lire un jeton, le vérifier", text: "Un JWT signé est lisible par tous : pas de secret dedans. L’API vérifie la signature avec un algorithme fixé d’avance, l’émetteur (iss), le destinataire (aud) et l’expiration (exp). Il reste valable jusqu’à cette date, même après une déconnexion, sauf liste de révocation. D’où une vie courte, souvent quelques minutes." },
       { title: "Clé, jeton, certificat", text: "Une clé d’API identifie une application et se copie facilement : utile pour compter, faible pour protéger. Un jeton OAuth porte des droits limités et une durée. Entre serveurs, le TLS mutuel (mTLS) ajoute une preuve par clé privée. Dans tous les cas, jamais dans l’adresse : elle finit dans les journaux." },
@@ -52,6 +54,7 @@ export const RULES: Record<string, Details> = {
   },
   "regles-codage": {
     points: [
+      { title: "Transformer les règles en vérifications de revue", text: "Pour chaque règle importante, indiquez qui la contrôle, dans quelle étape et quelle preuve reste disponible. Revoyez les exceptions et les bibliothèques au fil des changements du projet." },
       { title: "Quand tout ne se passe pas bien", text: "Le Top 10 de l’OWASP de 2025 a créé une catégorie pour cela : la mauvaise gestion des situations exceptionnelles (A10). Trois questions à la revue : que voit l’utilisateur, que garde le journal, et dans quel état reste le système ? Une opération commencée s’annule en entier." },
       { title: "Un secret a une vie", text: "Créé dans un coffre, donné au service au démarrage, remplacé à date fixe, révoqué au moindre doute. Mieux encore : pas de secret durable, mais une identité de machine qui reçoit un jeton de quelques minutes. Une variable d’environnement vaut mieux que le code, moins bien qu’un coffre : elle se retrouve parfois dans un rapport d’erreur." },
       { title: "Ne pas inventer sa cryptographie", text: "On prend une bibliothèque reconnue, avec un mode qui protège aussi l’intégrité, comme AES-GCM. Un mot de passe se hache avec une fonction lente : Argon2id, à défaut scrypt, bcrypt ou PBKDF2. Un jeton se tire d’un générateur fait pour la sécurité, pas de la fonction « random » ordinaire." },

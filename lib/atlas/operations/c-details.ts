@@ -5,6 +5,7 @@ const GRC = "https://grc.ca/fr/principal-organisme-responsable-securite-materiel
 export const DETAILS: Record<string, Details> = {
   sauvegardes: {
     points: [
+      { title: "Tester les combinaisons de copies", text: "Une restauration différentielle demande la dernière complète et le dernier différentiel. Une restauration incrémentale classique demande la complète puis la chaîne d’incrémentales. Mesurez la durée réelle et les conséquences d’un maillon manquant." },
       { title: "Le bit d’archive", text: "C’est un attribut du fichier : Windows le met à 1 à chaque modification. La complète et l’incrémentale le remettent à 0, la différentielle le laisse à 1. C’est pourquoi la différentielle reprend chaque soir les mêmes fichiers. Beaucoup d’outils récents suivent plutôt un journal des blocs modifiés, mais la logique de restauration reste la même." },
       { title: "Sauver vite ou restaurer vite", text: "L’incrémentale réduit la fenêtre de sauvegarde (backup window), au prix d’une restauration plus longue et plus fragile. La différentielle fait l’inverse. Mélanger les deux dans la même semaine sur le même bit fausse la chaîne : une incrémentale remet à 0 des fichiers que la différentielle suivante ne verra plus." },
       { title: "3-2-1, deux lectures", text: "La formule d’origine demande une copie hors du site (offsite). Depuis les rançongiciels, on demande aussi une copie hors ligne (offline) : c’est le conseil de la CISA et du Centre canadien pour la cybersécurité. Une bande rangée dans un autre bâtiment répond aux deux. On compte en général les données de production parmi les trois exemplaires : il reste donc deux sauvegardes à faire." },
@@ -26,6 +27,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "sauvegardes-immuables": {
     points: [
+      { title: "Tester l’immuabilité et la récupération ensemble", text: "Vérifiez avec les rôles d’administration prévus que les copies ne peuvent être supprimées avant l’échéance. Restaurez aussi un échantillon pour confirmer que les clés et les outils sont utilisables." },
       { title: "Deux modes de verrou", text: "Sur un stockage d’objets comme Amazon S3, le mode Governance laisse certains comptes lever le verrou. Le mode Compliance ne le permet à personne, pas même au compte principal (root), et la durée ne peut plus être raccourcie. Il tombe seulement si l’on ferme le compte entier : ce droit-là se protège donc aussi." },
       { title: "Conservation et gel juridique", text: "La durée de conservation (retention period) a une date de fin. Le gel juridique (legal hold) n’en a pas : il tient jusqu’à ce qu’une personne autorisée le lève, par exemple à la fin d’un procès. Les deux peuvent porter sur le même objet." },
       { title: "Hors ligne d’abord, si l’on peut", text: "Une copie débranchée ne reçoit aucun ordre du réseau. La CISA conseille des sauvegardes hors ligne, chiffrées, et testées régulièrement. Le compromis courant : une copie verrouillée chaque jour, et une copie débranchée moins souvent. Un disque qui reste branché en permanence n’est pas hors ligne." },
@@ -48,6 +50,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "sites-secours": {
     points: [
+      { title: "Chiffrer le temps jusqu’à un service utilisable", text: "Ajoutez le temps de déplacement, de mise en service, de restauration et de validation avec les métiers. Comparez le total mesuré au délai acceptable et aux dépendances réelles du site." },
       { title: "Du froid au miroir", text: "Le NIST décrit cinq sites. Froid (cold) : un local avec courant, climatisation et arrivées télécom. Tiède (warm) : une partie du matériel. Chaud (hot) : tout le matériel, avec du personnel. Mobile : une salle transportable. Miroir (mirrored) : une copie complète, tenue à jour en temps réel. Le miroir coûte le plus cher et offre la meilleure disponibilité." },
       { title: "L’accord réciproque", text: "Chaque partenaire doit pouvoir porter les deux charges à la fois, et ses systèmes doivent rester compatibles malgré les mises à jour. En pratique, l’accord est rarement essayé, et l’hôte garde ses priorités. On écrit donc l’ordre de passage, la confidentialité et la durée d’accueil." },
       { title: "Le site commercial partagé", text: "Un prestataire loue souvent la même salle à plusieurs clients. Si toute la région est touchée, ils arrivent ensemble. Demandez combien de clients partagent la place, dans quel ordre ils sont servis, et si vous avez le droit d’y faire des essais. Le programme de l’examen parle d’accords de capacité (resource capacity agreements) : la place promise, par écrit." },
@@ -70,6 +73,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "haute-disponibilite": {
     points: [
+      { title: "Éprouver les dépendances communes", text: "Testez la bascule sous charge et examinez ce que les deux systèmes partagent, comme la base, le réseau ou l’identité. Une dépendance commune peut annuler le bénéfice de la redondance." },
       { title: "Comment la parité sauve un disque", text: "En RAID 5, on calcule pour chaque bande la somme logique (XOR) des autres disques. S’il en manque un, on refait le calcul à l’envers. RAID 6 garde deux calculs différents, donc supporte deux absents. Il n’y a pas de disque réservé à la parité : elle est répartie sur tous." },
       { title: "Le moment dangereux : la reconstruction", text: "Tant que le disque neuf n’est pas rempli, un RAID 5 n’a plus de marge. Il faut relire tous les disques restants, parfois pendant des heures ou des jours. Avec de gros disques, on préfère RAID 6 ou RAID 10, et un disque de rechange déjà en place (hot spare)." },
       { title: "RAID 10 ou RAID 01", text: "RAID 10 : des miroirs, puis une répartition entre eux. RAID 01 : deux répartitions, puis un miroir entre elles. Même place utile, mais en RAID 01 une panne met hors jeu toute une moitié, et la suivante peut tout perdre plus facilement. Le premier chiffre est la couche du bas." },
@@ -91,6 +95,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "mesures-panne": {
     points: [
+      { title: "Définir la fenêtre de mesure", text: "Notez ce que vous qualifiez de panne, quand démarre la remise en état et quel événement termine l’arrêt. Ces définitions permettent de comparer les chiffres des différents systèmes." },
       { title: "Une lettre, plusieurs sens", text: "Le R de MTTR veut dire réparer (repair), rétablir (recover) ou résoudre (resolve). Le programme officiel écrit « Mean Time to Resolve » et le range avec les mesures de la reprise après sinistre. Avant de signer un contrat, faites écrire où le chronomètre démarre et où il s’arrête." },
       { title: "MTBF et MTTF", text: "MTBF : pour ce que l’on répare. MTTF : pour ce que l’on jette. Certains auteurs comptent la réparation dans le MTBF : MTBF = MTTF + MTTR, et la disponibilité s’écrit alors MTTF ÷ MTBF. Le résultat est le même. À l’examen, prenez MTBF ÷ (MTBF + MTTR)." },
       { title: "Les neuf, en temps d’arrêt", text: "Sur un an : 99 % laisse 3,65 jours d’arrêt, 99,9 % laisse 8 h 46, 99,99 % laisse 53 minutes, 99,999 % laisse 5 minutes. Chaque neuf de plus divise l’arrêt par dix, et coûte souvent bien plus que le précédent. Vérifiez si le contrat compte l’entretien prévu." },
@@ -114,6 +119,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "plan-reprise": {
     points: [
+      { title: "Valider les services avec leurs utilisateurs", text: "Une restauration technique crée des systèmes accessibles. Vérifiez ensuite les données, les permissions et les parcours métier qui doivent fonctionner avant d’annoncer le rétablissement." },
       { title: "Trois phases chez le NIST", text: "Activation et notification, reprise (recovery), puis reconstitution. La dernière valide le site : traitement en double pendant un temps, contrôle des données, essai des fonctions. Ensuite seulement, on prévient, on range, on refait une sauvegarde complète et on écrit le bilan." },
       { title: "Qui déclenche", text: "Une personne nommée, avec un suppléant. Elle s’appuie sur des critères écrits : sécurité des gens, étendue des dégâts, arrêt prévu plus long que le délai de reprise visé. Déclencher trop tard coûte des heures. Déclencher pour rien coûte aussi : le site de secours se paie souvent dès l’appel." },
       { title: "Équipe de reprise, équipe de remise en état", text: "La première (recovery team) part au site de secours et relance le plus critique. La seconde (salvage team) reste au site d’origine : assurance, photos, séchage, remplacement, contrôle. Quand la zone peut contenir des preuves ou un danger, elle attend l’accord des enquêteurs ou des pompiers." },
@@ -139,6 +145,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "tests-reprise": {
     points: [
+      { title: "Choisir une preuve par exercice", text: "Un exercice sur table vérifie les décisions et la coordination. Un essai technique mesure la capacité réelle à restaurer ou basculer. Définissez quelles preuves vous cherchez avant de choisir le scénario." },
       { title: "Des noms qui bougent", text: "Beaucoup de manuels disent « structured walk-through » pour la réunion sur table (tabletop) : c’est l’ordre suivi ici. Le programme officiel regroupe autrement : lecture et essai sur table (read-through/tabletop), puis revue pas à pas (walkthrough). Dans une question, fiez-vous à ce qui est fait : lire, parler, jouer, démarrer ailleurs, ou couper." },
       { title: "Ce que chaque essai prouve", text: "La lecture : le document est à jour. La réunion : les rôles se comprennent. La simulation : les gestes sont possibles. Le parallèle : le secours démarre et donne les bons résultats. L’interruption complète : il porte la vraie charge, et l’on sait en revenir." },
       { title: "Comparer, en parallèle", text: "On rejoue au secours des opérations de la veille, puis on compare les résultats avec ceux du site principal. On isole aussi la copie : sans cela, elle peut envoyer de vrais courriers aux adhérents ou de vrais virements à la banque." },
@@ -161,6 +168,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "exercices-continuite": {
     points: [
+      { title: "Inclure les équipes et fournisseurs dépendants", text: "Donnez aux participants des objectifs observables et des événements à traiter. Chronométrez les décisions, puis attribuez les écarts du plan à des personnes responsables de leur correction." },
       { title: "Les rôles", text: "Celui qui prépare écrit le scénario. L’animateur (facilitator) envoie les événements et règle le rythme. Les joueurs décident, comme le jour venu. L’observateur note sans aider : le NIST l’appelle data collector. Un joueur ne connaît pas le scénario : celui qui l’a écrit ne joue pas." },
       { title: "Le chronogramme", text: "Chaque ligne donne une heure, un émetteur, un message et la réaction attendue. C’est cette dernière colonne qui permet d’évaluer. Si les joueurs vont trop vite, on ajoute un événement. S’ils se perdent, on leur donne une information." },
       { title: "Protéger le vrai travail", text: "Le mot EXERCICE ouvre et ferme chaque message, même à l’oral. On prévient le standard, la surveillance et les partenaires. On convient d’un mot qui arrête tout, pour le cas où un vrai incident survient au même moment." },
@@ -184,6 +192,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "perimetre-physique": {
     points: [
+      { title: "Comparer délai de pénétration et délai de réponse", text: "La protection physique doit avertir assez tôt pour que l’intervention précède l’accès à la zone sensible. Vérifiez ces délais en exercice, en tenant compte de l’éclairage et des heures creuses." },
       { title: "Hauteurs de clôture", text: "Dans les manuels d’examen : environ 1 m (3 à 4 pieds) contre le passant, 2 m (6 à 7 pieds) contre l’escalade facile, 2,4 m (8 pieds) et trois rangs de barbelé pour ralentir un intrus décidé. Ce sont des repères, pas une norme. La police canadienne fixe à 2,4 m le minimum d’une clôture de sécurité, et conseille d’envisager 3,6 m pour la haute sécurité." },
       { title: "Un éclairage régulier", text: "Le repère des manuels d’examen : 2 pieds-bougies (foot-candles), soit environ 20 lux. Le guide canadien donne aussi 20 lux en moyenne pour une zone filmée. L’uniformité compte autant : pas de trous noirs. Une lampe tournée vers l’extérieur gêne celui qui approche et laisse le garde dans l’ombre. Prévoyez un courant de secours." },
       { title: "Ce que voit une caméra", text: "La norme IEC 62676-4 compte en pixels par mètre. Dans son édition de 2025 : 20 pour une vue d’ensemble (overview), 1 500 pour établir l’identité de quelqu’un avec une grande certitude (scrutinize). Choisissez donc le besoin d’abord, l’objectif ensuite. Un panneau annonce les caméras, et la politique dit combien de temps on garde les images." },
@@ -207,6 +216,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "controles-interieurs": {
     points: [
+      { title: "Prévoir la circulation et sa traçabilité", text: "Identifiez les zones accessibles aux visiteurs, aux équipes et à l’astreinte. Pour les zones sensibles, vérifiez comment les passages sont autorisés, enregistrés et rapprochés des interventions." },
       { title: "Cinq zones", text: "Le guide canadien les nomme : accès public, accueil, travail, sécurité, haute sécurité. On ne passe pas directement de la première à la dernière. Les deux dernières sont surveillées en continu, la zone de travail par contrôles réguliers. Chaque passage est une porte où l’on vérifie quelque chose." },
       { title: "Actifs, passifs, doubles", text: "L’infrarouge passif (PIR) reçoit la chaleur et n’émet rien. Hyperfréquences et ultrasons émettent une onde et écoutent l’écho. Un détecteur double (dual technology) ne sonne que si les deux méthodes sont d’accord : moins d’alarmes inutiles, mais on perd un peu en sensibilité." },
       { title: "Où sonne l’alarme", text: "Locale (local) : du bruit sur place, il faut que quelqu’un l’entende. Télésurveillance (central station) : un prestataire veille et appelle. Interne (proprietary) : vos propres agents veillent. Reliée (auxiliary) : elle prévient directement la police ou les pompiers. On surveille aussi la ligne et la batterie : une alarme coupée doit alerter." },
@@ -228,6 +238,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "securite-personnes": {
     points: [
+      { title: "Vérifier les moyens d’alerte et d’évacuation", text: "Les procédures doivent rester utilisables en cas de panne et par les personnes qui ont besoin d’assistance. Vérifiez l’accessibilité des consignes et les rôles au point de rassemblement." },
       { title: "Évacuer, ou s’abriter", text: "Le plan d’urgence (emergency management) prévoit les deux, avec deux signaux différents. Incendie : on sort. Nuage toxique, tempête, agresseur dehors : on peut devoir rester à l’abri (shelter in place). En cas d’attaque armée, la consigne publique américaine est « Run, Hide, Fight » : fuir, sinon se cacher, se défendre en dernier recours. On appelle le 911 une fois à l’abri." },
       { title: "Compter les gens", text: "Le guide-file ouvre la marche, le serre-file vérifie qu’il ne reste personne, sans se mettre en danger. Une personne en fauteuil peut attendre les secours dans une zone protégée : on le leur signale. Dehors, on fait l’appel, visiteurs compris. La règle OSHA 1910.38 demande que le plan prévoie ce décompte. Et une issue s’ouvre toujours de l’intérieur, sans clé ni outil (1910.36)." },
       { title: "La contrainte (duress)", text: "Un mot convenu, un bouton sous le comptoir, ou un code d’alarme spécial : l’alarme semble coupée, mais le centre de surveillance reçoit un appel silencieux. Le mot doit pouvoir se dire sans surprendre, se change de temps en temps, et chacun doit savoir y répondre." },

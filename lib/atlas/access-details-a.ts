@@ -11,6 +11,7 @@ const NIST_C = { name: "NIST SP 800-63C-4", url: "https://pages.nist.gov/800-63-
 export const ACCESS_DETAILS_A: Record<string, Details> = {
   iaaa: {
     points: [
+      { title: "Relier une action à son contexte", text: "Un journal exploitable relie l’identité vérifiée, la cible, l’heure et le résultat de la décision. Si plusieurs personnes partagent un compte, vérifiez quelles traces distinctes permettent encore d’attribuer l’action." },
       { title: "Un identifiant qui ne change jamais", text: "Un nom se modifie, un courriel se réattribue. Le journal doit donc retenir un identifiant technique unique et jamais réutilisé : SID sous Windows, UUID dans une application. Sinon, la trace d’hier désigne la personne d’aujourd’hui." },
       { title: "Une décision à chaque demande", text: "Vérifier les droits une fois, à la connexion, ne suffit pas. Le principe de médiation complète veut que chaque accès à chaque objet soit contrôlé. Un droit retiré à 10 h ne doit plus servir à 10 h 01." },
       { title: "Un journal qui résiste à l’administrateur", text: "Les traces partent aussitôt vers un autre système, en ajout seul. L’heure vient d’une source commune (NTP), sinon deux journaux ne se recoupent pas. Celui qui est surveillé ne doit pas pouvoir effacer." },
@@ -32,6 +33,7 @@ export const ACCESS_DETAILS_A: Record<string, Details> = {
   },
   "verification-identite": {
     points: [
+      { title: "Vérifier le document et son lien avec la personne", text: "Une preuve peut être authentique et appartenir à quelqu’un d’autre. Évaluez séparément la qualité du document, sa provenance et son lien avec la personne présente." },
       { title: "Toutes les preuves ne se valent pas", text: "Le NIST classe les pièces en trois forces : correcte (fair), forte (strong), supérieure (superior). Une pièce supérieure porte des données signées par cryptographie, comme la puce d’un passeport. Le niveau visé dit combien il en faut." },
       { title: "Lire la puce, pas seulement l’image", text: "La puce d’un passeport contient des données signées par l’État émetteur. Vérifier cette signature prouve que ces données n’ont pas été modifiées. Repérer une puce copiée demande un contrôle de plus. Une photo de la page, elle, se retouche en quelques minutes." },
       { title: "À distance, l’attaque change de forme", text: "Une photo ou un masque devant la caméra : attaque de présentation. Une vidéo truquée, glissée dans le flux sans passer par la caméra : attaque par injection. Il faut une défense contre chacune." },
@@ -52,6 +54,7 @@ export const ACCESS_DETAILS_A: Record<string, Details> = {
   },
   annuaire: {
     points: [
+      { title: "Contrôler le périmètre des recherches", text: "Donnez à chaque application les permissions nécessaires à ses recherches. Vérifiez aussi comment une modification de groupe se répercute sur les applications qui mettent les résultats en cache." },
       { title: "Un arbre, des entrées, un schéma", text: "Chaque entrée a un nom distinctif (DN) qui se lit de la feuille vers la racine. Son objectClass fixe les attributs permis ou obligatoires. Le schéma est commun à tout l’annuaire : le modifier engage toutes les applications." },
       { title: "Deux façons de se lier", text: "La liaison simple envoie le DN et le mot de passe : elle exige TLS. La liaison SASL délègue la preuve à un autre mécanisme, comme Kerberos (GSSAPI) ou un certificat client (EXTERNAL). La liaison anonyme se désactive, sauf besoin précis." },
       { title: "StartTLS n’est pas LDAPS", text: "LDAPS ouvre TLS dès la connexion, sur le port 636. StartTLS commence en clair sur 389, puis passe en TLS. Si le client accepte de continuer quand cette étape échoue, un attaquant placé au milieu peut supprimer le chiffrement." },
@@ -73,6 +76,7 @@ export const ACCESS_DETAILS_A: Record<string, Details> = {
   },
   facteurs: {
     points: [
+      { title: "Vérifier l’indépendance des preuves", text: "Si un même incident permet de compromettre les deux preuves, la protection attendue diminue. Examinez aussi comment la récupération du compte permet de remplacer un facteur perdu." },
       { title: "Un seul objet peut porter deux facteurs", text: "Une clé d’accès déverrouillée par une empreinte réunit « j’ai » et « je suis » en un geste. Le NIST parle d’authentificateur multifacteur. On compte les familles réellement vérifiées, pas le nombre d’écrans." },
       { title: "La résistance à l’hameçonnage est une propriété à part", text: "Mot de passe et code font bien deux facteurs, mais un faux site peut relayer les deux. Seule une preuve liée au site (WebAuthn, certificat client) résiste. Au niveau AAL2, elle doit être proposée ; au niveau AAL3, elle est obligatoire." },
       { title: "Une preuve vieillit", text: "Le NIST fixe une durée après laquelle il faut prouver à nouveau. Au niveau AAL3 : 12 heures au plus, et il recommande 15 minutes d’inactivité au plus. Au niveau AAL2, il recommande 24 heures et une heure." },
@@ -92,6 +96,7 @@ export const ACCESS_DETAILS_A: Record<string, Details> = {
   },
   "mots-de-passe": {
     points: [
+      { title: "Gérer la vie du secret", text: "Protégez l’enregistrement avec une fonction spécialisée et une bibliothèque maintenue. Prévoyez le remplacement du secret en cas de compromission et vérifiez que le processus de récupération protège le compte." },
       { title: "Lent exprès", text: "SHA-256 est fait pour aller vite : c’est un défaut ici. Argon2id, scrypt ou bcrypt imposent du temps, et pour les deux premiers de la mémoire. Le coût se règle pour rester acceptable à la connexion, puis se relève au fil des ans." },
       { title: "Sel et poivre", text: "Le sel est unique par compte et rangé à côté de l’empreinte : il oblige à attaquer chaque compte séparément. Le poivre est un secret commun, gardé ailleurs, dans un module matériel par exemple. Une base volée seule devient alors inutilisable." },
       { title: "Comparer sans révéler", text: "Pour savoir si un mot de passe a déjà fui, on n’envoie que les cinq premiers caractères de son empreinte SHA-1. Le service répond par toutes les fins connues qui commencent ainsi, et la comparaison se fait chez vous. C’est le k-anonymat." },
@@ -112,6 +117,7 @@ export const ACCESS_DETAILS_A: Record<string, Details> = {
   },
   biometrie: {
     points: [
+      { title: "Tester les populations et les conditions réelles", text: "Mesurez les erreurs avec des conditions proches du déploiement, comme l’éclairage ou le matériel prévu. Vérifiez aussi la solution de repli pour une personne dont la mesure est régulièrement refusée." },
       { title: "Du capteur au score", text: "Le capteur prend une image, un algorithme en tire un gabarit (template), et la comparaison donne un score. Le seuil transforme ce score en oui ou non. FAR et FRR ne sont que deux conséquences de ce seuil." },
       { title: "Comparer à un, ou à tous", text: "Vérifier (1:1) compare à une seule personne. Identifier (1:N) compare à toute la base, et les erreurs s’additionnent. Avec un taux de fausse correspondance de 1 sur 10 000 et 10 000 inscrits, un inconnu a près de deux chances sur trois de ressembler à quelqu’un." },
       { title: "FAR n’est pas tout à fait FMR", text: "FMR et FNMR mesurent l’algorithme, une comparaison à la fois. FAR et FRR mesurent le système complet, avec les captures ratées. Le NIST demande un FMR d’au plus 1 sur 10 000. Ne comparez jamais deux produits sur des mesures différentes." },
@@ -132,6 +138,7 @@ export const ACCESS_DETAILS_A: Record<string, Details> = {
   },
   "codes-uniques": {
     points: [
+      { title: "Vérifier les limites de validité", text: "Documentez les conditions de rejet d’un code déjà utilisé ou expiré. Lorsqu’un décalage d’heure est toléré, vérifiez que cette fenêtre reste proportionnée au besoin." },
       { title: "HMAC, puis troncature", text: "Le code vient de HMAC-SHA-1 appliqué au secret et à un compteur. On en extrait 31 bits à un endroit que le résultat désigne lui-même, puis on garde les six derniers chiffres. TOTP est le même calcul : le compteur est le nombre de tranches de 30 secondes écoulées." },
       { title: "La fenêtre de tolérance a un prix", text: "Accepter la tranche d’avant et celle d’après aide une horloge décalée. Mais trois codes sont alors valables à la fois. D’où deux règles : limiter les essais, et ne jamais accepter deux fois le même code." },
       { title: "Un secret partagé reste un secret à garder", text: "Le serveur doit pouvoir relire la graine pour refaire le calcul : un hachage est impossible. On la chiffre, avec la clé ailleurs. Qui vole les graines fabrique tous les codes à venir." },
@@ -152,6 +159,7 @@ export const ACCESS_DETAILS_A: Record<string, Details> = {
   },
   "cles-acces": {
     points: [
+      { title: "Prévoir la récupération d’un accès", text: "Inventoriez les moyens d’authentification de secours et les règles d’enregistrement d’un nouvel appareil. Une procédure de récupération doit confirmer l’identité avec un niveau de confiance adapté." },
       { title: "Deux cérémonies", text: "À l’inscription, l’appareil crée une paire de clés pour ce site et envoie la clé publique. À la connexion, il signe un défi. Le site n’a donc aucun secret à protéger, seulement des clés publiques à ne pas laisser remplacer." },
       { title: "Ce que le site doit vérifier", text: "Le défi est bien celui qu’il a émis, l’origine est la sienne, l’empreinte du domaine correspond, la présence est attestée, la signature est juste. Oublier l’origine ou le défi annule la protection." },
       { title: "Liée à l’appareil, ou synchronisée", text: "Une clé synchronisée survit à la perte du téléphone, mais dépend du compte qui la synchronise. Une clé liée à l’appareil ne sort jamais : c’est le choix pour un administrateur. L’attestation permet d’exiger un modèle précis." },
@@ -173,6 +181,7 @@ export const ACCESS_DETAILS_A: Record<string, Details> = {
   },
   session: {
     points: [
+      { title: "Définir ce qui met fin à une session", text: "Examinez séparément la durée maximale, l’inactivité et la révocation après un incident. Vérifiez la propagation de cette révocation aux applications qui acceptent la session." },
       { title: "Imprévisible, sinon rien", text: "Un identifiant de session se tire d’un générateur cryptographique, avec au moins 64 bits d’entropie. Il ne contient aucune information : ni nom, ni rôle, ni compteur." },
       { title: "Fixation et vol, deux attaques inverses", text: "Fixation : l’attaquant fait utiliser à la victime un jeton qu’il connaît déjà. On y répond en changeant le jeton à la connexion et à chaque hausse de droits. Vol : il copie un jeton valide, par un script injecté, un logiciel espion ou un faux site relais." },
       { title: "Jeton opaque ou jeton signé", text: "Un jeton opaque renvoie à une session du serveur : la fermer est immédiat. Un JWT se vérifie sans rien consulter, mais reste valable jusqu’à son expiration. On le garde donc très court, avec un jeton de renouvellement que l’on peut révoquer." },
@@ -193,6 +202,7 @@ export const ACCESS_DETAILS_A: Record<string, Details> = {
   },
   sso: {
     points: [
+      { title: "Délimiter le rôle de la connexion commune", text: "L’application peut reconnaître l’utilisateur après la connexion commune et décider séparément des droits sur ses ressources locales. Vérifiez comment elle réagit quand le compte central change d’état." },
       { title: "Deux sessions, pas une", text: "La billetterie ouvre sa session, et chaque application ouvre la sienne. Fermer l’une ne ferme pas l’autre. C’est la source de presque toutes les surprises : « je suis déconnecté, mais l’agenda s’ouvre encore »." },
       { title: "La déconnexion unique est difficile", text: "Par le navigateur, il suffit d’un onglet fermé pour qu’elle échoue. La déconnexion de serveur à serveur (back-channel) est plus sûre, si chaque application la prend en charge. Sinon, on mise sur des sessions courtes." },
       { title: "Prévenir pendant la session", text: "Un compte désactivé à 10 h devrait couper les accès à 10 h, pas à l’expiration du jeton. Les signaux partagés (Shared Signals : CAEP et RISC) permettent à la billetterie d’avertir les applications d’un départ, d’un mot de passe changé ou d’un appareil suspect." },
@@ -213,6 +223,7 @@ export const ACCESS_DETAILS_A: Record<string, Details> = {
   },
   kerberos: {
     points: [
+      { title: "Surveiller les dépendances de l’émission des tickets", text: "Vérifiez l’heure des machines, la disponibilité du service de tickets et les règles qui encadrent leur durée. Un problème sur ces dépendances peut affecter plusieurs applications en même temps." },
       { title: "Qui peut ouvrir quoi", text: "Le TGT est chiffré avec la clé du KDC : Awa le porte sans pouvoir le lire. Le ticket de service est chiffré avec la clé du service. La clé de session, elle, arrive en deux copies : une pour Awa, une dans le ticket. C’est ce qui permet aux deux de se parler sans se connaître." },
       { title: "L’authentifiant empêche le rejeu", text: "Avec chaque ticket part un petit message horodaté, chiffré avec la clé de session. Copier le ticket seul ne suffit donc pas, et le service retient les messages déjà vus. C’est la raison de la tolérance de cinq minutes : au-delà, l’erreur est KRB_AP_ERR_SKEW." },
       { title: "La préauthentification", text: "Avant de répondre, le KDC exige une heure chiffrée avec la clé de l’utilisateur. Sans elle, n’importe qui obtiendrait une réponse chiffrée avec cette clé, à casser hors ligne : c’est l’AS-REP roasting. Un compte qui en est dispensé est un cadeau." },
@@ -234,6 +245,7 @@ export const ACCESS_DETAILS_A: Record<string, Details> = {
   },
   saml: {
     points: [
+      { title: "Définir l’assertion acceptable", text: "Vérifiez l’émetteur autorisé, la signature, le destinataire attendu et la durée d’acceptation. Précisez aussi quels attributs l’application utilise pour décider des droits locaux." },
       { title: "Une assertion est une lettre avec des conditions", text: "Elle dit qui est la personne, qui l’atteste, pour quel destinataire et pendant quelle durée. Le partenaire doit contrôler chaque condition. Une signature juste sur une lettre destinée à un autre ne vaut rien." },
       { title: "L’enveloppement de signature", text: "Le document XML peut contenir deux assertions : l’une signée et ignorée, l’autre fabriquée et lue. Si le code vérifie l’une et utilise l’autre, l’intrus choisit son identité. On ne traite que l’élément dont la signature a été vérifiée, avec une bibliothèque éprouvée." },
       { title: "Deux départs possibles", text: "Lancée par le partenaire (SP-initiated), la demande porte un identifiant que la réponse doit reprendre dans InResponseTo. Lancée par la maison (IdP-initiated), elle arrive sans avoir été demandée : ce contrôle manque, et le risque d’injection monte." },
@@ -255,6 +267,7 @@ export const ACCESS_DETAILS_A: Record<string, Details> = {
   },
   "oauth-oidc": {
     points: [
+      { title: "Vérifier le jeton au point d’utilisation", text: "L’application s’appuie sur le jeton d’identité pour établir la session. Le service de ressources vérifie le jeton d’accès destiné à son API et les permissions qui lui sont associées." },
       { title: "Le code, avec PKCE", text: "L’application tire un secret au hasard et n’en montre que l’empreinte au départ. Pour échanger le code contre un jeton, elle doit présenter le secret d’origine. Un code intercepté devient inutile. La RFC 9700 l’exige pour les clients publics et le recommande pour les autres." },
       { title: "Des flux à oublier", text: "Le flux implicite faisait passer le jeton par l’adresse du navigateur. Le flux « mot de passe » donnait le secret à l’application. La RFC 9700 déconseille le premier et interdit le second." },
       { title: "Trois jetons, trois destinataires", text: "Le jeton d’identité est pour l’application : elle vérifie l’émetteur, le destinataire, l’expiration et le nonce. Le jeton d’accès est pour l’API : l’application ne le lit pas. Le jeton de renouvellement ne part qu’au serveur d’autorisation, et pour une application publique, il change à chaque usage ou reste lié à l’appareil." },
@@ -276,6 +289,7 @@ export const ACCESS_DETAILS_A: Record<string, Details> = {
   },
   "modes-federation": {
     points: [
+      { title: "Préparer une panne de la fédération", text: "Répertoriez les applications qui dépendent du fournisseur d’identité et les procédures de secours approuvées. Vérifiez la différence entre une nouvelle connexion et une session déjà ouverte pendant la panne." },
       { title: "Trois façons de relier le local au cloud", text: "Synchroniser une empreinte dérivée du mot de passe : le cloud vérifie seul. Transmettre la vérification au domaine local : les comptes sont copiés, pas le mot de passe. Si le lien tombe, plus de nouvelle connexion. Fédérer : le cloud croit un serveur local, qu’il faut alors protéger comme un contrôleur de domaine." },
       { title: "Créer et fermer les comptes à distance", text: "SCIM (RFC 7644) est une interface commune pour créer, modifier et désactiver des comptes chez un fournisseur. Sans elle, une application cloud garde des comptes que personne ne ferme. La création à la première connexion ne règle que l’arrivée, jamais le départ." },
       { title: "Relation directe ou courtier", text: "Avec dix partenaires, chaque lien direct ajoute un contrat, un certificat et un réglage. Un courtier (hub) réduit les liens, mais voit passer toutes les connexions. Le choix est autant juridique que technique." },
@@ -296,6 +310,7 @@ export const ACCESS_DETAILS_A: Record<string, Details> = {
   },
   "radius-tacacs": {
     points: [
+      { title: "Choisir ce que vous auditerez", text: "Pour l’administration d’équipements, examinez le degré de détail souhaité sur les commandes autorisées et tracées. Pour l’accès réseau, vérifiez les attributs nécessaires à l’attribution du bon segment." },
       { title: "Ce que RADIUS cache, et comment", text: "Le mot de passe est combiné à une empreinte MD5 du secret partagé et d’une valeur aléatoire. Ce n’est pas un chiffrement moderne. En 2024, l’attaque Blast-RADIUS a montré qu’on pouvait transformer un non en oui quand l’attribut Message-Authenticator n’est pas exigé." },
       { title: "La vraie sécurité est autour", text: "En 802.1X, RADIUS transporte EAP. Avec EAP-TLS, le client et le serveur se prouvent par certificat, et aucun mot de passe ne circule. RadSec place tout RADIUS dans TLS. Pour un réseau d’entreprise, ce sont les deux réflexes." },
       { title: "TACACS+ brouille, il ne chiffre pas", text: "Tout le corps du message est masqué, par un procédé lui aussi fondé sur MD5. La RFC 8907 parle d’obscurcissement et demande un réseau d’administration séparé. L’avantage réel de TACACS+ est ailleurs : les trois A sont indépendants. Depuis fin 2025, la RFC 9887 permet de le placer dans TLS 1.3." },

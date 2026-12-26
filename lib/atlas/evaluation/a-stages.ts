@@ -25,7 +25,7 @@ export const PICTURES: Record<string, Illustration> = {
         { title: "On essaie", text: "Samuel se connecte avec un compte fermé, préparé pour l’occasion. L’essai prend dix secondes.", set: { e: { state: "$ connexion|compte fermé" }, c: { state: "try" } }, wires: [{ from: "samuel-o", to: "p" }], then: [
           { set: { e: { state: "$ connexion|compte fermé|accès : non" }, c: { state: "off" } }, wires: [{ from: "p", to: "samuel-o", tone: "ok" }] },
         ] },
-        { title: "Réussi, et noté", text: "L’application reste fermée. Date, compte utilisé, résultat : le test pourra être refait à l’identique.", set: { e: { state: "$ test n° 3|attendu : non|obtenu : non" }, s: { state: "4", say: "Réussi" } } },
+        { title: "Réussi, et noté", text: "L’accès est refusé comme prévu. Samuel note le compte, la date et le résultat pour qu’un collègue puisse comprendre le contrôle et répéter l’essai.", set: { e: { state: "$ test n° 3|attendu : non|obtenu : non" }, s: { state: "4", say: "Réussi" } } },
       ] },
     { name: "L’évaluation", lesson: "On regarde l’ensemble, et l’on juge selon le risque.",
       items: [person("samuel", "samuel", 35), thing("p", "app", 110, FLOOR, { label: "Connexion" }), thing("s", "server", 185, FLOOR, { label: "Serveur" }), thing("a", "account", 268, FLOOR, { label: "Ancien compte" }), thing("g", "gauge", 158, 106, { state: "80", label: "Risque", hidden: true }), person("nadege", "nadege", 430, { flip: true })],
@@ -33,7 +33,7 @@ export const PICTURES: Record<string, Illustration> = {
         { title: "Ce test est bon. Et le reste ?", text: "Quelqu’un qui veut les dossiers ne passera pas forcément par cette page. Samuel élargit la question.", set: { samuel: { say: "Et derrière ?" }, p: { state: "open" } } },
         { title: "Il rapproche plusieurs faits", text: "Connexion : bien. Serveur : à jour. Mais un compte d’un ancien salarié ouvre encore les dossiers depuis Internet.", set: { a: { state: "bad" }, s: { state: "ok" } }, wires: [{ from: "a", to: "s", tone: "bad" }] },
         { title: "Il juge selon le risque", text: "Ce compte pèse plus lourd que tout le reste. Une évaluation classe, elle ne fait pas que compter.", set: { g: { hidden: false } }, wires: [{ from: "a", to: "g", tone: "bad" }] },
-        { title: "Il conseille celle qui décide", text: "Fermer ce compte aujourd’hui, revoir la procédure de départ ce mois-ci. Nadège choisit et donne les moyens.", set: { nadege: { x: 345, say: "On commence par là" }, g: { state: "25" }, a: { state: "off" } } },
+        { title: "Il conseille celle qui décide", text: "Samuel propose de fermer le compte immédiatement et de revoir la procédure de départ. Nadège approuve les moyens et attribue les deux tâches.", set: { nadege: { x: 345, say: "On commence par là" }, g: { state: "25" }, a: { state: "off" } } },
       ] },
     { name: "L’audit", lesson: "Une règle, des preuves, un regard extérieur, un rapport.",
       items: [person("aud", "auditor", 45), thing("r", "book", 105, FLOOR, { label: "La règle" }), thing("f1", "folder", 192, FLOOR), thing("f2", "folder", 247, FLOOR), thing("f3", "folder", 302, FLOOR), thing("s", "sheet", 235, FLOOR, { hidden: true, state: "3", label: "Rapport" }), person("cli", "member", 430, { flip: true })],

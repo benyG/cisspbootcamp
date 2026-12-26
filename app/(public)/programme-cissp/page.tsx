@@ -28,9 +28,9 @@ export default function AtlasPage() {
       <Crumbs path={[]} />
       <header className="at-head">
         <h1>Comprendre la cybersécurité&nbsp;: <span>Les 8 domaines du CISSP, mis en scène.</span></h1>
-        <p>Vous voilà à la {COMPANY}. Derrière chaque porte, une équipe, des décisions à prendre et un domaine du CISSP à découvrir. Chaque bureau est un domaine du CISSP. <b>Choisissez un bureau et laissez les animations vous montrer comment tout ça fonctionne.</b></p>
+        <p>Vous voilà à la {COMPANY}. Derrière chaque porte, une équipe, des décisions à prendre et un domaine du CISSP à découvrir. <b>Choisissez un bureau et laissez les animations vous montrer comment tout ça fonctionne.</b></p>
         <PlanChange date={OUTLINE_DATE} title={`Le plan du ${OUTLINE_DATE}, déjà en place ici`}>
-          <p className="at-intro">ISC2 change son plan d’examen le {OUTLINE_DATE}. Ces pages le suivent déjà. Les huit domaines restent, avec leurs numéros. Les poids bougent, et des sujets sont nommés pour la première fois.</p>
+          <p className="at-intro">Quel plan suivre pour votre examen ? Comparez les poids de chaque domaine avant et après le {OUTLINE_DATE}. Les numéros des domaines restent les mêmes et les liens vous mènent aux notions ajoutées ou déplacées.</p>
           <table className="at-change">
             <thead><tr><th scope="col">Domaine</th><th scope="col">Avant</th><th scope="col">Dès le {OUTLINE_DATE}</th><th scope="col">Ce qui s’ajoute</th></tr></thead>
             <tbody>{byNumber().map((d) => { const added = outline(d.id).flatMap((o) => o.lines).filter((l) => l.tag); return (
@@ -39,8 +39,8 @@ export default function AtlasPage() {
             ); })}</tbody>
           </table>
           <div className="at-notes">
-            <p><b>L’intelligence artificielle n’est pas une nouveauté.</b> Le plan précédent la citait déjà, dans la sensibilisation et dans les outils de détection. Le nouveau nomme en plus son éthique, et les attaques qui la visent ou qui s’en servent.</p>
-            <p><b>Vous passez l’examen avant le {OUTLINE_DATE} ?</b> Ces pages vous servent aussi : presque rien n’a été retiré. Pour répartir votre temps, prenez les poids de la colonne « Avant ».</p>
+            <p><b>Où chercher l’intelligence artificielle ?</b> Le plan précédent la citait dans la sensibilisation et les outils de détection. Le nouveau nomme aussi son éthique et les menaces qui la visent ou qui s’en servent.</p>
+            <p><b>Vous passez l’examen avant le {OUTLINE_DATE} ?</b> Utilisez les poids de la colonne « Avant » pour répartir votre temps de révision.</p>
           </div>
           <p className="at-source">Source : <a href={OUTLINE_SOURCE} rel="noopener" target="_blank">plans d’examen publiés par ISC2</a>, comparés ligne par ligne le 24 décembre 2026. Les textes de ces pages sont les nôtres.</p>
         </PlanChange>
@@ -50,7 +50,7 @@ export default function AtlasPage() {
 
       <section className="at-block" id="qui-est-qui">
         <h2>Qui décide, qui applique, qui répond ?</h2>
-        <p className="at-intro">L’examen teste rarement un réglage. Il demande surtout qui doit agir, et dans quel ordre.</p>
+        <p className="at-intro">Quand un incident est signalé ou qu’un accès est demandé, qui peut décider ? Ouvrez une fiche pour voir le rôle de chacun et le bureau avec lequel il travaille.</p>
         <People people={people} />
       </section>
 

@@ -9,6 +9,7 @@ const ADMIN_GUIDE = { name: "CISA, durcir une infrastructure de communication", 
 export const DETAILS: Record<string, Details> = {
   segmentation: {
     points: [
+      { title: "Vérifier les flux entre zones", text: "Commencez par inventorier les échanges nécessaires. Pour chaque règle, notez la source, la destination, le service et le responsable. Testez ensuite que les flux prévus passent et que l’isolation attendue tient." },
       { title: "4 094 VLAN, pas un de plus", text: "La norme 802.1Q ajoute 4 octets à la trame, dont 12 bits pour le numéro. Deux valeurs sont réservées : il reste 4 094 VLAN. VXLAN utilise 24 bits, soit environ 16 millions de segments, transportés dans UDP (port 4789). Il n’authentifie et ne chiffre rien par lui-même." },
       { title: "Séparé ne veut pas dire chiffré", text: "Un VRF donne à chaque client sa table de routage, même si deux clients utilisent les mêmes adresses privées. Les VPN MPLS des opérateurs reposent sur ce principe. Le trafic y est séparé, pas chiffré : l’opérateur peut le lire. Un pare-feu peut aussi se découper en plusieurs pare-feu logiques : ce sont les domaines virtuels (virtual domains)." },
       { title: "Hors bande, du plus solide au plus simple", text: "Pour l’administration, la CISA recommande un réseau hors bande, physiquement séparé de celui qui porte les données. À défaut, un VPN IPsec réservé à cet usage limite le risque. Administrer par le réseau de production, même dans un VLAN à part, c’est rester dans la bande (in-band) : on partage ses équipements, et ses pannes." },
@@ -34,6 +35,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "zone-demilitarisee": {
     points: [
+      { title: "Contrôler les deux côtés de la zone", text: "Une sollicitation externe devrait atteindre uniquement le service exposé. Examinez séparément les accès que ce service a vers l’interne et les moyens d’administration. Les deux frontières doivent être vérifiées." },
       { title: "Trois pattes ou deux pare-feu", text: "Un pare-feu à trois interfaces (Internet, DMZ, interne) coûte moins cher, mais une seule faille ou une seule erreur ouvre tout. Deux équipements physiquement distincts demandent deux erreurs au lieu d’une. Deux marques différentes réduisent le risque d’une faille commune, et demandent deux compétences." },
       { title: "Rediriger un port n’est pas une rupture", text: "Avec une simple redirection (NAT), le paquet du visiteur arrive tel quel jusqu’au serveur. Un proxy inverse termine la connexion, comprend la demande et en ouvre une autre. Il peut vérifier, limiter et noter. C’est la rupture protocolaire." },
       { title: "Surveiller aussi ce qui sort", text: "Un serveur web exposé répond, il appelle rarement. On ferme ses connexions sortantes, sauf les mises à jour vers un dépôt connu. Un intrus aura alors du mal à télécharger ses outils ou à joindre son serveur de commande." },
@@ -56,6 +58,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "micro-segmentation": {
     points: [
+      { title: "Bâtir la règle à partir des dépendances", text: "Observez les échanges du service, puis documentez ceux qui sont nécessaires et leurs propriétaires. Appliquez les règles progressivement pour confirmer leurs effets avant de les généraliser." },
       { title: "Trois endroits où filtrer", text: "Un agent sur la machine : précis, mais un intrus devenu administrateur peut l’arrêter. L’hyperviseur ou le commutateur virtuel : hors de portée de la machine invitée. Le réseau : pour les imprimantes et caméras, où rien ne s’installe. Une politique centrale appliquée en tous ces points s’appelle un pare-feu distribué (distributed firewall)." },
       { title: "Le réseau superposé (overlay)", text: "Un segment VXLAN relie des machines éloignées comme si elles partageaient un commutateur. Il suit la machine quand elle se déplace. Mais un intrus sur le réseau porteur peut y glisser ses propres paquets : la norme conseille alors des protections comme IPsec." },
       { title: "Une étiquette plutôt qu’une adresse", text: "Dans un cluster de conteneurs, une adresse IP vit parfois quelques minutes. La règle s’appuie donc sur une étiquette ou sur l’identité du service, prouvée par un certificat. Conséquence : qui peut changer une étiquette peut changer d’accès." },
@@ -80,6 +83,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "plans-reseau": {
     points: [
+      { title: "Prévoir la perte du contrôleur", text: "Examinez ce que font les équipements avec des règles déjà installées et ce qui arrive aux flux qui demandent une nouvelle décision. Ce comportement guide le choix de redondance et les exercices de reprise." },
       { title: "Une table : reconnaître, agir, compter", text: "Dans OpenFlow, le commutateur reçoit des règles : quels champs reconnaître, quoi faire, combien de paquets sont passés. Ce qui ne correspond à rien est jeté ou envoyé au contrôleur, selon la dernière règle. Trop de paquets inconnus peuvent donc le saturer." },
       { title: "Quand le contrôleur ne répond plus", text: "Deux comportements, à choisir. Mode « secure » : les règles déjà posées servent jusqu’à leur fin de vie, rien de neuf ne s’ouvre. Mode « standalone » : l’équipement redevient un commutateur ordinaire. Le trafic continue, mais sans vos filtres." },
       { title: "Protéger celui qui décide", text: "Plusieurs contrôleurs en grappe, TLS avec certificats des deux côtés vers les équipements, une API nord avec des droits par rôle, un réseau d’administration séparé. Une application branchée au nord a parfois autant de pouvoir qu’un administrateur." },
@@ -104,6 +108,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "reseau-cloud": {
     points: [
+      { title: "Lire une route et un contrôle d’accès ensemble", text: "Une route indique où transmettre le trafic. Les contrôles de sécurité décident si le flux est autorisé. Pour expliquer une connexion qui échoue, vérifiez les paramètres aux deux extrémités et les dépendances du chemin." },
       { title: "Compter ses adresses", text: "Chez AWS, un sous-réseau va de /28 à /16, et cinq adresses y sont réservées. Un /28 en contient 16 : il en reste 11. Deux VPC dont les plages se chevauchent ne pourront pas être appairés. Le plan d’adressage se décide donc avant tout le reste." },
       { title: "Les ports éphémères", text: "Le visiteur choisit au hasard le port où il attend la réponse : à partir de 49152 pour un Windows récent, souvent à partir de 32768 sous Linux. Une ACL sans état doit ouvrir cette plage vers l’extérieur. AWS conseille 1024 à 65535 pour couvrir tous les clients." },
       { title: "Un groupe peut en citer un autre", text: "« Le groupe base accepte le port 5432 depuis le groupe application. » Aucune adresse dans la règle : une nouvelle machine du groupe a le bon accès dès sa naissance. C’est la voie la plus simple vers la micro-segmentation dans le cloud." },
@@ -127,6 +132,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "diffusion-contenu": {
     points: [
+      { title: "Définir les règles de cache et d’accès à l’origine", text: "Déterminez quelles réponses peuvent être mises en cache, pour quelle durée et sous quelle clé. Vérifiez aussi que les requêtes vers l’origine ne contournent pas les contrôles prévus au point de diffusion." },
       { title: "Les mots de la consigne", text: "« private » : seul le navigateur peut garder. « no-store » : personne ne garde. « no-cache » trompe : on peut garder, mais il faut redemander à l’origine avant de servir. « s-maxage » fixe la durée pour les caches partagés, et y remplace « max-age »." },
       { title: "Deux attaques qui se ressemblent", text: "Empoisonnement du cache : une demande piégée fait garder une mauvaise réponse, servie ensuite à tous. Tromperie du cache (cache deception) : la victime ouvre un lien qui ressemble à une image, le cache garde sa page personnelle, et l’attaquant vient la lire." },
       { title: "Cacher l’origine pour de bon", text: "N’admettre que les adresses du CDN ne suffit pas : un autre client du même CDN en vient aussi. On ajoute un certificat client propre à votre compte, que le CDN présente. Et l’on change l’adresse de l’origine après la mise en service, car l’ancienne figure dans des historiques DNS publics." },
@@ -150,6 +156,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "deni-service": {
     points: [
+      { title: "Identifier la ressource limitante", text: "Comparez charge, temps de réponse et capacité sur les composants successifs. Selon le point saturé, la priorité peut être la capacité amont, la protection du service ou la limitation des requêtes admises." },
       { title: "SYN cookies : ne rien retenir", text: "Le serveur ne réserve plus de place à la première demande. Il cache l’essentiel dans son numéro de séquence. Le modèle décrit par la RFC 4987 : 5 bits de compteur, 3 bits pour la taille des segments, 24 bits calculés avec un secret. Seul un visiteur réel renvoie ce numéro. Le prix : certaines options TCP peuvent être perdues." },
       { title: "Les facteurs relevés par la CISA", text: "DNS : 28 à 54. NTP : 556,9. CLDAP : 56 à 70. Memcached : 10 000 à 51 000. C’est le rapport entre les octets utiles de la réponse et ceux de la demande. D’où le devoir de ne pas laisser chez soi un résolveur DNS ou un serveur NTP ouvert à tous." },
       { title: "En amont : jeter ou laver", text: "Le trou noir (blackhole) jette tout ce qui va vers l’adresse visée. Il sauve le reste du réseau, et achève le service visé. Le centre de nettoyage (scrubbing) détourne le trafic, retire l’attaque et rend le reste. Avec anycast, la même adresse vit en plusieurs lieux et partage la charge." },
@@ -173,6 +180,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "usurpation-arp": {
     points: [
+      { title: "Surveiller la cohérence des associations", text: "Établissez une référence des associations attendues sur les réseaux administrés. Donnez aux équipes une alerte exploitable qui indique le segment, la ressource concernée et le changement observé." },
       { title: "L’annonce que personne n’a demandée", text: "Une machine peut dire « voici mon adresse » sans qu’on l’interroge : c’est l’ARP gratuit. Il a de bons usages, comme la bascule entre deux routeurs de secours. Beaucoup de systèmes mettent alors leur table à jour. C’est ce que l’intrus exploite." },
       { title: "Ce que DAI ne devine pas", text: "L’inspection ARP s’appuie sur les baux DHCP. Une imprimante en adresse fixe n’en a pas : il faut la déclarer, sinon ses annonces sont écartées. Les liens entre commutateurs sont déclarés de confiance, donc non vérifiés. Un seul port mal classé suffit à passer à côté." },
       { title: "Trois réponses de port security", text: "Chez Cisco, la fonction est éteinte au départ. Activée, elle admet une seule adresse par port, sauf autre réglage. Au-delà, « protect » jette les trames sans rien dire. « restrict » les jette, les compte et l’écrit dans le journal. « shutdown », le choix par défaut, coupe le port : très visible, mais un intrus peut s’en servir pour priver quelqu’un de réseau." },
@@ -197,6 +205,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "attaques-dns": {
     points: [
+      { title: "Séparer les zones de responsabilité", text: "Les résolveurs, les serveurs faisant autorité et les comptes de gestion des domaines ont des contrôles différents. Attribuez un responsable et une procédure de restauration pour chacun avant un incident." },
       { title: "Deux nombres à deviner, pas un", text: "Le numéro de la question tient sur 16 bits : 65 536 valeurs. En tirant aussi le port au hasard, on multiplie par environ 64 000. Cette mesure s’est répandue après la faille montrée par Dan Kaminsky en 2008. Un routeur qui renumérote les ports à la suite peut l’annuler." },
       { title: "Les portes du détournement", text: "Le compte chez le bureau d’enregistrement, l’hébergeur DNS, ou un vieil alias (CNAME) vers un service résilié, que n’importe qui peut reprendre. Parades : second facteur, verrou de registre (registry lock), relevé régulier des enregistrements, retrait des alias inutiles." },
       { title: "À quoi ressemble un tunnel", text: "Un poste demande sans cesse des noms longs, tous différents, sous un même domaine. Un morceau de nom fait 63 octets au plus, un nom complet 255 : c’est lent, mais un fichier de mots de passe est petit. On oblige chaque poste à passer par le résolveur interne, et on y examine les noms : ce passage obligé ne suffit pas à arrêter un tunnel." },
@@ -219,6 +228,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "ecoute-reseau": {
     points: [
+      { title: "Inventorier les extrémités en clair", text: "Un flux chiffré peut être déchiffré par une passerelle ou un service intermédiaire. Identifiez ces points, les personnes qui peuvent les administrer et les journaux ou copies que le service conserve." },
       { title: "Port miroir ou TAP", text: "Un lien à 1 Gbit/s transporte 1 Gbit/s dans chaque sens. Recopié vers un seul port à 1 Gbit/s, il déborde, et des paquets manquent. Le port miroir écarte aussi les trames abîmées. Un TAP recopie tout ce qui passe sur le lien : on le préfère pour une sonde ou une preuve." },
       { title: "Ce qui dépasse malgré TLS", text: "Les adresses, l’heure, la taille des échanges, et souvent le nom du site (SNI), envoyé en clair au début. L’extension ECH le chiffre : c’est la RFC 9849, de mars 2026. TLS 1.3 cache déjà le certificat du serveur, que TLS 1.2 montrait." },
       { title: "Copier aujourd’hui, lire demain", text: "Un trafic chiffré se garde. Avec la confidentialité persistante (forward secrecy), voler plus tard la clé du serveur n’ouvre pas les anciens échanges. Contre un futur ordinateur quantique, il faut en plus un échange de clés résistant." },
@@ -241,6 +251,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "vol-session": {
     points: [
+      { title: "Vérifier la révocation effective", text: "Après suspension d’un compte ou signalement d’un terminal perdu, testez aussi le sort des sessions déjà ouvertes. La révocation doit être appliquée aux services qui acceptent les jetons et visible dans leurs traces." },
       { title: "Un départ imprévisible", text: "Le numéro de départ d’une connexion TCP se calcule : une horloge, plus une fonction des adresses, des ports et d’un secret. Un inconnu ne peut pas le prévoir. Dans les années 1990, il avançait par pas réguliers, et l’on pouvait parler à l’aveugle à la place d’un autre." },
       { title: "Couper est plus simple que parler", text: "Fermer la connexion d’un autre demandait un numéro à peu près juste. La RFC 5961 exige désormais le numéro exact. Si le message est proche sans être exact, la machine demande confirmation par un « challenge ACK » au lieu de couper." },
       { title: "BCP 38, strict ou souple", text: "Le contrôle uRPF regarde la route de retour. Strict : la source doit revenir par la même interface. Très efficace côté client, il coupe du trafic valable si l’aller et le retour diffèrent. Souple : une route existe quelque part. Il n’arrête presque que les adresses jamais annoncées." },
@@ -265,21 +276,21 @@ export const DETAILS: Record<string, Details> = {
   },
   "securite-logicielle-definie": {
     points: [
-      { title: "Trois expressions voisines", text: "Infrastructure as code : décrire les serveurs et le réseau dans des fichiers. Policy as code : décrire les règles que ces fichiers doivent respecter. Software-defined security : l’idée d’ensemble, une sécurité pilotée par logiciel et par API, détachée du matériel. La deuxième vérifie la première." },
-      { title: "Quatre endroits où appliquer", text: "Sur le poste, pour avertir tôt. Dans la chaîne de livraison, pour arrêter. À l’entrée de la plateforme (admission control), pour rattraper ce qui a évité la chaîne. En continu, pour voir la dérive. La même règle peut servir aux quatre. Le contrôle le plus tardif est le plus difficile à contourner." },
-      { title: "Observer avant d’arrêter", text: "Une règle neuve tourne d’abord en mode avertissement. On compte les cas touchés, on corrige les faux positifs, on prévient les équipes, puis on active l’arrêt. Une règle qui arrête la production dès le premier jour sera coupée le deuxième." },
-      { title: "Que faire de la dérive ?", text: "La remise en état automatique est rapide, mais elle peut effacer une réparation d’urgence faite de nuit. On choisit donc selon le réglage : correction immédiate pour un stockage public, alerte et décision humaine pour le reste. Un changement d’urgence légitime se reporte ensuite dans le fichier." },
-      { title: "Le dépôt devient une cible", text: "Qui modifie la règle modifie la sécurité de tous. Branche protégée, relecture par l’équipe sécurité, commits signés. Le compte qui déploie a des droits étendus : jeton de courte durée, usage surveillé. L’auteur d’une règle ne peut pas l’approuver seul (separation of duties)." },
-      { title: "Ce que le code ne sait pas dire", text: "« Le chiffrement est activé » se vérifie. « Ce traitement est justifié », non. Une partie de la politique reste du jugement et passe par des personnes. Et une règle ne voit que ce qu’on lui montre : un compte cloud absent de l’inventaire y échappe." },
+      { title: "Infrastructure, politiques et sécurité définies par logiciel", text: "L’infrastructure as code décrit l’état souhaité des ressources dans des fichiers. La policy as code traduit une exigence en règle exécutable qui peut évaluer un plan, une demande ou l’état d’une ressource. La software-defined security englobe le pilotage des contrôles par logiciel, par exemple l’application de règles réseau via une API." },
+      { title: "Ce que voit chaque contrôle", text: "Sur le poste, le contrôle peut avertir à la lecture des fichiers. Dans la chaîne, il peut refuser l’application du plan. À l’entrée de la plateforme, le contrôle d’admission évalue la demande reçue. En continu, le contrôle observe l’état des ressources. Vérifiez les données disponibles à chaque endroit avant de réutiliser la même règle." },
+      { title: "Tester la règle avant de bloquer", text: "Testez un cas autorisé, un cas interdit et un cas où une valeur manque. Exécutez ensuite la règle en mode avertissement pour examiner les écarts et les faux positifs sur des changements réels. Définissez le traitement des valeurs inconnues et prévenez les équipes avant d’activer le blocage." },
+      { title: "Distinguer dérive et violation", text: "Une dérive est un écart par rapport à l’état déclaré. Une violation est un écart par rapport à la politique. Une correction automatique peut refermer un stockage exposé ou annuler un réglage d’urgence autorisé. Choisissez selon le réglage quand corriger et quand alerter. Reportez tout changement durable approuvé dans la configuration déclarée." },
+      { title: "Protéger la règle et son déploiement", text: "Modifier la règle change ce que tous les environnements concernés peuvent accepter. Protégez la branche de livraison et exigez une approbation indépendante de l’auteur. Les commits signés aident à vérifier l’origine des changements. Limitez les droits du compte de déploiement, surveillez ses actions et privilégiez des jetons de courte durée." },
+      { title: "Interpréter la décision et son périmètre", text: "Une règle peut vérifier le paramètre de chiffrement d’un volume qu’elle peut lire. Justifier le traitement d’une donnée demande d’en examiner la finalité et relève d’une personne responsable. Pour lire un rapport, demandez quelles ressources ont été évaluées et lesquelles restent à vérifier, par exemple si un compte cloud manque à l’inventaire." },
     ],
     specimen: { title: "« Aucun stockage public », de la règle à l’alerte (OPA, Terraform)", lines: [
-      { code: "package main", note: "Le paquet où l’outil Conftest cherche ses règles par défaut. OPA est le moteur, Rego le langage." },
-      { code: "deny contains msg if {", note: "On remplit une liste de raisons d’arrêter. Vide, le changement passe." },
-      { code: "  some r in input.resource_changes; r.change.after.acl == \"public-read\"", note: "Pour chaque ressource du plan Terraform : l’accès demandé est-il public ? Une vraie règle couvre aussi les autres façons d’ouvrir un stockage." },
-      { code: "  msg := sprintf(\"%s : stockage public (POL-12)\", [r.address]) }", note: "Le message nomme la ressource et la règle. L’équipe sait quoi corriger, et où lire la raison." },
-      { code: "conftest test plan.json", note: "La commande lancée par la chaîne de livraison. Un seul « deny » suffit à la mettre en échec." },
-      { code: "FAIL - plan.json - main - aws_s3_bucket_acl.photos : stockage public (POL-12)", note: "Le résultat, avant tout déploiement. Rien n’a encore été ouvert." },
-      { code: "terraform plan -detailed-exitcode   # 0: no change, 2: drift or pending change", note: "Lancée chaque nuit sur un code déjà déployé, elle rend 2 si la réalité s’est écartée du fichier. Quelqu’un a changé un réglage à la main." },
+      { code: "package main", note: "Conftest cherche par défaut les règles dans le paquet main. Il s’appuie sur le moteur OPA, qui évalue des règles écrites en Rego." },
+      { code: "deny contains msg if {", note: "Si les conditions qui suivent sont réunies, la règle ajoute un message d’échec à l’ensemble deny." },
+      { code: "  some r in input.resource_changes; r.change.after.acl == \"public-read\"", note: "La condition examine la valeur prévue d’un réglage précis dans le plan JSON. Un contrôle complet doit couvrir les autres configurations qui peuvent rendre une ressource publique." },
+      { code: "  msg := sprintf(\"%s : stockage public (POL-12)\", [r.address]) }", note: "Le message indique la ressource et l’identifiant de la politique. L’équipe peut s’en servir pour retrouver le réglage et la raison du refus." },
+      { code: "conftest test plan.json", note: "La chaîne fournit le plan en entrée et traite un résultat deny comme un échec avant l’application." },
+      { code: "FAIL - plan.json - main - aws_s3_bucket_acl.photos : stockage public (POL-12)", note: "Le résultat porte sur l’état prévu dans le plan. L’équipe peut corriger le changement avant de déployer." },
+      { code: "terraform plan -detailed-exitcode   # 0: no change, 2: drift or pending change", note: "Le code 2 indique un plan qui contient un changement. Comparez le plan et la configuration effectivement livrée pour distinguer un changement voulu d’une dérive. Le code 1 indique une erreur." },
     ] },
     further: [
       { name: "Open Policy Agent, documentation", url: "https://www.openpolicyagent.org/docs", why: "Le langage Rego et ses usages, avec un éditeur en ligne pour essayer." },

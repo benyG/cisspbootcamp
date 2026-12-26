@@ -6,6 +6,7 @@ const NIST_53 = { name: "NIST SP 800-53 Rev. 5", url: "https://csrc.nist.gov/pub
 export const DETAILS: Record<string, Details> = {
   "modelisation-menaces": {
     points: [
+      { title: "Décrire une frontière de confiance", text: "Lorsqu’un flux passe d’un navigateur à une API, les deux côtés ne contrôlent pas les mêmes informations. Annotez le diagramme avec ce que l’API doit vérifier à cette frontière, puis transformez ces vérifications en exigences testables." },
       { title: "Cinq symboles suffisent", text: "Rectangle : une entité externe (personne, autre système). Cercle : un processus. Deux traits parallèles : un magasin de données. Flèche : un flux. Pointillé : une frontière de confiance. Une donnée ne saute pas seule d’une personne à une base : s’il n’y a pas de processus entre les deux, le dessin est incomplet." },
       { title: "Où passe la frontière", text: "Entre Internet et l’application, bien sûr. Mais aussi entre deux niveaux de droits sur la même machine, entre deux clients d’un même service, entre la maison et un partenaire. La règle : le côté qui reçoit vérifie, sans croire ce que l’autre dit avoir déjà contrôlé." },
       { title: "Jusqu’où détailler", text: "On commence par un schéma de contexte, avec le système en un seul cercle, puis on l’ouvre. Repère courant : inutile de descendre dans un processus qui ne contient plus aucune frontière de confiance." },
@@ -29,6 +30,7 @@ export const DETAILS: Record<string, Details> = {
   },
   stride: {
     points: [
+      { title: "Relier la catégorie à une vérification", text: "Pour chaque menace retenue, nommez la propriété visée et le contrôle qui doit la préserver. Pour l’usurpation d’identité, vérifiez par exemple qu’un service authentifie sa source avant d’accepter une demande sensible. Notez ensuite le résultat que votre test doit montrer." },
       { title: "STRIDE par élément", text: "Chaque symbole du dessin n’est pas exposé aux six menaces. Une entité externe : S et R. Un processus : les six. Un flux : T, I, D. Un magasin de données : T, I, D, et R quand il contient les journaux. Cette grille évite de poser des questions sans objet." },
       { title: "STRIDE par interaction", text: "Variante : on examine chaque trio origine, flux, destination, car une menace naît souvent de la rencontre de deux éléments. Elle est plus facile à raconter, mais la table à suivre est plus longue. L’outil gratuit de Microsoft propose ses menaces de cette façon, à partir des flux que l’on a tracés." },
       { title: "S ou E : le piège classique", text: "Usurper, c’est être pris pour un autre : la preuve d’identité a cédé. Élever ses droits, c’est rester soi-même et obtenir plus que prévu : le contrôle d’accès a cédé. Une attaque réelle enchaîne souvent les deux. L’examen demande celle que la phrase décrit." },
@@ -50,6 +52,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "priorite-menaces": {
     points: [
+      { title: "Rendre le classement révisable", text: "Conservez les hypothèses et le contexte avec le score. Un changement de périmètre ou une nouvelle protection peut modifier la priorité. Lorsqu’un effet majeur est caché par une moyenne, examinez-le à part avant de choisir la mesure." },
       { title: "Comment se calcule DREAD", text: "Cinq notes, souvent de 0 à 10, puis la moyenne : dommage, reproductibilité, facilité d’exploitation, personnes touchées, facilité de découverte. Exemple : (8 + 10 + 7 + 6 + 4) / 5 = 7. Rien ne dit ce qui sépare un 6 d’un 7, et une moyenne peut cacher un dommage à 10." },
       { title: "Pourquoi on s’en éloigne", text: "Le critère « découverte » récompense le secret : une faille discrète est moins bien notée, jusqu’au jour où elle est publiée. Chez Microsoft, où DREAD est né, on lui a préféré des critères écrits par type de faille (bug bar), pour que deux personnes arrivent au même résultat." },
       { title: "Calculer dans un arbre", text: "Avec un coût : un nœud OU prend le moins cher de ses enfants, un nœud ET fait la somme. Avec des probabilités indépendantes, un nœud ET multiplie. La racine donne alors l’attaque la moins chère, donc la première à traiter." },
@@ -73,6 +76,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "risque-fournisseur": {
     points: [
+      { title: "Examiner les dépendances du prestataire", text: "Demandez quels sous-traitants voient les données, qui signale un incident et comment récupérer les données à la sortie. Vérifiez que le périmètre d’un rapport ou d’une attestation couvre bien le service que votre organisation utilise." },
       { title: "Lire un rapport SOC 2", text: "Type 1 : la conception des contrôles à une date. Type 2 : leur fonctionnement sur une période. Regardez le périmètre, les écarts relevés, les prestataires de second rang exclus et les contrôles laissés au client (CUEC). Entre la fin de la période et aujourd’hui, une lettre du fournisseur fait le pont, mais ce n’est pas un avis d’auditeur." },
       { title: "Un questionnaire est une déclaration", text: "Il dit ce que le fournisseur veut bien dire. On demande donc des pièces pour les réponses qui comptent. Les notes de sécurité calculées de l’extérieur ne voient que ce qui est exposé sur Internet : utiles pour une alerte, insuffisantes pour décider." },
       { title: "Le rang n, côté loi", text: "HIPAA suit la donnée jusqu’au bout de la chaîne. L’associé d’affaires qui confie des données de santé à un autre lui fait accepter les mêmes obligations, par contrat. À la fin, il rend ou détruit ce qu’il détient, quand c’est possible. Au Québec aussi, la Loi 25 demande un contrat écrit avant de confier des renseignements personnels à un prestataire." },
@@ -97,6 +101,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "materiel-piege": {
     points: [
+      { title: "Vérifier la chaîne de confiance à la réception", text: "Associez l’équipement au fournisseur attendu, à l’identifiant du matériel et à la version approuvée du micrologiciel. Après la mise en service, vérifiez aussi qui peut autoriser les mises à jour et comment une version inattendue déclenche une alerte." },
       { title: "Une chaîne qui commence dans le silicium", text: "Un petit code gravé dans la puce vérifie le micrologiciel, qui vérifie le chargeur, qui vérifie le système. Si le premier maillon peut être réécrit, les vérifications suivantes ne prouvent plus rien. C’est pour cela qu’on le veut immuable, dans le matériel." },
       { title: "Vérifié ou mesuré", text: "Démarrage vérifié (verified boot) : un maillon dont la signature est fausse ne démarre pas. Démarrage mesuré (measured boot) : chaque maillon est noté sous forme d’empreinte dans le TPM, et rien ne s’arrête. Un serveur distant demande ensuite ces mesures signées et décide : c’est l’attestation." },
       { title: "Protéger, détecter, rétablir", text: "Le NIST (SP 800-193) attend trois capacités d’un micrologiciel : n’accepter que des mises à jour authentifiées, repérer une altération, revenir à une version saine. Un poste qui détecte sans savoir se rétablir reste bloqué jusqu’à une réparation à la main." },
@@ -121,6 +126,7 @@ export const DETAILS: Record<string, Details> = {
 
   recrutement: {
     points: [
+      { title: "Limiter l’accès au dossier de vérification", text: "Déterminez qui doit examiner le rapport et qui a seulement besoin de connaître la décision. Séparez les pièces justificatives des documents courants du poste et appliquez la durée de conservation prévue aux données recueillies." },
       { title: "Le casier : un rapport encadré", text: "Si une société externe fait la recherche, la loi FCRA demande un avis dans un document séparé et un accord écrit. Avant d’écarter quelqu’un à cause du rapport, on lui en remet une copie, pour qu’il puisse s’expliquer. L’EEOC le rappelle : un casier n’exclut pas d’office, il faut un lien avec le poste. La Charte du Québec suit la même idée." },
       { title: "Références et réseaux sociaux", text: "Un ancien employeur s’appelle si le candidat en est informé. Un profil personnel révèle l’origine, la religion ou un handicap, que la loi fédérale interdit de prendre en compte. Une fois lus, il est difficile de prouver qu’ils n’ont pas pesé. Au Québec, la Commission d’accès à l’information y voit en général une intrusion injustifiée." },
       { title: "Combien de temps garder", text: "Règle fédérale américaine : un an pour les dossiers d’embauche, candidats non retenus compris, et jusqu’à la fin de l’affaire en cas de plainte pour discrimination. Le rapport d’antécédents se détruit ensuite de façon sûre. Au Québec, l’employeur peut voir la pièce d’identité d’un candidat, sans en garder de copie." },
@@ -146,6 +152,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "fin-contrat": {
     points: [
+      { title: "Vérifier les accès qui survivraient au compte", text: "La désactivation de l’annuaire peut laisser subsister une session active, un jeton, un compte chez un tiers ou un secret partagé. Attribuez chaque retrait à un responsable et vérifiez son résultat avant de clore le départ." },
       { title: "Fermer le compte ne ferme pas tout", text: "Restent les sessions ouvertes, les jetons d’application, les clés SSH et d’API créées à son nom, le téléphone synchronisé, les comptes partagés dont elle connaît le secret. La liste se prépare avant, sinon on l’écrit de mémoire pendant l’entretien." },
       { title: "Garder avant d’effacer", text: "Boîte de courriel, fichiers, disque de l’ordinateur : on gèle d’abord. Un litige peut imposer de conserver (legal hold). Réinstaller le poste le jour même pour l’arrivant suivant détruit peut-être la seule preuve d’une fuite." },
       { title: "Le départ d’un administrateur", text: "Il connaît les comptes de secours, l’accès au bureau d’enregistrement des noms de domaine, la racine du cloud, la signature du code. On change ces secrets, et l’on cherche ce qui tourne sous son nom : tâches planifiées, scripts, certificats." },
@@ -169,6 +176,7 @@ export const DETAILS: Record<string, Details> = {
   },
   prestataires: {
     points: [
+      { title: "Rattacher l’accès à la mission", text: "Associez les accès temporaires à une date d’expiration, un périmètre de travail et un référent joignable. Un renouvellement donne l’occasion de vérifier la mission en cours plutôt que de prolonger tous les droits automatiquement." },
       { title: "Personne ne signale leur départ", text: "Un salarié qui part apparaît dans le logiciel des ressources humaines. Un prestataire, rarement. Sans registre à part, avec un référent et une date, son compte survit à la mission. C’est une source classique de comptes dormants." },
       { title: "Une date de fin a ses limites", text: "L’expiration empêche une nouvelle ouverture de session. Une session déjà ouverte, un ticket Kerberos (dix heures par défaut dans Active Directory) ou un jeton d’application peuvent durer un peu plus. Pour une fin immédiate, il faut aussi révoquer." },
       { title: "Accompagner, vraiment", text: "Un accompagnateur qui ne comprend pas ce que fait le technicien ne contrôle rien. En salle sensible, il connaît la tâche prévue et peut l’arrêter. À distance, l’équivalent est une session ouverte à la demande, enregistrée, par un point de passage unique." },
@@ -193,6 +201,7 @@ export const DETAILS: Record<string, Details> = {
   },
   sensibilisation: {
     points: [
+      { title: "Mesurer la capacité à agir", text: "Si vous attendez un signalement rapide, mesurez le temps jusqu’au premier signalement et la qualité des informations reçues. Pour une formation pratique, demandez à la personne d’exécuter le geste attendu et vérifiez le résultat." },
       { title: "Signaler vaut mieux que ne pas cliquer", text: "Faire tomber les clics à zéro est hors d’atteinte. Mais un seul signalement rapide permet de retirer le message de toutes les boîtes. Si les réactions arrivent dans un ordre au hasard, on attend en moyenne C / (S + 1) clics avant la première alerte, pour C personnes qui cliquent et S qui signalent." },
       { title: "Un taux de clic seul ne veut rien dire", text: "Il dépend surtout de la difficulté du message. L’échelle Phish Scale du NIST la mesure avec deux critères : le nombre d’indices visibles, et la ressemblance avec le travail réel de la cible. On compare ensuite des campagnes de même difficulté." },
       { title: "L’exercice ne doit pas blesser", text: "Pas de fausse prime, pas de faux licenciement, pas de liste de noms affichée. On prévient la direction et les ressources humaines, et l’on explique le but. Une équipe humiliée cesse de signaler, et l’on perd le seul capteur qui comptait." },
@@ -217,6 +226,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "ingenierie-sociale": {
     points: [
+      { title: "Concevoir une confirmation indépendante", text: "Pour une demande inhabituelle, exigez une confirmation par un canal dont l’organisation connaît déjà les coordonnées. Définissez pour quels montants ou opérations une seconde validation est nécessaire, ainsi que la conduite à tenir si elle tarde." },
       { title: "Authentifié ne veut pas dire honnête", text: "DMARC, appuyé sur SPF et DKIM, vérifie que le message est autorisé par le domaine affiché. Un domaine presque identique, acheté par l’attaquant, passe les trois contrôles. Avec une politique stricte (quarantine ou reject), ils gênent l’usurpation exacte de votre domaine, pas sa ressemblance." },
       { title: "La vraie boîte, entre de mauvaises mains", text: "Dans la compromission de messagerie professionnelle (BEC), le message part parfois du vrai compte d’un fournisseur, au milieu d’un vrai échange. Seul le compte bancaire change. Aucun filtre n’a de raison de réagir : il reste le rappel à un numéro déjà connu." },
       { title: "L’image et la voix ne prouvent plus", text: "En 2024, à Hong Kong, un salarié du groupe Arup a payé environ 25 millions de dollars en quinze virements. Il s’était d’abord méfié d’un courriel. Une visioconférence avec de faux collègues, visages et voix imités, l’a rassuré. La parade est un contrôle hors de l’appel, pas un œil plus exercé." },
@@ -241,6 +251,7 @@ export const DETAILS: Record<string, Details> = {
 
   "analyse-impact": {
     points: [
+      { title: "Faire remonter les dépendances communes", text: "Si deux activités ont besoin du même service, comparez leurs délais maximaux et examinez la capacité nécessaire à la reprise simultanée. Une dépendance que personne n’a listée peut bloquer les deux activités même si leurs propres systèmes sont prêts." },
       { title: "Les trois temps du NIST", text: "Le guide SP 800-34 résume la BIA en trois étapes : trouver les activités et la durée d’arrêt tolérable, recenser les ressources nécessaires, en déduire l’ordre de reprise. Il fournit un modèle en annexe B. Attention, plusieurs manuels de CISSP rangent aussi dans la BIA le repérage des risques et leur vraisemblance : si une question le fait, suivez son vocabulaire." },
       { title: "Chiffré, et pas seulement en argent", text: "Quantitatif : ventes perdues, pénalités, heures supplémentaires. Qualitatif : santé d’un adhérent, confiance, sanction d’une autorité. Une activité peu rentable peut être la première à reprendre parce que quelqu’un en dépend pour se soigner." },
       { title: "Le calendrier change la réponse", text: "La paie tolère trois jours d’arrêt le 5 du mois, et presque rien la veille du virement. On retient le pire moment réaliste, ou l’on note deux valeurs. Une BIA sans calendrier rassure à tort." },
@@ -265,6 +276,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "delais-reprise": {
     points: [
+      { title: "Distinguer retour des systèmes et retour du métier", text: "Le système peut redémarrer avant que les utilisateurs aient réconcilié les transactions, validé les accès ou remis les dossiers à jour. Ce travail contribue au délai total. Les exercices doivent mesurer ces deux temps pour vérifier l’objectif." },
       { title: "L’heure commence avant l’alerte", text: "Les délais courent depuis l’arrêt, pas depuis la réunion de crise. Une heure pour s’en rendre compte et une heure pour décider : un RTO de quatre heures n’en laisse plus que deux aux techniciens. Détecter vite et savoir qui déclenche font partie du délai." },
       { title: "La fréquence ne suffit pas pour le RPO", text: "Une copie démarre toutes les 4 heures et met une heure à finir. Si l’incident arrive juste avant la fin, la dernière copie utilisable date du début de la précédente : 5 heures perdues. Le pire cas est l’intervalle plus la durée de la copie." },
       { title: "Objectif et réalité", text: "RTO et RPO sont des cibles. Ce que l’on obtient se note souvent RTA et RPA (A pour actual), et se mesure pendant un exercice. Une cible jamais essayée est un souhait. Si l’essai échoue, on investit ou l’on fait revoir la cible par le métier." },
@@ -288,6 +300,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "plan-continuite": {
     points: [
+      { title: "Prévoir le rapprochement au retour", text: "Si une équipe poursuit l’activité sur papier, elle doit pouvoir reporter les dossiers ensuite et repérer les doublons. Désignez les personnes qui contrôlent la reprise des opérations et documentez quand la méthode provisoire prend fin." },
       { title: "Une famille de plans", text: "BCP : les activités. DRP : les systèmes, sur un autre site si besoin. OEP : évacuer les personnes. Plan de communication de crise : qui parle, à qui. ISCP : un système précis. COOP : les fonctions essentielles d’une agence fédérale. HIPAA exige d’un assureur santé trois plans : sauvegarde, reprise, et travail en mode d’urgence. Ils doivent se citer entre eux, sans se contredire." },
       { title: "Qui déclenche, et sur quel signe", text: "Le plan donne des seuils simples (« siège inaccessible plus de 2 heures »), un décideur et deux suppléants. Une activation pour rien coûte une matinée. Une activation trop tardive peut coûter le délai entier." },
       { title: "Un plan que l’on peut encore lire", text: "Rangé sur le serveur qui vient de brûler, il ne sert plus. On garde des copies papier et hors ligne, à deux endroits, avec les numéros de téléphone. Et l’on prévoit de se parler autrement si la messagerie est coupée ou écoutée." },
@@ -312,6 +325,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "dependances-externes": {
     points: [
+      { title: "Vérifier l’indépendance du secours", text: "Deux contrats peuvent utiliser le même opérateur ou emprunter la même arrivée physique. Vérifiez où les chemins convergent, qui vous alerte en cas de panne et comment essayer le basculement sans attendre un incident." },
       { title: "Trois services en série", text: "Une demande passe par Internet, l’hébergeur et le service de connexion. Chacun est disponible 99,9 % du temps. Ensemble : 0,999 × 0,999 × 0,999, soit environ 99,7 %. À l’inverse, deux liaisons à 99 % vraiment indépendantes donnent 99,99 %. Tout est dans « vraiment indépendantes »." },
       { title: "La dépendance que personne n’a écrite", text: "Le service de noms (DNS), la connexion unique, l’autorité de certification, l’envoi de SMS, le serveur de licences. Ils n’apparaissent sur aucun schéma, et leur arrêt ferme tout. Le 20 octobre 2025, un défaut dans la gestion automatique du DNS d’un seul service d’AWS, en Virginie, a gêné bien d’autres applications. On les trouve en suivant une vraie demande, du clic à la réponse." },
       { title: "14 août 2003 : l’électricité", text: "Une panne a privé de courant environ 50 millions de personnes, du Midwest américain à l’Ontario. Au départ, des lignes touchent des arbres. Dans la salle de contrôle, les alarmes sont en panne, et les opérateurs ne le savent pas. Par endroits, le courant est revenu après quatre jours : une batterie prévue pour quelques heures ne couvre pas ce cas." },
@@ -335,6 +349,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "niveaux-service": {
     points: [
+      { title: "Demander comment le SLA est mesuré", text: "Deux services annoncés à 99,9 % ne sont comparables que si vous connaissez leur période de mesure, l’événement qui ouvre un arrêt et les exclusions. Examinez aussi les recours prévus et la procédure de déclaration." },
       { title: "Le calcul exact", text: "Une année de 365 jours compte 525 600 minutes. Arrêt permis : 5 256 min à 99 %, 525,6 à 99,9 %, 262,8 à 99,95 %, 52,56 à 99,99 %, 5,256 à 99,999 %. Une année bissextile en compte 527 040. À cinq neuf, aucun humain réveillé la nuit n’a le temps d’intervenir : tout doit basculer seul." },
       { title: "La période change la promesse", text: "99,9 % sur un mois de 30 jours permet 43,2 minutes. Un arrêt de cinq heures fait manquer le mois, mais tient encore dans une année à 99,9 % (525,6 minutes). Une mesure annuelle est donc plus douce pour le fournisseur. Lisez la période avant le pourcentage." },
       { title: "En série, les pannes s’ajoutent", text: "Un portail qui dépend d’un hébergeur et d’un service de connexion, à 99,9 % chacun, n’offre plus que 0,999 × 0,999 = 99,8001 %, soit environ 1 051 minutes par an. Deux exemplaires en parallèle feraient mieux, s’ils étaient vraiment indépendants. Une même mise à jour peut les arrêter tous les deux." },

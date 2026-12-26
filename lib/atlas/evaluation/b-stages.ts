@@ -20,7 +20,7 @@ export const PICTURES: Record<string, Illustration> = {
     { name: "Le message piégé", lesson: "Le premier signalement protège tous les autres.",
       items: [person("sena", "sena", 100), thing("d", "desk", 195, FLOOR), thing("pc", "laptop", 171, 163, { state: "open" }), person("oumar", "oumar", 345, { flip: true }), thing("s", "sheet", 270, FLOOR, { state: "4", label: "Module suivi" }), thing("m", "envelope", 222, 163, { hidden: true, state: "bad" }), thing("ck", "clock", 270, 125, { hidden: true, state: "3", label: "3 min" })],
       frames: [
-        { title: "Le module est suivi", text: "Sena a fait sa formation. La feuille le prouve, et ne prouve que cela : elle était présente.", set: { sena: { say: "Terminé en juin" } } },
+        { title: "Le module est suivi", text: "La feuille indique que Sena était présente. L’exercice suivant doit montrer quel geste elle sait réellement faire après la formation.", set: { sena: { say: "Terminé en juin" } } },
         { title: "Un faux message arrive", text: "Il imite le service de paie. Sa difficulté a été notée d’avance, pour comparer avec les campagnes passées.", set: { s: gone, m: { hidden: false }, sena: { say: "L’adresse est bizarre" } } },
         { title: "Elle prévient", text: "Trois minutes après l’envoi, Oumar le sait. C’est ce délai que l’on mesure, avec la part des gens qui signalent.", set: { ck: { hidden: false }, sena: { state: "point" } }, wires: [{ from: "sena", to: "oumar", tone: "ok" }] },
         { title: "Tout le monde en profite", text: "Le jour d’une vraie attaque, Oumar pourrait retirer le message des autres boîtes avant que beaucoup ne l’ouvrent.", set: { m: gone, ck: gone, sena: { state: undefined }, oumar: { say: "Merci, je le retire" } } },
@@ -29,7 +29,7 @@ export const PICTURES: Record<string, Illustration> = {
       items: [person("oumar", "oumar", 45), thing("a", "server", 135, FLOOR, { label: "Principal" }), thing("b", "server", 235, FLOOR, { state: "off", label: "Secours" }), thing("ck", "clock", 185, 90, { state: "9", label: "9 h 00" }), person("awa", "awa", 430, { flip: true }), thing("s", "sheet", 310, FLOOR, { hidden: true, state: "3", label: "4 écarts" })],
       frames: [
         { title: "Neuf heures : on coupe", text: "Le service de planning s’arrête, comme prévu dans le scénario. Le chronomètre part.", set: { a: { state: "off" }, oumar: { say: "C’est parti" } } },
-        { title: "Le secours démarre", text: "L’équipe suit le plan, note l’heure de chaque étape et ce qui coince : un numéro faux, un droit manquant.", set: { oumar: { x: 185, state: "point" }, b: { state: undefined }, ck: { state: "12", label: "12 h 00" } } },
+        { title: "Le secours démarre", text: "Le chronomètre continue pendant la reprise. L’équipe note quand elle atteint chaque étape et quels obstacles ont ajouté du délai.", set: { oumar: { x: 185, state: "point" }, b: { state: undefined }, ck: { state: "12", label: "12 h 00" } } },
         { title: "Awa travaille", text: "Le chronomètre s’arrête quand une utilisatrice ouvre un planning, pas quand le serveur s’allume : 6 h 20.", set: { oumar: { x: 45, state: undefined }, ck: { state: "3", label: "15 h 20" }, awa: { x: 350, say: "Ça marche" } }, wires: [{ from: "awa", to: "b", tone: "ok" }] },
         { title: "La preuve reste", text: "Le RTO de 8 heures est tenu. Quatre écarts sont trouvés, chacun avec un nom et une date de correction.", set: { ck: gone, awa: { say: undefined }, s: { hidden: false }, oumar: { say: "Tenu, et 4 écarts" } } },
       ] },

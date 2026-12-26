@@ -8,6 +8,7 @@ const SSDF = { name: "NIST SP 800-218 (SSDF), version 1.1", url: "https://csrc.n
 export const DETAILS: Record<string, Details> = {
   "cycle-developpement": {
     points: [
+      { title: "Relier l’exigence à une preuve", text: "Écrivez chaque exigence de sécurité avec un résultat vérifiable. Rattachez-lui les choix de conception, les tests et les décisions de livraison pour retrouver facilement ce qui doit être revu après un changement." },
       { title: "Une exigence se vérifie", text: "« L’application doit être sécurisée » ne se teste pas. « Un adhérent ne peut lire que son propre dossier » se teste. Chaque exigence porte un numéro, une source (loi, analyse de risque, politique) et la façon de la contrôler. L’ASVS de l’OWASP en propose une liste prête à trier." },
       { title: "Qui vérifie, qui valide ?", text: "L’équipe technique vérifie : le résultat correspond à la spécification. Le métier valide, souvent pendant la recette (user acceptance testing) : le résultat lui sert vraiment. Un logiciel peut réussir l’une et échouer à l’autre, quand la spécification elle-même était fausse." },
       { title: "Des points de passage", text: "Entre deux étapes, un point de passage (security gate) pose des questions fermées : les menaces sont-elles traitées, les défauts graves corrigés, l’archive prévue ? Les critères sont écrits d’avance. Sinon, la veille de la livraison, on négocie au lieu de contrôler." },
@@ -32,6 +33,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "methodes-developpement": {
     points: [
+      { title: "Adapter le contrôle au rythme du projet", text: "Identifiez quand la conception se stabilise et quand le produit est livré. Pour des livraisons fréquentes, automatisez les vérifications répétables et conservez les revues humaines pour les décisions de risque." },
       { title: "La cascade et son malentendu", text: "Le schéma vient d’un article de Winston Royce, en 1970. Il y dessinait les phases à la suite, puis jugeait cette version risquée, car les essais arrivent trop tard. Le cycle en V garde les phases, mais associe à chaque niveau de description un niveau d’essai préparé en même temps." },
       { title: "La spirale regarde le risque", text: "Barry Boehm l’a décrite en 1986. Chaque tour fixe des objectifs, évalue les risques, construit et essaie, puis prépare le tour suivant. Si le risque principal est un besoin flou, on fait un prototype. S’il est technique, on fait un essai. Un tour peut même ressembler à une cascade." },
       { title: "La sécurité dans un carnet agile", text: "Trois endroits suffisent pour commencer. Des besoins de sécurité dans le carnet de produit, classés avec les autres. Des cas d’abus : « en tant que curieux, je veux lire le dossier du voisin ». Et une définition de « terminé » qui inclut relecture, tests et composants à jour." },
@@ -56,6 +58,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "maturite-logicielle": {
     points: [
+      { title: "Choisir un résultat observable", text: "Vérifiez qu’une pratique est appliquée à des projets représentatifs et que ses écarts alimentent des améliorations. Une procédure publiée fournit une preuve différente d’un résultat mesuré dans la durée." },
       { title: "Du CMM au CMMI", text: "Le CMM est né au Software Engineering Institute (SEI), pour juger les fournisseurs de logiciels de la défense américaine. Le CMMI l’a remplacé et élargi à d’autres activités. ISACA a repris le CMMI Institute en 2016. La version 3.0 date d’avril 2023. L’examen peut citer les deux listes : lisez bien le sigle." },
       { title: "On ne saute pas de marche", text: "Un niveau suppose tous ceux d’en dessous. Une équipe qui mesure tout sans méthode commune n’est pas au niveau 4 : ses chiffres comparent des façons de faire différentes. Le CMMI permet aussi d’évaluer un domaine de pratique à la fois : ce sont les niveaux de capacité, de 0 à 3." },
       { title: "Le plan de SAMM", text: "Cinq fonctions : Governance, Design, Implementation, Verification, Operations. Chacune a trois pratiques, soit quinze. Chaque pratique a deux flux (streams) et trois niveaux. On ne vise pas 3 partout : on fixe une cible par pratique, puis on avance par petites étapes. Version 2.2, juillet 2026." },
@@ -80,6 +83,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "securite-au-plus-tot": {
     points: [
+      { title: "Placer la vérification près de la décision", text: "Avant le code, vérifiez les exigences et les frontières de confiance. Pendant le développement, testez les règles d’accès et de validation. Les essais avant livraison aident à confirmer le comportement du produit intégré." },
       { title: "Pourquoi un défaut grossit", text: "Un défaut de plan est repris dans le code, puis dans les tests, la documentation, les données, les habitudes des utilisateurs. Le corriger tard oblige à tout reprendre dans l’ordre. Une simple faute de frappe, elle, coûte à peu près la même chose partout : ce sont les défauts de conception qui grossissent." },
       { title: "D’où vient « 100 fois »", text: "Boehm et Basili écrivaient en 2001 : souvent 100 fois, mais plutôt 5 fois pour un petit système peu critique, et moins aussi avec une bonne architecture. Une étude parue ensuite sur 171 projets, surtout petits et moyens, n’a pas trouvé d’effet systématique. Le principe reste celui de l’examen, le multiplicateur varie." },
       { title: "PO et PS, le socle", text: "PO : exigences, rôles, outils, critères de contrôle, environnements sûrs. PS : protéger toutes les formes du code, permettre de vérifier l’intégrité d’une version, archiver chaque version livrée. Sans eux, un code excellent peut être modifié entre le clavier et le client." },
@@ -104,6 +108,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "maintenance-application": {
     points: [
+      { title: "Revoir les dépendances lors du changement", text: "Examinez les bibliothèques, les schémas et les configurations touchés par une mise à jour. Vérifiez les tests de régression et prévoyez les conditions d’un retour arrière compatible avec les données." },
       { title: "Classer selon le risque", text: "Une file unique, mais pas un seul rythme. On regarde l’effet sur les personnes, l’exposition, l’existence d’une exploitation connue, et le coût d’un retour arrière. Une faille exploitée passe en urgence. Un défaut d’affichage attend la prochaine livraison." },
       { title: "La non-régression s’entretient", text: "Chaque défaut corrigé laisse un test derrière lui : s’il revient, on le voit le jour même. Au fil des ans, ces tests deviennent la mémoire de l’application. Une équipe qui les désactive parce qu’ils sont lents perd cette mémoire sans s’en rendre compte." },
       { title: "Revenir en arrière, vraiment", text: "Remettre l’ancien programme est simple. Remettre l’ancienne base l’est moins, si la nouvelle version a déjà modifié ses colonnes. On prépare donc des changements de données que les deux versions savent lire, et l’on essaie le retour arrière avant d’en avoir besoin." },

@@ -5,6 +5,7 @@ import type { Details } from "../types";
 export const DETAILS_END: Record<string, Details> = {
   dlp: {
     points: [
+      { title: "Faire évoluer une règle sans interrompre le travail", text: "En mode observation, mesurez les transferts vraiment sensibles et les faux positifs. Choisissez ensuite des réponses adaptées au canal et à la destination. Gardez une procédure d’exception vérifiable pour les échanges légitimes." },
       { title: "Un motif seul se trompe beaucoup", text: "Une suite de neuf chiffres peut être un numéro de colis. Une carte bancaire porte une clé de contrôle (formule de Luhn), le numéro d’assurance sociale canadien aussi. Le SSN américain n’en a pas : on écarte les numéros jamais attribués, puis on exige un mot proche, comme « SSN ». Chaque condition retire des fausses alertes, et peut en laisser passer de vraies." },
       { title: "L’empreinte reconnaît un document connu", text: "On calcule des empreintes de morceaux d’un document, ou des lignes d’une base (exact data match). L’outil retrouve un extrait recopié dans un courriel, sans garder l’original. Il ne reconnaît que ce qu’on lui a montré, et l’index se met à jour à chaque nouvelle version." },
       { title: "Trois places, trois angles morts", text: "Sur le réseau, elle doit déchiffrer TLS et perd le poste qui travaille ailleurs. Sur le poste, elle voit la clé USB, l’impression, le presse-papiers, mais seulement là où l’agent est installé. Dans le cloud, elle lit les fichiers partagés, pas ceux d’un service inconnu. Beaucoup fouillent aussi les stockages existants (discovery)." },
@@ -30,6 +31,7 @@ export const DETAILS_END: Record<string, Details> = {
 
   drm: {
     points: [
+      { title: "Vérifier le comportement hors ligne", text: "Une application peut mettre une licence en cache. Examinez sa durée et la manière dont elle vérifie une révocation une fois reconnectée. Ce délai détermine quand une décision centrale peut se répercuter sur une copie déjà distribuée." },
       { title: "Deux clés, une enveloppe", text: "Le document est chiffré avec une clé symétrique à lui. Cette clé et la liste des droits sont enfermées dans une enveloppe que seul le serveur de droits peut ouvrir. Il ne reçoit donc pas forcément le document : pour accorder un accès, l’enveloppe lui suffit." },
       { title: "Le délai entre révoquer et couper", text: "Avec le service de gestion des droits de Microsoft, une licence d’utilisation dure trente jours par défaut. Après une première ouverture, le fichier s’ouvre donc sans connexion pendant ce délai. Plus la licence est courte, plus la révocation est rapide, et plus il faut être en ligne. On règle cette durée selon la sensibilité du document." },
       { title: "Des droits plus fins que lire et écrire", text: "Consulter, modifier, imprimer, copier un extrait, exporter vers un format libre : chaque droit a son nom technique. Interdire l’impression en laissant l’export ouvert ne protège guère. Lire la liste réelle des droits évite ce genre de trou." },
@@ -55,6 +57,7 @@ export const DETAILS_END: Record<string, Details> = {
 
   masquage: {
     points: [
+      { title: "Examiner les possibilités de rapprochement", text: "Pour un jeu destiné à être partagé, inventoriez les identifiants directs et les champs permettant un rapprochement. Évaluez aussi les données auxiliaires auxquelles le destinataire peut accéder et documentez le risque résiduel." },
       { title: "Jeton ou chiffrement ?", text: "Un texte chiffré se rouvre avec la clé. Un jeton tiré au hasard n’a aucun lien mathématique avec l’original : il faut interroger le coffre. Un système qui ne voit que des jetons peut sortir du périmètre PCI DSS, s’il est isolé du coffre et ne peut pas demander le vrai numéro. Le coffre, lui, y reste. Il existe aussi des jetons calculés, sans coffre, qui dépendent d’une clé." },
       { title: "Hacher un numéro ne l’anonymise pas", text: "Les numéros de téléphone ou de sécurité sociale sont en nombre limité. On peut tous les hacher, puis comparer. Une fonction à clé secrète (HMAC) empêche ce calcul à qui n’a pas la clé. C’est une bonne pseudonymisation, pas un anonymat." },
       { title: "HIPAA : deux voies pour désidentifier", text: "Safe Harbor : retirer dix-huit types d’identifiants, dont le nom, le téléphone, le SSN, l’adresse IP et les dates sauf l’année. Expert : une personne qualifiée montre que le risque de retrouver quelqu’un est très faible, et l’écrit. La première voie est simple, mais elle coûte en détail. La seconde garde plus de données utiles, mais elle se justifie." },
@@ -79,6 +82,7 @@ export const DETAILS_END: Record<string, Details> = {
 
   casb: {
     points: [
+      { title: "Comparer maîtrise de session et inspection des fichiers", text: "Un contrôle dans le chemin de la connexion agit sur l’action immédiate de l’utilisateur. Un contrôle par API peut examiner des fichiers déjà présents et leurs permissions. Les deux modes répondent à des fenêtres de visibilité distinctes." },
       { title: "Proxy direct ou inverse", text: "Direct (forward) : un agent ou un réglage du poste envoie le trafic au CASB. Il couvre beaucoup de services, mais seulement sur les postes gérés. Inverse (reverse) : après l’authentification, la session du navigateur est renvoyée vers le CASB. Rien à installer, mais un service à la fois, et les applications installées suivent mal." },
       { title: "Le mode API a son rythme", text: "Le CASB lit le service avec les droits qu’on lui donne, souvent très larges : c’est un accès à protéger en premier. Le service limite le nombre d’appels. Le premier inventaire peut prendre des heures ou des jours, et l’alerte arrive après le partage, pas avant." },
       { title: "Découvrir sans rien brancher", text: "Les journaux du pare-feu, du proxy web ou de l’agent du poste suffisent pour un premier tableau : quels services, combien de personnes, quel volume envoyé. Le CASB les compare à un catalogue qui note chaque service. C’est le pilier visibilité, et souvent la première surprise." },
@@ -103,6 +107,7 @@ export const DETAILS_END: Record<string, Details> = {
 
   cnapp: {
     points: [
+      { title: "Relier un constat à la charge de travail", text: "Un écart de configuration ou de permissions mérite d’être rapproché de la ressource et des données réellement exposées. Confirmez l’impact dans le service en fonctionnement avant de fixer la priorité de correction." },
       { title: "CSPM : lire les réglages par l’API", text: "L’outil interroge les interfaces du fournisseur et compare le résultat à des règles, souvent celles du CIS (Center for Internet Security). Aucun agent. Il voit un stockage public, un journal éteint, une clé jamais changée. Il ne voit pas ce qui se passe à l’intérieur d’une machine." },
       { title: "CWPP : avec ou sans agent", text: "Une sonde dans la machine ou sur le nœud voit les processus et les connexions, et réagit aussitôt. Une analyse sans agent lit une copie du disque : rien à installer, mais une photo périodique, aveugle à ce qui ne vit qu’en mémoire. Beaucoup d’équipes combinent les deux." },
       { title: "CIEM : l’écart entre accordé et utilisé", text: "Dans le cloud, un droit se cumule par groupe, rôle, ressource et compte. Le droit effectif devient vite impossible à calculer à la main. Le CIEM le compare avec les appels réellement faits, puis propose une version réduite. Il regarde aussi les identités de programmes, souvent plus nombreuses que les personnes." },

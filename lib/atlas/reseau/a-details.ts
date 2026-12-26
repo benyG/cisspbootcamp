@@ -5,6 +5,7 @@ import type { Details } from "../types";
 export const DETAILS: Record<string, Details> = {
   "modele-osi": {
     points: [
+      { title: "Diagnostiquer en remontant par couche", text: "Vérifiez d’abord le lien, puis l’adressage et le transport avant de conclure à un défaut de l’application. Une couche peut fonctionner correctement alors qu’une dépendance plus bas empêche le service de répondre." },
       { title: "Ce que pèse l’emballage", text: "Ethernet porte 1500 octets au plus dans une trame ordinaire (MTU). L’en-tête IPv4 en prend 20, celui de TCP 20 : il reste 1460 octets utiles, la MSS. En IPv6, l’en-tête fait 40 octets et la MSS descend à 1440. Avec ses 18 octets d’en-tête et de contrôle, la trame monte à 1518, ou 1522 avec une étiquette de VLAN." },
       { title: "Les couches 5 et 6, surtout pour l’examen", text: "Dans TCP/IP, l’application s’occupe elle-même de la session et du format. TLS montre la limite du modèle : on le range souvent en couche 6 parce qu’il chiffre, mais il s’appuie sur la couche 4 et sert la 7. Répondez selon la fonction demandée : chiffrer et coder, c’est la présentation." },
       { title: "Un filtre ne voit que ce qui est lisible", text: "Avec TLS, un équipement au milieu lit encore les adresses IP, les ports, les volumes, et souvent le nom du site demandé au début de l’échange (SNI). Le contenu lui échappe. Pour juger la couche 7, il doit déchiffrer, ce qui crée un point très sensible, ou se placer sur le serveur." },
@@ -28,6 +29,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "adressage-ip": {
     points: [
+      { title: "Appliquer le préfixe à la destination", text: "Comparez l’adresse de destination au préfixe local pour savoir si le poste doit joindre directement son voisin ou passer par une passerelle. Dans une table de routage, le préfixe correspondant le plus précis est recherché en priorité." },
       { title: "Les plages à reconnaître au premier coup d’œil", text: "Privées (RFC 1918) : 10.0.0.0/8, 172.16.0.0/12, donc de 172.16 à 172.31, et 192.168.0.0/16. Boucle locale : 127.0.0.0/8. Adresse que la machine se donne seule quand le DHCP ne répond pas (APIPA) : 169.254.0.0/16. Partagée par un opérateur entre ses clients : 100.64.0.0/10. Multidiffusion : 224.0.0.0/4, l’ancienne classe D." },
       { title: "Le calcul, et ses deux exceptions", text: "Avec un masque /n, il reste 2^(32-n) adresses. On retire la première (le réseau) et la dernière (la diffusion). Un /26 donne donc 64 - 2 = 62 machines. Exceptions : un /31 relie deux routeurs et ses deux adresses servent (RFC 3021) ; un /32 désigne une seule machine." },
       { title: "NAT, PAT, et la question « qui était-ce ? »", text: "Le NAT statique lie une adresse interne à une publique. Le PAT en partage une seule grâce aux ports. Pour remonter à une personne, l’adresse publique ne suffit plus : il faut aussi le port et l’heure exacte. Le NAT casse aussi AH, la partie d’IPsec qui signe les adresses." },
@@ -51,6 +53,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "poignee-tcp": {
     points: [
+      { title: "Choisir les garanties de livraison", text: "Une application temps réel peut privilégier le rythme et traiter elle-même les pertes. Une application de transfert doit retrouver l’intégralité du contenu. Examinez les garanties du protocole et celles que l’application vérifie elle-même." },
       { title: "Un numéro de départ imprévisible", text: "Chaque côté tire son numéro de séquence initial. S’il était devinable, un inconnu pourrait glisser des données dans la conversation sans la voir passer. Le SYN et le FIN comptent chacun pour un octet : voilà pourquoi la réponse à 1000 annonce 1001." },
       { title: "La connexion à moitié ouverte", text: "Après le SYN-ACK, le serveur garde une place et attend. Des milliers de SYN sans suite remplissent cette file. Parade classique : les SYN cookies. Le serveur ne garde rien, il code l’essentiel dans son propre numéro, et ne réserve la place qu’au retour du bon ACK." },
       { title: "Fermer prend du temps", text: "Chaque sens se ferme à part : FIN, ACK, FIN, ACK. Les deux messages du milieu voyagent souvent ensemble. Celui qui ferme en premier reste un moment en TIME-WAIT, pour ne pas confondre un vieux paquet avec une connexion neuve. RST n’attend rien : la connexion disparaît." },
@@ -73,6 +76,7 @@ export const DETAILS: Record<string, Details> = {
   },
   dns: {
     points: [
+      { title: "Distinguer validation et confidentialité de la résolution", text: "DNSSEC permet au résolveur de vérifier l’authenticité de données DNS signées. DoT et DoH protègent la liaison entre deux composants qui les utilisent. Vérifiez où chaque garantie prend fin sur le trajet de la requête." },
       { title: "Une chaîne de clés jusqu’à la racine", text: "Chaque zone signe ses fiches avec une clé (ZSK), elle-même signée par une autre (KSK). La zone du dessus publie l’empreinte de cette KSK : l’enregistrement DS. Le résolveur remonte ainsi jusqu’à la racine, dont il connaît la clé. Cette clé racine a changé le 11 octobre 2026 : c’est la KSK-2024, numéro 38696." },
       { title: "Prouver qu’un nom n’existe pas", text: "Signer une réponse vide ne suffirait pas : on pourrait la rejouer. NSEC dit donc « rien entre ce nom et le suivant », ce qui permet de lister toute la zone. NSEC3 remplace les noms par des empreintes : la liste devient plus difficile à tirer, pas impossible." },
       { title: "Le prix de l’erreur", text: "Une signature a une date de fin. Si personne ne la renouvelle, les résolveurs qui valident répondent SERVFAIL : le site et le courriel disparaissent pour leurs utilisateurs. DNSSEC protège l’intégrité et ajoute un risque de disponibilité. On automatise la signature et on surveille les dates." },
@@ -95,6 +99,7 @@ export const DETAILS: Record<string, Details> = {
   },
   routage: {
     points: [
+      { title: "Contrôler les changements d’itinéraire", text: "Surveillez les routes attendues, les annonces reçues et la sélection du prochain saut. Quand un chemin change, comparez les politiques de routage et les informations de validation avant de modifier les filtres." },
       { title: "Trois familles, trois visions", text: "Vecteur de distance : je connais la direction et le nombre de sauts, par ouï-dire. RIP compte jusqu’à 15 ; 16 veut dire « injoignable ». État de liens : chacun reçoit la carte complète et calcule le moindre coût (OSPF, IS-IS). EIGRP, de Cisco, est dit vecteur de distance avancé, ou hybride. Vecteur de chemins : je vois la liste des réseaux traversés (BGP)." },
       { title: "Le plus précis gagne avant tout", text: "Entre 10.4.0.0/16 et 10.4.7.0/24, un paquet pour 10.4.7.21 suit le /24, même si l’autre route est plus rapide. C’est le ressort de nombreux détournements : annoncer un morceau plus petit. Entre opérateurs, un préfixe IPv4 plus long que /24 est en général écarté." },
       { title: "RPKI : une origine, pas un chemin", text: "Une ROA signée dit : ce préfixe, jusqu’à cette longueur, peut être annoncé par cet AS. Le routeur classe l’annonce : valide, invalide, inconnue. Qui recopie le bon AS à la fin d’un faux chemin reste « valide ». ASPA vise ce trou ; en décembre 2026, c’est encore un projet de norme de l’IETF." },
@@ -117,6 +122,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "protocoles-convergents": {
     points: [
+      { title: "Choisir une isolation proportionnée", text: "Si la voix et le stockage partagent une liaison avec les applications, définissez des attentes distinctes pour leur disponibilité et leur latence. Vérifiez que les priorités et limites de débit tiennent quand plusieurs flux culminent ensemble." },
       { title: "iSCSI : un nom n’est pas une preuve", text: "Le client (initiateur) se présente avec un nom, l’IQN, que l’on peut recopier. CHAP ajoute un secret, dans un sens ou dans les deux. Il authentifie l’ouverture, sans chiffrer la suite. Si le réseau n’est pas de confiance, la norme prévoit IPsec. Et la baie ne montre à chaque serveur que ses volumes." },
       { title: "FCoE a besoin d’un Ethernet sans perte", text: "Fibre Channel suppose que rien ne se perd. On ajoute donc à Ethernet une pause par classe de trafic (PFC) et des trames plus grandes, d’environ 2,2 Ko. FCoE a son propre type Ethernet, 0x8906. Sans en-tête IP, un routeur ne sait pas le transmettre." },
       { title: "RDMA passe à côté du système", text: "Avec RoCE (InfiniBand sur Ethernet), la carte réseau écrit directement dans la mémoire de l’autre serveur. Rapide, parce que le système d’exploitation n’y participe pas. Donc le pare-feu de la machine et son agent de sécurité n’en voient presque rien. La barrière est le réseau, réservé à des hôtes maîtrisés." },
@@ -139,6 +145,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "qualite-service": {
     points: [
+      { title: "Mesurer ce qui dégrade l’application", text: "Testez le débit utile, la latence et sa variation au même moment et sur le même chemin. Une conversation hachée peut s’expliquer par une gigue forte même lorsque le débit moyen paraît suffisant." },
       { title: "D’où vient l’attente", text: "Quatre temps s’ajoutent : la distance (environ 5 µs par kilomètre de fibre), la mise sur le fil, le traitement et la file d’attente. Seule la file varie beaucoup. Elle s’allonge peu jusqu’à 70 ou 80 % de charge, puis très vite. Une moyenne à 60 % peut cacher des pointes à 100 %." },
       { title: "Un gros débit, lent quand même", text: "TCP attend des accusés de réception. Avec 64 Ko envoyés par aller-retour et 100 ms de latence, on plafonne vers 5 Mbit/s, même sur un lien de 1 Gbit/s. C’est le produit débit par latence. La cause est la fenêtre, pas le lien : payer plus de débit n’y change rien." },
       { title: "Marquer, puis se faire croire", text: "DSCP, 6 bits dans l’en-tête IP, porte la classe : 46 (EF) pour la voix. Sur Ethernet, 3 bits de l’étiquette de VLAN jouent ce rôle. Un poste pourrait se déclarer prioritaire : on remarque donc le trafic à l’entrée du réseau. Sur Internet, la marque est en général ignorée." },
@@ -161,6 +168,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "wifi-chiffrement": {
     points: [
+      { title: "Préparer et suivre la configuration autorisée", text: "Recensez les appareils, écartez les protocoles non maintenus et documentez la façon dont les clients valident le réseau. Surveillez les réglages qui changent lorsque de nouveaux équipements sont ajoutés." },
       { title: "WPA2 : la capture qui suffit", text: "À la connexion, la borne et le poste échangent quatre messages dérivés de la phrase. Qui les enregistre peut essayer des phrases chez lui, très vite, sans rien envoyer. La défense : une phrase longue et imprévisible. KRACK (2017) attaquait autre chose, la réutilisation d’une clé. Les mises à jour l’ont corrigé." },
       { title: "SAE, et ce qu’il ne règle pas", text: "SAE prouve la phrase sans rien livrer de réutilisable : chaque essai demande un échange en direct. Restent trois limites. La phrase est toujours commune. Une phrase banale se trouve encore, en ligne. Et Dragonblood (2019) a montré des fuites par le temps de calcul, d’où la méthode H2E, plus sûre." },
       { title: "Le mode de transition garde la vieille porte", text: "Un réseau WPA2 et WPA3 à la fois accepte les anciens appareils, donc aussi l’attaque hors ligne sur eux. On le prévoit avec une date de fin. Le réglage « Transition Disable » demande ensuite aux appareils déjà passés en WPA3 de ne plus revenir en arrière. Autre vieille porte : WPS, la connexion par bouton ou par code à huit chiffres. Ce code se trouve par essais : on désactive WPS partout." },
@@ -185,6 +193,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "faux-point-acces": {
     points: [
+      { title: "Enquêter sur une borne inconnue", text: "Comparez la borne observée à l’inventaire autorisé et à l’emplacement déclaré. Confirmez le contexte avant d’isoler l’équipement et vérifiez ensuite la configuration des appareils qui s’y sont connectés." },
       { title: "Un nom, une adresse : deux déclarations", text: "Le nom du réseau (SSID) et l’adresse de la borne (BSSID) sont envoyés en clair et se recopient. Aucun des deux n’est une preuve. La preuve vient d’un secret (la phrase) ou d’un certificat (mode entreprise). Un réseau ouvert n’en offre aucune, même chiffré par OWE." },
       { title: "La phrase commune, preuve partagée", text: "Sans la phrase, un jumeau ne peut pas terminer l’ouverture WPA2 ou WPA3. Mais si elle est affichée au comptoir, il la connaît aussi : la connexion réussit, avec un cadenas. Une option de WPA3, SAE-PK, ajoute une clé que seule la vraie borne détient, si les appareils savent s’en servir. Dans un lieu public, comptez sur HTTPS et le VPN." },
       { title: "La fausse déconnexion, et ses limites", text: "Sans PMF, l’ordre de déconnexion n’est pas signé : n’importe qui peut l’imiter. PMF (802.11w) ajoute un code d’authenticité aux trames de déconnexion d’un poste déjà associé. Les annonces et les premières demandes restent hors de sa portée, et le brouillage radio aussi." },
@@ -206,6 +215,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "ondes-courtes": {
     points: [
+      { title: "Limiter l’association dans le temps", text: "Ouvrez la phase d’appairage pendant l’intervention nécessaire, contrôlez l’identité présentée lorsque le protocole le permet et supprimez ensuite les associations inutiles." },
       { title: "Quatre façons de s’appairer", text: "Comparer six chiffres, taper un code, passer par un autre canal comme NFC, ou « Just Works », sans vérification. La dernière laisse la place à un tiers actif. Une vieille ruse : se prétendre sans écran ni clavier, pour obtenir « Just Works ». On exclut ce repli pour un usage sensible." },
       { title: "Ancien ou récent, la différence compte", text: "L’appairage d’origine de Bluetooth Low Energy se casse par simple écoute au bon moment. Depuis la version 4.2, « LE Secure Connections » s’appuie sur un échange de clés à courbe elliptique. Le NIST recommande le mode de sécurité 1, niveau 4, quand les deux appareils en sont capables." },
       { title: "Négocier vers le bas", text: "KNOB (2019) poussait deux appareils à choisir une clé très courte. BLUFFS (2023) visait la réutilisation de clés de session faibles. Les deux touchent la norme de Bluetooth classique, pas une marque. Le remède est le même : mises à jour, longueur minimale de clé, fin des appareils sans suivi." },
@@ -229,6 +239,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "reseaux-mobiles": {
     points: [
+      { title: "Séparer réseau et service applicatif", text: "L’accès au réseau mobile et la connexion à un service applicatif suivent des contrôles différents. Vérifiez qui administre la SIM et qui authentifie l’application lorsque le terminal change de réseau." },
       { title: "Ce que SUCI chiffre, et ce qu’il laisse", text: "Le téléphone chiffre la partie personnelle de son identité avec la clé publique de l’opérateur, rangée dans la SIM. Une clé neuve à chaque fois : deux demandes ne se ressemblent pas. Il existe aussi un mode « nul », qui ne masque rien. Le NIST conseille aux opérateurs d’activer SUCI avec un vrai chiffrement." },
       { title: "5G, mais laquelle ?", text: "En 5G non autonome (NSA), l’antenne est nouvelle, mais le cœur reste celui de la 4G : pas de SUCI. Il faut la 5G autonome (SA). En 4G, la SIM et le réseau s’authentifient bien l’un l’autre, mais une fausse antenne peut demander l’IMSI avant cette étape." },
       { title: "Fermer la 2G sur le téléphone aussi", text: "Aux États-Unis, la 2G disparaît : T-Mobile, dernier grand réseau GSM du pays, avait annoncé son arrêt pour le 3 août 2026. Elle vit encore dans d’autres pays, et une fausse antenne peut toujours l’imiter. Couper la 2G dans les réglages du téléphone, ou par la gestion du parc, garde donc son sens." },

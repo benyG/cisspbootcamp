@@ -9,7 +9,7 @@ export function DetailsView({ points, specimen, further }: Details) {
       <summary>
         <span className="at-deep-tab">Pour aller plus loin</span>
         <FolderOpen size={30} aria-hidden />
-        <div><h2>Allons dans les détails</h2><p>Rentrons dans les détails techniques de ce sujet</p></div>
+        <div><h2>Allons dans les détails</h2><p>Comprenez les mécanismes. Puis lisez un exemple technique ligne par ligne.</p></div>
         <span className="at-deep-open" aria-hidden />
       </summary>
       <ol className="at-points">{points.map((p) => <li key={p.title}><h3>{p.title}</h3><p>{p.text}</p></li>)}</ol>
@@ -18,7 +18,7 @@ export function DetailsView({ points, specimen, further }: Details) {
         <dl>{specimen.lines.map((l) => <div key={l.code}><dt><code>{l.code}</code></dt><dd>{l.note}</dd></div>)}</dl>
       </figure>
       <div className="at-further">
-        <h3>Pour creuser</h3>
+        <h3>Lectures pour approfondir</h3>
         <ul>{further.map((f) => <li key={f.url}><a href={f.url} rel="noopener" target="_blank">{f.name}<span className="sr-only"> (nouvel onglet)</span></a><p>{f.why}</p></li>)}</ul>
       </div>
     </details>

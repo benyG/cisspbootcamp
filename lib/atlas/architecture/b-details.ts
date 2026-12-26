@@ -4,6 +4,7 @@ import type { Details } from "../types";
 export const DETAILS: Record<string, Details> = {
   "virtualisation-conteneurs": {
     points: [
+      { title: "Vérifier ce qui reste partagé", text: "Pour évaluer l’isolation, inventoriez le noyau, le réseau, les volumes et les identités d’administration communs. Les protections de l’hôte comptent particulièrement si plusieurs charges de travail partagent les mêmes ressources." },
       { title: "De quoi est faite la cloison d’un conteneur", text: "Les espaces de noms (namespaces) limitent ce qu’il voit : processus, réseau, fichiers. Les cgroups limitent ce qu’il consomme. Un filtre d’appels système (seccomp) réduit ce qu’il peut demander au noyau : celui de Docker en bloque environ 44 sur plus de 300. Ce sont trois réglages du même noyau, pas un mur." },
       { title: "Type 1 ou type 2, une frontière qui bouge", text: "À l’examen, le type 1 tourne sur le matériel et offre moins de surface à attaquer. Dans la pratique, la limite se brouille : KVM fait du noyau Linux lui-même un hyperviseur, et on le range le plus souvent en type 1. Retenez la question utile : combien de code y a-t-il sous la machine virtuelle ?" },
       { title: "Par où l’on s’évade", text: "Souvent par le matériel imité : carte réseau, contrôleur de disque, carte graphique, dossier partagé, presse-papiers commun. On retire donc les périphériques inutiles, on corrige l’hyperviseur vite et l’on évite de poser sur le même hôte une machine exposée à Internet et une machine sensible." },
@@ -29,6 +30,7 @@ export const DETAILS: Record<string, Details> = {
 
   "modeles-cloud": {
     points: [
+      { title: "Vérifier le service réellement acheté", text: "Un nom comme PaaS est un point de repère. Comparez ensuite le contrat, la console et la documentation pour savoir qui vérifie les correctifs de chaque couche et qui doit répondre d’une mauvaise configuration." },
       { title: "Partager sans se voir", text: "Dans un cloud public, votre machine côtoie celle d’un inconnu. On craint trois choses : une évasion, une fuite par le matériel partagé, des restes de données sur un disque réattribué. Réponses : chiffrer avec sa propre clé, demander des hôtes réservés pour le plus sensible, vérifier comment le fournisseur efface." },
       { title: "La console, première cible", text: "Tout se crée et se détruit par une API. Une clé d’administration volée permet de copier un disque ou de supprimer une région, sans toucher à un serveur. Plusieurs facteurs, droits réduits, clés de courte durée, et un journal envoyé vers un compte que l’administrateur du quotidien ne peut pas effacer." },
       { title: "L’élasticité a un prix", text: "Le service grandit tout seul pour absorber la demande, y compris une demande malveillante. La facture monte alors au lieu du service qui tombe : on parle de déni de portefeuille (denial of wallet). On fixe des plafonds, des alertes de dépense et une limite d’appels par client." },
@@ -54,6 +56,7 @@ export const DETAILS: Record<string, Details> = {
 
   "systemes-industriels": {
     points: [
+      { title: "Coordonner les protections avec l’exploitation", text: "Avant de changer un réglage ou de segmenter un équipement, vérifiez les effets sur le procédé, les contraintes de délai et les alarmes nécessaires à la sûreté. Testez la réaction en cas de perte de liaison dans un cadre prévu." },
       { title: "Des protocoles qui croient tout le monde", text: "Modbus/TCP (port 502) ne connaît ni compte, ni signature, ni chiffrement : une demande bien formée est exécutée. Une version protégée existe (Modbus/TCP Security, port 802) avec TLS et certificats, mais il faut du matériel qui la prend en charge. À défaut, un pare-feu industriel ne laisse passer que les fonctions utiles." },
       { title: "Un scan peut arrêter une machine", text: "Un vieil automate a peu de mémoire. Un balayage de ports, banal dans les bureaux, peut le bloquer. On préfère l’écoute passive : une copie du trafic, analysée à part. Un test actif se fait sur un banc d’essai, ou pendant un arrêt, avec l’accord de l’exploitant." },
       { title: "Qui a le droit de parler à qui", text: "Dans le modèle de Purdue, un équipement du niveau 4 ne joint pas directement le niveau 3, ni ceux du dessous. Les échanges passent par la DMZ : copie des mesures, relais des mises à jour, rebond pour le prestataire. Une diode de données va plus loin : le trafic ne peut circuler que dans un sens." },
@@ -79,6 +82,7 @@ export const DETAILS: Record<string, Details> = {
 
   "objets-connectes": {
     points: [
+      { title: "Vérifier la capacité de maintenance", text: "À l’achat, demandez combien de temps le fabricant fournit des mises à jour et comment elles sont authentifiées. Pendant l’exploitation, reliez les appareils à un inventaire et à une procédure de retrait." },
       { title: "Un mot de passe par objet", text: "Le Centre canadien pour la cybersécurité recommande de changer les mots de passe par défaut, et de préférer une phrase de passe. À l’achat, demandez un secret propre à chaque appareil. S’il se déduit du numéro de série, il reste devinable. En 2016, Mirai a enrôlé des centaines de milliers d’objets avec une soixantaine de couples d’usine." },
       { title: "Une mise à jour qui se vérifie", text: "Le fabricant signe le micrologiciel. L’objet contrôle la signature avec une clé publique qu’on ne peut pas remplacer, puis vérifie que la version n’est pas plus ancienne : sinon, on pourrait lui rendre une faille corrigée. Deux emplacements en mémoire permettent de revenir en arrière si l’installation échoue." },
       { title: "L’attaquant peut acheter le même", text: "Il démonte l’objet, trouve le port de mise au point (UART, JTAG) et lit la mémoire. Si une clé est commune à toute la série, tous les objets tombent avec le sien. D’où une clé différente par objet, gardée dans un composant protégé, et les ports de mise au point fermés avant la vente." },
@@ -104,6 +108,7 @@ export const DETAILS: Record<string, Details> = {
 
   microservices: {
     points: [
+      { title: "Donner une identité à chaque service", text: "Pour valider un appel interne, le service destinataire doit établir l’identité de l’appelant et son droit sur l’opération demandée. Définissez les autorisations par service pour faciliter la révocation ciblée." },
       { title: "Le maillage de services", text: "Un relais placé à côté de chaque service (service mesh) chiffre, authentifie et applique les règles à sa place. Les certificats durent souvent une journée ou moins et se renouvellent seuls. L’avantage : une même règle partout, sans la réécrire dans douze programmes. Le risque : son tableau de commande devient une cible de choix." },
       { title: "Deux identités dans chaque appel", text: "Le certificat dit quel service appelle. Le jeton dit pour quelle personne. Il faut les deux : sinon un service puissant peut agir pour quelqu’un qui n’a pas ce droit (confused deputy). Plutôt que de faire suivre le même jeton partout, on l’échange contre un jeton limité au service suivant (RFC 8693)." },
       { title: "Une fonction n’est pas toujours neuve", text: "Le fournisseur réutilise souvent le même environnement pour plusieurs appels. Ce qui reste en mémoire ou dans /tmp peut donc se retrouver dans l’appel d’après. On n’y laisse pas de secret, on n’y suppose rien. Et le journal part tout de suite ailleurs, car la fonction disparaît." },
@@ -129,6 +134,7 @@ export const DETAILS: Record<string, Details> = {
 
   "bases-donnees": {
     points: [
+      { title: "Contrôler ce que les restitutions révèlent", text: "Évaluez les résultats agrégés, les croisements autorisés et les groupes très peu nombreux. Adaptez les seuils et l’accès aux exports selon la possibilité de relier des résultats à des personnes." },
       { title: "Une taille minimale ne suffit pas", text: "On décide de ne répondre que pour des groupes d’au moins cinq personnes. Mais deux groupes permis, l’un de six, l’autre des mêmes moins une, donnent par soustraction la valeur de la sixième. Il faut donc aussi regarder comment les demandes se recouvrent, et garder l’historique de chacun." },
       { title: "Le bruit se compte", text: "La confidentialité différentielle ajoute un écart tiré au sort, réglé par un paramètre, epsilon. Plus il est petit, plus la personne est cachée et moins le résultat est précis. Chaque réponse dépense une part du budget : sans cette limite, poser cent fois la même question ferait disparaître le bruit dans la moyenne." },
       { title: "Une clé qui contient le niveau", text: "Avec la polyinstanciation, la clé de la ligne comprend son niveau de classification. Le vol 217 existe donc deux fois : « secret, vers la zone Nord » et « public, vol d’entraînement ». Cette seconde version est une couverture. Le coût : des lignes en double, et des décisions prises sur une donnée volontairement fausse." },
@@ -152,6 +158,7 @@ export const DETAILS: Record<string, Details> = {
 
   "systemes-autonomes": {
     points: [
+      { title: "Tester la reprise en main", text: "Définissez la condition qui oblige le système à s’arrêter et qui peut reprendre la commande. Vérifiez en exercice que les personnes reconnaissent le signal et disposent du temps et du moyen nécessaires." },
       { title: "Leurrer un signal", text: "Un faux signal de satellite, un peu plus fort que le vrai, déplace un drone sur la carte sans qu’il s’en aperçoive (spoofing). On compare donc avec les roues ou la centrale inertielle. Le brouillage (jamming), lui, fait taire le signal : le système doit savoir s’arrêter sans lui. Aux États-Unis, brouiller des communications radio autorisées est interdit (47 USC 333)." },
       { title: "Un gardien plus simple que l’IA", text: "Un modèle appris ne se prouve pas comme un circuit. On place donc entre lui et les moteurs un automate de sécurité, court et vérifié, qui impose la vitesse maximale et la zone permise. Le modèle propose, l’automate limite. Même compromis, le premier ne peut pas lever les bornes du second." },
       { title: "Trois façons de s’arrêter", text: "Catégorie 0 : on coupe l’énergie aussitôt. Catégorie 1 : on freine, puis on coupe. Catégorie 2 : on freine en gardant l’énergie. Un arrêt d’urgence est de catégorie 0 ou 1. Déverrouiller le bouton ne doit pas faire repartir la machine : il faut un second geste volontaire." },
@@ -177,6 +184,7 @@ export const DETAILS: Record<string, Details> = {
 
   "menaces-ia": {
     points: [
+      { title: "Limiter les actions de l’outil", text: "Vérifiez les ressources que le système peut lire et les opérations qu’il peut déclencher. Pour une action sensible, imposez une validation indépendante et journalisez les données et décisions nécessaires à l’enquête." },
       { title: "Pourquoi l’injection résiste", text: "Contre l’injection SQL, on sépare la commande et la donnée dans deux canaux. Un modèle de langage n’a qu’un canal : tout est texte. Filtrer aide, mais reste contournable. On évite donc surtout de réunir trois choses : des données sensibles, un contenu venu d’ailleurs, et un moyen d’envoyer vers l’extérieur." },
       { title: "L’agent et ses trois excès", text: "L’OWASP nomme ce risque Excessive Agency (LLM03 en 2026). Trop de fonctions : il peut supprimer alors qu’il devait lire. Trop de droits : il agit avec un compte général. Trop d’autonomie : personne ne valide. Chaque excès se retire séparément, et chacun réduit la portée d’une injection." },
       { title: "La porte dérobée passe les tests", text: "Un modèle empoisonné peut répondre juste à tout, sauf quand un signe précis apparaît. Un test général ne le voit pas. On agit donc en amont : origine des données, versions, empreinte du modèle téléchargé. Le NIST distingue l’empoisonnement qui dégrade tout, celui qui vise un cas et la porte dérobée." },
@@ -202,6 +210,7 @@ export const DETAILS: Record<string, Details> = {
 
   "choix-site": {
     points: [
+      { title: "Revoir les risques qui partagent une cause", text: "Deux bâtiments proches peuvent partager le même réseau électrique ou la même zone inondable. Identifiez ces causes communes avant de traiter un second site comme une solution de secours indépendante." },
       { title: "Lire une carte de crue", text: "Une crue « centennale » n’arrive pas une fois par siècle. Elle a une chance sur cent d’arriver chaque année. Sur les trente ans d’un bâtiment, cela fait 26 % : 1 moins 0,99 à la puissance 30. On demande aussi par où passeront les secours et le carburant ce jour-là." },
       { title: "Trois leviers, et un quatrième", text: "Surveillance naturelle : des fenêtres et de la lumière là où l’on passe. Contrôle naturel des accès : un seul chemin évident. Marquage du territoire : un muret, un sol différent qui disent « ici, vous entrez chez quelqu’un ». On y ajoute l’entretien : un lieu soigné montre qu’il est suivi." },
       { title: "Retarder plus longtemps que l’alerte", text: "Une barrière ne vaut que si elle tient jusqu’à l’arrivée de quelqu’un. Si le capteur sonne à la clôture et que le gardien met trois minutes, porte et serrure doivent résister plus de trois minutes après l’alerte. Détecter après la dernière porte ne sert qu’à constater." },
@@ -226,6 +235,7 @@ export const DETAILS: Record<string, Details> = {
 
   "salles-sensibles": {
     points: [
+      { title: "Tracer les interventions temporaires", text: "Précisez les accès nécessaires à l’intervention, le nom de l’accompagnateur et l’heure de fin. À la sortie, vérifiez le retrait des droits temporaires et l’état attendu de la salle." },
       { title: "Un coffre pour chaque support", text: "Le papier supporte environ 177 °C à l’intérieur du coffre, une bande magnétique 66 °C, une disquette 52 °C. La norme américaine UL 72 nomme ses classes d’après ces limites, en degrés Fahrenheit : 350, 150, 125. Un coffre à papier peut donc sortir intact d’un feu avec des bandes perdues." },
       { title: "La prise oubliée", text: "Un boîtier de la taille d’une boîte d’allumettes, branché dans un local de câblage, donne un accès durable au réseau. On coupe les ports inutilisés, on authentifie ce qui se branche (802.1X), on verrouille les armoires. L’étiquette porte un numéro, pas « coffre-fort » ni « direction »." },
       { title: "Travailler sur une copie", text: "Le disque saisi est lu une fois, à travers un bloqueur d’écriture. On calcule l’empreinte de l’original et celle de la copie : elles doivent être égales. L’original retourne sous scellé, l’analyse se fait sur la copie. Une empreinte refaite un an plus tard montre que rien n’a changé." },
@@ -251,6 +261,7 @@ export const DETAILS: Record<string, Details> = {
 
   "courant-secours": {
     points: [
+      { title: "Essayer l’installation sous charge", text: "Mesurez le temps de bascule, la charge réellement fournie et l’autonomie. Vérifiez la transition dans les deux sens afin de repérer un problème qui n’apparaît que lors du retour au réseau normal." },
       { title: "Trois familles d’onduleurs", text: "Standby : le réseau alimente les serveurs, la batterie prend le relais en quelques millisecondes. Line-interactive : il corrige en plus les baisses et les hausses modérées. Online, ou double conversion : l’électricité passe en permanence par l’onduleur, sans bascule. L’IEC 62040-3 les nomme VFD, VI et VFI." },
       { title: "La chaîne complète", text: "Arrivée du réseau, inverseur de source (ATS) qui bascule vers le groupe, onduleur, armoire de distribution (PDU), prise du serveur. Un serveur a souvent deux alimentations. Les brancher toutes deux sur la même armoire annule la redondance : c’est l’erreur la plus simple à trouver, et à corriger." },
       { title: "2N, à moitié vide", text: "Avec deux chaînes, chacune doit pouvoir porter toute la charge. En temps normal, aucune ne dépasse donc 50 %. À 60 % de chaque côté, la panne de l’une surcharge l’autre et tout s’arrête. N+1 coûte moins, mais ses modules partagent souvent la même arrivée et la même distribution." },
@@ -276,6 +287,7 @@ export const DETAILS: Record<string, Details> = {
 
   "climat-salle": {
     points: [
+      { title: "Placer les capteurs aux points utiles", text: "Un capteur dans le couloir peut manquer une entrée d’air trop chaude. Mesurez près des équipements, associez les alertes à un seuil et vérifiez qui interviendra si le risque persiste." },
       { title: "Recommandé et admissible", text: "L’ASHRAE donne deux plages. La recommandée, 18 à 27 °C, est celle où l’on vit. L’admissible (allowable) est celle où l’on tolère de passer : 15 à 32 °C pour la classe A1, plus large pour A2 à A4. Les baies à très forte densité ont leur classe, H1 : 18 à 22 °C." },
       { title: "Pourquoi parler de point de rosée", text: "L’humidité relative change avec la température, à eau égale. Le point de rosée dit à quelle température l’eau se dépose. À 24 °C et 50 %, il est proche de 13 °C : un tuyau à 10 °C ruisselle. L’ASHRAE recommande un point de rosée entre -9 et 15 °C, et 70 % d’humidité au plus, 50 % si l’air est corrosif." },
       { title: "Changer doucement", text: "Une variation rapide fatigue le matériel autant que la chaleur. L’ASHRAE limite à 20 °C par heure et à 5 °C par quart d’heure, et à 5 °C par heure pour les bandes. Après une panne de climatisation, on ne remet donc pas tout à fond en ouvrant la porte sur l’hiver." },
@@ -300,6 +312,7 @@ export const DETAILS: Record<string, Details> = {
 
   "protection-incendie": {
     points: [
+      { title: "Coordonner les protections et l’évacuation", text: "Vérifiez que les alarmes sont audibles et compréhensibles, que les issues restent utilisables et que l’installation d’extinction est adaptée à la salle. Les exercices doivent donner la priorité à la sûreté des occupants." },
       { title: "Choisir son détecteur", text: "Le détecteur par ionisation voit un peu plus tôt un feu à flammes vives. Le photoélectrique voit bien plus tôt un feu qui couve, le cas d’un câble qui chauffe. Le détecteur de chaleur est lent, mais tolère la poussière. L’aspiration analyse l’air en continu et alerte dès les premières particules." },
       { title: "Comment un agent éteint", text: "L’eau refroidit. Le CO2 et les gaz inertes font baisser l’oxygène. La poudre et les agents halogénés cassent surtout la réaction, ou absorbent la chaleur. Une poudre éteint bien, mais elle corrode et encrasse l’électronique : le remède peut coûter plus que le feu." },
       { title: "Tous les gaz ne se valent pas pour nous", text: "Le CO2 éteint vers 34 % du volume, et cette concentration tue. Les gaz inertes (IG-541, argon, azote) laissent en général 12 % d’oxygène environ : on a le temps de sortir. Les agents dits propres (HFC-227ea, FK-5-1-12) s’emploient sous leur seuil de danger. Dans tous les cas, on évacue d’abord." },
@@ -324,6 +337,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "poste-serveur-calcul": {
     points: [
+      { title: "Attribuer la protection de chaque environnement", text: "Repérez qui administre les postes d’exécution, qui voit les données temporaires et comment une tâche interrompue est reprise. Dans une grappe partagée, vérifiez aussi l’isolation des travaux et des files." },
       { title: "Ce que le poste garde sans le dire", text: "Un cache de navigateur, des fichiers temporaires, un export oublié, un jeton de session, parfois une clé rangée dans un programme installé. Un poste volé ou réparé les emporte. On chiffre le disque, on limite la durée des sessions et l’on ne place dans une application aucun secret commun à tous ses utilisateurs." },
       { title: "Un serveur, un rôle", text: "Le guide SP 800-123 du NIST demande de retirer ce qui ne sert pas, de fermer les services inutiles et de séparer les fonctions. Un serveur qui fait le courriel, le web et la base donne les trois à celui qui entre par le plus faible. On part d’une configuration connue, puis on corrige et l’on relit les journaux." },
       { title: "Quatre zones pour une grappe", text: "Le NIST (SP 800-223, février 2024) décrit une grappe en quatre zones : l’accès, où l’on se connecte ; la gestion, réservée aux administrateurs ; le calcul ; le stockage. On n’entre que par l’accès. Un nœud de calcul ne parle pas à Internet, et la gestion ne se joint pas depuis un travail d’utilisateur." },

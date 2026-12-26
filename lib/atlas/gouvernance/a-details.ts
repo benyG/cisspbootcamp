@@ -8,50 +8,52 @@ const PCI = { name: "PCI SSC, la norme PCI DSS", url: "https://www.pcisecurityst
 export const DETAILS: Record<string, Details> = {
   ethique: {
     points: [
-      { title: "L’ordre compte à l’examen", text: "On enseigne depuis longtemps que l’ordre des quatre canons tranche les conflits. La page actuelle d’ISC2 ne le répète pas et rappelle que ces phrases, très générales, ne remplacent pas le jugement. Retenez l’ordre, et raisonnez sur le cas." },
-      { title: "Qui peut se plaindre, et de quoi", text: "La plainte est écrite, faite sous serment, par quelqu’un qui s’estime lésé. Pour les canons 1 et 2 : toute personne. Pour le 3 : le client ou l’employeur. Pour le 4 : un professionnel certifié ou agréé, lui-même tenu par un code. La sanction peut aller jusqu’au retrait du titre. Et un membre qui voit un manquement est tenu de le signaler." },
-      { title: "Trois devoirs à ne pas confondre", text: "La loi fixe un minimum et peut punir. Le code de l’organisation est une règle interne : cadeaux, conflits d’intérêts, usage du matériel. Le code de la profession suit la personne d’un employeur à l’autre. Un acte légal peut rester contraire à l’éthique." },
-      { title: "L’IA a aussi son éthique", text: "Le programme nomme l’éthique de l’IA à côté du code d’ISC2. Les questions tournent autour de l’équité des résultats, de l’explication donnée aux personnes, de la responsabilité et d’une supervision humaine réelle, capable d’arrêter le système." },
-      { title: "Volontaire au fédéral, obligatoire par endroits", text: "Aux États-Unis, le cadre du NIST pour l’IA (AI RMF) est volontaire. Des États légifèrent : au Colorado, une loi qui prend effet le 1er janvier 2027 demande de la transparence sur les décisions automatisées. Au Québec, la Loi 25 oblige à informer la personne d’une décision entièrement automatisée, et lui permet de présenter ses observations." },
+      { title: "Comment raisonner avec les quatre canons", text: "Un canon est un principe de conduite professionnelle. À l’examen, retenez l’ordre des quatre canons et commencez par identifier les devoirs en conflit. Dans un cas réel, vérifiez aussi la gravité et l’urgence du préjudice, vos obligations légales et les voies de signalement autorisées. ISC2 rappelle que ses canons demandent du jugement dans leur application." },
+      { title: "Qui peut déposer une plainte ?", text: "Le canon invoqué détermine qui peut porter plainte. Pour les deux premiers, toute personne qui s’estime lésée peut le faire. Pour le troisième, c’est le client ou l’employeur. Pour le quatrième, c’est un autre professionnel certifié ou agréé et tenu par un code d’éthique." },
+      { title: "Comment ISC2 traite le signalement", text: "La plainte est écrite et faite sous serment. Elle indique le canon invoqué et les éléments qui étayent le constat. ISC2 demande à ses membres de suivre cette procédure s’ils constatent un manquement chez un autre membre. La sanction peut aller jusqu’au retrait de la certification." },
+      { title: "Le droit, le règlement interne et la déontologie", text: "Pour analyser une décision, posez trois questions. Que demande la loi applicable ? Quelles obligations l’organisation a-t-elle fixées, par exemple sur les cadeaux ou les conflits d’intérêts ? Que demande le code professionnel à la personne certifiée ? Un cadeau peut être légal et tout de même compromettre l’indépendance d’une évaluation." },
+      { title: "Faire fonctionner la supervision humaine d’une IA", text: "Commencez par définir l’erreur qui causerait le plus de tort. Pour un outil de tri, ce peut être une demande urgente classée comme ordinaire. Mesurez la fréquence de cette erreur, comparez les résultats entre groupes et donnez à la personne chargée du contrôle les moyens de revoir les cas, de corriger le résultat et de suspendre le système." },
+      { title: "Reconnaître un cadre volontaire et une obligation légale", text: "L’AI RMF du NIST propose une méthode volontaire de gestion des risques. Pour connaître vos obligations, vérifiez le territoire, le secteur et le type de décision. Au Québec, la Loi 25 prévoit d’informer la personne quand une décision la concernant repose exclusivement sur un traitement automatisé. Elle peut présenter ses observations à une personne en mesure de réviser la décision." },
     ],
     specimen: { title: "La fiche d’un outil d’IA, avant l’accord du comité", lines: [
-      { code: "usage: tri des demandes urgentes, aide à la lecture", note: "Le but, en clair. L’outil propose un ordre. Il n’accorde et ne ferme aucun droit." },
-      { code: "owner: Awa, médecin-conseil", note: "Une personne du métier répond de l’outil. « L’algorithme a décidé » n’est pas une réponse." },
-      { code: "tested_on: 4 200 dossiers, résultats par âge et par région", note: "L’équité se mesure groupe par groupe. Une bonne moyenne peut cacher un groupe mal servi." },
-      { code: "human_review: 100 % des demandes classées non urgentes", note: "La supervision porte sur l’erreur la plus grave : un cas urgent laissé de côté." },
-      { code: "notice: \"Un outil automatique aide à classer votre demande\"", note: "La transparence : la personne sait qu’une machine intervient." },
-      { code: "stop_rule: suspendu si écart > 5 points entre deux groupes", note: "Un seuil écrit d’avance. Le jour venu, personne n’a à négocier l’arrêt." },
+      { code: "usage: tri des demandes urgentes, aide à la lecture", note: "Cette ligne délimite l’usage autorisé. L’outil propose un ordre de traitement et la décision sur le dossier reste humaine." },
+      { code: "owner: Awa, médecin-conseil", note: "Le comité sait à qui demander des comptes sur les résultats et qui doit organiser la revue en cas d’alerte." },
+      { code: "tested_on: 4 200 dossiers, résultats par âge et par région", note: "Comparez le taux d’erreurs par groupe. Une moyenne globale favorable peut masquer beaucoup de dossiers urgents mal classés dans une région peu représentée." },
+      { code: "human_review: 100 % des demandes classées non urgentes", note: "La relecture cible le risque de faux négatif. Un dossier réellement urgent peut attendre si l’équipe se fie au classement automatique." },
+      { code: "notice: \"Un outil automatique aide à classer votre demande\"", note: "La notice précise à quel moment un traitement automatique intervient. Il faut aussi donner un moyen de demander une revue lorsque la situation le requiert." },
+      { code: "stop_rule: suspendu si écart > 5 points entre deux groupes", note: "Le seuil est un exemple de règle de suspension. Pour pouvoir l’appliquer, le comité doit préciser quel taux comparer, sur quelle période et avec assez de dossiers dans chaque groupe." },
     ] },
     further: [
-      { name: "ISC2, Code of Ethics", url: "https://www.isc2.org/ethics", why: "Le texte d’origine, le préambule et la procédure de plainte." },
-      { name: "Centre canadien pour la cybersécurité, l’IA générative", url: "https://www.cyber.gc.ca/fr/orientation/lintelligence-artificielle-generative-itsap00041", why: "Les risques et les bonnes habitudes, en français et en peu de pages." },
-      { name: "NIST, AI Risk Management Framework", url: "https://www.nist.gov/itl/ai-risk-management-framework", why: "Une méthode pour traiter les risques de l’IA, au-delà de la technique." },
+      { name: "ISC2, Code of Ethics", url: "https://www.isc2.org/ethics", why: "Lisez les quatre canons et consultez la procédure pour savoir qui peut les invoquer dans une plainte." },
+      { name: "Centre canadien pour la cybersécurité, l’IA générative", url: "https://www.cyber.gc.ca/fr/orientation/lintelligence-artificielle-generative-itsap00041", why: "Retrouvez en français des exemples de risques et de précautions propres à l’IA générative." },
+      { name: "NIST, AI Risk Management Framework", url: "https://www.nist.gov/itl/ai-risk-management-framework", why: "Voyez comment répartir les responsabilités et intégrer la mesure du risque tout au long de la vie d’un système d’IA." },
     ],
   },
   triade: {
     points: [
-      { title: "Intégrité : deux sens", text: "Intégrité des données : personne ne les a changées sans droit. Intégrité du système : il fait ce qu’il doit, sans manipulation. Une empreinte seule repère une erreur de copie. Face à un attaquant, il faut un MAC ou une signature, car il recalculerait l’empreinte." },
-      { title: "Authenticité sans non-répudiation", text: "Un code d’authentification (HMAC) prouve à Idriss que le message vient de Lina, car ils partagent une clé. Mais il ne le prouve pas à un juge : Idriss aurait pu le fabriquer. La signature numérique lève ce doute, si la clé privée est restée chez une seule personne." },
-      { title: "La disponibilité se chiffre", text: "Un engagement de 99,9 % autorise environ 8 h 46 d’arrêt par an. À 99,99 %, il reste 53 minutes. Chaque « 9 » de plus coûte cher : c’est au métier de dire ce dont il a besoin." },
-      { title: "La vie avant la triade", text: "Dans un système industriel ou médical, la sûreté des personnes passe devant. La disponibilité vient souvent ensuite, puis l’intégrité, puis la confidentialité. Appliquer l’ordre des bureaux à un automate peut être dangereux." },
-      { title: "Un incident, plusieurs piliers", text: "Un rançongiciel bloque les fichiers : disponibilité. S’il les copie avant, la confidentialité tombe aussi. Et après restauration, il faut vérifier que rien n’a été modifié. Dites toujours quel effet vous traitez, car la parade n’est pas la même." },
+      { title: "Vérifier l’intégrité de la donnée ou du système", text: "Pour une donnée, vérifiez qu’elle est complète et que seules les modifications autorisées ont été apportées. Pour un système, vérifiez aussi que le logiciel et sa configuration lui permettent de fonctionner comme prévu. Une empreinte sert à comparer un fichier à une référence fiable. Un code d’authentification de message (MAC) ou une signature permet d’authentifier le contenu." },
+      { title: "Établir l’origine d’un message et conserver une preuve", text: "Avec un HMAC, le destinataire vérifie le message à l’aide d’une clé secrète partagée. Les deux détenteurs de la clé peuvent produire un HMAC valide. Une signature numérique, elle, se vérifie avec une clé publique. Sa valeur comme preuve dépend notamment du lien entre cette clé et l’identité du signataire, de la protection de la clé privée et de la conservation du document signé." },
+      { title: "Traduire un objectif de disponibilité en temps d’arrêt", text: "Sur une année de 365 jours, un objectif de 99,9 % laisse environ 8 h 46 d’indisponibilité. À 99,99 %, il reste environ 53 minutes. Avant de comparer deux engagements, vérifiez la fenêtre de mesure, ce qui compte comme indisponibilité et les éventuelles exclusions, comme une maintenance planifiée." },
+      { title: "Prioriser les garanties selon les conséquences", text: "Dans un système médical ou industriel, commencez par la sûreté des personnes. Arrêter un appareil peut parfois éviter un dommage. Si l’appareil maintient une fonction vitale, interrompre son service peut au contraire créer le danger. L’analyse des conséquences aide à fixer les priorités de disponibilité, d’intégrité et de confidentialité pour ce système." },
+      { title: "Un incident peut demander plusieurs contrôles", text: "Après un rançongiciel, testez que les fichiers restaurés s’ouvrent et que le service fonctionne. Vérifiez aussi la fiabilité des données restaurées et recherchez séparément les indices d’une sortie de données. Ces trois vérifications portent respectivement sur la disponibilité, l’intégrité et la confidentialité." },
     ],
     specimen: { title: "Classer un système, dans la notation du NIST (FIPS 199)", lines: [
-      { code: "SC remboursements = {(confidentiality, MODERATE), …", note: "SC : security category. On juge chaque pilier à part. Ici, une fuite aurait un effet sérieux." },
-      { code: "… (integrity, HIGH), …", note: "Un montant faussé toucherait des milliers de personnes : effet grave. C’est le pilier le plus exigeant ici." },
-      { code: "… (availability, LOW)}", note: "Un jour de retard gêne, sans plus. Un avis du métier, pas de l’informatique." },
-      { code: "Impact du système = HIGH", note: "FIPS 200 résume le système par la valeur la plus haute des trois piliers : c’est le high water mark." },
-      { code: "baseline = SP 800-53B, HIGH", note: "Cette note choisit la liste de mesures de départ. On l’adapte ensuite, avec une justification." },
+      { code: "SC remboursements = {(confidentiality, MODERATE), …", note: "SC signifie security category, ou catégorie de sécurité. Le premier niveau décrit l’effet d’une divulgation. Dans cet exemple, cet effet serait sérieux." },
+      { code: "… (integrity, HIGH), …", note: "Pour l’intégrité, évaluez ce qui arriverait si les données étaient modifiées sans autorisation. Des remboursements erronés à grande échelle auraient ici un effet grave." },
+      { code: "… (availability, LOW)}", note: "Le niveau est faible si l’interruption n’a qu’un effet limité dans les conditions étudiées. Il faut examiner la durée et le moment de l’arrêt avec les personnes qui dépendent du service." },
+      { code: "Impact du système = HIGH", note: "Pour le niveau d’impact global, FIPS 200 retient le plus haut des trois niveaux. Ici, c’est l’impact élevé associé à l’intégrité." },
+      { code: "baseline = SP 800-53B, HIGH", note: "Ce niveau oriente la sélection d’un ensemble initial de mesures. L’équipe peut ensuite adapter cet ensemble au système et documenter la justification des ajustements." },
     ] },
     further: [
-      { name: "NIST FIPS 199", url: "https://csrc.nist.gov/pubs/fips/199/final", why: "Confidentialité, intégrité, disponibilité, et les trois niveaux d’impact." },
-      { name: "NIST, définition de la non-répudiation", url: "https://csrc.nist.gov/glossary/term/non_repudiation", why: "Les définitions officielles, avec leur source." },
-      { name: "HIPAA, 45 CFR 164.306", url: "https://www.law.cornell.edu/cfr/text/45/164.306", why: "La règle américaine sur la sécurité des données de santé reprend les trois mots de la triade." },
+      { name: "NIST FIPS 199", url: "https://csrc.nist.gov/pubs/fips/199/final", why: "Retrouvez les critères qui permettent de qualifier un impact de faible, modéré ou élevé pour chacun des trois objectifs de sécurité." },
+      { name: "NIST, définition de la non-répudiation", url: "https://csrc.nist.gov/glossary/term/non_repudiation", why: "Comparez les définitions selon le type de preuve qu’il faut pouvoir produire." },
+      { name: "HIPAA, 45 CFR 164.306", url: "https://www.law.cornell.edu/cfr/text/45/164.306", why: "Voyez comment la règle américaine applique les trois objectifs de la triade aux données de santé électroniques." },
     ],
   },
   "alignement-metier": {
     points: [
-      { title: "Trois plans, trois horizons", text: "À l’examen : le plan stratégique regarde environ cinq ans, le plan tactique environ un an, le plan opérationnel quelques semaines ou quelques mois. Le premier fixe la direction, le dernier dit qui fait quoi. Les durées varient selon les maisons, l’ordre non." },
+      { title: "Relier la mesure au résultat attendu", text: "Si l’objectif est de traiter les demandes en ligne, mesurez par exemple les interruptions du parcours et leur durée. Un volume de logiciels installés renseigne sur le déploiement. La durée d’interruption renseigne sur le service que la direction veut tenir." },
+      { title: "Trois plans, trois horizons", text: "À l’examen, retenez le plan stratégique regarde environ cinq ans, le plan tactique environ un an, le plan opérationnel quelques semaines ou quelques mois. Le premier fixe la direction, le dernier dit qui fait quoi. Les durées varient selon les maisons, l’ordre non." },
       { title: "Acheter une société, c’est acheter ses failles", text: "Avant la signature : audit, incidents passés, contrats, licences, données détenues. Après : on ne relie pas les deux réseaux le premier jour. Un accès limité et surveillé d’abord, une intégration ensuite." },
       { title: "Vendre une activité est aussi risqué", text: "Lors d’une cession (divestiture), des accès, des copies et des secrets restent des deux côtés. On trie les données, on coupe les comptes à une date convenue, et un contrat de transition encadre les services encore partagés." },
       { title: "À qui rend compte le responsable de la sécurité ?", text: "S’il dépend du directeur informatique, ses alertes peuvent céder devant un délai de livraison. L’examen préfère un rattachement haut placé et indépendant de ceux qu’il contrôle. Dans les faits, un accès direct et régulier à la direction compte davantage que la case sur le schéma." },
@@ -73,6 +75,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "responsabilite-direction": {
     points: [
+      { title: "De la connaissance du risque à la preuve d’action", text: "Un rapport d’audit daté établit que le risque a été porté à votre attention. Pour démontrer le devoir de protection, suivez la décision qui en découle jusqu’au ticket, au correctif et au test qui confirme son efficacité." },
       { title: "Un devoir écrit dans plusieurs lois", text: "SOX oblige le directeur général et le directeur financier d’une société cotée à certifier eux-mêmes les comptes, et à répondre des contrôles internes. HIPAA demande de désigner un responsable de la sécurité. Au Canada, la loi fédérale sur les sociétés par actions attend des administrateurs le soin et la diligence d’une personne prudente." },
       { title: "Responsable ou redevable", text: "Responsible : celui qui fait. Accountable : celui qui en répond. Dans un tableau RACI, plusieurs personnes peuvent faire, mais une seule en répond pour chaque tâche. Deux noms dans cette case, et chacun compte sur l’autre." },
       { title: "Qui porte quoi", text: "La direction fixe le cap, donne les moyens et répond du résultat. Le responsable de la sécurité (CISO) bâtit le programme, conseille et rend compte. Le propriétaire d’un actif (owner), côté métier, le classe et décide des accès. Le dépositaire (custodian), souvent l’informatique, applique et sauvegarde. L’utilisateur suit les règles. L’auditeur vérifie sans gérer ce qu’il contrôle." },
@@ -96,6 +99,7 @@ export const DETAILS: Record<string, Details> = {
   },
   referentiels: {
     points: [
+      { title: "Faire correspondre exigences et preuves", text: "Avant de réutiliser un même contrôle dans deux référentiels, comparez son objectif, son périmètre et les preuves attendues. Une sauvegarde peut contribuer à plusieurs exigences. Sa simple existence laisse toutefois ouverte la question de la restauration." },
       { title: "ISO 27001 : la gestion se certifie", text: "Les exigences portent sur le système de gestion : contexte, risques, audit interne, revue de direction, amélioration. L’annexe A de l’édition 2022 liste 93 mesures en 4 thèmes. La déclaration d’applicabilité (SoA) dit lesquelles sont retenues ou écartées, et pourquoi." },
       { title: "CSF 2.0 : profils et niveaux", text: "La version de 2024 ajoute « Gouverner » aux cinq fonctions d’origine. Un profil décrit l’état actuel ou visé. Les niveaux (tiers), de 1 partiel à 4 adaptatif, qualifient la rigueur de la gestion du risque. Le NIST ne les présente pas comme une échelle de maturité à gravir à tout prix." },
       { title: "SP 800-53 : un catalogue, pas une liste à cocher", text: "La révision 5 compte 20 familles et reçoit des mises à jour mineures, comme la 5.2.0 d’août 2025. SP 800-53B propose trois listes de départ, selon l’impact : faible, modéré, élevé. SP 800-53A explique comment vérifier chaque mesure." },
@@ -118,6 +122,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "familles-droit": {
     points: [
+      { title: "Lire le mandat et le résultat attendu", text: "Un régulateur peut examiner un défaut de conformité sans attendre qu’un client demande réparation. Dans un litige contractuel, commencez par identifier l’engagement applicable et les preuves permettant de dire s’il a été tenu." },
       { title: "L’ordinateur : cible, arme ou témoin", text: "Il peut être la cible (intrusion, déni de service), l’outil (escroquerie, chantage) ou un simple témoin qui garde des traces. La distinction aide à choisir l’enquête et les preuves à saisir." },
       { title: "Quelle loi pour quel acte", text: "CFAA : entrer sans autorisation, ou au-delà de celle que l’on a. ECPA : intercepter une communication. EEA : voler un secret d’affaires. Au Canada, le Code criminel punit l’utilisation non autorisée d’un ordinateur (article 342.1) et le méfait sur des données (article 430). L’attaquant étant souvent à l’étranger, la coopération entre pays décide du résultat." },
       { title: "Trois niveaux de preuve", text: "Pénal : au-delà de tout doute raisonnable. Civil, le plus souvent : la prépondérance, donc plus de 50 %. Entre les deux, une preuve claire et convaincante (clear and convincing), demandée dans certaines affaires civiles comme la fraude. Plus la sanction est lourde, plus on exige." },
@@ -141,6 +146,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "propriete-intellectuelle": {
     points: [
+      { title: "Identifier précisément ce qui est protégé", text: "Une application peut réunir plusieurs objets juridiques. Le texte de son code relève du droit d’auteur, son nom peut être une marque, et une méthode non publiée peut relever du secret d’affaires si elle est protégée. Examinez chaque élément séparément." },
       { title: "Ce qui fait un secret d’affaires", text: "Deux conditions dans la loi fédérale : le détenteur prend des mesures raisonnables pour garder le secret, et l’information tire sa valeur de ce secret. Le voler est un crime depuis l’Economic Espionage Act (EEA, 1996). Depuis le Defend Trade Secrets Act (DTSA, 2016), l’entreprise peut aussi agir elle-même au civil, au niveau fédéral." },
       { title: "Un secret ne protège pas contre tout", text: "Un concurrent qui trouve la même idée seul, ou qui démonte un produit acheté légalement, n’a en principe rien volé. Un brevet, lui, bloquerait en principe aussi l’inventeur indépendant. C’est le prix de la discrétion." },
       { title: "À qui appartient le code ?", text: "Ce qu’un employé écrit dans le cadre de son travail est à l’employeur (work made for hire) : 95 ans après publication ou 120 ans après création, au plus court. Au Canada aussi, l’employeur en est le premier titulaire, sauf entente contraire. Un prestataire garde en général ses droits tant qu’il ne les cède pas par écrit : la facture payée ne suffit pas." },
@@ -164,6 +170,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "vie-privee": {
     points: [
+      { title: "Suivre une demande d’accès", text: "Identifiez d’abord le régime applicable et vérifiez l’identité du demandeur. Localisez ensuite les données dont la communication est prévue, y compris chez les prestataires concernés. Conservez une trace de la demande, des recherches et du canal utilisé pour répondre." },
       { title: "Aux États-Unis, une loi par secteur", text: "Santé : HIPAA. Finance : GLBA. Dossiers scolaires : FERPA. Enfants de moins de 13 ans, en ligne : COPPA. Un État peut ajouter la sienne : en Californie, la CCPA permet de savoir, corriger, effacer, et s’opposer à la vente ou au partage de ses données. PCI DSS n’est pas dans la liste : c’est un contrat." },
       { title: "HIPAA : qui, et quoi", text: "Qui : les assureurs santé, la plupart des soignants, les organismes qui traitent leurs échanges (clearinghouses), et leurs associés d’affaires. Quoi : l’information de santé qui permet de reconnaître la personne (PHI). Trois règles : Privacy pour les usages, Security pour les données électroniques, Breach Notification pour les fuites." },
       { title: "Le strict nécessaire", text: "HIPAA demande de s’en tenir au minimum nécessaire au but (minimum necessary). Le comptable voit le montant, pas le diagnostic. Deux exceptions à retenir : les soins, où le soignant peut avoir besoin de tout, et la personne elle-même, quand elle demande son dossier." },
@@ -188,6 +195,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "notification-violation": {
     points: [
+      { title: "Tenir un registre des décisions", text: "Datez la découverte, consignez les catégories de données et recensez les personnes concernées. Pour chaque notification, notez le texte applicable, son point de départ, le destinataire et la preuve d’envoi. Le calendrier peut évoluer lorsque le périmètre est précisé." },
       { title: "Présumée violation", text: "Un accès ou un usage non permis est présumé être une violation. C’est à la mutuelle de montrer que le risque est faible, avec quatre questions : quelles données, qui les a eues, ont-elles été prises ou vues, qu’a-t-on pu limiter ? Un rançongiciel qui chiffre des dossiers de santé entre en principe dans ce cas." },
       { title: "Quand la montre démarre", text: "Le jour où un membre du personnel l’apprend, ou l’aurait appris avec une attention raisonnable : fermer les yeux ne retarde rien. Un associé d’affaires a lui aussi 60 jours au plus pour prévenir la mutuelle, et son contrat fixe souvent bien moins. On compte en jours calendaires, week-ends compris." },
       { title: "Moins de 500, ou 500 et plus", text: "Dès 500 personnes, le HHS est prévenu en même temps qu’elles. En dessous, on tient un registre et l’on déclare le tout au plus tard 60 jours après la fin de l’année. Le seuil ne change rien pour les personnes : même une seule doit être prévenue." },
@@ -211,6 +219,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "types-enquetes": {
     points: [
+      { title: "Préserver les éléments dès l’ouverture", text: "Même si le mandat évolue, gardez une copie de référence, documentez sa provenance et tracez les transferts. On peut élargir ou transmettre une enquête plus tard. Il est beaucoup plus difficile de retrouver des traces modifiées entre-temps." },
       { title: "Une panne aussi s’enquête", text: "L’enquête administrative cherche souvent une cause : pourquoi le serveur est-il tombé ? La preuve n’a pas à convaincre un juge, il faut surtout aller vite et corriger. On passe à un régime plus strict dès qu’une faute ou une infraction apparaît." },
       { title: "Civil : figer avant de fournir", text: "Dès qu’un procès est prévisible, on suspend les suppressions automatiques sur les données concernées : c’est le legal hold. Vient ensuite la recherche et la remise des documents (eDiscovery). Une purge qui continue de tourner peut coûter cher : devant un tribunal fédéral, la règle 37(e) permet au juge de prendre des mesures contre la partie qui a perdu ces données." },
       { title: "Police et entreprise : deux régimes", text: "Aux États-Unis, le quatrième amendement impose en général un mandat à la police, sauf consentement ou urgence. Un employeur qui agit sur son propre matériel, après avoir prévenu, a plus de latitude. S’il fouille à la demande de la police, il devient son agent, et les mêmes règles le lient." },
@@ -234,6 +243,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "hierarchie-documents": {
     points: [
+      { title: "Repérer le degré d’obligation", text: "Demandez qui approuve le document, qui doit le suivre et qui peut accorder une exception. Un guide peut proposer plusieurs réglages. Une norme fixe les critères à respecter, et une procédure explique les étapes pour y parvenir." },
       { title: "Trois portées, trois natures", text: "Une politique peut couvrir toute l’organisation, un sujet (messagerie, télétravail) ou un seul système. Les manuels distinguent aussi la politique réglementaire, imposée par une loi, la politique consultative, qui dit les conduites attendues et leurs suites, et la politique informative." },
       { title: "« Doit », « devrait », « peut »", text: "La RFC 2119 fixe ces mots dans les textes techniques. MUST : obligatoire. SHOULD : on s’en écarte avec une bonne raison, pesée. MAY : au choix. Dans une norme interne, choisissez un mot et gardez-le. « Il convient de » laisse place à la dispute." },
       { title: "Une référence s’adapte", text: "Une baseline externe, comme celles du CIS ou du NIST, se règle en deux temps : retirer ce qui ne concerne pas votre système (scoping), puis ajuster le reste (tailoring). Chaque écart est écrit. Sinon, personne ne sait plus si c’était un choix ou un oubli." },
@@ -257,6 +267,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "ecosysteme-risque": {
     points: [
+      { title: "Écrire un scénario vérifiable", text: "Nommez l’actif, l’événement et le dommage dans la même phrase. Précisez ensuite la faiblesse et les contrôles existants. Cette formulation permet à un autre responsable de vérifier si vous parlez du même risque et de discuter vos hypothèses." },
       { title: "Agent, menace, vecteur : trois mots", text: "L’agent est qui, ou quoi : une personne, un groupe, une panne, un orage. La menace est ce qui pourrait arriver. Le vecteur est le chemin emprunté, comme un courriel. SP 800-30 parle de source de menace et d’événement de menace, et range les sources en quatre familles : hostile, accidentelle, structurelle, environnementale." },
       { title: "Deux formules, deux questions", text: "« Menace × vulnérabilité » dit pourquoi un risque existe : sans l’une des deux, il disparaît. « Impact × vraisemblance » dit combien il pèse. Le signe × se lit « et », pas comme une opération exacte. L’examen emploie les deux, et ajoute parfois la valeur de l’actif." },
       { title: "Risque total, écart de contrôle, risque résiduel", text: "Le risque total, ou inhérent, se juge sans protection. Ce que les contrôles enlèvent s’appelle l’écart de contrôle (controls gap). Risque total − écart de contrôle = risque résiduel. C’est ce reste, et lui seul, que la direction compare à sa tolérance." },
@@ -282,6 +293,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "deux-ecoles-risque": {
     points: [
+      { title: "Choisir le niveau de précision utile", text: "Une qualification par niveaux suffit souvent pour décider quels risques analyser d’abord. Une estimation monétaire devient utile au moment de comparer plusieurs investissements. Dans les deux cas, notez la période, les hypothèses et les éléments qui justifieraient de revoir le résultat." },
       { title: "Une troisième voie, entre les deux", text: "NIST SP 800-30 décrit aussi l’approche semi-quantitative : des niveaux, mais avec des nombres derrière, par exemple 0 à 100. On garde la rapidité, et deux « élevé » peuvent enfin se comparer. Ces nombres restent des repères, pas des dollars." },
       { title: "Écrire l’échelle avant de noter", text: "« Élevé » ne veut rien dire seul. Pour la vraisemblance, donnez une fréquence : une fois en un à cinq ans. Pour l’impact, un fait : plus de quatre heures d’arrêt. Sinon, chacun note avec sa propre échelle, et les discussions portent sur les mots." },
       { title: "La grille est une décision", text: "Déplacer un seuil change la couleur de dizaines de risques, sans rien changer au danger. La direction fixe donc la grille d’avance, selon son appétence, et la même pour tous. La régler après avoir vu les notes revient à choisir le résultat." },
@@ -306,6 +318,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "analyse-risques": {
     points: [
+      { title: "Séparer estimation et décision", text: "Estimez la vraisemblance et la conséquence d’abord, puis comparez le résultat au seuil de décision choisi. Conservez les deux valeurs dans le registre. Deux risques de même note peuvent demander des traitements différents si leurs conséquences et délais diffèrent." },
       { title: "Des chiffres qui n’en sont pas", text: "Dans une matrice 5 × 5, « 4 » n’est pas le double de « 2 » : ce sont des rangs. Multiplier les notes aide à classer, sans donner une mesure. Deux risques notés 5 (rare et catastrophique, fréquent et bénin) appellent des réponses très différentes." },
       { title: "La carte du NIST penche", text: "SP 800-30 croise vraisemblance et impact sans multiplier. Un événement très probable à impact très faible reste « très faible ». Un événement très improbable à impact très élevé reste « faible ». La case est un choix de gouvernance : chaque organisation doit écrire la sienne." },
       { title: "Brut, puis net", text: "Le risque inhérent se juge sans les mesures, le risque résiduel avec elles. L’écart montre ce que valent vos mesures. Le noter permet de repérer une protection dont tout dépend, et qu’il faut surveiller de près." },
@@ -328,6 +341,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "calcul-pertes": {
     points: [
+      { title: "Vérifier les unités avant de comparer", text: "Une perte de 80 000 dollars par événement et une fréquence annuelle de 0,5 donnent 40 000 dollars par an. Pour décider d’un investissement, comparez son coût annuel à la perte qu’il permet réellement d’éviter, en gardant la part de risque qui reste." },
       { title: "Que vaut un actif ?", text: "Pas seulement son prix d’achat. On ajoute le remplacement, les données à refaire, l’activité perdue, les pénalités. Pour un serveur à 5 000 $ qui porte la paie, le matériel est la plus petite ligne. C’est le métier qui donne le chiffre." },
       { title: "EF peut dépasser l’intuition", text: "Le facteur d’exposition est la part de valeur perdue lors d’un incident. Un incendie peut détruire 60 % d’un bâtiment, un vol de portable 100 % de ce portable. Une mesure peut réduire EF (un extincteur), ARO (une serrure), ou les deux." },
       { title: "Même ALE, deux mondes", text: "1 000 $ perdus cent fois par an, ou 10 millions une fois par siècle : l’ALE est de 100 000 $ dans les deux cas. Le premier s’absorbe, le second peut fermer la maison. L’ALE est une moyenne ; elle ne dit rien de la pire année." },
@@ -349,6 +363,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "reponse-risque": {
     points: [
+      { title: "Documenter le risque résiduel", text: "Après la mise en place d’une mesure, estimez à nouveau le risque avec ses hypothèses. Si l’organisation en accepte une partie, notez le responsable, les conditions et le prochain point de revue. Un changement important peut rouvrir la décision." },
       { title: "Trois mots que l’on mélange", text: "Capacité : ce que l’organisation peut perdre sans disparaître. Appétence : ce qu’elle veut bien risquer pour atteindre ses buts. Tolérance : l’écart admis, sujet par sujet, et mesurable. Exemple : « aucune fuite de données de santé », puis « arrêt de 4 h par an au plus »." },
       { title: "Une formule à connaître", text: "Risque total = menaces × vulnérabilités × valeur de l’actif. Risque résiduel = risque total − ce que les contrôles couvrent. Ce ne sont pas de vrais calculs, mais des phrases. Le résiduel n’est jamais nul tant que l’activité continue." },
       { title: "Une assurance pose ses conditions", text: "Double authentification, sauvegardes testées, correctifs : la réponse au questionnaire engage. Une déclaration inexacte peut faire tomber la garantie. Lisez les exclusions, la franchise, le plafond, et les prestataires que l’assureur impose en cas de crise." },
@@ -371,6 +386,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "types-controles": {
     points: [
+      { title: "Classer le même dispositif selon la situation", text: "Un contrôle se décrit par sa mise en œuvre et par l’effet recherché. Une serrure électronique est un moyen technique. Refuser une entrée en fait un contrôle préventif dans ce scénario. Le journal créé à l’ouverture peut soutenir un contrôle de détection ensuite." },
       { title: "Le but, pas l’objet", text: "Un chien de garde dissuade s’il se voit, empêche s’il barre la route, détecte s’il aboie. L’examen donne un indice dans la phrase : « pour décourager », « pour repérer », « pour rétablir ». C’est cet indice qui décide, pas le matériel." },
       { title: "IDS et IPS, à un fil près", text: "L’IDS regarde une copie du trafic et alerte : détectif. L’IPS est sur le passage et bloque : préventif. Un IDS qui fait ajouter une règle au pare-feu devient en partie correctif. Le même logiciel peut jouer les deux rôles selon son branchement." },
       { title: "D’autres découpages", text: "HIPAA range ses mesures en trois natures, comme l’examen : administratives, physiques, techniques. Pour le moment, ISO 27002 (2022) ne retient que préventif, détectif et correctif. Les sept fonctions de l’examen sont plus fines. La récupération y rejoint souvent le correctif : corriger arrête le problème, récupérer ramène le service à la normale." },
@@ -393,6 +409,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "cadres-risque": {
     points: [
+      { title: "Reprendre la décision après un changement", text: "Lorsque le périmètre, les composants ou les données changent, repérez les contrôles et les preuves qui sont affectés. Actualisez l’évaluation de ces éléments et déterminez, selon les règles d’autorisation, si la décision initiale doit être réexaminée." },
       { title: "Ce que l’on signe à la sixième étape", text: "Le responsable (authorizing official) lit le plan de sécurité (SP 800-18 Rev. 2), le rapport d’évaluation et le plan d’action (POA&M). Il peut autoriser l’exploitation (ATO), autoriser l’usage d’un service déjà évalué ailleurs (ATU), autoriser des mesures communes à plusieurs systèmes, ou dire non." },
       { title: "De la photo au film", text: "Une autorisation était jadis revue tous les trois ans. Avec une surveillance continue solide, le NIST décrit une autorisation permanente (ongoing authorization) : la décision est revue au fil des mesures et des événements, pas seulement à une date." },
       { title: "ISO 31000 et ISO 27005", text: "ISO 31000 (édition 2018, révision en cours) donne principes, cadre et processus pour tout risque. On ne s’y certifie pas. ISO 27005 (2022) l’applique à la sécurité de l’information et sert souvent à remplir l’exigence de gestion du risque d’ISO 27001." },
@@ -416,6 +433,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "suivi-risque": {
     points: [
+      { title: "Fixer une action pour chaque seuil", text: "Un indicateur devient exploitable quand un seuil déclenche une action définie. Pour des postes trop longtemps sans correctif, écrivez la population mesurée, le délai toléré, la personne qui reçoit l’alerte et l’action qu’elle doit confirmer." },
       { title: "Avancé ou retardé", text: "Un indicateur avancé (leading) bouge avant l’incident : correctifs en retard, comptes sans second facteur. Un indicateur retardé (lagging) le constate : incidents, pertes. Un KRI utile est surtout avancé. Il a une source, une fréquence, un seuil et quelqu’un qui réagit." },
       { title: "La surveillance continue selon le NIST", text: "SP 800-137 suit six étapes : définir la stratégie, établir le programme, le mettre en œuvre, analyser et rendre compte, répondre, revoir. « Continue » ne veut pas dire « chaque seconde » : chaque contrôle est vérifié à un rythme qui convient au risque." },
       { title: "Des niveaux de maturité", text: "Le CMMI les numérote de 1 à 5 : initial, géré, défini, géré quantitativement, optimisé, avec un niveau 0 dans ses versions récentes. Pour le risque (RMM), les noms varient ; on lit souvent : improvisé, préliminaire, défini, intégré, optimisé. Le bon niveau n’est pas forcément le cinquième : il dépend de l’enjeu." },

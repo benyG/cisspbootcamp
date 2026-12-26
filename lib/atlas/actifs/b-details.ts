@@ -8,6 +8,7 @@ const CANADA_MEDIA = { name: "Centre canadien pour la cybersécurité, nettoyage
 export const DETAILS: Record<string, Details> = {
   conservation: {
     points: [
+      { title: "Distinguer durée et événement de départ", text: "Une durée de cinq ans ne donne pas une date de destruction à elle seule. Elle peut courir depuis la fin d’un contrat, la clôture d’un dossier ou une autre étape. Écrivez cette règle avec les exceptions et le contrôle du gel juridique." },
       { title: "Actif, puis inactif", text: "Un dossier actif sert tous les jours. Un dossier inactif ne sert plus, mais une règle ou un contrat demande de le garder : accès ponctuel et motivé, par des personnes habilitées, avec une séparation physique ou logique. Quelques documents ont une valeur durable et restent pour toujours. La plupart finissent au broyeur." },
       { title: "Des durées qui n’ont pas la même source", text: "HIPAA fait garder six ans les politiques de sécurité, pas les dossiers médicaux : pour eux, chaque État fixe sa durée. Une règle fédérale demande un an pour les dossiers d’embauche. Les papiers d’audit d’une société cotée se gardent sept ans, depuis la loi SOX. Un calendrier cite sa source à chaque ligne, sinon personne ne saura s’il peut la changer." },
       { title: "Le point de départ compte autant que la durée", text: "Six ans à partir de quoi ? Pour une politique HIPAA, du jour où elle cesse de s’appliquer, si ce jour vient après sa création. Un outil réglé sur la date de création efface trop tôt. Les suites d’archivage appellent cela une conservation déclenchée par un événement (event-based retention)." },
@@ -32,6 +33,7 @@ export const DETAILS: Record<string, Details> = {
 
   "fin-support": {
     points: [
+      { title: "Vérifier version et contrat", text: "La même famille de produits peut avoir plusieurs dates selon la version, la région ou le contrat. Conservez la référence de la page de support, le responsable de la mise à niveau et la mesure provisoire si le remplacement doit attendre." },
       { title: "Le vocabulaire varie d’un éditeur à l’autre", text: "À l’examen, EOL arrête la vente et EOS (ou EOSL) arrête les correctifs. Dans la vraie vie, beaucoup d’éditeurs écrivent « end of life » pour la fin des correctifs. Avant d’inscrire une date à l’inventaire, lisez la définition que donne la page de l’éditeur." },
       { title: "On peut parfois acheter du temps", text: "Windows Server 2016 sort du support étendu le 12 janvier 2027. Microsoft vend ensuite des mises à jour de sécurité, pour trois ans au plus. C’est un sursis pour finir une migration : pas de nouvelle fonction, et une facture qui rappelle l’échéance." },
       { title: "Quand un État fixe le délai", text: "En février 2026, la CISA a imposé aux agences civiles fédérales américaines de retirer de la bordure du réseau les équipements sans support, en dix-huit mois au plus. Pare-feu, routeurs et VPN sont visés : exposés à Internet, ils sont des cibles de choix." },
@@ -55,6 +57,7 @@ export const DETAILS: Record<string, Details> = {
 
   remanence: {
     points: [
+      { title: "Vérifier le procédé sur le type de support", text: "Les supports diffèrent dans la gestion de l’espace et des blocs. Choisissez une méthode d’assainissement adaptée au type exact de matériel et demandez la preuve de sa réussite avant réutilisation ou sortie du parc." },
       { title: "La place perdue en bout de bloc", text: "Un fichier de 5 Ko occupe deux blocs de 4 Ko. Les 3 Ko restants forment le slack space. Selon le système, une partie est remise à zéro, l’autre peut garder des morceaux de l’ancien fichier. Un enquêteur y cherche des preuves, un curieux aussi." },
       { title: "Pourquoi le SSD complique tout", text: "Une cellule de mémoire flash s’use. Le contrôleur répartit donc les écritures (wear leveling) et garde des blocs en réserve (overprovisioning). Quand le système « réécrit » un fichier, la nouvelle version va ailleurs. En 2011, une étude présentée à USENIX a montré que les outils visant un seul fichier échouaient sur SSD." },
       { title: "TRIM aide, mais ne prouve rien", text: "La commande TRIM signale au SSD les blocs devenus libres. Souvent, leur lecture ne rend ensuite que des zéros. Mais c’est le contrôleur qui choisit quand effacer la cellule. Utile contre un curieux, insuffisant pour signer un certificat." },
@@ -79,6 +82,7 @@ export const DETAILS: Record<string, Details> = {
 
   "effacement-support": {
     points: [
+      { title: "Documenter et vérifier l’assainissement", text: "Gardez le numéro du support, la méthode choisie, son résultat et la personne qui l’a vérifié. Si la procédure échoue ou si le résultat est incertain, prévoyez le traitement de repli avant de transférer le support." },
       { title: "Quand effacer la clé suffit", text: "L’effacement cryptographique suppose que rien de sensible n’ait été écrit en clair avant, que le chiffrement offre au moins 128 bits de sécurité, et que toutes les copies de la clé disparaissent, sauvegarde comprise. Activer le chiffrement la veille du départ ne règle pas le sort des anciennes données." },
       { title: "Une donnée à très longue vie", text: "Après un effacement cryptographique, le texte chiffré est encore sur le support. Si la donnée doit rester secrète des dizaines d’années, un progrès de calcul ou une faille d’algorithme peut le rouvrir. Dans ce cas, le NIST prévient que cette technique peut ne pas convenir." },
       { title: "Démagnétiser, sans se tromper de niveau", text: "L’appareil doit être assez puissant pour la coercivité du support, c’est-à-dire sa résistance au champ. Un disque dur récent en sort souvent inutilisable. Le NIST classe pourtant la démagnétisation en Purge, pas en Destroy. Mémoire flash et disques optiques n’y réagissent pas." },
@@ -104,6 +108,7 @@ export const DETAILS: Record<string, Details> = {
 
   "etats-donnees": {
     points: [
+      { title: "Examiner la transition vers le clair", text: "Une donnée chiffrée au repos doit souvent être lisible pour certaines opérations. Cherchez où elle est déchiffrée, qui peut accéder à la mémoire ou à l’écran et quelles copies temporaires sont produites." },
       { title: "À quel étage chiffre-t-on ?", text: "Chiffrer le disque protège du vol de la machine. Chiffrer la base (TDE) protège aussi la copie du fichier de données. Chiffrer un champ dans l’application peut le cacher même à l’administrateur de la base. Plus on monte, moins de monde voit le clair, et plus la recherche et le tri deviennent difficiles." },
       { title: "Lien par lien, ou de bout en bout", text: "Le chiffrement de lien protège chaque tronçon, en-têtes compris, mais chaque relais déchiffre. De bout en bout, les relais ne voient que de quoi acheminer, pas le contenu. TLS qui s’arrête sur un répartiteur de charge peut laisser un dernier tronçon en clair : à vérifier." },
       { title: "La donnée en usage déborde", text: "Mémoire d’échange (swap), veille prolongée, rapport d’erreur, fichier temporaire : ce qui était en mémoire se retrouve sur le disque. Chiffrer tout le disque règle la plupart de ces cas. Chiffrer un seul dossier les laisse dehors." },
@@ -130,6 +135,7 @@ export const DETAILS: Record<string, Details> = {
 
   "adaptation-controles": {
     points: [
+      { title: "Justifier le retrait d’un contrôle", text: "Distinguez l’exigence hors périmètre de celle qui demande une autre mesure. Dans le second cas, documentez le contrôle compensatoire, la raison de l’écart et l’autorité qui accepte le résultat." },
       { title: "Trois listes de départ", text: "NIST SP 800-53B donne une base par niveau d’impact : 149 contrôles pour le niveau faible, 287 pour le modéré, 370 pour l’élevé, en comptant les renforcements. Le niveau retenu est le plus haut des trois notes : confidentialité, intégrité, disponibilité. C’est le high-water mark." },
       { title: "Ce que le NIST range sous « tailoring »", text: "Repérer les contrôles communs, appliquer le périmètre (scoping), choisir des compensations, fixer les paramètres, ajouter des contrôles, préciser la mise en œuvre. Le scoping est donc une étape du tailoring. L’examen les oppose souvent : l’un dit si le contrôle s’applique, l’autre comment." },
       { title: "Un contrôle commun ne se refait pas", text: "Le gardiennage du bâtiment ou la gestion des identités sert à tous les systèmes. On en hérite (inherited control) au lieu de le réécrire vingt fois. Il faut quand même nommer qui le tient : un contrôle que chacun croit géré par l’autre n’existe pas." },

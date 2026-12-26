@@ -6,6 +6,7 @@ import { DETAILS_LIAISONS, nist, rfc } from "./c-details-liaisons";
 export const DETAILS: Record<string, Details> = {
   "commutateur-routeur": {
     points: [
+      { title: "Choisir la trace utile au diagnostic", text: "Sur une panne locale, examinez le port, la zone et l’apprentissage des adresses du commutateur. Pour un trafic entre réseaux, examinez aussi la route, la passerelle et les règles appliquées au passage." },
       { title: "Comment le commutateur apprend", text: "Il lit l’adresse MAC source de chaque trame et retient la prise dans une table (CAM), souvent pour 300 secondes. Une destination inconnue est envoyée à toutes les prises du même VLAN. Un intrus qui remplit la table de fausses adresses obtient cet effet (MAC flooding). Une limite d’adresses par port l’arrête." },
       { title: "La boucle, et l’arbre qui la coupe", text: "Une trame Ethernet n’a pas de compteur de vie comme le TTL d’IP. Deux chemins entre commutateurs, et une diffusion tourne jusqu’à saturer le réseau. STP garde un seul chemin actif, RSTP bascule plus vite. BPDU guard ferme une prise de bureau où apparaît un commutateur, pour que personne ne devienne racine de l’arbre." },
       { title: "Les collisions, une affaire ancienne", text: "En semi-duplex, une machine écoute avant de parler et s’arrête si deux signaux se heurtent (CSMA/CD). Avec un commutateur en duplex intégral, il n’y a plus de collision. L’examen continue de compter un domaine par port. Le Wi-Fi, lui, cherche à éviter la collision (CSMA/CA)." },
@@ -31,6 +32,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "pare-feu": {
     points: [
+      { title: "Relire une règle dans son ensemble", text: "Vérifiez l’ordre, le périmètre et l’action par défaut. Rejouez des exemples de flux permis et refusés, puis comparez le résultat aux traces du pare-feu et au besoin du service." },
       { title: "Cinq champs et une mémoire", text: "Adresse source, adresse destination, protocole, port source, port destination. Un pare-feu à états ajoute une table des connexions. UDP n’a pas d’ouverture ni de fin : l’état est simulé avec une durée d’inactivité. Cette table a une taille. Un flot de demandes d’ouverture peut la remplir et arrêter le pare-feu lui-même." },
       { title: "Se taire ou répondre", text: "Ignorer (drop) ne dit rien à l’expéditeur, qui attend. Rejeter (reject) renvoie un message, et le programme échoue tout de suite. On rejette souvent à l’intérieur, pour aider au diagnostic, et l’on ignore côté Internet. Le silence ne cache pas une machine : il ralentit celui qui cherche." },
       { title: "Règles masquées, règles mortes", text: "Une règle masquée (shadowed) est placée sous une règle plus large : elle ne sert jamais. Une règle morte a un compteur à zéro depuis des mois. On les retrouve avec les compteurs, avec un regard sur les usages rares comme la clôture annuelle. Chaque règle porte un demandeur et une date de revue." },
@@ -54,6 +56,7 @@ export const DETAILS: Record<string, Details> = {
   },
   nac: {
     points: [
+      { title: "Définir l’accès provisoire", text: "Lorsqu’un appareil ne correspond pas aux critères, décidez s’il doit être refusé ou dirigé vers un réseau de remédiation. Ce réseau doit donner accès aux seuls moyens nécessaires à sa remise en conformité." },
       { title: "Ce qui passe avant l’accord", text: "Le poste ne peut échanger que des trames EAPOL (type Ethernet 0x888E), envoyées à une adresse réservée qu’un commutateur ne relaie pas. Seuls quelques protocoles entre équipements, comme STP, passent aussi. Entre le commutateur et le serveur, EAP voyage dans RADIUS. Le commutateur n’a pas besoin de comprendre la méthode choisie." },
       { title: "Choisir la méthode EAP", text: "EAP-TLS : un certificat de chaque côté, rien à deviner. PEAP avec MSCHAPv2 : un mot de passe dans un tunnel. Si le poste ne vérifie pas le certificat du serveur, un faux serveur recueille de quoi chercher ce mot de passe hors ligne. EAP-MD5 n’authentifie pas le serveur : à écarter." },
       { title: "MAB : l’attente et le doute", text: "Imprimantes et caméras anciennes ne parlent pas 802.1X. Le commutateur attend, puis envoie l’adresse MAC à RADIUS. Le délai se règle : chez Cisco, par exemple, trois essais de 30 secondes par défaut, soit 90 secondes. Ce n’est pas une valeur de la norme. Le profilage ajoute des indices : constructeur, demande DHCP, trafic. Une « imprimante » qui navigue sur le web change alors de réseau." },
@@ -78,6 +81,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "supports-transmission": {
     points: [
+      { title: "Tester la liaison dans son environnement", text: "Validez la distance, les interférences, les conditions de pose et la protection physique. Pour une liaison sans fil, mesurez les conditions réelles sur le site et appliquez l’authentification et le chiffrement prévus." },
       { title: "Pourquoi le signal s’affaiblit", text: "L’atténuation se mesure en décibels : perdre 3 dB, c’est perdre environ la moitié de la puissance. En multimode, les trajets de la lumière n’ont pas la même longueur et l’impulsion s’étale (dispersion modale). C’est souvent ce qui limite la distance, avant la perte. La monomode n’a qu’un trajet et va bien plus loin." },
       { title: "Les catégories de cuivre", text: "Cat 5e : 100 MHz, 1 Gbit/s sur 100 m. Cat 6 : 250 MHz, 10 Gbit/s jusqu’à 55 m, moins dans un faisceau serré. Cat 6A : 500 MHz, 10 Gbit/s sur 100 m. Cat 8 : 2000 MHz, 25 et 40 Gbit/s sur 30 m, pour les baies serveurs. Les 100 m comprennent les cordons à chaque bout." },
       { title: "Les distances en fibre", text: "À 10 Gbit/s : 300 m sur multimode OM3 et 400 m sur OM4 (10GBASE-SR), 10 km sur monomode (10GBASE-LR), 40 km avec des optiques plus puissantes (ER). Le débit change tout : à 25 Gbit/s, l’OM4 ne porte plus qu’à 100 m. On vérifie donc le couple optique et fibre, pas la fibre seule." },
@@ -102,6 +106,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "protection-postes": {
     points: [
+      { title: "Prévoir la perte d’un poste hors réseau", text: "Vérifiez quelles protections sont déjà actives localement et lesquelles nécessitent une connexion. Documentez aussi comment révoquer les droits et les sessions si le poste ne revient jamais en ligne." },
       { title: "Ce que protège le chiffrement du disque", text: "Avec le TPM seul, le disque s’ouvre au démarrage sans rien demander. Un voleur équipé peut alors viser la mémoire, ou le bus de certaines puces. Un code avant le démarrage ferme cette voie. En veille simple, les clés restent en mémoire : pour un poste sensible, on préfère la veille prolongée ou l’arrêt." },
       { title: "Empêcher de passer d’un poste à l’autre", text: "Deux postes de bureau ont rarement besoin de se parler. Bloquer entre eux le partage de fichiers (445) et le bureau à distance (3389) freine beaucoup un rançongiciel. Il faut aussi un mot de passe d’administrateur local différent sur chaque machine. Windows LAPS le crée, le renouvelle et le range dans l’annuaire." },
       { title: "La liste de ce qui a le droit de tourner", text: "La liste d’autorisation (allowlist) ne laisse démarrer que les programmes connus. Elle arrête aussi beaucoup de programmes malveillants encore inconnus, mais un outil permis peut être détourné. Elle demande de l’entretien : on commence par les postes qui changent peu, comme un guichet, et par un mode qui observe sans bloquer." },

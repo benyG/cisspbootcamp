@@ -7,6 +7,7 @@ import { RULES } from "./b-details-rules";
 export const DETAILS: Record<string, Details> = {
   "logiciel-commerce": {
     points: [
+      { title: "Examiner la sortie dès la sélection", text: "Précisez les formats d’export, la récupération des données, le support pendant la transition et la confirmation de suppression. Ces points doivent être vérifiables avant la fin de la relation." },
       { title: "Des preuves de force inégale", text: "Un questionnaire rempli par l’éditeur est une déclaration. Un test indépendant, un rapport SOC 2 de type 2, un certificat selon les Critères communs (NIAP aux États-Unis) ou une validation FIPS 140-3 du module cryptographique en disent davantage. Regardez la date, la version et le périmètre : une évaluation de la version 6 ne porte pas sur la version 8." },
       { title: "Un séquestre qui sert vraiment", text: "Le dépôt contient le code de la version installée, les outils pour le compiler, les dépendances et la documentation. Quelqu’un a déjà reconstruit le produit à partir de lui. Le contrat liste les cas de remise (release conditions) : faillite, arrêt du support, manquement grave. Il donne aussi le droit de modifier le code." },
       { title: "EOL et EOS", text: "À l’examen : fin de vie (end of life), l’éditeur ne vend plus le produit ; fin de support (end of support), il ne le corrige plus. Les éditeurs emploient ces sigles chacun à leur façon. Faites donc écrire une seule chose : la date du dernier correctif de sécurité." },
@@ -31,6 +32,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "logiciel-libre": {
     points: [
+      { title: "Prévoir une capacité de maintenance", text: "Évaluez la provenance, la fréquence des correctifs et les possibilités de remplacer un composant. Attribuez un responsable à son suivi après l’intégration au logiciel." },
       { title: "Quatre familles de licences", text: "Permissive (MIT, BSD, Apache 2.0) : garder les mentions. Copyleft faible (MPL 2.0, LGPL) : partager les changements faits à la bibliothèque. Copyleft fort (GPL) : l’œuvre dérivée que l’on distribue passe sous GPL. AGPL : offrir une version modifiée à travers un réseau oblige aussi à en proposer les sources." },
       { title: "Distribuer, le mot qui change tout", text: "Avec la GPL, un usage interne ou un service en ligne n’oblige pas à publier. Livrer un programme ou une application mobile, si. Deux licences peuvent aussi ne pas se combiner : selon la FSF, du code sous Apache 2.0 et du code sous GPL version 2 seulement ne peuvent pas être livrés ensemble dans un même programme." },
       { title: "Prendre le pouls d’un projet", text: "Contact de sécurité, revue du code, versions signées, activité récente, nombre de mainteneurs. L’outil libre OpenSSF Scorecard note ces signes de 0 à 10. Ce sont des indices, pas un verdict : un petit projet stable et fini peut être peu actif et sain." },
@@ -54,6 +56,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "nomenclature-logicielle": {
     points: [
+      { title: "Relier la liste à l’artefact livré", text: "Produisez ou vérifiez la nomenclature pour la version qui sera réellement déployée. Lorsqu’une dépendance évolue, reliez les deux états et vérifiez quelles applications utilisent encore la version précédente." },
       { title: "Dix-sept champs depuis 2026", text: "En juillet 2026, la CISA, la NSA, le FBI et des agences partenaires ont publié un nouveau socle, qui remplace les sept champs de la NTIA (2021). Neuf champs décrivent la liste : auteur, signature, outil, date, contexte de production… Huit décrivent chaque composant, dont l’empreinte et la licence, qui sont nouvelles." },
       { title: "Tirée du code, de la construction ou du binaire", text: "Avant la construction, la liste montre ce que l’on a demandé. Pendant, ce qui a été assemblé. Après, ce qu’un outil a su reconnaître dans le programme. Les trois diffèrent souvent. Le champ « generation context » dit laquelle vous lisez." },
       { title: "Tout tient à l’identifiant", text: "« log4j » ne suffit pas à une machine. Un purl (package URL) ou un CPE relie le composant aux bases de failles. Un nom mal choisi donne de fausses alertes, ou pire, un silence : le composant est bien là, et personne ne fait le rapprochement." },
@@ -78,6 +81,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "services-heberges": {
     points: [
+      { title: "Attribuer les décisions d’administration", text: "Repérez qui configure le partage, qui surveille les identités et qui fournit les traces. Le contrat doit permettre à l’organisation d’enquêter sur un incident et de piloter la sortie du service." },
       { title: "Ce que le contrat nomme", text: "Les pays où dorment les données, les fournisseurs du prestataire, le délai d’alerte en cas d’incident, les journaux que vous pourrez lire, le droit d’audit ou le rapport qui le remplace, la réversibilité, l’effacement. Le niveau de service (SLA) parle surtout de disponibilité. La sécurité s’écrit à côté." },
       { title: "SOC 2, type 1 ou type 2", text: "Type 1 : les contrôles sont bien conçus, à une date. Type 2 : ils ont fonctionné pendant une période, souvent de six à douze mois. Lisez l’avis, les exceptions, puis la liste des contrôles que le rapport suppose faits par le client (complementary user entity controls) : ceux-là sont à vous." },
       { title: "Partir se prévoit au contrat", text: "Aucune loi générale ne vous garantit une sortie facile. Le contrat fixe donc le préavis, la durée de transition, le format d’export, les frais et la preuve d’effacement. Si le service touche des données de santé, HIPAA exige un contrat d’associé d’affaires (BAA). À la fin, le prestataire rend ou détruit ces données, si c’est faisable, sinon il continue de les protéger." },
@@ -103,6 +107,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "injection-sql": {
     points: [
+      { title: "Vérifier la séparation entre requête et paramètres", text: "Utilisez les fonctions de paramétrage de la bibliothèque d’accès aux données. Lors de la revue, examinez les requêtes dynamiques et vérifiez que les éléments variables sont contrôlés selon leur rôle." },
       { title: "Préparer, ce qui se passe vraiment", text: "La base reçoit d’abord le modèle et l’analyse. Les valeurs arrivent ensuite, dans un champ séparé du protocole : elles ne repassent pas par l’analyseur SQL. Certains pilotes imitent ce fonctionnement en échappant eux-mêmes les valeurs avant l’envoi. Bien fait, c’est sûr, mais la garantie tient alors au pilote et à son réglage." },
       { title: "Là où un paramètre ne va pas", text: "Un nom de table, de colonne ou le mot DESC ne peuvent pas être des paramètres. On compare le choix du visiteur à une liste fixe, et l’on écrit dans la requête la valeur de la liste, pas la sienne." },
       { title: "Un ORM n’est pas un vaccin", text: "Les outils qui écrivent le SQL à votre place préparent en général les requêtes. Presque tous gardent une porte vers le SQL brut, et le défaut revient par là. Même chose pour une procédure stockée : si elle assemble du texte puis l’exécute, elle est aussi vulnérable que le reste." },
@@ -127,6 +132,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "injection-script": {
     points: [
+      { title: "Choisir une API de rendu adaptée", text: "Traitez les données selon le contexte de rendu, comme le contenu texte ou un attribut. Préférez les interfaces de rendu qui échappent automatiquement le contenu et vérifiez les exceptions qui acceptent du HTML." },
       { title: "À chaque endroit son encodage", text: "Dans le texte d’une page, < devient &lt;. Dans un attribut, toujours entre guillemets, on encode aussi les guillemets. Dans un script, la donnée passe en JSON, et < y est encodé. Dans un lien, on vérifie en plus que l’adresse commence par https. Un encodage juste au mauvais endroit ne protège pas." },
       { title: "Ce que font les cadres modernes", text: "React, Angular et Vue encodent par défaut ce qu’ils affichent comme du texte. Leurs portes de sortie ont des noms : dangerouslySetInnerHTML, bypassSecurityTrustHtml, v-html. On les cherche à chaque revue de code. Un lien fourni par un visiteur reste aussi à contrôler." },
       { title: "Quand il faut vraiment du HTML", text: "Un éditeur de texte doit garder le gras et les listes. On nettoie alors le HTML avec une bibliothèque tenue à jour, comme DOMPurify, qui garde ce qui est permis et retire le reste. Un filtre écrit à la maison oublie des cas." },
@@ -151,6 +157,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "falsification-requete": {
     points: [
+      { title: "Placer la vérification au bon service", text: "Pour les actions du navigateur, vérifiez les protections du service qui reçoit une demande de modification. Pour les connexions déclenchées par le serveur, contrôlez la destination autorisée à sa frontière réseau." },
       { title: "Pourquoi le jeton marche", text: "Le serveur crée un nombre imprévisible, le lie à la session et le place dans le formulaire (synchronizer token). L’autre site peut faire partir une requête, mais la règle de même origine l’empêche de lire la page, donc le jeton. Sans mémoire côté serveur, on utilise un cookie doublé, signé et lié à la session." },
       { title: "SameSite, utile et incomplet", text: "Strict : le cookie ne part jamais depuis un autre site. Lax : il part si l’on suit un lien, pas avec un formulaire POST. None : il part aussi depuis les autres sites, et exige Secure. Lax ne protège pas une action faite en GET, et un sous-domaine compromis compte comme le même site. Tous les navigateurs n’ont pas Lax par défaut : écrivez-le." },
       { title: "Ce que le navigateur annonce", text: "L’en-tête Sec-Fetch-Site dit si la demande vient du même site ou d’ailleurs. Tous les grands navigateurs l’envoient depuis mars 2023, et une page ne peut pas le falsifier. Le serveur écarte les demandes « cross-site » qui modifient quelque chose. On garde le contrôle d’Origin pour les anciens navigateurs." },
@@ -174,6 +181,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "debordement-tampon": {
     points: [
+      { title: "Contrôler les tailles à la frontière", text: "Vérifiez la taille reçue avant allocation, copie et conversion. Lorsque plusieurs composants partagent des données, documentez les limites admises et testez le refus sûr des valeurs hors limites." },
       { title: "La pile et le tas", text: "La pile (stack) range les variables locales et les adresses de retour. Le tas (heap) range ce que l’on réserve à la demande. Déborder sur la pile vise l’adresse de retour ; sur le tas, les objets voisins et leurs pointeurs. Le canari de pile ne surveille pas le tas." },
       { title: "Comment vit un canari", text: "Une valeur tirée au hasard au lancement, posée à l’entrée de la fonction, comparée à la sortie. Sous Linux, son premier octet vaut zéro, ce qui gêne les copies de texte. Il est contourné si une autre faille en révèle la valeur, ou si l’écriture saute par-dessus. Et la comparaison n’a lieu qu’à la fin : entre-temps, une variable voisine a pu être modifiée." },
       { title: "ASLR a besoin d’aide", text: "Un programme compilé sans PIE garde son propre code à une adresse fixe. En 32 bits, les positions possibles sont peu nombreuses. Et une seule adresse révélée permet souvent de retrouver toutes celles du même bloc. Un service qui crée des enfants par fork leur donne à tous la même disposition." },
@@ -198,6 +206,7 @@ export const DETAILS: Record<string, Details> = {
   },
   "acces-objet": {
     points: [
+      { title: "Centraliser la décision sur l’objet demandé", text: "L’autorisation doit associer l’utilisateur, l’action et l’objet au moment du traitement. Vérifiez ces trois paramètres dans chaque route qui consulte, modifie ou supprime une ressource." },
       { title: "Trois niveaux, trois sigles", text: "BOLA : l’objet d’un autre (API1 du Top 10 des API de 2023). BOPLA : un champ de trop, lu ou modifié (API3). BFLA : une fonction réservée, par exemple un écran d’administration (API5). Le premier est une élévation horizontale : même niveau, autre personne. Le dernier est une élévation verticale." },
       { title: "Le propriétaire dans la requête", text: "Chercher le contrat, puis comparer son propriétaire : cela marche tant que personne n’oublie la seconde étape. Mettre la condition dans la requête rend l’oubli plus difficile. PostgreSQL sait même l’imposer à toute la table (row-level security) : le filtre s’applique aussi à une requête écrite trop vite." },
       { title: "Un seul endroit décide", text: "Une fonction commune, appelée par chaque route : qui, quelle action, quel objet. Sans règle, la réponse est non. Un test automatique parcourt toutes les routes et échoue si l’une d’elles ne l’appelle pas. Des contrôles recopiés dans quarante fichiers finissent par diverger." },
@@ -223,6 +232,7 @@ export const DETAILS: Record<string, Details> = {
   },
   concurrence: {
     points: [
+      { title: "Protéger la décision et son application", text: "Placez la vérification et l’opération dans un cadre qui maintient leur cohérence. Selon le système, un verrou, une transaction ou une mise à jour conditionnelle permet de confirmer que l’état n’a pas changé." },
       { title: "Une ligne pour les deux gestes", text: "La base sait faire le contrôle et le retrait ensemble : retirer 100 à condition que le solde le permette. On regarde ensuite combien de lignes ont changé. Zéro veut dire que la condition n’était plus vraie. C’est souvent plus simple, et plus rapide, qu’un verrou géré par l’application." },
       { title: "Verrou pessimiste ou optimiste", text: "Pessimiste : on bloque la ligne dès la lecture, les autres attendent. Optimiste : on lit un numéro de version, et l’on n’écrit que s’il n’a pas bougé, sinon on recommence. Sur le web, c’est le rôle de l’en-tête If-Match, avec une réponse 412 quand la version a changé." },
       { title: "Une transaction ne suffit pas", text: "PostgreSQL travaille par défaut en « read committed » : deux transactions peuvent lire le même solde, puis écrire chacune leur calcul. En mode « serializable », la base arrête l’une des deux, et l’application doit la rejouer. Le niveau d’isolation est un choix, pas un détail." },

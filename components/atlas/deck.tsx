@@ -37,7 +37,7 @@ export function Deck({ cards }: { cards: Card[] }) {
   if (!pile) {
     return (
       <div className="at-start">
-        <p>Répondez à voix haute, puis retournez la carte. Soyez honnête : ce que vous marquez reste sur cet appareil.</p>
+        <p>Choisissez les cartes à revoir. Vos réponses restent sur cet appareil.</p>
         <button type="button" onClick={() => start("new")} disabled={!groups.new.length}><b>{groups.new.length}</b>jamais vues</button>
         <button type="button" onClick={() => start("again")} disabled={!groups.again.length}><b>{groups.again.length}</b>à revoir</button>
         <button type="button" onClick={() => start("all")}><b>{groups.all.length}</b>toutes</button>
