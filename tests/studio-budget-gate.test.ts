@@ -69,6 +69,14 @@ describe("the budget gate", () => {
     expect(await gateSpend({ brand: "examboot", usd: 0.1, what: "plans", by: "mcp:Videographer" })).toMatchObject({ ok: false, error: expect.stringContaining("missions EBOS") });
   });
 
+  it("an order spends for a client brand without that opening, within the ceilings set for the brand", async () => {
+    const { gateSpend } = await import("@/lib/studio/budget-server");
+    db.state.mission = { id: 1 };
+    db.state.media = { brands: { ctffactory: { on: true, short_usd: 1 } } };
+    expect(await gateSpend({ brand: "ctffactory", usd: 0.6, what: "voix", by: "auto:commande:7", animationId: 9 })).toEqual({ ok: true });
+    expect(await gateSpend({ brand: "ctffactory", usd: 0.6, what: "voix", by: "auto:commande:7", animationId: 9 })).toMatchObject({ ok: false, error: expect.stringContaining("budget par vidéo (1 $") });
+  });
+
   it("fails closed for an agent when the spend cannot be recorded", async () => {
     const { gateSpend } = await import("@/lib/studio/budget-server");
     db.prisma.$transaction.mockRejectedValueOnce(new Error("lock wait timeout"));

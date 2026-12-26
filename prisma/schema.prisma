@@ -2195,3 +2195,42 @@ model TopicUse {
   @@index([topicId, format, campaign])
   @@map("topic_uses")
 }
+
+/// An order to the studio (production-order.v1): asked by another product
+/// through the SPG, or by this site's own writers. Its texts are data, never
+/// instructions. One row per order: one order never makes two videos.
+model StudioOrder {
+  id          Int       @id @default(autoincrement())
+  /// The order's number at the SPG, or ord-studio-… for one of this site.
+  orderId     String    @unique @map("order_id") @db.VarChar(80)
+  /// spg | studio
+  origin      String    @db.VarChar(10)
+  brandId     String    @map("brand_id") @db.VarChar(40)
+  /// short_video | long_video | image
+  format      String    @db.VarChar(12)
+  doc         Json
+  /// requested | accepted | in_production | delivered | declined | cancelled
+  status      String    @default("requested") @db.VarChar(15)
+  /// The last status the SPG confirmed: another one is told again at the next pass.
+  told        String    @default("requested") @db.VarChar(15)
+  note        String?   @db.VarChar(500)
+  estimateUsd Float?    @map("estimate_usd")
+  costUsd     Float?    @map("cost_usd")
+  /// Productions started for it (two at most), then relaunches of what was made.
+  attempts    Int       @default(0)
+  retries     Int       @default(0)
+  producingAt DateTime? @map("producing_at")
+  animationId Int?      @map("animation_id")
+  longVideoId Int?      @map("long_video_id")
+  imageId     Int?      @map("image_id")
+  assetRef    String?   @map("asset_ref") @db.VarChar(200)
+  assetSha256 String?   @map("asset_sha256") @db.Char(64)
+  startedAt   DateTime? @map("started_at")
+  finishedAt  DateTime? @map("finished_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  @@index([status])
+  @@index([brandId, startedAt])
+  @@map("studio_orders")
+}

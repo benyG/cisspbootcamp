@@ -15,6 +15,7 @@ import { env } from "@/lib/env";
 import { NETWORK_LABEL, SOCIAL_STATE_COOKIE, consentUrl, makeState } from "@/lib/social/networks";
 import { disconnect, networkConfigured } from "@/lib/social/server";
 import { setBrandMedia } from "@/lib/studio/brand-media";
+import { orderSettingsSchema, saveBrandSettings } from "@/lib/studio/order-settings";
 import { createToken } from "@/lib/tokens";
 
 async function requireAdmin() {
@@ -66,6 +67,38 @@ export async function saveFactsAction(formData: FormData) {
   const r = await saveBrandFacts(brand.data, parsed.facts);
   revalidatePath("/admin/marques");
   return r.ok ? back(`${parsed.facts.length} fait(s) enregistré(s) pour « ${brand.data} ».`) : back(r.error, false);
+}
+
+const knownBrand = async (formData: FormData): Promise<string | null> => {
+  const brand = brandIdSchema.safeParse(String(formData.get("brand") ?? ""));
+  if (!brand.success) return null;
+  return isBuiltinBrand(brand.data) || (await prisma.brand.findUnique({ where: { brandId: brand.data }, select: { id: true } })) ? brand.data : null;
+};
+
+/** Whether the studio takes the orders of this brand. */
+export async function setOrdersAction(formData: FormData): Promise<SettingResult> {
+  await requireAdmin();
+  const brand = await knownBrand(formData);
+  if (!brand) return { ok: false, message: "Marque inconnue." };
+  await saveBrandSettings(brand, { on: formData.get("orders") === "on" }, "admin");
+  revalidatePath("/admin/marques");
+  return { ok: true, message: "Enregistré" };
+}
+
+/** What the studio may spend for this brand without asking: by short video, by long video, by month. */
+export async function saveOrderBudgetAction(formData: FormData) {
+  await requireAdmin();
+  const brand = await knownBrand(formData);
+  if (!brand) return back("Marque inconnue.", false);
+  const amount = (name: string) => {
+    const text = String(formData.get(name) ?? "").trim().replace(",", ".");
+    return text ? Number(text) : NaN;
+  };
+  const parsed = orderSettingsSchema.safeParse({ short_usd: amount("short_usd"), long_usd: amount("long_usd"), month_usd: amount("month_usd") });
+  if (!parsed.success) return back("Chaque plafond est un montant entre 0 et 500 $.", false);
+  await saveBrandSettings(brand, parsed.data, "admin");
+  revalidatePath("/admin/marques");
+  return back(`Plafonds du studio enregistrés pour « ${brand} ».`);
 }
 
 /** Voice and filmed plans (MiniMax) for another brand's studio videos: Ben opens or closes them, one click. */

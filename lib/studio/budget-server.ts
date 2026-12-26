@@ -1,11 +1,12 @@
 import { Prisma } from "@prisma/client";
 
-import { budgetOf } from "@/lib/brands/charter";
 import { activeCharter } from "@/lib/brands/server";
 import { prisma } from "@/lib/db";
 
 import { brandMediaOpen } from "./brand-media";
 import { type SpendKind, isAgent, spendVerdict } from "./budget";
+import { brandSettings } from "./order-settings";
+import { orderIdOf } from "./orders";
 
 /**
  * The studio's spending, recorded (actions_log « studio_spend ») and held
@@ -83,8 +84,9 @@ export async function gateSpend(input: { brand: string; usd: number; what: strin
   const kind: SpendKind = input.kind ?? (input.longVideoId ? "long" : "short");
   // A client brand of EBOS missions: its paid calls go through its missions, the cost announced and accepted by Ben (recette 16/12),
   // unless Ben opened voice and filmed plans for it (Admin › Marques, 24/12): then its ceilings apply as for any brand.
+  // An order is authorised by the brand's own order settings (Admin › Marques): the same ceilings hold it.
   try {
-    if ((await prisma.productionMission.findFirst({ where: { targetBrand: input.brand }, select: { id: true } })) && !(await brandMediaOpen(input.brand)))
+    if (!orderIdOf(input.by) && (await prisma.productionMission.findFirst({ where: { targetBrand: input.brand }, select: { id: true } })) && !(await brandMediaOpen(input.brand)))
       return { ok: false, error: `« ${input.brand} » est une marque cliente de missions EBOS : ses dépenses passent par une mission (coût annoncé, accepté par Ben), sauf si la voix et les plans filmés sont ouverts pour elle dans Admin › Marques.` };
   } catch {
     return { ok: false, error: "Budget illisible pour le moment : dépense non lancée, réessayez." };
@@ -92,7 +94,7 @@ export async function gateSpend(input: { brand: string; usd: number; what: strin
   const lock = `spend:${input.brand}`.slice(0, 32);
   try {
     const charter = await activeCharter(input.brand).catch(() => null);
-    const budget = budgetOf(charter?.profile);
+    const budget = await brandSettings(input.brand, charter?.profile);
     await prisma.sequence.createMany({ data: [{ name: lock, value: 0 }], skipDuplicates: true });
     return await prisma.$transaction(
       async (tx) => {

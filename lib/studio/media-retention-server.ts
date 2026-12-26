@@ -180,7 +180,7 @@ export async function mediaState(now = new Date()): Promise<MediaState> {
   }
   for (const s of stills) {
     const shown = stillIn.get(s.id) ?? [];
-    own(s.blobPathname, mergeUses([IDLE, ...shown.map((p) => p.use)]), { kind: "still", id: s.id, animations: shown.map((p) => p.id) });
+    own(s.blobPathname, mergeUses([IDLE, declaredUse(`formations:still/${s.id}`, s.blobPathname), ...shown.map((p) => p.use)]), { kind: "still", id: s.id, animations: shown.map((p) => p.id) });
   }
 
   // An article, even a draft, keeps the picture it shows, however it names it.

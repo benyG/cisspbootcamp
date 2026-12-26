@@ -5,15 +5,18 @@ import Link from "next/link";
 import { SubmitButton } from "@/components/admin/SubmitButton";
 import { SeeAlso } from "@/components/admin/SeeAlso";
 import { SwitchSetting } from "@/components/admin/Setting";
-import { budgetOf, charterFile, factLines, networksOf } from "@/lib/brands/charter";
+import { charterFile, factLines, networksOf } from "@/lib/brands/charter";
 import { activeCharter, brandVersions, listBrands } from "@/lib/brands/server";
 import { isBuiltinBrand } from "@/lib/brand-kit/builtin";
 import { brandMediaOpen } from "@/lib/studio/brand-media";
+import { brandSettings, resolveOrderSettings } from "@/lib/studio/order-settings";
+import { brandMonthUsd, listOrders } from "@/lib/studio/orders-server";
 import { NETWORK_LABEL } from "@/lib/social/networks";
 import { brandConnections, networkConfigured } from "@/lib/social/server";
 
 import { PublishingModes } from "./PublishingModes";
 import { PublishingRegistry } from "./PublishingRegistry";
+import { StudioOrders } from "./StudioOrders";
 import { activateVersionAction, connectNetworkAction, disconnectNetworkAction, importCharterAction, refuseVersionAction, saveFactsAction, setBrandMediaAction } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -32,7 +35,9 @@ const day = (d: Date) => d.toISOString().slice(0, 10);
 export default async function BrandsPage({ searchParams }: { searchParams: Promise<{ ok?: string; erreur?: string }> }) {
   const { ok, erreur } = await searchParams;
   const brands = await listBrands();
-  const details = await Promise.all(brands.map(async (b) => ({ versions: await brandVersions(b.brandId), charter: await activeCharter(b.brandId), connections: await brandConnections(b.brandId).catch(() => []), media: await brandMediaOpen(b.brandId).catch(() => false) })));
+  const now = new Date();
+  const details = await Promise.all(brands.map(async (b) => ({ versions: await brandVersions(b.brandId), charter: await activeCharter(b.brandId), orders: await listOrders(b.brandId).catch(() => []), monthUsd: await brandMonthUsd(b.brandId, now).catch(() => null), connections: await brandConnections(b.brandId).catch(() => []), media: await brandMediaOpen(b.brandId).catch(() => false) })));
+  const budgets = await Promise.all(brands.map((b, i) => brandSettings(b.brandId, details[i]!.charter?.profile).catch(() => resolveOrderSettings(null, b.brandId, details[i]!.charter?.profile))));
 
   return (
     <main className="mx-auto w-full max-w-4xl flex-1 px-5 py-8">
@@ -56,9 +61,9 @@ export default async function BrandsPage({ searchParams }: { searchParams: Promi
 
       <ul className="mt-6 grid gap-4">
         {brands.map((b, i) => {
-          const { versions, charter, connections, media } = details[i]!;
+          const { versions, charter, connections, media, orders, monthUsd } = details[i]!;
           const pending = versions.filter((v) => v.status === "pending");
-          const budget = budgetOf(charter?.profile);
+          const budget = budgets[i]!;
           return (
             <li key={b.brandId} className="rounded-xl border border-line bg-white p-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -98,6 +103,8 @@ export default async function BrandsPage({ searchParams }: { searchParams: Promi
                   <SwitchSetting action={setBrandMediaAction} fields={{ brand: b.brandId }} name="media" on={media} values={["on", "off"]} label="Voix et plans filmés (MiniMax)" detail={`Pour les vidéos du studio de cette marque, dans la limite de ${budget.short_usd} $ par vidéo et ${budget.month_usd} $ par mois. Les vidéos commandées par une mission EBOS n’en ont pas.`} />
                 </div>
               )}
+
+              {b.active && <StudioOrders brand={b.brandId} settings={budget} monthUsd={monthUsd} orders={orders} />}
 
               <div className="mt-3">
                 <p className="text-sm font-semibold">Comptes connectés à ce site (secours)</p>

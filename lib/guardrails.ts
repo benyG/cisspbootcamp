@@ -35,6 +35,7 @@ export const AUTOMATIONS = {
   autoPublish: { label: "Publication autonome (IA)", detail: "Les posts du plan qui passent les contrôles et la relecture d’un autre agent reçoivent leur visuel ; programmés seuls à leur jour, prêts à publier pour WhatsApp (réglage dans Semaine)", global: true },
   mondayReport: { label: "Rapport du lundi", detail: "Cohortes, bilan de la semaine et nouveau cycle, en un seul e-mail. Vous seul le recevez : il continue pendant l’arrêt général", global: false },
   morningDigest: { label: "E-mail du matin", detail: "Ce qui est à faire aujourd’hui et le bilan d’hier : pour vous seul", global: false },
+  studioOrders: { label: "Commandes au studio (IA)", detail: "Les vidéos et images commandées par les produits dans EBOS et par les agents de ce site : produites et remises seules, dans les plafonds de chaque marque (Marques)", global: true },
   watch: { label: "Veille du marché (IA)", detail: "Le dimanche, concurrents et nouveautés, pour le rapport du lundi", global: true },
   topics: { label: "Banque de sujets (IA)", detail: "Le lundi, la collecte des sujets de chaque marque : recherches, tendances, flux RSS et actualité", global: true },
   blogAgents: { label: "Blog : publication par un agent", detail: "Publier, programmer, modifier ou retirer un article depuis la prise MCP, selon les permissions de chaque agent (Prise MCP). Arrêté, les agents ne font plus que des brouillons", global: true },

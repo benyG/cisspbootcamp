@@ -58,6 +58,8 @@ export async function removeHandedMedia(assetRef: string, now = new Date()): Pro
     if (image && (await duePost({ scheduledImageId: ref.id }))) return "busy";
     current = image?.imagePathname ?? null;
     if (image) handed.add(image.photoPathname);
+  } else if (ref.kind === "still") {
+    current = (await prisma.studioImage.findUnique({ where: { id: ref.id }, select: { blobPathname: true } }))?.blobPathname ?? null;
   } else if (ref.kind === "long") {
     const video = await prisma.longVideo.findUnique({ where: { id: ref.id }, select: { blobPathname: true, publication: true } });
     current = video?.blobPathname ?? null;
@@ -75,6 +77,7 @@ export async function removeHandedMedia(assetRef: string, now = new Date()): Pro
   await del([...handed]);
   if (!live) return "absent";
   if (ref.kind === "image") await prisma.marketingImage.deleteMany({ where: { id: ref.id } });
+  else if (ref.kind === "still") await prisma.studioImage.deleteMany({ where: { id: ref.id } });
   else if (ref.kind === "long") await prisma.longVideo.updateMany({ where: { id: ref.id, blobPathname: current }, data: { blobPathname: null, error: `MP4 supprimé le ${now.toISOString().slice(0, 10)}, à la demande d'EBOS.` } });
   else if (ref.kind === "carousel") await prisma.marketingAnimation.updateMany({ where: { id: ref.id, carouselPathname: current }, data: { carouselPathname: null } });
   // As an edited video: no longer rendered, its storyboard kept; it can be rendered again.
