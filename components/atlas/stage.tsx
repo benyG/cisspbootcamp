@@ -108,7 +108,7 @@ export function useBeat(step: number, count: number) {
 }
 
 /** The picture alone. Its meaning is written next to it, so it stays silent for screen readers. */
-export function StagePicture({ items, frames, step }: { items: StageItem[]; frames: Moves[]; step: number }) {
+export function StagePicture({ items, frames, step, side }: { items: StageItem[]; frames: Moves[]; step: number; side?: number }) {
   const flat = beats(frames), first = flat.findIndex((b) => b.step === step);
   const shown = first + useBeat(step, 1 + (frames[step].then?.length ?? 0));
   const now = stateAt(items, flat, shown);
@@ -124,7 +124,7 @@ export function StagePicture({ items, frames, step }: { items: StageItem[]; fram
         </g>
       ))}
       {now.filter((i) => i.say && !i.hidden).map((i) => {
-        const { w, x, y } = bubble(i);
+        const { w, x, y } = bubble(i, side);
         return <g key={`${shown}-${i.id}`} className="at-say" style={{ transformOrigin: `${i.x}px ${y + 6}px` }}><path d={`M${clamp(i.x, x - w / 2 + 12, x + w / 2 - 12) - 6} ${y - 2} l6 9 l6 -9z`} fill={INK} /><rect x={x - w / 2} y={y - 24} width={w} height="24" rx="8" fill={INK} /><text x={x} y={y - 7} textAnchor="middle" fill={WHITE}>{i.say}</text></g>;
       })}
     </svg>
