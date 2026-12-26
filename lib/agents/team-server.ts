@@ -4,17 +4,20 @@ import { loadGuardrails } from "@/lib/guardrails-server";
 import { acquireLease, markOnce, readMark, releaseLease } from "@/lib/leases";
 import { type PilotAction, runPilotAgent } from "@/lib/pilot/agent";
 
+import { workerBrief, startParts, loadBoardSettings, teamSpentToday } from "./submissions-server";
+import { BUDGET_REASON, SUB_STEP, deliverablesOfRow, isWorker } from "./submissions";
 import { AGENTS, displayName } from "./registry";
 import { effectiveSkill } from "./skill-store-server";
 import { skillInstructions } from "./skills";
-import { TEAM_FEATURE, internalNote, TEAM_RUNNERS, TRIAL_NOTE, type TeamRunner, type TeamSettings, resolveTeamSettings, teamAllows, teamGuard, teamRunDue, teamSettingsSchema } from "./team";
+import { TEAM_FEATURE, internalNote, TRIAL_NOTE, type TeamRunner, type TeamSettings, resolveTeamSettings, teamAllows, teamGuard, teamRunDue, teamSettingsSchema } from "./team";
 
 /**
  * The internal agents' runs (Ben, 15/12): settings in site settings
- * (`agent-run:<id>`), one run a day after its hour or on Ben's click, the
- * same loop as the pilot (lib/pilot/agent.ts) with the agent's skill, tools
- * and guard, the guardrails' general stop and the AI budget. Each run is a
- * journal line (`agent_run`) with its report. No migration.
+ * (`agent-run:<id>`), the same loop as the pilot (lib/pilot/agent.ts) with
+ * the agent's skill, tools and guard, the guardrails' general stop and the
+ * AI budget. A worker runs when it holds a part (wake-server.ts), the
+ * Strategist on its weekday, either on Ben's click. Each run leaves two
+ * journal lines: `agent_run_started`, then `agent_run` with its report.
  */
 
 const KEY = (id: TeamRunner) => `agent-run:${id}`;
@@ -50,8 +53,14 @@ export function instructionsOf(id: TeamRunner, skill: Awaited<ReturnType<typeof 
 
 export type TeamOutcome = "off" | "stopped" | "not_due" | "running" | "done" | "incomplete" | "failed";
 
-/** One run of an internal agent: on Ben's click (admin), or the day's run (cron) when due. */
-export async function runTeamAgent(id: TeamRunner, opts: { trigger: "cron" | "admin"; now?: Date }): Promise<{ outcome: TeamOutcome }> {
+/** The team's budget of the day, asked before each turn of a run: spent, the run writes its report and the rest waits for tomorrow. */
+export async function dayBudgetGate(now = new Date()): Promise<string | null> {
+  const [settings, spent] = await Promise.all([loadBoardSettings(), teamSpentToday(now)]);
+  return spent >= settings.dailyBudgetUsd ? BUDGET_REASON : null;
+}
+
+/** One run of an internal agent: on Ben's click (admin), for the parts it holds (wake), or the Strategist's weekly note (cron) when due. */
+export async function runTeamAgent(id: TeamRunner, opts: { trigger: "cron" | "admin" | "wake"; now?: Date }): Promise<{ outcome: TeamOutcome }> {
   const now = opts.now ?? new Date();
   const [settings, guardrails] = await Promise.all([loadTeamSettings(id), loadGuardrails()]);
   if (settings.mode === "off") return { outcome: "off" };
@@ -71,20 +80,30 @@ export async function runTeamAgent(id: TeamRunner, opts: { trigger: "cron" | "ad
   }
 }
 
-async function execute(id: TeamRunner, settings: TeamSettings, trigger: "cron" | "admin", now: Date): Promise<{ outcome: TeamOutcome }> {
+async function execute(id: TeamRunner, settings: TeamSettings, trigger: "cron" | "admin" | "wake", now: Date): Promise<{ outcome: TeamOutcome }> {
   const skill = await effectiveSkill(id);
   const mode = settings.mode as Exclude<TeamSettings["mode"], "off">;
+  const startedAt = now.toISOString();
+  await prisma.actionLog.create({ data: { type: "agent_run_started", payload: { agent: id, trigger, mode, startedAt } } });
+  // Its board: the parts it holds, with their mission. In trial, nothing is taken in hand.
+  const context = isWorker(id) ? (await workerBrief(id)) || "TON TABLEAU : aucune partie ne t'est confiée. Dis-le en une phrase et arrête-toi." : undefined;
+  if (isWorker(id) && mode === "on") await startParts(id, now);
+  // The posts the review sent back: the only ones the Copywriter corrects itself.
+  const editable = id === "copywriter" ? (await prisma.agentTask.findMany({ where: { step: SUB_STEP, assignee: id, status: "running", returns: { gt: 0 } }, select: { deliverables: true } })).flatMap((p) => deliverablesOfRow(p.deliverables).filter((d) => d.kind === "post").map((d) => d.id)) : [];
   const result = await runPilotAgent({
     mode,
     brief: settings.brief,
     now,
     instructions: instructionsOf(id, skill),
+    context,
+    // The Strategist's weekly note is outside the day's budget: it must not miss its Thursday.
+    ...(id === "strategist" ? {} : { gate: () => dayBudgetGate() }),
     as: {
       clientId: `agent:${id}`,
       clientName: displayName(id),
       feature: TEAM_FEATURE[id],
-      allow: (tool) => teamAllows(id, tool),
-      guard: teamGuard(id, mode, settings),
+      allow: (tool) => teamAllows(id, tool, mode),
+      guard: teamGuard(id, mode, { paidImages: settings.paidImages, editable }),
       trialNote: TRIAL_NOTE,
       maxToolCalls: settings.maxToolCalls,
     },
@@ -95,16 +114,9 @@ async function execute(id: TeamRunner, settings: TeamSettings, trigger: "cron" |
   await prisma.actionLog.create({
     data: {
       type: "agent_run",
-      payload: { agent: id, system: AGENTS[id].system, trigger, mode, status: result.status, maxToolCalls: settings.maxToolCalls, actions: result.actions.slice(0, settings.maxToolCalls * 2), report: result.report.slice(0, 6000), error: result.error?.slice(0, 500) ?? null, skill: { origin: skill.origin, sha256: skill.sha256.slice(0, 12) } },
+      payload: { agent: id, system: AGENTS[id].system, trigger, mode, startedAt, status: result.status, maxToolCalls: settings.maxToolCalls, actions: result.actions.slice(0, settings.maxToolCalls * 2), report: result.report.slice(0, 6000), error: result.error?.slice(0, 500) ?? null, skill: { origin: skill.origin, sha256: skill.sha256.slice(0, 12) } },
     },
   });
   const outcome = result.status === "stopped" ? "stopped" : result.status;
   return { outcome };
-}
-
-/** The cron's tick: every internal agent whose day's run is due. */
-export async function runDueTeamAgents(now = new Date()): Promise<Record<string, TeamOutcome>> {
-  const out: Record<string, TeamOutcome> = {};
-  for (const id of TEAM_RUNNERS) out[id] = (await runTeamAgent(id, { trigger: "cron", now }).catch(() => ({ outcome: "failed" as const }))).outcome;
-  return out;
 }

@@ -7,6 +7,7 @@ import { reportIntegrationError } from "@/lib/integration-alerts-server";
 import { MARKETING_MODEL } from "@/lib/marketing/ai";
 import { APPROVAL_TOOL_NAMES } from "@/lib/mcp/approve";
 import { ALL_TOOLS } from "@/lib/mcp/catalog";
+import { TEAM_TOOLS } from "@/lib/mcp/tools-team";
 import { handleMessage, toolListing } from "@/lib/mcp/protocol";
 import { bundledSkill, skillInstructions } from "@/lib/agents/skills";
 
@@ -36,7 +37,7 @@ const TRIAL = "MODE ESSAI : tu n'as que les outils de lecture. Ne fais rien : re
 
 /** One tool call of a run; a failed one keeps why (the tool's message, the guard's refusal), cut to ACTION_ERROR_MAX. */
 export type PilotAction = { tool: string; ok: boolean; args: string; error?: string };
-/** incomplete: cut by the turn or tool-call ceiling, its report written without finishing the plan (EBOS P0-1). */
+/** incomplete: cut by a ceiling (turns, tool calls, the team's budget of the day), its report written without finishing the plan (EBOS P0-1). */
 export type PilotResult = { status: "done" | "incomplete" | "stopped" | "failed"; report: string; actions: PilotAction[]; error?: string };
 
 type Message = Anthropic.Beta.BetaMessageParam;
@@ -57,14 +58,35 @@ export type AgentRunAs = {
   maxToolCalls?: number;
 };
 
-export async function runPilotAgent(input: { mode: Exclude<PilotMode, "off">; brief: string; now: Date; instructions?: string; maxToolCalls?: number; resume?: string; onAction?: (a: PilotAction) => Promise<void> | void; onResult?: (tool: string, text: string, ok: boolean) => Promise<void> | void; as?: AgentRunAs }): Promise<PilotResult> {
+/**
+ * The conversation so far is cached at the last message (26/12/2026): each
+ * turn then pays its new answers only, where the whole conversation used to
+ * be billed again at full price every turn. One mark moves along; with the
+ * tools and the instructions, three in all.
+ */
+function markConversation(messages: Message[]): void {
+  for (const m of messages) {
+    if (!Array.isArray(m.content)) continue;
+    for (const b of m.content) if ("cache_control" in b) delete (b as { cache_control?: unknown }).cache_control;
+  }
+  const last = messages[messages.length - 1];
+  const block = last?.role === "user" && Array.isArray(last.content) ? last.content[last.content.length - 1] : undefined;
+  if (block) (block as { cache_control?: { type: "ephemeral" } }).cache_control = { type: "ephemeral" };
+}
+
+/**
+ * `context`: the agent's board (lib/agents/submissions-server.ts), given with
+ * its first message. `gate`: why the run must end now (the team's budget of
+ * the day), asked before each turn: it then writes its report and stops.
+ */
+export async function runPilotAgent(input: { mode: Exclude<PilotMode, "off">; brief: string; now: Date; instructions?: string; maxToolCalls?: number; resume?: string; context?: string; gate?: () => Promise<string | null>; onAction?: (a: PilotAction) => Promise<void> | void; onResult?: (tool: string, text: string, ok: boolean) => Promise<void> | void; as?: AgentRunAs }): Promise<PilotResult> {
   // A resumed run only gets the calls the day has left: the daily ceiling holds.
   const ceiling = input.as?.maxToolCalls ?? PILOT_MAX_TOOL_CALLS;
   const cap = Math.max(0, Math.min(ceiling, input.maxToolCalls ?? ceiling));
   const feature: AiFeature = input.as?.feature ?? "pilot";
   const who = input.as ? { clientId: input.as.clientId, clientName: input.as.clientName } : { clientId: "pilot", clientName: PILOT_CLIENT };
   if (!process.env.ANTHROPIC_API_KEY) return { status: "failed", report: "", actions: [], error: "La clé ANTHROPIC_API_KEY n'est pas configurée." };
-  const tools = ALL_TOOLS.filter((t) => !APPROVAL_TOOL_NAMES.has(t.name) && (input.as ? input.as.allow(t) : pilotAllows(input.mode, t)));
+  const tools = [...ALL_TOOLS, ...TEAM_TOOLS].filter((t) => !APPROVAL_TOOL_NAMES.has(t.name) && (input.as ? input.as.allow(t) : pilotAllows(input.mode, t)));
   const listing = toolListing(tools);
   const apiTools = listing.map((t, i) => ({
     name: t.name,
@@ -77,7 +99,7 @@ export async function runPilotAgent(input: { mode: Exclude<PilotMode, "off">; br
     { type: "text" as const, text: input.mode === "trial" ? `${pilotInstructions(input.instructions)}\n\n${input.as?.trialNote ?? TRIAL}` : pilotInstructions(input.instructions), cache_control: { type: "ephemeral" as const } },
   ];
   const day = input.now.toISOString().slice(0, 10);
-  const messages: Message[] = [{ role: "user", content: [`Nous sommes le ${day}. ${input.resume ? "Reprise du passage du jour." : "Passage du jour."}`, input.brief ? `Consignes de Ben (elles priment, dans le respect des règles) :\n${input.brief}` : "Pas de consigne particulière de Ben.", ...(input.resume ? [input.resume] : [])].join("\n\n") }];
+  const messages: Message[] = [{ role: "user", content: [`Nous sommes le ${day}. ${input.resume ? "Reprise du passage du jour." : "Passage du jour."}`, input.brief ? `Consignes de Ben (elles priment, dans le respect des règles) :\n${input.brief}` : "Pas de consigne particulière de Ben.", ...(input.resume ? [input.resume] : []), ...(input.context ? [input.context] : [])].join("\n\n") }];
   const actions: PilotAction[] = [];
   const ctx = { ...who, now: input.now };
   const client = new Anthropic();
@@ -85,12 +107,14 @@ export async function runPilotAgent(input: { mode: Exclude<PilotMode, "off">; br
   for (let turn = 0; turn < PILOT_MAX_TURNS + 1; turn++) {
     const gate = await aiBudgetGate(feature);
     if (!gate.ok) return { status: "stopped", report: "", actions, error: gate.error };
-    const last = turn === PILOT_MAX_TURNS || actions.length >= cap;
+    const held = turn > 0 ? ((await input.gate?.()) ?? null) : null;
+    const last = turn === PILOT_MAX_TURNS || actions.length >= cap || held !== null;
     // The last turn asks for the report and the plan's steps left undone, beside the tool results it answers.
     const pending = messages[messages.length - 1];
     if (last && turn > 0 && pending?.role === "user" && Array.isArray(pending.content)) {
       pending.content.push({ type: "text", text: LAST_TURN });
     }
+    markConversation(messages);
     let response: Anthropic.Beta.BetaMessage;
     try {
       response = await client.beta.messages.create({
@@ -117,7 +141,7 @@ export async function runPilotAgent(input: { mode: Exclude<PilotMode, "off">; br
       const report = response.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text").map((b) => b.text).join("\n").trim();
       // A report written on the forced last turn was cut by a ceiling: the run is incomplete, whatever the report says.
       if (!last) return { status: "done", report: report || "(rapport vide)", actions };
-      const reason = actions.length >= cap ? "Plafond d'actions du jour atteint avant la fin du plan." : "Nombre de tours maximal atteint.";
+      const reason = held ?? (actions.length >= cap ? "Plafond d'actions du jour atteint avant la fin du plan." : "Nombre de tours maximal atteint.");
       // Never an empty report at the ceiling (16/12): one is written from the journal.
       return { status: "incomplete", report: report || ceilingReport({ cap, actions, reason }), actions, error: reason };
     }

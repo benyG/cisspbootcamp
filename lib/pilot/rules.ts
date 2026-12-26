@@ -14,7 +14,7 @@ export const PILOT_MODE_LABEL: Record<PilotMode, string> = { off: "Arrêté", tr
 export const PILOT_MODE_HINT: Record<PilotMode, string> = {
   off: "Rien ne tourne.",
   trial: "Chaque jour, il lit tout et vous écrit ce qu’il ferait, sans rien faire.",
-  on: "Chaque jour, il agit : brouillons et actions réversibles tout de suite ; le reste passe par des demandes, que la Délégation décide.",
+  on: "Il est réveillé par les missions d’EBOS et par les parties rendues : il répartit, décide et rend compte. Chaque jour, il fait aussi le service courant.",
 };
 
 /** The run of the day starts after this hour (UTC), on the first cron tick. */
@@ -69,11 +69,26 @@ export const PILOT_EXCLUDED_TOOLS = new Set([
   "mark_question_answered",
 ]);
 
-/** Trial: reading only. On: reading, reversible actions, and requests (the delegation decides those). */
+/**
+ * What the Dispatcher works with (26/12/2026): it coordinates, so it reads,
+ * splits, decides and reports. It writes no text and makes no picture; it
+ * never switches a playbook on (Ben's), never schedules a post directly:
+ * produce_and_schedule does it within Ben's autonomy, after the review of
+ * that exact text. Named one by one: a new tool is not given by default.
+ */
+export const PILOT_TOOLS = new Set([
+  "team_board", "weekly_missions", "weekly_cycle", "action_queue", "list_requests", "delegation_settings", "communication_calendar", "list_cohorts", "funnel_report", "search_leads", "get_lead", "post_details", "blog_posts", "seo_overview", "veille_topics", "health_check",
+  "submission_assign", "submission_decide", "weekly_mission_finish", "cycle_plan", "produce_and_schedule", "request_catch_up",
+]);
+
+/** Trial: reading only. On: its own tools; requests stay decided by the delegation. */
 export function pilotAllows(mode: PilotMode, tool: { name: string; level: "read" | "write" | "request" }): boolean {
-  if (mode === "off" || PILOT_EXCLUDED_TOOLS.has(tool.name)) return false;
+  if (mode === "off" || PILOT_EXCLUDED_TOOLS.has(tool.name) || !PILOT_TOOLS.has(tool.name)) return false;
   return mode === "on" || tool.level === "read";
 }
+
+/** Tool calls of the day's run when no mission and no part waits: the daily service only. */
+export const PILOT_SERVICE_TOOL_CALLS = 10;
 
 /** Run statuses: incomplete = cut by the turn or tool-call limit (its report says so); stopped = budget or general stop. */
 export const PILOT_RUN_STATUS = ["running", "done", "incomplete", "stopped", "failed"] as const;
