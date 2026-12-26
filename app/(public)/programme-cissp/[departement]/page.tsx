@@ -5,8 +5,10 @@ import { notFound } from "next/navigation";
 import { OfficeScene, RoomScene } from "@/components/atlas/art";
 import { MarkDot, Progress } from "@/components/atlas/controls";
 import { Crumbs } from "@/components/atlas/crumbs";
+import { SharePage } from "@/components/atlas/share-page";
 import { DomainTest } from "@/components/examboot/DomainTest";
 import { ATLAS_PATH, DEPARTMENTS, JOURNEYS, department, departmentPath, journeyPath, notionPath, notions, outline, rooms } from "@/lib/atlas";
+import { shareImage } from "@/lib/atlas/share";
 import { examBootEnabled } from "@/lib/examboot/client";
 import { cisspMeta } from "@/lib/seo";
 
@@ -19,7 +21,7 @@ export const generateStaticParams = () => DEPARTMENTS.map((d) => ({ departement:
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const d = department((await params).departement);
   if (!d) return {};
-  return cisspMeta({ title: `Domaine ${d.number} du CISSP : ${d.name}`, description: `${d.mission} Les objectifs du domaine ${d.number} du CISSP, expliqués en français.`.slice(0, 160), path: departmentPath(d.id) });
+  return cisspMeta({ title: `Domaine ${d.number} du CISSP : ${d.name}`, description: `${d.mission} Les objectifs du domaine ${d.number} du CISSP, expliqués en français.`.slice(0, 160), path: departmentPath(d.id), image: shareImage(d.id) });
 }
 
 /** The abbreviation the exam uses, when the English term gives one. */
@@ -54,6 +56,7 @@ export default async function DepartmentPage({ params }: { params: Params }) {
             <Link href={`${departmentPath(d.id)}/pense-bete`} className="at-tool">Pense-bête à imprimer</Link>
             {ask}
           </div>
+          <SharePage page={d.id} />
           <h2 className="at-plan-title">Choisissez une salle à explorer</h2>
           <ol className="at-plan">
             {rooms(d.id).map((r, i) => (

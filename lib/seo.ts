@@ -29,10 +29,13 @@ type PageMeta = {
   /** The share card's title when it differs from the search title. */
   shareTitle?: string;
   /** Share image path; defaults to the site's card. */
-  image?: string;
+  image?: ShareImage;
 };
 
-function build(site: string, page: PageMeta, image: string | undefined): Metadata {
+/** With its size, a network shows the picture from the very first share. */
+export type ShareImage = string | { url: string; width: number; height: number; alt: string };
+
+function build(site: string, page: PageMeta, image: ShareImage | undefined): Metadata {
   const shareTitle = page.shareTitle ?? page.title;
   const images = image ? { images: [image] } : {};
   return {

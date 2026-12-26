@@ -37,11 +37,11 @@ export function stateAt(items: StageItem[], frames: Beat[], step: number): (Stag
   });
 }
 
-/** Where a bubble is drawn: above who speaks, kept inside the stage. */
-export function bubble(i: StageItem & Look) {
+/** Where a bubble is drawn: above who speaks, kept inside the stage, or inside its middle when the sides are cut off. */
+export function bubble(i: StageItem & Look, side = 0) {
   const w = i.say!.length * 8.3 + 18;
   const lift = i.prop === "person" ? 92 : i.prop === "door" ? 114 : i.prop === "building" ? 98 : i.prop === "wall" ? 94 : ["server", "vault", "screen", "antenna", "scales"].includes(i.prop) ? 76 : 56;
-  return { w, x: clamp(i.x, w / 2 + 4, STAGE_W - w / 2 - 4), y: clamp(i.y - lift, 26, 190) };
+  return { w, x: clamp(i.x, side + w / 2 + 4, STAGE_W - side - w / 2 - 4), y: clamp(i.y - lift, 26, 190) };
 }
 
 type Box = { l: number; r: number; t: number; b: number };
@@ -50,11 +50,11 @@ const area = (b: Box) => (b.r - b.l) * (b.b - b.t);
 function box(i: StageItem & Look): Box { const [w, h] = SIZE[i.prop], s = i.size ?? 1; return { l: i.x - (w * s) / 2, r: i.x + (w * s) / 2, t: i.y - h * s, b: i.y }; }
 
 /** What a reader could not see: a bubble over an object, two bubbles, two objects or two labels in one place. */
-export function crowded(items: StageItem[], frames: Moves[]): string[] {
+export function crowded(items: StageItem[], frames: Moves[], side = 0): string[] {
   const found: string[] = [], flat = beats(frames);
   flat.forEach(({ step }, i) => {
     const now = stateAt(items, flat, i).filter((i) => !i.hidden && i.x >= 0 && i.x <= STAGE_W);
-    const say = now.filter((i) => i.say).map((i) => { const b = bubble(i); return { i, box: { l: b.x - b.w / 2, r: b.x + b.w / 2, t: b.y - 24, b: b.y } }; });
+    const say = now.filter((i) => i.say).map((i) => { const b = bubble(i, side); return { i, box: { l: b.x - b.w / 2, r: b.x + b.w / 2, t: b.y - 24, b: b.y } }; });
     const tags = now.filter((i) => i.label).map((i) => { const w = i.label!.length * 6.2, y = i.y + (i.y > 190 ? 18 : 15); return { i, box: { l: i.x - w / 2, r: i.x + w / 2, t: y - 10, b: y + 2 } }; });
     const add = (what: string) => found.push(`image ${step + 1} : ${what}`);
     say.forEach((s, k) => {
@@ -62,7 +62,7 @@ export function crowded(items: StageItem[], frames: Moves[]): string[] {
       for (const t of say.slice(k + 1)) if (shared(s.box, t.box) > 60) add(`les bulles de ${s.i.id} et ${t.i.id} se touchent`);
     });
     tags.forEach((a, k) => {
-      if (a.box.l < 0 || a.box.r > STAGE_W) add(`l'étiquette de ${a.i.id} sort de la scène`);
+      if (a.box.l < side || a.box.r > STAGE_W - side) add(`l'étiquette de ${a.i.id} sort de la scène`);
       for (const b of tags.slice(k + 1)) if (shared(a.box, b.box) > 30) add(`les étiquettes de ${a.i.id} et ${b.i.id} se touchent`);
     });
     now.forEach((a, k) => { for (const b of now.slice(k + 1)) { if ([a.prop, b.prop].some((p) => p === "cloud" || p === "desk" || p === "vault" || p === "building" || p === "camera" || p === "mantrap" || p === "door")) continue; if (shared(box(a), box(b)) > 0.6 * Math.min(area(box(a)), area(box(b)))) add(`${a.id} et ${b.id} sont l'un sur l'autre`); } });

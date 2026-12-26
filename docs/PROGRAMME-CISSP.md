@@ -64,6 +64,24 @@ Pour montrer ce qu'une personne voit à l'écran, l'objet `console` affiche troi
 
 Les personnages, les objets et leurs états sont dans `components/atlas/stage.tsx` et `props.tsx`.
 
+## Partager une page
+
+Sous le titre, quatre boutons : LinkedIn, Facebook, X et WhatsApp. Chacun a son message et la page a sa miniature.
+
+- X et WhatsApp s'ouvrent avec le message déjà écrit.
+- LinkedIn et Facebook ne laissent pas un site écrire à votre place : le clic copie le message, il reste à le coller.
+
+Pour changer un message ou une miniature :
+
+1. Ouvrir `lib/atlas/share/<domaine>-<lot>.ts` et chercher la notion. `{lien}` marque la place de l'adresse.
+2. `hook` est l'accroche (la première phrase est en jaune), `ask` la question, `cta` le bouton dessiné, `scene` le dessin. Seule la partie de 30 à 370 en largeur est visible.
+3. Si l'image a changé, lancer `pnpm tsx scripts/programme-share-cards.tsx` : seules les images à refaire sont dessinées. Le script signale un texte trop long.
+4. Lancer `pnpm vitest run tests/atlas-share.test.ts`.
+
+Une page sans entrée garde la carte du site et n'a pas de boutons. Les clics se lisent dans le tunnel, sous le nom `programme-partage-<page>-<réseau>`.
+
+Un réseau garde longtemps une miniature déjà vue. Pour la rafraîchir : l'outil Post Inspector de LinkedIn ou le débogueur de partage de Facebook.
+
 ## Créer une illustration à manipuler
 
 1. L'écrire dans `components/atlas/widgets/<domaine>-<lot>.tsx`, avec les pièces de `kit.tsx` : cadre, curseur, choix, case à cocher, barres, cartes à trier, message.
