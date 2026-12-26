@@ -42,7 +42,7 @@ describe("the machine of a job", () => {
 
   it("gets its script and starts it without waiting, with a time limit and nothing kept", async () => {
     expect(await startOnSandbox(job)).toEqual({ ok: true });
-    expect(Sandbox.create).toHaveBeenCalledWith(expect.objectContaining({ name: "production-animation-10", persistent: false, timeout: 15 * 60_000 }));
+    expect(Sandbox.create).toHaveBeenCalledWith(expect.objectContaining({ name: "production-animation-10", persistent: false, timeout: 25 * 60_000 }));
     const files = (machine.writeFiles.mock.calls[0] as unknown as [Array<{ path: string; content: Buffer }>])[0];
     expect(files.map((f) => f.path)).toEqual(["render-animation.mjs", "run.sh"]);
     expect(files[0]!.content.toString()).toContain("RENDER_URL");

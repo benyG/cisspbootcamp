@@ -17,7 +17,7 @@ import { prisma } from "@/lib/db";
 import { sendAdminTestEmail } from "@/lib/health/test-email";
 import { ALL_DESTINATIONS, ALL_PILLARS, CHANNELS, FORMATS, marketingKind } from "@/lib/marketing/plan";
 import { MUSIC_KEYS } from "@/lib/marketing/motion/music";
-import { CAMERA_MOVES, MAX_SCENES, MAX_TOTAL_SECONDS, MOTION_FORMAT_KEYS, MOTION_FORMATS, SCENE_TYPES, TONE_KEYS, TONES } from "@/lib/marketing/motion/storyboard";
+import { CAMERA_MOVES, CHAPTER_MAX_SCENES, MAX_SCENES, MAX_TOTAL_SECONDS, MOTION_FORMAT_KEYS, MOTION_FORMATS, SCENE_TYPES, TONE_KEYS, TONES } from "@/lib/marketing/motion/storyboard";
 import { treatmentPlans } from "@/lib/marketing/motion/staging";
 import { loadVideoArticle } from "@/lib/marketing/motion/article";
 import { minimaxEnabled } from "@/lib/minimax";
@@ -500,7 +500,7 @@ export const animations = defineTool({
     voice: z.boolean().optional().describe("create : ajouter la voix off avant le rendu"),
     sceneIndexes: z.array(z.number().int().min(0).max(9)).max(3).optional().describe("shots : scènes dont lancer le clip, à partir de 0"),
     title: z.string().trim().min(1).max(120).optional(),
-    scenes: z.array(z.record(z.string(), z.unknown())).max(MAX_SCENES).optional().describe("edit : toutes les scènes, dans l'ordre"),
+    scenes: z.array(z.record(z.string(), z.unknown())).max(CHAPTER_MAX_SCENES).optional().describe("edit : toutes les scènes, dans l'ordre"),
     sceneIndex: z.number().int().min(0).max(9).optional().describe("edit : numéro de la scène à changer, à partir de 0"),
     sceneFields: z.record(z.string(), z.unknown()).optional().describe("edit : champs de la scène sceneIndex à remplacer"),
     music: z.enum(MUSIC_KEYS).optional().describe("edit : musique libre de droits composée par l'application (calme, dynamique, inspirant) ou none"),
@@ -870,7 +870,7 @@ export const longVideos = defineTool({
   title: "Vidéos longues (5 à 15 min, YouTube)",
   description: [
     "Vidéos longues en 16:9 pour YouTube, de 5 à 15 minutes (Admin › Studio vidéo). plan (request : une phrase, ou link : une page https, ou topicId : un sujet de la banque ; brand, cohortId, minutes 5 à 15, orientation none, light ou strong, clips : nombre de plans filmés MiniMax pour toute la vidéo, 0 par défaut) : la recherche sourcée puis le plan des chapitres (3 à 12, 45 à 150 s chacun), avec le devis de toute la vidéo ; rien d'autre n'est lancé. plan_edit (id, chapters : [{title, summary, seconds}]) : corrige le plan avant l'écriture.",
-    "write (id) : un scénario par chapitre (chacun une animation 16:9 avec son propre style, enchaînée au précédent ; seul le dernier finit sur l'appel à l'action ; aucun chiffre hors des notes). render (id) : sans accept_cost, le coût estimé, rien n'est lancé ; avec accept_cost: true, les plans filmés puis le rendu de chaque chapitre ; l'assemblage suit seul, sans réencodage, et la description YouTube reçoit ses chapitres (00:00 Titre). get (id) / list : l'état, le devis, les chapitres, les chapitres YouTube. Rien n'est publié.",
+    "write (id) : Claude écrit un récit par chapitre, tous à la fois (chacun une animation 16:9 avec son propre style ; seul le premier porte l'accroche et le dernier l'appel à l'action). Un petit écart de longueur ou de durée est gardé tel quel ; seule une phrase au chiffre absent des notes est réécrite. Chaque chapitre écrit est gardé : si l'un manque, relancez write, lui seul est écrit. Le devis est alors recalculé sur les plans réels. render (id) : sans accept_cost, le coût estimé, rien n'est lancé ; avec accept_cost: true, la production de chaque chapitre, deux à la fois (voix, plans filmés, dessins par Claude, montage) ; si l'un s'arrête, relancez render, ce qui est fait est gardé ; l'assemblage suit seul, sans réencodage, et la description YouTube reçoit ses chapitres (00:00 Titre). get (id) / list : l'état, le devis, les chapitres, les chapitres YouTube. Rien n'est publié.",
   ].join(" "),
   level: "write",
   input: z.object({

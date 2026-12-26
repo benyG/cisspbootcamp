@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { auth } from "@/auth";
-import { CAMERA_MOVES, type CameraMove, MAX_SCENES, MOTION_FORMAT_KEYS } from "@/lib/marketing/motion/storyboard";
+import { CAMERA_MOVES, type CameraMove, CHAPTER_MAX_SCENES, MOTION_FORMAT_KEYS } from "@/lib/marketing/motion/storyboard";
 import { type AnimationView, addSceneImage, createFromRequest, updateResearch, animationVersions, auditAnimation, ensureVoice, createAnimation, deleteAnimation, produceFinalVideo, generateShots, getAnimation, listAnimations, proposeTreatments, produceFilm, redrawPlan, launchRender, rewriteFilm, tickVideo, stageTreatment, updateAnimation } from "@/lib/marketing/motion/server";
 import type { StoredTreatment } from "@/lib/marketing/motion/staging";
 import { parseNoteLines } from "@/lib/research/research";
@@ -90,7 +90,7 @@ export async function refreshAnimation(input: { id: number }): Promise<Animation
 /** « Les deux »: MiniMax clips for the scenes given (their described shot), put on the scenes at once. */
 export async function generateSceneShots(input: { id: number; scenes: number[] }): Promise<{ ok: true; message: string; animation: AnimationView | null } | { ok: false; error: string }> {
   await requireAdmin();
-  const parsed = z.object({ id, scenes: z.array(z.number().int().min(0).max(MAX_SCENES - 1)).min(1).max(3) }).safeParse(input);
+  const parsed = z.object({ id, scenes: z.array(z.number().int().min(0).max(CHAPTER_MAX_SCENES - 1)).min(1).max(3) }).safeParse(input);
   if (!parsed.success) return { ok: false, error: "Demande invalide." };
   const r = await generateShots(parsed.data.id, parsed.data.scenes);
   if (!r.ok) return r;

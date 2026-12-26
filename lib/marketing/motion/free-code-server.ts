@@ -184,9 +184,9 @@ export async function codeFilmPlan(input: { storyboard: Storyboard; index: numbe
 /** Who a video is made for, as its drawings are told. */
 export const brandName = (row: { kind: string; title: string }) => (row.kind === "ia" ? "Bâtisseur IA" : row.kind === "cert" ? "CISSP Bootcamp" : row.title.split(" · ")[0] ?? "la marque");
 
-/** Every plan of a film that has no drawing yet, all at once. Each drawing is kept as soon as the pass is over. */
-async function ensureFilmCode(id: number, storyboard: Storyboard, format: MotionFormat, brand: string, attribution: AiAttribution | undefined, now: Date): Promise<{ coded: number; failed: string[] }> {
-  const todo = storyboard.scenes.flatMap((s, i) => ((s.type === "free" || s.type === "cta") && !s.code ? [i] : []));
+/** The plans of a film that have no drawing yet, all at once, `most` of them at most. Each drawing is kept as soon as the pass is over. */
+async function ensureFilmCode(id: number, storyboard: Storyboard, format: MotionFormat, brand: string, attribution: AiAttribution | undefined, now: Date, most: number): Promise<{ coded: number; failed: string[] }> {
+  const todo = storyboard.scenes.flatMap((s, i) => ((s.type === "free" || s.type === "cta") && !s.code ? [i] : [])).slice(0, most);
   if (!todo.length) return { coded: 0, failed: [] };
   const drawn = await Promise.all(todo.map(async (index) => ({ index, r: await codeFilmPlan({ storyboard, index, format, brand, ...(attribution ? { attribution } : {}) }, now) })));
   const codes = new Map(drawn.flatMap(({ index, r }) => (r.ok ? [[index, r.code] as const] : [])));
@@ -195,7 +195,7 @@ async function ensureFilmCode(id: number, storyboard: Storyboard, format: Motion
 }
 
 /** Writes the code of every free plan of a video that has none yet; the others keep theirs. A plan without code is drawn by its template. */
-export async function ensureFreeCode(id: number, now = new Date()): Promise<{ coded: number; failed: string[] }> {
+export async function ensureFreeCode(id: number, now = new Date(), most = Infinity): Promise<{ coded: number; failed: string[] }> {
   const row = await prisma.marketingAnimation.findUnique({ where: { id }, select: { storyboard: true, format: true, kind: true, title: true, brandVersionId: true } });
   if (!row) return { coded: 0, failed: [] };
   const attribution = await attributionOf(id, row);
@@ -203,7 +203,7 @@ export async function ensureFreeCode(id: number, now = new Date()): Promise<{ co
   if (!parsed.success) return { coded: 0, failed: [] };
   const format = (row.format in MOTION_FORMATS ? row.format : "vertical") as MotionFormat;
   const brand = brandName(row);
-  if (isFilm(parsed.data)) return ensureFilmCode(id, parsed.data, format, brand, attribution, now);
+  if (isFilm(parsed.data)) return ensureFilmCode(id, parsed.data, format, brand, attribution, now, most);
   const scenes = [...parsed.data.scenes];
   let coded = 0;
   const failed: string[] = [];

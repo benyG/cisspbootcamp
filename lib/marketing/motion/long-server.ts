@@ -4,7 +4,7 @@ import { createHmac } from "node:crypto";
 
 import type { Prisma } from "@prisma/client";
 
-import { writeText } from "@/lib/ai/writer";
+import { aiSpendThisMonth } from "@/lib/ai-usage-server";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { notesForWriter } from "@/lib/research/research";
@@ -15,23 +15,27 @@ import { getTopic } from "@/lib/topics/server";
 import type { Orientation } from "@/lib/topics/topics";
 import { orientationRule } from "@/lib/research/research";
 
-import { CHAPTERS_MAX, type ChapterPlan, LONG_MAX_SECONDS, LONG_MIN_SECONDS, type LongEstimate, type LongState, PLAN_JSON_SCHEMA, PLAN_SYSTEM, checkPlan, estimateLong, youtubeChapters } from "./long";
+import { brandLanguage } from "./ai";
+import { isFilm } from "./film";
+import { CHAPTERS_MAX, type ChapterPlan, LONG_MAX_SECONDS, LONG_MIN_SECONDS, type LongEstimate, type LongState, chapterInput, checkPlan, estimateLong, youtubeChapters } from "./long";
 import { releaseMachine, sandboxRunnerEnabled, startOnSandbox } from "./runner";
-import { EXTERNAL_KIND, type ResearchRecord, generateShots, requestRender, scriptFromResearch, writingFor } from "./server";
+import { EXTERNAL_KIND, type ResearchRecord, continueFilm, generateShots, produceFilm, requestRender, scriptFromResearch, writingFor } from "./server";
 import { newSeed } from "./style";
-import { totalSeconds } from "./storyboard";
+import { type Storyboard, totalSeconds } from "./storyboard";
 
 /**
  * Long videos (mission 2, piste 10), from a request, a link or a topic:
- * research, then the chapter plan (ChatGPT), its estimate said before
- * anything costs; then a script per chapter, each a 16:9 animation of its
- * own; each chapter rendered by the headless render; then the chapters put
+ * research, then the chapter plan, its estimate said before anything costs;
+ * then a story per chapter, each a 16:9 animation of its own, by the method
+ * of every video (film.ts): Claude writes it, what it wrote is always kept,
+ * and draws it plan by plan. A chapter that fails never costs the others:
+ * only what is missing is made again. Then the chapters are put
  * end to end without re-encoding on a machine of its own (./runner.ts, ffmpeg concat),
  * which uploads the whole. Nothing is published.
  */
 type Result<T> = ({ ok: true } & T) | { ok: false; error: string };
 
-export type LongPlan = { request: string; orientation: Orientation; seconds: number; cohortId: number | null; clips: number; chapters: ChapterPlan[] };
+export type LongPlan = { request: string; orientation: Orientation; seconds: number; cohortId: number | null; clips: number; chapters: ChapterPlan[]; /** Figures of the plan that its research does not hold, still there after it was asked again. */ figures?: string[]; /** Writings that ended with a chapter missing (the autopilot stops after a few). */ attempts?: number };
 export type LongVideoView = {
   id: number;
   brandId: string;
@@ -41,13 +45,20 @@ export type LongVideoView = {
   plan: LongPlan;
   estimate: LongEstimate;
   accepted: boolean;
-  chapters: Array<{ index: number; animationId: number; title: string; status: string; seconds: number }>;
+  /** Its chapters are being written right now. */
+  writing: boolean;
+  chapters: Array<{ index: number; animationId: number; title: string; status: string; seconds: number; plans: number; drawn: number; notes: number; figures: string[]; error: string | null }>;
   youtubeChapters: string | null;
   ready: boolean;
 };
 
+/** A writing gives its place back after this long: every server call ends within 5 minutes. */
+const WRITING_MINUTES = 6;
+const stillWriting = (row: { status: string; updatedAt: Date }, now = new Date()) => row.status === "writing" && now.getTime() - row.updatedAt.getTime() < WRITING_MINUTES * 60_000;
+const boardOf = (c: { storyboard: string }) => JSON.parse(c.storyboard) as Storyboard;
+
 async function view(id: number): Promise<LongVideoView | null> {
-  const row = await prisma.longVideo.findUnique({ where: { id }, include: { chapters: { select: { id: true, chapterIndex: true, title: true, status: true, storyboard: true }, orderBy: { chapterIndex: "asc" } } } });
+  const row = await prisma.longVideo.findUnique({ where: { id }, include: { chapters: { select: { id: true, chapterIndex: true, title: true, status: true, error: true, storyboard: true }, orderBy: { chapterIndex: "asc" } } } });
   if (!row) return null;
   return {
     id: row.id,
@@ -58,7 +69,12 @@ async function view(id: number): Promise<LongVideoView | null> {
     plan: row.plan as unknown as LongPlan,
     estimate: row.estimate as unknown as LongEstimate,
     accepted: Boolean(row.acceptedAt),
-    chapters: row.chapters.map((c) => ({ index: c.chapterIndex ?? 0, animationId: c.id, title: c.title, status: c.status, seconds: totalSeconds(JSON.parse(c.storyboard) as { scenes: Array<{ seconds: number }> }) })),
+    writing: stillWriting(row),
+    chapters: row.chapters.map((c) => {
+      const board = boardOf(c);
+      const drawn = board.scenes.filter((s) => !("code" in s) || s.code).length;
+      return { index: c.chapterIndex ?? 0, animationId: c.id, title: c.title, status: c.status, seconds: totalSeconds(board), plans: board.scenes.length, drawn, notes: board.notes?.length ?? 0, figures: board.figures ?? [], error: c.error };
+    }),
     youtubeChapters: row.youtubeChapters,
     ready: row.status === "ready" && Boolean(row.blobPathname),
   };
@@ -69,6 +85,19 @@ export async function listLongVideos(take = 20): Promise<LongVideoView[]> {
   const rows = await prisma.longVideo.findMany({ orderBy: { createdAt: "desc" }, take, select: { id: true } });
   return (await Promise.all(rows.map((r) => view(r.id)))).filter((v): v is LongVideoView => v !== null);
 }
+
+/** What a plan drawn by Claude really cost lately, its second tries included; null while too few have been made to tell. */
+async function drawingPrice(): Promise<number | null> {
+  try {
+    const rows = await prisma.actionLog.findMany({ where: { type: "ai_usage", payload: { path: "$.feature", equals: "free_scenes" } }, orderBy: { id: "desc" }, take: 60, select: { payload: true } });
+    if (rows.length < 20) return null;
+    return (rows.reduce((s, r) => s + (Number((r.payload as { usd?: unknown } | null)?.usd) || 0), 0) / rows.length) * SECOND_TRIES;
+  } catch {
+    return null;
+  }
+}
+/** Drawings asked per plan kept: some are made again, after the dry run or the look at the pictures. */
+const SECOND_TRIES = 1.2;
 
 /**
  * The research and the chapter plan, with the estimate. Costs the research
@@ -98,27 +127,19 @@ export async function planLongVideo(input: { request?: string; link?: string; to
   }
   if (!researched.ok) return researched;
   const orientation = input.orientation ?? topic?.orientation ?? "light";
-  const out = await writeText({
-    feature: "motion",
-    system: PLAN_SYSTEM,
-    prompt: [`Marque : ${w.signature}.`, `LA DEMANDE : ${request}`, `Durée totale : ${seconds} secondes.`, orientationRule(orientation), "", "NOTES DE RECHERCHE :", notesForWriter(researched.research.notes)].join("\n"),
-    maxTokens: 4000,
-    effort: "medium",
-    json: { name: "chapters", schema: PLAN_JSON_SCHEMA as unknown as Record<string, unknown> },
-    failure: "Le plan des chapitres n'a pas pu être écrit. Réessayez.",
+  const { claudeReady, writeLongPlan } = await import("./film-server");
+  if (!claudeReady()) return { ok: false, error: "Claude n'est pas configuré ici (ANTHROPIC_API_KEY) : aucune vidéo longue n'est écrite." };
+  const notes = notesForWriter(researched.research.notes);
+  const parsed = await writeLongPlan({
+    prompt: [`Marque : ${w.signature}.`, `Langue : ${w.brand ? brandLanguage(w.brand) : "français"}.`, `LA DEMANDE : ${request}`, `Durée totale : ${seconds} secondes.`, orientationRule(orientation), "", "NOTES DE RECHERCHE :", notes].join("\n"),
+    source: [request, notes, w.facts].join("\n"),
+    seconds,
     ...(w.brand ? { attribution: { brand: brandId, mission: `brand-${brandId}` } } : {}),
-  });
-  if (!out.ok) return { ok: false, error: out.error };
-  let parsed: ReturnType<typeof checkPlan> = null;
-  try {
-    parsed = checkPlan(JSON.parse(out.text), seconds);
-  } catch {
-    parsed = null;
-  }
-  if (!parsed) return { ok: false, error: "Plan des chapitres inexploitable. Réessayez." };
+  }, now);
+  if (!parsed.ok) return { ok: false, error: `Plan des chapitres : ${parsed.error} Réessayez.` };
   const clips = Math.max(0, Math.min(3 * CHAPTERS_MAX, Math.round(input.clips ?? 0)));
-  const plan: LongPlan = { request, orientation, seconds, cohortId: input.cohortId ?? null, clips, chapters: parsed.chapters };
-  const estimate = estimateLong({ seconds, chapters: parsed.chapters.length, clips, images: 0, voice: true, research: true });
+  const plan: LongPlan = { request, orientation, seconds, cohortId: input.cohortId ?? null, clips, chapters: parsed.chapters, ...(parsed.figures.length ? { figures: parsed.figures.slice(0, 20) } : {}) };
+  const estimate = estimateLong({ seconds, chapters: parsed.chapters.length, clips, images: 0, voice: true, research: true, drawing: await drawingPrice() });
   const row = await prisma.longVideo.create({
     data: { brandId, title: parsed.title, plan: plan as unknown as Prisma.InputJsonValue, research: { ...researched.research, orientation, seconds, cohortId: plan.cohortId } as unknown as Prisma.InputJsonValue, estimate: estimate as unknown as Prisma.InputJsonValue, createdBy: input.createdBy.slice(0, 80) },
   });
@@ -128,93 +149,132 @@ export async function planLongVideo(input: { request?: string; link?: string; to
 
 /** Ben (or an agent) changes the plan before the chapters are written: titles, summaries, lengths. */
 export async function updateLongPlan(id: number, chapters: ChapterPlan[]): Promise<Result<{ video: LongVideoView }>> {
-  const row = await prisma.longVideo.findUnique({ where: { id } });
+  const row = await prisma.longVideo.findUnique({ where: { id }, include: { chapters: { select: { id: true } } } });
   if (!row) return { ok: false, error: `Aucune vidéo longue n°${id}.` };
+  if (row.status === "planned" && row.chapters.length) return { ok: false, error: "Des chapitres sont déjà écrits et gardés : le plan ne change plus. Relancez l'écriture pour ceux qui manquent." };
   if (row.status !== "planned") return { ok: false, error: "Les chapitres sont déjà écrits : le plan ne change plus." };
   const plan = row.plan as unknown as LongPlan;
   const checked = checkPlan({ title: row.title, chapters }, plan.seconds);
   if (!checked) return { ok: false, error: `Plan refusé : 3 à ${CHAPTERS_MAX} chapitres, chacun avec un titre et un résumé.` };
-  const next = { ...plan, chapters: checked.chapters };
-  const estimate = estimateLong({ seconds: plan.seconds, chapters: checked.chapters.length, clips: plan.clips, images: 0, voice: true, research: true });
+  const next = { ...plan, chapters: checked.chapters, figures: undefined };
+  const estimate = estimateLong({ seconds: plan.seconds, chapters: checked.chapters.length, clips: plan.clips, images: 0, voice: true, research: true, drawing: await drawingPrice() });
   await prisma.longVideo.update({ where: { id }, data: { plan: next as unknown as Prisma.InputJsonValue, estimate: estimate as unknown as Prisma.InputJsonValue } });
   return { ok: true, video: (await view(id))! };
 }
 
 /**
- * A script per chapter, each a 16:9 animation of its own with its own look
- * (distinct seeds), joined to the previous chapter, the last one ending on
- * the call to action. Costs the writing only (a few cents a chapter).
+ * The chapters that are not written yet, side by side, each kept as soon as
+ * Claude has written it: a 16:9 animation of its own with its own look
+ * (distinct seeds), the last one ending on the call to action. One that
+ * fails leaves the others in place, and only it is written the next time.
+ * One writing at a time: a second click never pays twice. Costs the writing.
  */
-export async function writeLongChapters(id: number): Promise<Result<{ video: LongVideoView }>> {
-  const row = await prisma.longVideo.findUnique({ where: { id }, include: { chapters: { select: { id: true } } } });
+export async function writeLongChapters(id: number, now = new Date()): Promise<Result<{ video: LongVideoView; message: string }>> {
+  const row = await prisma.longVideo.findUnique({ where: { id }, include: { chapters: { select: { id: true, chapterIndex: true } } } });
   if (!row) return { ok: false, error: `Aucune vidéo longue n°${id}.` };
-  if (row.status !== "planned" || row.chapters.length) return { ok: false, error: "Les chapitres sont déjà écrits." };
+  if (row.status !== "planned" && row.status !== "writing") return { ok: false, error: "Les chapitres sont déjà écrits." };
   const plan = row.plan as unknown as LongPlan;
   const record = row.research as unknown as ResearchRecord;
   const prepared = await writingFor(row.brandId, plan.cohortId);
   if (!prepared.ok) return prepared;
   const w = prepared.w;
-  // Each chapter its own look: the same video, never the same pattern twice in a row.
-  const seeds = plan.chapters.map(() => newSeed());
-  const made: number[] = [];
-  for (const [i, c] of plan.chapters.entries()) {
-    const chapter = { index: i, count: plan.chapters.length, title: c.title, summary: c.summary, seconds: c.seconds, previous: i > 0 ? plan.chapters[i - 1]!.title : null, next: plan.chapters[i + 1]?.title ?? null, finale: i === plan.chapters.length - 1 };
-    const script = await scriptFromResearch(w, { ...record, orientation: plan.orientation }, "landscape", plan.clips > 0, chapter);
-    if (!script.ok) {
-      // Nothing half-written: the chapters already made go, the plan stays.
-      await prisma.marketingAnimation.deleteMany({ where: { id: { in: made } } });
-      return { ok: false, error: `Chapitre ${i + 1} : ${script.error}` };
+  const claimed = await prisma.longVideo.updateMany({ where: { id, OR: [{ status: "planned" }, { status: "writing", updatedAt: { lt: new Date(now.getTime() - WRITING_MINUTES * 60_000) } }] }, data: { status: "writing", error: null } });
+  if (!claimed.count) return { ok: false, error: "Les chapitres sont en cours d'écriture : revenez dans quelques minutes." };
+  const there = new Set(row.chapters.map((c) => c.chapterIndex));
+  const missing = plan.chapters.flatMap((_, i) => (there.has(i) ? [] : [i]));
+  const write = async (index: number): Promise<string | null> => {
+    const c = plan.chapters[index]!;
+    try {
+      const chapter = chapterInput(plan, index);
+      const script = await scriptFromResearch(w, { ...record, orientation: plan.orientation }, "landscape", chapter.shots > 0, chapter);
+      if (!script.ok) return `Chapitre ${index + 1} : ${script.error}`;
+      await prisma.marketingAnimation.create({
+        data: {
+          postId: null,
+          kind: w.brand ? EXTERNAL_KIND : w.kind,
+          format: "landscape",
+          brandVersionId: w.brandVersionId,
+          longVideoId: row.id,
+          chapterIndex: index,
+          title: `${w.brand ? `${w.signature.slice(0, 40)} · ` : ""}${row.title.slice(0, 50)} · ${index + 1}. ${c.title}`.slice(0, 120),
+          // Each chapter its own look: the same video, never the same pattern twice in a row.
+          storyboard: JSON.stringify({ ...script.storyboard, seed: newSeed(), sfx: true, subtitles: true }),
+          createdBy: row.createdBy,
+        },
+      });
+      return null;
+    } catch (e) {
+      return `Chapitre ${index + 1} : ${e instanceof Error ? e.message : "erreur inconnue"}`;
     }
-    const anim = await prisma.marketingAnimation.create({
-      data: {
-        postId: null,
-        kind: w.brand ? EXTERNAL_KIND : w.kind,
-        format: "landscape",
-        brandVersionId: w.brandVersionId,
-        longVideoId: row.id,
-        chapterIndex: i,
-        title: `${row.title.slice(0, 60)} · ${i + 1}. ${c.title}`.slice(0, 120),
-        storyboard: JSON.stringify({ ...script.storyboard, seed: seeds[i], sfx: true, subtitles: true }),
-        createdBy: row.createdBy,
-      },
-    });
-    made.push(anim.id);
+  };
+  const errors = (await Promise.all(missing.map(write))).filter((e): e is string => e !== null);
+  if (errors.length) {
+    const kept = plan.chapters.length - errors.length;
+    const error = `${kept} chapitre${kept > 1 ? "s" : ""} sur ${plan.chapters.length} écrit${kept > 1 ? "s" : ""} et gardé${kept > 1 ? "s" : ""}. Relancez pour les autres. ${errors[0]}`;
+    await prisma.longVideo.update({ where: { id }, data: { status: "planned", error: error.slice(0, 300), plan: { ...plan, attempts: (plan.attempts ?? 0) + 1 } as unknown as Prisma.InputJsonValue } });
+    return { ok: false, error };
   }
-  await prisma.longVideo.update({ where: { id }, data: { status: "written", error: null } });
-  return { ok: true, video: (await view(id))! };
+  // The quote again, from what is really to be made: the plans written, their length.
+  const boards = (await prisma.marketingAnimation.findMany({ where: { longVideoId: id }, select: { storyboard: true } })).map(boardOf);
+  const estimate = estimateLong({
+    seconds: Math.round(boards.reduce((s, b) => s + totalSeconds(b), 0)),
+    chapters: boards.length,
+    clips: boards.reduce((s, b) => s + b.scenes.filter((x) => x.shot).length, 0),
+    images: 0,
+    voice: true,
+    research: true,
+    plans: boards.reduce((s, b) => s + b.scenes.length, 0),
+    drawing: await drawingPrice(),
+  });
+  await prisma.longVideo.update({ where: { id }, data: { status: "written", error: null, estimate: estimate as unknown as Prisma.InputJsonValue } });
+  return { ok: true, video: (await view(id))!, message: `${boards.length} chapitres écrits par Claude. Devis mis à jour : ${estimate.knownUsd} USD connus.` };
+}
+
+/** Has the chapters written in a call of its own: they take minutes, more than the 15-minute tick has. */
+export async function continueLong(id: number, now = new Date()): Promise<void> {
+  const url = `${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/api/marketing/long/${id}/suite`;
+  await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ t: assemblyToken(id, now) }), signal: AbortSignal.timeout(8_000) }).catch((e: unknown) => console.warn("[vidéo longue] chapitres", id, e));
+}
+
+/** What the month's AI budget leaves is less than Claude's part of the quote: the production would stop on the way. Null when there is room, or when the budget cannot be read. */
+export async function budgetShort(estimate: LongEstimate): Promise<string | null> {
+  const needed = Math.round(estimate.parts.filter((p) => /Dessin|Contrôle/.test(p.what)).reduce((s, p) => s + (p.usd ?? 0), 0) * 100) / 100;
+  const spend = await aiSpendThisMonth().catch(() => null);
+  if (!spend) return null;
+  const left = Math.max(0, Math.round((spend.budgetUsd - spend.spentUsd) * 100) / 100);
+  return left >= needed ? null : `Le budget IA du mois n'a plus que ${left} USD et les dessins en demandent environ ${needed} : la production s'arrêterait en route, sans rien perdre. Relevez-le dans Garde-fous avant de lancer.`;
 }
 
 /**
- * The render of every chapter, a separate step with its cost said first:
+ * The production of every chapter, a separate step with its cost said first:
  * without acceptCost, the estimate only (nothing is launched); with it, the
- * filmed plans asked by the plan are launched, then each chapter's render.
+ * chapters are made one after the other, what is already made is kept.
  */
 export async function renderLongVideo(id: number, input: { acceptCost: boolean; by: string }, now = new Date()): Promise<Result<{ launched: boolean; estimate: LongEstimate; message: string }>> {
-  const row = await prisma.longVideo.findUnique({ where: { id }, include: { chapters: { select: { id: true, status: true }, orderBy: { chapterIndex: "asc" } } } });
+  const row = await prisma.longVideo.findUnique({ where: { id }, include: { chapters: { select: { id: true, status: true, storyboard: true }, orderBy: { chapterIndex: "asc" } } } });
   if (!row) return { ok: false, error: `Aucune vidéo longue n°${id}.` };
   const estimate = row.estimate as unknown as LongEstimate;
-  if (row.status === "planned") return { ok: false, error: "Écrivez d'abord les chapitres (long_write)." };
+  if (row.status === "planned" || row.status === "writing") return { ok: false, error: "Écrivez d'abord tous les chapitres (long_write)." };
   if (row.status !== "written" && row.status !== "failed") return { ok: false, error: "Rendu déjà lancé." };
-  if (!input.acceptCost) return { ok: true, launched: false, estimate, message: `Coût estimé : ${estimate.knownUsd} USD connus${estimate.complete ? "" : ", plus des parts non mesurées"}. Relancez avec accept_cost: true pour lancer le rendu.` };
+  if (!input.acceptCost) {
+    const short = await budgetShort(estimate);
+    return { ok: true, launched: false, estimate, message: `Coût estimé : ${estimate.knownUsd} USD connus${estimate.complete ? "" : ", plus des parts non mesurées"}. ${short ? `${short} ` : ""}Relancez avec accept_cost: true pour lancer le rendu.` };
+  }
   // An agent accepts within the brand's ceiling for a long video (piste 13); each step then records its own spend.
   const allowed = await gateSpend({ brand: row.brandId, usd: estimate.knownUsd, what: "vidéo longue (devis)", by: input.by, kind: "long", longVideoId: id, record: false }, now);
   if (!allowed.ok) return allowed;
   await prisma.longVideo.update({ where: { id }, data: { status: "rendering", error: null, acceptedAt: now, acceptedBy: input.by.slice(0, 80) } });
+  // Asked again: a chapter that failed goes on from where it stopped.
+  await prisma.marketingAnimation.updateMany({ where: { longVideoId: id, status: "failed" }, data: { status: "draft", error: null, autoRender: null } });
+  // Chapters written the former way order their filmed plans here; the others do it on their way.
   const plan = row.plan as unknown as LongPlan;
-  const errors: string[] = [];
-  for (const c of row.chapters) {
-    if (c.status === "ready") continue;
-    if (plan.clips > 0) await generateShots(c.id, undefined, input.by).catch(() => undefined);
-    const r = await requestRender(c.id, now);
-    // Every machine taken: the chapter waits, advanceLongVideo starts it when one is free.
-    if (!r.ok && !r.busy) errors.push(r.error);
-  }
-  if (errors.length) {
-    await prisma.longVideo.update({ where: { id }, data: { status: "failed", error: errors[0]!.slice(0, 300) } });
-    return { ok: false, error: errors[0]! };
-  }
-  return { ok: true, launched: true, estimate, message: `Rendu de ${row.chapters.length} chapitres lancé ; l'assemblage suit seul quand ils sont prêts.` };
+  if (plan.clips > 0) for (const c of row.chapters.filter((x) => x.status !== "ready" && !isFilm(boardOf(x)))) await generateShots(c.id, undefined, input.by).catch(() => undefined);
+  if ((await advanceLongVideo(id, now)) === "failed") return { ok: false, error: (await prisma.longVideo.findUnique({ where: { id }, select: { error: true } }))?.error ?? "Le rendu n'a pas démarré." };
+  return { ok: true, launched: true, estimate, message: `Production de ${row.chapters.length} chapitres lancée, ${CHAPTERS_AT_ONCE} à la fois : voix, dessins, montage ; l'assemblage suit seul quand ils sont prêts. Vous pouvez fermer la page.` };
 }
+
+/** Chapters drawn at the same time: each one asks Claude for several drawings at once. */
+const CHAPTERS_AT_ONCE = 2;
 
 /* Assembly. */
 
@@ -239,26 +299,39 @@ export async function chapterParts(id: number): Promise<Array<{ index: number; p
 }
 
 /**
- * Moves a long video on: once every chapter is rendered, the assembly is
- * launched (concat without re-encoding); a failed chapter fails it, a chapter
- * still waiting for a machine is started.
- * Called from the video's page and by the cron.
+ * Moves a long video on: a chapter being made is given its next step, the
+ * following ones start two at a time, and once every chapter is rendered the
+ * assembly is launched (concat without re-encoding). A failed chapter stops
+ * there, what is made is kept.
+ * Called from the video's page, by its chapters and by the cron.
  */
 export async function advanceLongVideo(id: number, now = new Date()): Promise<LongState | null> {
-  const row = await prisma.longVideo.findUnique({ where: { id }, include: { chapters: { select: { id: true, status: true, error: true }, orderBy: { chapterIndex: "asc" } } } });
+  const row = await prisma.longVideo.findUnique({ where: { id }, include: { chapters: { select: { id: true, status: true, error: true, autoRender: true, storyboard: true }, orderBy: { chapterIndex: "asc" } } } });
   if (!row) return null;
   if (row.status !== "rendering") return row.status as LongState;
+  const fail = async (error: string) => {
+    await prisma.longVideo.update({ where: { id }, data: { status: "failed", error: error.slice(0, 300) } });
+    return "failed" as const;
+  };
   const failed = row.chapters.find((c) => c.status === "failed");
-  if (failed) {
-    await prisma.longVideo.update({ where: { id }, data: { status: "failed", error: `Un chapitre n'a pas été rendu : ${failed.error ?? "relancez-le"}`.slice(0, 300) } });
-    return "failed";
-  }
-  for (const c of row.chapters.filter((x) => x.status === "draft")) {
+  if (failed) return fail(`Un chapitre n'a pas été rendu : ${failed.error ?? "relancez-le"}`);
+  const drafts = row.chapters.filter((x) => x.status === "draft");
+  const making = drafts.filter((c) => /^(voice|silent)/.test(c.autoRender ?? ""));
+  // Its next step normally starts by itself: this takes over when it did not (a step under way is left alone).
+  for (const c of making) await continueFilm(c.id, now);
+  let free = CHAPTERS_AT_ONCE - making.length;
+  for (const c of drafts.filter((x) => !making.includes(x))) {
+    if (isFilm(boardOf(c))) {
+      if (free-- <= 0) break;
+      const r = await produceFilm(c.id);
+      if (!r.ok) return fail(r.error);
+      continue;
+    }
+    // A chapter written the former way is mounted at once.
     const r = await requestRender(c.id, now);
     if (r.ok) continue;
     if (r.busy) break;
-    await prisma.longVideo.update({ where: { id }, data: { status: "failed", error: r.error.slice(0, 300) } });
-    return "failed";
+    return fail(r.error);
   }
   if (row.chapters.some((c) => c.status !== "ready")) return "rendering";
   const base = env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "");

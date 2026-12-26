@@ -19,7 +19,7 @@ export type RunnerJob = {
 export type RunnerResult = { ok: true } | { ok: false; busy: boolean; error: string };
 
 const JOBS = {
-  animation: { script: "render-animation.mjs", packages: "playwright-core@1.63.0", chrome: true, minutes: 15 },
+  animation: { script: "render-animation.mjs", packages: "playwright-core@1.63.0", chrome: true, minutes: 25 },
   assembly: { script: "assemble-video.mjs", packages: "@vercel/blob@2.8.0", chrome: false, minutes: 30 },
 } as const;
 

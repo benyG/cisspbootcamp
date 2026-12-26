@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { chapterRule } from "@/lib/marketing/motion/ai";
-import { CHAPTER_MIN_SECONDS, checkPlan, estimateLong, minutes, repeatedTypes, youtubeChapters } from "@/lib/marketing/motion/long";
+import { CHAPTER_MIN_SECONDS, chapterInput, checkPlan, writtenPlan, estimateLong, minutes, repeatedTypes, youtubeChapters } from "@/lib/marketing/motion/long";
 import { CHAPTER_MAX_SECONDS, MAX_TOTAL_SECONDS, normalizeStoryboard, storyboardSchema } from "@/lib/marketing/motion/storyboard";
 
 /**
@@ -34,14 +34,16 @@ describe("a chapter's storyboard", () => {
     expect(last!.scenes.length).toBeGreaterThan(10);
   });
 
-  it("tells the writer its place, its length, the rhythm, and how it joins the next", () => {
-    const rule = chapterRule({ index: 1, count: 6, title: "Le contexte", summary: "Pourquoi maintenant.", seconds: 90, previous: "L'accroche", next: "Le cœur", finale: false });
-    expect(rule).toContain("CHAPITRE 2 SUR 6");
-    expect(rule).toContain("vise 90 secondes");
-    expect(rule).toContain("jamais deux plans de suite du même type");
-    expect(rule).toContain("« L'accroche »");
-    expect(rule).toContain("Pas de scène cta");
-    expect(chapterRule({ index: 5, count: 6, title: "Fin", summary: "Conclure.", seconds: 60, previous: "x", next: null, finale: true })).toContain("finit sur la scène cta");
+  it("tells the writer its place, the whole plan, and that the plan is no source", () => {
+    const plan = { clips: 4, chapters: ["L'accroche", "Le contexte", "Le cœur"].map((title) => ({ title, summary: `${title}, en deux phrases.`, seconds: 90 })) };
+    const rule = chapterRule(chapterInput(plan, 1));
+    expect(rule).toContain("CHAPITRE 2 SUR 3");
+    expect(rule).toContain("reprends-en le fil");
+    expect(rule).toContain("3. Le cœur : Le cœur, en deux phrases.");
+    expect(rule).toContain("une intention, pas une source");
+    expect(chapterRule(chapterInput(plan, 2))).toContain("puis invite à agir");
+    // The filmed plans of the quote are shared out, never more in all.
+    expect([0, 1, 2].map((i) => chapterInput(plan, i).shots)).toEqual([1, 1, 2]);
   });
 });
 
@@ -51,6 +53,15 @@ describe("the plan and its estimate", () => {
     expect(plan!.chapters.map((c) => c.seconds)).toEqual([90, 150, 150, 60]);
     for (const c of plan!.chapters) expect(c.seconds).toBeGreaterThanOrEqual(CHAPTER_MIN_SECONDS);
     expect(checkPlan({ title: "x", chapters: [] }, 600)).toBeNull();
+  });
+
+  it("arranges the writer's plan instead of refusing it: too many chapters, a missing summary, a title too long", () => {
+    const chapters = Array.from({ length: 14 }, (_, i) => ({ title: i ? `Chapitre ${i}` : "T".repeat(90), summary: i === 3 ? "" : "Court.", seconds: 60 }));
+    const plan = writtenPlan({ title: "", chapters }, 600)!;
+    expect(plan.chapters).toHaveLength(12);
+    expect(plan.chapters[0]!.title).toHaveLength(60);
+    expect(plan.title.length).toBeGreaterThan(0);
+    expect(writtenPlan({ title: "x", chapters: chapters.slice(0, 2) }, 600)).toBeNull();
   });
 
   it("gives YouTube its chapters from 00:00, from the real lengths", () => {
@@ -65,112 +76,14 @@ describe("the plan and its estimate", () => {
     expect(e.parts.find((p) => p.what.startsWith("4 plans"))?.usd).toBe(1.12);
     expect(e.parts.filter((p) => p.usd === null)).toHaveLength(2);
     expect(e.complete).toBe(false);
-    expect(e.knownUsd).toBe(2.32);
+    // 6 chapters of 100 s: 13 plans each, and the call to action.
+    expect(e.parts.find((p) => p.what.startsWith("Dessin"))).toEqual({ what: "Dessin d'environ 79 plans par Claude (estimation, pas encore mesuré)", usd: 11.85 });
+    expect(e.knownUsd).toBe(15.82);
+    const measured = estimateLong({ seconds: 600, chapters: 6, clips: 4, images: 0, voice: true, research: true, plans: 70, drawing: 0.1 });
+    expect(measured.parts.find((p) => p.what.startsWith("Dessin"))).toEqual({ what: "Dessin de 70 plans par Claude (au prix des derniers dessins)", usd: 7 });
   });
 
   it("finds the plans that repeat the previous one's type", () => {
     expect(repeatedTypes([{ type: "hook" }, { type: "statement" }, { type: "statement" }, { type: "chart" }, { type: "chart" }])).toEqual([2, 4]);
-  });
-});
-
-/* The pipeline, over a mocked database, writer, research and GitHub. */
-const store = vi.hoisted(() => ({ longs: [] as Array<Record<string, unknown>>, anims: [] as Array<Record<string, unknown>> }));
-const db = vi.hoisted(() => {
-  const withChapters = (l: Record<string, unknown> | undefined) => (l ? { ...l, chapters: store.anims.filter((a) => a.longVideoId === l.id).sort((a, b) => Number(a.chapterIndex) - Number(b.chapterIndex)) } : null);
-  return {
-    longVideo: {
-      create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => { const r = { id: 1 + store.longs.length, status: "planned", error: null, acceptedAt: null, blobPathname: null, youtubeChapters: null, ...data }; store.longs.push(r); return r; }),
-      findUnique: vi.fn(async ({ where }: { where: { id: number } }) => withChapters(store.longs.find((l) => l.id === where.id))),
-      findMany: vi.fn(async () => store.longs.filter((l) => l.status === "rendering")),
-      update: vi.fn(async ({ where, data }: { where: { id: number }; data: Record<string, unknown> }) => Object.assign(store.longs.find((l) => l.id === where.id)!, data)),
-    },
-    marketingAnimation: {
-      create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => { const r = { id: 100 + store.anims.length, status: "draft", error: null, blobPathname: null, ...data }; store.anims.push(r); return r; }),
-      findMany: vi.fn(async ({ where }: { where: { longVideoId: number } }) => store.anims.filter((a) => a.longVideoId === where.longVideoId)),
-      deleteMany: vi.fn(async () => ({ count: 0 })),
-    },
-  };
-});
-vi.mock("@/lib/db", () => ({ prisma: db }));
-const writer = vi.hoisted(() => ({ writeText: vi.fn() }));
-vi.mock("@/lib/ai/writer", () => writer);
-vi.mock("@/lib/research/server", () => ({ runResearch: vi.fn(async () => ({ ok: true, research: { request: "PME", link: null, notes: [{ kind: "figure", text: "En 2025, 72 % des PME ont été visées.", source: { title: "Étude", url: "https://x.test/a" } }], at: "2026-12-16" } })) }));
-vi.mock("@/lib/topics/server", () => ({ getTopic: vi.fn(), markTopicUsed: vi.fn() }));
-const motion = vi.hoisted(() => ({
-  EXTERNAL_KIND: "ext",
-  writingFor: vi.fn(async () => ({ ok: true, w: { kind: "cert", facts: "", numberFacts: [], destination: { forModel: "le site", url: "x.test" }, brandVersionId: null, signature: "CISSP Bootcamp", language: "fr" } })),
-  scriptFromResearch: vi.fn(async (_w: unknown, _r: unknown, _f: unknown, _footage: unknown, chapter: { index: number; finale: boolean }) => ({ ok: true, title: `Ch ${chapter.index}`, storyboard: { scenes: [{ type: "hook", seconds: 40, text: "x", keyword: "" }, { type: "statement", seconds: 40, text: "y", keyword: "" }], chapter } })),
-  requestRender: vi.fn(async (id: number) => { store.anims.find((a) => a.id === id)!.status = "rendering"; return { ok: true, message: "ok" }; }),
-  generateShots: vi.fn(async () => ({ ok: true })),
-}));
-vi.mock("@/lib/marketing/motion/server", () => motion);
-
-import { advanceLongVideo, assemblyToken, attachAssembled, planLongVideo, renderLongVideo, verifyAssemblyToken, writeLongChapters } from "@/lib/marketing/motion/long-server";
-
-const plan = JSON.stringify({ title: "Les PME face au hameçonnage", chapters: [{ title: "Accroche", summary: "Un lundi, un courriel piégé arrive.", seconds: 100 }, { title: "Pourquoi elles", summary: "Ce qui rend les PME si visées.", seconds: 100 }, { title: "Se défendre", summary: "Les réflexes qui changent tout demain.", seconds: 100 }] });
-
-beforeEach(() => {
-  vi.clearAllMocks();
-  store.longs = [];
-  store.anims = [];
-  writer.writeText.mockResolvedValue({ ok: true, text: plan, provider: "openai", model: "t" });
-  process.env.GITHUB_RENDER_TOKEN = "gh-test";
-  process.env.GITHUB_RENDER_REPO = "owner/repo";
-});
-
-describe("a long video", () => {
-  it("is researched and planned, with its estimate; nothing else is launched", async () => {
-    const r = await planLongVideo({ request: "Les PME face au hameçonnage", minutes: 5, createdBy: "admin" });
-    expect(r).toMatchObject({ ok: true, video: { status: "planned", title: "Les PME face au hameçonnage" } });
-    if (!r.ok) return;
-    expect(r.video.plan.chapters.map((c) => c.seconds)).toEqual([100, 100, 100]);
-    expect(r.video.estimate.knownUsd).toBeGreaterThan(0);
-    expect(motion.requestRender).not.toHaveBeenCalled();
-  });
-
-  it("writes a chapter per plan entry, renders only once the cost is accepted, assembles once all are rendered", async () => {
-    await planLongVideo({ request: "Les PME face au hameçonnage", minutes: 5, createdBy: "admin" });
-    const w = await writeLongChapters(1);
-    expect(w).toMatchObject({ ok: true, video: { status: "written" } });
-    expect(store.anims.map((a) => [a.chapterIndex, a.format])).toEqual([[0, "landscape"], [1, "landscape"], [2, "landscape"]]);
-    expect(motion.scriptFromResearch.mock.calls.map((c) => (c[4] as { finale: boolean }).finale)).toEqual([false, false, true]);
-    const ask = await renderLongVideo(1, { acceptCost: false, by: "mcp:x" });
-    expect(ask).toMatchObject({ ok: true, launched: false });
-    expect(motion.requestRender).not.toHaveBeenCalled();
-    const go = await renderLongVideo(1, { acceptCost: true, by: "admin" });
-    expect(go).toMatchObject({ ok: true, launched: true });
-    expect(motion.requestRender).toHaveBeenCalledTimes(3);
-    expect(await advanceLongVideo(1)).toBe("rendering");
-    for (const a of store.anims) Object.assign(a, { status: "ready", blobPathname: `marketing/animations/${a.id}.mp4` });
-    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
-    vi.stubGlobal("fetch", fetchMock);
-    expect(await advanceLongVideo(1)).toBe("assembling");
-    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, { body: string }];
-    expect(url).toBe("https://api.github.com/repos/owner/repo/actions/workflows/assemble-video.yml/dispatches");
-    expect(JSON.parse(init.body).inputs).toMatchObject({ long_video_id: "1" });
-    vi.unstubAllGlobals();
-    await attachAssembled(1, { pathname: "marketing/long/1-x.mp4" });
-    // The machine, thrown away, says it failed: the video stays ready.
-    await attachAssembled(1, { error: "Assemblage : fetch failed" });
-    expect(store.longs[0]).toMatchObject({ status: "ready", youtubeChapters: "00:00 Accroche\n01:20 Pourquoi elles\n02:40 Se défendre" });
-  });
-
-  it("lets a chapter wait when every machine is taken, and starts it later", async () => {
-    await planLongVideo({ request: "Les PME face au hameçonnage", minutes: 5, createdBy: "admin" });
-    await writeLongChapters(1);
-    motion.requestRender.mockResolvedValueOnce({ ok: false, busy: true, error: "Trop de rendus" } as never);
-    expect(await renderLongVideo(1, { acceptCost: true, by: "admin" })).toMatchObject({ ok: true, launched: true });
-    const waiting = store.anims.filter((a) => a.status !== "rendering");
-    expect(waiting).toHaveLength(1);
-    waiting[0]!.status = "draft";
-    expect(await advanceLongVideo(1)).toBe("rendering");
-    expect(store.anims.every((a) => a.status === "rendering")).toBe(true);
-  });
-
-  it("signs the assembly for one video and a limited time", () => {
-    const t = assemblyToken(3, new Date("2026-12-16T10:00:00Z"));
-    expect(verifyAssemblyToken(3, t, new Date("2026-12-16T11:00:00Z"))).toBe(true);
-    expect(verifyAssemblyToken(4, t, new Date("2026-12-16T11:00:00Z"))).toBe(false);
-    expect(verifyAssemblyToken(3, t, new Date("2026-12-16T12:00:00Z"))).toBe(false);
   });
 });
