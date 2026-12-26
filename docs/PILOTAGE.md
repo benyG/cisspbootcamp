@@ -14,8 +14,8 @@ avec cinq onglets (`lib/admin-nav.ts` `PILOTAGE_TABS`) :
 |---|---|---|
 | Aujourd'hui (par défaut) | `/admin/controle` | Santé de la boucle, ce qui attend Ben, ce qui s'est fait seul, coût de l'IA, autonomie |
 | Cohortes | `/admin/pilotage` | Chaque cohorte face à son objectif, tunnel, rattrapage, pub |
-| Semaine | `/admin/cycle` | Objectifs, stratégie, plan, bilan, ajustements, publication, mémoire |
-| Équipe IA | `/admin/equipe` | Les cinq agents ; le pilote automatique (`#pilote`) : consignes, passages |
+| Semaine | `/admin/cycle` | Missions d’EBOS réparties sur les jours, mesures, bilan, publication, mémoire |
+| Équipe IA | `/admin/equipe` | Le tableau (qui fait quoi, relectures), les réglages de l’équipe, les cinq agents ; le Dispatcher (`#pilote`) |
 | Règles | `/admin/garde-fous` | Arrêt général, interrupteurs, limites, budget ; playbooks (`#playbooks`) |
 
 `/admin/pilote` et `/admin/playbooks` redirigent vers leur section : les liens
@@ -215,6 +215,10 @@ Prototype validé par Ben le 08/11.
   rapport du lundi porte le bilan de la semaine passée et le nouveau cycle
   (`mondayCycleLines`) au lieu de deux e-mails. Le rapport attend le cycle
   du lundi jusqu'à midi UTC.
+- **Depuis le 26/12/2026**, les objectifs et la stratégie viennent d’EBOS : le
+  cycle n’appelle plus Claude, il range les missions et leurs parties sur les
+  jours (`planFromParts`) ; l’analyse des résultats est la note du Strategist, le
+  jeudi. Voir `docs/DELEGATION-AGENTS.md`.
 - `/admin/analyste` reste une archive : les orientations déjà retenues restent
   dans la file d'actions jusqu'à « Fait ».
 - Pas encore branché : impressions LinkedIn, Search Console, ouvertures des

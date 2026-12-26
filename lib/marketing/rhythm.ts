@@ -3,7 +3,7 @@ import { env } from "@/lib/env";
 import { examBootEnabled } from "@/lib/examboot/client";
 import { generateVariants, suggestTopics, type TopicIdea } from "@/lib/marketing/ai";
 import { cohortFacts, factsForModel, recentPosts, recentTestStats } from "@/lib/marketing/data";
-import { type BalancePost, type Channel, type MarketingKind, type Pillar, editorialBalance, marketingKind, newPostCode, trackedLink, withLink } from "@/lib/marketing/plan";
+import { type BalancePost, type MarketingKind, type Pillar, editorialBalance, marketingKind, newPostCode, trackedLink, withLink } from "@/lib/marketing/plan";
 import { DEFAULT_EDITORIAL, type EditorialLine, activePillars, editorialForModel, loadEditorial } from "@/lib/marketing/editorial";
 import { loadMarketingSettings } from "@/lib/marketing/settings";
 

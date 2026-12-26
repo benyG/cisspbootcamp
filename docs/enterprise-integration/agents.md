@@ -17,11 +17,11 @@ L'équipe compte cinq agents, définis comme des données pures dans `lib/agents
 
 | Agent | Rôle | Moteur | Déclencheur interne | Il confie à… | Source |
 |---|---|---|---|---|---|
-| Dispatcher | Coordination (pilote automatique) | Claude | Un passage par jour à partir de 07 h UTC | Copywriter, SEO blogger, Videographer | `registry.ts:42-53`, `lib/pilot/rules.ts:21` |
-| Strategist | Analyse stratégique | Claude | Agent interne à son heure (09 h UTC par défaut), plus les automatismes du cycle, de l'analyste, de la veille et des sujets | Dispatcher (le plan) | `registry.ts:54-65` |
-| Copywriter | Posts et relances | ChatGPT | Agent interne à son heure | Videographer | `registry.ts:66-77` |
-| SEO blogger | Blog et SEO | Agent connecté (Claude), avec le contrôle de l'application | Agent interne à son heure | Videographer | `registry.ts:78-89` |
-| Videographer | Vidéo et images | ChatGPT pour le scénario, MiniMax pour les plans et la voix | Agent interne à son heure | aucun | `registry.ts:90-101` |
+| Dispatcher | Coordination | Claude | Réveillé par les missions d'EBOS et par ce qui lui revient ; service du jour à partir de 07 h UTC | Copywriter, SEO blogger, Videographer | `registry.ts`, `lib/agents/wake-server.ts` |
+| Strategist | Analyse des résultats | Claude | Le jeudi à 09 h UTC : une note par marque pour EBOS | aucun | `registry.ts`, `lib/agents/strategist-note-server.ts` |
+| Copywriter | Posts et relances | ChatGPT | Réveillé par une partie confiée ou à reprendre | Videographer | `registry.ts` |
+| SEO blogger | Blog et SEO | Agent connecté (Claude), avec le contrôle de l'application | Réveillé par une partie confiée ou à reprendre | Videographer | `registry.ts` |
+| Videographer | Vidéo et images | ChatGPT pour le scénario, MiniMax pour les plans et la voix | Réveillé par une partie confiée ou à reprendre | aucun | `registry.ts` |
 
 Répartition « qui écrit, qui analyse » : les textes de communication s'écrivent avec ChatGPT par les outils de l'application, et l'analyse stratégique se fait avec Claude (`regles-communes.md:28-31`, `registry.ts:27`).
 
@@ -32,7 +32,7 @@ Répartition « qui écrit, qui analyse » : les textes de communication s'écri
   2. *Agents internes* : Videographer, Copywriter, Strategist et SEO blogger peuvent aussi tourner dans la plateforme (`lib/agents/team.ts:15`). Chacun a un mode `off`, `trial` (lecture seule) ou `on`, et le mode `off` est le défaut (`team.ts:19`, `team.ts:41-43`).
   3. *Client MCP externe* : Claude ou ChatGPT, connectés par la prise MCP, avec le skill téléchargé du rôle (`lib/agents/skill-download.ts`, `docs/MCP.md`).
 - **Une seule boucle d'exécution.** Les agents internes utilisent la boucle du pilote. Chacun y apporte son skill, ses outils, son garde et son plafond d'appels (`lib/agents/team-server.ts:73-100`, `lib/pilot/agent.ts:46-54`). Les outils sont appelés dans le processus, avec le même code, la même validation et le même journal que pour un client MCP (`lib/pilot/agent.ts:14-19`).
-- **Ce qu'un agent interne peut appeler.** Il a accès aux outils de lecture et à ses propres outils, sauf ceux de `PILOT_EXCLUDED_TOOLS` (`lib/agents/team.ts:54-57`). Il fait au plus 12 appels d'outil par passage (`TEAM_MAX_TOOL_CALLS`, `team.ts:24`). Son passage est réglé par une heure UTC, 9 par défaut, et un jour de la semaine facultatif (`team.ts:32-34`).
+- **Ce qu'un agent interne peut appeler.** Une liste d'outils nommés, propre à son rôle (`TEAM_TOOLSETS`, `lib/agents/team.ts` ; `PILOT_TOOLS`, `lib/pilot/rules.ts`), et les outils d'équipe (`lib/mcp/tools-team.ts`), qui n'existent pas pour un client MCP externe. Il fait au plus 12 appels d'outil par passage. Heures, budget du jour et nombre de passages : Admin › Équipe IA. Fonctionnement complet : `docs/DELEGATION-AGENTS.md`.
 - **Outils jamais appelés en interne.** Il s'agit de `approve_request`, `refuse_request`, `send_test_email`, `record_call_outcome`, `mark_followup_done`, `consulting_session_outcome`, `record_invite_to_book` et `mark_question_answered` (`lib/pilot/rules.ts:48-59`). Le code de Ben ne se donne jamais à un agent interne (`rules.ts:49`).
 - **Arrêts.** L'arrêt général et l'interrupteur de chaque automatisme (`pilot`, `team`) suspendent les passages (`lib/pilot/server.ts:61`, `lib/agents/team-server.ts:58`). Le budget IA mensuel est vérifié avant chaque appel au modèle (`aiBudgetGate`, `lib/pilot/agent.ts:82`).
 - **Traces.** Chaque passage est journalisé : `pilot_runs` pour le pilote et `actions_log` de type `agent_run` pour les autres, avec le rapport et l'empreinte du skill utilisé (`team-server.ts:95-100`).
@@ -41,19 +41,18 @@ Répartition « qui écrit, qui analyse » : les textes de communication s'écri
 
 ### 2.2 Dispatcher (coordinateur)
 
-- **Rôle.** Il lit le cycle de la semaine, fait avancer le plan du jour en confiant chaque tâche au bon agent, puis rend compte (`registry.ts:46`). Son skill est aussi la consigne du pilote automatique (`lib/pilot/agent.ts:23-30`).
+- **Rôle.** Il découpe les missions d'EBOS, confie chaque partie au bon agent, lit ce qui est rendu et livre la mission. Il n'écrit aucun texte. Son skill est aussi sa consigne dans la plateforme (`lib/pilot/agent.ts`).
 - **Déclencheurs.**
   - L'ordonnanceur Cloudflare appelle `/api/cron/reminders` toutes les 15 minutes (`scheduler/cloudflare-worker.js:2-14`).
   - Ce cron relance `/api/cron/pilot` à partir de 07 h UTC (`app/api/cron/reminders/route.ts:92`, `PILOT_HOUR_UTC`, `lib/pilot/rules.ts:21`).
   - Vercel ajoute un cron quotidien sur `/api/cron/reminders` (`vercel.json`). Le workflow GitHub `reminders.yml` sert de déclencheur manuel de secours.
   - Ben peut aussi cliquer sur « Lancer maintenant » dans l'admin (`pilotPlan`, `force`, `rules.ts:85-86`).
 - **Fréquence et plafonds.**
-  - Un passage par jour. Un passage qui a échoué est repris une seule fois, avec seulement les appels qui restent dans la journée (`rules.ts:76-95`).
+  - Un passage de service par jour, plus les réveils par les missions (3 passages par jour au plus, réglable). Un passage de service qui a échoué est repris une seule fois, avec seulement les appels qui restent dans la journée (`rules.ts:76-95`).
   - Au plus 24 appels d'outil et 14 tours par passage (`rules.ts:23`, `rules.ts:25`).
   - Un bail empêche deux passages de se chevaucher (`lib/pilot/server.ts:34-35`).
 - **Modes.** En `trial`, il n'a que la lecture. En `on`, il a la lecture, les actions réversibles et les demandes (`rules.ts:61-65`).
-- **Outils.** `pilot_overview`, `action_queue`, `pilot_runs`, `weekly_cycle`, `cycle_plan`, `list_requests`, `delegation_settings`, `set_playbook_mode`, `request_catch_up`, `communication_calendar`, `health_check`, `journal`, `weekly_missions`, `weekly_mission_deliver` (`registry.ts:48`). En mode `on`, il appelle aussi les autres outils permis par son mode, par exemple `animations`, `draft_followup`, `request_email` et `request_linkedin_publish` (`dispatcher/SKILL.md:9-15`).
-- **Ce qu'il prépare.** Des brouillons, une action réversible ou une demande `request_*`. Ce qui écrit à quelqu'un, encaisse, publie ou supprime passe par une demande, et la délégation décide (`dispatcher/SKILL.md:18`).
+- **Outils.** `PILOT_TOOLS` (`lib/pilot/rules.ts`) : lire, répartir, trancher, livrer. Il n'active aucun playbook et ne programme aucun post directement.
 - **Lignes de coût.** `pilot` et `validator` : l'agent validateur est facturé sur sa ligne (`registry.ts:49`).
 - **Ce qu'il ne fait jamais.**
   - Il ne décide rien en dehors de la délégation.
@@ -63,19 +62,18 @@ Répartition « qui écrit, qui analyse » : les textes de communication s'écri
 
 ### 2.3 Strategist (analyste)
 
-- **Rôle.** Il mesure le tunnel et les ventes, écrit la stratégie de la semaine et le rapport du lundi, et propose des ajustements (`registry.ts:58`). Il formule au plus trois recommandations. Chacune comprend le constat chiffré, l'action, l'agent qui l'exécute et la façon de vérifier le résultat (`skills/agents/strategist/SKILL.md:15`).
+- **Rôle.** Chaque jeudi, il écrit une note par marque (ce qui a marché, ce qui n'a pas marché, preuves, suggestion), jointe au compte rendu lu par EBOS et gardée dans la mémoire. Il ne fixe ni objectif ni plan.
 - **Déclencheurs.**
   - Comme agent interne, il tourne à son heure (`team.ts:32`).
   - Son travail passe aussi par des automatismes facturés sur ses lignes `cycle`, `analyst`, `news`, `watch` et `agent_strategist` (`registry.ts:61`) :
-    - le cycle de la semaine, écrit par Claude le lundi à partir de 06 h UTC puis mesuré chaque jour (`lib/cycle/rules.ts:3-11`, `rules.ts:52`, `app/api/cron/reminders/route.ts:102`) ;
     - l'analyste, le dimanche (`lib/analyst/rules.ts:28-29`) ;
     - la veille du marché, le dimanche (`reminders/route.ts:88`) ;
     - la collecte de la banque de sujets, le lundi (`reminders/route.ts:90`, `app/api/cron/topics/route.ts`).
-- **Outils.** `analyst`, `analyst_report`, `funnel_report`, `marketing_overview`, `payments_overview`, `ads_and_promos`, `list_cohorts`, `topics` (`registry.ts:60`).
-- **Métriques.** Les objectifs du cycle ne portent que sur des métriques comptées par le code : `analyses`, `diagnostics`, `calls`, `paid`, `visitors`, `posts`, `cohort_paid` (`lib/cycle/rules.ts:66-74`). Un objectif n'est jamais estimé.
+- **Outils.** Lecture des résultats et `strategist_note` (`TEAM_TOOLSETS`, `lib/agents/team.ts`).
+- **Métriques.** Les mesures de la semaine (places des cohortes) sont comptées par le code (`lib/cycle/rules.ts`). Les objectifs viennent d'EBOS.
 - **Banque de sujets.** Il lit les sujets, les retient ou les écarte, peut relancer une collecte et proposer des flux RSS. Un sujet sans suite est archivé au bout de 90 jours (`strategist/SKILL.md:18-19`, `ARCHIVE_AFTER_DAYS`, `lib/topics/topics.ts:25`).
 - **Ce qu'il ne fait jamais.**
-  - Il n'exécute pas : le plan passe par le Dispatcher et Ben (`strategist/SKILL.md:22`).
+  - Il n'exécute pas et ne confie rien : les missions viennent d'EBOS.
   - Il ne cite aucun chiffre qui ne vienne pas d'un outil (`registry.ts:62`).
   - En mode interne, l'outil `analyst` lui est refusé, parce que retenir ou écarter une orientation reste la décision de Ben (`team.ts:107-110`). Son skill mentionne pourtant `analyst` pour « lancer ou relire » l'analyse (`strategist/SKILL.md:16`). Cet écart est reporté au §7.
 
@@ -85,10 +83,10 @@ Répartition « qui écrit, qui analyse » : les textes de communication s'écri
 - **Outils.** `suggest_post_topics`, `generate_posts`, `edit_post`, `marketing_posts`, `editorial_line`, `schedule_post`, `draft_followup`, `request_email`, `request_linkedin_publish`, `catch_up_drafts`, `testimonial_draft` (`registry.ts:72`).
 - **Garde en mode interne** (`team.ts:81-101`).
   - Il ne programme pas de post (`schedule_post`).
-  - Il ne réécrit pas un post (`edit_post`).
+  - Il ne corrige (`edit_post`) qu'un post que la relecture lui a renvoyé.
   - Il ne touche ni à la ligne éditoriale ni aux témoignages.
   - `marketing_posts` ne lui sert qu'en lecture.
-  - Chaque passage a des quotas : `suggest_post_topics` 2, `generate_posts` 2, `catch_up_drafts` 1, `draft_followup` 6, `request_email` 6, `request_linkedin_publish` 2 (`COPYWRITER_QUOTAS`, `team.ts:79`).
+  - Chaque passage a des quotas (`COPYWRITER_QUOTAS`, `team.ts`).
 - **Niveaux d'approbation.** Une relance (`email`) et un post LinkedIn (`linkedin`) montent au plus jusqu'au niveau `ben_chat` (`lib/mcp/delegation.ts:68`, `delegation.ts:70`).
 - **Ce qu'il ne fait jamais.**
   - Il n'envoie et ne publie rien sans validation ou délégation de Ben.
@@ -103,7 +101,7 @@ Répartition « qui écrit, qui analyse » : les textes de communication s'écri
 - **Garde en mode interne** (`team.ts:113-128`).
   - `blog_unpublish` reste la décision de Ben.
   - L'image est payante (MiniMax) et demande l'interrupteur « images payantes » de Ben, éteint par défaut (`team.ts:36`).
-  - Chaque passage a des quotas : `blog_draft` 2, `blog_update` 3, `blog_image` 1, `blog_publish` 1 (`team.ts:113`).
+  - Il ne publie pas : l'article approuvé en relecture est mis en ligne par le circuit, dans les permissions de Ben. Chaque passage a des quotas (`SEO_BLOGGER_QUOTAS`, `team.ts`).
 - **Ce qu'il ne fait jamais.** Il n'écrit aucun prix, date ou témoignage absent du guide. Le blog `ia` ne nomme jamais Ben (`seo-blogger/SKILL.md:20-23`).
 
 ### 2.6 Videographer
@@ -219,12 +217,12 @@ Dans tous les canaux, produire et publier sont deux étapes distinctes. La publi
   - Les agents publient au plus 2 articles par jour et par site, avec au moins 120 minutes entre deux publications, par défaut (`blog-permissions.ts:39-40`).
   - La publication est refusée si le contrôle qualité trouve une erreur (`lib/blog-agent-server.ts:167`). L'interrupteur `blogAgents` ramène tous les agents aux seuls brouillons (`blog-agent-server.ts:51`).
 - **Posts.**
-  - Le Copywriter et le Dispatcher produisent des brouillons.
+  - Le Copywriter est le seul à produire des brouillons de posts.
   - Un post LinkedIn immédiat passe par une demande `linkedin`, plafonnée à `ben_chat` (`delegation.ts:70`). Elle publie sur le profil de Ben par l'API LinkedIn (`lib/linkedin.ts`).
-  - `schedule_post` programme un post. Le cron des publications le publie le jour prévu : LinkedIn sur le profil de Ben, Facebook sur la Page, Instagram sur le compte lié, par la Graph API (`lib/mcp/tools-write.ts:228-231`, `lib/meta.ts`, `app/api/cron/posts`). Ce n'est pas une demande, et c'est pour cela que le Copywriter interne n'a pas le droit de l'appeler (`team.ts:93`).
+  - `schedule_post` programme un post dont ce texte exact a été approuvé en relecture. Le jour prévu, il est publié par EBOS (SPG), ou par ce site quand l'interrupteur de publication est sur « ce site ».
 - **Publication autonome du cycle.**
   - Elle est arrêtée par défaut (`lib/cycle/publish.ts:20-23`).
-  - Active, elle ne programme sur LinkedIn que les posts du plan qui passent les contrôles fixes et la relecture du validateur. Ils sont programmés au moins un jour à l'avance, pour que Ben puisse les retirer.
+  - Active, elle ne programme que les posts du plan qui passent les contrôles fixes et la relecture d'un autre agent. Ils sont programmés au moins un jour à l'avance, pour que Ben puisse les retirer.
   - Elle est limitée à 3 posts par semaine par défaut (`publish.ts:5-13`, `publish.ts:27`). WhatsApp n'a pas d'API de publication : le post attend dans la file de Ben.
 - **Studio vidéo.**
   - La production est autonome dans le budget de la marque (§2.6).

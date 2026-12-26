@@ -18,7 +18,6 @@ const card = "rounded-xl border border-line bg-white p-4";
 const h2 = "text-xs font-extrabold tracking-[.06em] text-muted uppercase";
 const DOT: Record<LineState, string> = { ok: "bg-emerald-500", warn: "bg-amber-500", fail: "bg-red-600", idle: "bg-slate-300" };
 const WORST: Record<LineState, string> = { ok: "Tout tourne", warn: "À surveiller", fail: "Maillon cassé", idle: "Boucle arrêtée" };
-const dayFmt = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
 /**
  * The control tower (Ben, 08/12, lot 5c): the autonomous loop on one

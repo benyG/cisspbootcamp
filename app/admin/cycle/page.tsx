@@ -10,8 +10,7 @@ import { ADJUSTMENT_TYPES } from "@/lib/cycle/adjust";
 import { cycleReviews, listAdjustments } from "@/lib/cycle/adjust-server";
 import { loadMemory } from "@/lib/cycle/memory-server";
 import { PUBLISH_MODE_LABEL } from "@/lib/cycle/publish";
-import { autoPublished, loadPublishSettings } from "@/lib/cycle/publish-server";
-import { linkedinStatus } from "@/lib/linkedin";
+import { autoPublished, connectedChannels, loadPublishSettings } from "@/lib/cycle/publish-server";
 import { CONFIDENCE_LABEL } from "@/lib/cycle/report";
 import { CYCLE_MODE_LABEL, METRICS, PLAN_KINDS, PLAN_STATUS_LABEL, PROGRESS_LABEL, type PlanStatus, type ProgressState, cycleWeekKey, isOpen } from "@/lib/cycle/rules";
 import { cycleProgress, getCycle, listCycles, loadCycleSettings, loadStrategy } from "@/lib/cycle/server";
@@ -47,7 +46,7 @@ const dayFmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long",
 export default async function CyclePage({ searchParams }: { searchParams: Promise<{ s?: string; ok?: string; erreur?: string }> }) {
   const { s, ok, erreur } = await searchParams;
   const [frame, settings, weeks, guardrails] = await Promise.all([loadStrategy(), loadCycleSettings(), listCycles(), loadGuardrails()]);
-  const [memory, publish, linkedin, ads] = await Promise.all([loadMemory(), loadPublishSettings(), linkedinStatus(), loadAdBudget()]);
+  const [memory, publish, connected, ads] = await Promise.all([loadMemory(), loadPublishSettings(), connectedChannels(new Date()), loadAdBudget()]);
   const publishing = automationState(guardrails, "autoPublish");
   const thisWeek = cycleWeekKey(new Date());
   const weekKey = s && weeks.some((w) => w.weekKey === s) ? s : weeks[0]?.weekKey ?? thisWeek;
@@ -277,7 +276,7 @@ export default async function CyclePage({ searchParams }: { searchParams: Promis
             {publish.mode === "on" && (publishing !== "on" || cycle.mode !== "on") && (
               <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">En pause : {publishing !== "on" ? <>coupée dans l’onglet <Link href="/admin/controle" className="underline">Aujourd’hui</Link>.</> : "le plan de la semaine est en Essai : passez-le en Actif."}</p>
             )}
-            {publish.mode === "on" && linkedin.state !== "connected" && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">LinkedIn n’est pas connecté : ses posts attendent (<Link href="/admin/parametres/linkedin" className="underline">connecter LinkedIn</Link>). Les posts WhatsApp sont toujours préparés.</p>}
+            {publish.mode === "on" && !connected.linkedin && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">LinkedIn n’est pas connecté : ses posts attendent (<Link href="/admin/parametres/linkedin" className="underline">connecter LinkedIn</Link>). Les posts WhatsApp sont toujours préparés.</p>}
             {published.length > 0 && (
               <ul className="mt-3 grid gap-1.5 text-sm">
                 {published.map((p) => (
